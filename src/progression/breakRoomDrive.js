@@ -1,3 +1,4 @@
+import {bananaGeometry} from "../levels/displayBananas.js";
 // Local break room only. The shelf displays copies of completed rounds.
 // Neither a collision nor disposal writes to the Cup save.
 import { CONFIG } from "../config.js";
@@ -38,15 +39,10 @@ function propGeometry(place) {
     // A gold banana on Gary’s green plinth. Keep the cup's resting height.
     piece(new THREE.CylinderGeometry(.18, .21, .14, 12), 0x00634b, 0, -.29);
     piece(new THREE.CylinderGeometry(.19, .19, .03, 12), 0xffcd48, 0, -.21);
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-.22, -.09, 0), new THREE.Vector3(0, -.1, 0),
-      new THREE.Vector3(.17, .06, 0), new THREE.Vector3(.22, .29, 0),
-    ]);
-    piece(new THREE.TubeGeometry(curve, 16, .085, 8), 0xffcf25);
-    for (const end of [0, 1]) {
-      const tip = curve.getPoint(end);
-      piece(new THREE.SphereGeometry(.085, 10, 6), 0xe99619, tip.x, tip.y, tip.z);
-    }
+    const fruit=bananaGeometry(0xffc428,true).scale(.69,.81,.81).rotateZ(.49);
+    fruit.computeBoundingBox();
+    fruit.translate(0,-.199-fruit.boundingBox.min.y,0);
+    pieces.push(fruit);
   } else if (place) {
     const metal = METALS[place - 1];
     piece(new THREE.CylinderGeometry(0.137, 0.166, 0.11, 8), 0x27213c, 0, -0.305);

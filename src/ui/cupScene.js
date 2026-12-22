@@ -68,7 +68,7 @@ function playIdentityCut(dialog, reducedMotion, signal, finish) {
 }
 
 /**
- * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"refrigeration"|"identity"} scene
+ * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"identity"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
@@ -208,7 +208,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((shots[index].timeline || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

@@ -5,6 +5,7 @@ import {FullScreenQuad} from "three/addons/postprocessing/Pass.js";
 // Hard cuts change marks immediately. Keep diagrams and two-carts-in-focus shots legible.
 export function focusMark(scene,s){
   const t=s.t;
+  if(scene==="late")return s.focus;
   if(scene==="manager")return s.focus;
   if(scene==="dennis"){
     if(t<1.3)return null;
@@ -103,7 +104,7 @@ export function createLens(renderer,scene){
         uniforms:{
           picture:{value:target.texture},depthMap:{value:target.depthTexture},
           mark:{value:new T.Vector3()},clip:{value:new T.Vector2()},
-          pixel:{value:new T.Vector2()},
+          finish:{value:false},pixel:{value:new T.Vector2()},
         },
         vertexShader:`varying vec2 point;
           void main(){point=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -112,6 +113,7 @@ export function createLens(renderer,scene){
           uniform sampler2D picture,depthMap;
           uniform vec2 clip,pixel;
           uniform vec3 mark;
+          uniform bool finish;
           float distanceAt(vec2 p){
             float z=texture2D(depthMap,p).r;
             return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
@@ -134,11 +136,25 @@ export function createLens(renderer,scene){
               }
               color/=weight;
             }
+            if(finish){
+              vec3 halo=vec3(0.);
+              vec2 axis=vec2(1.,0.);
+              for(int j=0;j<10;j++){
+                axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
+                vec3 tap=texture2D(picture,point+axis*pixel*(2.+float(j)*1.17)).rgb;
+                halo+=tap*smoothstep(.72,.99,dot(tap,vec3(.25,.65,.10)));
+              }
+              float edge=dot(point-.5,point-.5);
+              color=(color-.38)*1.054+.38+halo*.016;
+              color+=vec3(-.009,.003,.022)*(1.-color);
+              color*=1.-edge*.34;
+            }
             gl_FragColor=vec4(color,1.);
           }`,
       });
       quad=new FullScreenQuad(material);
     }
+    material.uniforms.finish.value=scene==="late"&&s.enhanced;
     target.setSize(width,height);
     material.uniforms.clip.value.set(camera.near,camera.far);
     material.uniforms.pixel.value.set(height/720/width,1/720);

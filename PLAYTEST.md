@@ -433,6 +433,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
 6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
 
+**One Minute Late.** Compare A and B. Check the sticker-free trophy and missing poster. Watch muted for the change from 8:15 to 8:16 and the camera turn. Confirm replay leaves the cup save unchanged.
+
 **Acting Manager.** Check refrigeration and the next combat warning. Retry from each saved phase. Watch losses 1, 2, 5 and 10 with sound off. Check the clock, shutter and clipboard. On victory, check the organic sticker, new badge, photograph and folder. Repeat with reduced motion and sound. Skip during a line. Check rewards, loss count and controller focus.
 
 ### Locker checks · CUSTOM-01

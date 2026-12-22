@@ -58,6 +58,7 @@ export const moods={
     player:[[0,"smile"],[13.4,"flat",.3],[14.24,"shock",.18],[15,"worry",.3],[16.1,"sulk",.4],[20.5,"shock",.14]],
     wayne:[[0,"flat"],[20.5,"shock",.14]],karen:[[0,"flat"],[20.5,"shock",.14]],
   },
+  late:{kevin:[[0,"smile"],[6.31,"worry",.27],[7.24,"smug",.38],[8.88,"flat",.12]]},
   manager:{
     gary:[[0,"glare"],[5.5,"smile"],[7.6,"smug",.4],[8.7,"flat",.4],[10.4,"glare"],[11.25,"smug",.25],[13.4,"glare"],[16.4,"sulk"],
       [19.4,"sulk"],[20.45,"glare",.35],[22.35,"glare"],[23.95,"shock",.18],[24.7,"worry",.4],[25.4,"sulk",.4],[27.5,"flat",.4],[29.2,"worry",.35],

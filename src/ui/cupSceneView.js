@@ -1,3 +1,4 @@
+import {createLate} from "../levels/late.js";
 import {createManager} from "../levels/manager.js";
 import {createDennis} from "../levels/dennis.js";
 import {createRefreshments} from "../levels/refreshments.js";
@@ -107,6 +108,7 @@ function makeActor(scene, id, cart, look, context, phase, spot) {
 }
 
 export function createCupSceneView(canvas, scene, context) {
+  if(scene==="late")return createLate(canvas,context);
   if(scene==="travel"&&context.levelId==="rooftop")return createLift(canvas,context);
   if(scene==="gary"&&!context.retry)return createDennis(canvas,context);
   if(["gary","refrigeration","loss","victory"].includes(scene))return createManager(canvas,context);

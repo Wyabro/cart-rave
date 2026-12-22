@@ -29,6 +29,8 @@ Keep the player and rivals in-engine. Reserve recorded inserts for standalone co
 
 ## Props and signs
 
+Use the Dennis model in [displayBananas.js](../../src/levels/displayBananas.js) for every whole banana, including trophies, cargo and replay props. Use the unlabelled geometry for batched fruit and the regular produce sticker for groceries. Only Dennis gets the name sticker. Preserve the organic sticker in Scene 9.
+
 1. **Find existing assets before building props.** List the props visible in each shot. Check the level, cart and grocery libraries first. Reuse the finished model, materials and textures. For example, use the [Storerooms crates and pine boards](../../src/levels/storeStaging.js) and the [basket soup can](../../public/models/groceries/soup.glb). Share the asset builder when necessary. Keep gameplay scale and collision unchanged.
 2. **Judge each prop in its closest shot.** Use simple shapes for blockout. Replace exposed blocks, cylinders and flat placeholder labels before final review. When no suitable asset exists, model the silhouette, edge profile, joints and supports. Give each surface a material that responds to light. For example, Gary’s badge needs a metal rim, inset lettering, fasteners and a visible attachment to the cart.
 3. **Keep text crisp.** Check signs, badges, stickers and package labels at delivery resolution. Size the source artwork for the largest view. Use strong contrast, adequate margins and texture filtering for angled views. Check the full camera move for blur, shimmer, clipping and reversed text. Reframe or simplify text that the audience must read.

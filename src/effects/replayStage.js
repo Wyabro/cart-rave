@@ -1,3 +1,4 @@
+import {bananaGeometry} from "../levels/displayBananas.js";
 import * as THREE from "three";
 import * as Shadows from "../contactShadows.js";
 import { CONTACT_FRAME, REPLAY_FRAMES } from "../../shared/podiumReplay.js";
@@ -11,36 +12,7 @@ const { smoothstep: arc, lerp: mix, clamp } = THREE.MathUtils;
 const V = (...args) => new THREE.Vector3(...args);
 
 function makeBanana() {
-  const geom = new THREE.BufferGeometry(),
-    verts = [],
-    index = [],
-    colors = [],
-    n = 28,
-    m = 10;
-  for (let i = 0; i <= n; i++) {
-    const x = i / n,
-      arc = (x - 0.5) * 2.54,
-      lift = Math.max(0, x - 0.82);
-    const radius =
-      (0.082 + 0.032 * sin(x * PI)) * (x > 0.84 ? 0.42 : Math.min(1, 0.23 + x * 9, 1.56 - (x - 0.77) * 10));
-    for (let j = 0; j < m; j++) {
-      const theta = (j * 2 * PI) / m,
-        k = radius * (1 - 0.085 * (j % 2));
-      const h = 0.535 + k * cos(theta);
-      verts.push(h * sin(arc), 0.38 - h * cos(arc) + lift * 0.36, k * sin(theta));
-      const shade = new THREE.Color(i < 1 || i >= 27 ? 0x4f2912 : i > 24 ? 0xaca52f : j % 2 ? 0xffc42e : 0xffed54);
-      colors.push(shade.r, shade.g, shade.b);
-      if (i < n) {
-        let a = i * m + j,
-          b = i * m + ((j + 1) % m);
-        index.push(a, b, a + m, b, b + m, a + m);
-      }
-    }
-  }
-  geom.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  geom.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geom.setIndex(index);
-  geom.computeVertexNormals();
+  const geom=bananaGeometry().scale(1.26,1.26,1.26);
   const mesh = new THREE.Mesh(
     geom,
     new THREE.MeshStandardMaterial({

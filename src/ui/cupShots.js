@@ -1,3 +1,4 @@
+import {lateShots} from "./lateShots.js";
 import {managerCut} from "./managerShots.js";
 import {dennisLines,dennisBeats} from "./dennisShots.js";
 import {refreshmentBeats,refreshmentLines} from "./refreshmentShots.js";
@@ -73,6 +74,7 @@ export function cupShots(scene, context) {
         : shot("boarding", 4.3, "", "WAYNE_001");
       return levelId === "backrooms" ? [boarding, arrival] : [boarding, shot("dispatch", 1.65), arrival];
     }
+    case "late": return lateShots();
     case "gary": return retry?managerCut(scene,context):dennisBeats(rank);
     case "refrigeration":
     case "loss":

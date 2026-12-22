@@ -1,6 +1,6 @@
 import { showStamp } from "../ui/hudStamp.js";
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
-import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening } from "../progression/shiftCups.js";
+import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening, finishCupLate } from "../progression/shiftCups.js";
 import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
@@ -458,6 +458,20 @@ export function createMenuPlayEntry(deps) {
 
   function openEmployeeRoom(focus = "clock", replayId = "") {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    if(!replayId&&getCupScreenModel().showLate){
+      stopMenuAttract();
+      AudioManager.stopMenuMusic();
+      return showCupScene("late",{}).then(()=>{
+        if(!getMenuVisible())return;
+        finishCupLate();
+        startMenuBed();
+        drawEmployeeRoom(focus,replayId);
+      });
+    }
+    drawEmployeeRoom(focus,replayId);
+  }
+
+  function drawEmployeeRoom(focus,replayId){
     showBreakRoom(getCupScreenModel(), focus, {
       schedule: openShiftCup,
       locker: () => window.CartRave.openCustomize(() => openEmployeeRoom("locker")),

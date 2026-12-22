@@ -374,6 +374,15 @@ Claude self-review on a software renderer. Frame time on a real GPU, sound and W
 
 **07–10 s.** Kevin watches the second hand approach twelve. He settles a little farther back. The clock clicks to 8:16. High in the corner, a security camera turns toward him. Cut on the motor sound. Save Earl's footage and Gary's question for Chapter 2.
 
+### Scene 10 local cut
+
+Use `node scripts/expression.mjs 1 --late` through pass 6 for the art and camera checks.
+Use `node scripts/check-opening-continuity.mjs --late` for first return, skips, context loss, resume and completion.
+Pass 8 exports the cuts. Add `--bench` separately for the timing report.
+
+The 10-second cut uses the Break Room and the shared banana profile for the trophy and poster. B adds camera movement, reflections, light changes and a lens finish. A keeps the same action and timing.
+Chrome WebGL2, RTX 4090, 1280×720, 60 warm-up frames each, then ABBAAB with 300 frames per run. A averaged 1.158 ms and B averaged 1.264 ms. The 95th percentiles were 1.90 and 2.00 ms. Measurements include synchronous pixel readback and exclude startup and video encoding.
+
 ## Recording sheet
 
 Use the dialogue above as subtitles. Record new takes separately. Keep existing IDs for unchanged lines. The player never speaks. Times below are seconds from each scene's start.

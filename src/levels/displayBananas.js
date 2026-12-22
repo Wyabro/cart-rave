@@ -24,10 +24,10 @@ function roundedSections(samples=5){
   return rows;
 }
 
-function shape(pass, loose=false){
+function shape(pass, loose=false, cargo=false){
   const positions=[],uv=[],indices=[];
-  const sides=loose?16:pass===1?10:40;
-  const rows=pass===1?sections:roundedSections(loose?2:5);
+  const sides=cargo?8:loose?16:pass===1?10:40;
+  const rows=cargo||pass===1?sections:roundedSections(loose?2:5);
   for(let j=0;j<rows.length;j++){
     const [y,x,z,r]=rows[j];
     for(let i=0;i<=sides;i++){
@@ -117,6 +117,19 @@ function skin(own,dennis,loose=false,organic=false){
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
   return own(new T.MeshStandardMaterial({map,roughness:.54}));
+}
+
+// Use the same cross sections for batched props. Paint the stem into the
+// vertices so a pile of fruit still shares one material and draw call.
+export function bananaGeometry(color=0xffce17,detail=false,cargo=false){
+  const g=shape(4,!detail,cargo),p=g.attributes.position;
+  const rgb=new T.Color(),colors=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    const h=p.getY(i);
+    rgb.setHex(h<.021||h>.815?0x603318:h>.735?0x9f9c23:color).toArray(colors,i*3);
+  }
+  g.setAttribute("color",new T.BufferAttribute(colors,3));
+  return g.rotateZ(Math.PI/2).rotateX(-.79).center();
 }
 
 export function organicBanana(own){

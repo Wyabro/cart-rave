@@ -1,3 +1,4 @@
+import {bananaGeometry} from "../levels/displayBananas.js";
 // One rig shared by Gary's on-floor promotion and his promotion scene.
 // Fit to the actor's cart root. The boss scales the entire vehicle together.
 import * as THREE from "three";
@@ -6,7 +7,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 
 const steel = 0x7e9fac, gold = 0xffb523, shell = 0x08634c, dark = 0x17232e;
 const frost = 0x7cfaff, white = 0xfaf4d5, amber = 0xff7500;
-const bananaYellow = 0xffda21, bananaTip = 0x61401d, tieBlack = 0x15181e;
+const tieBlack = 0x15181e;
 const crackDark = 0x101820, crackCyan = 0x8efcff;
 
 const DEG2RAD = Math.PI / 180;
@@ -468,11 +469,9 @@ const BANANA_SCATTERED = [
 ];
 
 function createBananaProp(mat, name) {
-  const kit = paintedParts();
-  kit.box(bananaYellow, 0, 0, 0, 0.14, 0.055, 0.055, 0.018);
-  kit.box(bananaTip, -0.075, 0.01, 0, 0.025, 0.028, 0.028, 0, 0.35);
-  kit.box(bananaTip, 0.075, 0.01, 0, 0.022, 0.024, 0.024, 0, -0.35);
-  return kit.finish(name, new THREE.Group(), mat);
+  const prop=new THREE.Mesh(bananaGeometry().scale(.2,.2,.2),mat);
+  prop.name=name;
+  return prop;
 }
 
 /**

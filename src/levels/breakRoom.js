@@ -1,6 +1,6 @@
 import { publicUrl } from "../utils/publicUrl.js";
 import { staffParking } from "../progression/breakRoomDrive.js";
-import { looseBanana } from "./displayBananas.js";
+import { bananaGeometry, looseBanana } from "./displayBananas.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 // Employee room scenery only. All static hardware is batched by surface.
 // Loose props, the player and navigation belong to the caller.
@@ -558,6 +558,28 @@ function buildShell(root,ceiling,kit,progress) {
   if(progress.complaints) label(memo,0,1.41,.34,1.81,.27,"#ffe2b8","#9e2440",`${progress.complaints} FILED BY KAREN`);
 }
 
+// Trace the top and bottom of each ring of the display mesh in poster space.
+function drawMissingFruit(c){
+  const fruit=bananaGeometry(0xffce17,true),p=fruit.attributes.position,uv=fruit.attributes.uv;
+  const rings=[];
+  for(let i=0;i<p.count;i++){
+    if(uv.getX(i)===0)rings.push({x:-p.getX(i)*424,lo:Infinity,hi:-Infinity});
+    const r=rings.at(-1),y=-p.getY(i)*424;
+    r.lo=Math.min(r.lo,y);r.hi=Math.max(r.hi,y);
+  }
+  fruit.dispose();
+  c.save();c.translate(254,436);c.rotate(-.22);
+  c.beginPath();
+  for(const r of rings)c.lineTo(r.x,r.lo);
+  for(const r of rings.reverse())c.lineTo(r.x,r.hi);
+  c.closePath();c.strokeStyle="#53271e";c.lineWidth=16;c.lineJoin="round";c.stroke();
+  c.clip();c.fillStyle="#ffbf15";c.fillRect(-210,-160,420,320);
+  c.fillStyle="#70311a";c.fillRect(164,-160,46,320);c.fillRect(-210,-160,44,320);
+  c.strokeStyle="#ffe977";c.lineWidth=9;c.beginPath();
+  for(const r of rings)if(Math.abs(r.x)<128)c.lineTo(r.x,r.lo+.31*(r.hi-r.lo));
+  c.stroke();c.restore();
+}
+
 function staffCorner(root,kit,p) {
   const {group,box,label,decal}=kit;
   for(const {id,x,z} of staffParking) {
@@ -617,15 +639,13 @@ function staffCorner(root,kit,p) {
     type(c,p.garyDefeated?"MISSING":"LUNCH",w/2,117,73,"#fff7db",w-114);
     type(c,p.garyDefeated?"DENNIS":"STAFF ONLY",w/2,234,64,"#232238",w-106);
     if(p.garyDefeated) {
-      c.lineCap="round";c.lineWidth=76;c.strokeStyle="#583123";c.beginPath();
-      c.moveTo(133,360);c.quadraticCurveTo(140,586,377,459);c.stroke();
-      c.lineWidth=63;c.strokeStyle="#ffc331";c.stroke();
+      drawMissingFruit(c);
       type(c,"HAVE YOU SEEN ME?",w/2,627,39,"#832226",w-90);
     }
     for(let i=0;i<5;i++){
       c.fillStyle="#294359";c.fillRect(85,692+i*16,335,6);
     }
-  });
+  },false,p.garyDefeated?1536:512);
   door.name="Fridge door";
   return door;
 }

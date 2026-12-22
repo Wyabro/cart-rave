@@ -1,3 +1,4 @@
+import {bananaGeometry} from "../levels/displayBananas.js";
 // Chapter 1 accessories sit on the visual root. The cart still owns its face,
 // wheel pivots, paint and physics. Front points down local -Z.
 import { EMPLOYEE_IDS, FINISHES, FINISH_PARTS } from "../../shared/uniform.js";
@@ -64,6 +65,7 @@ function makeKit(parent, material, cartons = false) {
       const start = shape.userData.kraft ? .503 : .003;
       for (let i = 0; i < uv.count; i++) uv.setX(i, start + .494 * uv.getX(i));
     }
+    if(color===null){parts.push(g);return;}
     const count = g.attributes.position.count;
     const rgb = new THREE.Color();
     if (typeof color !== "function") rgb.setHex(color);
@@ -444,8 +446,7 @@ function goldRim(k, isRave) {
 }
 
 function bananas(k) {
-  // Packed in three rows, with a supporting crate and a price sticker on
-  // every banana. Both ends narrow into a dark tip.
+  // Shared display fruit in three rows on a supporting crate.
   k.box(0x895524,0,-.53,-.085,1.183,.779,1.445);
   k.box(0xb86a2a,0,-.133,-.085,1.234,.114,1.488);
   for (const s of [-1,1]) {
@@ -453,18 +454,8 @@ function bananas(k) {
     for (const t of [-1,1]) k.box(0x864621,.531*s,-.063,-.085+.741*t,.102,.158,.072);
   }
   function banana(x,y,z,r,s,color,tilt,splay) {
-    const arc = [
-      [-.547,.308,0],[-.489,.208,.054],[-.403,.148,.084],[-.194,.037,.108],
-      [.041,0,.12],[.249,.043,.108],[.424,.128,.069],[.509,.21,0],
-    ];
-    const point = (u,v) => [x+s*r*u,y+r*(v+tilt*u),z+splay*u*r];
-    k.sweep(color,arc.map(([u,v,w]) => [...point(u,v),w*r,w*r]));
-    const [sx,sy,sz] = point(-.499,.25);
-    const [tx,ty,tz] = point(.467,.174);
-    const [px,py,pz] = point(.08,.008);
-    k.disc(0x61371c,sx,sy,sz,.037*r,.132*r,s*(.551+tilt));
-    k.disc(0x865222,tx,ty,tz,.024*r,.089*r,s*(-.805+tilt));
-    k.oval(paper,px,py,pz-.112*r,.066*r,.042*r,.016*r,.192*s);
+    const fruit=bananaGeometry(color,false,true).scale(1.19*r,.92*r,.92*r);
+    k.put(fruit,null,x,y+.083*r,z,0,s<0?Math.PI-splay:-splay,tilt);
   }
   for (let i=0; i<6; i++) {
     const s = i%2 ? 1 : -1;

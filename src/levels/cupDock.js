@@ -1,3 +1,4 @@
+import { looseBanana } from "./displayBananas.js";
 // A miniature soundstage. No gameplay geometry, lights or cameras are shared
 // with the arena loading behind the scene.
 import * as T from "three";
@@ -84,16 +85,9 @@ export function createRedPusher(parent, { box, disk }) {
   return { p };
 }
 
-function exhibits(parent, { box, sign, disk, shape }) {
+function exhibits(parent, { box, sign }) {
   const fruit = group(parent);
-  const curve = new T.CatmullRomCurve3([
-    new T.Vector3(-.48,.19,0),new T.Vector3(-.24,.044,0),
-    new T.Vector3(.12,0,0),new T.Vector3(.37,.095,0),new T.Vector3(.48,.23,0),
-  ]);
-  shape(fruit,new T.TubeGeometry(curve,18,.105,8,false),0xffd017,0,0,0);
-  disk(fruit,0x754115,.52,.29,0,.046,.192).rotation.set(0,0,-.55);
-  disk(fruit,0x754115,-.532,.22,0,.046,.091).rotation.set(0,0,.9);
-  sign(fruit,-.09,.025,.103,.16,.079,["4011"],"#f8f7ed");
+  fruit.add(looseBanana());
   const folder = group(parent);
   box(folder,0xbe824b,0,0,0,3.6,2.16,.13,.05);
   box(folder,0xbe824b,-1.13,1.05,0,1.29,.41,.12,.055);

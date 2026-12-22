@@ -25,7 +25,7 @@ const newBoss = () => ({
 });
 
 /** @typedef {ReturnType<typeof newBoss>} Gary */
-/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories, openingSeen?: boolean, gary?: Gary, marks?: {complaint?:boolean,home?:boolean,away?:boolean}}} Profile */
+/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories, openingSeen?: boolean, lateSeen?: boolean, gary?: Gary, marks?: {complaint?:boolean,home?:boolean,away?:boolean}}} Profile */
 function validBoss(boss, run) {
   if (boss === undefined) return true; // Existing Cup
   if (!boss || run.results.includes(null) || (boss.active && run.active)) return false;
@@ -41,6 +41,7 @@ const bossId = data => data.gary?.active ? `${data.run.runId}:gary:${data.gary.s
 /** @param {any} data @returns {data is Profile} */
 export function isCupProfile(data) {
   return isValidCupRun(data?.run) && isValidCupMemories(data?.memories)
+    && (data.lateSeen === undefined || typeof data.lateSeen === "boolean")
     && (data.openingSeen === undefined || typeof data.openingSeen === "boolean")
     && (data.marks === undefined || (data.marks && typeof data.marks === "object" && !Array.isArray(data.marks)
       && Object.keys(data.marks).every(k => ["complaint", "home", "away"].includes(k) && typeof data.marks[k] === "boolean")))
@@ -158,6 +159,7 @@ export function getCupScreenModel() {
   const run = profile?.run ?? createCupRun("preview");
   return {
     message, difficulty: run.difficulty, qualified: isCupQualified(run),
+    showLate: !!profile?.gary?.wins && !profile.lateSeen,
     showOpening: !!profile && !profile.openingSeen,
     gary: { ...(profile?.gary ?? newBoss()), available: !!profile && !live && isCupQualified(run) },
     history: profile?.memories.aheadOf ?? {},
@@ -169,6 +171,12 @@ export function getCupScreenModel() {
       available: !!profile && !live && (i === 0 || !!run.results[i - 1]),
     })),
   };
+}
+
+export function finishCupLate(){
+  if(!profile?.gary?.wins||live||profile.lateSeen)return;
+  profile.lateSeen=true;
+  persist();
 }
 
 export function finishCupOpening() {

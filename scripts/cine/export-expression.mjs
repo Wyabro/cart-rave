@@ -81,9 +81,9 @@ export async function exportCut(p,dir,seconds=20,rank=1){
     canvas.style.visibility="visible";
     const out=document.createElement("canvas");out.width=1280;out.height=720;
     const ctx=out.getContext("2d");
-    window.capture=(t,muted)=>{
+    window.capture=(t,muted,standard)=>{
       const shot=shots.findLast(b=>b.startSec<=t);
-      stage.render(shot,t-shot.startSec);
+      if(standard)stage.renderAt(t,false);else stage.render(shot,t-shot.startSec);
       ctx.drawImage(canvas,0,0);
       if(shot.id==="rooftop_title"||shot.id==="tuesday")ctx.drawImage(captions.roof,64,641-captions.roof.height);
       if(shot.id==="manager"&&captions.retry&&!muted)ctx.drawImage(captions.retry,64,22);
@@ -92,7 +92,8 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       return out.toDataURL("image/jpeg",.97).split(",")[1];
     };
   });
-  for(const name of rank===2?["second-place"]:["full-mix","muted-gag","reduced-motion"]){
+  const late=await p.evaluate(()=>scene==="late");
+  for(const name of late?["full-mix","standard","muted-gag","reduced-motion"]:rank===2?["second-place"]:["full-mix","muted-gag","reduced-motion"]){
     const muted=name==="muted-gag";
     if(name==="reduced-motion")await p.evaluate(async()=>{
       stage.dispose();
@@ -104,7 +105,7 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       "-c:v","libx264","-crf","15","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"],{stdio:["pipe","inherit","inherit"]});
     const done=once(enc,"close");
     for(let i=0;i<seconds*30;i++){
-      const data=await p.evaluate(([t,m])=>capture(t,m),[i/30,muted]);
+      const data=await p.evaluate(([t,m,b])=>capture(t,m,b),[i/30,muted,name==="standard"]);
       if(!enc.stdin.write(Buffer.from(data,"base64")))await once(enc.stdin,"drain");
     }
     enc.stdin.end();assert.equal((await done)[0],0);console.log(name);

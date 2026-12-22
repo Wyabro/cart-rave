@@ -105,6 +105,24 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if(shot?.late){
+        if(id==="trophy"){
+          fx(.51,124,.19,.13,54);fx(.52,1246,.84,.064);fx(.69,852,.53,.034);
+        }
+        if(id==="missingPoster")fx(.04,61,2,.027,63);
+        if(id==="assignment"){
+          scrape(.04,.88,.13,.67);
+          for(let i=0;i<12;i++)fx(.05+.07*i,301,.045,.042,189);
+          fx(.93,760,.18,.062);
+        }
+        if(id==="overtimeClock"){
+          fx(.98,730,.062,.062,260);fx(1.98,730,.062,.062,260);
+          scrape(1.26,.66,.138,.91);
+        }
+        if(id==="minute"){fx(.83,756,.097,.123,211);fx(.89,174,.134,.093,78);}
+        if(id==="caught"){fx(.15,394,.54,.071,783);scrape(.14,.56,.126,.84);fx(.68,156,.085,.13,72);}
+        return;
+      }
       if(shot?.manager){
         if(id==="refrigeration"){
           fx(.17,115,.28,.17,37);scrape(.42,1.79,.25,.89);
