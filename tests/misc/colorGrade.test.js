@@ -55,6 +55,7 @@ describe("CINE-01 driving camera looks", () => {
     const u = parts.arcadePass.uniforms;
     const params = getDebugParams();
     const originalGrade = params.nightGrade;
+    const originalSundial = params.sundialGrade;
     try {
       const scale = parts.bloomPass.userData.bloomScale < 1 ? 1.2 : 1;
       for (const [id, exposure, bloom, curve] of [
@@ -75,6 +76,11 @@ describe("CINE-01 driving camera looks", () => {
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
         expect(u.uGradeHighlights.value.length() > 0).toBe(Boolean(curve));
       }
+      params.sundialGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "zanzibar");
+      expect(u.uGradeCurve.value.toArray()).toEqual([0.145, 0.018, -0.009, 1.035]);
+      applyArcadeColorGrade(parts.arcadePass, "rooftop");
+      expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
       params.nightGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "rooftop");
       expect(u.uGradeCurve.value.toArray()).toEqual([0.16, 0.024, 0.015, 1.075]);
@@ -82,6 +88,7 @@ describe("CINE-01 driving camera looks", () => {
       expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
     } finally {
       params.nightGrade = originalGrade;
+      params.sundialGrade = originalSundial;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();
     }

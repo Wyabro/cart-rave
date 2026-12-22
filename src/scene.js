@@ -738,8 +738,11 @@ const ArcadeFxShader = {
         vec3 tint = mix(uGradeShadows, uGradeHighlights, smoothstep(0.27, 0.62, y));
         vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
         graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
-        vec3 tip = max(graded - 0.86, vec3(0.0));
-        graded = min(graded, vec3(0.86)) + 0.14 * (1.0 - exp(-tip / 0.14));
+        // Below the highlight knee the roll-off is exactly the identity.
+        if (max(max(graded.r, graded.g), graded.b) > 0.86) {
+          vec3 tip = max(graded - 0.86, vec3(0.0));
+          graded = min(graded, vec3(0.86)) + 0.14 * (1.0 - exp(-tip / 0.14));
+        }
         color.rgb = mix(s, max(graded, vec3(0.0)), weight);
       }
       color.rgb *= vig;
@@ -815,8 +818,9 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const grade = levelId === "rooftop" && !getDebugParams().nightGrade
-    ? null : CONFIG.postFx.arenaGrade[levelId];
+  const { nightGrade, sundialGrade } = getDebugParams();
+  const skip = (levelId === "rooftop" && !nightGrade) || (levelId === "zanzibar" && !sundialGrade);
+  const grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);

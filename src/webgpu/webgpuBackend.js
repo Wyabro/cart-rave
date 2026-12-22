@@ -293,8 +293,11 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const tint = mix(u.uGradeShadows, u.uGradeHighlights, smoothstep(0.27, 0.62, y));
       const graded = vec3(y.add(curve)).add(s.sub(y).mul(u.uGradeCurve.w))
         .add(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
-      const tip = max(graded.sub(0.86), vec3(0));
-      const rolled = min(graded, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14));
+      const rolled = graded.toVar();
+      If(max(max(rolled.r, rolled.g), rolled.b).greaterThan(0.86), () => {
+        const tip = max(rolled.sub(0.86), vec3(0));
+        rolled.assign(min(rolled, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14)));
+      });
       rgb.assign(mix(s, max(rolled, vec3(0)), weight));
     });
     rgb.mulAssign(vig);

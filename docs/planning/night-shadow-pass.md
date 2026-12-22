@@ -153,4 +153,12 @@ Self-review on WebGL High in Chrome used one frozen driving view per arena. Rend
 
 GFX-5 uses `nightGrade=1` with Post FX on. Omit it to keep the original look. src/config.js sets a cool shadow tint, a small magenta highlight tint and a gentle lift in dark areas. src/scene.js selects this curve only for rooftop. Both renderers use the existing final shader. Exposure, bloom, reflections and UI stay unchanged. src/utils/debugParams.js holds the preview switch. Tests in tests/misc/colorGrade.test.js and tests/diagnostics/debugParams.test.js check defaults and switching arenas on both backends.
 
-Self-review compared the same driving frame with the curve off and on at 1600 × 900 on WebGL High and WebGPU Ultra. The roof has more blue separation. The boost arrows and cart colors remain visible. See local .diag-captures/grade-rooftop-{high,ultra}-{0,1}.jpg. Wyatt reviews the look next. Independent review is open.
+Self-review compared the same driving frame with the curve off and on at 1600 × 900 on WebGL High and WebGPU Ultra. The roof has more blue separation. The boost arrows and cart colors remain visible. See local .diag-captures/grade-rooftop-{high,ultra}-{0,1}.jpg. Wyatt approved the look. Independent review is open.
+
+## Sundial Station color grading
+
+GFX-5 keeps both color previews optional. Use sundialGrade=1 for Sundial Station and nightGrade=1 for Night Shift. src/config.js adds amber highlights and cooler deck shadows on Sundial. src/utils/debugParams.js and src/scene.js select the preview. Tests cover both renderers and arena changes.
+
+The shared WebGL and WebGPU shaders in src/scene.js and src/webgpu/webgpuBackend.js skip exponential highlight compression when all three components are at or below 0.86. The original function returns the input in this range. No frame rate gain is established.
+
+Self-review compared the original and optimized curves on frozen Night Shift driving views at 1600 × 900. Ultra matched exactly. On High, 18,531 pixels differed by at most one step per 8-bit channel. Sundial Station retained strong glare facing the sun. The yellow platform markings stayed visible in the sampled views. See local .diag-captures/sun.log and sun-links.log. High and Ultra reached gameplay in the release build. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews Sundial next. Independent review and midrange timing remain open.

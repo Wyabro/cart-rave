@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-5 Sundial Station.** Compare the default view with `sundialGrade=1` on High and Ultra. Face the sun and turn away. Check the yellow rim, cart colors and shadow detail.
+
 **GFX-5 Night Shift.** Compare the default view with `nightGrade=1` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.
 
 **GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the default view with `ao=0` on the same route. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
