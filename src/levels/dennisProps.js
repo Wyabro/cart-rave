@@ -47,7 +47,7 @@ function printForm(own,side=0){
   return lettering(c,own);
 }
 
-export function dennisProps({box,group,own,cast},holder,halves,peel,mic){
+export function produceHardware({box,own}){
   const brass=0xffba49,steel=0xb4c8cd,ink=0x10253a,red=0xac2534,cream=0xffedbd;
   function part(p,x,y,z,geo,color){
     const m=box(p,x,y,z,1,1,1,color,own(geo));
@@ -78,6 +78,50 @@ export function dennisProps({box,group,own,cast},holder,halves,peel,mic){
     pin(p,x,y,z,r,.009,brass);
     pad(p,x,y,z+.005,1.33*r,.004,.002,.001,ink).rotation.z=.41;
   }
+  return {brass,steel,ink,red,cream,part,pad,disc,pipe,pin,screw};
+}
+
+export function clipboardHalf(kit,half,rail,side){
+  const {group,own}=kit;
+  const {brass,steel,ink,red,cream,part,pad,pipe,pin,screw}=produceHardware(kit);
+  const split=[[0,.228],[-.039,.128],[.031,.052],[-.023,-.012],[.052,-.118],[-.01,-.196],[0,-.334]];
+  pipe(rail,[[0,0,-.062],[0,-.18,-.25],[0,-.21,-.56]],.034,steel);
+  pipe(rail,[[0,0,-.062],[0,.043,-.31],[0,.117,-.54]],.025,brass);
+  for(const z of [-.07,-.46])pad(rail,0,-.024,z,.119,.194,.079,.019,ink);
+  const outline=new T.Shape();
+  outline.moveTo(side*.045,.014);
+  outline.quadraticCurveTo(side*.045,.064,0,.064);
+  for(const [x,y] of split)outline.lineTo(x-side*.57,y-.18);
+  outline.lineTo(0,-.514);
+  outline.quadraticCurveTo(side*.045,-.514,side*.045,-.47);
+  outline.closePath();
+  part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0x783922);
+  for(let n=0;n<3;n++)pad(half,-side*.303,-.229+n*.004,.022+n*.004,.466,.503,.004,.002,cream);
+  const card=part(half,-side*.303,-.221,.034,new T.PlaneGeometry(.46,.49),0xffffff);
+  card.material.map=printForm(own,side);
+  const clamp=group(half,-side*.102,0,.069);
+  pad(clamp,0,0,0,.221,.106,.024,.012,steel);
+  pin(clamp,0,.012,.022,.023,.202,brass,"x");
+  pad(clamp,0,-.061,.018,.204,.036,.025,.009,ink);
+  pipe(clamp,[[-.072,-.054,.02],[-.081,.059,.042],[-.057,.095,.044],
+    [.057,.095,.044],[.081,.059,.042],[.072,-.054,.02]],.009,steel);
+  for(const sign of [-1,1]){
+    const spring=part(clamp,sign*.045,.012,.022,new T.TorusGeometry(.024,.003,6,20),ink);
+    spring.rotation.y=Math.PI/2;
+    for(let j=1;j<=3;j++){
+      const ring=spring.clone();ring.position.x+=sign*j*.007;clamp.add(ring);
+    }
+    screw(clamp,sign*.084,-.021,.015,.009);
+  }
+  pad(clamp,0,-.072,-.001,.196,.018,.047,.006,ink);
+  pin(rail,0,0,.015,.036,.079,ink);
+  screw(rail,0,0,.058,.022);
+  pad(half,-side*.051,-.267,.022,.081,.091,.006,.007,side<0?red:brass);
+}
+
+export function dennisProps(kit,holder,halves,peel,mic){
+  const {box,group,own,cast}=kit;
+  const {brass,steel,ink,red,cream,part,pad,disc,pipe,pin}=produceHardware(kit);
   // Ribbon microphone and the U-shaped yoke around its trunnions.
   disc(mic,.026,.22,.052,ink);
   disc(mic,.061,.19,.022,steel);
@@ -147,43 +191,11 @@ export function dennisProps({box,group,own,cast},holder,halves,peel,mic){
     sheet.visible=progress<.998;
   }
   const rails=[];
-  const split=[[0,.228],[-.039,.128],[.031,.052],[-.023,-.012],[.052,-.118],[-.01,-.196],[0,-.334]];
   for(const [i,half] of halves.entries()){
     const side=i?1:-1;
     const rail=group(holder,side*.57,.18,0);
     rails.push(rail);
-    pipe(rail,[[0,0,-.062],[0,-.18,-.25],[0,-.21,-.56]],.034,steel);
-    pipe(rail,[[0,0,-.062],[0,.043,-.31],[0,.117,-.54]],.025,brass);
-    for(const z of [-.07,-.46])pad(rail,0,-.024,z,.119,.194,.079,.019,ink);
-    const outline=new T.Shape();
-    outline.moveTo(side*.045,.014);
-    outline.quadraticCurveTo(side*.045,.064,0,.064);
-    for(const [x,y] of split)outline.lineTo(x-side*.57,y-.18);
-    outline.lineTo(0,-.514);
-    outline.quadraticCurveTo(side*.045,-.514,side*.045,-.47);
-    outline.closePath();
-    part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0x783922);
-    for(let n=0;n<3;n++)pad(half,-side*.303,-.229+n*.004,.022+n*.004,.466,.503,.004,.002,cream);
-    const card=part(half,-side*.303,-.221,.034,new T.PlaneGeometry(.46,.49),0xffffff);
-    card.material.map=printForm(own,side);
-    const clamp=group(half,-side*.102,0,.069);
-    pad(clamp,0,0,0,.221,.106,.024,.012,steel);
-    pin(clamp,0,.012,.022,.023,.202,brass,"x");
-    pad(clamp,0,-.061,.018,.204,.036,.025,.009,ink);
-    pipe(clamp,[[-.072,-.054,.02],[-.081,.059,.042],[-.057,.095,.044],
-      [.057,.095,.044],[.081,.059,.042],[.072,-.054,.02]],.009,steel);
-    for(const sign of [-1,1]){
-      const spring=part(clamp,sign*.045,.012,.022,new T.TorusGeometry(.024,.003,6,20),ink);
-      spring.rotation.y=Math.PI/2;
-      for(let j=1;j<=3;j++){
-        const ring=spring.clone();ring.position.x+=sign*j*.007;clamp.add(ring);
-      }
-      screw(clamp,sign*.084,-.021,.015,.009);
-    }
-    pad(clamp,0,-.072,-.001,.196,.018,.047,.006,ink);
-    pin(rail,0,0,.015,.036,.079,ink);
-    screw(rail,0,0,.058,.022);
-    pad(half,-side*.051,-.267,.022,.081,.091,.006,.007,side<0?red:brass);
+    clipboardHalf(kit,half,rail,side);
   }
   const brow=group(cast.gary.body,.34,.56,-1.131);
   pipe(brow,[[-.195,-.018,0],[-.068,.022,0],[.128,.026,.006],[.185,.001,.01]],.024,ink);

@@ -204,7 +204,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((shots[index].timeline || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

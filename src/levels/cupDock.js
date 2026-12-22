@@ -63,7 +63,7 @@ function makeCupStageKit() {
   return { box, disk, sign, shape };
 }
 
-function createRedPusher(parent, { box, disk }) {
+export function createRedPusher(parent, { box, disk }) {
   const p = group(parent);
   box(p,red,0,.57,0,1.72,.83,.94,.18);
   box(p,ink,0,.31,0,1.88,.21,.99,.07);

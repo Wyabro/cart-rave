@@ -1,0 +1,103 @@
+import {gsap} from "gsap";
+
+// Each campaign entry plays only its own part of this review timeline.
+export function managerBeats(phase=1){
+  let start=0;
+  function beat(id,duration,line="",at=0,title=""){
+    const b={id,duration,line,at,title,startSec:start,pictureDuration:duration,manager:true};
+    start=Number((start+duration).toFixed(2));
+    return b;
+  }
+  return [
+    beat("refrigeration",5.5,"GARY_005",.65),
+    beat("inspection",4.9,"GARY_002",.18),
+    beat("checklist",3,"GARY_008",.18),
+    beat("shutter",3,"GARY_003",1.29),
+    beat("closing",3,"GARY_004",.33),
+    beat("manager",2.95,"GARY_009",.16,"GARY   /   PHASE "+phase),
+    beat("banana",2.55),beat("organic",2.45,"GARY_001",.51),beat("classified",10),
+  ];
+}
+export function managerCut(scene,{phase,losses=1}){
+  const beats=managerBeats(phase);
+  if(scene==="victory")return beats.slice(6);
+  if(scene==="loss")return [beats[losses>=10?4:losses>=5?3:losses>=2?2:1]];
+  return [beats[scene==="gary"?5:0]];
+}
+
+export function directManager(steady=false){
+  const beats=managerBeats(),timeline=gsap.timeline({paused:true});
+  for(const b of beats)timeline.addLabel(b.id,b.startSec);
+  const c={};
+  function track(key,id,...keys){
+    c[key]=0;
+    let value=0;
+    for(const [at,duration,next,ease="sine.inOut"] of keys){
+      timeline.fromTo(c,{[key]:value},{[key]:next,duration,ease,immediateRender:false},timeline.labels[id]+at);
+      value=next;
+    }
+  }
+  track("chill","refrigeration",[.19,.47,1]);
+  track("lift","refrigeration",[.88,1.96,1,"power2.inOut"]);
+  track("rise","refrigeration",[1.23,1.76,1],[3,.32,.93]);
+  track("dolly","refrigeration",[.55,4.71,1]);
+  track("examine","inspection",[.1,.59,1],[1.21,.43,.55],[2.14,.84,0]);
+  track("mark","checklist",[.42,.38,.4],[.8,.29,1]);
+  track("door","shutter",[0,.81,1,"power2.in"],[.81,.14,.94],[.95,.18,1]);
+  track("peek","shutter",[1.06,.48,1]);
+  track("dark","closing",[.12,.42,1]);
+  track("clock","closing",[.57,.62,1]);
+  track("advance","manager",[.06,.72,1,"power2.out"]);
+  track("roll","banana",[0,1.45,1,"power1.out"],[1.45,.14,.989],[1.59,.2,1]);
+  track("dismay","banana",[1.67,.63,.74],[2.62,.38,1]);
+  track("read","banana",[1.47,.34,1],[2.31,.24,.14],[2.56,.31,1],[3.83,.63,0]);
+  track("print","classified",[.14,1.47,1,"power1.inOut"]);
+  track("lean","classified",[.32,1.41,1],[3.2,.38,0]);
+  track("badge","classified",[3.76,.31,1,"power3.in"],[4.07,.13,.91],[4.2,.16,1]);
+  track("turn","classified",[4.59,.62,1]);
+  track("photo","classified",[6.31,.95,1]);
+  track("tug","classified",[6.6,3.32,1,"none"]);
+  track("file","classified",[8.38,.61,1,"power2.in"],[8.99,.14,.984],[9.13,.1,1]);
+  function renderAt(time){
+    const t=Math.max(0,Math.min(37.35,time)),b=beats.findLast(b=>t>=b.startSec);
+    timeline.totalTime(t,true);
+    const {_gsap,...state}=/** @type {Record<string,number>} */(c);
+    const id=b.id,e=t-b.startSec,v=t-22.35;
+    let camera=[0,.85,5.3,0,1.26,0,37],focus=null;
+    let pitch=0,yaw=0,z=0,glance=0;
+    if(id==="refrigeration"){
+      const d=steady?0:c.dolly;
+      camera=[-1.72+1.16*d,.61+.21*d,4.77-.97*d,0,1.16+.34*c.rise,0,40-2*d];
+      pitch=.055*c.rise;focus=[3.9-.96*d,.88,3];
+      if(e>2.76&&e<3.52){camera=[-1.66,2.83,.17,-.77,2.42,-.81,27];focus=[1.38,.29,5];}
+    }else if(id==="inspection"){
+      camera=[-.53,.68,3.41,-.28,1.21,.8,39];
+      pitch=-.11*c.examine;glance=.37*c.examine;focus=[2,.66,4];
+    }else if(id==="checklist"){
+      camera=e<1.36?[-1.55,1.45,2.38,-1.24,.97,1.17,34]:[-1.5,1.42,3.51,-.42,1.17,.85,36];
+      glance=.58*(1-c.mark);pitch=-.055*(1-c.mark);
+    }else if(id==="shutter"){
+      camera=[0,.28,4.51,0,1.41,1,39];z=-.81+.68*c.peek;
+    }else if(id==="closing"){
+      camera=[.63,1.42,4.75,.76,1.52,-.69,39];yaw=.71*c.clock;pitch=.13*c.clock;glance=-.56*c.clock;
+    }else if(id==="manager"){
+      z=-.73+.73*c.advance;camera=[1.15,.96,4.46,0,1.23,0,39];
+    }else{
+      pitch=-.117*c.read-.072*c.lean;glance=.44*c.read-.55*c.lean-.54*c.turn;
+      if(v<1.43)camera=[-1.99,.34,3.63,-.73,.32,1.43,31];
+      else if(v<2.23){camera=[-.87,.54,1.97,-.735,.156,.968,36];focus=[.82,.24,4];}
+      else if(v<5){camera=[-.41,1.39,2.73,0,1.25,.84,37];focus=[1.59,.39,4];}
+      else if(v<5.82)camera=[1.98,1.41,3.38,.58,1.09,.75,38];
+      else if(v<8.49){camera=[1.31,1.31,2.61,1.28,1.148,1.24,38];focus=[1.37,.31,5];}
+      else if(v<10){camera=[-.74,.79,1.94,-.46,.735,1.02,29];focus=[.95,.23,5];}
+      else if(v<11.14){camera=[.43,1.58,.34,2.1,1.41,.41,36];focus=[1.76,.24,5];}
+      else if(v<12.57){camera=[-1.61,1.32,2.46,-1.31,1.07,1.22,36];focus=[1.28,.35,4];}
+      else if(v<13.49)camera=[1.36,1.61,1.67,2.17,.97,-2.6,33];
+      else{camera=[1.26,1.85,3.07,1.26,.59,1.91,38];focus=[1.65,.48,4];}
+    }
+    // Gary occupies the left bay. The display insert uses Scene 3's world mark.
+    if(v<10||v>=11.14){camera[0]-=2;camera[3]-=2;}
+    return {...state,t,id,elapsed:e,camera,focus,pitch,yaw,z,glance,light:0,sip:0};
+  }
+  return {renderAt,dispose:()=>timeline.kill()};
+}

@@ -1,0 +1,70 @@
+// @vitest-environment happy-dom
+import {describe,it,expect,vi} from "vitest";
+import {directManager,managerBeats} from "../../src/ui/managerShots.js";
+import {cupShots} from "../../src/ui/cupShots.js";
+import {cupCinematics} from "../../src/ui/cupCinematics.js";
+import {prepareCupVoices} from "../../src/ui/cupSceneSound.js";
+import {readFileSync} from "node:fs";
+
+vi.mock("howler",()=>({Howler:{ctx:{state:"running",decodeAudioData:async duration=>({duration})}}}));
+
+describe("Acting Manager",()=>{
+  it.each([false,true])("seeks all cuts and prop holds directly and in reverse, steady %s",steady=>{
+    const m=directManager(steady);
+    const times=managerBeats().flatMap(b=>[b.startSec,b.startSec+.12,b.startSec+b.duration-.001]);
+    const samples=times.concat([24.37,29.86,31.92,32.84,34.71,36.97,37.35]).map(m.renderAt);
+    for(const sample of samples.reverse()){
+      const fresh=directManager(steady);
+      expect(fresh.renderAt(sample.t)).toEqual(sample);
+      expect(m.renderAt(sample.t)).toEqual(sample);
+      expect(m.renderAt(sample.t)).toEqual(sample);
+      fresh.dispose();
+    }
+    expect(m.renderAt(24.37)).toMatchObject({roll:1,read:1});
+    expect(m.renderAt(29.86)).toMatchObject({print:1,badge:0});
+    expect(m.renderAt(31.92)).toMatchObject({badge:1,photo:0});
+    expect(m.renderAt(34.71)).toMatchObject({photo:1,file:0});
+    expect(m.renderAt(37.35).file).toBe(1);
+    m.dispose();
+  });
+  it("keeps every script line and each phase independent",()=>{
+    const script=readFileSync("docs/planning/produce-problems-screenplay.md","utf8");
+    const cuts=managerBeats();
+    for(const phase of [1,2,3]){
+      expect(cupShots("gary",{phase,retry:true})).toMatchObject([
+        {line:"GARY_009",duration:2.95,title:"GARY   /   PHASE "+phase}
+      ]);
+    }
+    expect(cupShots("refrigeration",{phase:3})).toEqual([cuts[0]]);
+    expect(cupShots("victory",{}).reduce((t,b)=>t+b.duration,0)).toBe(15);
+    for(const [i,b] of cuts.entries()){
+      if(b.line)expect(script).toContain(b.line);
+      if(i)expect(b.startSec).toBeCloseTo(cuts[i-1].startSec+cuts[i-1].duration);
+    }
+  });
+  it.each([[1,"inspection",4.9],[2,"checklist",3],[4,"checklist",3],[5,"shutter",3],[9,"shutter",3],[10,"closing",3],[33,"closing",3]])("selects loss %i", (losses,id,duration)=>{
+    expect(cupShots("loss",{losses})).toMatchObject([{id,duration}]);
+  });
+  it("unlocks replays from the existing save and keeps the latest dismissal",()=>{
+    const gary={starts:1,phase:1,wins:0,losses:0};
+    const rows=()=>cupCinematics({rows:[],matches:[],gary});
+    expect(rows().at(-1).cue).toBe("gary");
+    gary.phase=3;
+    expect(rows().at(-1).cue).toBe("refrigeration");
+    gary.losses=6;
+    expect(rows().at(-1).context.losses).toBe(6);
+    gary.wins=1;gary.phase=1;
+    expect(rows().slice(-3).map(s=>s.cue)).toEqual(["refrigeration","loss","victory"]);
+  });
+  it("holds the picture for a long take without shifting the printer cue",async()=>{
+    vi.stubGlobal("fetch",async()=>({ok:true,arrayBuffer:async()=>4}));
+    try{
+      const shots=cupShots("victory",{});
+      await prepareCupVoices(shots,new AbortController().signal);
+      expect(shots[1].duration).toBeCloseTo(4.78);
+      expect(shots[1].pictureDuration).toBe(2.45);
+      expect(shots[2].startSec).toBeCloseTo(27.35);
+      expect(cupShots("victory",{})[1].duration).toBe(2.45);
+    }finally{vi.unstubAllGlobals();}
+  });
+});

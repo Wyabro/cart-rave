@@ -5,6 +5,7 @@ import {FullScreenQuad} from "three/addons/postprocessing/Pass.js";
 // Hard cuts change marks immediately. Keep diagrams and two-carts-in-focus shots legible.
 export function focusMark(scene,s){
   const t=s.t;
+  if(scene==="manager")return s.focus;
   if(scene==="dennis"){
     if(t<1.3)return null;
     if(t<4.82)return [1.96,.64,4];

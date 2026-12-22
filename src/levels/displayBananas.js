@@ -60,7 +60,7 @@ function shape(pass, loose=false){
 }
 
 // Paint in peel coordinates. The sticker follows the fruit during the spring motion.
-function skin(own,dennis,loose=false){
+function skin(own,dennis,loose=false,organic=false){
   const size=loose?256:1024;
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=size;
@@ -90,7 +90,7 @@ function skin(own,dennis,loose=false){
     ctx.fill();
   }
   ctx.translate(512,521);
-  ctx.rotate(.074+(loose?Math.PI/2:0));
+  ctx.rotate(organic?Math.PI/2:.074+(loose?Math.PI/2:0));
   function oval(w,h,color){
     ctx.fillStyle=color;
     ctx.beginPath();
@@ -104,7 +104,11 @@ function skin(own,dennis,loose=false){
   ctx.textAlign="center";
   ctx.textBaseline="middle";
   ctx.font="900 81px Arial";
-  ctx.fillText(dennis?"DENNIS":"4011",0,4,264);
+  if(organic){
+    ctx.font="900 53px Arial";
+    ctx.fillText("ORGANIC",0,-17,249);
+    ctx.font="bold 38px Arial";ctx.fillText("94011",0,29);
+  }else ctx.fillText(dennis?"DENNIS":"4011",0,4,264);
   for(const y of [-51,50]){
     ctx.fillStyle="#ffdb6c";
     ctx.fillRect(-56,y,112,4);
@@ -113,6 +117,11 @@ function skin(own,dennis,loose=false){
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
   return own(new T.MeshStandardMaterial({map,roughness:.54}));
+}
+
+export function organicBanana(own){
+  const geo=own(shape(4).translate(.097,-.425,.108).rotateY(Math.PI/2).rotateZ(Math.PI/2));
+  return new T.Mesh(geo,skin(own,false,false,true));
 }
 
 // Regular produce only. Dennis stays in the story, never in a knockout.

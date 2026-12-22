@@ -10,7 +10,7 @@ export async function exportCut(p,dir,seconds=20,rank=1){
     const {cupShots,cupLines}=await import("/src/ui/cupShots.js");
     await import("/src/ui/styles/tokens.css");
     await import("/src/ui/styles/cupScene.css");
-    window.shots=scene==="lift"?cupShots("travel",{levelId:"rooftop",imitation:3}):cupShots(scene,{rank});
+    window.shots=scene==="manager"?(await import("/src/ui/managerShots.js")).managerBeats():scene==="lift"?cupShots("travel",{levelId:"rooftop",imitation:3}):cupShots(scene,{rank});
     window.lines=cupLines;
     const ctx=Howler.ctx=new OfflineAudioContext(1,48000*seconds,48000);
     Howler.masterGain=ctx.createGain();Howler.masterGain.connect(ctx.destination);
@@ -62,6 +62,20 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       const img=new Image();img.src=url;await img.decode();captions.roof=img;
     },"data:image/png;base64,"+png.toString("base64"));
   }
+  if(await p.evaluate(()=>scene==="manager")){
+    await p.evaluate(async()=>{
+      const root=document.querySelector("#cr-cup-scene");
+      root.dataset.shot="manager";
+      const title=document.createElement("div");
+      root.replaceChildren(title);title.className="cs-title";
+      title.textContent=shots.find(s=>s.id==="manager").title;
+      title.style.color="white";await document.fonts.ready;
+    });
+    const png=await p.locator(".cs-title").screenshot({omitBackground:true});
+    await p.evaluate(async url=>{
+      const img=new Image();img.src=url;await img.decode();captions.retry=img;
+    },"data:image/png;base64,"+png.toString("base64"));
+  }
   await p.evaluate(()=>{
     document.querySelector("#cr-cup-scene").remove();
     canvas.style.visibility="visible";
@@ -72,6 +86,7 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       stage.render(shot,t-shot.startSec);
       ctx.drawImage(canvas,0,0);
       if(shot.id==="rooftop_title"||shot.id==="tuesday")ctx.drawImage(captions.roof,64,641-captions.roof.height);
+      if(shot.id==="manager"&&captions.retry&&!muted)ctx.drawImage(captions.retry,64,22);
       const img=captions[shot.line];
       if(img&&!muted&&t>=shot.startSec+shot.at)ctx.drawImage(img,(1280-img.width)/2,697-img.height);
       return out.toDataURL("image/jpeg",.97).split(",")[1];

@@ -105,6 +105,56 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if(shot?.manager){
+        if(id==="refrigeration"){
+          fx(.17,115,.28,.17,37);scrape(.42,1.79,.25,.89);
+          fx(.8,49,1.94,.12,121);fx(2.79,168,.23,.12,35);
+          for(const at of [2.93,3.4])fx(at,1024,.095,.039,949);
+        }
+        if(id==="inspection")fx(.13,134,.42,.053,81);
+        if(id==="checklist"){
+          scrape(.42,.39,.2,.62);scrape(.82,.26,.24,.56);fx(1.11,545,.077,.063,184);
+        }
+        if(id==="shutter"){
+          scrape(0,.86,.27,.88);
+          for(let i=0;i<8;i++)fx(.088*i,119,.132,.054,56);
+          fx(.8,129,.34,.228,31);fx(1.08,358,.139,.066,103);
+        }
+        if(id==="closing"){
+          fx(.14,157,.21,.097,49);
+          for(const at of [.19,1.19,2.19])fx(at,718,.054,.045,271);
+        }
+        if(id==="manager"){scrape(.03,.69,.133,.89);fx(.73,97,.14,.085,61);}
+        if(id==="banana"){
+          for(const at of [.14,.39,.79,1.27])fx(at,128,.19,.076,57);
+          fx(1.45,181,.31,.138,46);scrape(1.45,.17,.113,.72);
+        }
+        if(id==="classified"){
+          // Open vowel chord swells under the printer. Cut it at the badge release.
+          const stop=3.76;
+          if(offset<stop-.025)for(const hz of [146.83,220,293.66,349.23,440,587.33]){
+            const source=ctx.createOscillator(),gain=ctx.createGain();
+            const start=ctx.currentTime,end=start+stop-offset;
+            source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(8),
+              new Float32Array([0,1,.49,.68,.23,.081,.124,.044])));
+            source.frequency.value=hz;
+            source.detune.setValueAtTime(-7+hz%9,start);
+            source.detune.linearRampToValueAtTime(5-hz%7,end);
+            gain.gain.setValueAtTime(.006+.046*offset/stop,start);
+            gain.gain.linearRampToValueAtTime(.052,end-.022);
+            gain.gain.linearRampToValueAtTime(0,end);
+            gain.connect(groups.music);play(source,gain,start);source.stop(end);
+          }
+          scrape(.13,1.47,.137,.74);
+          for(let i=0;i<19;i++)fx(.16+i*.076,298,.052,.027,206);
+          fx(1.61,671,.16,.064,507);
+          fx(4.07,178,.23,.129,39);fx(4.1,1207,.24,.071,1022);
+          scrape(6.29,.94,.198,.63);fx(7.24,547,.094,.057,93);
+          fx(7.49,87,1.32,.07,141);scrape(8.36,.65,.235,.89);
+          fx(8.99,143,.23,.16,41);scrape(8.96,.21,.25,.42);
+        }
+        return;
+      }
       if(shot?.dennis){
         if(id==="approach"){scrape(0,.71,.14,.86);fx(.05,108,.57,.061,58);}
         if(id==="manager"){fx(.29,132,.15,.077,44);scrape(4.08,.19,.106,.42);}
@@ -344,16 +394,6 @@ export function createCupSceneSound() {
         note(908, .14, .05, .1);
         note(908, .14, .05, .7);
       }
-      if (id === "classified") {
-        [440, 523.25, 493.88, 329.63].forEach((hz, i) => note(hz, .92, .04, i * .31, hz, true));
-      }
-      if (id === "inspection" || id === "organic" || id === "refrigeration") {
-        const emergency = id === "refrigeration";
-        if (emergency) note(38, 1.6, .22, 0, 230);
-        [73.42, 110, 146.83, 174.61, 220, 293.66].forEach((hz, i) =>
-          note(hz, emergency ? 4.5 : 2.35, .043, i * .054 + (id === "organic" ? 1.65 : 0), hz, true));
-      }
-      if (id === "banana") note(130, .25, .16, 1.88, 45);
     },
     voice(buffer, offset = 0) {
       if (!buffer || offset >= buffer.duration || ctx.state !== "running") return;

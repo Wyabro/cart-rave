@@ -1,3 +1,4 @@
+import {managerCut} from "./managerShots.js";
 import {dennisLines,dennisBeats} from "./dennisShots.js";
 import {refreshmentBeats,refreshmentLines} from "./refreshmentShots.js";
 import {roadBeats,roadLines} from "./roadShots.js";
@@ -38,7 +39,7 @@ export const cupLines = {
 const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration, title, line, at });
 
 export function cupShots(scene, context) {
-  const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
+  const { retry, levelId, complaints, imitation, rank } = context;
   switch (scene) {
     case "refreshments": return refreshmentBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "road": return roadBeats.map(b=>({...b,pictureDuration:b.duration}));
@@ -72,20 +73,10 @@ export function cupShots(scene, context) {
         : shot("boarding", 4.3, "", "WAYNE_001");
       return levelId === "backrooms" ? [boarding, arrival] : [boarding, shot("dispatch", 1.65), arrival];
     }
-    case "gary": return retry
-      ? [shot("manager", 2.95, "GARY   /   PHASE " + phase, "GARY_009", .16)]
-      : dennisBeats(rank);
-    case "refrigeration": return [shot("refrigeration", 5.5, "ACTING REGIONAL MANAGER", "GARY_005", .65)];
-    case "loss": {
-      const line = losses >= 10 ? "GARY_004" : losses >= 5 ? "GARY_003"
-        : losses >= 2 ? "GARY_008" : "GARY_002";
-      return [shot("dismissal", losses >= 10 ? 3 : losses >= 5 ? 2 : losses >= 2 ? 3 : 4.9, "", line, .18)];
-    }
-    case "victory": return [
-      shot("banana", 2.55),
-      shot("organic", 2.65, "", "GARY_001", .58),
-      shot("classified", 3.15),
-    ];
+    case "gary": return retry?managerCut(scene,context):dennisBeats(rank);
+    case "refrigeration":
+    case "loss":
+    case "victory": return managerCut(scene,context);
     default: return [];
   }
 }

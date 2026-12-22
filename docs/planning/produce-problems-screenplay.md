@@ -327,6 +327,25 @@ Use `node scripts/expression.mjs 8 --dennis` and `node scripts/check-opening-con
 
 **10–15 s.** Gary sees the empty spot again. He slides the photograph into a clear evidence sleeve on his damaged clipboard. In the background a red pusher crosses the loading bay. A folder marked **OPERATION CART RECOVERY** lands in the incoming tray. Cut to the existing victory rewards.
 
+### Scene 9 local cut
+
+The first Gary entrance still plays Scene 8. Scene 9 uses the existing phase, retry, result and Cinematics routes. A replay uses the latest loss count. The victory route returns to rewards. No fight, save or chapter rules changed.
+
+The review video joins the inserts in script order. Refrigeration starts at 0 seconds. The losses start at 5.5, 10.4, 13.4 and 16.4 seconds. The phase 1 retry starts at 19.4 seconds. Victory starts at 22.35 seconds. The game plays each insert separately.
+
+| Pass | Codex self-review |
+|---|---|
+| 01 | Put Gary at x −2 in the produce bay. Used a paused GSAP timeline, measured footprints and the original Scene 3 shelf angle. Compared direct and reverse seeks. |
+| 02 | Checked the clay cut at 8 fps. Reused the combat transporter, armor, red pusher, broken clipboard and display fruit. The ordinary banana rolls against the front wheel. |
+| 03 | Used the bay key at (4, 8, 5), power 2.1, fill 1.56, and rim at (−3.74, 2.7, 1.65), power 6. The cold cue reduces the key to 0.28 and raises the blue rim to 11. The closing cue turns off the receiving light. |
+| 04 | Checked the organic sticker, clock, printed reassignment, badge and incoming tray at 720p and 1080p. The photograph uses the Scene 4 portrait setup. No player cart or people appear. |
+| 05 | Checked cold air and the spinning beacon against the steady version. Reused room reflections, the bay fog from 7 to 25 and the scene lens. The paper moves through a fixed slot. |
+| 06 | Sampled 1,122 camera positions and five speaking poses. Checked subtitles at 1280×720, 1024×768 and 390×844. Camera data and field of view are in pass-06/camera.json. |
+| 07 | Checked three saved phases, refrigeration, all four loss thresholds, full victory, three skips, hide and resume, context loss, return focus and unchanged replay saves. |
+| 08 | Retained the seven Gary takes. Used temporary sounds and a synthesized chord for the choir. Exported the complete review, silent review and reduced-motion review at 1280×720 and 30 fps. |
+
+Run `node scripts/expression.mjs 8 --manager` and `node scripts/check-opening-continuity.mjs --manager`. Local evidence is in `.diag-captures/cine-ch1-s9-acting-manager/pass-01/` through `pass-08/`.
+
 ## Scene 10 · One Minute Late
 
 **10 seconds · Break room · First return after victory.** Let the player collect the trophy first. Keep the current chapter endpoint until Chapter 2 exists.

@@ -28,7 +28,8 @@ export function createBayScene(canvas,context,pass,scene=null){
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
   const motion=(scene?.direct??directPrinciple)(context.steady||context.reducedMotion);
-  const missing=scene?.name==="dennis";
+  const manager=scene?.name==="manager";
+  const missing=manager||scene?.name==="dennis";
   const refreshments=scene?.name==="refreshments";
   const road=scene?.name==="road",lift=scene?.name==="lift";
   const cast={},outfits=looks(context.imitation);
@@ -36,6 +37,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     if(!missing&&!refreshments&&(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen")))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
+    if(manager&&id!=="gary"){base.visible=false;continue;}
     if(pass===1){
       box(body,0,.28,.057,footprint.width,footprint.height-.56,2.073,look.hex);
       for(const x of [-.733,.733])for(const z of [-.568,.53])box(base,x,.316,z,.23,.632,.632,0xffffff);
@@ -67,6 +69,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     key.shadow.normalBias=.009;own(key.shadow);
     const lamp=new T.PointLight(0xffcc85,17,8);
     lamp.position.set(.8,3.6,-2);world.add(lamp);
+    staging?.lighting?.({fill,lamp,key});
   }
   if(pass>=5){
     const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
@@ -74,7 +77,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     room.dispose();gen.dispose();world.environmentIntensity=.23;
     world.fog=new T.Fog(0x423448,7,25);
   }
-  const ready=pass===1?Promise.resolve():Promise.all([bay.ready,...Object.entries(cast).map(([id,a])=>
+  const ready=pass===1?Promise.resolve():Promise.all([bay.ready,...Object.entries(cast).filter(([id])=>!manager||id==="gary").map(([id,a])=>
     dress(id,a,outfits[id],context,abort.signal))]).then(()=>{
       if(abort.signal.aborted)return;
       for(const pivot of cast.gary?.wheels??[]){
@@ -162,7 +165,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     return edge("tripo_part_7",-1)-edge("PerfectTie",1);
   }
   return {ready,renderAt,checkTie,render(shot,t){
-    const duration=(scene?.beats??principleBeats).find(b=>b.id===shot.id).duration;
+    const duration=shot.pictureDuration??(scene?.beats??principleBeats).find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){
     abort.abort();motion.dispose();staging?.dispose?.();
