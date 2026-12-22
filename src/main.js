@@ -119,6 +119,7 @@ import {
   enableModeMenuButtons,
 } from "./orchestration/menuPlayEntry.js";
 import { syncHighAO } from "./highAmbientOcclusion.js";
+import { syncArenaLighting } from "./graphics/lightingPass.js";
 import { getQualityTier, setQualityTier, setSessionQualityTier } from "./utils/qualityMode.js";
 
 // * URL level / quality boot side effects (must run before renderer creation in main()).
@@ -706,6 +707,7 @@ async function main() {
   if (!gameRefs.bloomEnabled && bloomPass) bloomPass.enabled = false;
   if (!gameRefs.fxPassEnabled && gameRefs.fxPass) gameRefs.fxPass.enabled = false;
   syncHighAO(composer, getQualityTier(), gameRefs.fxPassEnabled);
+  syncArenaLighting(composer, getQualityTier(), gameRefs.fxPassEnabled);
   // * URL ablation / postmin — after user toggles so disabled flags still win for QA.
   applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
 
@@ -1058,6 +1060,7 @@ async function main() {
       gameRefs.bloomEnabled = next;
       gameRefs.fxPassEnabled = next;
       syncHighAO(composer, getQualityTier(), next);
+      syncArenaLighting(composer, getQualityTier(), next);
       settingsStore.getState().setBloomEnabled(next);
       settingsStore.getState().setFxPassEnabled(next);
       if (bloomPass) bloomPass.enabled = next;

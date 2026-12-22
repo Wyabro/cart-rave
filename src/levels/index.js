@@ -8,6 +8,7 @@ import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { clearLevelLod } from "../utils/levelLod.js";
 import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
+import { installArenaLighting } from "../graphics/arenaLighting.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { ARENA_BY_ID } from "./arenaCatalog.js";
 import { FREE_LEVEL } from "../unlockConfig.js";
@@ -165,6 +166,7 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
         await installDeckGI(resolved, scene, result);
       }
     }
+    if (!menuPreview && world) await installArenaLighting(resolved, scene, result, /** @type {any} */ (options.getCarts));
   } catch (err) {
     restoreOverrides();
     throw err;

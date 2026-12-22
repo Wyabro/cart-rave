@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { syncHighAO } from "./highAmbientOcclusion.js";
+import { aimReflections, reflectionCapture } from "./graphics/arenaLighting.js";
+import { installLightingShaders } from "./graphics/lightingShaders.js";
+import { syncArenaLighting } from "./graphics/lightingPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
@@ -383,6 +386,7 @@ function sceneUsesModuleEnvironment(scene) {
  */
 export function releaseArenaEnvironment(scene) {
   if (!scene || !roomEnvTexture) return;
+  webgpuBackendModule?.setArenaEnvironment(scene, null);
   if (sceneUsesModuleEnvironment(scene)) {
     scene.environment = roomEnvTexture;
     scene.environmentIntensity = environmentIntensity;
@@ -408,7 +412,7 @@ export function releaseArenaEnvironment(scene) {
 export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!renderer || !scene || !roomEnvTexture) return false;
   if (!sceneUsesModuleEnvironment(scene)) return false;
-  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] : undefined;
+  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] ?? reflectionCapture(levelId) : undefined;
   const { ablate } = getDebugParams();
   const wanted = Boolean(cfg)
     && getQualityKnobs().arenaEnvironment
@@ -418,6 +422,8 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   // * The capture itself is lit by the neutral probe, so repeat captures are identical.
   scene.environment = roomEnvTexture;
   scene.environmentIntensity = environmentIntensity;
+  aimReflections(null);
+  webgpuBackendModule?.setArenaEnvironment(scene, null);
   if (arenaEnvTarget) {
     arenaEnvTarget.dispose();
     arenaEnvTarget = null;
@@ -443,6 +449,10 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!arenaEnvTarget) return false;
   scene.environment = arenaEnvTarget.texture;
   scene.environmentIntensity = cfg.intensity;
+  if (reflectionCapture(levelId) === cfg) {
+    aimReflections(levelId, cfg.probeHeight);
+    if (isWebGpuRenderer(renderer)) webgpuBackendModule?.setArenaEnvironment(scene, arenaEnvTarget.texture, cfg.intensity);
+  }
   return true;
 }
 
@@ -1442,6 +1452,7 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
   if (bloomPass) bloomPass.enabled = knobs.postFx && (userFx.bloomEnabled ?? true);
   if (arcadePass) arcadePass.enabled = knobs.postFx && (userFx.fxPassEnabled ?? true);
   syncHighAO(composer, tier, userFx.fxPassEnabled ?? true);
+  syncArenaLighting(composer, tier, userFx.fxPassEnabled ?? true);
   if (renderer) {
     // * knobs.renderScale (LOW 0.75) folds into the effective ratio so tier steps shrink
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
@@ -1570,6 +1581,7 @@ export function setBloomPipeline(parts, mode, opts = {}) {
 export function createComposer(renderer, scene, camera) {
   // Use the same arena rules at boot and on swaps.
   const dbg = getDebugParams();
+  installLightingShaders();
   const bloomAfterOutput = !useHdrBloom(dbg.bloomPipe, dbg.level);
   const bloomType = bloomAfterOutput ? THREE.UnsignedByteType : null;
   // * Boot level from URL/bookmark if present so neon vs Storerooms knobs start right.
@@ -1626,6 +1638,7 @@ export function createComposer(renderer, scene, camera) {
   renderPass.clearColor = new THREE.Color(getFogColor());
   composer.addPass(renderPass);
   syncHighAO(composer, getQualityTier());
+  syncArenaLighting(composer, getQualityTier());
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.

@@ -64,6 +64,8 @@ import { velocity } from "three/tsl";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { arenaLighting } from "./lightingTsl.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
 import * as storeroomsNightShiftTsl from "./storeroomsNightShiftTsl.js";
@@ -135,6 +137,8 @@ export const tsl = {
     return sky;
   },
 };
+
+export { setArenaEnvironment } from "./lightingTsl.js";
 
 /** Lazy Cart Rave WebGPU Ultra FX (GI bounce, neon underglow, GPU motes & sparks — M4 GFX-06). */
 export const ultraFx = cartRaveUltraFx;
@@ -503,6 +507,12 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     litSceneColor = sceneColor;
   }
 
+  // Haze and floor reflections sit over the shaded arena, before bloom.
+  const lightingFlags = getDebugParams();
+  const lightingNode = lightingFlags.volumetrics || lightingFlags.reflections
+    ? arenaLighting(scenePass.getTextureNode("depth"), sceneColor, camera) : null;
+  if (lightingNode) litSceneColor = lightingNode.over(litSceneColor);
+
   const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
   let bloomNode;
 
@@ -728,6 +738,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       }
       graphs.clear();
       temporal?.dispose();
+      lightingNode?.dispose();
       aoPass?.dispose?.();
       scenePass?.dispose?.();
     },
