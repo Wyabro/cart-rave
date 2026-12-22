@@ -75,6 +75,7 @@
  * @property {boolean|null} checkoutGrade Tier override (0 original, 1 approved). The Last Checkout preview (?checkoutGrade=1).
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
+ * @property {boolean} sundialMaterials Sundial deck wear preview.
  * @property {boolean} nightMaterials Night Shift roof wear preview.
  * @property {boolean} bakedGI Allow baked deck lighting on High and Ultra.
  * @property {boolean} sundialGI Allow Sundial Station deck lightmap.
@@ -281,6 +282,7 @@ function parseDebugParams(search) {
     checkoutGrade: gradeOverride("checkoutGrade"),
     redRockGrade: gradeOverride("redRockGrade"),
     sundialGrade: gradeOverride("sundialGrade"),
+    sundialMaterials: params.get("sundialMaterials") === "1",
     nightMaterials: params.get("nightMaterials") === "1",
     bakedGI: gradeOverride("bakedGI") ?? true,
     sundialGI: gradeOverride("sundialGI") ?? gradeOverride("bakedGI") ?? true,

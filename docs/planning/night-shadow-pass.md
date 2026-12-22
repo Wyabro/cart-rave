@@ -402,3 +402,11 @@ GFX-31. Start Night Shift on High or Ultra with `?nightMaterials=1`. Omit the sw
 The rooftop builder passes the debug flag to nightShiftMaterials.js. The existing roof texture bake adds wet runoff, polished strips, worn seams and paired tire arcs. No extra texture or render pass. Cart materials and gameplay are unchanged.
 
 Codex self-review checked matched High and Ultra images (materials-high.jpg and materials-ultra.jpg under .diag-captures). Build gameBoot-DdQoWLFB passed QA including 3,923 tests. High driving review run-QTc2vT passed for six seconds. Four fresh Solo drives with preview on and off across High WebGL and Ultra WebGPU loaded the default map with no browser errors. Independent review, Wyatt's visual check and material generation timing remain open.
+
+### Sundial Station materials
+
+Wyatt approved Night Shift. The roof sampler now skips distance calculations outside the wheel arcs. The three 1024-square production texture buffers matched the previous SHA-256 hashes. Four alternating Node runs per version took 353/310/310/298 ms before and 337/294/290/300 ms after (median 310 to 297 ms). This measures only roof texture creation. Night Shift remains available with `?nightMaterials=1`.
+
+Sundial Station uses `?sundialMaterials=1` at gameplay arena creation on High and Ultra. The default remains off. zanzibarPlatform.js draws aligned wear into the existing color and roughness canvases before runoff and route markings. It increases the existing normal scale from 0.55 to 0.72. No added texture or render pass. Debug parameters and their tests keep the two previews independent.
+
+Codex self-review checked matched High WebGL and Ultra WebGPU views. The active WebGPU deck uses a MeshPhysicalNodeMaterial with a 160-pixel lightmap. Build index-Cfn-vfyo passed QA (3,924 tests). Six-second High driving checks passed on Sundial (run-4ulN4Q) and Night Shift (run-D5wzra). Wyatt's visual review, independent review and Sundial load timing remain open.

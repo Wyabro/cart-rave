@@ -413,12 +413,17 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
     // Two broken pairs of wheel arcs through the turning lanes. Their
     // edges fade across several texels to keep distant highlights stable.
     const breakup = runoffNoise(xM * 0.86, zM * 0.86, seed ^ 0x46df5319);
-    const turnA = Math.hypot(xM - 4.3, zM + 2.9) - 12.4;
-    const turnB = Math.hypot(xM + 6.7, zM - 4.1) - 10.8;
-    const rubber = Math.max(
-      poolFalloff((Math.abs(turnA) - 0.58) / 0.22, (xM - 10) / 10),
-      poolFalloff((Math.abs(turnB) - 0.58) / 0.19, (zM + 5) / 7),
-    ) * (0.32 + 0.68 * breakup);
+    // Reject texels outside each arc's falloff before computing its radius.
+    let rubber = 0;
+    if (xM > 0 && xM < 20 && Math.abs(zM + 2.9) < 13.2) {
+      const radius = Math.sqrt((xM - 4.3) ** 2 + (zM + 2.9) ** 2);
+      rubber = poolFalloff((Math.abs(radius - 12.4) - 0.58) / 0.22, (xM - 10) / 10);
+    }
+    if (zM > -12 && zM < 2 && Math.abs(xM + 6.7) < 11.57) {
+      const radius = Math.sqrt((xM + 6.7) ** 2 + (zM - 4.1) ** 2);
+      rubber = Math.max(rubber, poolFalloff((Math.abs(radius - 10.8) - 0.58) / 0.19, (zM + 5) / 7));
+    }
+    rubber *= 0.32 + 0.68 * breakup;
     // Water sits in low areas beside welds. Raised metal stays exposed.
     const metal = isBattenZ || isSubJointX;
     const water = metal ? 0 : Math.min(1, Math.max(0, (damp - 0.12) * 2.1));

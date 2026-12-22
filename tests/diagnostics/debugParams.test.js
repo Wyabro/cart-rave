@@ -319,3 +319,10 @@ it("requires an explicit Night Shift roof preview", async () => {
   expect((await load("")).getDebugParams().nightMaterials).toBe(false);
   expect((await load("?nightMaterials=1")).getDebugParams().nightMaterials).toBe(true);
 });
+
+it("keeps Sundial deck wear separate from the Night Shift preview", async () => {
+  expect((await load("?nightMaterials=1")).getDebugParams().sundialMaterials).toBe(false);
+  expect((await load("?sundialMaterials=1")).getDebugParams()).toMatchObject({
+    sundialMaterials: true, nightMaterials: false,
+  });
+});

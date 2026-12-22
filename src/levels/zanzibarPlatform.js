@@ -22,7 +22,8 @@
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
-import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -283,6 +284,50 @@ function buildCoastalFinish(kind) {
   return map;
 }
 
+// Repeat the same metre-space strokes on the color and roughness canvases.
+// Work below the runoff and markings so wet spots and lane paint stay intact.
+function paintPlateWear(ctx, size, circumR, roughness) {
+  const rand = makeCityRng(0x527a);
+  const scale = size / (2 * circumR);
+  const outer = circumR * COS_HALF;
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(scale, scale);
+  for (let sector = 0; sector < 8; sector++) {
+    ctx.rotate(Math.PI / 4);
+    for (const radius of [8.5, 14.5, 20.5, 26.5]) {
+      if (radius >= outer - 2.5) continue;
+      const x = radius * COS_HALF;
+      const half = x * Math.tan(HALF_ANGLE);
+      // Salt dulls the joint. The exposed lip catches the setting sun.
+      const edge = ctx.createLinearGradient(x - 0.32, 0, x + 0.36, 0);
+      edge.addColorStop(0, "transparent");
+      edge.addColorStop(0.36, roughness ? "#ccc" : "rgba(45,32,27,0.36)");
+      edge.addColorStop(0.66, roughness ? "#484848" : "rgba(240,223,192,0.33)");
+      edge.addColorStop(1, "transparent");
+      ctx.fillStyle = edge;
+      ctx.fillRect(x - 0.32, -half, 0.68, half * 2);
+      // Interrupted tangential brushing on the traffic side of each plate.
+      for (let i = 0; i < 34; i++) {
+        const offset = rand() * 4.8;
+        const y = (rand() - 0.5) * (2 * half - 2);
+        const length = 0.25 + rand() * 1.7;
+        ctx.fillStyle = roughness ? "rgba(50,50,50,0.48)" : "rgba(219,230,240,0.16)";
+        ctx.fillRect(x + offset, y - length / 2, 0.045 + rand() * 0.11, length);
+      }
+    }
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = roughness ? "#d8d8d8" : "rgba(25,31,39,0.18)";
+      ctx.fillRect(outer - 4.15, side * 6.3 - 2.5, 1.1, 5);
+      ctx.fillStyle = roughness ? "#616161" : "rgba(226,218,195,0.28)";
+      for (let j = 0; j < 14; j++) {
+        ctx.fillRect(outer - 4.06, side * 6.3 + j * 0.35 - 2.4, 0.92, 0.14);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // Use the same outlines on the color and roughness maps at either resolution.
 function paintDeckRunoff(ctx, size, circumR, roughness) {
   const rand = makeCityRng(0x5a17);
@@ -320,9 +365,10 @@ function paintDeckRunoff(ctx, size, circumR, roughness) {
  * flats), and helipad-style podium markings.
  *
  * @param {number} circumR Deck circumradius in meters.
+ * @param {boolean} detailed Enable deck wear.
  * @returns {THREE.CanvasTexture}
  */
-function buildDeckTexture(circumR) {
+function buildDeckTexture(circumR, detailed) {
   const rand = makeCityRng(931);
   const size = isLowQualityMode() ? 512 : 1024;
   const canvas = document.createElement("canvas");
@@ -371,6 +417,7 @@ function buildDeckTexture(circumR) {
     ctx.closePath();
   };
 
+  if (detailed) paintPlateWear(ctx, size, circumR, false);
   paintDeckRunoff(ctx, size, circumR, false);
   // Painted maintenance bays follow the octagon. Keep the central driving
   // lanes clear and put the heaviest salt deposits by the drains.
@@ -604,9 +651,10 @@ function buildDeckTexture(circumR) {
  * where carts circulate, and rougher plate seams.
  *
  * @param {number} circumR Deck circumradius in meters.
+ * @param {boolean} detailed Enable deck wear.
  * @returns {THREE.CanvasTexture}
  */
-function buildDeckRoughnessTexture(circumR) {
+function buildDeckRoughnessTexture(circumR, detailed) {
   const rand = makeCityRng(932);
   const size = isLowQualityMode() ? 256 : 512;
   const canvas = document.createElement("canvas");
@@ -648,6 +696,7 @@ function buildDeckRoughnessTexture(circumR) {
   ctx.arc(c, c, bandOuter, 0, Math.PI * 2);
   ctx.fill();
 
+  if (detailed) paintPlateWear(ctx, size, circumR, true);
   paintDeckRunoff(ctx, size, circumR, true);
   // Rough weathered speckle.
   for (let i = 0; i < 320; i += 1) {
@@ -4426,6 +4475,7 @@ function buildSeascape(scene, circumR, booth) {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {any} config
  * @param {number} circumR
+ * @param {boolean} detailed Enable deck wear.
  * @returns {{ group: THREE.Group, body: import("@dimforge/rapier3d").RigidBody,
  *   deckMesh: THREE.Mesh, capPlate: THREE.Mesh,
  *   podium: THREE.Mesh, floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
@@ -4436,7 +4486,7 @@ function buildSeascape(scene, circumR, booth) {
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
-function buildDeck(scene, world, config, circumR) {
+function buildDeck(scene, world, config, circumR, detailed) {
   const lowQ = isLowQualityMode();
   const group = new THREE.Group();
   /** @type {THREE.BufferGeometry[]} */
@@ -4459,8 +4509,8 @@ function buildDeck(scene, world, config, circumR) {
   group.add(new THREE.Mesh(services, serviceMat));
 
   // --- Visual: deck slab ---
-  const deckTex = buildDeckTexture(circumR);
-  const deckRoughTex = buildDeckRoughnessTexture(circumR);
+  const deckTex = buildDeckTexture(circumR, detailed);
+  const deckRoughTex = buildDeckRoughnessTexture(circumR, detailed);
   // * Structural relief for the plate. Shares the deck's planar cap UVs, so it registers
   // * with the albedo's seams and bolts without any extra UV work.
   const deckNormalTex = buildDeckNormalTexture(circumR);
@@ -4473,7 +4523,7 @@ function buildDeck(scene, world, config, circumR) {
     normalMap: deckNormalTex,
     // * Restrained: the deck is a machined plate, not a rock face. This is enough to catch
     // * the low sun on a bolt head and lose it in a seam, and no more.
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: detailed ? new THREE.Vector2(0.72, 0.72) : new THREE.Vector2(0.55, 0.55),
     metalness: 0.5,
   });
   // * NO per-material envMapIntensity scale here, and none on any opaque surface in this
@@ -6296,7 +6346,9 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   }
 
   const seascape = buildSeascape(scene, circumR, config.booth);
-  const deck = buildDeck(scene, world, config, circumR);
+  const detailed = !!world && !options.menuPreview && getDebugParams().sundialMaterials
+    && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
+  const deck = buildDeck(scene, world, config, circumR, detailed);
 
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
