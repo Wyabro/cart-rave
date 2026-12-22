@@ -1,7 +1,7 @@
 // Run from the repo root with FFmpeg on PATH after:
 // npm install --prefix .diag-captures/meyda --no-audit --no-fund --ignore-scripts meyda@5.6.3
 // node scripts/analyze-rave-music.cjs
-// Offline only. These thresholds assume the mastered Cart Rave songs and a 24 kHz Hann window.
+// Offline only. These thresholds assume the mastered Cart Rave and Night Shift songs and a 24 kHz Hann window.
 const { execFileSync } = require("node:child_process");
 const { writeFileSync } = require("node:fs");
 const path = require("node:path");
@@ -65,7 +65,7 @@ function spectrum(pcm, center, channel) {
   });
 }
 
-for (const name of ["music", "song2"]) {
+for (const name of ["music", "song2", "nightshift", "nightshift2"]) {
   const decode = channels => {
     const data = execFileSync("ffmpeg", ["-v", "error", "-i", path.join(root, "public/sounds", name + ".opus"),
     "-ac", channels, "-ar", "24000", "-f", "f32le", "pipe:1"], { maxBuffer: 64 * 1024 * 1024 });

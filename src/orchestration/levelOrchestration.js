@@ -259,9 +259,12 @@ export function createLevelOrchestration(deps) {
   }
 
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
-  function tickRaveDressing(timeMs) {
-    const sync = reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false
+  function getMusicFrame() {
+    return reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false
       ? null : AudioManager.getRaveMusicFrame();
+  }
+  function tickRaveDressing(timeMs) {
+    const sync = getMusicFrame();
     Effects.updateStageLights(timeMs, sync);
     Effects.updateCrowd(timeMs, sync);
     Effects.updateStageLed(timeMs, sync);
@@ -891,6 +894,7 @@ export function createLevelOrchestration(deps) {
       reflectorTextureSize: opts.reflectorTextureSize,
       onProgress: opts.onProgress,
       renderer,
+      getMusicFrame,
       getCarts: deps.getAllCartsRef,
       getCartName: slot => Netcode.getNetSlots()?.[slot]?.name,
       isHost: () => Netcode.getIsHost(),

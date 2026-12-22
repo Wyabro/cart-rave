@@ -4,6 +4,8 @@ const stride = 28;
 const tracks = new Map([
   ["music.opus", new URL("./music.bin", import.meta.url).href],
   ["song2.opus", new URL("./song2.bin", import.meta.url).href],
+  ["nightshift.opus", new URL("./nightshift.bin", import.meta.url).href],
+  ["nightshift2.opus", new URL("./nightshift2.bin", import.meta.url).href],
 ]);
 /** @type {Map<string, Uint8Array | null>} */
 const cache = new Map();
