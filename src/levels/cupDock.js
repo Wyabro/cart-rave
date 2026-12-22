@@ -1,4 +1,3 @@
-import { looseBanana } from "./displayBananas.js";
 // A miniature soundstage. No gameplay geometry, lights or cameras are shared
 // with the arena loading behind the scene.
 import * as T from "three";
@@ -85,18 +84,6 @@ export function createRedPusher(parent, { box, disk }) {
   return { p };
 }
 
-function exhibits(parent, { box, sign }) {
-  const fruit = group(parent);
-  fruit.add(looseBanana());
-  const folder = group(parent);
-  box(folder,0xbe824b,0,0,0,3.6,2.16,.13,.05);
-  box(folder,0xbe824b,-1.13,1.05,0,1.29,.41,.12,.055);
-  sign(folder,0,.07,.07,3.25,.96,["OPERATION","CART RECOVERY"],"#ffedbe");
-  sign(folder,.58,-.58,.08,1.92,.42,["CLASSIFIED"],"#ffe8a6","#b12520").rotation.z = .092;
-  for (let i=0;i<28;i++) box(folder,ink,-1.49+i*.043,-.67,.073,.014+.009*(i%3),.343,.012);
-  return { fruit, folder };
-}
-
 function street(parent, { box, disk, sign }) {
   const road = group(parent);
   road.position.x = 80;
@@ -149,12 +136,10 @@ function street(parent, { box, disk, sign }) {
   return { road, truck, skyline, lamps, wheels };
 }
 
-function dock(parent, kit, scene, levelId) {
+function dock(parent, kit, levelId) {
   const { box, disk, sign } = kit;
-  const rave = scene === "travel" && levelId === "classicRecord";
-  const roof = scene === "travel" && levelId === "rooftop";
-  const boss = scene !== "travel";
-  const accent = rave ? 0xfc44ff : roof ? 0x9fc2ff : boss ? 0x57ffb4 : amber;
+  const rave = levelId === "classicRecord";
+  const accent = rave ? 0xfc44ff : amber;
   const stage = group(parent);
   box(stage,0x38364c,0,-.11,0,60,.22,50);
   for (let j=-5;j<=5;j++) {
@@ -164,14 +149,7 @@ function dock(parent, kit, scene, levelId) {
   for (const s of [-1,1]) {
     box(stage,amber,s*2.22,.008,-.5,.083,.008,12);
     for (let i=0;i<7;i++) box(stage,cream,s*2.53,.009,-5+i*1.6,.19,.008,.67);
-    if (roof) {
-      for (let i=0;i<8;i++) {
-        const h = 1.2+Math.abs(Math.cos(i*4))*5.7;
-        const x = s*(4+i*1.8);
-        box(stage,0x202445,x,h*.5,-9,1.47,h,1.4);
-        for (let j=0;j<6;j++) box(stage,j%2 ? amber:teal,x,h*(.19+j*.14),-8.25,1.11,.054,.08,0,true);
-      }
-    } else if (rave) {
+    if (rave) {
       for (let i=0;i<3;i++) {
         box(stage,ink,s*4.9,1.03+i*2,-2.28,2,1.98,1.22,.08);
         disk(stage,i%2?teal:accent,s*4.9,1.03+i*2,-1.64,.73,.06,true);
@@ -206,20 +184,19 @@ function dock(parent, kit, scene, levelId) {
   const door = group(bay);
   for (let i=0;i<12;i++) box(door,0x514c64,0,.2+i*.4,.08,6.05,.385,.093,.025);
   box(door,amber,0,.062,.18,6,.124,.1);
-  sign(door,0,2.72,.14,4.38,1.22,[boss ? "FRESH PRODUCE" : roof ? "FREIGHT  04" : "CART CLASH",boss ? "MANAGEMENT ONLY" : "AUTHORIZED PERSONNEL"],"#221e35","#ffdc82");
-  sign(bay,0,5.22,.33,5.38,.69,[boss ? "PRODUCE   /   01" : roof ? "NIGHT SHIFT" : rave ? "CART RAVE" : "RECEIVING   /   01"],"#25203a","#fff0bd");
+  sign(door,0,2.72,.14,4.38,1.22,["CART CLASH","AUTHORIZED PERSONNEL"],"#221e35","#ffdc82");
+  sign(bay,0,5.22,.33,5.38,.69,[rave ? "CART RAVE" : "RECEIVING   /   01"],"#25203a","#fff0bd");
   return { bay, door };
 }
 
-export function createCupDock(scene, levelId) {
+export function createCupDock(levelId) {
   const root = new T.Group();
   const kit = makeCupStageKit();
-  const bay = dock(root,kit,scene,levelId);
+  const bay = dock(root,kit,levelId);
   const actor = createRedPusher(root,kit);
-  const streetView = scene === "travel" && levelId !== "backrooms" ? street(root,kit) : null;
-  const evidence = scene === "victory" ? exhibits(root,kit) : null;
+  const streetView = levelId !== "backrooms" ? street(root,kit) : null;
   return {
-    root, ...bay, ...actor, evidence, streetView,
+    root, ...bay, ...actor, streetView,
     dispose() {
       const resources = new Set();
       root.traverse(obj => {

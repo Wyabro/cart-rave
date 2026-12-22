@@ -1,5 +1,4 @@
 import {it,expect,vi} from "vitest";
-import {createFilm} from "../../src/levels/filmLens.js";
 import {createLens,focusMark} from "../../src/levels/cinematicLens.js";
 import {setQualityTier} from "../../src/utils/qualityMode.js";
 import {sampleMotion} from "../../src/ui/cupOpeningShots.js";
@@ -32,6 +31,10 @@ it.each([true,false])("has valid optical marks in each scene, steady %s",steady=
     expect(focused).toBeLessThan(length*30);
     stage.dispose();
   }
+});
+
+it("keeps travel and new scenes sharp until they have focus marks",()=>{
+  for(const scene of ["travel","new"])expect(focusMark(scene,{t:4.5})).toBeNull();
 });
 
 it("pulls focus past the player and leaves the award print sharp",()=>{
@@ -79,22 +82,24 @@ it("refreshes clip planes and skips the lens for empty frames",()=>{
 it("draws Low straight to the screen and picks the film up on High",()=>{
   vi.stubGlobal("devicePixelRatio",1);
   const targets=[],canvas={width:800,height:450};
-  let current=null,blurs=0;
+  let current=null;
+  const radii=[];
   const renderer={domElement:canvas,setRenderTarget(value){current=value;},
-    render(object){targets.push(current);if(object.isMesh&&object.material.uniforms.mark)blurs++;}};
-  const film=createFilm(renderer,"lift"),camera={near:.04,far:50};
+    render(object){targets.push(current);if(object.isMesh)radii.push(object.material.uniforms.mark.value.z);}};
+  const film=createLens(renderer,"lift"),camera={near:.04,far:50};
   try{
     setQualityTier("low");
     film.draw({},camera,{t:3});
     expect(targets).toEqual([null]);
     setQualityTier("high");
     film.draw({},camera,{t:3});
-    expect(blurs).toBe(1);
+    expect(radii[0]).toBeGreaterThan(0);
     expect(targets.at(-1)).toBeNull();
     expect(targets[1].depthTexture.renderTarget).toBe(targets[1]);
     // The wide shot has no focus mark.
     film.draw({},camera,{t:17});
-    expect(blurs).toBe(1);
+    expect(radii).toHaveLength(2);
+    expect(radii[1]).toBe(0);
     canvas.width=0;
     const before=targets.length;
     film.draw({},camera,{t:3});

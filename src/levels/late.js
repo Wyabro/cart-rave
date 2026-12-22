@@ -107,10 +107,10 @@ export function createLate(canvas,context={},pass=8){
   const light=new T.PointLight(0xffd486,0,4);world.add(light);
   const path=s=>({kevin:[-3.54,-.94-.31*s.sink,Math.PI,0]});
   const weight=steady?null:bakeWeight(t=>path(motion.renderAt(t)),10);
-  function renderAt(t,enhanced=context.enhanced!==false){
-    const s=motion.renderAt(t,enhanced);
-    glass.visible=enhanced&&pass>=5;
-    world.environment=enhanced&&env?env:null;
+  function renderAt(t){
+    const s=motion.renderAt(t);
+    glass.visible=pass>=5;
+    world.environment=env??null;
     const [x,z,yaw]=path(s).kevin;
     base.position.set(x,0,z);base.rotation.y=yaw;
     body.rotation.x=-(weight?.("kevin",s.t)[0]??0);
@@ -123,8 +123,8 @@ export function createLate(canvas,context={},pass=8){
     displays[0].visible=s.tick<.5;displays[1].visible=!displays[0].visible;
     slip.material.map.repeat.y=s.feed;slip.material.map.offset.y=1-s.feed;
     paper.scale.y=Math.max(.001,s.feed);
-    key.intensity=pass>=3?enhanced?4.3-1.4*s.sink:3.2:0;
-    light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?(enhanced?3:1):0;
+    key.intensity=pass>=3?4.3-1.4*s.sink:0;
+    light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?3:0;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const [a,b,c,d,e,f,fov]=s.camera;

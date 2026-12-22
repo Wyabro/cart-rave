@@ -16,7 +16,7 @@ const road=process.argv.includes("--road");
 const seconds=late?10:manager?37.35:dennis?24:snacks?12:lift?27.6:road?13:award?12:20;
 const scene=late?"late":manager?"manager":dennis?"gary":snacks?"refreshments":lift?"lift":road?"road":award?"award":principle?"principle":"expression";
 const dir=".diag-captures/cine-"+(late?"ch1-s10-one-minute-late":manager?"ch1-s9-acting-manager":dennis?"ch1-s8-wheres-dennis/revision-2":snacks?"ch1-s7-staff-refreshments/revision-2":lift?"ch1-s6-freight-elevator/revision-2":road?"ch1-s5-on-the-road/revision-2":award?"ch1-s4-employee-of-the-month/revision-2":principle?"ch1-s3-the-third-principle/revision-4":"ch1-s2-personal-expression/revision-4")+"/pass-0"+pass+"/";
-const time=process.argv.slice(3).find(a=>a!=="--bench"&&a!=="--late"&&a!=="--manager"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
+const time=process.argv.slice(3).find(a=>a!=="--late"&&a!=="--manager"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
 server.middlewares.use("/expression-check",(_,res)=>{res.setHeader("Content-Type","text/html");res.end('<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>')});
@@ -143,26 +143,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    }
    enc.stdin.end();assert.equal((await once(enc,"exit"))[0],0);
  }
- if(late&&pass===8&&!time&&process.argv.includes("--bench")){
-   const report=await p.evaluate(async()=>{
-     const gl=stage.gl,ext=gl.getExtension("WEBGL_debug_renderer_info"),pixel=new Uint8Array(4),runs=[];
-     function draw(t,enhanced){
-       stage.renderAt(t,enhanced);
-       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
-     }
-     for(const enhanced of [false,true])for(let j=0;j<60;j++)draw(j/6,enhanced);
-     for(const enhanced of [false,true,true,false,false,true]){
-       const ms=[];
-       for(let j=0;j<300;j++){
-         const start=performance.now();draw(j/30,enhanced);ms.push(performance.now()-start);
-         if(j%30===29)await new Promise(resolve=>setTimeout(resolve,0));
-       }
-       runs.push({enhanced,ms});
-     }
-     return {gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),runs};
-   });
-   await writeFile(dir+"performance.json",JSON.stringify(report));
- }else if(pass===8&&!time){
+ if(pass===8&&!time){
    const {exportCut}=await import("./cine/export-expression.mjs");
    if(dennis)await exportCut(p,dir,seconds,2);
    await exportCut(p,dir,seconds);

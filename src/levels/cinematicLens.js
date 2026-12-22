@@ -1,3 +1,4 @@
+import {getQualityKnobs} from "../utils/qualityTiers.js";
 import * as T from "three";
 import {FullScreenQuad} from "three/addons/postprocessing/Pass.js";
 
@@ -71,6 +72,7 @@ export function focusMark(scene,s){
     if(t>=15&&t<17||t>=17.55&&t<18.32)return [1.56,.34,4];
     return t>=18.32?[1.35,.79,4.2]:null;
   }
+  if(scene!=="award")return null;
   if(t<2.12)return [3.5,1.08,4];
   if(t<4)return [2.4,.82,4.6];
   if(t<5.19)return [1.56+.55*s.focus,.27,7];
@@ -82,11 +84,13 @@ export function focusMark(scene,s){
 
 // Reuse resolved depth from the color draw. No second scene traversal or depth prepass.
 export function createLens(renderer,scene){
+  // Preserve the neutral highlight roll-off used by the HDR sets.
+  if(!["opening","late","travel"].includes(scene))renderer.toneMapping=T.NeutralToneMapping;
   let target,quad,material;
   function draw(world,camera,s,height=renderer.domElement.height){
-    const mark=focusMark(scene,s);
+    const mark=focusMark(scene,s)??[0,0,0];
     const width=renderer.domElement.width;
-    if(!mark||width<=0||height<=0||width*height>3840*2160){
+    if((!target&&!getQualityKnobs().postFx)||width<=0||height<=0||width*height>3840*2160){
       renderer.render(world,camera);
       return;
     }
@@ -104,7 +108,7 @@ export function createLens(renderer,scene){
         uniforms:{
           picture:{value:target.texture},depthMap:{value:target.depthTexture},
           mark:{value:new T.Vector3()},clip:{value:new T.Vector2()},
-          finish:{value:false},pixel:{value:new T.Vector2()},
+          pixel:{value:new T.Vector2()},
         },
         vertexShader:`varying vec2 point;
           void main(){point=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -113,7 +117,6 @@ export function createLens(renderer,scene){
           uniform sampler2D picture,depthMap;
           uniform vec2 clip,pixel;
           uniform vec3 mark;
-          uniform bool finish;
           float distanceAt(vec2 p){
             float z=texture2D(depthMap,p).r;
             return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
@@ -136,7 +139,7 @@ export function createLens(renderer,scene){
               }
               color/=weight;
             }
-            if(finish){
+            {
               vec3 halo=vec3(0.);
               vec2 axis=vec2(1.,0.);
               for(int j=0;j<10;j++){
@@ -154,7 +157,6 @@ export function createLens(renderer,scene){
       });
       quad=new FullScreenQuad(material);
     }
-    material.uniforms.finish.value=scene==="late"&&s.enhanced;
     target.setSize(width,height);
     material.uniforms.clip.value.set(camera.near,camera.far);
     material.uniforms.pixel.value.set(height/720/width,1/720);

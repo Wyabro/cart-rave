@@ -19,7 +19,7 @@ export function directLate(steady=false){
   track("pan",1.85,2.15);track("feed",4.04,.87);
   track("look",6.21,.41);track("sink",7.11,.71);track("tick",8.82,.078);
   track("turn",9.37,.53,"power2.inOut");track("shine",0,1.79);
-  function renderAt(time,enhanced=true){
+  function renderAt(time){
     const t=Math.max(0,Math.min(10,time));tl.totalTime(t,true);
     const {_gsap,...state}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const b=beats.findLast(q=>q.startSec<=t);
@@ -33,10 +33,10 @@ export function directLate(steady=false){
     if(t>=5.84){camera=creep([-3.25,1.82,3.84,-3.52,1.68,-.47,42],steady?0:(t-5.84)/2.16);focus=[3.15,.81,5];}
     if(t>=8){camera=[-3.49,2.57,1.19,-3.51,2.57,-.93,36];focus=[2.12,.39,5];}
     if(t>=9.22){camera=[-2.81,3.28,.52,-3.54,3.55,-1.04,28];focus=[1.48,.36,5];}
-    if(enhanced&&!steady&&t<1.85){
+    if(!steady&&t<1.85){
       camera[0]+=.14*c.shine;camera[2]-=.28*c.shine;camera[1]+=.062*Math.sin(c.shine*Math.PI);
     }
-    return {...state,enhanced,camera,focus,t,id:b.id};
+    return {...state,camera,focus,t,id:b.id};
   }
   return {renderAt,dispose:()=>tl.kill()};
 }

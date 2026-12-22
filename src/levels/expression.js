@@ -1,5 +1,5 @@
 import {voiceCenter,shotAspect} from "./shotTiming.js";
-import {createFilm} from "./filmLens.js";
+import {createLens} from "./cinematicLens.js";
 import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
@@ -21,7 +21,7 @@ export function createExpression(canvas,context={},pass=8){
   const controller=new AbortController();
   const resources=new Set();
   function own(item){ resources.add(item);return item; }
-  const lens=pass>=5?own(createFilm(renderer,"expression")):null;
+  const lens=pass>=5?own(createLens(renderer,"expression")):null;
   function group(parent,x=0,y=0,z=0){
     const node=new T.Group();
     node.position.set(x,y,z);parent.add(node);return node;

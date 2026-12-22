@@ -1,4 +1,4 @@
-import {createFilm} from "./filmLens.js";
+import {createLens} from "./cinematicLens.js";
 import {voiceCenter,shotAspect} from "./shotTiming.js";
 import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
 import * as T from "three";
@@ -21,7 +21,7 @@ export function createBayScene(canvas,context,pass,scene=null){
   function own(obj){resources.add(obj);return obj;}
   const cube=own(new T.BoxGeometry());
   const title=scene?.name??"principle";
-  const lens=pass>=5?own(createFilm(renderer,title)):null;
+  const lens=pass>=5?own(createLens(renderer,title)):null;
   function group(parent,x=0,y=0,z=0){
     const o=new T.Group();
     o.position.set(x,y,z);parent.add(o);return o;

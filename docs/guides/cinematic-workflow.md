@@ -15,6 +15,14 @@ Direct, build, integrate and verify the requested scene in Three.js. Work throug
 3. State the scene ID, runtime, entry, exit, retry behavior, files and brief plan. Start Pass 01 immediately. Give short progress updates. Do not ask for approval between passes. Resolve routine staging, timing, lighting, camera and sound choices yourself. Ask only if a real blocker or major decision remains.
 4. Keep each pass separate. Save its settings, measurements, captures and checks in `.diag-captures/cine-<scene-id>/pass-0N/`. Preserve approved versions. Inspect the results and fix problems before advancing. If a later check exposes an earlier fault, correct it and repeat affected checks. Keep the game buildable. Follow repository checkpoint rules. Do not push or deploy without approval.
 
+## Enhanced rendering is the default
+
+Use [createLens](../../src/levels/cinematicLens.js) for every in-engine cinematic, including travel, replays and exports. Call `lens.draw(world,camera,state)` for the finished picture and `lens.dispose()` on teardown. Use the same scene identifier for the stage and its focus marks. A null focus mark keeps the whole shot sharp and still applies the shared glow, contrast, color and vignette. Preserve the Low and oversized-frame fallbacks.
+
+Use One Minute Late as the reference. Stage reflections with the existing room lighting. Time subtle camera moves and changes in light to story beats. Keep the steady and reduced-motion framing stable. Check wide shots, printed text, faces and reflective props after grading. Keep recorded inserts, captions and UI separate from the lens.
+
+Keep one current cut per scene and retain required story outcomes and accessibility exports. Remove superseded runtime paths and obsolete review renders after checking callers. Do not add a standard variant or comparison unless requested.
+
 ## Direction
 
 Play the corporate absurdity straight. Give each character a clear goal and a visible reaction. Let silence, awkward holds and background details carry jokes. Keep adult humor within the established tone. Avoid profanity. Preserve approved dialogue, story and progression. Use the menu name and actual player customization. Keep the player silent.
@@ -48,7 +56,7 @@ Use [GSAP](https://github.com/greensock/GSAP) for **camera movement, character m
 
 ## Expressions and weight
 
-Scenes 2–9 share [one acting layer](../../src/ui/cupActing.js).
+Scenes 2–10 share [one acting layer](../../src/ui/cupActing.js).
 
 1. **Set the face per beat.** Add `[second, face, blend]` rows to `moods`. Start a reaction just after its cause. Finish each blend before the next row. Speech opens the mouth from the current face.
 2. **Leave the suspension to `bakeWeight`.** It reads the cart path once and adds the braking dip, the lean and the settle. Do not key those by hand. Reduced motion turns it off.

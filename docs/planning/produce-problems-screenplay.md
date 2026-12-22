@@ -378,10 +378,9 @@ Claude self-review on a software renderer. Frame time on a real GPU, sound and W
 
 Use `node scripts/expression.mjs 1 --late` through pass 6 for the art and camera checks.
 Use `node scripts/check-opening-continuity.mjs --late` for first return, skips, context loss, resume and completion.
-Pass 8 exports the cuts. Add `--bench` separately for the timing report.
+Pass 8 exports the approved enhanced cut, muted gag and reduced-motion version.
 
-The 10-second cut uses the Break Room and the shared banana profile for the trophy and poster. B adds camera movement, reflections, light changes and a lens finish. A keeps the same action and timing.
-Chrome WebGL2, RTX 4090, 1280×720, 60 warm-up frames each, then ABBAAB with 300 frames per run. A averaged 1.158 ms and B averaged 1.264 ms. The 95th percentiles were 1.90 and 2.00 ms. Measurements include synchronous pixel readback and exclude startup and video encoding.
+The 10-second cut uses the Break Room and the shared banana profile for the trophy and poster. The approved treatment combines camera movement, reflections, timed lights and the [shared lens](../../src/levels/cinematicLens.js). Follow the [cinematic workflow](../guides/cinematic-workflow.md) for all scenes.
 
 ## Recording sheet
 
