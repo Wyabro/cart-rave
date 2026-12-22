@@ -636,6 +636,10 @@ export const CONFIG = {
       shadows: [-0.035, 0.012, 0.063], highlights: [0.058, 0.006, -0.025],
     },
     arenaGrade: {
+      backrooms: {
+        contrast: 0.125, shadowLift: 0.028, midtones: 0.005, saturation: 0.965,
+        shadows: [-0.012, 0.014, 0.004], highlights: [0.013, 0.024, -0.028],
+      },
       zanzibar: {
         contrast: 0.145, shadowLift: 0.018, midtones: -0.009, saturation: 1.035,
         shadows: [-0.033, 0.008, 0.05], highlights: [0.034, 0.012, -0.032],

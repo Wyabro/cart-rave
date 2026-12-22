@@ -177,4 +177,12 @@ GFX-5 keeps the existing grade by default. Use checkoutGrade=1 with Post FX for 
 
 For Red Rock Rim and all other graded arenas, src/scene.js computes the difference between highlight and shadow tints once on arena change. WebGL and src/webgpu/webgpuBackend.js use the same difference to interpolate colors. No frame rate improvement is established. tests/misc/colorGrade.test.js checks both renderers at four blend weights and tests/diagnostics/debugParams.test.js checks the preview switch.
 
-Self-review compared frozen Red Rock Rim driving views at 1600 × 900. High differed at 42,933 pixels and Ultra at two pixels. The maximum change was one step per 8-bit channel. The Last Checkout passed High and Ultra Solo startup and a High drive to the edge. See .diag-captures/co.log, co-links.log and co-edges.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews the preview. Independent review and midrange timing remain open.
+Self-review compared frozen Red Rock Rim driving views at 1600 × 900. High differed at 42,933 pixels and Ultra at two pixels. The maximum change was one step per 8-bit channel. The Last Checkout passed High and Ultra Solo startup and a High drive to the edge. See .diag-captures/co.log, co-links.log and co-edges.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt approved The Last Checkout. Independent review and midrange timing remain open.
+
+## The Storerooms color grading
+
+GFX-5 uses storeroomsGrade=1 with Post FX. The default remains neutral. The preview lifts shadow detail and adds a subtle fluorescent tint. src/config.js defines the profile. src/utils/debugParams.js and src/scene.js restrict it to backrooms. The Last Checkout still uses checkoutGrade=1.
+
+The WebGL shader in src/scene.js and the WebGPU shader in src/webgpu/webgpuBackend.js now share one scalar brightness correction across the three saturated channels. The equation is equivalent for every graded arena. No frame rate gain is established. tests/misc/colorGrade.test.js covers the profile on both renderers. tests/diagnostics/debugParams.test.js checks the preview switch.
+
+Self-review compared frozen Last Checkout driving views at 1600 × 900. High differed at 29,778 pixels and Ultra at six pixels. The maximum change was one step per 8-bit channel. In The Storerooms, both tiers ran with VHS at 0.3. Eight moving samples per tier showed visible cart colors and floor openings. This short check excludes a full tracking cycle. See .diag-captures/store.log, store-links.log and store-grid-{high,ultra}.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews the preview. Independent review and midrange timing remain open.

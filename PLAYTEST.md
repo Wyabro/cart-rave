@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-5 The Storerooms.** Compare the original view with `storeroomsGrade=1` on High and Ultra. Check dark shelf detail, floor openings and cart colors under fluorescent lights. Watch the VHS tracking band while turning.
+
 **GFX-5 The Last Checkout.** Compare the existing grade with `checkoutGrade=1` on High and Ultra. Check the belt stripes, reflections, platform edge and sky.
 
 **GFX-5 Red Rock Rim.** Compare the current grade with `redRockGrade=1` on High and Ultra. Check sunlit sandstone, the shaded canyon walls, tire tracks and the sky.

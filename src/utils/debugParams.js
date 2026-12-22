@@ -70,6 +70,7 @@
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
  * @property {boolean} ao WebGL High ambient occlusion (?ao=0 disables).
+ * @property {boolean} storeroomsGrade The Storerooms preview (?storeroomsGrade=1).
  * @property {boolean} checkoutGrade The Last Checkout preview (?checkoutGrade=1).
  * @property {boolean} redRockGrade Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean} sundialGrade Sundial Station color preview (?sundialGrade=1).
@@ -264,6 +265,7 @@ function parseDebugParams(search) {
     floor,
     bloom,
     ao: params.get("ao") !== "0",
+    storeroomsGrade: params.get("storeroomsGrade") === "1",
     checkoutGrade: params.get("checkoutGrade") === "1",
     redRockGrade: params.get("redRockGrade") === "1",
     sundialGrade: params.get("sundialGrade") === "1",

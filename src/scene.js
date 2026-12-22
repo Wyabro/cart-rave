@@ -736,7 +736,9 @@ const ArcadeFxShader = {
         float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
         vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
-        vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
+        // Compute the shared luminance correction once for all three channels.
+        float correction = curve + y * (1.0 - uGradeCurve.w);
+        vec3 graded = s * uGradeCurve.w + correction;
         graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
         // Below the highlight knee the roll-off is exactly the identity.
         if (max(max(graded.r, graded.g), graded.b) > 0.86) {
@@ -818,8 +820,10 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade } = getDebugParams();
-  const skip = (levelId === "rooftop" && !nightGrade) || (levelId === "zanzibar" && !sundialGrade);
+  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade } = getDebugParams();
+  const skip = (levelId === "rooftop" && !nightGrade)
+    || (levelId === "zanzibar" && !sundialGrade)
+    || (levelId === "backrooms" && !storeroomsGrade);
   let grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
   if (levelId === "slickrockDivide" && redRockGrade) grade = CONFIG.postFx.redRockGradePreview;
   if (levelId === "lastCheckout" && checkoutGrade) grade = CONFIG.postFx.checkoutGradePreview;

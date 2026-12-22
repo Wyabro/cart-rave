@@ -58,6 +58,7 @@ describe("CINE-01 driving camera looks", () => {
     const originalSundial = params.sundialGrade;
     const originalRedRock = params.redRockGrade;
     const originalCheckout = params.checkoutGrade;
+    const originalStorerooms = params.storeroomsGrade;
     function checkTint(shadows, highlights) {
       for (const t of [0, 0.25, 0.5, 1]) {
         const tint = u.uGradeShadows.value.clone().addScaledVector(u.uGradeTintDelta.value, t);
@@ -93,6 +94,11 @@ describe("CINE-01 driving camera looks", () => {
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
         expect(u.uGradeTintDelta.value.length() > 0).toBe(Boolean(curve));
       }
+      params.storeroomsGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "backrooms");
+      checkCurve([0.125, 0.028, 0.005, 0.965]);
+      checkTint([-0.012, 0.014, 0.004], [0.013, 0.024, -0.028]);
+      params.storeroomsGrade = false;
       params.redRockGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
       checkCurve([0.19, 0.024, 0.004, 1.065]);
@@ -118,6 +124,7 @@ describe("CINE-01 driving camera looks", () => {
       params.sundialGrade = originalSundial;
       params.redRockGrade = originalRedRock;
       params.checkoutGrade = originalCheckout;
+      params.storeroomsGrade = originalStorerooms;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();
     }
