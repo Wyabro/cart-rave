@@ -56,6 +56,14 @@ describe("CINE-01 driving camera looks", () => {
     const params = getDebugParams();
     const originalGrade = params.nightGrade;
     const originalSundial = params.sundialGrade;
+    const originalRedRock = params.redRockGrade;
+    function checkCurve([contrast, lift, midtones, saturation]) {
+      const [slope, shadowLift, offset, sat] = u.uGradeCurve.value.toArray();
+      expect([shadowLift, sat]).toEqual([lift, saturation]);
+      for (const y of [0, 0.18, 0.36, 0.75, 1]) {
+        expect(y * slope + offset).toBeCloseTo(4 * ((y - 0.36) * contrast + midtones), 10);
+      }
+    }
     try {
       const scale = parts.bloomPass.userData.bloomScale < 1 ? 1.2 : 1;
       for (const [id, exposure, bloom, curve] of [
@@ -72,23 +80,27 @@ describe("CINE-01 driving camera looks", () => {
         setBloomPipeline(parts, "hdr", { levelId: id });
         expect(resolveArenaExposure(id)).toBe(exposure);
         expect(parts.bloomPass.strength).toBeCloseTo(bloom * scale, 6);
-        expect(u.uGradeCurve.value.toArray()).toEqual(curve ?? [0, 0, 0, 1]);
+        checkCurve(curve ?? [0, 0, 0, 1]);
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
         expect(u.uGradeHighlights.value.length() > 0).toBe(Boolean(curve));
       }
+      params.redRockGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
+      checkCurve([0.19, 0.024, 0.004, 1.065]);
       params.sundialGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "zanzibar");
-      expect(u.uGradeCurve.value.toArray()).toEqual([0.145, 0.018, -0.009, 1.035]);
+      checkCurve([0.145, 0.018, -0.009, 1.035]);
       applyArcadeColorGrade(parts.arcadePass, "rooftop");
       expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
       params.nightGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "rooftop");
-      expect(u.uGradeCurve.value.toArray()).toEqual([0.16, 0.024, 0.015, 1.075]);
+      checkCurve([0.16, 0.024, 0.015, 1.075]);
       applyArcadeColorGrade(parts.arcadePass, "backrooms");
       expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
     } finally {
       params.nightGrade = originalGrade;
       params.sundialGrade = originalSundial;
+      params.redRockGrade = originalRedRock;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();
     }

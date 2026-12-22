@@ -70,6 +70,7 @@
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
  * @property {boolean} ao WebGL High ambient occlusion (?ao=0 disables).
+ * @property {boolean} redRockGrade Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean} sundialGrade Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} nightGrade Night Shift color preview (?nightGrade=1).
  * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
@@ -262,6 +263,7 @@ function parseDebugParams(search) {
     floor,
     bloom,
     ao: params.get("ao") !== "0",
+    redRockGrade: params.get("redRockGrade") === "1",
     sundialGrade: params.get("sundialGrade") === "1",
     nightGrade: params.get("nightGrade") === "1",
     directionalShadows: params.get("shadows") !== "0",

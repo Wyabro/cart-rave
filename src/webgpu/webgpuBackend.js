@@ -287,8 +287,8 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const chroma = max(max(s.r, s.g), s.b).sub(min(min(s.r, s.g), s.b));
       const weight = float(1).sub(smoothstep(0.34, 0.72, chroma).mul(0.86));
       const toe = smoothstep(0.006, 0.092, y).mul(float(1).sub(smoothstep(0.11, 0.44, y)));
-      const curve = y.mul(4).mul(float(1).sub(y))
-        .mul(y.sub(0.36).mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
+      const curve = y.mul(float(1).sub(y))
+        .mul(y.mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
         .add(toe.mul(u.uGradeCurve.y));
       const tint = mix(u.uGradeShadows, u.uGradeHighlights, smoothstep(0.27, 0.62, y));
       const graded = vec3(y.add(curve)).add(s.sub(y).mul(u.uGradeCurve.w))

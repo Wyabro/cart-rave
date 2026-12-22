@@ -161,4 +161,12 @@ GFX-5 keeps both color previews optional. Use sundialGrade=1 for Sundial Station
 
 The shared WebGL and WebGPU shaders in src/scene.js and src/webgpu/webgpuBackend.js skip exponential highlight compression when all three components are at or below 0.86. The original function returns the input in this range. No frame rate gain is established.
 
-Self-review compared the original and optimized curves on frozen Night Shift driving views at 1600 × 900. Ultra matched exactly. On High, 18,531 pixels differed by at most one step per 8-bit channel. Sundial Station retained strong glare facing the sun. The yellow platform markings stayed visible in the sampled views. See local .diag-captures/sun.log and sun-links.log. High and Ultra reached gameplay in the release build. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews Sundial next. Independent review and midrange timing remain open.
+Self-review compared the original and optimized curves on frozen Night Shift driving views at 1600 × 900. Ultra matched exactly. On High, 18,531 pixels differed by at most one step per 8-bit channel. Sundial Station retained strong glare facing the sun. The yellow platform markings stayed visible in the sampled views. See local .diag-captures/sun.log and sun-links.log. High and Ultra reached gameplay in the release build. Build, full QA, 3,915 tests and replay checks passed. Wyatt approved Sundial. Independent review and midrange timing remain open.
+
+## Red Rock Rim color grading
+
+GFX-5 keeps the existing Red Rock Rim profile as the baseline. Use redRockGrade=1 with Post FX to preview the warmer sandstone, cooler shaded rock and softer contrast. src/config.js holds the alternate profile. src/utils/debugParams.js and src/scene.js select it only on slickrockDivide. The Sundial preview still uses sundialGrade=1.
+
+For Sundial and the other graded arenas, src/scene.js computes the slope and offset once per arena change. The WebGL shader and src/webgpu/webgpuBackend.js use the same packed values. This moves a multiply and subtraction out of the pixel calculation. The source change does not establish a frame rate gain. tests/misc/colorGrade.test.js checks the original equation at five brightness levels on both backends. tests/diagnostics/debugParams.test.js covers the switch.
+
+Self-review used 1600 × 900 frozen driving views. Sundial matched on Ultra. On High, 15,658 pixels differed by at most one step per 8-bit channel. Both Red Rock Rim views retained tire tracks and visible canyon detail. Both tiers reached Solo gameplay in the local production build. See .diag-captures/rim.log and rim-links.log. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews Red Rock Rim. Independent review and midrange timing remain open.

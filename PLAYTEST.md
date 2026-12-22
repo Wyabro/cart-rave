@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-5 Red Rock Rim.** Compare the current grade with `redRockGrade=1` on High and Ultra. Check sunlit sandstone, the shaded canyon walls, tire tracks and the sky.
+
 **GFX-5 Sundial Station.** Compare the default view with `sundialGrade=1` on High and Ultra. Face the sun and turn away. Check the yellow rim, cart colors and shadow detail.
 
 **GFX-5 Night Shift.** Compare the default view with `nightGrade=1` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.

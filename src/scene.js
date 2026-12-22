@@ -733,7 +733,7 @@ const ArcadeFxShader = {
         float chroma = max(max(s.r, s.g), s.b) - min(min(s.r, s.g), s.b);
         float weight = 1.0 - 0.86 * smoothstep(0.34, 0.72, chroma);
         float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
-        float curve = 4.0 * y * (1.0 - y) * ((y - 0.36) * uGradeCurve.x + uGradeCurve.z)
+        float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
         vec3 tint = mix(uGradeShadows, uGradeHighlights, smoothstep(0.27, 0.62, y));
         vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
@@ -818,16 +818,22 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const { nightGrade, sundialGrade } = getDebugParams();
+  const { nightGrade, sundialGrade, redRockGrade } = getDebugParams();
   const skip = (levelId === "rooftop" && !nightGrade) || (levelId === "zanzibar" && !sundialGrade);
-  const grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
+  const grade = levelId === "slickrockDivide" && redRockGrade
+    ? CONFIG.postFx.redRockGradePreview
+    : skip ? null : CONFIG.postFx.arenaGrade[levelId];
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);
     u.uGradeHighlights.value.set(0, 0, 0);
     return;
   }
-  u.uGradeCurve.value.set(grade.contrast, grade.shadowLift, grade.midtones, grade.saturation);
+  // Fold 4 * ((y - 0.36) * contrast + midtones) into slope and offset
+  // once per arena change. Both shaders evaluate y * slope + offset.
+  const slope = 4 * grade.contrast;
+  const offset = 4 * grade.midtones - 0.36 * slope;
+  u.uGradeCurve.value.set(slope, grade.shadowLift, offset, grade.saturation);
   u.uGradeShadows.value.fromArray(grade.shadows);
   u.uGradeHighlights.value.fromArray(grade.highlights);
 }
