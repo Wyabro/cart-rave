@@ -627,7 +627,31 @@ export const CONFIG = {
 
     // CINE-01. Display-space adjustments in the arcade pass, before the
     // vignette and hit flashes. An absent profile leaves the color untouched.
+    raveGradePreview: {
+      contrast: 0.225, shadowLift: 0.026, midtones: 0.021, saturation: 1.12,
+      shadows: [0.012, -0.003, 0.047], highlights: [-0.006, 0.035, 0.045],
+    },
+    checkoutGradePreview: {
+      contrast: 0.18, shadowLift: 0.032, midtones: 0.024, saturation: 1.075,
+      shadows: [-0.028, 0.018, 0.065], highlights: [0.033, 0.008, -0.009],
+    },
+    redRockGradePreview: {
+      contrast: 0.19, shadowLift: 0.024, midtones: 0.004, saturation: 1.065,
+      shadows: [-0.035, 0.012, 0.063], highlights: [0.058, 0.006, -0.025],
+    },
     arenaGrade: {
+      backrooms: {
+        contrast: 0.125, shadowLift: 0.028, midtones: 0.005, saturation: 0.965,
+        shadows: [0, 0, 0], highlights: [0, 0, 0],
+      },
+      zanzibar: {
+        contrast: 0.145, shadowLift: 0.018, midtones: -0.009, saturation: 1.035,
+        shadows: [-0.033, 0.008, 0.05], highlights: [0.034, 0.012, -0.032],
+      },
+      rooftop: {
+        contrast: 0.16, shadowLift: 0.024, midtones: 0.015, saturation: 1.075,
+        shadows: [-0.024, 0.014, 0.041], highlights: [0.035, -0.007, 0.021],
+      },
       classicRecord: {
         contrast: 0.17, shadowLift: 0.044, midtones: 0.03, saturation: 1.09,
         shadows: [0.008, 0.009, 0.061], highlights: [0.007, 0.028, 0.046],

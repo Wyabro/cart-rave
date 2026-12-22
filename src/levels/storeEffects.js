@@ -117,7 +117,7 @@ function lighting(floor,lights){
   }};
 }
 
-export function buildStoreTileTexture(){
+export function buildStoreTileTexture(detailed = false){
   const rand=seeded(344);
   const map=texture(1024,1024,(c,w,h)=>{
     c.fillStyle="#585342";c.fillRect(0,0,w,h);
@@ -134,6 +134,29 @@ export function buildStoreTileTexture(){
         c.fillStyle="rgba(63,45,20,.29)";
         c.fillRect(x+rand()*250,y+252,4+rand()*5,1+rand()*4);
       }
+    }
+    if (detailed) {
+      // Wax wears away at tile edges. Keep the wear seed independent of the speckle.
+      const wear = seeded(751);
+      const wax = c.createRadialGradient(128,128,36,128,128,165);
+      wax.addColorStop(0,"rgba(255,245,204,.08)");
+      wax.addColorStop(0.74,"rgba(95,77,42,.04)");
+      wax.addColorStop(1,"rgba(58,46,23,.28)");
+      c.fillStyle = wax;
+      c.strokeStyle = "rgba(48,39,28,.24)";
+      c.lineWidth = 2.5;
+      for (let x = 0; x < w; x += 256) for (let y = 0; y < h; y += 256) {
+        c.translate(x,y);
+        c.fillRect(2,2,252,252);
+        const angle = wear() * Math.PI * 2;
+        for (let radius = 82; radius <= 91; radius += 9) {
+          c.beginPath();
+          c.arc(128,128,radius,angle,angle + 0.32 + wear()*0.55);
+          c.stroke();
+        }
+        c.translate(-x,-y);
+      }
+      c.lineWidth = 1;
     }
     c.strokeStyle="rgba(39,36,21,.16)";
     for(let k=0;k<22;k++){

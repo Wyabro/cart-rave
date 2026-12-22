@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as debug from "../../src/utils/debugParams.js";
 import * as THREE from "three";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import { surgePath } from "../../src/effects/eventParticles.js";
 import { poseRoundEvents, podiumFoil, zoneSparks, wetRate, sprayWater, eliminationBurst, prepareContactFx, strike, tireHaze, stepContactFx, clearContactFx } from "../../src/effects/contactFx.js";
 
-vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false }));
+vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false, getQualityTier: () => "high" }));
 vi.mock("../../src/contactShadows.js", () => ({ wheelSurfaceY: () => 0 }));
 const scene = new THREE.Scene();
 const point = new THREE.Vector3(0, 1, 0);
@@ -13,6 +14,7 @@ const step = (reduced = false) => stepContactFx(1 / 30, reduced);
 let batch;
 
 beforeEach(async () => {
+  vi.spyOn(debug, "getDebugParams").mockReturnValue({ impactParticles: false });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     beginPath() {}, moveTo() {}, lineTo() {}, fill() {}, fillRect() {},
     createRadialGradient: () => ({ addColorStop() {} }),
@@ -250,3 +252,17 @@ it.each(["classicRecord", "rooftop", "backrooms", "zanzibar"])(
     }
   },
 );
+it.each([true, false])("keeps four collisions within the spark budget (rooftop=%s)", async rooftop => {
+  clearContactFx();
+  vi.spyOn(debug, "getDebugParams").mockReturnValue({ impactParticles: true });
+  const finish = await prepareContactFx(scene, false, rooftop);
+  finish();
+  batch = scene.getObjectByName("cartContactFx");
+  for (let i=0; i<6; i++) strike(scene, point, i, 1);
+  step();
+  expect(batch.children.map(child => child.geometry.instanceCount)).toEqual([72,20,24]);
+  for (let i=0; i<28; i++) step();
+  expect(batch.children.every(child => !child.geometry.instanceCount)).toBe(true);
+  step(true);
+  expect(batch.visible).toBe(false);
+});

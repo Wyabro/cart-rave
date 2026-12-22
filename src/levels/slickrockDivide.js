@@ -1,3 +1,4 @@
+import { arenaShadows } from "./arenaShadows.js";
 import * as THREE from "three";
 import { dressCanyon } from "./slickrockArt.js";
 import { createSlickrockCacti } from "./slickrockCacti.js";
@@ -461,9 +462,9 @@ function getDesertEnvironment() {
   return desertEnvironment;
 }
 
-/** @param {{renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
+/** @param {{renderer?: THREE.WebGLRenderer, getCarts?: () => any[], menuPreview?: boolean, detailedDeck?: boolean, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
 export function initSlickrockDivide(scene, world, config, options = {}) {
-  const { renderer, onCactusImpact } = options;
+  const { onCactusImpact } = options;
   const root = new THREE.Group();
   root.name = "Red Rock Rim";
   const ownedGeometries = [];
@@ -539,6 +540,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.add(river);
 
   const art = dressCanyon(root, {
+    detailedDeck: options.detailedDeck,
     sampleSurface: sampleSlickrockCapSurface,
     floor,
     butteCliff,
@@ -560,12 +562,8 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   const sunKey = new THREE.DirectionalLight(0xffdda0, 2.7468);
   sunKey.name = "slickrock-sun";
   sunKey.position.copy(SLICKROCK_SUN_DIR).multiplyScalar(93);
-  const shadow = sunKey.shadow;
-  Object.assign(shadow.camera, { left: -38, right: 38, top: 34, bottom: -34, near: 36, far: 160 });
-  shadow.camera.updateProjectionMatrix();
-  shadow.bias = -0.00018;
-  shadow.normalBias = 0.055;
-  shadow.autoUpdate = false;
+  const shadows = arenaShadows("slickrockDivide", sunKey, options);
+  shadows.addSurface(floor);
   const canyonHemi = new THREE.HemisphereLight(0x9cd3ff, 0xba6c47, 0.91);
   const skyRimFill = new THREE.DirectionalLight(0x79cefc, 0.4884);
   skyRimFill.position.set(52, 22, -40);
@@ -664,8 +662,6 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   const previousFog = scene.fog;
   const previousEnvironment = scene.environment;
   const previousIntensity = scene.environmentIntensity;
-  const previousShadowEnabled = renderer?.shadowMap.enabled;
-  const previousShadowType = renderer?.shadowMap.type;
   const previousHole = config.record.centerHole;
   const previousFallDepth = config.fall.yThreshold;
   const previousRing = config.cart.spawnRingRadius;
@@ -681,19 +677,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
 
   function applyQualityTier(knobs) {
     art.applyQualityTier?.(knobs);
-    if (!renderer) return;
-    const enabled = knobs.skyExtras;
-    renderer.shadowMap.enabled = enabled;
-    // Current Three.js PCF uses hardware filtering. PCFSoftShadowMap now aliases to PCF.
-    renderer.shadowMap.type = enabled ? THREE.PCFShadowMap : previousShadowType;
-    sunKey.castShadow = enabled;
-    const size = knobs.reflector ? 2048 : 1024;
-    if (shadow.mapSize.x !== size || !enabled) {
-      shadow.dispose();
-      shadow.map = null;
-      shadow.mapSize.set(size, size);
-    }
-    shadow.needsUpdate = enabled;
+    shadows.applyQualityTier(knobs);
   }
 
   return {
@@ -718,6 +702,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
     },
     applyQualityTier,
     update(nowMs, carts) {
+      shadows.update();
       art.update(nowMs, carts);
       cacti.update(nowMs);
     },
@@ -728,11 +713,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
       scene.fog = previousFog;
       scene.environment = previousEnvironment;
       scene.environmentIntensity = previousIntensity;
-      shadow.dispose();
-      if (renderer) {
-        renderer.shadowMap.enabled = previousShadowEnabled;
-        renderer.shadowMap.type = previousShadowType;
-      }
+      shadows.dispose();
       config.record.centerHole = previousHole;
       config.cart.spawnRingRadius = previousRing;
       config.fall.yThreshold = previousFallDepth;

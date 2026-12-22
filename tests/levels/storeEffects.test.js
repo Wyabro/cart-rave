@@ -12,7 +12,7 @@ beforeEach(() => {
   const gradient=()=>({ addColorStop(){} });
   vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue({
     createRadialGradient:gradient,createLinearGradient:gradient,fillRect(){},fillText(){},
-    beginPath(){},arc(){},stroke(){},
+    translate(){},beginPath(){},arc(){},stroke(){},
   });
 });
 afterEach(()=>vi.restoreAllMocks());
@@ -181,4 +181,20 @@ it("keeps partly visible carts and restores mirror exclusions after a failed dra
     mirror.visible=true;
   }
   fx.dispose();
+});
+
+it("adds deterministic scuff pairs only to the preview and keeps the tile UV scale", () => {
+  const ctx = document.createElement("canvas").getContext("2d");
+  const arc = vi.spyOn(ctx, "arc");
+  const original = buildStoreTileTexture();
+  const count = arc.mock.calls.length;
+  arc.mockClear();
+  const first = buildStoreTileTexture(true);
+  const calls = arc.mock.calls.slice();
+  expect(calls).toHaveLength(count + 32);
+  expect(first.repeat).toEqual(original.repeat);
+  arc.mockClear();
+  const second = buildStoreTileTexture(true);
+  expect(arc.mock.calls).toEqual(calls);
+  for (const texture of [original, first, second]) texture.dispose();
 });

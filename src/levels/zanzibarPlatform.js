@@ -21,6 +21,8 @@
 
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
+import { arenaShadows } from "./arenaShadows.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -281,6 +283,55 @@ function buildCoastalFinish(kind) {
   return map;
 }
 
+// Repeat the same metre-space strokes on the color and roughness canvases.
+// Work below the runoff and markings so wet spots and lane paint stay intact.
+function paintPlateWear(ctx, size, circumR, roughness) {
+  const rand = makeCityRng(0x527a);
+  const scale = size / (2 * circumR);
+  const outer = circumR * COS_HALF;
+  // All eight sectors use the same edge profile in local coordinates.
+  const rings = [];
+  for (const radius of [8.5, 14.5, 20.5, 26.5]) {
+    if (radius >= outer - 2.5) continue;
+    const x = radius * COS_HALF;
+    const half = x * Math.tan(HALF_ANGLE);
+    // Salt dulls the joint. The exposed lip catches the setting sun.
+    const edge = ctx.createLinearGradient(x - 0.32, 0, x + 0.36, 0);
+    edge.addColorStop(0, "transparent");
+    edge.addColorStop(0.36, roughness ? "#ccc" : "rgba(45,32,27,0.36)");
+    edge.addColorStop(0.66, roughness ? "#484848" : "rgba(240,223,192,0.33)");
+    edge.addColorStop(1, "transparent");
+    rings.push({ x, half, edge });
+  }
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(scale, scale);
+  for (let sector = 0; sector < 8; sector++) {
+    ctx.rotate(Math.PI / 4);
+    for (const { x, half, edge } of rings) {
+      ctx.fillStyle = edge;
+      ctx.fillRect(x - 0.32, -half, 0.68, half * 2);
+      // Interrupted tangential brushing on the traffic side of each plate.
+      ctx.fillStyle = roughness ? "rgba(50,50,50,0.48)" : "rgba(219,230,240,0.16)";
+      for (let i = 0; i < 34; i++) {
+        const offset = rand() * 4.8;
+        const y = (rand() - 0.5) * (2 * half - 2);
+        const length = 0.25 + rand() * 1.7;
+        ctx.fillRect(x + offset, y - length / 2, 0.045 + rand() * 0.11, length);
+      }
+    }
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = roughness ? "#d8d8d8" : "rgba(25,31,39,0.18)";
+      ctx.fillRect(outer - 4.15, side * 6.3 - 2.5, 1.1, 5);
+      ctx.fillStyle = roughness ? "#616161" : "rgba(226,218,195,0.28)";
+      for (let j = 0; j < 14; j++) {
+        ctx.fillRect(outer - 4.06, side * 6.3 + j * 0.35 - 2.4, 0.92, 0.14);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // Use the same outlines on the color and roughness maps at either resolution.
 function paintDeckRunoff(ctx, size, circumR, roughness) {
   const rand = makeCityRng(0x5a17);
@@ -318,9 +369,10 @@ function paintDeckRunoff(ctx, size, circumR, roughness) {
  * flats), and helipad-style podium markings.
  *
  * @param {number} circumR Deck circumradius in meters.
+ * @param {boolean} detailed Enable deck wear.
  * @returns {THREE.CanvasTexture}
  */
-function buildDeckTexture(circumR) {
+function buildDeckTexture(circumR, detailed) {
   const rand = makeCityRng(931);
   const size = isLowQualityMode() ? 512 : 1024;
   const canvas = document.createElement("canvas");
@@ -369,6 +421,7 @@ function buildDeckTexture(circumR) {
     ctx.closePath();
   };
 
+  if (detailed) paintPlateWear(ctx, size, circumR, false);
   paintDeckRunoff(ctx, size, circumR, false);
   // Painted maintenance bays follow the octagon. Keep the central driving
   // lanes clear and put the heaviest salt deposits by the drains.
@@ -602,9 +655,10 @@ function buildDeckTexture(circumR) {
  * where carts circulate, and rougher plate seams.
  *
  * @param {number} circumR Deck circumradius in meters.
+ * @param {boolean} detailed Enable deck wear.
  * @returns {THREE.CanvasTexture}
  */
-function buildDeckRoughnessTexture(circumR) {
+function buildDeckRoughnessTexture(circumR, detailed) {
   const rand = makeCityRng(932);
   const size = isLowQualityMode() ? 256 : 512;
   const canvas = document.createElement("canvas");
@@ -646,6 +700,7 @@ function buildDeckRoughnessTexture(circumR) {
   ctx.arc(c, c, bandOuter, 0, Math.PI * 2);
   ctx.fill();
 
+  if (detailed) paintPlateWear(ctx, size, circumR, true);
   paintDeckRunoff(ctx, size, circumR, true);
   // Rough weathered speckle.
   for (let i = 0; i < 320; i += 1) {
@@ -4424,8 +4479,10 @@ function buildSeascape(scene, circumR, booth) {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {any} config
  * @param {number} circumR
+ * @param {boolean} detailed Enable deck wear.
  * @returns {{ group: THREE.Group, body: import("@dimforge/rapier3d").RigidBody,
- *   floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
+ *   deckMesh: THREE.Mesh, capPlate: THREE.Mesh,
+ *   podium: THREE.Mesh, floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
  *   neonStripMeshes: THREE.Mesh[],
  *   neonYellowMat: THREE.Material, panelTex: THREE.CanvasTexture,
  *   panelNormalTex: THREE.Texture, blinkMat: THREE.Material, serviceMat: THREE.Material,
@@ -4433,7 +4490,7 @@ function buildSeascape(scene, circumR, booth) {
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
-function buildDeck(scene, world, config, circumR) {
+function buildDeck(scene, world, config, circumR, detailed) {
   const lowQ = isLowQualityMode();
   const group = new THREE.Group();
   /** @type {THREE.BufferGeometry[]} */
@@ -4456,8 +4513,8 @@ function buildDeck(scene, world, config, circumR) {
   group.add(new THREE.Mesh(services, serviceMat));
 
   // --- Visual: deck slab ---
-  const deckTex = buildDeckTexture(circumR);
-  const deckRoughTex = buildDeckRoughnessTexture(circumR);
+  const deckTex = buildDeckTexture(circumR, detailed);
+  const deckRoughTex = buildDeckRoughnessTexture(circumR, detailed);
   // * Structural relief for the plate. Shares the deck's planar cap UVs, so it registers
   // * with the albedo's seams and bolts without any extra UV work.
   const deckNormalTex = buildDeckNormalTexture(circumR);
@@ -4470,7 +4527,7 @@ function buildDeck(scene, world, config, circumR) {
     normalMap: deckNormalTex,
     // * Restrained: the deck is a machined plate, not a rock face. This is enough to catch
     // * the low sun on a bolt head and lose it in a seam, and no more.
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: detailed ? new THREE.Vector2(0.72, 0.72) : new THREE.Vector2(0.55, 0.55),
     metalness: 0.5,
   });
   // * NO per-material envMapIntensity scale here, and none on any opaque surface in this
@@ -4510,6 +4567,7 @@ function buildDeck(scene, world, config, circumR) {
   ownedGeometries.push(deckGeo);
   const deckMesh = new THREE.Mesh(deckGeo, [deckSideMat, deckTopMat, deckBottomMat]);
   deckMesh.position.y = -DECK_THICKNESS / 2;
+  deckMesh.receiveShadow = true;
   group.add(deckMesh);
 
   // Shared engineered-panel texture (booth slabs, pillars, pylons, podium bottom trim).
@@ -4717,6 +4775,7 @@ function buildDeck(scene, world, config, circumR) {
   ownedGeometries.push(podiumGeo);
   const podium = new THREE.Mesh(podiumGeo, [podiumSideMat, podiumTopMat, deckBottomMat]);
   podium.position.y = PODIUM_HEIGHT / 2;
+  podium.receiveShadow = true;
   group.add(podium);
 
   // Polished cap plate on the podium crown — a contrasting glossier disc.
@@ -4772,6 +4831,7 @@ function buildDeck(scene, world, config, circumR) {
   const capPlate = new THREE.Mesh(capPlateGeo, capPlateMat);
   capPlate.rotation.x = -Math.PI / 2;
   capPlate.position.y = PODIUM_HEIGHT + 0.012;
+  capPlate.receiveShadow = true;
   group.add(capPlate);
 
   // * Unified amber hazard scheme — moody golden-hour intensity (quieter than arcade neon).
@@ -5886,7 +5946,8 @@ function buildDeck(scene, world, config, circumR) {
   }
 
   return {
-    group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes,
+    group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes, podium,
+    deckMesh, capPlate,
     neonYellowMat, panelTex, panelNormalTex, blinkMat, serviceMat, update,
     ownedGeometries, ownedMaterials, ownedTextures,
   };
@@ -5963,13 +6024,14 @@ function buildSundialBoothWindsockGeometry() {
  * @param {THREE.Texture} panelNormalTex Matching normal for panelTex, likewise un-repeated.
  * @param {THREE.Material} blinkTipMat Shared blinking beacon material (deck masts).
  * @param {THREE.Material} serviceMat Shared weathered metal.
+ * @param {ReturnType<typeof arenaShadows>} shadows
  * @returns {{ group: THREE.Group, bodies: import("@dimforge/rapier3d").RigidBody[],
  *   ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[],
  *   ownedTextures: THREE.Texture[], updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void }}
  */
 function buildZanzibarBooths(
   scene, world, config, boothColliderHandles, boothNeonMeshes, railNeonMat,
-  panelTex, panelNormalTex, blinkTipMat, serviceMat,
+  panelTex, panelNormalTex, blinkTipMat, serviceMat, shadows,
 ) {
   const B = config.booth;
   const arenaR = config.record.radius;
@@ -6050,6 +6112,13 @@ function buildZanzibarBooths(
   const equipment = new THREE.InstancedMesh(buildBoothRoofEquipment(B), serviceMat, 4);
   ownedGeometries.push(equipment.geometry);
   group.add(equipment);
+  // Keep the permanent supports separate from the camera-hidden canopy batches.
+  const slabs = new THREE.InstancedMesh(platGeo, slabMat, angles.length);
+  const legs = new THREE.InstancedMesh(legGeo, legMat, angles.length * 4);
+  slabs.receiveShadow = true;
+  shadows.addCaster(slabs);
+  shadows.addCaster(legs);
+  group.add(slabs, legs);
   const canopies = new THREE.InstancedMesh(canopyGeo, slabMat, 4);
   const fittings = new THREE.InstancedMesh(fittingsGeo, fittingsMat, 4);
   fittings.name = "sundial-booth-electrical-fittings";
@@ -6070,9 +6139,21 @@ function buildZanzibarBooths(
     boothGroup.position.set(cx, 0, cz);
     boothGroup.rotation.y = yaw;
 
-    const slab = new THREE.Mesh(platGeo, slabMat);
-    slab.position.set(0, topY, 0);
-    boothGroup.add(slab);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    /** Local booth-space → world for the instanced pieces. */
+    const place = (lx, ly, lz) => {
+      _dummy.position.set(
+        cx + lx * cosY + lz * sinY,
+        ly,
+        cz - lx * sinY + lz * cosY,
+      );
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+    };
+    place(0, topY, 0);
+    slabs.setMatrixAt(i, _dummy.matrix);
 
     const platBody = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(cx, topY, cz),
@@ -6101,10 +6182,10 @@ function buildZanzibarBooths(
     // * Handles join boothColliderHandles so classifyEnvironmentCollision returns "edge"
     // * clang, not floor. Cross-braces stay mesh-only (visual offshore truss below slab).
     const legHalfH = (B.platformY + 7) / 2;
+    let legIndex = i * 4;
     for (const [lx, lz] of [[-pw + 0.4, -pd + 0.4], [pw - 0.4, -pd + 0.4], [-pw + 0.4, pd - 0.4], [pw - 0.4, pd - 0.4]]) {
-      const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, topY - legHalfH, lz);
-      boothGroup.add(leg);
+      place(lx, topY - legHalfH, lz);
+      legs.setMatrixAt(legIndex++, _dummy.matrix);
 
       const legCollider = world.createCollider(
         RAPIER.ColliderDesc.cuboid(0.25, legHalfH, 0.25)
@@ -6152,19 +6233,7 @@ function buildZanzibarBooths(
     group.add(boothGroup);
 
     // Instanced canopy, structural frame, under-canopy amber light, and comms array.
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    /** Local booth-space → world for the instanced pieces. */
-    const place = (lx, ly, lz) => {
-      _dummy.position.set(
-        cx + lx * cosY + lz * sinY,
-        ly,
-        cz - lx * sinY + lz * cosY,
-      );
-      _dummy.rotation.set(0, yaw, 0);
-      _dummy.scale.set(1, 1, 1);
-      _dummy.updateMatrix();
-    };
+
 
     place(0, canopyY, 0);
     equipment.setMatrixAt(i, _dummy.matrix);
@@ -6182,6 +6251,8 @@ function buildZanzibarBooths(
     windsocks.setMatrixAt(i, _dummy.matrix);
   }
 
+  slabs.instanceMatrix.needsUpdate = true;
+  legs.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
   fittings.instanceMatrix.needsUpdate = true;
   boothFrames.instanceMatrix.needsUpdate = true;
@@ -6205,13 +6276,37 @@ function buildZanzibarBooths(
 
 // ===== Level entry point =====
 
+// Project all three receivers onto one plan without changing the tiled
+// material UVs. The horizontal dial plate is a Circle rotated -90° about X.
+function applyDeckBake(deck, map, radius) {
+  map.channel = 1;
+  const receivers = [deck.deckMesh, deck.podium, deck.capPlate];
+  const materials = [];
+  for (const mesh of receivers) {
+    const pos = mesh.geometry.getAttribute("position");
+    // Normalized UVs retain about 1 mm precision across the whole deck.
+    const uv = new THREE.BufferAttribute(new Uint16Array(pos.count * 2), 2, true);
+    for (let i = 0; i < pos.count; i++) {
+      const z = mesh === deck.capPlate ? -pos.getY(i) : pos.getZ(i);
+      uv.setXY(i, 0.5 + pos.getX(i) / (2 * radius), 0.5 - z / (2 * radius));
+    }
+    mesh.geometry.setAttribute("uv1", uv);
+    if (mesh === deck.capPlate) materials.push(mesh.material);
+    else materials.push(mesh.material[1]);
+  }
+  materials.push(deck.podium.material[0]);
+  return materials;
+}
+
 /**
  * Builds the Sundial Station arena (level id "zanzibar").
  *
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
+ * @param {{renderer?: any, getCarts?: () => any[], detailedDeck?: boolean, menuPreview?: boolean}} [options]
  * @returns {{
+ *   deckLightMaterials: (map: THREE.Texture) => THREE.Material[],
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
  *   recordColliderHandles: number[],
@@ -6229,7 +6324,7 @@ function buildZanzibarBooths(
  *   dispose: () => void,
  * }}
  */
-export function initZanzibarPlatform(scene, world, config) {
+export function initZanzibarPlatform(scene, world, config, options = {}) {
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6255,7 +6350,8 @@ export function initZanzibarPlatform(scene, world, config) {
   }
 
   const seascape = buildSeascape(scene, circumR, config.booth);
-  const deck = buildDeck(scene, world, config, circumR);
+  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck);
+
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
   // plane ripple distortion (see effects/waterDeathFx.js). Cleared in dispose.
@@ -6271,6 +6367,7 @@ export function initZanzibarPlatform(scene, world, config) {
   const sunLight = new THREE.DirectionalLight(0xff9440, 1.95);
   sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
   scene.add(sunLight);
+  const shadows = arenaShadows("zanzibar", sunLight, options);
   const hemiLight = new THREE.HemisphereLight(0xffc39a, 0x627697, 0.92);
   scene.add(hemiLight);
   const ambient = new THREE.AmbientLight(0x67769e, 0.55);
@@ -6306,8 +6403,11 @@ export function initZanzibarPlatform(scene, world, config) {
   // rails share the deck's caution-yellow perimeter material.
   const booths = buildZanzibarBooths(
     scene, world, config, boothColliderHandles, boothNeonMeshes,
-    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat, deck.serviceMat,
+    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat, deck.serviceMat, shadows,
   );
+  // The blade already has an authored shadow. Only the drivable base casts here.
+  shadows.addSurface(deck.podium);
+  shadows.applyQualityTier(getQualityKnobs());
 
   // * Center light matches the arena's warm amber scheme (2026-07-09 feedback: the old
   // * pink/cyan center clashed with the caution-yellow perimeter).
@@ -6365,6 +6465,7 @@ export function initZanzibarPlatform(scene, world, config) {
   function update(timeMs) {
     seascape.update(timeMs);
     wind.update(timeMs);
+    shadows.update();
     sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
     // * Key intensity breathes with the seascape sun pulse (same slow period).
     sunLight.intensity = 1.85 + 0.2 * Math.sin(timeMs * 0.00055);
@@ -6408,6 +6509,7 @@ export function initZanzibarPlatform(scene, world, config) {
   }
 
   function dispose() {
+    shadows.dispose();
     wind.dispose();
     // * sceneRoots already includes spindleLight + deck/booth groups (and thus neon meshes).
     for (const root of sceneRoots) {
@@ -6440,6 +6542,8 @@ export function initZanzibarPlatform(scene, world, config) {
   }
 
   return {
+    // Bind after finishStation replaces the WebGPU materials.
+    deckLightMaterials: map => applyDeckBake(deck, map, circumR),
     recordMesh,
     recordCollider: undefined,
     recordColliderHandles: deck.floorColliderHandles,
@@ -6465,7 +6569,10 @@ export function initZanzibarPlatform(scene, world, config) {
       circularKeepOuts: [{ x: 0, z: 0, radius: PODIUM_BASE_R, margin: 1.2, solid: true }],
     },
     update,
-    applyQualityTier: wind.applyQualityTier,
+    applyQualityTier(knobs) {
+      wind.applyQualityTier(knobs);
+      shadows.applyQualityTier(knobs);
+    },
     updateCameraVisibility: booths.updateCameraVisibility,
     dispose,
   };

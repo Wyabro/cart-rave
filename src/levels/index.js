@@ -4,6 +4,8 @@ import { isCheckoutPreview, isSlickrockPreview } from "./slickrockPreview.js";
 import { computeSpawnRingRadius } from "../config.js";
 import { STORAGE_KEYS, storageGet } from "../utils/storage.js";
 import { setMenuPreviewVisualLod } from "../utils/qualityMode.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getDebugParams } from "../utils/debugParams.js";
 import { clearLevelLod } from "../utils/levelLod.js";
 import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
@@ -149,7 +151,20 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   const menuPreview = options.menuPreview === true;
   if (menuPreview) setMenuPreviewVisualLod(true);
   try {
-    result = await initFn(scene, world, config, options);
+    const gameplay = !menuPreview && world && typeof document !== "undefined";
+    const flags = gameplay ? getDebugParams() : null;
+    const detailedDeck = flags && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())
+      && (resolved === "rooftop" ? flags.nightMaterials
+        : resolved === "zanzibar" ? flags.sundialMaterials : flags.deckMaterials);
+    result = await initFn(scene, world, config, detailedDeck ? { ...options, detailedDeck: true } : options);
+    if (flags) {
+      const enabled = resolved === "rooftop" ? flags.nightGI
+        : resolved === "zanzibar" ? flags.sundialGI : flags.bakedGI;
+      if (enabled) {
+        const { installDeckGI } = await import("./deckGI.js");
+        await installDeckGI(resolved, scene, result);
+      }
+    }
   } catch (err) {
     restoreOverrides();
     throw err;

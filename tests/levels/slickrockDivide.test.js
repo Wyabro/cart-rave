@@ -14,7 +14,22 @@ import {
   slickrockRiverX,
   slickrockRoadX,
 } from "../../src/levels/slickrockDivide.js";
-import { createCartDust, distantSilhouette } from "../../src/levels/slickrockArt.js";
+import { createCartDust, distantSilhouette, limitRockShadowInstances } from "../../src/levels/slickrockArt.js";
+
+it("cuts only the distant tail of the shadow draw and restores the camera count", () => {
+  const sun = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 30);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial(), 4);
+  // One outside instance precedes an edge intersection. Preserve both and their order.
+  [0, 20, 5.8, 40].forEach((x, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, -4)));
+  limitRockShadowInstances(mesh);
+  for (const count of [2, 4, 1, 4]) {
+    mesh.count = count;
+    mesh.onBeforeShadow(null, mesh, null, sun);
+    expect(mesh.count).toBe(Math.min(count, 3));
+    mesh.onAfterShadow();
+    expect(mesh.count).toBe(count);
+  }
+});
 
 function cloneLevelConfig() {
   return {

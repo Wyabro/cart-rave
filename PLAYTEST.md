@@ -307,6 +307,34 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-7.** Approved on all six arenas. On midrange hardware compare default High with `?bakedGI=0` during a full match. Check loading and a live switch from Medium to High.
+
+**GFX-31.** All six decks approved. Compare fresh High and Ultra starts with `?deckMaterials=0` on slower hardware.
+
+**GFX-32.** Approved across all six arenas. Ultra WebGPU uses temporal AA by default. Compare with `?taa=0` on slower hardware and watch for trails after respawn.
+
+**GFX-33.** Approved on all six arenas. Compare default High and Ultra against `impactParticles=0` under sustained pileups. Check first-hit hitches, rematches and lingering debris after arena changes. Compare default Night Shift steam and dust with `nightParticles=0` on High and Ultra.
+
+**GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Classic, Stripes and Checker stay dry. Repeat in Friends.
+
+**GFX-5 Cart Rave.** Compare the new default with `raveGrade=0` on High and Ultra. Turn across the neon rings. Check the black floor, center opening, reflections and team colors.
+
+**GFX-5 The Storerooms.** Compare the new default with `storeroomsGrade=0` on High and Ultra. Check dark shelf detail, floor openings and cart colors under fluorescent lights. Watch the VHS tracking band while turning.
+
+**GFX-5 The Last Checkout.** Compare the new default with `checkoutGrade=0` on High and Ultra. Check the belt stripes, reflections, platform edge and sky.
+
+**GFX-5 Red Rock Rim.** Compare the new default with `redRockGrade=0` on High and Ultra. Check sunlit sandstone, the shaded canyon walls, tire tracks and the sky.
+
+**GFX-5 Sundial Station.** Compare the new default with `sundialGrade=0` on High and Ultra. Face the sun and turn away. Check the yellow rim, cart colors and shadow detail.
+
+**GFX-5 Night Shift.** Compare the new default with `nightGrade=0` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.
+
+**GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the default view with `ao=0` on the same route. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
+
+**GFX-4A Night Shift reflections.** On High and Ultra, drive across the wet patches near the center and turn toward the colored stage lights. Check the cart reflections against the shadows. Cross a ramp and look back from the deck. Check for a bright edge or a second image above the roof. Select Play Again and check the same route.
+
+**GFX-3 directional shadows.** Compare Night Shift, Sundial Station, Red Rock Rim, The Last Checkout, The Storerooms and Cart Rave Solo on High and Ultra. Start with the default shadows, then add `shadows=0` to disable moving shadows. Check the shadow under each cart on the bank and raised deck. Check for dark patches, floating circles and flicker during a jump. On Sundial, cross the podium and inspect the sunset shadows near the blade and the outer edge. On Red Rock, jump on the raised sandstone and drive off the rim. Compare moving shadows on High with static scenery shadows on Medium. On The Last Checkout, cross the belts and scanner. Check for a second dark circle and make sure the arrows stay clear. In The Storerooms, check the ceiling shadows across the center aisle and at the four pit edges. In Cart Rave, circle the glowing center hole and cross the label onto the vinyl. Check that the shadow follows the cart as the record turns and ends at the rim.
+
 **KO-BLAST** — Compare a single KO and overlapping KOs in Cart Rave on Medium, High and Ultra. Check the fireball shape, ember size, smoke and floor reflection from the driving camera. Watch the fade before respawn and after a Sudden Death elimination. Check the podium and Play Again. Repeat with reduced motion and impact flashes off. Record any hitch on a midrange PC.
 
 1. Record the Windows commit and bundle. Test the merged CAM-01 and CINE-09 camera. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.

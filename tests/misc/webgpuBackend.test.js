@@ -277,6 +277,12 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     cartMesh.onBeforeRender();
     expect(mask.value).toBe(replacement.uPatternMask.value);
     expect(accent.value).toBe(replacement.uPatternAccentB.value);
+
+    // A rotated full-color print must use the UV offset in the live graph.
+    // Use a distinct offset to avoid matching a different zero-valued uniform.
+    replacement.uPatternOffset.value = 0.375;
+    cartMesh.onBeforeRender();
+    expect(nodes.some((node) => node.value === 0.375)).toBe(true);
   });
 });
 

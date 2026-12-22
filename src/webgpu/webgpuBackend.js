@@ -60,6 +60,8 @@ import {
   select,
 } from "three/tsl";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
+import { velocity } from "three/tsl";
+import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
@@ -286,15 +288,21 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const y = dot(s, vec3(0.2126, 0.7152, 0.0722));
       const chroma = max(max(s.r, s.g), s.b).sub(min(min(s.r, s.g), s.b));
       const weight = float(1).sub(smoothstep(0.34, 0.72, chroma).mul(0.86));
-      const toe = smoothstep(0.006, 0.092, y).mul(float(1).sub(smoothstep(0.11, 0.44, y)));
-      const curve = y.mul(4).mul(float(1).sub(y))
-        .mul(y.sub(0.36).mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
+      // Match ArcadeFxShader. The rise and fade ranges must stay disjoint.
+      const toe = smoothstep(0.006, 0.092, y).sub(smoothstep(0.11, 0.44, y));
+      const curve = y.mul(float(1).sub(y))
+        .mul(y.mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
         .add(toe.mul(u.uGradeCurve.y));
-      const tint = mix(u.uGradeShadows, u.uGradeHighlights, smoothstep(0.27, 0.62, y));
-      const graded = vec3(y.add(curve)).add(s.sub(y).mul(u.uGradeCurve.w))
-        .add(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
-      const tip = max(graded.sub(0.86), vec3(0));
-      const rolled = min(graded, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14));
+      const correction = curve.add(y.mul(float(1).sub(u.uGradeCurve.w)));
+      const rolled = s.mul(u.uGradeCurve.w).add(correction).toVar();
+      If(u.uGradeTintEnabled.greaterThan(0), () => {
+        const tint = u.uGradeShadows.add(u.uGradeTintDelta.mul(smoothstep(0.27, 0.62, y)));
+        rolled.addAssign(tint.mul(smoothstep(0.005, 0.18, y).sub(smoothstep(0.66, 0.985, y))));
+      });
+      If(max(max(rolled.r, rolled.g), rolled.b).greaterThan(0.86), () => {
+        const tip = max(rolled.sub(0.86), vec3(0));
+        rolled.assign(min(rolled, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14)));
+      });
       rgb.assign(mix(s, max(rolled, vec3(0)), weight));
     });
     rgb.mulAssign(vig);
@@ -438,6 +446,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  *   arcadeCfg: { aberration: number, scanlineDensity: number, vignette: number },
  *   bloomEnabled: boolean,
  *   arcadeEnabled: boolean,
+ *   temporalAA?: boolean,
  *   fxaaEnabled: boolean,
  *   gtaoEnabled?: boolean,
  *   width: number,
@@ -459,10 +468,20 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     return vec4(normalView, 1.0);
   })();
-  const sceneMrt = mrt({ output, normal: normalMrtNode });
+  const sceneMrt = mrt(opts.temporalAA ? { output, normal: normalMrtNode, velocity } : { output, normal: normalMrtNode });
   sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
   scenePass.setMRT(sceneMrt);
-  const sceneColor = scenePass.getTextureNode("output");
+  const beauty = scenePass.getTextureNode("output");
+  // Resolve scene motion before bloom, grading, screen effects and HUD.
+  // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
+  if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
+  const temporal = opts.temporalAA
+    ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
+    : null;
+  // Trust the current frame sooner on fast turns and respawns. Keep the
+  // original subpixel correction for slow pans across rails and fine edges.
+  if (temporal) temporal.maxVelocityLength = 96;
+  const sceneColor = temporal ?? beauty;
 
   // * M4 GFX-05: Ground-Truth Ambient Occlusion (GTAO) from scene depth + MRT view normals.
   // * Grounds carts, wheels, booths, and arena seams before tone mapping; toggleable live.
@@ -502,7 +521,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uVignette: uniform(opts.arcadeCfg.vignette),
     uGradeCurve: uniform(new THREE.Vector4(0, 0, 0, 1)),
     uGradeShadows: uniform(new THREE.Vector3()),
-    uGradeHighlights: uniform(new THREE.Vector3()),
+    uGradeTintEnabled: uniform(0.0),
+    uGradeTintDelta: uniform(new THREE.Vector3()),
     uFlash: uniform(0.0),
     uShock: uniform(1.0),
     uHitStrength: uniform(0.0),
@@ -519,6 +539,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   let hdr = !!opts.hdrBloom;
   let fxaaEnabled = false;
   function selectOutput(enabled) {
+    if (temporal) enabled = false;
     let graph = graphs.get(hdr);
     if (!graph) {
       const input = hdr ? litSceneColor : renderOutput(litSceneColor);
@@ -657,7 +678,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       return fxaaEnabled;
     },
     set enabled(v) {
-      if (Boolean(v) !== fxaaEnabled) selectOutput(Boolean(v));
+      if (!temporal && Boolean(v) !== fxaaEnabled) selectOutput(Boolean(v));
     },
   };
 
@@ -711,6 +732,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         graph.glow.dispose();
       }
       graphs.clear();
+      temporal?.dispose();
       aoPass?.dispose?.();
       scenePass?.dispose?.();
     },

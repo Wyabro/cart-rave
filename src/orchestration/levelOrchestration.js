@@ -1,4 +1,5 @@
 import { prepareSurfaceFx } from "../effects/surfaceFx.js";
+import { prepareCartSilhouettes } from "../effects/cameraView.js";
 import { prepareContactFx } from "../effects/contactFx.js";
 // levelOrchestration.js — LevelManagerDeps impls + level-load helpers (MAIN-1 Lever C)
 // Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
@@ -157,6 +158,9 @@ export function createLevelOrchestration(deps) {
   /** Serializes overlapping preview + play-entry loads on the same Rapier world. */
   let commitLevelLoadChain = Promise.resolve();
 
+  // Preserve the resolved arena for previews that share the Test Drive slot.
+  let activeGradeLevel = null;
+
   async function rebuildForQualityChange() {
     const knobs = getQualityKnobs();
 
@@ -171,6 +175,7 @@ export function createLevelOrchestration(deps) {
       bloomEnabled: deps.getBloomEnabled(),
       fxPassEnabled: deps.getFxPassEnabled(),
     });
+    if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
     // A live High/Medium change can change the arena's default bloom mode.
     const bloomLevel = bloomPass?.userData?.bloomLevelId;
     if (bloomLevel && getDebugParams().bloomPipe === "auto") {
@@ -208,7 +213,7 @@ export function createLevelOrchestration(deps) {
 
     // * Level-specific tier knobs (e.g. Storerooms ceiling SpotLight budget).
     if (typeof levelApplyQualityTier === "function") {
-      levelApplyQualityTier(knobs);
+      await levelApplyQualityTier(knobs);
     }
 
     // * Render-path flip (composer ↔ direct-to-canvas) changes the program cache key
@@ -286,6 +291,7 @@ export function createLevelOrchestration(deps) {
     setDebrisArena(checkoutPreview ? "checkout" : slickrockPreview ? "slickrockDivide" : resolved);
     const gradeLevel = slickrockPreview ? "slickrockDivide" : checkoutPreview ? "lastCheckout" : resolved;
     applyRendererColorGrading(renderer, gradeLevel);
+    activeGradeLevel = gradeLevel;
     applyArcadeColorGrade(arcadePass, gradeLevel);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.
@@ -593,6 +599,7 @@ export function createLevelOrchestration(deps) {
         id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
         axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
       }) : null;
+      const finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
       const finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
       const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
       const finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
@@ -602,7 +609,10 @@ export function createLevelOrchestration(deps) {
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
         && Entities.shouldWarmCartFrames();
       /** @type {THREE.Object3D[]} */
-      const cartFrames = [];
+      const warmMeshes = [];
+      /** @type {THREE.Object3D[]} */
+      const hiddenBasketParts = [];
+      const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
@@ -614,8 +624,19 @@ export function createLevelOrchestration(deps) {
         scene.traverse((obj) => {
           // Warm mounted cargo even when the loading camera faces another booth.
           const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
-          if (obj.frustumCulled && (cargo || (warmCartFrames && obj.name === "CartFrame"))) {
-            cartFrames.push(obj);
+          // A low fill level hides whole slot groups. Disabling frustum culling
+          // alone still skips their materials until a pickup or spill.
+          if (composer?.isWebGpuPipeline && obj.name === "themedBasket") {
+            obj.traverse(part => {
+              if (!part.visible) hiddenBasketParts.push(part);
+            });
+          }
+          // The first turn brings the marquee and tank steel into view together.
+          const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
+          // The opening pan reaches the transparent floor arrows just after digit 3.
+          const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
+          if (obj.frustumCulled && (floorArrow || skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+            warmMeshes.push(obj);
           }
           // Empty receipt and cardboard pools need the same first draw as cargo.
           const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
@@ -673,7 +694,8 @@ export function createLevelOrchestration(deps) {
         }
       }
       try {
-        for (const mesh of cartFrames) mesh.frustumCulled = false;
+        for (const part of hiddenBasketParts) part.visible = true;
+        for (const mesh of warmMeshes) mesh.frustumCulled = false;
         mark(`warm.render.default${warmTag}`, () => {
           const render = () => {
             if (isComposerBypassActive()) renderer.render(scene, camera);
@@ -683,6 +705,8 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        for (const part of hiddenBasketParts) part.visible = false;
+        finishSilhouettes?.();
         finishStreaks?.();
         finishPulse?.();
         finishSurface?.();
@@ -690,7 +714,7 @@ export function createLevelOrchestration(deps) {
         finishSparks?.();
         finishImpacts?.();
         finishKoWarmup?.();
-        for (const mesh of cartFrames) mesh.frustumCulled = true;
+        for (const mesh of warmMeshes) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {
           entry.obj.visible = entry.visible;
           entry.obj.scale.copy(entry.scale);

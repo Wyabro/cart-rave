@@ -26,7 +26,7 @@ function print(ctx, content, x, y, size, color, family = "Georgia, serif") {
   ctx.fillText(content, x, y);
 }
 
-export function buildCheckoutArt(root, shape, edge, laneHalf) {
+export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) {
   const art = new T.Group();
   root.add(art);
   const geometryPool = new Map();
@@ -140,6 +140,25 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       ctx.fillStyle=colors[(j*7+Math.floor(j/5))%4];
       ctx.fillRect(x,y,103,103);
     }
+    if (detailed) {
+      // Recessed grout and a narrow glazed lip, under the brass inlay.
+      for (let axis = 0; axis < 2; axis++) {
+        ctx.save();
+        if (axis) ctx.transform(0,1,1,0,0,0);
+        for (let i = 1; i < 5; i++) {
+          const x = i * 102.4;
+          ctx.fillStyle = "#76533666";
+          ctx.fillRect(x - 1, 0, 1.6, 512);
+          ctx.fillStyle = "#fffbe1ce";
+          ctx.fillRect(x + 0.6, 0, 1.2, 512);
+          ctx.fillStyle = "#81553255";
+          for (let k = 0; k < 9; k++) {
+            ctx.fillRect(x - 2, (k * 139 + i * 33) % 512, 2, 1 + k % 3);
+          }
+        }
+        ctx.restore();
+      }
+    }
     for (let i=0;i<2400;i++) {
       const x=(i*187.17)%512, y=(i*i*17.38)%512;
       ctx.fillStyle=i%3 ? "#b5896250" : "#ffffffab";
@@ -162,6 +181,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const angle = Math.PI / 4 + i * Math.PI / 2;
     const mid = (edge + laneHalf) / Math.SQRT2;
     const tile = label(art, Math.cos(angle)*mid, .013, Math.sin(angle)*mid, 19.4, 19.4, porcelain.map, true);
+    if (detailed) tile.material.roughness = 0.52;
+    tile.receiveShadow = true;
     tile.userData.tile = true;
     tile.rotateZ(-i * Math.PI / 2);
     block(art, Math.cos(angle)*21,-5,Math.sin(angle)*21,8,7,8,0x34786d,1.6);
@@ -412,10 +433,10 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   function buildScanner(plateSize) {
     const frame = 0.92;
     const inset = plateSize - frame * 2 - 0.26;
-    block(art, 0, 0.010, 0, plateSize, 0.020, plateSize, cream, 0.012, 0.41);
+    block(art, 0, 0.010, 0, plateSize, 0.020, plateSize, cream, 0.012, 0.41).receiveShadow = true;
     for (const side of [-1, 1]) {
-      block(art, 0, 0.030, side * (laneHalf - frame / 2), plateSize, 0.060, frame, cream, 0.024, 0.44);
-      block(art, side * (laneHalf - frame / 2), 0.030, 0, frame, 0.060, plateSize - frame * 2, cream, 0.024, 0.44);
+      block(art, 0, 0.030, side * (laneHalf - frame / 2), plateSize, 0.060, frame, cream, 0.024, 0.44).receiveShadow = true;
+      block(art, side * (laneHalf - frame / 2), 0.030, 0, frame, 0.060, plateSize - frame * 2, cream, 0.024, 0.44).receiveShadow = true;
     }
     const glass = texture(1024, 1024, ctx => {
       ctx.scale(2,2);
@@ -447,6 +468,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       }
     });
     const plate = label(art, 0, 0.034, 0, inset, inset, glass.map, true);
+    plate.receiveShadow = true;
     plate.material.roughness = 0.17;
     plate.material.envMapIntensity = 1.4;
     const bloom = texture(8, 128, ctx => {

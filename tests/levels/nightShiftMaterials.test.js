@@ -120,3 +120,12 @@ describe("Night Shift procedural materials", () => {
     expect(maxDamp).toBeGreaterThan(0.2);
   });
 });
+
+it("keeps the roof preview deterministic and polishes the expansion strips", () => {
+  const original = sampleNightShiftRoofDeck(0.5, 0.3125);
+  const preview = sampleNightShiftRoofDeck(0.5, 0.3125, undefined, true);
+  expect(original).toEqual(sampleNightShiftRoofDeck(0.5, 0.3125, undefined, false));
+  expect(preview).toEqual(sampleNightShiftRoofDeck(0.5, 0.3125, undefined, true));
+  expect(preview.roughness).toBeLessThan(original.roughness);
+  expect(preview.damp).toBe(original.damp);
+});

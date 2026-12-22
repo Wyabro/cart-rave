@@ -1,5 +1,6 @@
 // rooftop.js - Night Shift: a square high-rise roof with corner spawn decks.
 
+import { arenaShadows } from "./arenaShadows.js";
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { shedFromDeckSide } from "../physics/deckSide.js";
@@ -269,9 +270,10 @@ function addBox(
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
  * @param {any} config
+ * @param {{ renderer?: any, getCarts?: () => any[], getMusicFrame?: typeof import("../audioManager.js").getRaveMusicFrame, detailedDeck?: boolean, menuPreview?: boolean }} [options]
  */
-export function initRooftop(scene, world, config, { getMusicFrame = undefined } = {}) {
-  return buildRooftop(scene, world, config, { getMusicFrame });
+export function initRooftop(scene, world, config, options = {}) {
+  return buildRooftop(scene, world, config, options);
 }
 
 // Cinematics have a separate WebGL renderer and no Rapier world or match state.
@@ -287,7 +289,7 @@ export function createRooftopScenery(scene, config, reducedMotion) {
 }
 
 /** @param {import("@dimforge/rapier3d").World | null} world
- * @param {{webgl?: boolean, reducedMotion?: boolean, getMusicFrame?: typeof import('../audioManager.js').getRaveMusicFrame}} options */
+ * @param {{getMusicFrame?: typeof import("../audioManager.js").getRaveMusicFrame, detailedDeck?: boolean, webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
 function buildRooftop(scene, world, config, options = {}) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
@@ -307,7 +309,7 @@ function buildRooftop(scene, world, config, options = {}) {
   const previousBackground = scene.background;
   scene.background = new THREE.Color(0x0c1c3a);
 
-  const materialBundle = createNightShiftMaterialBundle(options.webgl);
+  const materialBundle = createNightShiftMaterialBundle(options.webgl, options.detailedDeck);
   const {
     roof: roofMaterial,
     highRoof: highRoofMaterial,
@@ -350,6 +352,7 @@ function buildRooftop(scene, world, config, options = {}) {
   const roofKey = new THREE.DirectionalLight(0xe4eeff, 3.35);
   // Align key light with the NNW moon quadrant (-82, 58, -235) to sculpt deck relief without SE glare.
   roofKey.position.set(-26, 42, -36);
+  const shadows = arenaShadows("rooftop", roofKey, options);
   // * NIGHT-SHIFT-PRACTICALS-1: `cityUplight` used to sit at y −28 with intensity 42 and range 220,
   // * 28 m under the deck it was named for. Directly above it N·L is negative (the deck faces +Y),
   // * and at the deck edge (36 m out, 28 m down, 45.6 m away) it delivered 42/45.6² = 0.020 against
@@ -412,7 +415,7 @@ function buildRooftop(scene, world, config, options = {}) {
   }
 
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs) {
-    addBox(root, world, {
+    const deck = addBox(root, world, {
       x: roof.x,
       y: HIGH_ROOF_TOP_Y - FLOOR_THICKNESS / 2,
       topColliderInset: STAGE_DECK_COLLIDER_INSET,
@@ -421,6 +424,7 @@ function buildRooftop(scene, world, config, options = {}) {
       height: FLOOR_THICKNESS,
       depth: HIGH_ROOF_DEPTH,
     }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
+    shadows.addSurface(deck);
   }
 
   const rampGuardSurface = { ...wallSurface, restitution: floorSurface.restitution };
@@ -505,6 +509,7 @@ function buildRooftop(scene, world, config, options = {}) {
     mesh.name = ramp.x < 0 ? "night-shift-prop-west-ramp" : "night-shift-prop-east-ramp";
     mesh.receiveShadow = true;
     root.add(mesh);
+    shadows.addSurface(mesh);
     ownedGeometries.push(geometry);
 
     // The ramp and stage share crest vertices in a single collision surface.
@@ -601,6 +606,7 @@ function buildRooftop(scene, world, config, options = {}) {
     entryMesh.name = ramp.x < 0 ? "night-shift-west-side-entry" : "night-shift-east-side-entry";
     entryMesh.receiveShadow = true;
     root.add(entryMesh);
+    shadows.addSurface(entryMesh);
     ownedGeometries.push(entryGeometry);
 
     // Only guard the low section where the cart would pinch against the
@@ -735,12 +741,13 @@ function buildRooftop(scene, world, config, options = {}) {
   let lowTier = false;
 
   function applyQualityTier(knobs) {
+    shadows.applyQualityTier(knobs);
     cityArchitecture.applyQualityTier(knobs);
     arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
     if (world && !effects && knobs.skyExtras && typeof document !== "undefined") {
-      effects = createNightShiftEffects(root, plan, NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps);
+      effects = createNightShiftEffects(root, plan, roofMaterial.roughnessMap, NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps);
     }
     effects?.applyQualityTier(knobs);
     // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —
@@ -760,6 +767,7 @@ function buildRooftop(scene, world, config, options = {}) {
   applyQualityTier(getQualityKnobs());
 
   function dispose() {
+    shadows.dispose();
     if (world) setShatterEnvironment(null);
     effects?.dispose();
     atmosphere.dispose();
@@ -783,6 +791,8 @@ function buildRooftop(scene, world, config, options = {}) {
 
   return {
     applyQualityTier,
+    // The roof and ramp tops already share world-plan coordinates on UV0.
+    deckLightMaterials: () => [roofMaterial],
     recordMesh,
     recordCollider: null,
     recordColliderHandles,
@@ -806,6 +816,7 @@ function buildRooftop(scene, world, config, options = {}) {
     nightShiftDiagnostics: cityArchitecture.diagnostics,
     triggerLauncherPulse: (launcherId) => arenaFinish.triggerLauncherPulse(launcherId),
     update: (timeMs) => {
+      shadows.update();
       const reactive = sampleArenaReactive(timeMs);
       const bounceBase = STAGE_BOUNCE_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
       stageBounceWest.intensity = bounceBase * reactive.intensityMul;

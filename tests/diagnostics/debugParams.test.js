@@ -21,10 +21,49 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
+  "resolves the directional shadow switch for %s", async (query, enabled) => {
+    const { getDebugParams } = await load(query);
+    expect(getDebugParams().directionalShadows).toBe(enabled);
+  },
+);
+
+it("allows all tier-gated bakes by default and respects global and arena switches", async () => {
+  const flags = async query => {
+    const { bakedGI, nightGI, sundialGI } = (await load(query)).getDebugParams();
+    return [bakedGI, nightGI, sundialGI];
+  };
+  expect(await flags("")).toEqual([true, true, true]);
+  expect(await flags("?bakedGI=0")).toEqual([false, false, false]);
+  expect(await flags("?nightGI=0")).toEqual([true, false, true]);
+  expect(await flags("?sundialGI=0")).toEqual([true, true, false]);
+  expect(await flags("?bakedGI=0&nightGI=1")).toEqual([false, true, false]);
+});
+
+it("allows disabling High AO and opting into the Night Shift grade", async () => {
+  expect((await load("?raveGrade=0")).getDebugParams().raveGrade).toBe(false);
+  expect((await load("?raveGrade=1")).getDebugParams().raveGrade).toBe(true);
+  expect((await load("?storeroomsGrade=1")).getDebugParams().storeroomsGrade).toBe(true);
+  expect((await load("?checkoutGrade=1")).getDebugParams().checkoutGrade).toBe(true);
+  expect((await load("?redRockGrade=1")).getDebugParams().redRockGrade).toBe(true);
+  expect((await load("?sundialGrade=1")).getDebugParams().sundialGrade).toBe(true);
+  expect((await load("?nightGrade=1")).getDebugParams().nightGrade).toBe(true);
+  expect((await load("?ao=1")).getDebugParams().ao).toBe(true);
+  expect((await load("?ao=0")).getDebugParams().ao).toBe(false);
+});
+
 describe("debugParams — defaults (no params)", () => {
   it("returns the production defaults", async () => {
     const { getDebugParams } = await load();
     const p = getDebugParams();
+    expect(p.ao).toBe(true);
+    expect(p.raveGrade).toBeNull();
+    expect(p.storeroomsGrade).toBeNull();
+    expect(p.checkoutGrade).toBeNull();
+    expect(p.redRockGrade).toBeNull();
+    expect(p.sundialGrade).toBeNull();
+    expect(p.nightGrade).toBeNull();
+    expect(p.directionalShadows).toBe(true);
     expect(p.bloomPipe).toBe("auto");
     expect(p.bloomTune).toBeNull();
     expect(p.floor).toBe("og");
@@ -274,4 +313,31 @@ describe("debugParams — boot side effects", () => {
     expect(localStorage.getItem("cartRaveLevel")).toBeNull();
     expect(localStorage.getItem("cartRaveHowToSeen")).toBeNull();
   });
+});
+
+it("defaults all finishes on and keeps overrides independent of lighting", async () => {
+  expect((await load("")).getDebugParams()).toMatchObject({
+    deckMaterials: true, nightMaterials: true, sundialMaterials: true,
+  });
+  expect((await load("?deckMaterials=0&nightMaterials=1")).getDebugParams()).toMatchObject({
+    deckMaterials: false, nightMaterials: true, sundialMaterials: false, bakedGI: true,
+  });
+  expect((await load("?sundialMaterials=0&bakedGI=0")).getDebugParams()).toMatchObject({
+    deckMaterials: true, nightMaterials: true, sundialMaterials: false, bakedGI: false,
+  });
+});
+
+it("allows Ultra TAA by default even without a URL preset and keeps opt-outs", async () => {
+  for (const [query, expected] of [
+    ["", true], ["?level=zanzibar&preset=ultra", true], ["?taa=0", false],
+    ["?level=rooftop&nightTAA=0", false], ["?level=zanzibar&nightTAA=0", true],
+    ["?level=rooftop&nightTAA=0&taa=1", true],
+  ]) expect((await load(query)).getDebugParams().temporalAA).toBe(expected);
+  expect((await load("?nightParticles=0&impactParticles=1")).getDebugParams().nightParticles).toBe(false);
+  expect((await load("?nightParticles=1")).getDebugParams().nightParticles).toBe(true);
+});
+
+it("defaults collision particles on independently of the Night Shift air setting", async () => {
+  expect((await load("")).getDebugParams()).toMatchObject({impactParticles: true, nightParticles: true});
+  expect((await load("?impactParticles=0")).getDebugParams().impactParticles).toBe(false);
 });

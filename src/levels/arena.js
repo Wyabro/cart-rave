@@ -1,5 +1,6 @@
 // arena.js — dancefloor record, pit wall, and spawn booth geometry + physics
 
+import { arenaShadows } from "./arenaShadows.js";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -272,7 +273,7 @@ function buildPitSurfaceTextures() {
  *   roughnessMap: THREE.CanvasTexture,
  * }}
  */
-function buildVinylSurfaceTextures() {
+function buildVinylSurfaceTextures(detailed = false) {
   const size = isLowQualityMode() ? 512 : 1024;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -335,6 +336,31 @@ function buildVinylSurfaceTextures() {
     rCtx.beginPath();
     rCtx.arc(c, c, rad, 0, Math.PI * 2);
     rCtx.stroke();
+  }
+
+  if (detailed) {
+    // Pressed lead-out bands and worn arcs follow the record's existing UVs.
+    for (const layer of [ctx, rCtx]) {
+      layer.strokeStyle = layer === ctx ? "rgba(117,96,150,0.16)" : "#303030";
+      layer.lineWidth = 3;
+      layer.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const radius = size * (0.136 + i * 0.052);
+        layer.moveTo(c + radius, c);
+        layer.arc(c,c,radius,0,Math.PI * 2);
+      }
+      layer.stroke();
+      layer.strokeStyle = layer === ctx ? "rgba(185,165,195,0.13)" : "#aaa";
+      layer.lineWidth = 1.4;
+      layer.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const radius = size * (0.136 + i * 0.052) + 4;
+        const a = i * 2.4;
+        layer.moveTo(c + Math.cos(a)*radius, c + Math.sin(a)*radius);
+        layer.arc(c,c,radius,a,a+0.65);
+      }
+      layer.stroke();
+    }
   }
 
   // * Hairline radial scratches (play wear).
@@ -2760,7 +2786,7 @@ export async function initArena(scene, world, config, options = {}) {
   // * a separate vinyl detail ring (maps) sells grooves. Shipped profile is jam OG
   // * (matte, no clearcoat, dark Reflector tint) — fixed the green-booth white pool.
   // * Escape hatch: ?floor=v2 restores the prior Physical clearcoat stack.
-  const vinylTex = buildVinylSurfaceTextures();
+  const vinylTex = buildVinylSurfaceTextures(options.detailedDeck);
   const lowQ = isLowQualityMode();
   const floorProfile = lowQ ? "v2" : getDebugParams().floor;
   const useOgFloor = floorProfile === "og";
@@ -2959,6 +2985,19 @@ export async function initArena(scene, world, config, options = {}) {
   vinylDetailMesh.visible = getQualityKnobs().reflector;
   vinylDetailMesh.userData.isVinylDetail = true;
   recordMesh.add(vinylDetailMesh);
+
+  // A shadow-only light keeps the vinyl reflections and booth colors unchanged.
+  // Reuse the detail ring so the mask ends at the spindle and outer rim.
+  const shadowKey = new THREE.DirectionalLight(0xffffff, 0);
+  shadowKey.position.set(-49, 53, 26);
+  const shadows = arenaShadows("classicRecord", shadowKey, options);
+  const shadowRing = new THREE.Mesh(vinylDetailGeo, new THREE.ShadowMaterial({
+    opacity: 0.56, depthWrite: false, fog: false,
+  }));
+  shadowRing.rotation.x = -Math.PI / 2;
+  shadowRing.position.y = reflectorYOffset + 0.006;
+  shadowRing.receiveShadow = true;
+  shadowRing.renderOrder = 2;
 
   // * Solid opaque floor ring — covers the record surface when the Reflector is hidden
   // * (Low + Medium; QUALITY_KNOBS.*.reflector). Medium keeps postFx/bloom; a clearcoat-shiny
@@ -4034,6 +4073,10 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   function dispose() {
+    shadows.dispose();
+    shadowKey.removeFromParent();
+    shadowRing.removeFromParent();
+    shadowRing.material.dispose();
     getWebGpuUltraFx()?.disposeCartRaveUltraFx();
     cartReflections.dispose();
     if (grooveResult) unregisterMirrorExclude(grooveResult.ringMesh);
@@ -4125,6 +4168,7 @@ export async function initArena(scene, world, config, options = {}) {
    * @param {number} timeMs
    */
   function update(timeMs) {
+    shadows.update();
     boothBuild.updateFog?.(timeMs);
     raveDecor.update?.(timeMs);
     if (recordReflector.visible) {
@@ -4177,6 +4221,14 @@ export async function initArena(scene, world, config, options = {}) {
    * @param {import("../utils/qualityTiers.js").QualityKnobs} knobs
    */
   function applyQualityTier(knobs) {
+    shadows.applyQualityTier(knobs);
+    if (shadowKey.castShadow && !shadowKey.parent) {
+      scene.add(shadowKey);
+      recordMesh.add(shadowRing);
+    } else if (!shadowKey.castShadow) {
+      shadowKey.removeFromParent();
+      shadowRing.removeFromParent();
+    }
     const on = knobs.arenaFillLights;
     pitUplight.visible = on;
     pitRimFill.visible = on;

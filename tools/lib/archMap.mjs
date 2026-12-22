@@ -186,6 +186,7 @@ export const SYSTEMS = [
     entry: ["src/scene.js"],
     members: [
       "src/scene.js",
+      "src/highAmbientOcclusion.js",
       "src/webgpu/",
       "src/frameVisuals.js",
       "src/contactShadows.js",

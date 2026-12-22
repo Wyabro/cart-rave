@@ -50,6 +50,7 @@ import { syncThemedBasketOnCart } from "../effects/basketVisuals.js";
 // * Other consumers (gameBoot, roundLifecycle) import them from cartIdentity.js directly —
 // * no re-export here, so there is exactly one definition site.
 import { displayColorHexForSlot, displayCssColorForSlot } from "./cartIdentity.js";
+import { isFoilPattern } from "../carts/cartPatternConfig.js";
 import { applyCartPattern } from "../carts/cartPatterns.js";
 import { setEmissiveTrimMul } from "../carts/cartRaveGltf.js";
 import { getCartTheme } from "../carts/cartThemeConfig.js";
@@ -434,7 +435,7 @@ export function createCartOrchestration(deps) {
       const theme = getCartTheme(themeId);
       if (theme.patternPolicy !== "disable") {
         const patternId = resolveCartPatternForSlot(slot, { youConnId });
-        const allowFoil = slot.kind === "human" || slot.cupPaint != null;
+        const allowFoil = isFoilPattern(patternId);
         const prevFrameMat = cart.mesh.getObjectByName?.("CartFrame")?.material;
         applyCartPattern(cart.mesh, patternId, finalHex, { allowFoil, allowWebGpuTsl: true });
         if (cart.mesh.getObjectByName?.("CartFrame")?.material !== prevFrameMat) {

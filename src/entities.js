@@ -327,13 +327,13 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
   // * repaints from slots right after a respawn.
   setEmissiveTrimMul(materialCache, cart.cartPatternId, cart.mesh);
 
-  // * Drop any pre-shatter cargo bays & themed baskets first — leaving them caused double piles
-  // * and spill hide only clearing the stale ref while cargo stayed visible.
+  // Replace the grocery bay. A matching themed basket moves to the rebuilt
+  // model in syncThemedBasketOnCart so its instance buffers survive respawn.
   const usesGlbBasket = isGlbBasket(cart.cartBasketId);
   GroceryPool.removeCargoBaysFromMesh(cart.mesh, {
     deferInstanceDispose: deferCargoDispose && !usesGlbBasket,
   });
-  removeThemedBasketFromCart(cart.mesh);
+  if (!usesGlbBasket) removeThemedBasketFromCart(cart.mesh);
 
   // * Recreate cargoBay visual inside the basket and update cart.cargoBay ref.
   const cargoParams = getBasketCargoParams(cart.mesh);

@@ -880,32 +880,25 @@ export function createNightRooms(clock) {
   return mat;
 }
 
-export function createNightDeck(geometry, pass, banks) {
+export function createNightDeck(geometry, pass, roofMap, banks) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   const mat = new MeshBasicNodeMaterial({
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false,
   });
-  function noise(p) {
-    const i = floor(p);
-    const f = smoothstep(vec2(0), vec2(1), fract(p));
-    return mix(
-      mix(nsHash21(i), nsHash21(i.add(vec2(1,0))), f.x),
-      mix(nsHash21(i.add(vec2(0,1))), nsHash21(i.add(1)), f.x), f.y);
-  }
-  const deck = positionLocal.xy;
-  const damp = noise(deck.mul(.27)).mul(.56)
-    .add(noise(deck.mul(vec2(1,2.3))).mul(.29)).add(noise(deck.mul(5)).mul(.15));
-  const grain = noise(deck.mul(vec2(3,29)));
-  let mask = smoothstep(.34,.69,damp).mul(grain.mul(.45).add(.55));
+  const surface = texture(roofMap, positionLocal.xy.div(72).add(.5));
+  const pool = smoothstep(.01, .24, surface.r);
+  const clarity = pool.mul(smoothstep(.56, .88, surface.g).oneMinus());
+  const grain = surface.b;
+  let mask = pool.mul(.56).add(clarity.mul(.38)).add(.21).mul(grain.mul(.32).add(.68));
   for (const bank of banks) {
-    const rim = length(deck.sub(vec2(bank.x, bank.y))).sub(bank.z);
+    const rim = length(positionLocal.xy.sub(vec2(bank.x, bank.y))).sub(bank.z);
     mask = mask.mul(smoothstep(.03, 1.8, rim));
   }
-  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(.009)));
-  const offset = vec2(.0007,.003);
+  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(mix(.024,.003,clarity))));
+  const offset = vec2(.0015,.008).mul(mix(1,.18,clarity));
   const sample = uvCoord => reflection.sample(uvCoord).rgb;
   const reflected = sample(coord).mul(.5).add(sample(coord.add(offset)).add(sample(coord.sub(offset))).mul(.25));
-  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.36,.43,.54)).mul(mask);
+  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.68,.78,.93)).mul(mask);
   const mesh = new THREE.Mesh(geometry,mat);
   mesh.rotation.x = -Math.PI/2;
   mesh.position.y = .014;
@@ -914,7 +907,9 @@ export function createNightDeck(geometry, pass, banks) {
   const update = node.updateBefore.bind(node);
   node.updateBefore = frame => pass(frame.scene, () => update(frame));
   mesh.add(reflection.target);
-  return Object.assign(mesh, {dispose(){reflection.dispose(); mat.dispose();}});
+  return Object.assign(mesh, {
+    dispose(){reflection.dispose(); mat.dispose();}
+  });
 }
 
 export function createStoreDustBatch() {

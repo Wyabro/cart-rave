@@ -26,6 +26,7 @@ import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from
 import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
+import { arenaShadows } from "./arenaShadows.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 
 // ===== Tunable layout constants =====
@@ -3957,6 +3958,7 @@ function buildUncannyDetails(scene, world) {
   ];
   for (const [ax, az, yaw] of arrowSpots) {
     const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+    arrow.name = "storerooms-floor-arrow";
     arrow.rotation.x = -Math.PI / 2;
     arrow.rotation.z = yaw;
     arrow.position.set(ax, 0.02, az);
@@ -6305,7 +6307,7 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
  *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  *   dispose: () => void,
  * }}
- * @param {{ menuPreview?: boolean, reflectorTextureSize?: number }} [options]
+ * @param {{ menuPreview?: boolean, detailedDeck?: boolean, reflectorTextureSize?: number }} [options]
  */
 /**
  * Danger telegraph for the void suction bands — a pulsing neon annulus on the floor around
@@ -6481,12 +6483,12 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Floor visual (grid LOD) + trimesh physics (always full precision) =====
   const floorGeo = buildFloorGeometry(floorCells);
   // Preserve the neutral environment probe and the baked vertex shading.
-  const tileTex = buildStoreTileTexture();
+  const tileTex = buildStoreTileTexture(options.detailedDeck);
   const floorEnvScale = 0.08;
   const floorMat = createPhysicalMaterial({
     map: tileTex,
     color: 0xffffff,
-    roughness: 0.45,
+    roughness: options.detailedDeck ? 0.37 : 0.45,
     metalness: 0,
     envMapIntensity: getMaterialEnvMapIntensity() * floorEnvScale,
     side: THREE.DoubleSide,
@@ -6627,6 +6629,12 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   scene.add(coolRimLight);
   scene.add(coolRimLight.target);
 
+  // Redirect part of the warm ceiling fill to keep unshadowed tiles at the same brightness.
+  const ceilingKey = new THREE.DirectionalLight(hemiLight.color, 0);
+  ceilingKey.position.set(-40, 85, 27);
+  const shadows = arenaShadows("backrooms", ceilingKey, options);
+  const fill = hemiLight.intensity;
+
   // ===== Spawn booths (liminal office re-skin) =====
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
@@ -6669,6 +6677,14 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
    * @param {import("../utils/qualityTiers.js").QualityKnobs} knobs
    */
   function applyQualityTier(knobs) {
+    shadows.applyQualityTier(knobs);
+    const active = ceilingKey.castShadow;
+    if (active && !ceilingKey.parent) scene.add(ceilingKey);
+    if (!active) ceilingKey.removeFromParent();
+    floorMesh.receiveShadow = active;
+    const redirected = active ? 0.72 : 0;
+    hemiLight.intensity = fill - redirected;
+    ceilingKey.intensity = redirected * ceilingKey.position.length() / ceilingKey.position.y;
     const budget = knobs.ceilingSpots;
     prioritizedSpots.forEach((light, i) => {
       light.visible = i < budget;
@@ -6762,6 +6778,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     // * preventing any captured material references from being resurrected.
     spotlightUpdateFn = () => { };
     ceilingUpdateFn = () => { };
+    shadows.dispose();
+    ceilingKey.removeFromParent();
     storeEffects?.dispose();
     storeEffects = null;
 
@@ -6859,6 +6877,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
       const steady = storeEffects?.steady ?? false;
       spotlightUpdateFn(timeMs, steady);
       ceilingUpdateFn(storeEffects?.reducedMotion ? 0 : timeMs, steady);
+      shadows.update();
       storeEffects?.update(timeMs);
       suctionRings.update(timeMs);
       departmentLandmarks.update(timeMs);

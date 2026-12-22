@@ -69,6 +69,23 @@
  * @property {{ threshold?: number, strength?: number, radius?: number, smoothWidth?: number } | null} bloomTune
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
+ * @property {boolean} ao WebGL High ambient occlusion (?ao=0 disables).
+ * @property {boolean|null} raveGrade Tier override (0 original, 1 approved). Cart Rave preview (?raveGrade=1).
+ * @property {boolean|null} storeroomsGrade Tier override (0 original, 1 approved). The Storerooms preview (?storeroomsGrade=1).
+ * @property {boolean|null} checkoutGrade Tier override (0 original, 1 approved). The Last Checkout preview (?checkoutGrade=1).
+ * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
+ * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
+ * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
+ * @property {boolean} impactParticles Enable detailed collisions on High and Ultra.
+ * @property {boolean} nightParticles Night Shift atmospheric particles on High and Ultra.
+ * @property {boolean} deckMaterials All arena surface finishes.
+ * @property {boolean} sundialMaterials Sundial deck wear override.
+ * @property {boolean} nightMaterials Night Shift roof wear override.
+ * @property {boolean} bakedGI Allow baked deck lighting on High and Ultra.
+ * @property {boolean} sundialGI Allow Sundial Station deck lightmap.
+ * @property {boolean} nightGI Allow Night Shift deck lightmap.
+ * @property {boolean|null} nightGrade Tier override (0 original, 1 approved). Night Shift color preview (?nightGrade=1).
+ * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)
@@ -133,6 +150,12 @@ function parseDebugParams(search) {
   const params = new URLSearchParams(
     search ?? (typeof window !== "undefined" ? window.location.search : ""),
   );
+
+  /** @param {string} key */
+  function gradeOverride(key) {
+    const value = params.get(key);
+    return value === "1" ? true : value === "0" ? false : null;
+  }
 
   /** @type {Set<string>} */
   const ablate = new Set();
@@ -257,6 +280,23 @@ function parseDebugParams(search) {
     bloomTune,
     floor,
     bloom,
+    ao: params.get("ao") !== "0",
+    raveGrade: gradeOverride("raveGrade"),
+    storeroomsGrade: gradeOverride("storeroomsGrade"),
+    checkoutGrade: gradeOverride("checkoutGrade"),
+    redRockGrade: gradeOverride("redRockGrade"),
+    sundialGrade: gradeOverride("sundialGrade"),
+    temporalAA: gradeOverride("taa") ?? (level === "rooftop" ? gradeOverride("nightTAA") : null) ?? true,
+    impactParticles: gradeOverride("impactParticles") ?? true,
+    nightParticles: gradeOverride("nightParticles") ?? true,
+    deckMaterials: gradeOverride("deckMaterials") ?? true,
+    sundialMaterials: gradeOverride("sundialMaterials") ?? gradeOverride("deckMaterials") ?? true,
+    nightMaterials: gradeOverride("nightMaterials") ?? gradeOverride("deckMaterials") ?? true,
+    bakedGI: gradeOverride("bakedGI") ?? true,
+    sundialGI: gradeOverride("sundialGI") ?? gradeOverride("bakedGI") ?? true,
+    nightGI: gradeOverride("nightGI") ?? gradeOverride("bakedGI") ?? true,
+    nightGrade: gradeOverride("nightGrade"),
+    directionalShadows: params.get("shadows") !== "0",
     bloomPipe,
     renderer,
     tonemap,

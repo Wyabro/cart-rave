@@ -7,6 +7,34 @@ import { getWebGpuTsl } from "../scene.js";
 
 const BASIN_Y = -140;
 
+// Red Rock has one fixed sun and fixed scenery transforms. The canyon batches
+// end with distant scenery. Trim only the suffix wholly outside the sun's box.
+// Keep original order, per-instance colors and the quality tier's camera count.
+export function limitRockShadowInstances(mesh) {
+  let limit;
+  let saved;
+  mesh.onBeforeShadow = (_renderer, _object, _camera, sunCamera) => {
+    if (limit === undefined) {
+      const clip = new THREE.Matrix4().multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse);
+      clip.multiply(mesh.matrixWorld);
+      const matrix = new THREE.Matrix4();
+      const bounds = new THREE.Box3();
+      const unit = new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      limit = mesh.instanceMatrix.count;
+      while (limit > 0) {
+        mesh.getMatrixAt(limit - 1, matrix);
+        bounds.copy(mesh.geometry.boundingBox).applyMatrix4(matrix.premultiply(clip));
+        if (bounds.intersectsBox(unit)) break;
+        limit--;
+      }
+    }
+    saved = mesh.count;
+    mesh.count = Math.min(saved, limit);
+  };
+  mesh.onAfterShadow = () => { mesh.count = saved; };
+}
+
 const DESERT_SKY_GRADIENT = `
   vec3 desertSkyGradient(vec3 ray) {
     float h = max(ray.y, 0.0);
@@ -764,6 +792,7 @@ function createCanyonHighline(start, end) {
  *   riverX: (z: number) => number,
  *   roadX: (z: number) => number,
  *   sampleBasinHeight: (x: number, z: number) => number,
+ *   detailedDeck?: boolean,
  *   routeEndZ: number,
  *   sunDirection: THREE.Vector3,
  * }} ctx
@@ -825,7 +854,7 @@ export function dressCanyon(root, ctx) {
     const hasMineralWash = opts.hasMineralWash === true;
     const canyonWall = !isCap && !isBasin && !isRoad;
     material.fog = false;
-    material.customProgramCacheKey = () => `slickrock-geo-${isCap ? "cap" : isTower ? "tower" : isBasin ? "basin" : isRoad ? "road" : hasMineralWash ? "landmark" : hasTalus ? "talus" : "cliff"}`;
+    material.customProgramCacheKey = () => `slickrock-geo-${isCap ? (opts.detailedDeck ? "cap-wear" : "cap") : isTower ? "tower" : isBasin ? "basin" : isRoad ? "road" : hasMineralWash ? "landmark" : hasTalus ? "talus" : "cliff"}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uHeat = {value: heat};
       shader.uniforms.uMicroMap = { value: texSet.microMap };
@@ -1136,8 +1165,8 @@ export function dressCanyon(root, ctx) {
           float rim_edge=(1.-smoothstep(.01,.055,rim_vein))*rim_fade;
           float rim_bed=sin(rim_h*6.283)+.4*sin(rim_h*18.85);
           vec3 rim_tint=vec3(.96,.89,.81)+vec3(.065,.097,.11)*rim_bed*rim_fade+
-            vec3(.24,.34,.4)*rim_edge*rim_patch+vec3((rim_n-.5)*.58)*(1.-smoothstep(5.,24.,distance(cameraPosition,p)));
-          diffuseColor.rgb*=mix(vec3(1.),rim_tint,(1.-smoothstep(38.,140.,distance(cameraPosition,p))));
+            vec3(.24,.34,.4)*rim_edge*rim_patch+vec3((rim_n-.5)*.58)*(1.-smoothstep(5.,24.,camDist));
+          diffuseColor.rgb*=mix(vec3(1.),rim_tint,(1.-smoothstep(38.,140.,camDist)));
           ` : ""}
           ${canyonWall ? `
           // Follow existing shelf heights. Vary runoff with vertical fractures.
@@ -1170,10 +1199,10 @@ export function dressCanyon(root, ctx) {
           float microRough = mix(1.0, 0.78 + 0.36 * microSample.b, microFade * 0.75);
           // Dry sandstone scatters the midday sun. Keep mineral and tire wear
           // variation without stacking three smooth layers over the crest.
-          float grainRough = mix(0.98, triRough * microRough, 0.42);
-          float minRough = ${canyonWall ? "mix(0.76, 0.82, smoothstep(160.0, 260.0, camDist))" : "0.76"};
+          float grainRough = mix(0.98, triRough * microRough, ${opts.detailedDeck ? "0.72" : "0.42"});
+          float minRough = ${canyonWall ? "mix(0.76, 0.82, smoothstep(160.0, 260.0, camDist))" : opts.detailedDeck ? "0.61" : "0.76"};
           roughnessFactor = clamp(roughness * grainRough - varnish * 0.065
-            - capTirePolish * 0.055 + flank * 0.04, minRough, 0.99);
+            - capTirePolish * ${opts.detailedDeck ? "0.21" : "0.055"} + flank * 0.04, minRough, 0.99);
         `)
           .replace("#include <normal_fragment_maps>", isRoad ? "#include <normal_fragment_maps>" : `
           vec2 nX = sampleX.xy * 2.0 - 1.0;
@@ -1207,7 +1236,10 @@ export function dressCanyon(root, ctx) {
     return material;
   }
 
-  floor.material = weather(floor.material, { isCap: true, normalScale: 1.0 });
+  // Expose fine sandstone grain between the burnished cart paths.
+  floor.material = weather(floor.material, {
+    isCap: true, detailedDeck: ctx.detailedDeck, normalScale: ctx.detailedDeck ? 1.28 : 1.0,
+  });
   butteCliff.material = weather(butteCliff.material, { isTower: true, normalScale: 1.25 });
   basin.material = weather(basin.material, { isBasin: true, normalScale: 0.75 });
 
@@ -2698,12 +2730,10 @@ export function dressCanyon(root, ctx) {
     ensureWorldUvs(geo);
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
     mesh.name = name;
-    // Slickrock is the one arena with shadow maps on, and only `floor` / `butteCliff` were
-    // enrolled: ~300 boulders, ~120 juniper lobes, the trunks and the road posts sat in the
-    // sun with nothing under them. Both flags cost one extra draw into the (one-time,
-    // `shadow.autoUpdate = false`) depth map and nothing per frame.
+    // Each scenery batch casts once on static tiers and follows the live map in the cart preview.
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    limitRockShadowInstances(mesh);
     for (let i = 0; i < list.length; i++) mesh.setMatrixAt(i, list[i]);
     mesh.instanceMatrix.needsUpdate = true;
     root.add(mesh);

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { syncHighAO } from "./highAmbientOcclusion.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
@@ -563,7 +564,8 @@ const ArcadeFxShader = {
     uVignette: { value: 1.2 },
     uGradeCurve: { value: new THREE.Vector4(0, 0, 0, 1) },
     uGradeShadows: { value: new THREE.Vector3() },
-    uGradeHighlights: { value: new THREE.Vector3() },
+    uGradeTintEnabled: { value: 0 },
+    uGradeTintDelta: { value: new THREE.Vector3() },
     uFlash: { value: 0.0 },
     // * 0 at KO start → 1 at end of kill-flash window (expanding shock ring).
     uShock: { value: 0.0 },
@@ -592,7 +594,8 @@ const ArcadeFxShader = {
     uniform float uVignette;
     uniform vec4 uGradeCurve;
     uniform vec3 uGradeShadows;
-    uniform vec3 uGradeHighlights;
+    uniform float uGradeTintEnabled;
+    uniform vec3 uGradeTintDelta;
     uniform float uFlash;
     uniform float uShock;
     uniform float uHitStrength;
@@ -731,14 +734,23 @@ const ArcadeFxShader = {
         float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
         float chroma = max(max(s.r, s.g), s.b) - min(min(s.r, s.g), s.b);
         float weight = 1.0 - 0.86 * smoothstep(0.34, 0.72, chroma);
-        float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
-        float curve = 4.0 * y * (1.0 - y) * ((y - 0.36) * uGradeCurve.x + uGradeCurve.z)
+        // Each rise ends before its fade starts, so rise * (1 - fade)
+        // equals rise - fade for both the shadow and tint masks.
+        float toe = smoothstep(0.006, 0.092, y) - smoothstep(0.11, 0.44, y);
+        float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
-        vec3 tint = mix(uGradeShadows, uGradeHighlights, smoothstep(0.27, 0.62, y));
-        vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
-        graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
-        vec3 tip = max(graded - 0.86, vec3(0.0));
-        graded = min(graded, vec3(0.86)) + 0.14 * (1.0 - exp(-tip / 0.14));
+        // Compute the shared luminance correction once for all three channels.
+        float correction = curve + y * (1.0 - uGradeCurve.w);
+        vec3 graded = s * uGradeCurve.w + correction;
+        if (uGradeTintEnabled > 0.0) {
+          vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
+          graded += tint * (smoothstep(0.005, 0.18, y) - smoothstep(0.66, 0.985, y));
+        }
+        // Below the highlight knee the roll-off is exactly the identity.
+        if (max(max(graded.r, graded.g), graded.b) > 0.86) {
+          vec3 tip = max(graded - 0.86, vec3(0.0));
+          graded = min(graded, vec3(0.86)) + 0.14 * (1.0 - exp(-tip / 0.14));
+        }
         color.rgb = mix(s, max(graded, vec3(0.0)), weight);
       }
       color.rgb *= vig;
@@ -811,19 +823,34 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
  * @param {{uniforms?: Record<string, {value: any}>} | null} arcadePass
  * @param {string} levelId
  */
-export function applyArcadeColorGrade(arcadePass, levelId) {
+export function applyArcadeColorGrade(arcadePass, levelId, tier = getQualityTier()) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const grade = CONFIG.postFx.arenaGrade[levelId];
+  const approved = tier === "high" || tier === "ultra";
+  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade, raveGrade } = getDebugParams();
+  const skip = (levelId === "rooftop" && !(nightGrade ?? approved))
+    || (levelId === "zanzibar" && !(sundialGrade ?? approved))
+    || (levelId === "backrooms" && !(storeroomsGrade ?? approved));
+  let grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
+  if (levelId === "slickrockDivide" && (redRockGrade ?? approved)) grade = CONFIG.postFx.redRockGradePreview;
+  if (levelId === "classicRecord" && (raveGrade ?? approved)) grade = CONFIG.postFx.raveGradePreview;
+  if (levelId === "lastCheckout" && (checkoutGrade ?? approved)) grade = CONFIG.postFx.checkoutGradePreview;
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);
-    u.uGradeHighlights.value.set(0, 0, 0);
+    u.uGradeTintEnabled.value = 0;
+    u.uGradeTintDelta.value.set(0, 0, 0);
     return;
   }
-  u.uGradeCurve.value.set(grade.contrast, grade.shadowLift, grade.midtones, grade.saturation);
+  // Fold 4 * ((y - 0.36) * contrast + midtones) into slope and offset
+  // once per arena change. Both shaders evaluate y * slope + offset.
+  const slope = 4 * grade.contrast;
+  const offset = 4 * grade.midtones - 0.36 * slope;
+  u.uGradeCurve.value.set(slope, grade.shadowLift, offset, grade.saturation);
+  u.uGradeTintEnabled.value = grade.shadows.some(Boolean) || grade.highlights.some(Boolean) ? 1 : 0;
   u.uGradeShadows.value.fromArray(grade.shadows);
-  u.uGradeHighlights.value.fromArray(grade.highlights);
+  // Both renderers interpolate from the shadow tint using this fixed difference.
+  u.uGradeTintDelta.value.fromArray(grade.highlights).sub(u.uGradeShadows.value);
 }
 
 /**
@@ -1414,6 +1441,7 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
   const knobs = QUALITY_KNOBS[tier] ?? QUALITY_KNOBS.high;
   if (bloomPass) bloomPass.enabled = knobs.postFx && (userFx.bloomEnabled ?? true);
   if (arcadePass) arcadePass.enabled = knobs.postFx && (userFx.fxPassEnabled ?? true);
+  syncHighAO(composer, tier, userFx.fxPassEnabled ?? true);
   if (renderer) {
     // * knobs.renderScale (LOW 0.75) folds into the effective ratio so tier steps shrink
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
@@ -1584,6 +1612,7 @@ export function createComposer(renderer, scene, camera) {
       arcadeCfg: CONFIG.postFx.arcade,
       bloomEnabled: knobs.postFx,
       arcadeEnabled: knobs.postFx,
+      temporalAA: dbg.temporalAA && knobs === QUALITY_KNOBS.ultra,
       fxaaEnabled: aa.fxaa,
       gtaoEnabled,
       width: window.innerWidth,
@@ -1596,6 +1625,7 @@ export function createComposer(renderer, scene, camera) {
   const renderPass = new RenderPass(scene, camera);
   renderPass.clearColor = new THREE.Color(getFogColor());
   composer.addPass(renderPass);
+  syncHighAO(composer, getQualityTier());
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.

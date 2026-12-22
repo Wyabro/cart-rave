@@ -201,7 +201,7 @@ describe("Night Shift blockout", () => {
     };
     try {
       const priorFall = { ...config.fall };
-      const level = initRooftop(scene, world, config);
+      const level = await initRooftop(scene, world, config);
       expect(config.fall).toEqual({ ...priorFall, yThreshold: -13 });
       const colliders = level.recordColliderHandles
         .map((handle) => world.getCollider(handle))
@@ -211,6 +211,7 @@ describe("Night Shift blockout", () => {
       const roofSize = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
       const mainRoof = scene.getObjectByName("night-shift-blockout").children.find((object) =>
         object.geometry?.parameters?.width === roofSize.width && object.position.y < 0);
+      expect(mainRoof.material[2].lightMap).toBeNull();
       for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
         const name = ramp.x < 0 ? "west" : "east";
         const mesh = scene.getObjectByName(`night-shift-prop-${name}-ramp`);

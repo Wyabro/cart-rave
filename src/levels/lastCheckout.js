@@ -1,3 +1,4 @@
+import { arenaShadows } from "./arenaShadows.js";
 import { setBeltMotion } from "../effects/surfaceFx.js";
 import { showArenaPulse } from "../effects/koPulse.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
@@ -248,6 +249,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   );
   counter.rotation.x = -Math.PI / 2;
   counter.position.y = -COUNTER_DEPTH;
+  counter.receiveShadow = true;
   root.add(counter);
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   // Use the same rim as the visible counter, with a welded, coplanar top.
@@ -265,7 +267,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(
     new Float32Array(footprint), new Uint32Array(triangles), floorFlags,
   ).setFriction(config.cart.friction), body);
-  const art = buildCheckoutArt(root, shape, EDGE, LANE);
+  const art = buildCheckoutArt(root, shape, EDGE, LANE, options.detailedDeck);
   const scanner = art.buildScanner(LANE * 2);
   // * The direction arrows live on hinged plates in the cream edge trim, never painted on the
   // * tread: a painted arrow points the old way while the rubber rolls it backwards, and the
@@ -330,6 +332,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     root.add(group);
     const mid = LANE + LENGTH / 2;
     const belt = box(group, 0, 0.008, mid, LANE * 2, 0.016, LENGTH, 0x2d3942);
+    belt.receiveShadow = true;
     for (const side of [-1, 1]) {
       box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89).userData.rail = true;
     }
@@ -406,6 +409,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const sun = new T.DirectionalLight(0xffce88, 2.65);
   sun.position.set(-17, 18, 12);
   root.add(sun);
+  const shadows = arenaShadows("lastCheckout", sun, options);
   const day = sun.color.clone(), closing = new T.Color(0xff9044);
   const sky = light.color.clone(), dusk = new T.Color(0x949cff);
   const previousHole = config.record.centerHole;
@@ -512,6 +516,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     const seconds = running ? elapsed() : 0;
     const phase = phaseAt(seconds);
     setBeltMotion(running ? phase.speed : 0, laneAt, LANE_OUTWARD);
+    shadows.update();
     finish.frame(phase.offset, now, options.getCarts?.() ?? [], round.lastHitBy, running);
     if (running && !wasRunning) {
       previousFallPoses.clear();
@@ -667,13 +672,19 @@ export function initLastCheckout(scene, world, config, options = {}) {
     cart.body.applyImpulse(impulseVector, true);
   }
   return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: [collider.handle],
-    applyQualityTier: finish.applyQualityTier,
+    applyQualityTier(knobs) {
+      finish.applyQualityTier(knobs);
+      shadows.applyQualityTier(knobs);
+      // Pull the sun back along the same axis so the near corner stays in front of the map.
+      sun.position.set(-17, 18, 12).multiplyScalar(sun.castShadow ? 3 : 1);
+    },
     pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity}, update,
     dispose() {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;
       scene.remove(root);
       scene.removeEventListener("checkout-ko", onCheckoutKo);
+      shadows.dispose();
       finish.dispose();
       for (const lane of lanes) lane.lamps.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set

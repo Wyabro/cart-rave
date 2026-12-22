@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T20:00:27.073Z",
-    "commit": "09987051"
+    "at": "2026-12-22T20:53:51.464Z",
+    "commit": "851e0818"
   },
-  "source_digest": "f0bf877c",
+  "source_digest": "83572988",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -144,7 +144,7 @@
       "notes": [
         "runGameLoop receives a deps bundle (GameLoopState / PhysicsStepDeps typedefs) rather than importing main.js — the call graph is main.js → runGameLoop → deps.* → back into main.js.",
         "directiveEngine subscribes to gameStore; a gameStore shape change silently changes directive scheduling.",
-        "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial, MODE-02 checkoutRush/checkoutRound, and Chapter 1 Gary boss fight garyFight/garyCombat/garyRound/garyDisplay/garyAisle/garyDebris). Blue Light runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value."
+        "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial = host-scored movable zone, ticked from frameVisuals next to updateDirectiveEngine). It runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value."
       ]
     },
     {
@@ -179,7 +179,7 @@
       "notes": [
         "Rapier is host-AUTHORITATIVE, not host-exclusive: the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch). The server never simulates — zero Rapier in party/.",
         "Bot AI lives INSIDE simulation.js and gameFlow.js — there is no separate bots module.",
-        "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles. src/physics/deckSide.js sheds carts hanging off Night Shift / Last Checkout sides in both host and predicting guest steps."
+        "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles."
       ]
     },
     {
@@ -203,7 +203,7 @@
         }
       ],
       "notes": [
-        "bot logic lives inside simulation.js and gameFlow.js — there is no bots module; aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
+        "bot logic lives inside simulation.js and gameFlow.js — there is no bots module",
         "soloRubberband is solo-gated; it must not leak into multiplayer (verified-healthy item in project-state §5)."
       ]
     },
@@ -299,6 +299,7 @@
       "files": [
         "src/contactShadows.js",
         "src/frameVisuals.js",
+        "src/highAmbientOcclusion.js",
         "src/loaders/sharedDracoLoader.js",
         "src/scene.js",
         "src/utils/autoQuality.js",
@@ -316,7 +317,7 @@
         "src/webgpu/storeroomsNightShiftTsl.js",
         "src/webgpu/webgpuBackend.js"
       ],
-      "file_count": 18,
+      "file_count": 19,
       "edges": [
         {
           "to": "arenas-levels",
@@ -347,6 +348,7 @@
         "src/levels/arena.js",
         "src/levels/arenaCatalog.js",
         "src/levels/arenaReactiveLights.js",
+        "src/levels/arenaShadows.js",
         "src/levels/awardBay.js",
         "src/levels/awardPortrait.js",
         "src/levels/backroomsSupermarket.js",
@@ -362,6 +364,7 @@
         "src/levels/cupDock.js",
         "src/levels/cupFreightElevator.js",
         "src/levels/cupOpening.js",
+        "src/levels/deckGI.js",
         "src/levels/dennis.js",
         "src/levels/dennisProps.js",
         "src/levels/displayBananas.js",
@@ -407,6 +410,7 @@
         "src/levels/slickrockDivide.js",
         "src/levels/slickrockPreview.js",
         "src/levels/slickrockRelief.js",
+        "src/levels/stageContact.js",
         "src/levels/storeCasters.js",
         "src/levels/storeEffects.js",
         "src/levels/storeStaging.js",
@@ -417,7 +421,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 72,
+      "file_count": 75,
       "edges": [
         {
           "to": "boot-and-orchestration",
