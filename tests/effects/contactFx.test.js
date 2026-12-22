@@ -89,9 +89,10 @@ it("limits elimination bursts to four carts and clears them on reduced motion", 
   expect(batch.visible).toBe(false);
 });
 
-it("splits four rooftop collisions across the existing three batches within the spark budget", async () => {
+it.each([true, false])("keeps four collisions within the spark budget (rooftop=%s)", async rooftop => {
+  clearContactFx();
   vi.spyOn(debug, "getDebugParams").mockReturnValue({ impactParticles: true });
-  const finish = await prepareContactFx(scene, false, true);
+  const finish = await prepareContactFx(scene, false, rooftop);
   finish();
   batch = scene.getObjectByName("cartContactFx");
   for (let i=0; i<6; i++) strike(scene, point, i, 1);

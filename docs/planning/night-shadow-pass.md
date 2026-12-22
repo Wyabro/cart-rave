@@ -466,3 +466,12 @@ On Night Shift High or Ultra, impactParticles=1 adds smoke and tumbling metal ch
 
 Codex self-review of index-BRIqCQLI. Seven-second drives passed on High WebGL run-Yjxgb4 and Ultra WebGPU run-4EhxXD. Separate controlled strikes in a diagnostic build verified smoke and chips at 150 ms on both renderers, with no browser errors. The diagnostic capture uses a fixed camera offset and separate rounds. Tests cover pool reuse, expiry and the fleck update cap. Wyatt's visual review, independent review and sustained performance checks remain open.
 Build and QA passed with 3,927 tests on rerun after a hook test timeout during concurrent graphics checks.
+
+### All-arena contact preview
+
+GFX-33. Use impactParticles=1 for High or Ultra gameplay. Without the switch the original effects remain active. Only Night Shift has vent turbulence and water spray. All six share the contact material batches and existing surface-height lookup. No physics, scoring, input or network changes.
+
+The pool calculates the spark direction basis once per hit. Smoke drag and spark cooling reuse their factors until the actual particle time step changes. A seeded Node comparison with the previous Night Shift pool (4c24eccf) processed 12 overlapping contacts over 48 ticks at mixed 60 and 90 Hz. All three batches produced matching attribute hashes (ef25bc29af68c4bdf571fb77 prefix). Math.exp calls fell from 3,041 to 62. This checks repeatability and operation count, not sustained frame rate.
+
+Build index-C2sJulAo passed QA (3,928 tests). The pool test covers rooftop and non-rooftop layouts with six contacts competing for four slots, particle expiry and reduced-motion reset.
+Codex self-review confirmed 12 controlled contacts across six arenas on High WebGL and Ultra WebGPU. Each full hit showed 18 sparks, 5 smoke puffs and 6 chips at 150 ms with no browser errors. Diagnostic captures trigger strike beside a cart with a fixed camera, independent of physics. Seven-second High Solo drives passed on Last Checkout (run-V2XyPs) and Cart Rave (run-JljNbM). Independent review, Wyatt approval and long-match performance remain open.

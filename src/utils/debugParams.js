@@ -76,7 +76,7 @@
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
- * @property {boolean} impactParticles Night Shift collision preview.
+ * @property {boolean} impactParticles Arena collision preview.
  * @property {boolean} nightParticles Preview Night Shift vent turbulence.
  * @property {boolean} deckMaterials All arena surface finishes.
  * @property {boolean} sundialMaterials Sundial deck wear override.
