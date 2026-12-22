@@ -140,3 +140,11 @@ GFX-4B adds soft shading to nearby recesses. Use WebGL High with Post FX on and 
 
 Self-review included driving views and a same-frame comparison. The instrumented High run covered all six arenas with no invalid samples or WebGL errors. A 1237 × 721 resize gave a 619 × 361 buffer. See .diag-captures/ao-confirm.log. Tests cover debug flags and pass lifetime. Wyatt reviews appearance. Codex still needs midrange timing before default use. Independent review remains open.
 Build, type checks, project checks and replay regression passed. The suite passed 3914 of 3915 tests in one run. One server test timed out. All 14 tests in beacons.test.js passed on a separate run.
+
+### High buffer optimization
+
+Wyatt approved the look. GFX-4B changes src/highAmbientOcclusion.js and tests/misc/highAmbientOcclusion.test.js. The raw and filtered shading buffers use R16F instead of RGBA16F. The noise filter reads the red channel as luminance. The shader still uses eight samples per stage. All six arenas share this path. Keep the same preview flag, quality settings, shadows and Ultra path.
+
+At 1920 × 1080 internal resolution, two 960 × 540 buffers require 2,073,600 bytes instead of 8,294,400 bytes before driver allocation overhead. This saves 75% of these two color attachments. It excludes scene depth and other targets. Batch timings varied. No frame rate gain is claimed.
+
+Self-review on WebGL High in Chrome used one frozen driving view per arena. Render fresh scene depth before comparing both formats. The earlier post-frame test had cleared depth and was discarded. In .diag-captures/ao-fresh.log, five filtered 800 × 450 maps matched exactly. One sample in The Storerooms differed by 0.0004883. All six produced shading and resized to 619 × 361 without WebGL errors. Build, type checks and 39 focused tests passed. Independent review and midrange hardware checks remain open.

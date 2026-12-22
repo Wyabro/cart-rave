@@ -40,6 +40,11 @@ it("keeps the normal WebGL path free of AO and depth textures", () => {
 it("uses scene depth and half resolution before both bloom orders", () => {
   const composer = setup();
   const pass = composer.passes[1];
+  for (const target of [pass.ao.gtaoRenderTarget, pass.ao.pdRenderTarget]) {
+    expect(target.texture.format).toBe(THREE.RedFormat);
+    expect(target.texture.type).toBe(THREE.HalfFloatType);
+  }
+  expect(pass.ao.pdMaterial.defines.SAMPLE_LUMINANCE).toBe("a.r");
   expect(pass.ao.normalRenderTarget).toBeUndefined();
   expect(pass.ao.depthTexture).toBe(composer.renderTarget1.depthTexture);
   expect(composer.renderTarget2.depthTexture).toBeInstanceOf(THREE.DepthTexture);

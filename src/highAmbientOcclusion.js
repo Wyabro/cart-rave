@@ -1,4 +1,4 @@
-import { DepthTexture } from "three";
+import { DepthTexture, RedFormat } from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { getDebugParams } from "./utils/debugParams.js";
@@ -43,6 +43,11 @@ class HighAmbientOcclusion extends ShaderPass {
       target.depthTexture = new DepthTexture(target.width, target.height);
     }
     this.ao = new GTAOPass(scene, camera, 1, 1, { depthTexture: targets[0].depthTexture });
+    // GTAO writes identical RGB values. Keep one half-float channel in both
+    // buffers and use it directly for the denoiser's luminance comparison.
+    this.ao.gtaoRenderTarget.texture.format = RedFormat;
+    this.ao.pdRenderTarget.texture.format = RedFormat;
+    this.ao.pdMaterial.defines.SAMPLE_LUMINANCE = "a.r";
     this.ao.output = GTAOPass.OUTPUT.Off;
     this.ao.updateGtaoMaterial({ radius: .48, thickness: .9, scale: .85, samples: 8 });
     this.ao.updatePdMaterial({ radius: 3, samples: 8 });
