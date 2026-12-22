@@ -38,7 +38,11 @@ describe("Night Shift shadow preview", () => {
       expect(renderer.shadowMap.enabled).toBe(enabled);
       if (enabled) {
         expect(light.shadow.mapSize.toArray()).toEqual([2048, 2048]);
-        expect(light.shadow.autoUpdate).toBe(true);
+        // The rooftop mirror reuses the map until the next arena update.
+        expect(light.shadow.autoUpdate).toBe(false);
+        light.shadow.needsUpdate = false;
+        rig.update();
+        expect(light.shadow.needsUpdate).toBe(true);
       }
     }
     carts.pop();

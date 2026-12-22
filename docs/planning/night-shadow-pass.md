@@ -88,3 +88,20 @@ Four-cart Solo, 1600 by 900 on RTX 4090. One map update per frame in 103 High an
 Wyatt approved the record shadows. Self-review of arenaShadows.js and nightShadows.test.js. Crop the shadow camera to the 26.4 m radius plus margin. Map storage drops from 2048 by 2048 to 1920 by 1792 (17.97% fewer pixels). The sampling rate stays above 34 pixels per meter horizontally and 35 vertically. Checks cover 64 positions at floor level and 15 m. High and Ultra show the silhouette on the label in .diag-captures/six-label-pair.jpg. This measures map storage, not an FPS improvement.
 
 Build gameBoot-CBDlPBPy.js reached play. QA passed 3,896 tests and replay checks. The first Ultra sample had too few frames. Waiting for 45 frames before driving gave 86 updates in 86 frames. The local static preview returned 404 for /api/analytics. Gameplay continued. See .diag-captures/repeat-rave.log. The six-arena check also found duplicate Night Shift updates on Ultra.
+
+## Six-arena driving checks
+
+Self-review of arenaShadows.js and nightShadows.test.js. Night Shift Ultra made 686 shadow updates in 343 frames. Reuse the map for the reflection until the next arena update. Repeat both Night Shift checks after the fix. No other profile changed in this second checkpoint.
+
+Short four-cart Solo drives on RTX 4090 at 1600 by 900. The table shows observed frames for each accepted run. Each run recorded one shadow update per frame on average, 11 local cart casters and contact scale 0.25. Checked driving captures and map dimensions. Some runs overlapped QA or another browser. These counts do not measure steady frame rate.
+
+| Arena | High WebGL | Ultra WebGPU | Map |
+| --- | ---: | ---: | --- |
+| Cart Rave | 124 | 86 | 1920 x 1792 |
+| The Storerooms | 451 | 292 | 1536 x 1664 |
+| Night Shift | 156 | 98 | 2048 x 2048 |
+| Sundial Station | 518 | 380 | 2048 x 2048 |
+| Red Rock Rim | 555 | 598 | 2048 x 2048 |
+| The Last Checkout | 349 | 325 | 2048 x 2048 |
+
+See .diag-captures/six-fit.log, repeat-rave.log and roof-fit.log. The final build gameBoot-DkQ3bDe5.js reached play on Night Shift and Cart Rave. QA passed 3,896 tests and replays (Classic 200, host 600, Blue Light 9,000 steps). Preview stays opt-in. Full rounds, midrange GPUs, multiplayer and independent review remain open.

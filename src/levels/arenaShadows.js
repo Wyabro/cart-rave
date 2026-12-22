@@ -55,7 +55,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
 
   function update() {
     if (!moving) return;
-    // The floor mirror and main camera share one world-space map per frame.
+    // The reflection and main camera share one world-space map per frame.
     if (!shadow.autoUpdate) shadow.needsUpdate = true;
     for (const cart of carts.values()) cart.active = false;
     for (const entry of getCarts?.() ?? []) {
@@ -117,7 +117,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     shadow.camera.updateProjectionMatrix();
     if (arena === "backrooms") shadow.camera.up.set(0, 0, -1);
     shadow.mapSize.set(mapWidth, mapHeight);
-    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && !["lastCheckout", "backrooms", "classicRecord"].includes(arena), needsUpdate: true });
+    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && !["lastCheckout", "backrooms", "classicRecord", "rooftop"].includes(arena), needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
     moving = dynamic;
