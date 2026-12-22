@@ -151,6 +151,10 @@ describe("Checkout sun shadows", () => {
     const { rig, light, blob } = setup(true, false, "lastCheckout");
     rig.applyQualityTier(QUALITY_KNOBS.high);
     rig.update();
+    expect(light.shadow.autoUpdate).toBe(false);
+    light.shadow.needsUpdate = false;
+    rig.update();
+    expect(light.shadow.needsUpdate).toBe(true);
     light.position.set(-51, 54, 36);
     light.updateMatrixWorld();
     light.shadow.updateMatrices(light);

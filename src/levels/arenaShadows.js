@@ -43,6 +43,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
   const carts = new Map();
   const shadow = light.shadow;
   let previous;
+  let moving = false;
   let disposed = false;
 
   function restore(cart) {
@@ -51,7 +52,9 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
   }
 
   function update() {
-    if (!previous || !shadow.autoUpdate) return;
+    if (!moving) return;
+    // The Checkout mirror and main camera share one world-space map per frame.
+    if (!shadow.autoUpdate) shadow.needsUpdate = true;
     for (const cart of carts.values()) cart.active = false;
     for (const entry of getCarts?.() ?? []) {
       const root = entry?.mesh;
@@ -84,6 +87,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     shadow.map = shadow.mapPass = null;
     Object.assign(state, previous);
     previous = null;
+    moving = false;
   }
 
   function applyQualityTier({ dynamicShadowSize, staticShadowSize }) {
@@ -91,7 +95,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     const dynamic = !!(preview && !menuPreview && dynamicShadowSize);
     const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
     if (!size) return release();
-    if (previous && shadow.mapSize.x === size && shadow.autoUpdate === dynamic) {
+    if (previous && shadow.mapSize.x === size && moving === dynamic) {
       // Static scenery density can change even when the resolution stays the same.
       if (!dynamic) shadow.needsUpdate = true;
       return;
@@ -105,9 +109,10 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     Object.assign(shadow.camera, { left: -width, right: width, bottom, top, near, far });
     shadow.camera.updateProjectionMatrix();
     shadow.mapSize.set(size, size);
-    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic, needsUpdate: true });
+    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && arena !== "lastCheckout", needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
+    moving = dynamic;
     update();
   }
 

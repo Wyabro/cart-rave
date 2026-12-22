@@ -62,3 +62,7 @@ Selected for its existing directional sun. Opt-in High and Ultra only. Self-revi
 Four-cart Solo Classic, 1600 by 900, five seconds on RTX 4090. High WebGL and Ultra WebGPU both used a live 2048 map. Peak frame intervals were 92.7 and 73.2 ms. These are single runs. Inspect .diag-captures/checkout-after.log and paired-tile.jpg, paired-belt.jpg and paired-scanner.jpg. The cast shadow is clearest on the pale tiles. Wyatt checks the look next. Independent review, full rounds, midrange and multiplayer checks remain open.
 
 Build gameBoot-7fgqkePl.js passed. Both local links reached play. QA passed all 3,894 tests and replay checks.
+
+## Checkout optimization
+
+Wyatt approved the appearance. Self-review of arenaShadows.js and nightShadows.test.js. Request one map refresh per arena update so the WebGPU mirror can share the main camera map. Keep 2048 and the original shadow settings. In four-cart Solo starts at 1600 by 900 on RTX 4090, shadow.updateMatrices calls per observed frame went from 718/359 to 382/382 on Ultra and 368/368 to 420/420 on High. The 2.6 second samples measure duplicate work, not sustained performance. See .diag-captures/pass-count.mjs and once-pair.jpg. 22 focused tests passed.
