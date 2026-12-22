@@ -47,6 +47,7 @@ import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
+import { showRing, showBags, showTier } from "./ui/modeMotion.js";
 import { clearCue, playCue } from "./ui/interfaceMotion.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
@@ -1080,6 +1081,7 @@ function updateRushDisplay(rush, index, roster) {
       cell.textContent = "+" + value;
     }
   }
+  const carried = count;
   for (; count < BAG_LIMIT; count++) {
     const cell = cells[count];
     if (cell.dataset.value !== "") {
@@ -1107,6 +1109,7 @@ function updateRushDisplay(rush, index, roster) {
     const line = "STOLE FROM " + name + "   •   BAG " + steal.value;
     if (tag.textContent !== line) tag.textContent = line;
   }
+  showBags(elements, rush, index, carried, showReceipt ? receipt : null);
 }
 
 /** Shared presentation gate: Classic combo rewards must not advertise in zone scoring. */
@@ -1135,6 +1138,7 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
   const target = load ? rush.checkout : rush.nearestBag(index, cart);
   el.classList.add("hud-zone--active", "hud-zone--checkout");
   el.classList.remove("hud-zone--warn", "hud-zone--scoring");
+  showRing(elements, null);
   elements.zoneMeter.hidden = true;
   pointObjectiveArrow(camera, cart, target?.x, target?.z, target);
   const recent = slot?.until > rush.time ? slot.message : "";
@@ -1193,6 +1197,7 @@ export function setHudZone(view, camera, cart) {
   const el = elements.zone;
   if (!el) return;
   if (el.classList.contains("hud-zone--checkout")) {
+    showBags(elements, null);
     elements.rushReceipt.hidden = true;
     elements.rushSteal.hidden = true;
     el.classList.remove("hud-zone--checkout", "hud-zone--pursuit");
@@ -1201,6 +1206,7 @@ export function setHudZone(view, camera, cart) {
   }
 
   if (!view || !(view.count > 0)) {
+    showRing(elements, null);
     elements.zoneMeter.hidden = true;
     el.classList.remove("hud-zone--active", "hud-zone--warn", "hud-zone--scoring");
     _hudZoneKey = "";
@@ -1213,6 +1219,8 @@ export function setHudZone(view, camera, cart) {
   el.classList.add("hud-zone--active");
   const inside = Boolean(view.personalInside);
   if (elements.zoneMeter.hidden === inside) elements.zoneMeter.hidden = !inside;
+
+  showRing(elements, view);
 
   // Point from the cart relative to the camera, even when the target is behind it.
   const warn = view.warnRemainingMs != null;
@@ -3609,6 +3617,7 @@ function updateComboWidget() {
     if (elements.comboBadge.classList.contains("active")) {
       elements.comboBadge.classList.remove("active", "tier-1", "tier-2", "tier-3");
     }
+    showTier(elements, 0, 0);
     _prevComboTier = 0;
     return;
   }
@@ -3636,11 +3645,15 @@ function updateComboWidget() {
   elements.comboBadge.classList.add(`tier-${tier}`);
 
   if (tier > _prevComboTier && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    if (!elements.root.classList.contains("hud-touch") && settingsStore.getState().impactFlashesEnabled !== false) {
+      elements.comboMultiplier?.animate?.([{ scale: "1" }, { scale: "1.12" }, { scale: "1" }], { duration: 320 });
+    }
     elements.comboBadge.animate?.([
       { transform: "translateY(6px)", opacity: .5 },
       { transform: "translateY(0)", opacity: 1 },
     ], { duration: 160, easing: "ease-out" });
   }
+  showTier(elements, tier, remainingMs);
   _prevComboTier = tier;
 }
 

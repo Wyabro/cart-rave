@@ -18,3 +18,30 @@
 @media (prefers-reduced-motion: reduce) {
   canvas:is(.rive-cue,.rive-badge) { display:none }
 }
+
+#hud .mode-ring {
+  position:relative; width:clamp(92px,13vh,144px); aspect-ratio:1; pointer-events:none;
+  font:400 clamp(18px,2.6vh,30px)/1 var(--hud-face); color:white; text-align:center;
+  > canvas:first-child { width:100%; height:100% }
+  strong, small { position:absolute; left:0; width:100%; top:40%; font-weight:400 }
+  small { top:62%; font-size:.44em; color:var(--color-cyan) }
+  &.held, &.held small { color:#ffdb68 }
+  &.held::after { content:"Ⅱ"; position:absolute; top:21%; left:0; width:100%; font-size:.55em }
+  & + .hud-zone-meter { display:none !important }
+  canvas.rive-cue { width:121%; height:121% }
+}
+#hud .rush-bags span, #hud .hud-combo-badge { position:relative }
+#hud .rush-bags span canvas.rive-cue { left:64%; width:177%; height:156% }
+#hud .mode-flight { position:absolute; width:34px; height:34px; margin:-17px; pointer-events:none; z-index:5 }
+#hud .rush-receipt:has(.rive-cue) { overflow:visible }
+#hud .rush-receipt canvas.rive-cue { width:120%; height:145% }
+#hud .hud-combo-badge:has(.rive-cue) {
+  --tier:#20eaff;
+  &.tier-2 { --tier:#ff55df }
+  &.tier-3 { --tier:#ffdb68 }
+  canvas.rive-cue { left:-28px !important; top:45%; height:160%; width:auto; aspect-ratio:120/126 }
+  .hud-combo-bar-track { background:none !important; mask:linear-gradient(to right,black 80%,transparent 80%) 0 0 / calc(100% / 15) 100% }
+  .hud-combo-bar-fill { background:var(--tier) !important }
+  &.expiring .hud-combo-secs { animation:mode-warn .35s ease-out 3 }
+}
+@keyframes mode-warn { 30% { background:#ffdb6855; box-shadow:0 0 0 4px #ffdb6855 } }

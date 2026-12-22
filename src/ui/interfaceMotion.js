@@ -2,20 +2,26 @@ import { settingsStore } from "../stores/settingsStore.js";
 import "./styles/interfaceMotion.css";
 
 const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
-const enabled = () => !reduced?.matches && settingsStore.getState().impactFlashesEnabled !== false;
+export const enabled = () => !reduced?.matches && settingsStore.getState().impactFlashesEnabled !== false;
 // End frames in interface.riv at 30 fps. Sample each clip just before its end
 // so the selected tile, equipped badge and ready marker hold their final pose.
 const endFrames = { focus: 27, press: 27, join: 34, ready: 34, score: 36, spill: 30, equipped: 14 };
 const clips = new Map();
 let loading;
+let modeLoading;
+const modeFrames = {
+  ring: 100, point: 18, tier1: 18, tier2: 18, tier3: 18,
+  normal: 34, stolen: 34, bagnormal: 16, bagstolen: 16, bank: 38,
+};
 
 // Each artboard has one reusable scratch renderer. Sample by elapsed time, then
 // copy to the target so simultaneous ready stamps can run at different phases.
-async function getClip(name) {
+export async function getClip(name) {
   if (clips.has(name)) return clips.get(name);
-  loading ??= import("./riveRuntime.js").then(mod =>
-    mod.loadAnimation(new URL("./interface.riv", import.meta.url)));
-  const { rive, file } = await loading;
+  const load = url => import("./riveRuntime.js").then(mod => mod.loadAnimation(url));
+  const { rive, file } = await (modeFrames[name]
+    ? modeLoading ??= load(new URL("./modes.riv", import.meta.url))
+    : loading ??= load(new URL("./interface.riv", import.meta.url)));
   if (clips.has(name)) return clips.get(name);
   const art = file.artboardByName(name);
   const animation = new rive.LinearAnimationInstance(art.animationByName("play"), art);
@@ -23,7 +29,7 @@ async function getClip(name) {
   buffer.width = art.bounds.maxX;
   buffer.height = art.bounds.maxY;
   const renderer = rive.makeRenderer(buffer);
-  const end = (name.startsWith("tile") ? 17 : endFrames[name]) / 30;
+  const end = (name.startsWith("tile") ? 17 : modeFrames[name] ?? endFrames[name]) / 30;
   const clip = {
     buffer,
     draw(seconds) {
@@ -52,7 +58,7 @@ export function playCue(parent, name, resolveSlot = null) {
   if (!parent || !enabled() || typeof CanvasRenderingContext2D === "undefined") return;
   const badge = name === "equipped";
   const tile = name.startsWith("tile");
-  const keep = tile || badge || name === "ready";
+  const keep = tile || badge || name === "ready" || name.startsWith("tier") || name === "normal" || name === "stolen";
   if (!badge) clearCue(parent);
   const canvas = document.createElement("canvas");
   canvas.className = badge ? "rive-badge" : "rive-cue";
@@ -83,4 +89,5 @@ export function playCue(parent, name, resolveSlot = null) {
     }
     tick(start);
   }).catch(() => canvas.remove());
+  return canvas;
 }
