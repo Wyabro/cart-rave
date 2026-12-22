@@ -187,4 +187,12 @@ The WebGL shader in src/scene.js and the WebGPU shader in src/webgpu/webgpuBacke
 
 Self-review compared frozen Last Checkout driving views at 1600 × 900. High differed at 29,778 pixels and Ultra at six pixels. The maximum change was one step per 8-bit channel. In The Storerooms, both tiers ran with VHS at 0.3. Eight moving samples per tier showed visible cart colors and floor openings. This short check excludes a full tracking cycle. See .diag-captures/store.log, store-links.log and store-grid-{high,ultra}.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews the preview. Independent review and midrange timing remain open.
 
-Tint revision self-review compared matching High and Ultra frames. Both showed zero added tint, curve slope 0.5 and VHS amount 0.3. See .diag-captures/neutral.log. Build and 39 focused tests passed. Wyatt reviews the revised preview.
+Tint revision self-review compared matching High and Ultra frames. Both showed zero added tint, curve slope 0.5 and VHS amount 0.3. See .diag-captures/neutral.log. Build and 39 focused tests passed. Wyatt approved the original tint with the revised curve.
+
+## Cart Rave color grading
+
+GFX-5 uses raveGrade=1 with Post FX for a stronger contrast curve and darker blacks. The existing Cart Rave grade remains the default. src/config.js defines the preview. src/utils/debugParams.js and src/scene.js restrict it to classicRecord.
+
+The Storerooms keeps its approved curve and original tint with storeroomsGrade=1. On arena changes, src/scene.js tells WebGL and src/webgpu/webgpuBackend.js whether either tint has a nonzero component. With both tints at zero, the shaders skip the tint blend and its three smoothstep calculations. tests/misc/colorGrade.test.js covers switching from the neutral tint to Cart Rave on both renderers. tests/diagnostics/debugParams.test.js checks the preview flag.
+
+Self-review compared frozen Storerooms driving frames with the zero tint blend enabled and bypassed at 1600 × 900. Ultra matched exactly. High differed at 33,875 pixels by at most one step per 8-bit channel. VHS stayed at 0.3. No frame rate gain is established. Cart Rave passed both tiers in Solo with visible rings and center opening. See .diag-captures/rave.log, rave-links.log and rave-grid-{high,ultra}.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews the preview. Independent review and midrange timing remain open.

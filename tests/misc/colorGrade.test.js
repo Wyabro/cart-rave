@@ -58,6 +58,7 @@ describe("CINE-01 driving camera looks", () => {
     const originalSundial = params.sundialGrade;
     const originalRedRock = params.redRockGrade;
     const originalCheckout = params.checkoutGrade;
+    const originalRave = params.raveGrade;
     const originalStorerooms = params.storeroomsGrade;
     function checkTint(shadows, highlights) {
       for (const t of [0, 0.25, 0.5, 1]) {
@@ -92,12 +93,19 @@ describe("CINE-01 driving camera looks", () => {
         expect(parts.bloomPass.strength).toBeCloseTo(bloom * scale, 6);
         checkCurve(curve ?? [0, 0, 0, 1]);
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
+        expect(u.uGradeTintEnabled.value).toBe(curve ? 1 : 0);
         expect(u.uGradeTintDelta.value.length() > 0).toBe(Boolean(curve));
       }
       params.storeroomsGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "backrooms");
       checkCurve([0.125, 0.028, 0.005, 0.965]);
       checkTint([0, 0, 0], [0, 0, 0]);
+      expect(u.uGradeTintEnabled.value).toBe(0);
+      params.raveGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "classicRecord");
+      expect(u.uGradeTintEnabled.value).toBe(1);
+      checkCurve([0.225, 0.026, 0.021, 1.12]);
+      checkTint([0.012, -0.003, 0.047], [-0.006, 0.035, 0.045]);
       params.storeroomsGrade = false;
       params.redRockGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
@@ -124,6 +132,7 @@ describe("CINE-01 driving camera looks", () => {
       params.sundialGrade = originalSundial;
       params.redRockGrade = originalRedRock;
       params.checkoutGrade = originalCheckout;
+      params.raveGrade = originalRave;
       params.storeroomsGrade = originalStorerooms;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();

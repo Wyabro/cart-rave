@@ -290,11 +290,12 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const curve = y.mul(float(1).sub(y))
         .mul(y.mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
         .add(toe.mul(u.uGradeCurve.y));
-      const tint = u.uGradeShadows.add(u.uGradeTintDelta.mul(smoothstep(0.27, 0.62, y)));
       const correction = curve.add(y.mul(float(1).sub(u.uGradeCurve.w)));
-      const graded = s.mul(u.uGradeCurve.w).add(correction)
-        .add(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
-      const rolled = graded.toVar();
+      const rolled = s.mul(u.uGradeCurve.w).add(correction).toVar();
+      If(u.uGradeTintEnabled.greaterThan(0), () => {
+        const tint = u.uGradeShadows.add(u.uGradeTintDelta.mul(smoothstep(0.27, 0.62, y)));
+        rolled.addAssign(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
+      });
       If(max(max(rolled.r, rolled.g), rolled.b).greaterThan(0.86), () => {
         const tip = max(rolled.sub(0.86), vec3(0));
         rolled.assign(min(rolled, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14)));
@@ -506,6 +507,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uVignette: uniform(opts.arcadeCfg.vignette),
     uGradeCurve: uniform(new THREE.Vector4(0, 0, 0, 1)),
     uGradeShadows: uniform(new THREE.Vector3()),
+    uGradeTintEnabled: uniform(0.0),
     uGradeTintDelta: uniform(new THREE.Vector3()),
     uFlash: uniform(0.0),
     uShock: uniform(1.0),

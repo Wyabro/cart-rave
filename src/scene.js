@@ -564,6 +564,7 @@ const ArcadeFxShader = {
     uVignette: { value: 1.2 },
     uGradeCurve: { value: new THREE.Vector4(0, 0, 0, 1) },
     uGradeShadows: { value: new THREE.Vector3() },
+    uGradeTintEnabled: { value: 0 },
     uGradeTintDelta: { value: new THREE.Vector3() },
     uFlash: { value: 0.0 },
     // * 0 at KO start → 1 at end of kill-flash window (expanding shock ring).
@@ -593,6 +594,7 @@ const ArcadeFxShader = {
     uniform float uVignette;
     uniform vec4 uGradeCurve;
     uniform vec3 uGradeShadows;
+    uniform float uGradeTintEnabled;
     uniform vec3 uGradeTintDelta;
     uniform float uFlash;
     uniform float uShock;
@@ -735,11 +737,13 @@ const ArcadeFxShader = {
         float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
         float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
-        vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
         // Compute the shared luminance correction once for all three channels.
         float correction = curve + y * (1.0 - uGradeCurve.w);
         vec3 graded = s * uGradeCurve.w + correction;
-        graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
+        if (uGradeTintEnabled > 0.0) {
+          vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
+          graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
+        }
         // Below the highlight knee the roll-off is exactly the identity.
         if (max(max(graded.r, graded.g), graded.b) > 0.86) {
           vec3 tip = max(graded - 0.86, vec3(0.0));
@@ -820,16 +824,18 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade } = getDebugParams();
+  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade, raveGrade } = getDebugParams();
   const skip = (levelId === "rooftop" && !nightGrade)
     || (levelId === "zanzibar" && !sundialGrade)
     || (levelId === "backrooms" && !storeroomsGrade);
   let grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
   if (levelId === "slickrockDivide" && redRockGrade) grade = CONFIG.postFx.redRockGradePreview;
+  if (levelId === "classicRecord" && raveGrade) grade = CONFIG.postFx.raveGradePreview;
   if (levelId === "lastCheckout" && checkoutGrade) grade = CONFIG.postFx.checkoutGradePreview;
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);
+    u.uGradeTintEnabled.value = 0;
     u.uGradeTintDelta.value.set(0, 0, 0);
     return;
   }
@@ -838,6 +844,7 @@ export function applyArcadeColorGrade(arcadePass, levelId) {
   const slope = 4 * grade.contrast;
   const offset = 4 * grade.midtones - 0.36 * slope;
   u.uGradeCurve.value.set(slope, grade.shadowLift, offset, grade.saturation);
+  u.uGradeTintEnabled.value = grade.shadows.some(Boolean) || grade.highlights.some(Boolean) ? 1 : 0;
   u.uGradeShadows.value.fromArray(grade.shadows);
   // Both renderers interpolate from the shadow tint using this fixed difference.
   u.uGradeTintDelta.value.fromArray(grade.highlights).sub(u.uGradeShadows.value);

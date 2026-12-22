@@ -627,6 +627,10 @@ export const CONFIG = {
 
     // CINE-01. Display-space adjustments in the arcade pass, before the
     // vignette and hit flashes. An absent profile leaves the color untouched.
+    raveGradePreview: {
+      contrast: 0.225, shadowLift: 0.026, midtones: 0.021, saturation: 1.12,
+      shadows: [0.012, -0.003, 0.047], highlights: [-0.006, 0.035, 0.045],
+    },
     checkoutGradePreview: {
       contrast: 0.18, shadowLift: 0.032, midtones: 0.024, saturation: 1.075,
       shadows: [-0.028, 0.018, 0.065], highlights: [0.033, 0.008, -0.009],
