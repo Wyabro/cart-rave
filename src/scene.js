@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { syncHighAO } from "./highAmbientOcclusion.js";
+import { aimReflections, reflectionCapture } from "./graphics/arenaLighting.js";
+import { installLightingShaders } from "./graphics/lightingShaders.js";
+import { syncArenaLighting } from "./graphics/lightingPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
@@ -375,6 +378,9 @@ function sceneUsesModuleEnvironment(scene) {
   return env === roomEnvTexture || (arenaEnvTarget !== null && env === arenaEnvTarget.texture);
 }
 
+/** The arena last offered a capture, and the settings used if it got one. @type {{ level: string | null, cfg: any }} */
+const arenaCapture = { level: null, cfg: null };
+
 /**
  * Restores the RoomEnvironment probe and frees the arena capture. Call right after a
  * level is disposed, before the next level saves `scene.environment` for its own restore.
@@ -383,6 +389,8 @@ function sceneUsesModuleEnvironment(scene) {
  */
 export function releaseArenaEnvironment(scene) {
   if (!scene || !roomEnvTexture) return;
+  webgpuBackendModule?.setArenaEnvironment(scene, null);
+  arenaCapture.level = arenaCapture.cfg = null;
   if (sceneUsesModuleEnvironment(scene)) {
     scene.environment = roomEnvTexture;
     scene.environmentIntensity = environmentIntensity;
@@ -408,7 +416,7 @@ export function releaseArenaEnvironment(scene) {
 export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!renderer || !scene || !roomEnvTexture) return false;
   if (!sceneUsesModuleEnvironment(scene)) return false;
-  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] : undefined;
+  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] ?? reflectionCapture(levelId) : undefined;
   const { ablate } = getDebugParams();
   const wanted = Boolean(cfg)
     && getQualityKnobs().arenaEnvironment
@@ -418,10 +426,15 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   // * The capture itself is lit by the neutral probe, so repeat captures are identical.
   scene.environment = roomEnvTexture;
   scene.environmentIntensity = environmentIntensity;
+  aimReflections(null);
+  const reflects = cfg && reflectionCapture(levelId) === cfg;
+  webgpuBackendModule?.setArenaEnvironment(scene, reflects ? roomEnvTexture : null);
   if (arenaEnvTarget) {
     arenaEnvTarget.dispose();
     arenaEnvTarget = null;
   }
+  arenaCapture.level = levelId ?? null;
+  arenaCapture.cfg = null;
   if (!wanted || !cfg) return false;
 
   const generator = isWebGpuRenderer(renderer) && webgpuBackendModule
@@ -443,7 +456,30 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!arenaEnvTarget) return false;
   scene.environment = arenaEnvTarget.texture;
   scene.environmentIntensity = cfg.intensity;
+  arenaCapture.cfg = cfg;
+  if (reflects) {
+    aimReflections(levelId, cfg.probeHeight);
+    webgpuBackendModule?.setArenaEnvironment(scene, arenaEnvTarget.texture, cfg.intensity);
+  }
   return true;
+}
+
+/**
+ * Adds or drops the High and Ultra reflection capture after a live tier change.
+ * Before the arena's own warm-up makes the first capture, this only lets
+ * WebGPU materials compile with the capture's shader.
+ * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene @param {string | null} levelId
+ */
+export function syncArenaCapture(renderer, scene, levelId) {
+  const { level, cfg } = arenaCapture;
+  if (!level) {
+    if (reflectionCapture(levelId) && !CONFIG.postFx.arenaEnvironment?.[levelId ?? ""] && sceneUsesModuleEnvironment(scene)) {
+      webgpuBackendModule?.setArenaEnvironment(scene, roomEnvTexture);
+    }
+    return;
+  }
+  if (CONFIG.postFx.arenaEnvironment?.[level] || reflectionCapture(level) === cfg) return;
+  captureArenaEnvironment(renderer, scene, level);
 }
 
 // === SCENE FOG (FogExp2) ===
@@ -1442,6 +1478,7 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
   if (bloomPass) bloomPass.enabled = knobs.postFx && (userFx.bloomEnabled ?? true);
   if (arcadePass) arcadePass.enabled = knobs.postFx && (userFx.fxPassEnabled ?? true);
   syncHighAO(composer, tier, userFx.fxPassEnabled ?? true);
+  syncArenaLighting(composer, tier, userFx.fxPassEnabled ?? true);
   if (renderer) {
     // * knobs.renderScale (LOW 0.75) folds into the effective ratio so tier steps shrink
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
@@ -1570,6 +1607,7 @@ export function setBloomPipeline(parts, mode, opts = {}) {
 export function createComposer(renderer, scene, camera) {
   // Use the same arena rules at boot and on swaps.
   const dbg = getDebugParams();
+  installLightingShaders();
   const bloomAfterOutput = !useHdrBloom(dbg.bloomPipe, dbg.level);
   const bloomType = bloomAfterOutput ? THREE.UnsignedByteType : null;
   // * Boot level from URL/bookmark if present so neon vs Storerooms knobs start right.
@@ -1626,6 +1664,7 @@ export function createComposer(renderer, scene, camera) {
   renderPass.clearColor = new THREE.Color(getFogColor());
   composer.addPass(renderPass);
   syncHighAO(composer, getQualityTier());
+  syncArenaLighting(composer, getQualityTier());
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.

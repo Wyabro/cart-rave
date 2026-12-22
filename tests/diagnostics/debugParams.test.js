@@ -28,6 +28,18 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
+it("keeps arena lighting on unless turned off", async () => {
+  const flags = async (/** @type {string} */ query) => {
+    const { volumetrics, reflections, probes } = (await load(query)).getDebugParams();
+    return [volumetrics, reflections, probes];
+  };
+  expect(await flags("")).toEqual([true, true, true]);
+  expect(await flags("?lighting=0")).toEqual([false, false, false]);
+  expect(await flags("?probes=0")).toEqual([true, true, false]);
+  expect(await flags("?lighting=0&reflections=1")).toEqual([false, true, false]);
+  expect(await flags("?lighting=1&probes=0")).toEqual([true, true, false]);
+});
+
 it("allows all tier-gated bakes by default and respects global and arena switches", async () => {
   const flags = async query => {
     const { bakedGI, nightGI, sundialGI } = (await load(query)).getDebugParams();

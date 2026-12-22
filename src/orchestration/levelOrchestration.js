@@ -9,6 +9,7 @@ import {
   applyComposerQualityTier,
   applySceneTextureAnisotropy,
   captureArenaEnvironment,
+  syncArenaCapture,
   releaseArenaEnvironment,
   setupSceneEnvironment,
   refreshSceneEnvironmentMaterials,
@@ -215,6 +216,7 @@ export function createLevelOrchestration(deps) {
     if (typeof levelApplyQualityTier === "function") {
       await levelApplyQualityTier(knobs);
     }
+    syncArenaCapture(renderer, scene, getCurrentLevelId());
 
     // * Render-path flip (composer ↔ direct-to-canvas) changes the program cache key
     // * (tone mapping moves in/out of shaders) — every scene program recompiles on the

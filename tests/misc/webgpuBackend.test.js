@@ -358,3 +358,15 @@ describe("Cart Rave shaft lights", () => {
     }
   });
 });
+
+it("keeps one shader when the arena capture replaces the neutral light", async () => {
+  const { setArenaEnvironment } = await import("../../src/webgpu/webgpuBackend.js");
+  const scene = /** @type {any} */ (new THREE.Scene());
+  setArenaEnvironment(scene, new THREE.Texture());
+  const warm = scene.environmentNode, key = warm.getCacheKey();
+  setArenaEnvironment(scene, new THREE.Texture(), 1);
+  expect(scene.environmentNode).toBe(warm);
+  expect(warm.getCacheKey()).toBe(key);
+  setArenaEnvironment(scene, null);
+  expect(scene.environmentNode).toBeNull();
+});

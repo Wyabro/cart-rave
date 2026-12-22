@@ -64,6 +64,9 @@ import { velocity } from "three/tsl";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { arenaLighting } from "./lightingTsl.js";
+import { supportsArenaLighting } from "../graphics/arenaLighting.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
 import * as storeroomsNightShiftTsl from "./storeroomsNightShiftTsl.js";
@@ -135,6 +138,8 @@ export const tsl = {
     return sky;
   },
 };
+
+export { setArenaEnvironment } from "./lightingTsl.js";
 
 /** Lazy Cart Rave WebGPU Ultra FX (GI bounce, neon underglow, GPU motes & sparks — M4 GFX-06). */
 export const ultraFx = cartRaveUltraFx;
@@ -475,8 +480,13 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   // Resolve scene motion before bloom, grading, screen effects and HUD.
   // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
   if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
+  // Haze and floor reflections go in before the temporal resolve, so it settles their edges too.
+  const lightingFlags = getDebugParams();
+  const lightingNode = supportsArenaLighting() && (lightingFlags.volumetrics || lightingFlags.reflections)
+    ? arenaLighting(scenePass.getTextureNode("depth"), beauty, camera) : null;
+  const temporalInput = lightingNode && opts.temporalAA ? convertToTexture(lightingNode.over(beauty)) : beauty;
   const temporal = opts.temporalAA
-    ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
+    ? traa(temporalInput, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
     : null;
   // Trust the current frame sooner on fast turns and respawns. Keep the
   // original subpixel correction for slow pans across rails and fine edges.
@@ -507,6 +517,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     // * Safe degradation if depth/normal MRT is unavailable in a test stub.
     litSceneColor = sceneColor;
   }
+
+  // Without temporal AA they sit over the shaded arena, before bloom.
+  if (lightingNode && !temporal) litSceneColor = lightingNode.over(litSceneColor);
 
   const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
   let bloomNode;
@@ -733,6 +746,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       }
       graphs.clear();
       temporal?.dispose();
+      lightingNode?.dispose();
+      if (temporalInput !== beauty) temporalInput.dispose();
       aoPass?.dispose?.();
       scenePass?.dispose?.();
     },

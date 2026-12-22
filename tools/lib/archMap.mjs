@@ -188,6 +188,7 @@ export const SYSTEMS = [
       "src/scene.js",
       "src/highAmbientOcclusion.js",
       "src/webgpu/",
+      "src/graphics/",
       "src/frameVisuals.js",
       "src/contactShadows.js",
       "src/loaders/",
