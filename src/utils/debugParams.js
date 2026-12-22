@@ -80,7 +80,7 @@
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
- * @property {boolean} impactParticles Night Shift collision preview.
+ * @property {boolean} impactParticles Enable detailed collisions on High and Ultra.
  * @property {boolean} nightParticles Preview Night Shift vent turbulence.
  * @property {boolean} deckMaterials All arena surface finishes.
  * @property {boolean} sundialMaterials Sundial deck wear override.
@@ -300,7 +300,7 @@ function parseDebugParams(search) {
     redRockGrade: gradeOverride("redRockGrade"),
     sundialGrade: gradeOverride("sundialGrade"),
     temporalAA: gradeOverride("taa") ?? (level === "rooftop" ? gradeOverride("nightTAA") : null) ?? true,
-    impactParticles: params.get("impactParticles") === "1",
+    impactParticles: gradeOverride("impactParticles") ?? true,
     nightParticles: params.get("nightParticles") === "1" || (params.get("nightParticles") == null && params.get("impactParticles") === "1"),
     deckMaterials: gradeOverride("deckMaterials") ?? true,
     sundialMaterials: gradeOverride("sundialMaterials") ?? gradeOverride("deckMaterials") ?? true,

@@ -1,7 +1,6 @@
 import { getDebugParams } from "../utils/debugParams.js";
-import { getQualityTier } from "../utils/qualityMode.js";
 import * as THREE from "three";
-import { isLowQualityMode } from "../utils/qualityMode.js";
+import { getQualityTier, isLowQualityMode } from "../utils/qualityMode.js";
 import { settingsStore } from "../stores/settingsStore.js";
 
 let pool;
@@ -16,8 +15,8 @@ export async function prepareContactFx(scene, webgpu, rooftop = false) {
     const { createContactPool } = await import("./contactPool.js");
     const gpu = webgpu ? await import("three.quarks/webgpu") : null;
     if (request !== pending) return;
-    const preview = rooftop && getDebugParams().impactParticles;
-    pool = createContactPool(scene, gpu?.BatchedRenderer, rooftop, preview);
+    const detailedContacts = getDebugParams().impactParticles;
+    pool = createContactPool(scene, gpu?.BatchedRenderer, rooftop, detailedContacts);
     return pool.warm();
   } catch (error) {
     clearContactFx();
@@ -36,8 +35,9 @@ export function clearContactFx() {
 export function strike(scene, position, angle, intensity) {
   if (!pool || pool.scene !== scene || !Number.isFinite(intensity) || intensity < .20) return;
   const strength = Math.min(1, .55 + (intensity - .20) * 5);
+  const tier = pool.detailedContacts && getQualityTier();
   pool.hit(position.x, (position.y ?? 0) + .38, position.z, angle ?? 0, strength,
-    pool.preview && ["high", "ultra"].includes(getQualityTier()));
+    tier === "high" || tier === "ultra");
 }
 
 export function eliminationBurst(scene, pos, color) {
