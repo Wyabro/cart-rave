@@ -151,9 +151,14 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   if (menuPreview) setMenuPreviewVisualLod(true);
   try {
     result = await initFn(scene, world, config, options);
-    if (!menuPreview && world && getDebugParams().bakedGI) {
-      const { installDeckGI } = await import("./deckGI.js");
-      await installDeckGI(resolved, scene, result);
+    if (!menuPreview && world && typeof document !== "undefined") {
+      const flags = getDebugParams();
+      const enabled = resolved === "rooftop" ? flags.nightGI
+        : resolved === "zanzibar" ? flags.sundialGI : flags.bakedGI;
+      if (enabled) {
+        const { installDeckGI } = await import("./deckGI.js");
+        await installDeckGI(resolved, scene, result);
+      }
     }
   } catch (err) {
     restoreOverrides();

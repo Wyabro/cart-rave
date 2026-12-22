@@ -28,25 +28,16 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
-it("only enables the four arena lightmaps on request", async () => {
-  for (const query of ["", "?bakedGI=0", "?nightGI=1", "?sundialGI=1"]) {
-    expect((await load(query)).getDebugParams().bakedGI).toBe(false);
-  }
-  expect((await load("?bakedGI=1")).getDebugParams().bakedGI).toBe(true);
-});
-
-it("keeps the Sundial lightmap independent of the Night Shift preview", async () => {
-  expect((await load("?nightGI=1")).getDebugParams().sundialGI).toBe(false);
-  const flags = (await load("?sundialGI=1")).getDebugParams();
-  expect(flags.sundialGI).toBe(true);
-  expect(flags.nightGI).toBe(false);
-});
-
-it("requires an explicit opt-in for the Night Shift lightmap", async () => {
-  for (const query of ["", "?preset=ultra", "?nightGI=0", "?nightGI=true"]) {
-    expect((await load(query)).getDebugParams().nightGI).toBe(false);
-  }
-  expect((await load("?nightGI=1")).getDebugParams().nightGI).toBe(true);
+it("allows all tier-gated bakes by default and respects global and arena switches", async () => {
+  const flags = async query => {
+    const { bakedGI, nightGI, sundialGI } = (await load(query)).getDebugParams();
+    return [bakedGI, nightGI, sundialGI];
+  };
+  expect(await flags("")).toEqual([true, true, true]);
+  expect(await flags("?bakedGI=0")).toEqual([false, false, false]);
+  expect(await flags("?nightGI=0")).toEqual([true, false, true]);
+  expect(await flags("?sundialGI=0")).toEqual([true, true, false]);
+  expect(await flags("?bakedGI=0&nightGI=1")).toEqual([false, true, false]);
 });
 
 it("allows disabling High AO and opting into the Night Shift grade", async () => {

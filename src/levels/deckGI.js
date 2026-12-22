@@ -4,6 +4,8 @@ import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 // Half extents match scripts/bake-arena-lightmaps.mjs. The material gains
 // are tuned per arena against the existing lights and grade.
 const maps = {
+  rooftop: { url: new URL("./nightShiftGI.png?no-inline", import.meta.url), gain: 40 },
+  zanzibar: { url: new URL("./sundialGI.png", import.meta.url), gain: 8 },
   slickrockDivide: { url: new URL("./redRockGI.png?no-inline", import.meta.url), half: 36, gain: 1.9 },
   lastCheckout: { url: new URL("./checkoutGI.png?no-inline", import.meta.url), half: 28, gain: 18 },
   backrooms: { url: new URL("./storeGI.png?no-inline", import.meta.url), half: 39, gain: 1.25 },
@@ -49,22 +51,54 @@ function project(mesh, half) {
 // Called after the arena applies its WebGPU finishes, before shader warmup.
 export async function installDeckGI(id, scene, level) {
   const spec = maps[id];
-  if (!spec || !supportsBake(getQualityKnobs())) return;
-  const meshes = receivers(id, scene, level).filter(mesh => {
-    const mat = mesh?.material;
-    return mesh?.isMesh && (mat?.isMeshStandardMaterial || mat?.isMeshStandardNodeMaterial || mat?.isMeshPhysicalNodeMaterial);
-  });
-  if (!meshes.length) return;
-  const map = await new THREE.TextureLoader().loadAsync(spec.url.href).catch(error => {
-    console.warn("Deck lightmap unavailable", id, error);
-    return null;
-  });
-  if (!map) return;
-  map.channel = 1;
-  for (const mesh of meshes) project(mesh, spec.half);
-  const materials = new Set(meshes.map(m => m.material));
-  function setTier(knobs) {
-    const target = supportsBake(knobs) ? map : null;
+  if (!spec) return;
+  let disposed = false;
+  let materials = new Set();
+  let map = null;
+  let pending = null;
+  let active = false;
+
+  async function load() {
+    const texture = await new THREE.TextureLoader().loadAsync(spec.url.href);
+    if (disposed) {
+      texture.dispose();
+      return;
+    }
+    // Only the roof uses existing UV0. All other surfaces have printed
+    // textures with independent tiling or rotation.
+    texture.channel = id === "rooftop" ? 0 : 1;
+    if (id === "lastCheckout" || id === "classicRecord") {
+      texture.wrapS = THREE.MirroredRepeatWrapping;
+      texture.repeat.x = 2;
+    }
+    if (id === "rooftop" || id === "classicRecord") {
+      texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.repeat.y = 2;
+    }
+    map = texture;
+    if (level.deckLightMaterials) {
+      materials = new Set(level.deckLightMaterials(texture));
+    } else {
+      for (const mesh of receivers(id, scene, level)) {
+        const mat = mesh?.material;
+        if (!mesh?.isMesh || !(mat?.isMeshStandardMaterial || mat?.isMeshStandardNodeMaterial || mat?.isMeshPhysicalNodeMaterial)) continue;
+        project(mesh, spec.half);
+        materials.add(mat);
+      }
+    }
+  }
+
+  async function setTier(knobs) {
+    active = supportsBake(knobs);
+    if (active && !map && !disposed) {
+      // A live Medium -> High change must wait for the same decoded image
+      // as a cold High start. Concurrent requests share one download.
+      pending ??= load().catch(error => console.warn("Deck lightmap unavailable", id, error));
+      await pending;
+      pending = null;
+    }
+    if (disposed) return;
+    const target = active ? map : null;
     for (const material of materials) {
       if (material.lightMap === target) continue;
       material.lightMapIntensity = spec.gain;
@@ -72,15 +106,16 @@ export async function installDeckGI(id, scene, level) {
       material.needsUpdate = true;
     }
   }
-  setTier(getQualityKnobs());
   const applyTier = level.applyQualityTier;
   level.applyQualityTier = knobs => {
     applyTier?.call(level, knobs);
-    setTier(knobs);
+    return setTier(knobs);
   };
   const dispose = level.dispose;
   level.dispose = () => {
-    map.dispose();
+    disposed = true;
+    map?.dispose();
     dispose.call(level);
   };
+  await setTier(getQualityKnobs());
 }

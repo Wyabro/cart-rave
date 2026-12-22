@@ -378,3 +378,19 @@ These are static approximations. They omit small occluders and changing lights. 
 Final local build index-DjyBJWqx.js / gameBoot-CE3RBKJH.js passed npm run build and npm run qa (3,921 tests). npm run review:drive used a diagnostic copy with the preview query flags added in the HTML and the same built JS. High Solo six-second checks passed on Red Rock Rim run-0rR6Sd, The Last Checkout run-ll7Qb7, The Storerooms run-EAuXr0, Cart Rave run-0YPdFP and Sundial Station run-eLpPaH. Review images include falls and respawns. The unmodified local build loaded the expected Ultra texture for each arena without browser errors (gi-six-live.log). Long-session and midrange performance remain unmeasured.
 
 Wyatt reserved material improvements, temporal anti-aliasing and advanced particles for Codex. Coordinate file ownership before any overlapping graphics work.
+
+### Default deck lighting
+
+Wyatt approved the last four arenas. The opt-in notes above describe earlier previews. High and Ultra now enable baked lighting on all six arenas by default. Use bakedGI=0 to disable all six. The older nightGI and sundialGI controls still override that setting for their respective arenas. Menus, cinematics and lower tiers skip the texture. A live switch to High from Medium requests it once. Repeated switches reuse the map until disposal. A failed image load leaves the original surface in place.
+
+The shared loader is src/levels/deckGI.js. src/levels/index.js installs it after arena setup. src/orchestration/levelOrchestration.js awaits tier changes before warmup. Rooftop and Sundial supply their own material lists. Tests cover concurrent requests, dropping a late result after disposal, restoring High and the debug switches.
+
+| Map | Dimensions | PNG before / after in bytes | Ultra p95 before / after in ms |
+| --- | --- | ---: | ---: |
+| Red Rock Rim | 64 × 64 | 10,553 / 4,261 | 4.4 / 4.8 |
+| The Last Checkout | 64 × 128 | 5,470 / 3,027 | 5.2 / 7.1 |
+| The Storerooms | 64 × 64 | 13,462 / 5,635 | 5.6 / 6.2 |
+| Cart Rave | 64 × 64 | 4,746 / 1,875 | 6.8 / 6.5 |
+
+Checkout folds one axis and Cart Rave folds both. The baker verifies symmetry for every channel. The broad sandstone and fluorescent fields use linear 2 × 2 averages. Together these four maps use 80 KiB of base RGBA8 storage instead of 256 KiB. The 1600 × 900 Solo measurements are short samples with different NPC and camera paths. They show no consistent frame-rate improvement. See gi4baseline.log and opt-ultra.log. The 16 paused driving and alternate comparisons across both renderers had mean absolute differences below 0.44 channel levels out of 255 (opt-*.jpg). These comparisons used the original 128 × 128 images in the same paused scene.
+Codex self-review passed. Build and QA passed (3,921 tests). All 12 final High WebGL and Ultra WebGPU Solo starts loaded the correct map without browser errors. The earlier 18-start sweep also checked Medium skipped the maps. Independent review and long midrange runs remain open.

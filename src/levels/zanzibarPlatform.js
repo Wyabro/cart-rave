@@ -22,8 +22,7 @@
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
-import { getDebugParams } from "../utils/debugParams.js";
-import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -6242,29 +6241,7 @@ function applyDeckBake(deck, map, radius) {
     else materials.push(mesh.material[1]);
   }
   materials.push(deck.podium.material[0]);
-  deck.ownedTextures.push(map);
-  return (knobs) => {
-    const enabled = knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra;
-    for (const material of materials) {
-      if (material.lightMap === (enabled ? map : null)) continue;
-      material.lightMapIntensity = 8;
-      material.lightMap = enabled ? map : null;
-      material.needsUpdate = true;
-    }
-  };
-}
-
-export function initZanzibarPlatform(scene, world, config, options = {}) {
-  if (world && typeof document !== "undefined" && !options.menuPreview && getDebugParams().sundialGI
-      && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())) {
-    return new THREE.TextureLoader().loadAsync(new URL("./sundialGI.png", import.meta.url).href)
-      .catch(error => {
-        console.warn("Sundial lightmap unavailable", error);
-        return undefined;
-      })
-      .then(map => buildStation(scene, world, config, options, map));
-  }
-  return buildStation(scene, world, config, options);
+  return materials;
 }
 
 /**
@@ -6274,8 +6251,8 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
  * @param {{renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} [options]
- * @param {THREE.Texture} [lightMap]
  * @returns {{
+ *   deckLightMaterials: (map: THREE.Texture) => THREE.Material[],
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
  *   recordColliderHandles: number[],
@@ -6293,7 +6270,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
  *   dispose: () => void,
  * }}
  */
-function buildStation(scene, world, config, options, lightMap = undefined) {
+export function initZanzibarPlatform(scene, world, config, options = {}) {
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6427,9 +6404,6 @@ function buildStation(scene, world, config, options, lightMap = undefined) {
 
   const tsl = getWebGpuTsl();
   const finishes = finishStation({seascape, deck, booths, tsl});
-  // WebGPU replaces the source materials in finishStation. Bind the final ones.
-  const setBakeTier = lightMap && applyDeckBake(deck, lightMap, circumR);
-  setBakeTier?.(getQualityKnobs());
   const wind = createStationWind(seascape.sunDir, tsl);
   wind.applyQualityTier({skyExtras: !isLowQualityMode(), dustMul: 1});
   scene.add(wind.air);
@@ -6514,6 +6488,8 @@ function buildStation(scene, world, config, options, lightMap = undefined) {
   }
 
   return {
+    // Bind after finishStation replaces the WebGPU materials.
+    deckLightMaterials: map => applyDeckBake(deck, map, circumR),
     recordMesh,
     recordCollider: undefined,
     recordColliderHandles: deck.floorColliderHandles,
@@ -6540,7 +6516,6 @@ function buildStation(scene, world, config, options, lightMap = undefined) {
     },
     update,
     applyQualityTier(knobs) {
-      setBakeTier?.(knobs);
       wind.applyQualityTier(knobs);
       shadows.applyQualityTier(knobs);
     },

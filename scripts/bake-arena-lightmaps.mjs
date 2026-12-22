@@ -133,6 +133,41 @@ function vinyl() {
   return (x,z)=>incident(new Vector3(Math.hypot(x,z),0,0),up,rings);
 }
 
+// Keep narrow lamps and neon rings at full resolution by folding their
+// symmetric axes. Fail the bake if a later layout breaks that symmetry.
+// Broad sandstone and fluorescent fields use 2x2 linear area averages.
+function pack(name, pixels) {
+  const folded = name === "checkout" || name === "rave";
+  const width = size / 2;
+  const height = name === "checkout" ? size : width;
+  const output = Buffer.alloc(width * height * 3);
+  const at = (x, y, c) => pixels[(y * size + x) * 3 + c];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < 3; c++) {
+        const i = (y * width + x) * 3 + c;
+        if (folded) {
+          // Three flips PNG rows. UV (0,0) is the lower left.
+          const row = size - height + y;
+          const value = at(x, row, c);
+          const cols = [x, size - 1 - x];
+          for (const col of cols) {
+            if (at(col, row, c) !== value ||
+                (height < size && at(col, size - 1 - row, c) !== value)) {
+              throw new Error(name + " bake is no longer symmetric");
+            }
+          }
+          output[i] = value;
+        } else {
+          const u = x * 2, v = y * 2;
+          output[i] = Math.round((at(u,v,c) + at(u+1,v,c) + at(u,v+1,c) + at(u+1,v+1,c)) / 4);
+        }
+      }
+    }
+  }
+  return sharp(output, {raw: {width, height, channels: 3}});
+}
+
 for (const [name,half,range,sample] of [
   ["redRock",36,.03,canyon()],["checkout",28,3,checkout()],
   ["store",39,.65,store()],["rave",28,12,vinyl()],
@@ -145,6 +180,6 @@ for (const [name,half,range,sample] of [
     for(let c=0;c<3;c++) pixels[i*3+c]=Math.round(255*Math.min(1,light.getComponent(c)/range));
   }
   const path=fileURLToPath(new URL("../src/levels/"+name+"GI.png",import.meta.url));
-  await sharp(pixels,{raw:{width:size,height:size,channels:3}}).png({compressionLevel:9}).toFile(path);
+  await pack(name, pixels).png({compressionLevel:9}).toFile(path);
   console.log(name, (await sharp(path).stats()).channels.map(c=>[c.max,Math.round(c.mean)]));
 }

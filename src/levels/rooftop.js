@@ -17,8 +17,7 @@ import {
 import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
-import { getDebugParams } from "../utils/debugParams.js";
-import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
@@ -273,16 +272,6 @@ function addBox(
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} [options]
  */
 export function initRooftop(scene, world, config, options = {}) {
-  if (world && typeof document !== "undefined" && !options.menuPreview && getDebugParams().nightGI
-      && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())) {
-    // WebGPU needs a decoded texture before the first pipeline is prepared.
-    return new THREE.TextureLoader().loadAsync(new URL("./nightShiftGI.png?no-inline", import.meta.url).href)
-      .catch(error => {
-        console.warn("Night Shift lightmap unavailable", error);
-        return undefined;
-      })
-      .then(map => buildRooftop(scene, world, config, options, map));
-  }
   return buildRooftop(scene, world, config, options);
 }
 
@@ -299,9 +288,8 @@ export function createRooftopScenery(scene, config, reducedMotion) {
 }
 
 /** @param {import("@dimforge/rapier3d").World | null} world
- * @param {THREE.Texture} [deckLight]
  * @param {{webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
-function buildRooftop(scene, world, config, options = {}, deckLight = undefined) {
+function buildRooftop(scene, world, config, options = {}) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
   scene.add(root);
@@ -702,24 +690,7 @@ function buildRooftop(scene, world, config, options = {}, deckLight = undefined)
   /** @type {boolean} */
   let lowTier = false;
 
-  // Deck and ramp tops share the same world-plan UVs. Keep the map on UV0
-  // and separate from the existing direct lights, wet reflections and albedo.
-  if (deckLight) {
-    // The offline bake verifies both halves match. Reflect across the
-    // middle of the roof using the existing texture sampler.
-    deckLight.wrapT = THREE.MirroredRepeatWrapping;
-    deckLight.repeat.y = 2;
-  }
   function applyQualityTier(knobs) {
-    if (deckLight) {
-      const enabled = knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra;
-      roofMaterial.lightMapIntensity = 40;
-      const map = enabled ? deckLight : null;
-      if (roofMaterial.lightMap !== map) {
-        roofMaterial.lightMap = map;
-        roofMaterial.needsUpdate = true;
-      }
-    }
     shadows.applyQualityTier(knobs);
     cityArchitecture.applyQualityTier(knobs);
     arenaFinish.applyQualityTier(knobs);
@@ -763,12 +734,13 @@ function buildRooftop(scene, world, config, options = {}, deckLight = undefined)
     }
     ownedGeometries.forEach((geometry) => geometry.dispose());
     ownedMaterials.forEach(disposeMaterial);
-    deckLight?.dispose();
     materialBundle.disposeTextures();
   }
 
   return {
     applyQualityTier,
+    // The roof and ramp tops already share world-plan coordinates on UV0.
+    deckLightMaterials: () => [roofMaterial],
     recordMesh,
     recordCollider: null,
     recordColliderHandles,

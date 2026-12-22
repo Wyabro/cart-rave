@@ -212,7 +212,7 @@ export function createLevelOrchestration(deps) {
 
     // * Level-specific tier knobs (e.g. Storerooms ceiling SpotLight budget).
     if (typeof levelApplyQualityTier === "function") {
-      levelApplyQualityTier(knobs);
+      await levelApplyQualityTier(knobs);
     }
 
     // * Render-path flip (composer ↔ direct-to-canvas) changes the program cache key
