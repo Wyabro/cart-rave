@@ -10,10 +10,11 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 |---|---|---|---|---|
 | [`@dimforge/rapier3d`](https://www.npmjs.com/package/@dimforge/rapier3d/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
 | [`@dimforge/rapier3d-simd`](https://www.npmjs.com/package/@dimforge/rapier3d-simd/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
-| [`lottie-web`](https://www.npmjs.com/package/lottie-web/v/5.13.0) | dependencies | `^5.13.0` | `5.13.0` | MIT |
-| [`gsap`](https://www.npmjs.com/package/gsap/v/3.15.1) | dependencies | `^3.15.1` | `3.15.1` | [GSAP Standard License](https://gsap.com/standard-license/) |
+| [`@rive-app/canvas-advanced`](https://www.npmjs.com/package/@rive-app/canvas-advanced/v/2.61.0) | dependencies | `2.61.0` | `2.61.0` | MIT |
 | [`animejs`](https://www.npmjs.com/package/animejs/v/5.0.1) | dependencies | `^5.0.1` | `5.0.1` | MIT |
+| [`gsap`](https://www.npmjs.com/package/gsap/v/3.15.1) | dependencies | `^3.15.1` | `3.15.1` | Standard 'no charge' license: https://gsap.com/standard-license. |
 | [`howler`](https://www.npmjs.com/package/howler/v/2.2.4) | dependencies | `^2.2.4` | `2.2.4` | MIT |
+| [`lottie-web`](https://www.npmjs.com/package/lottie-web/v/5.13.0) | dependencies | `^5.13.0` | `5.13.0` | MIT |
 | [`nipplejs`](https://www.npmjs.com/package/nipplejs/v/1.0.4) | dependencies | `^1.0.4` | `1.0.4` | MIT |
 | [`partyserver`](https://www.npmjs.com/package/partyserver/v/0.5.10) | dependencies | `^0.5.8` | `0.5.10` | ISC |
 | [`partysocket`](https://www.npmjs.com/package/partysocket/v/1.3.0) | dependencies | `^1.3.0` | `1.3.0` | MIT |
@@ -82,17 +83,22 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 
 ## Audio (`public/sounds/`)
 
+Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and personally recorded the 61 English announcer clips, including retakes. He recalls both Freesound CC0 and Suno sources for effects. Only the linked Freesound edits below have confirmed individual Freesound sources. See the [source confirmations](../planning/store-media.md#wyatts-source-confirmations) for private records still needed.
+
 | File | Type | Source | License / notes |
 |---|---|---|---|
 | `stamp-*.opus` | Receipt, personal best, ready and chapter cues | Original synthesized stamp impacts and chimes | Rendered audio only. |
 | `unlock.opus` | Reward chime | Original Gold Shades preview cue, rendered with Tone.js | Audio file only. No music or Tone.js runtime. |
-| `menu.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
-| `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
-| `music.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
-| `song2.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
-| `song3.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
-| `song4.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
-| `cup/*.opus` | Temporary Chapter 1 dialogue | Offline Microsoft Zira Desktop via System.Speech. Pitch and timing edits in FFmpeg. | 15 [internal timing takes](../planning/produce-problems-audio.md). Replace and review rights before release. |
+| `menu.opus` | Music | Created with [Suno](https://suno.com/) | Wyatt confirmed Suno Pro. |
+| `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Wyatt confirmed Suno Pro. |
+| `music.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
+| `song2.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
+| `song3.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
+| `song4.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
+| `cup/` dialogue | Temporary Chapter 1 dialogue | Microsoft Zira Desktop and David Desktop | 39 [internal timing takes](../planning/produce-problems-audio.md). Replace and document final performances before release. |
+| `cup/orientation-score.opus`, `cup/PP03-fanfare.opus`, `cup/PP06-ascent.opus` | Chapter 1 scores | Original project synthesis | [Generator sources](../planning/store-media.md) |
+| `last-checkout-1.opus`, `last-checkout-2.opus` | Music | Wyatt supplied Checkout.mp3 and Checkout (1).mp3 | Input rights pending |
+| `src/effects/drift-caster.wav`, `src/effects/drift-ready.wav` | Drift feedback | GAME-15 | Source records pending |
 | `cinematics/identity-theft.mp4` | Kevin’s Chapter 1 film | Original Cart Clash scene and temporary voice and sound mix | Internal playtest. Replace the temporary voice and check audio rights before release. |
 | `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
@@ -105,13 +111,15 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 
 Per-arena ambient beds and announcer stings live under `public/sounds/ambience/` and `public/sounds/announcer/` — see [ambience.md](./ambience.md) and [announcer.md](./announcer.md).
 
-Bundled audio ships in a single `.opus` format under `public/sounds/` — Opus has universal browser support (Chrome, Firefox, Safari, Edge), so no format fallback is needed. Some additional in-game feedback is **procedural** (Web Audio API oscillators in `src/sfxSynth.js` / `src/announcer/announcerStings.js`). Raw `.wav` masters and unused loops were removed during the July 2026 production-readiness pass.
+Audio under `public/sounds/` ships as Opus. Two drift effects ship as WAV files. Some additional in-game feedback is **procedural** (Web Audio API oscillators in `src/sfxSynth.js` / `src/announcer/announcerStings.js`).
 
 ---
 
 ## 3D models & geometry
 
-**Cart body (first-party asset):** the playable cart uses project-owned GLBs (`cartrave4-draco.glb` + `cart-clash-base-draco.glb` under `public/models/`; masters under `art/models/`). Props include `groceries/` and `sunglasses-visor.glb`. Pattern masks sample a second UV channel — see [cart-pattern-reuv.md](../guides/cart-pattern-reuv.md). Compress with `npm run compress:rave-gltf`.
+**Cart body.** Wyatt generated the original model on a paid Tripo account. Codex rebuilt the playable cart from that model. The game files include `cartrave4-draco.glb` and `cart-clash-base-draco.glb` under `public/models/`, with masters under `art/models/`. Props include `groceries/` and `sunglasses-visor.glb`. Pattern masks sample a second UV channel — see [cart-pattern-reuv.md](../guides/cart-pattern-reuv.md). Compress with `npm run compress:rave-gltf`.
+
+Wyatt reports that the other models and artwork were AI-generated using a mix of tools from Anthropic, OpenAI, Google and others, including Grok and Cursor. The [media inventory](../planning/store-media.md) distinguishes project-wide tool use from file-specific evidence.
 
 **Arenas and most scene dressing** are **procedurally built in code** (`src/levels/arena.js`, `src/levels/`, `src/sceneExtras.js`, etc.) from Three.js primitives and custom mesh builders — not third-party marketplace packs.
 
@@ -128,4 +136,4 @@ Bundled audio ships in a single `.opus` format under `public/sounds/` — Opus h
 
 ---
 
-**Asset notes last updated:** August 12, 2026
+**Asset notes last updated:** December 22, 2026
