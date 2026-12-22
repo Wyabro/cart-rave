@@ -73,8 +73,9 @@ No frame reached 100 ms. The slowest was 99 ms, once, on Cart Rave Ultra with li
 |---|---|
 | Solo, The Storerooms, High | 170 / 20 ms |
 | Solo, Cart Rave, Ultra | 92 / 65 ms |
-| Friends, two local clients, Cart Rave, High, round 1 only | 52 ms host, 70 ms guest |
+| Friends host, Cart Rave then The Storerooms, High | 57 / 55 ms |
+| Friends guest, same match | 78 / 56 ms |
 
-The first Storerooms round had three frames over 100 ms, at 29 and 64 seconds. Script tasks ran at the same moments. The cause is unknown and there is no matching run with `lighting=0`. The Friends rematch did not finish. The local server restarted during it, probably because a build replaced `dist`. Repeat it with no build running.
+The first Storerooms round had three frames over 100 ms, at 29 and 64 seconds. Script tasks ran at the same moments. They did not return in two profiled rounds. The longest frame was 35 ms with lighting on and 59 ms with `lighting=0`. Reading lights and updating probes took about 0.01 ms of script per frame. The cause of the first three is unknown. Do not build during a Friends check. An earlier rematch stalled when the local server restarted, probably because a build replaced `dist`.
 
 The budget is 2 ms on High and 3 ms on Ultra on a midrange card. That card has not been tested.
