@@ -22,7 +22,8 @@
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
-import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -4427,6 +4428,7 @@ function buildSeascape(scene, circumR, booth) {
  * @param {any} config
  * @param {number} circumR
  * @returns {{ group: THREE.Group, body: import("@dimforge/rapier3d").RigidBody,
+ *   deckMesh: THREE.Mesh, capPlate: THREE.Mesh,
  *   podium: THREE.Mesh, floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
  *   neonStripMeshes: THREE.Mesh[],
  *   neonYellowMat: THREE.Material, panelTex: THREE.CanvasTexture,
@@ -5892,6 +5894,7 @@ function buildDeck(scene, world, config, circumR) {
 
   return {
     group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes, podium,
+    deckMesh, capPlate,
     neonYellowMat, panelTex, panelNormalTex, blinkMat, serviceMat, update,
     ownedGeometries, ownedMaterials, ownedTextures,
   };
@@ -6220,6 +6223,49 @@ function buildZanzibarBooths(
 
 // ===== Level entry point =====
 
+// Project all three receivers onto one plan without changing the tiled
+// material UVs. The horizontal dial plate is a Circle rotated -90° about X.
+function applyDeckBake(deck, map, radius) {
+  map.channel = 1;
+  const receivers = [deck.deckMesh, deck.podium, deck.capPlate];
+  const materials = [];
+  for (const mesh of receivers) {
+    const pos = mesh.geometry.getAttribute("position");
+    const uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+    for (let i = 0; i < pos.count; i++) {
+      const z = mesh === deck.capPlate ? -pos.getY(i) : pos.getZ(i);
+      uv.setXY(i, 0.5 + pos.getX(i) / (2 * radius), 0.5 - z / (2 * radius));
+    }
+    mesh.geometry.setAttribute("uv1", uv);
+    if (mesh === deck.capPlate) materials.push(mesh.material);
+    else materials.push(mesh.material[1]);
+  }
+  materials.push(deck.podium.material[0]);
+  deck.ownedTextures.push(map);
+  return (knobs) => {
+    const enabled = knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra;
+    for (const material of materials) {
+      if (material.lightMap === (enabled ? map : null)) continue;
+      material.lightMapIntensity = 8;
+      material.lightMap = enabled ? map : null;
+      material.needsUpdate = true;
+    }
+  };
+}
+
+export function initZanzibarPlatform(scene, world, config, options = {}) {
+  if (world && typeof document !== "undefined" && !options.menuPreview && getDebugParams().sundialGI
+      && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())) {
+    return new THREE.TextureLoader().loadAsync(new URL("./sundialGI.png", import.meta.url).href)
+      .catch(error => {
+        console.warn("Sundial lightmap unavailable", error);
+        return undefined;
+      })
+      .then(map => buildStation(scene, world, config, options, map));
+  }
+  return buildStation(scene, world, config, options);
+}
+
 /**
  * Builds the Sundial Station arena (level id "zanzibar").
  *
@@ -6227,6 +6273,7 @@ function buildZanzibarBooths(
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
  * @param {{renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} [options]
+ * @param {THREE.Texture} [lightMap]
  * @returns {{
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
@@ -6245,7 +6292,7 @@ function buildZanzibarBooths(
  *   dispose: () => void,
  * }}
  */
-export function initZanzibarPlatform(scene, world, config, options = {}) {
+function buildStation(scene, world, config, options, lightMap = undefined) {
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6272,6 +6319,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
 
   const seascape = buildSeascape(scene, circumR, config.booth);
   const deck = buildDeck(scene, world, config, circumR);
+
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
   // plane ripple distortion (see effects/waterDeathFx.js). Cleared in dispose.
@@ -6378,6 +6426,9 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
 
   const tsl = getWebGpuTsl();
   const finishes = finishStation({seascape, deck, booths, tsl});
+  // WebGPU replaces the source materials in finishStation. Bind the final ones.
+  const setBakeTier = lightMap && applyDeckBake(deck, lightMap, circumR);
+  setBakeTier?.(getQualityKnobs());
   const wind = createStationWind(seascape.sunDir, tsl);
   wind.applyQualityTier({skyExtras: !isLowQualityMode(), dustMul: 1});
   scene.add(wind.air);
@@ -6488,6 +6539,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
     },
     update,
     applyQualityTier(knobs) {
+      setBakeTier?.(knobs);
       wind.applyQualityTier(knobs);
       shadows.applyQualityTier(knobs);
     },

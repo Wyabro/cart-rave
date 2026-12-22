@@ -28,6 +28,13 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
+it("keeps the Sundial lightmap independent of the Night Shift preview", async () => {
+  expect((await load("?nightGI=1")).getDebugParams().sundialGI).toBe(false);
+  const flags = (await load("?sundialGI=1")).getDebugParams();
+  expect(flags.sundialGI).toBe(true);
+  expect(flags.nightGI).toBe(false);
+});
+
 it("requires an explicit opt-in for the Night Shift lightmap", async () => {
   for (const query of ["", "?preset=ultra", "?nightGI=0", "?nightGI=true"]) {
     expect((await load(query)).getDebugParams().nightGI).toBe(false);

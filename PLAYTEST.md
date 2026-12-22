@@ -270,7 +270,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
-**GFX-7.** Compare Night Shift Solo on High and Ultra with `?nightGI=1` and `?nightGI=0`. Check the cyan and violet stage aprons, launch deck undersides and ramp edges. Keep lane markings and carts easy to read.
+**GFX-7.** Night Shift approved. Compare Sundial Station Solo on High and Ultra with `?sundialGI=1` and `?sundialGI=0`. Look at the amber light on the dial, the ramp and the mast bases. Check the yellow rim and cart contrast when facing the sunset.
 
 **GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Classic, Stripes and Checker stay dry. Repeat in Friends.
 

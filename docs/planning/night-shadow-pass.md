@@ -346,3 +346,12 @@ Codex self-review compared frozen driving, stage and corner views in Chrome at 1
 Wyatt approved the 144 × 144 preview. The baker now verifies every RGB row against its mirror before storing only the +Z half. The renderer mirrors the sampler across the middle of the deck. Same intensity, UV channel and opt-in gate. The PNG fell from 5,287 to 2,961 bytes. Base RGBA8 storage fell from 81 to 40.5 KiB before mipmaps.
 
 Codex self-review compared full and folded maps within each paused scene on WebGL High and WebGPU Ultra. Stage and corner captures differed by less than 0.001 mean absolute channel levels out of 255. Driving captures differed by at most 0.12. Local evidence includes fold-test-rooftop-*.jpg, gi-before.log and fold.log. Six-second 1600 × 900 Solo samples with the same inputs gave p95 frame intervals of 6.8 to 6.1 ms on High and 7.3 to 7.5 ms on Ultra. NPC paths and camera positions varied. No consistent frame rate gain established.
+
+### Sundial Station deck lightmap
+
+Use sundialGI=1 on a fresh Solo entry on High or Ultra. The original lighting remains the default. src/utils/debugParams.js keeps this independent of nightGI. Run node scripts/bake-sundial.mjs to regenerate src/levels/sundialGI.png (160 × 160, 8,398 bytes). The bake uses average hologram and mast emission, sunset illumination and diffuse exchange between the deck and the eight bollards. It approximates the ramp height and does not trace visibility through small hardware or follow animated lights. It leaves the water, sky and carts alone.
+
+src/levels/zanzibarPlatform.js projects the deck, podium and dial onto the same map using a second UV channel. The original finish and tiled normals remain. Bind the lightmap after finishStation replaces WebGPU materials. The first Ultra test showed almost no difference when binding before conversion. The level owns the texture and disposes it on teardown.
+
+Codex self-review on WebGL High and WebGPU Ultra compared the paused driving view, dial and a mast at 1600 × 900 with zero and full intensity. Local evidence includes sundial-bake-high.jpg, sundial-bake-ultra.jpg and sun-fixed.log in .diag-captures. Build gameBoot-DcG-648g.js and QA passed (3,919 tests). Both bakes reproduced byte for byte. Visual approval, Sundial timing and independent review remain open.
+Fresh Chrome Solo checks at 1280 × 720 reached play without errors. High and Ultra loaded the map only with the flag enabled. Medium skipped it with the flag enabled. See sundialgilive.log.
