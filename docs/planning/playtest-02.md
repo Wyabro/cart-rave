@@ -112,3 +112,30 @@ Cart Rave mean outward travel at 0.5 s from 12 m with neutral inputs was 8.43, 8
 ### Replay and review
 
 Chrome Solo Classic with AI passed 600 steps each on 8a14c46f for Cart Rave and The Storerooms and 120 each on 675c9ad5 for Night Shift, Sundial Station and Red Rock Rim. No first difference. The unchanged 675c9ad5 Last Checkout 120-step recording first diverged at step 35, cart 3 X velocity expected −4.604317, actual −4.955382 with AI and −4.955642 with recorded axes. Preserved pt02-lastCheckout.ccr, pt02-lastCheckout-verify.log and pt02-checkout-axes.log. Cause open. The controlled pair comparison uses the initial snapshot and does not resolve that replay failure. No simulation edits. Codex self-review only. Independent review, Wyatt feel and Friends checks remain open.
+
+## Cart Rave fixed floor preview
+
+**Decision for Wyatt.** A fixed collision floor corrects the shorter outward shove in the staged cases. It also changes ordinary contacts and fall outcomes on Cart Rave. Keep the change in the isolated Solo preview pending feel approval. No game source or shared tuning changed.
+
+The mesh spins visually in src/orchestration/gameBoot.js. The stationary annulus in src/levels/arena.js uses a velocity-based kinematic body, which Rapier treats as movable by code. The Storerooms floor is fixed. Both had zero linear and angular velocity. In the original +7 m lane, step 2 gave the target 8.63 m/s upward and −2.98 rad/s about the travel axis before the queued shove. With the fixed floor those were 5.94 and +1.01. The cart-to-cart normal was nearly horizontal. As the cart tips, the controls project its heading onto the floor and apply grip across that heading. By step 20 the original target moved 15.31 m/s outward and 17.51 sideways. Fixed gave 26.25 outward and 0.41 sideways. This isolates the body type's effect on contact response. It does not identify an internal Rapier bug.
+
+**48 charged head-ons per row.** Two lanes, both roles, 12 initial separations spaced 1/15 m apart. Mean displacement after 30 steps and peak rise over those steps, in meters.
+
+| Floor | Outward | Absolute sideways | Rise |
+|---|---:|---:|---:|
+| Cart Rave original | 9.13 | 4.02 | 1.41 |
+| Cart Rave fixed | 12.29 | 1.00 | 0.94 |
+| Storerooms original | 12.36 | 1.71 | 0.88 |
+| Storerooms switched to kinematic | 8.75 | 4.38 | 1.26 |
+
+Swapping only friction gave 9.16 m outward on Cart Rave. Settling for 30 steps before setting speed gave 9.87 m versus 13.08 m on The Storerooms. Matching world positions preserved the gap. All 48 fresh fixed-floor trials matched switching the original snapshot to fixed, including the representative trace.
+
+**Six-arena comparison.** The earlier four coasting cases at 12 m went from 8.43 to 12.52 m outward, 4.50 to 0.92 m sideways and 1.42 to 1.01 m rise. The Storerooms gave 12.55 m outward. Across 60 charged Cart Rave cases, 39 to 46 receiver falls (eight new, one saved). Coasting went 16 to 22 of 24, inward throttle 19 to 18 of 24, Hard bot steering 4 to 6 of 12. Attacker falls went 0 to 4 when the receiver drove inward. In ten equal-speed uncharged cases receiver falls went 3 to 0 and attacker falls 0 to 4. These are four-second threshold crossings including follow-up contacts, not credited kills or probabilities. All 450 other-map pairs matched on every recorded field except the variant label. The earlier Checkout replay limitation still applies.
+
+### Reproduce the experiment
+
+1. Keep the original pt02 recordings. Run `npm run replay:record -- .diag-captures/pt02-fixed.ccr classicRecord classic 600 --fixed-record` on a new path if needed. Use `--manual` with a unique filename for a playable preview. Only the isolated replay server changes the Cart Rave floor constructor. The flag is limited to Solo Classic on Cart Rave.
+2. Run `node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs scripts/replay/ram-contact.mjs --preview > .diag-captures/ram-contact.json` with pt02-fixed.ccr present. Omit --preview for the two original worlds alone.
+3. Run `node scripts/replay/ram-grip.mjs --floor` and `node scripts/replay/ram-grip-report.mjs --floor` using the six original captures. The comparison keeps normal grip. Local results are floor-LEVEL.json.
+
+Codex self-review. Chrome Cart Rave Solo Classic with --ai passed 600 steps each for 8a14c46f before and after enabling the hook and dc7354d1+fixed-record fresh. No first difference. Playback restores the recorded body type, so only the new recording proves fixed creation. Seven focused tests passed. Replay regression passed Classic 200, host 600 and Blue Light 9,000. No production change, battery or build. Independent review, player feel and Friends checks remain open.

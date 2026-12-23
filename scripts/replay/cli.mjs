@@ -15,6 +15,7 @@ const [
   steps = "15000",
 ] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const manual = process.argv.includes("--manual");
+const fixedRecord = process.argv.includes("--fixed-record");
 const multiplayer = action === "host";
 const play =
   action === "record" || multiplayer
@@ -33,8 +34,10 @@ const request = {
   limit: play ? 15000 : Number(steps),
   build: execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
-  }).trim(),
+  }).trim() + (fixedRecord ? "+fixed-record" : ""),
 };
+if (fixedRecord && (multiplayer || request.level !== "classicRecord" || request.rules !== "classic"))
+  throw Error("Fixed record preview requires Cart Rave Solo Classic");
 if (
   !Number.isInteger(request.limit) ||
   request.limit < 1 ||
@@ -63,6 +66,11 @@ const startServer = () => createServer({
         config.server.watch = null;
       },
       transform(code, id) {
+        if (fixedRecord && id.endsWith("/src/levels/arena.js")) {
+          const floor = "RigidBodyDesc.kinematicVelocityBased().setTranslation(0, config.record.y, 0)";
+          if (code.split(floor).length !== 2) throw Error("Check Cart Rave floor preview hook");
+          return code.replace(floor, floor.replace("kinematicVelocityBased()", "fixed()"));
+        }
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");

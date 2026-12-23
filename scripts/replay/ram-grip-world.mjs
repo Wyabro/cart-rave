@@ -15,12 +15,13 @@ function edge(level, z) {
   return { backrooms: 38, rooftop: 36, lastCheckout: 27, zanzibar: 31.7 }[level];
 }
 
-export async function compare(level) {
+export async function compare(level, floorTest = false) {
   const t = JSON.parse(await (await fetch("/probe.ccr")).text(), decode);
   if (t.level !== level || t.rules !== "classic" || t.version !== RAPIER.version()) throw Error("Wrong snapshot");
   const clock = getRoundState().startedAtMs + 3000;
   const snapshot = Uint8Array.from(t.snapshot);
   const rows = [];
+  const variants = floorTest ? [1, "fixed"] : [1, .9, .8, .65, "local"];
   const random = Math.random;
   try {
     const lanes = level === "rooftop" ? [8, 11] : level === "lastCheckout" ? [10, -10] : [7, -7];
@@ -30,7 +31,7 @@ export async function compare(level) {
           for (const recovery of ["coast", "inward", "bot"]) {
             if (swap && recovery === "bot") continue;
             for (const type of gap === 12 ? ["equal", "side", "slow", "charged"] : ["charged"]) {
-              for (const grip of [1, .9, .8, .65, "local"]) run(lane, gap, swap, recovery, type, grip);
+              for (const grip of variants) run(lane, gap, swap, recovery, type, grip);
             }
           }
     return rows;
@@ -41,8 +42,13 @@ export async function compare(level) {
   function run(lane, gap, swap, recovery, type, grip) {
     let seed = 42;
     Math.random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
-    const factor = grip === "local" ? (level === "classicRecord" ? .65 : 1) : grip;
+    const factor = floorTest ? 1 : grip === "local" ? (level === "classicRecord" ? .65 : 1) : grip;
     const world = RAPIER.World.restoreSnapshot(snapshot);
+    if (floorTest && level === "classicRecord") {
+      const floor = world.castRay(new RAPIER.Ray({ x: 13, y: 2, z: lane }, { x: 0, y: -1, z: 0 }), 3, true).collider.parent();
+      if (!floor.isKinematic()) throw Error("Use the original Cart Rave snapshot");
+      if (grip === "fixed") floor.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    }
     const eventQueue = new RAPIER.EventQueue(true);
     const carts = t.roster.map(([slot, b, c]) => ({
       ...structuredClone(t.frames[0].delta[slot]),
@@ -88,7 +94,10 @@ export async function compare(level) {
       }
       const p = d.body.translation();
       if (i === 2) r.launch = d.body.linvel().x;
-      if (i === 29) r.dx = p.x - start.x;
+      if (i === 29) {
+        r.dx = p.x - start.x;
+        r.dz = p.z - start.z;
+      }
       if (i < 30) r.lift = Math.max(r.lift, p.y - start.y);
       if (p.y < CONFIG.fall.yThreshold) r.out = true;
       if (a.body.translation().y < CONFIG.fall.yThreshold) r.attackerOut = true;

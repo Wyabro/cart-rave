@@ -3,7 +3,8 @@ import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
-const levels = process.argv.slice(2);
+const floorTest = process.argv.includes("--floor");
+const levels = process.argv.slice(2).filter(arg => arg !== "--floor");
 if (!levels.length) levels.push("classicRecord", "backrooms", "lastCheckout", "rooftop", "zanzibar", "slickrockDivide");
 const server = await createServer({
   cacheDir: "node_modules/.vite-ram-probe",
@@ -43,7 +44,7 @@ try {
       }), level);
       await page.goto(server.resolvedUrls.local[0] + "?room=solo&level=" + level +
         "&rules=classic&preset=low&renderer=webgl", { waitUntil: "domcontentloaded" });
-      const rows = await page.evaluate(async level => {
+      const rows = await page.evaluate(async ({level, floorTest}) => {
         const { getRoundState } = await import("/src/stores/gameStore.js");
         const { compare } = await import("/scripts/replay/ram-grip-world.mjs");
         const start = performance.now();
@@ -51,9 +52,9 @@ try {
           if (performance.now() - start > 105000) throw Error("Solo startup timed out");
           await new Promise(resolve => setTimeout(resolve, 200));
         }
-        return compare(level);
-      }, level);
-      writeFileSync(".diag-captures/grip-" + level + ".json", JSON.stringify(rows));
+        return compare(level, floorTest);
+      }, { level, floorTest });
+      writeFileSync(".diag-captures/" + (floorTest ? "floor-" : "grip-") + level + ".json", JSON.stringify(rows));
       console.log(level, rows.length);
     } catch (error) {
       console.error(level, error.message);

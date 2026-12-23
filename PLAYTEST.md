@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). Matched tests reproduced shorter charged travel. Keep item 18 paused until Wyatt resumes.
+**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). [Fixed floor preview](docs/planning/playtest-02.md#cart-rave-fixed-floor-preview) available in Solo Classic. Check charged travel and ordinary rebounds when Wyatt resumes. Standard builds still use the original floor.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 
