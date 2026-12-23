@@ -349,6 +349,10 @@ describe("Night Shift city architecture", () => {
     architecture.applyQualityTier({ skyExtras: false });
     expect(architecture.extendedSkyline.visible).toBe(false);
     expect(architecture.skylineWindows.count).toBe(architecture.diagnostics.lowWindowCount);
+    const pane = architecture.skylineWindows.geometry;
+    const indices = pane.index.array.slice(0, pane.drawRange.count);
+    expect(indices).toHaveLength(30);
+    expect([...indices].every(i => pane.attributes.normal.getZ(i) !== -1)).toBe(true);
     expect(architecture.skylineNeon.count).toBe(architecture.diagnostics.lowNeonSignCount);
     expect(architecture.diagnostics.lowTowerCount).toBe(plan.lowBuildingCount);
     const tankRoof = plan.buildings.find((b) => b.landmark === "wide-midrise");

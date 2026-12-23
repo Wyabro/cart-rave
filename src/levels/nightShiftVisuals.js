@@ -1743,11 +1743,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const grain = makeRng(0x414354);
     const pixels = new Uint8Array(64 * 64 * 4);
     for (let row = 0; row < 64; row++) {
-      const stripe = grain() * 25;
+      const stripe = diffuser ? 0 : grain() * 25;
       for (let col = 0; col < 64; col++) {
         const i = (row * 64 + col) * 4;
         const value = diffuser ? (col % 4 && row % 4 ? 255 : 193) : 205 + stripe + grain() * 25;
-        pixels.fill(value, i, i + 3);
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
         pixels[i + 3] = 255;
       }
     }
@@ -3201,7 +3201,9 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       const curtain = x > 44 ? 0.55 + 0.12 * Math.cos(x * 0.9) : 1;
       const shade = frame ? 27 : (126 + y * 1.75) * curtain;
       const offset = (y * paneSize + x) * 4;
-      pixels.set([shade, shade, Math.min(255, shade * 1.05), 255], offset);
+      pixels[offset] = pixels[offset + 1] = shade;
+      pixels[offset + 2] = Math.min(255, shade * 1.05);
+      pixels[offset + 3] = 255;
     }
   }
   const windowMap = new THREE.DataTexture(pixels, paneSize, paneSize);
@@ -3216,7 +3218,11 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     toneMapped: false,
   });
   const allWindowSpecs = [...windowBuffers.core, ...windowBuffers.extended];
-  const skylineWindows = new THREE.InstancedMesh(unitBox, windowMaterial, Math.max(1, allWindowSpecs.length));
+  // Every window's local +Z points away from its wall. Omit the buried -Z
+  // face, retaining the four returns visible along the edge of the tower.
+  const paneGeometry = new THREE.BoxGeometry();
+  paneGeometry.setDrawRange(0, paneGeometry.groups[5].start);
+  const skylineWindows = new THREE.InstancedMesh(paneGeometry, windowMaterial, Math.max(1, allWindowSpecs.length));
   skylineWindows.name = "night-shift-windows";
   writeColoredBoxInstances(skylineWindows, allWindowSpecs);
 
@@ -3334,6 +3340,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       if (extendedSkylineGeo !== unitBox) extendedSkylineGeo.dispose();
       tankGeometry.dispose();
       tankSteel.dispose();
+      paneGeometry.dispose();
       windowMap.dispose();
       windowMaterial.dispose();
       neonMaterial.dispose();

@@ -536,3 +536,7 @@ Polish on the newer shared-depth build index-DmFlqhld.js folds the foil and rece
 GFX-36. Fixed-view isolation on Night Shift at cam=28,4,-30,25,17,-132 and t=7000 showed a second grid crossing the physical facade. Disabling the additive room boxes removed the offset pattern. Retain the physical windows, architectural strips and tower glass. Removed the duplicate boxes and both shader paths from nightShiftEffects.js and storeroomsNightShiftTsl.js. High and Ultra detailed stage hardware and AC rotors reuse the mast metal normal and roughness maps through rooftop.js and nightShiftVisuals.js. The material bundle retains texture ownership.
 
 Codex self-review of index-BVQuzjCY.js. Two regression failures before removal. QA passed 4,158 tests and replay checks. See .diag-captures/night36/.diag-captures/windows.jpg for High before, High after and Ultra after. Ultra drive run-UFbZDT showed a fall and return with no browser errors. Independent review and sustained performance open.
+
+### Night Shift window geometry
+
+GFX-37. In nightShiftVisuals.js only the window batch omits its inward face. High and Ultra submit 11,520 instead of 13,824 pane triangles. Direct writes avoid 4,096 temporary RGBA arrays. A Node test of the pane loop, five runs of 500 builds each, measured median 131 to 35 microseconds with identical bytes. No frame rate claim. Codex self-review of index-CbR_dlCJ.js, fixed High and Ultra views, 38 tests and seven-second Ultra drive run-Q7aJ78.
