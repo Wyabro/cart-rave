@@ -27,7 +27,7 @@ for (const level of ["classicRecord", "backrooms"]) {
     influenceBand: 2,
     suctionBand: 2.6,
     circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }]
-  } : null);
+  } : null, level);
   const snapshot = Uint8Array.from(t.snapshot);
   // Distance is measured along +X to the outer lip, clear of spawn decks.
   for (const lane of [7, -7])

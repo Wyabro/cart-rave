@@ -2259,6 +2259,7 @@ export function syncRemoteCartBodiesForPrediction(localSlotIndex, snapshot) {
     // A predicted impulse belongs to the discarded future, not this host pose.
     cart.pendingRam = null;
     cart.centerRecovery = null;
+    cart.raveRecoverySteps = 0;
   }
 }
 

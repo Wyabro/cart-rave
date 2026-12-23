@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). Cart Rave now uses the fixed floor locally. Wyatt felt some improvement but KOs were still difficult. In the [combined Solo preview](docs/planning/playtest-02.md#cart-rave-tap-and-recovery-trials), check angled taps, control after taking a hit and center-hole falls. After respawn, hold forward and increase steering in the same direction. Check for immediate response and try light RT presses longer than 100 ms. In the [Medium center braking preview](docs/planning/playtest-02.md#center-braking-preview), check whether boosted hits near center carry farther and whether you still have time to recover. Also check that outward glancing hits follow the approach and deliberate inward shots remain possible. Local ram recordings pair raw controls with processed axes. Existing packaged builds predate the change.
+**PLAYTEST-02 · 18 · RAM-CLASH** — [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat) is ready for guided Electron testing. Start in Solo Classic with an equal-speed head-on and no boost. Then compare one charged cart, a slow target and a side hit with The Storerooms. Note rebound, lift and ring-outs. Friends audio and hit notices need two PCs. Older packages predate the change.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 

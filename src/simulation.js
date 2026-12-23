@@ -1,3 +1,4 @@
+import { applyCartRaveHit } from "./physics/cartRaveCombat.js";
 import { poweredExitReady, startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
@@ -280,7 +281,7 @@ function startCenterRecovery(cart, before, mass, impulse) {
   const center = Math.min(1, (16 - Math.hypot(pos.x, pos.z)) / 4);
   if (center > 0) {
     const strength = center * Math.min(1, excess / 15);
-    cart.centerRecovery = { age: 0, strength, rate: 9 * strength };
+    cart.centerRecovery = { age: 0, strength, rate: 9 * strength * (cartRaveCombat ? 0.25 : 1) };
   }
 }
 
@@ -885,6 +886,11 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     const mix = THREE.MathUtils.smoothstep(slip, 8, 12) * (1 - THREE.MathUtils.smoothstep(slip, 20, 32));
     dvRight += mix * (clamp(dvRight, -limit, limit) - dvRight);
   }
+  const recovering = cartRaveCombat && !replay && cart.raveRecoverySteps > 0;
+  if (recovering) {
+    cart.raveRecoverySteps--;
+    dvRight *= 0.75;
+  }
   const gripMag = mass * dvRight;
   _impulse.x = _right.x * gripMag;
   _impulse.y = _right.y * gripMag;
@@ -932,6 +938,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         targetSpeed = Math.min(coast, vForward);
       }
     }
+    if (recovering) accelRate *= 0.35;
     const speedError = targetSpeed - (vForward + launchDelta);
     const maxDeltaV = nitroForward && !instant && speedError < 0
       ? (launchDelta > 0 ? 0 : rb.overspeedDecayAccel * dtFixed)
@@ -1701,6 +1708,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
+    if (cartRaveCombat && initial) applyCartRaveHit(rammer, victim, nowMs);
     callbacks?.onCreditedRam?.(victimSlotIndex, vp);
     if (import.meta.env?.DEV && typeof window !== "undefined" && /[?&]quarksKo=[23](&|$)/.test(window.location?.search)) {
       victim.koContact = {
@@ -1789,6 +1797,7 @@ const AI_CAUTIOUS_MS = 8000;
  * } | null}
  */
 let _levelHazards = null;
+let cartRaveCombat = false;
 
 /** @typedef {{ count: number, index?: number, zoneX: number, zoneZ: number, warnRemainingMs?: number|null, nextX?: number, nextZ?: number }} AiZone */
 
@@ -2105,8 +2114,10 @@ export function isOnPodiumHighGround(x, z, y = 0) {
  *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
  *   }[],
  * }) | null} hazards
+ * @param {string | null} [levelId] Loaded arena, independent of menu selection.
  */
-export function setLevelHazards(hazards) {
+export function setLevelHazards(hazards, levelId = null) {
+  cartRaveCombat = levelId === "classicRecord";
   _sampleDriveSurface = hazards?.sampleDriveSurface ?? null;
   _applySurfaceMotion = hazards?.applySurfaceMotion ?? null;
   _getSurfaceVelocity = hazards?.getSurfaceVelocity ?? null;
@@ -5460,6 +5471,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
  */
 export function clearActiveCartContactsForCart(cart) {
   if (!cart) return;
+  cart.raveRecoverySteps = 0;
   for (const [key, rec] of _activeCartContacts) {
     if (rec.a === cart || rec.b === cart) _activeCartContacts.delete(key);
   }

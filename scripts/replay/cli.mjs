@@ -121,6 +121,10 @@ const startServer = () => createServer({
         // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
         if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
         if (ramPreview || ramTrials) {
+          // Historical previews inject their own rules. Do not apply them twice.
+          const gate = 'cartRaveCombat = levelId === "classicRecord";';
+          if (!instrumented.includes(gate)) throw Error("Check Cart Rave replay gate");
+          instrumented = instrumented.replace(gate, "cartRaveCombat = false;");
           if (request.brakeScale !== undefined) {
             const rate = "rate: 9 * strength";
             if (instrumented.split(rate).length !== 2) throw Error("Check center braking hook");

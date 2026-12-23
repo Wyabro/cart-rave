@@ -2,7 +2,7 @@
 
 December 22–23, 2026 · Wyatt · Windows Electron · [Next-agent prompt](playtest-02-prompt.md)
 
-**Paused before 18, RAM-CLASH.** Wyatt wants to address findings now. Items 01–17 received feedback, with gaps below. Resume guided play only when Wyatt is ready. No release decision.
+**Resuming at 18, RAM-CLASH.** Wyatt approved [standard Cart Rave combat](#standard-cart-rave-combat) for local play. Items 01–17 received feedback, with gaps below. Log observations separately during the guided pass. No release decision.
 
 **First investigation** — Reproduce the player versus bot knockback difference on Cart Rave before changing combat or bot difficulty. The Storerooms and Night Shift provide comparison arenas. One round per reported result cannot establish a balance curve.
 
@@ -213,3 +213,11 @@ Isolated two-second trials used recorded inputs, including later contacts. The o
 | 75% | 4.48 m | 3 | 3 | 15 |
 
 With each recording's original grip and angle settings, falls on the same eight hits were 1, 1, 1 and 2 respectively. Only 75% improved both comparisons. Check whether the extra danger is acceptable before adoption.
+
+## Standard Cart Rave combat
+
+The loaded classicRecord arena now uses the fixed floor, the missing tap shove, outward angle correction, 35% drive acceleration and 75% lateral grip for 12 steps after a strong hit, and 25% of the prior automatic center braking rate. These settings apply to players and bots. Other levels keep the shared rules. Input and difficulty settings are unchanged in this integration. Earlier preview instructions above describe the archived trials.
+
+Self-review on 7fb15715 plus working changes, Electron client index-tG2HCIOo.js. Standard Solo Classic replay with AI matched a fresh 1,200-step recording and the first 6,700 steps of the brake75 recording. Both the old preview and standard physics first diverged at 6,701 on cart 0 X, expected −27.654809951782227 and observed −27.65481185913086. No tolerance changes. All 900 saved probe rows matched across The Storerooms, Last Checkout, Night Shift, Sundial Station and Red Rock Rim. The old Last Checkout replay still diverges at 35, cart 3 X velocity. Other arena AI checks passed at 600 steps for The Storerooms and 120 each for Night Shift, Sundial Station and Red Rock Rim.
+
+Matched 192 staged contacts using the new standard recording and the Storerooms snapshot. At 12 m from the edge, with both coasting after impact, the four equal-speed trials averaged 3.54 m of rebound per cart on Cart Rave and 3.85 m on The Storerooms. A single charged attacker sent its target 12.44 m and 12.55 m respectively. Local evidence in .diag-captures/standard-stage.json. These are staged trials. Wyatt's live observations and two-PC checks are separate.

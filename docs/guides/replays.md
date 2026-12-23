@@ -49,7 +49,7 @@ Each row starts with a hit credited to the local driver. Repeated contacts count
 
 Use `npm run replay:verify -- path/to/original.ccr --ai --ram-trials` on an unmodified Cart Rave Solo Classic round. The sibling `.ccr.trials.json` contains the control plus minimum, recovery and both for each eligible hit window. The alternatives reuse recorded controls, including later input decisions. Each starts at its own contact without prior experimental effects. A later hit in the same window uses the selected rule too.
 
-Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicRecord classic 15000 --manual --ram-preview=both`. Use a fresh filename. Replace `both` with `minimum` or `recovery` for individual tests. Include the matching `--ram-preview=both` (or other recorded mode) when verifying that capture. Preview builds carry the mode suffix. Only the isolated replay server installs these rules. No preview flags are needed for the standard fixed floor.
+Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicRecord classic 15000 --manual --ram-preview=both`. Use a fresh filename. Replace `both` with `minimum` or `recovery` for individual tests. Include the matching `--ram-preview=both` (or other recorded mode) when verifying that capture. Preview builds carry the mode suffix. Standard Cart Rave now includes the approved combat settings. Use no flags for new standard rounds. Historical preview flags replace the standard rules to avoid applying the recovery and braking changes twice. Use `--ram-preview=brake75` for the original 75% preview.
 
 ## D. Check NPC decisions
 

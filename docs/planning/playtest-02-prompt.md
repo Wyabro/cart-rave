@@ -1,6 +1,6 @@
 # Next agent | Cart Clash playtest 02
 
-Copy the following into a new session.
+**Current handoff** — Resume guided Electron testing at item 18 in [playtest-02.md](playtest-02.md#resume-at-18--ram-clash). The original investigation below is historical. Standard Cart Rave now includes the approved combat changes. Log feedback only during the pass.
 
 ---
 
