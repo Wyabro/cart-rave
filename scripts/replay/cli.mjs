@@ -14,6 +14,8 @@ const [
   rules = "classic",
   steps = "15000",
 ] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const ramPreview = process.argv.find(arg => arg.startsWith("--ram-preview="))?.slice("--ram-preview=".length);
+const ramTrials = process.argv.includes("--ram-trials");
 const manual = process.argv.includes("--manual");
 const multiplayer = action === "host";
 const play =
@@ -28,13 +30,15 @@ const request = {
   action,
   multiplayer,
   ai: process.argv.includes("--ai"),
-  ramStudy: process.argv.includes("--ram-study"),
+  ramStudy: ramTrials || process.argv.includes("--ram-study"),
+  ramTrials,
+  ramPreview,
   level: data?.level ?? level,
   rules: data?.rules ?? rules,
   limit: play ? 15000 : Number(steps),
   build: execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
-  }).trim(),
+  }).trim() + (ramPreview ? "+ram-" + ramPreview : ""),
 };
 if (
   !Number.isInteger(request.limit) ||
@@ -43,6 +47,10 @@ if (
 )
   throw Error("Invalid step limit");
 
+if (ramPreview !== undefined && (!["minimum", "recovery", "both"].includes(ramPreview) ||
+    request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
+    request.rules !== "classic" || !["record", "verify"].includes(action)))
+  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery or both");
 if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
   throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
@@ -90,6 +98,18 @@ const startServer = () => createServer({
           );
         // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
         if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
+        if (ramPreview || ramTrials) {
+          const credit = "callbacks?.onCreditedRam?.(victimSlotIndex, vp);";
+          const drive = "const speedError = targetSpeed - (vForward + launchDelta);";
+          const controls = "if (axis.forward !== 0) {";
+          for (const marker of [credit, drive, controls]) {
+            if (instrumented.split(marker).length !== 2) throw Error("Check preview hook: " + marker);
+          }
+          instrumented = `import { getCurrentLevelId as previewLevel } from "/src/levels/levelManager.js";\nimport { previewHit, driveScale } from "/scripts/replay/ram-preview.mjs";\n` +
+            instrumented.replace(credit, 'if (previewLevel() === "classicRecord") previewHit(rammer, victim, nowMs, initial); callbacks?.onCreditedRam?.(victimSlotIndex, vp, initial);')
+              .replace(controls, "const previewScale = driveScale(cart); " + controls)
+              .replace(drive, "accelRate *= previewScale; " + drive);
+        }
         if (request.rules === "checkoutRush") {
           instrumented = instrumented.replaceAll(
             deliveryCall,
@@ -123,7 +143,7 @@ try {
     channel: "chrome",
     args: ["--enable-gpu", "--ignore-gpu-blocklist"],
   });
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const page = await browser.newPage({ viewport: manual && ramPreview ? null : { width: 640, height: 360 } });
   page.on("console", (msg) => {
     if (msg.type() === "error") console.error(msg.text().slice(0, 160));
   });
@@ -232,7 +252,12 @@ try {
       null,
       { timeout: 90000 },
     );
-    if (manual) await page.bringToFront();
+    if (manual) {
+      await page.bringToFront();
+      console.log("Manual round", await page.evaluate(() => ({
+        steps: window.replay01.steps, phase: window.replay01.phase, preview: window.replayRequest.ramPreview
+      })));
+    }
     else {
       await page.keyboard.down("w");
       await page.keyboard.down("a");
@@ -264,7 +289,7 @@ try {
   }));
   if (request.ramStudy && !result.error) {
     const rows = await page.evaluate(() => window.ramStudyRows);
-    writeFileSync(path + ".ram.json", JSON.stringify(rows, null, 2));
+    writeFileSync(path + (ramTrials ? ".trials.json" : ".ram.json"), JSON.stringify(rows, null, 2));
     console.log("Ram contacts", rows.length);
   }
   console.log(result);

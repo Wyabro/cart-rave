@@ -45,6 +45,12 @@ Each row starts with a hit credited to the local driver. Repeated contacts count
 - `delay`, `short` and `soft` zero both driving axes for 200 ms, zero them for 100 ms or halve them for 200 ms. `steer` and `throttle` suppress only the named axis for 200 ms. `ease` ramps throttle back over that interval. `coast` zeros both axes throughout. Boost inputs remain recorded.
 - `half` reports the first 0.5 seconds. Radius is distance from center, in meters. `fall` is the step crossing the arena fall threshold. Modified branches keep later recorded controls and external events, even when another decision would be plausible. Windows can overlap. Never total their falls as match kills.
 
+### Cart Rave tap and recovery previews
+
+Use `npm run replay:verify -- path/to/original.ccr --ai --ram-trials` on an unmodified Cart Rave Solo Classic round. The sibling `.ccr.trials.json` contains the control plus minimum, recovery and both for each eligible hit window. The alternatives reuse recorded controls, including later input decisions. Each starts at its own contact without prior experimental effects. A later hit in the same window uses the selected rule too.
+
+Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicRecord classic 15000 --manual --ram-preview=both`. Use a fresh filename. Replace `both` with `minimum` or `recovery` for individual tests. Include the matching `--ram-preview=both` (or other recorded mode) when verifying that capture. Preview builds carry the mode suffix. Only the isolated replay server installs these rules. No preview flags are needed for the standard fixed floor.
+
 ## D. Check NPC decisions
 
     npm run replay:verify -- .diag-captures/zone.ccr --ai

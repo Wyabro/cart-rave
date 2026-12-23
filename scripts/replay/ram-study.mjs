@@ -1,3 +1,4 @@
+import { setTrial, previewHit } from "./ram-preview.mjs";
 import { RAPIER } from "../../src/physics/rapierInstance.js";
 import { getLastHitBy } from "../../src/stores/gameStore.js";
 import { clearActiveCartContactsForCart } from "../../src/simulation.js";
@@ -12,11 +13,11 @@ const dot = (a, b) => (a.x * b.x + a.z * b.z) / (length(a) * length(b) || 1);
 export function createRamStudy(t, run, prepareFrame, config) {
   const pending = [], samples = [];
   return {
-    credit(slot) {
-      if (getLastHitBy().get(slot)?.attackerSlotIndex === t.local) pending.push(slot);
+    credit(slot, position, initial) {
+      if (getLastHitBy().get(slot)?.attackerSlotIndex === t.local) pending.push({slot, initial});
     },
     capture(index, world, carts, local) {
-      for (const slot of pending.splice(0)) {
+      for (const {slot, initial} of pending.splice(0)) {
         const target = carts.find(c => c.slotIndex === slot);
         const a = local.body.translation(), p = target.body.translation();
         const line = { x: p.x - a.x, z: p.z - a.z };
@@ -24,7 +25,7 @@ export function createRamStudy(t, run, prepareFrame, config) {
         // Scoring uses the approach. The glancing shove separately checks exit velocity.
         const impulse = target.pendingRam?.impulse;
         const info = {
-          step: index + 1, slot, radius: length(p),
+          step: index + 1, slot, initial, radius: length(p),
           boost: local.ramBoostActiveUntilMs > t.frames[index].now ? local.boostChargeMultiplier : 0,
           speed: length(v), alignment: dot(v, line), outward: dot(v, p),
           exitAlignment: dot(local.body.linvel(), line), contactOutward: dot(line, p),
@@ -42,6 +43,12 @@ export function createRamStudy(t, run, prepareFrame, config) {
         const control = branch(sample, "stock");
         const result = { ...info, control };
         if (control.steps < 30) return result;
+        if (globalThis.replayRequest.ramTrials) {
+          if (control.firstDifference) throw Error("Control diverged at " + control.firstDifference);
+          for (const mode of ["minimum", "recovery", "both"])
+            result[mode] = branch(sample, mode, control.steps);
+          return result;
+        }
         for (const mode of ["coast", "delay", "steer", "throttle", "short", "soft", "ease", "redirect", "tap", "glance"]) {
           if (mode === "glance" && !(info.boost > 0 && info.boost <= .31 && !info.shove && info.alignment > 0)) continue;
           if (mode === "tap" && !(info.boost > 0 && info.boost <= .31 && info.shove)) continue;
@@ -66,6 +73,10 @@ export function createRamStudy(t, run, prepareFrame, config) {
     const npcs = t.npcs.map(slot => bySlot.get(slot));
     const row = { steps: 0, peak: info.radius, steering: 0, throttle: 0 };
     try {
+      if (globalThis.replayRequest.ramTrials && mode !== "stock") {
+        setTrial(mode);
+        previewHit(localCart, target, t.frames[info.step - 1].now, info.initial);
+      }
       // Test a modest contact-normal shove only for taps lacking a queued impulse.
       if (mode === "glance") {
         const scale = 5 * target.body.mass() / length(line);
@@ -148,6 +159,7 @@ export function createRamStudy(t, run, prepareFrame, config) {
       }
       return row;
     } finally {
+      setTrial(undefined);
       carts.forEach(clearActiveCartContactsForCart);
       eventQueue.free();
       world.free();

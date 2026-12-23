@@ -170,3 +170,21 @@ Reproduce with `npm run replay:verify -- .diag-captures/wyatt-fixed-record-20261
 Fresh local ac90dff3 working tree Solo Classic ram-live-new.ccr verified with AI for 600 steps without a difference. Direct snapshot inspection confirmed the floor was fixed without the preview switch. The old 8a14c46f recording retains its kinematic floor. Prior comparisons matched all 450 other-map controls. Build index-DaSaJ5mp.js and High 10-second driving capture in .diag-captures/drives/run-hrl9I4 passed with no reported errors. Codex self-reviewed the contact sheet. The cart fell and respawned. No physical two-PC or independent review.
 
 Full QA passed 4,150 tests plus Classic 200, host 600 and Blue Light 9,000 steps. Eleven timeouts during concurrent runs cleared on a separate run. The final exit-alignment field was verified against all 26 contacts in Chrome. Network battery 5/8 on the first run. Software rendering blocked Solo rematches. Chrome passed 37/37 on repeat. Quickplay rejoin and Friends lobby also failed once in Chrome before passing in isolation on the integrated checkout (8/8 and 14/14). The comparison server was configured with the old arena but did not log a load of that module. Do not infer a floor cause from network timing. Local evidence in .diag-captures/ram-live-qa2.log, ram-live-study.log, ram-live-battery2.log, ram-live-chrome-solo.log and ram-chrome-final.log. All scenarios passed across runs. No single green battery run.
+
+## Cart Rave tap and recovery trials
+
+Wyatt requested isolated prototypes and a playable comparison. Selected **both** for the next Solo Classic Hard trial. Unmodified source gameplay retains the fixed floor. No other arena or multiplayer mode can opt in.
+
+- Minimum adds a 5 m/s shove along the line between carts on an initial minimum-charge tap hit with no queued impulse. The attacker must be moving at least 16 m/s with at least 8 m/s toward the target.
+- Recovery leaves 35% of normal drive acceleration for 12 ticks (200 ms) following an initial queued shove of at least 20 m/s before limiting. Steering, lateral grip and boost launch remain available. The small minimum shove alone cannot trigger it. Both drivers and bots use identical rules.
+
+The [preview commands](../guides/replays.md#cart-rave-tap-and-recovery-previews) verified Wyatt's e12305f5+fixed-record recording with AI for all 8,998 steps. All 26 target controls matched 3,076 steps with no first difference. The 78 alternatives repeated with identical output in .diag-captures/wyatt-fixed-record-20261222-204832.ccr.trials.json. The independent windows overlap and retain recorded inputs. These counts measure threshold crossings, not predicted match kills.
+
+| Variant | Target falls | Starting steps |
+|---|---:|---|
+| Standard | 3 | 1586, 3538, 6175 |
+| Minimum | 4 | 208, 1586, 3538, 6175 |
+| Recovery | 4 | 3538, 5587, 6175, 8713 |
+| Both | 5 | 208, 3538, 5587, 6175, 8713 |
+
+The combination produced the center-hole fall at 208 and both close edge falls at 5587 and 8713. At the end of the 1586 comparison the combined target was beyond the rim at radius 29.74 m and Y −1.51 m, short of the −10 m threshold. Its outcome is unknown. Watch for loss of control after taking hits and overly easy center-hole falls. No balance approval yet.
