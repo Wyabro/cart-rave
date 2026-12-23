@@ -242,7 +242,8 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | GFX-7 | Codex | Review | Six approved baked maps default on High and Ultra. Final four optimized. [Evidence](docs/planning/night-shadow-pass.md#default-deck-lighting). Midrange full match pending. |
 | GFX-31 | Codex | Review | All six finishes enabled on High and Ultra. [Material checks](docs/planning/night-shadow-pass.md#material-defaults). |
 | GFX-32 | Codex | Review | [Ultra temporal AA defaults](docs/planning/night-shadow-pass.md#ultra-temporal-defaults) across six arenas. Slower hardware remains open. |
-| GFX-38 | Codex | Review | zanzibarPlatform.js uses nine equal diagonal pairs per flat with light scuffs. Paint only. Self-review index-DtKG1Ip2.js, 50 focused tests, Ultra stripes.jpg and High drive run-dLhyE4. Wyatt visual check open. |
+| GFX-39 | Codex | Active | Sundial maps match 2cf8c7b2. Red Rock materials in progress. |
+| GFX-38 | Codex | Review | zanzibarPlatform.js uses nine equal diagonal pairs per flat with light scuffs. Paint only. Self-review index-DtKG1Ip2.js, 50 focused tests, Ultra stripes.jpg and High drive run-dLhyE4. Wyatt approved. |
 | GFX-37 | Codex | Review | [Night Shift and Sundial hardware](docs/planning/night-shadow-pass.md#night-shift-window-geometry). Two Ultra drives and QA passed. Sundial visual approval open. |
 | GFX-36 | Codex | Review | [Night Shift windows and metal](docs/planning/night-shadow-pass.md#night-shift-windows). Fixed-camera High and Ultra, Ultra drive, QA passed. Wyatt approved. |
 | GFX-35 | Codex | Review | [20 full rounds and particle polish](docs/planning/night-shadow-pass.md#full-room-rounds). Five rounds exceeded 100 ms. Wyatt stopped at 20. Checkout short drive only. |

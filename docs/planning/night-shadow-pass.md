@@ -544,3 +544,7 @@ GFX-37. In nightShiftVisuals.js only the window batch omits its inward face. Hig
 ### Sundial Station hardware
 
 GFX-37. The detailed deck setting now gives the service assemblies, booth supports and trim matching wear, roughness and relief in zanzibarPlatform.js. Fittings share the slab normal map. Lower tiers retain earlier materials. No geometry or simulation changes on Sundial. Codex self-review of index-1vHVhUHK.js on High and Ultra, including .diag-captures/night36/.diag-captures/sundetail.jpg and Ultra drive run-tZ25DE. Build and QA passed with 4,158 tests and replay regression. Visual approval, independent review and sustained timing open.
+
+### Sundial material optimization
+
+GFX-39. zanzibarPlatform.js now draws 850 wear marks and 48 scratches into both service maps in one seeded loop. Coast and gates share one texture, removing one 128 × 128 texture and 850 paint operations. Chrome canvas outputs matched 2cf8c7b2 exactly for weathering, steel and roughness. Codex self-review of index-B5AyUe4R.js with a High driving check run-rufCfR and Ultra booth view. No FPS claim.

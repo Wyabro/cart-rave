@@ -252,30 +252,47 @@ function walkOctPerimeter(circumRadiusM, pitchM, visit) {
 
 // ===== Canvas texture builders =====
 
-/** @param {"glass"|"window"|"weathering"|"steel"|"steelRoughness"} kind */
-function buildCoastalFinish(kind) {
+/**
+ * @param {"glass"|"window"|"weathering"} kind
+ * @param {HTMLCanvasElement} [steelRoughness] Paired linear map for detailed service steel.
+ */
+function buildCoastalFinish(kind, steelRoughness) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const rand = makeCityRng(0x710a);
-  const rough = kind === "steelRoughness";
-  ctx.fillStyle = rough ? "#b0b0b0" : "#fffaf6";
+  ctx.fillStyle = "#fffaf6";
   ctx.fillRect(0, 0, 128, 128);
-  if (kind === "weathering" || kind === "steel" || rough) {
-    for (let i = 0; i < 850; i++) {
-      ctx.fillStyle = rough
-        ? (i % 4 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.62)")
-        : (i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)");
-      ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 4, 2 + rand() ** 3 * 18);
+  if (kind === "weathering") {
+    if (steelRoughness) steelRoughness.width = steelRoughness.height = 128;
+    const rough = steelRoughness?.getContext("2d");
+    if (rough) {
+      rough.fillStyle = "#b0b0b0";
+      rough.fillRect(0, 0, 128, 128);
     }
-    // The same seed registers scratches and salt streaks in both maps.
-    if (kind === "steel" || rough) {
+    // Generate each stroke once so paint and roughness stay registered.
+    for (let i = 0; i < 850; i++) {
+      const x = rand() * 128, y = rand() * 128;
+      const width = 1 + rand() * 4, height = 2 + rand() ** 3 * 18;
+      ctx.fillStyle = i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)";
+      ctx.fillRect(x, y, width, height);
+      if (rough) {
+        rough.fillStyle = i % 4 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.62)";
+        rough.fillRect(x, y, width, height);
+      }
+    }
+    if (rough) {
       for (let i = 0; i < 48; i++) {
         const x = rand() * 128, y = rand() * 128;
-        ctx.fillStyle = rough ? "#737373" : "rgba(255,255,255,.74)";
-        ctx.fillRect(x, y, 2 + rand() * 10, .75);
-        ctx.fillStyle = rough ? "#fafafa" : "rgba(86,45,31,.45)";
-        ctx.fillRect(x, y + 1, 1.25, 2 + rand() * 8);
+        const width = 2 + rand() * 10, height = 2 + rand() * 8;
+        ctx.fillStyle = "rgba(255,255,255,.74)";
+        ctx.fillRect(x, y, width, .75);
+        ctx.fillStyle = "rgba(86,45,31,.45)";
+        ctx.fillRect(x, y + 1, 1.25, height);
+        rough.fillStyle = "#737373";
+        rough.fillRect(x, y, width, .75);
+        rough.fillStyle = "#fafafa";
+        rough.fillRect(x, y + 1, 1.25, height);
       }
     }
   } else {
@@ -291,7 +308,7 @@ function buildCoastalFinish(kind) {
     }
   }
   const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = rough ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 }
@@ -3892,8 +3909,6 @@ function buildSeascape(scene, circumR, booth) {
     gateGroup.lookAt(0, WATER_Y + 10, 0);
 
     const gateGeo = buildSundialOrbitalGateGeometry();
-    const gateMap = buildCoastalFinish("weathering");
-    ownedTextures.push(gateMap);
     const gateTint = new Float32Array(gateGeo.attributes.position.count * 3);
     const seaMist = new THREE.Color(0xe17952);
     const steel = new THREE.Color();
@@ -3909,7 +3924,7 @@ function buildSeascape(scene, circumR, booth) {
     }
     gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 3));
     const gateMat = new THREE.MeshBasicMaterial({
-      map: gateMap, vertexColors: true, fog: false,
+      map: coastalWear, vertexColors: true, fog: false,
     });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
@@ -4532,18 +4547,20 @@ function buildDeck(scene, world, config, circumR, detailed) {
   const apothem = circumR * COS_HALF;
 
   const services = buildStationServices(apothem, config.booth, lowQ);
-  const serviceWear = buildCoastalFinish(detailed ? "steel" : "weathering");
+  const steelRoughness = detailed ? document.createElement("canvas") : undefined;
+  const serviceWear = buildCoastalFinish("weathering", steelRoughness);
   ownedTextures.push(serviceWear);
   const serviceMat = new THREE.MeshStandardMaterial({
     map: serviceWear,
     vertexColors: true, roughness: 0.48, metalness: 0.38,
   });
-  if (detailed) {
+  if (steelRoughness) {
     const relief = buildNormalMapFromCanvas(serviceWear.image, 1.6);
     relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
     serviceMat.normalMap = relief;
     serviceMat.normalScale.setScalar(.32);
-    serviceMat.roughnessMap = buildCoastalFinish("steelRoughness");
+    serviceMat.roughnessMap = new THREE.CanvasTexture(steelRoughness);
+    serviceMat.roughnessMap.wrapS = serviceMat.roughnessMap.wrapT = THREE.RepeatWrapping;
     serviceMat.roughness = .65;
     ownedTextures.push(relief, serviceMat.roughnessMap);
   }
