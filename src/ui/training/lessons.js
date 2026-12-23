@@ -34,6 +34,23 @@ export function beginLesson(index) {
   };
 }
 
+/** @returns {string} the boost lesson's prompt. `spent` covers the burst and its cooldown. */
+export function boostHint(state, player, spent, pct) {
+  const short = state.short;
+  if (spent) {
+    const multiplier = player.boostChargeMultiplier;
+    const partial = multiplier > .5 && multiplier < CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
+    if (partial) return short ? "Too early. Hold until it fires" : "Release sooner for a short burst";
+    return short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
+  }
+  if (player.isChargingBoost) {
+    if (short) return "Keep holding until it fires";
+    return pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
+  }
+  if (state.tooQuick) return short ? "Too quick. Hold until it fires" : "Press a little longer, then release";
+  return short ? "Hold for full boost" : "Hold briefly, then release";
+}
+
 export function advanceLesson(state, player, bot, now, dt) {
   const p = player.body.translation();
   const dx = p.x - state.x;

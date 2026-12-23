@@ -81,6 +81,14 @@ describe("boost meter late binding", () => {
         expect(gauge.dataset.state).toBe(state);
         expect(gauge.querySelector(".hud-boost-value").textContent).toBe(value);
       }
+      // A press too short to fire asks for a longer one, then the label returns.
+      const label = gauge.querySelector(".hud-boost-label");
+      HUD.noteBoostCancel();
+      update();
+      expect(label.textContent).toBe("HOLD");
+      clock.mockReturnValue(4650);
+      update();
+      expect(label.textContent).toBe("BOOST");
     } finally {
       clock.mockRestore();
     }

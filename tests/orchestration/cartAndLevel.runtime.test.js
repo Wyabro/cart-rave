@@ -116,6 +116,16 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     expect(() => orch.onBoostRelease(null)).not.toThrow();
     expect(() => orch.onBoostCancel(null)).not.toThrow();
   });
+
+  it("cues a short press but stays quiet for the input lock and other carts", () => {
+    orch.onBoostCancel({ ...cart, boostChargeStartedAtMs: 1000 });
+    cart.boostChargeStartedAtMs = 0;
+    orch.onBoostCancel(cart);
+    expect(AudioManager.playSfx).not.toHaveBeenCalled();
+    cart.boostChargeStartedAtMs = 1000;
+    orch.onBoostCancel(cart);
+    expect(AudioManager.playSfx).toHaveBeenCalledOnce();
+  });
 });
 
 describe("loopDeps null-guards and hidden-host mode gating (ORCH-QA-1)", () => {

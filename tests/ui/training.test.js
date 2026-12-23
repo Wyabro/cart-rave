@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceLesson, beginLesson } from "../../src/ui/training/lessons.js";
+import { advanceLesson, beginLesson, boostHint } from "../../src/ui/training/lessons.js";
 
 function course(index) {
   const state = beginLesson(index);
@@ -40,6 +40,20 @@ describe("Sundial training", () => {
     expect(step(2)).toBeNull();
     player.boostChargeMultiplier = second;
     expect(step(5)).toBe("passed");
+  });
+
+  it("explains cancelled and partial boosts before and after the short burst", () => {
+    const { state, player } = course(1);
+    expect(boostHint(state, player, false, 0)).toBe("Hold briefly, then release");
+    state.tooQuick = true;
+    expect(boostHint(state, player, false, 0)).toBe("Press a little longer, then release");
+    player.boostChargeMultiplier = .7;
+    expect(boostHint(state, player, true, 0)).toBe("Release sooner for a short burst");
+    state.short = true;
+    expect(boostHint(state, player, true, 0)).toBe("Too early. Hold until it fires");
+    expect(boostHint(state, player, false, 0)).toBe("Too quick. Hold until it fires");
+    player.boostChargeMultiplier = .3;
+    expect(boostHint(state, player, true, 0)).toBe("Short burst! Next, hold for full boost");
   });
 
   it("offers another bar after a miss and accepts a straight airborne hop", () => {

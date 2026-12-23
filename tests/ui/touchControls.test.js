@@ -30,6 +30,9 @@ import {
   computeRubberBandOffset,
   setupTouchControls,
   updateBoostRing,
+  flashBoostActivate,
+  flashBoostCancel,
+  setTouchControlsVisible,
   resetTouchControls,
   getTouchAxis,
 } from "../../src/touchControls.js";
@@ -99,5 +102,21 @@ describe("TOUCH-SLAB-1: mobile Fight Night slab controls", () => {
     resetTouchControls();
     expect(/** @type {HTMLElement} */ (zone).style.getPropertyValue("--gtc-rb-y")).toBe("0.00px");
     expect(boostBtn?.classList.contains("is-release-pop")).toBe(false);
+  });
+
+  it("pops only when a boost fires and shakes when a press is too short", () => {
+    setupTouchControls({});
+    const button = /** @type {HTMLElement} */ (document.querySelector("#game-touch-controls .gtc-btn--boost"));
+    button.setPointerCapture = button.releasePointerCapture = () => {};
+    setTouchControlsVisible(true);
+    updateBoostRing(5, "charging");
+    button.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1 }));
+    button.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+    expect(button.classList.contains("is-release-pop")).toBe(false);
+    flashBoostCancel();
+    expect(button.classList.contains("is-cancelled")).toBe(true);
+    flashBoostActivate();
+    expect(button.classList.contains("is-cancelled")).toBe(false);
+    expect(button.classList.contains("is-release-pop")).toBe(true);
   });
 });

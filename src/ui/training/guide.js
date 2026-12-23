@@ -1,8 +1,9 @@
-import { lessons } from "./lessons.js";
+import { boostHint, lessons } from "./lessons.js";
 import { showRing } from "../modeMotion.js";
 import { enabled } from "../interfaceMotion.js";
 import { CONFIG } from "../../config.js";
 import { getInputMode } from "../../input.js";
+import { updateBoostRing } from "../../touchControls.js";
 
 const byId = id => document.getElementById(id);
 const steps = lessons.map(() => byId("steps").appendChild(document.createElement("i")));
@@ -77,29 +78,30 @@ export function guide(state, axis, player, now) {
       hint = "Circle back to the first lit gate";
     }
   }
+  const { boostChargeTimeMs, boostCooldownMs } = CONFIG.cart.ramBoost.boostCharge;
+  const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / boostChargeTimeMs * 100)) : 0;
+  const fired = player.ramBoostActiveUntilMs > now;
+  const spent = fired || player.boostCooldownUntilMs > now;
+  const boostState = fired ? "active" : spent ? "cooldown" : player.isChargingBoost ? "charging" : "ready";
+  const fill = fired ? (player.ramBoostActiveUntilMs - now) / player.ramBoostDurationMs
+    : spent ? 1 - (player.boostCooldownUntilMs - now) / boostCooldownMs
+    : player.isChargingBoost ? pct / 100 : 1;
+  updateBoostRing(fill * 100, boostState);
   if (index === 1 || index >= lessons.length) {
-    const duration = CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
-    const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / duration * 100)) : 0;
-    const fired = player.ramBoostActiveUntilMs > now;
-    detail = fired ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
+    detail = spent ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
     if (drawBoost && enabled()) {
-      const fill = fired ? (player.ramBoostActiveUntilMs - now) / player.ramBoostDurationMs : pct / 100;
       try {
-        drawBoost(dial, fired ? "active" : player.isChargingBoost ? "charging" : "ready", Math.round(fill * 200), now);
+        drawBoost(dial, boostState, Math.round(fill * 200), now);
       } catch { drawBoost = null; dial.replaceChildren(); }
     }
     actions = [1];
     if (index >= lessons.length) {
       actions = [0, 1, 3];
       hint = "Drive · Boost · Hop";
-    } else if (fired || player.boostCooldownUntilMs > now) {
-      actions = [];
-      hint = state.short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
-    } else if (state.short) {
-      hint = player.isChargingBoost ? "Keep holding until it fires" : "Hold for full boost";
-    } else if (player.isChargingBoost) {
-      hint = pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
-    } else hint = state.tooQuick ? "Press a little longer, then release" : "Tap boost for a short burst";
+    } else {
+      if (spent) actions = [];
+      hint = boostHint(state, player, spent, pct);
+    }
   }
   if (index === 2) {
     const gap = state.bar - distance;

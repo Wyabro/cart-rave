@@ -375,6 +375,11 @@ html:root {
       &:not([data-boost-state=charging],[data-boost-state=charged],[data-boost-state=active],[data-boost-state=cooldown])::before {
         background:#22e6ff1a;
       }
+      &:is([data-boost-state=charging],[data-boost-state=charged]) { color:var(--hud-white) }
+      &[data-boost-state=charging] { border-color:var(--color-yellow) }
+      &[data-boost-state=charged] { border-color:var(--hud-white) }
+      &[data-boost-state=active] { border-color:var(--hud-gold); color:var(--hud-gold) }
+      &[data-boost-state=cooldown] { border-color:var(--hud-soft); color:var(--hud-soft) }
     }
     .gtc-nipple-zone .joystick .back,.gtc-nipple-zone .joystick .front {
       background:var(--hud-deck) !important; border:2px solid var(--hud-soft) !important; box-shadow:none !important;

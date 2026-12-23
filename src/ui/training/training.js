@@ -10,6 +10,7 @@ import { updateCartVisuals } from "../../carts/cart.js";
 import { updateCartContactShadow } from "../../contactShadows.js";
 import { runFixedPhysicsStep } from "../../simulation.js";
 import { setupInput, getAxis, getActiveGamepad, setupTouchControls, setTouchControlsVisible, setInputMode } from "../../input.js";
+import { flashBoostActivate, flashBoostCancel } from "../../touchControls.js";
 import { updateBlueLightVisuals } from "../../modes/blueLightVisuals.js";
 import { updateCheckoutVisuals, clearCheckoutVisuals } from "../../modes/checkoutVisuals.js";
 import { STORAGE_KEYS } from "../../utils/storage.js";
@@ -178,9 +179,13 @@ async function start() {
     const boosting = player.ramBoostActiveUntilMs > now;
     runFixedPhysicsStep({
       world, eventQueue, remoteInputs, allCarts: active, localCart: player, isHost: true, dt, now,
+      callbacks: { onBoostCancel: flashBoostCancel },
       localInputOverride: { throttle: axis.forward, steer: axis.turn, nitro: axis.boostHeld },
     });
-    if (!boosting && player.ramBoostActiveUntilMs > now) play("Boost");
+    if (!boosting && player.ramBoostActiveUntilMs > now) {
+      play("Boost");
+      flashBoostActivate();
+    }
     const hit = state.hit;
     const pickups = state.rush?.slots[0].load ?? state.cleared;
     outcome = advanceLesson(state, player, bot, now, dt);
