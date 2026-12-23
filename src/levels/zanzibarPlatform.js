@@ -602,19 +602,36 @@ function buildDeckTexture(circumR, detailed) {
   ctx.lineWidth = BAND_WIDTH_M * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
-  // Black chevron dashes over the band.
-  ctx.strokeStyle = "rgba(10,10,12,0.85)";
-  ctx.lineWidth = BAND_WIDTH_M * pxPerM;
-  ctx.setLineDash([1.1 * pxPerM, 1.9 * pxPerM]);
-  octPath(bandCircumR);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // Each flat has nine equal black/yellow pairs. Align both paint edges
+  // to the octagon mitres so the pattern closes without a short last dash.
+  const pairs = 9;
+  const middle = apothem - BAND_INSET_M;
+  const inner = middle - BAND_WIDTH_M / 2;
+  const outer = middle + BAND_WIDTH_M / 2;
+  const halfSpan = Math.tan(HALF_ANGLE);
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.scale(pxPerM, pxPerM);
+  ctx.fillStyle = "rgba(10,10,12,0.85)";
+  ctx.beginPath();
+  for (let side = 0; side < OCT_SIDES; side++) {
+    for (let i = 0; i < pairs; i++) {
+      // Offset the inner edge by half a repeat for a consistent diagonal.
+      const start = (2 * i / pairs - 1) * halfSpan;
+      const mid = start + halfSpan / pairs;
+      const end = mid + halfSpan / pairs;
+      ctx.moveTo(outer, outer * start);
+      ctx.lineTo(outer, outer * mid);
+      ctx.lineTo(inner, inner * end);
+      ctx.lineTo(inner, inner * mid);
+      ctx.closePath();
+    }
+    ctx.rotate(2 * HALF_ANGLE);
+  }
+  ctx.fill();
+  ctx.restore();
 
-  // Tyre rub — the band is the one painted surface every cart gets shoved across, and it
-  // was the only pristine one left on the deck (Rule 1). Erode it along its own path with
-  // randomized base-steel dashes: a wide faded pass, then a narrow break-through pass.
-  // * Mechanical wear only. Salt bloom, sun-bleach and spray staining belong to the deck
-  // * density pass, not here.
+  // Keep tyre scuffs narrow so they cannot read as additional black stripes.
   const rubDashes = (count, onLo, onHi, offLo, offHi) => {
     const d = [];
     for (let i = 0; i < count; i += 1) {
@@ -623,14 +640,14 @@ function buildDeckTexture(circumR, detailed) {
     }
     return d;
   };
-  ctx.strokeStyle = "rgba(38, 42, 49, 0.42)";
-  ctx.lineWidth = BAND_WIDTH_M * pxPerM;
+  ctx.strokeStyle = "rgba(38, 42, 49, 0.19)";
+  ctx.lineWidth = BAND_WIDTH_M * 0.28 * pxPerM;
   ctx.setLineDash(rubDashes(24, 0.5, 2.2, 1.8, 5.5));
   ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(34, 38, 45, 0.72)";
-  ctx.lineWidth = BAND_WIDTH_M * 0.45 * pxPerM;
+  ctx.strokeStyle = "rgba(34, 38, 45, 0.36)";
+  ctx.lineWidth = BAND_WIDTH_M * 0.10 * pxPerM;
   ctx.setLineDash(rubDashes(20, 0.2, 1.0, 3.0, 9.0));
   ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
