@@ -7,8 +7,13 @@ export function setTrial(mode) {
   branchMode = mode;
 }
 
+function previewMode() {
+  const request = globalThis.replayRequest;
+  return branchMode ?? (request?.brakeScale !== undefined ? "grip" : request?.ramPreview);
+}
+
 export function previewHit(attacker, target, now, initial) {
-  const mode = branchMode ?? globalThis.replayRequest?.ramPreview;
+  const mode = previewMode();
   if (!mode || !initial) return;
   if (mode === "angled" || mode === "grip") correctAngle(attacker, target);
   const mass = target.body.mass();
@@ -33,7 +38,7 @@ export function previewHit(attacker, target, now, initial) {
 
 // Read before driveScale consumes the shared 12-step (200 ms) window.
 export function gripScale(cart) {
-  const mode = branchMode ?? globalThis.replayRequest?.ramPreview;
+  const mode = previewMode();
   return mode === "grip" && recovery.has(cart) ? .75 : 1;
 }
 

@@ -15,6 +15,8 @@ const [
   steps = "15000",
 ] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const ramPreview = process.argv.find(arg => arg.startsWith("--ram-preview="))?.slice("--ram-preview=".length);
+// Suffix denotes the reduction, not the remaining braking rate.
+const brakeScales = new Map([["brake25", .75], ["brake50", .5], ["brake75", .25]]);
 const ramTrials = process.argv.includes("--ram-trials");
 const manual = process.argv.includes("--manual");
 const multiplayer = action === "host";
@@ -33,6 +35,7 @@ const request = {
   ramStudy: ramTrials || process.argv.includes("--ram-study"),
   ramTrials,
   ramPreview,
+  brakeScale: brakeScales.get(ramPreview),
   captureInput: action === "record" && !!ramPreview,
   level: data?.level ?? level,
   rules: data?.rules ?? rules,
@@ -48,10 +51,10 @@ if (
 )
   throw Error("Invalid step limit");
 
-if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip"].includes(ramPreview) ||
+if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip", ...brakeScales.keys()].includes(ramPreview) ||
     request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
     request.rules !== "classic" || !["record", "verify"].includes(action)))
-  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both, angled or grip");
+  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both, angled, grip, brake25, brake50 or brake75");
 if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
   throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
@@ -118,6 +121,12 @@ const startServer = () => createServer({
         // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
         if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
         if (ramPreview || ramTrials) {
+          if (request.brakeScale !== undefined) {
+            const rate = "rate: 9 * strength";
+            if (instrumented.split(rate).length !== 2) throw Error("Check center braking hook");
+            instrumented = instrumented.replace(rate,
+              `rate: 9 * strength * (previewLevel() === "classicRecord" ? ${request.brakeScale} : 1)`);
+          }
           const credit = "callbacks?.onCreditedRam?.(victimSlotIndex, vp);";
           const drive = "const speedError = targetSpeed - (vForward + launchDelta);";
           const controls = "const gripMag = mass * dvRight;";
@@ -185,7 +194,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
+        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",

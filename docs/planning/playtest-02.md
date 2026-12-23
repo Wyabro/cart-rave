@@ -198,3 +198,18 @@ Chrome verified both 4f937b61+ram-both recordings with AI, Hard 8,996 and Medium
 ## Grip preview
 
 Use `--ram-preview=grip` for recording and verification. This Medium Cart Rave Solo Classic preview keeps the angled correction, minimum tap shove and acceleration recovery. The same strong initial hit (queued planar impulse divided by mass at least 20 m/s) also reduces lateral braking by 25% for 12 fixed steps (200 ms) for any victim, human or bot. No steering change. Compare with the angled Medium recording from df2f4003. Check both outgoing and incoming ring-outs.
+
+## Center braking preview
+
+Use `--ram-preview=brake75` to record or verify the selected Cart Rave Solo Classic Medium preview. The suffix is the percentage reduction in the automatic braking rate. The alternatives are brake25 and brake50. All three preserve the grip preview, steering window and launch limit. Both bots and players get the change.
+
+Isolated two-second trials used recorded inputs, including later contacts. The original control matched all 170 contact snapshots across 4f937b61+ram-both and df2f4003+ram-angled (8,999 steps each) and the verified 3,826-step prefix of 1791d770+ram-grip. The grip tape still diverges at step 3,827 on cart 3. Three of 49 braking cases came from that prefix, all bot versus bot. For the live choice, apply the angled and grip rules from each contact onward, then vary only that hit's braking rate. Counts are overlapping trial windows, not predicted match scores.
+
+| Less braking | Mean extra radius after 0.5 s on Wyatt's 8 boosted hits | Target falls on those hits | Wyatt falls in 7 incoming trials | All target falls in 49 trials |
+|---|---:|---:|---:|---:|
+| 0% | 0 m | 1 | 2 | 10 |
+| 25% | 0.75 m | 1 | 2 | 12 |
+| 50% | 2.07 m | 1 | 3 | 13 |
+| 75% | 4.48 m | 3 | 3 | 15 |
+
+With each recording's original grip and angle settings, falls on the same eight hits were 1, 1, 1 and 2 respectively. Only 75% improved both comparisons. Check whether the extra danger is acceptable before adoption.
