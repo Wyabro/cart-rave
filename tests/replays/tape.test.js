@@ -5,6 +5,8 @@ import {
   encode,
   state,
   fingerprint,
+  changes,
+  missingAwards,
 } from "../../scripts/replay/tape.mjs";
 
 describe("REPLAY-01", () => {
@@ -43,5 +45,36 @@ describe("REPLAY-01", () => {
     expect(() => JSON.parse('{"__proto__":{}}', decode)).toThrow(
       "Unsafe replay key",
     );
+  });
+  it("captures the attacker's reload made during another cart's spill", () => {
+    const attacker = { slotIndex: 1, hasSpilled: true, lifeCargoPoints: 0 };
+    const victim = { slotIndex: 0, lifeCargoPoints: 3 };
+    const carts = [victim, attacker, null];
+    const before = carts.map((c) => c && state(c));
+    victim.lifeCargoPoints = 0;
+    Object.assign(attacker, { hasSpilled: false, lifeCargoPoints: 1 });
+    expect(changes(carts, before)).toEqual([
+      [0, { lifeCargoPoints: 0 }],
+      [1, { hasSpilled: false, lifeCargoPoints: 1 }],
+    ]);
+  });
+  it("finds omitted Spill Bonus awards only in older recordings", () => {
+    const tape = (extra = {}, delta = {}) => ({
+      format: 3, rules: "classic", roster: [[0], [1]],
+      frames: [
+        { spills: { 0: 5 }, scores: { 0: 2, 1: 0 }, delta: [{}, {}] },
+        { spills: {}, scores: { 0: 2, 1: 1 }, delta: [{}, delta] },
+      ],
+      ...extra,
+    });
+    const old = tape();
+    expect(missingAwards(old, 1)).toEqual(new Map([[old.frames[0], [1]]]));
+    expect(missingAwards(tape({ format: 4 }), 1).size).toBe(0);
+    expect(missingAwards(tape({ rules: "blueLight" }), 1).size).toBe(0);
+    // A knockout reload between steps is already recorded.
+    expect(missingAwards(tape({}, { hasSpilled: false }), 1).size).toBe(0);
+    const quiet = tape();
+    quiet.frames[0].spills = {};
+    expect(missingAwards(quiet, 1).size).toBe(0);
   });
 });

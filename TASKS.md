@@ -125,6 +125,8 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 ## 1 · Active & Review Board
 
+REPLAY-02 · Claude · Review · [Spill Bonus reload](docs/guides/replays.md#b-record-a-local-match) was missing from recordings. scripts/replay/{driver,play,tape}. wyatt-grip-1791d770.ccr failed at step 3827 before and now matches all 8,999 steps with and without --ai. Four earlier Wyatt recordings and three new 4,500-step recordings match. QA 4161 and replay regression passed. Self-review only. Independent review open.
+
 PLAYTEST-02 · Codex · Review · [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat). Simulation, arena setup, network reset, physics tests and replay tools. d3036976 self-review, build, QA 4157, fresh 1200 and preview 6700 steps, 900 other-map rows matched. Battery 6/8, both blocked clicks passed on Chrome. Preserved known replay differences. Wyatt resumes item 18. Independent review and two PCs open.
 
 AUDIO-REPLAY · Codex · Review · Disabled Howler idle suspension on the shared context in src/audioManager.js. Added tests/audio/audioManager.test.js coverage. Self-review, 60 tests, typecheck and build passed. Electron zrIX2v6G froze after Hop + 30s in opening replay. q_ElKU59 kept running and measured menu audio after 45s skip. Wyatt listening check in PLAYTEST.md and independent review open.
