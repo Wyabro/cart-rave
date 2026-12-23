@@ -1,5 +1,40 @@
 import * as THREE from "three";
 
+// Sample the painted atlas coordinates at reduced resolution. DataTexture rows
+// start at the bottom, opposite the canvas used for the color artwork.
+export function buildStoreRoughness(booth) {
+  const size = booth ? 128 : 64;
+  const pixels = new Uint8Array(size * size * 4);
+  const rng = makeRng(0xc47e);
+  for (let row = 0; row < size; row++) {
+    const y = (size - row - .5) * (booth ? 2 : 8);
+    const grain = rng() * 32;
+    for (let col = 0; col < size; col++) {
+      const x = (col + .5) * (booth ? 2 : 8);
+      let value = 237 + rng() * 16;
+      if (!booth) {
+        if (x >= 305 && x < 355) value = 106 + rng() * 34;
+        else if (x >= 38 && x < 298 && y >= 212 && y < 416) value = 197;
+      } else if (y >= 128) {
+        value = y % 32 < 2 ? 255 : 190 + grain + rng() * 14;
+      } else if ((x >= 120 && x < 134) || (y >= 59 && y < 71)) {
+        value = 77 + rng() * 26;
+      } else if (x >= 22 && x < 84 && y >= 18 && y < 52) {
+        value = 189;
+      }
+      const at = (row * size + col) * 4;
+      pixels[at + 1] = value; // MeshStandardMaterial samples green.
+      pixels[at + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 /**
  * Linear congruential seeded RNG so procedural textures match across clients / reloads.
  * @param {number} seed

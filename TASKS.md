@@ -242,7 +242,8 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | GFX-7 | Codex | Review | Six approved baked maps default on High and Ultra. Final four optimized. [Evidence](docs/planning/night-shadow-pass.md#default-deck-lighting). Midrange full match pending. |
 | GFX-31 | Codex | Review | All six finishes enabled on High and Ultra. [Material checks](docs/planning/night-shadow-pass.md#material-defaults). |
 | GFX-32 | Codex | Review | [Ultra temporal AA defaults](docs/planning/night-shadow-pass.md#ultra-temporal-defaults) across six arenas. Slower hardware remains open. |
-| GFX-40 | Codex | Review | slickrockCacti.js and lastCheckoutArt.js plus level tests. Self-review of High and Ultra close-ups and Ultra drives run-sWzO7e and run-aawy2w passed. QA passed (4158). Wyatt to review Checkout. |
+| GFX-41 | Codex | Review | [Checkout and Storerooms](docs/planning/night-shadow-pass.md#gfx-41-checkout-and-storerooms). Register map 75% smaller. Self-review of both tiers, Ultra drives and QA passed. Wyatt reviews Storerooms packing materials next. |
+| GFX-40 | Codex | Review | slickrockCacti.js and lastCheckoutArt.js plus level tests. Self-review of High and Ultra close-ups and Ultra drives run-sWzO7e and run-aawy2w passed. QA passed (4158). Wyatt approved Checkout. |
 | GFX-39 | Codex | Review | [Sundial and Red Rock](docs/planning/night-shadow-pass.md#sundial-material-optimization). Sundial maps identical. Red Rock driving and QA passed. Wyatt approved. |
 | GFX-38 | Codex | Review | zanzibarPlatform.js uses nine equal diagonal pairs per flat with light scuffs. Paint only. Self-review index-DtKG1Ip2.js, 50 focused tests, Ultra stripes.jpg and High drive run-dLhyE4. Wyatt approved. |
 | GFX-37 | Codex | Review | [Night Shift and Sundial hardware](docs/planning/night-shadow-pass.md#night-shift-window-geometry). Two Ultra drives and QA passed. Sundial visual approval open. |

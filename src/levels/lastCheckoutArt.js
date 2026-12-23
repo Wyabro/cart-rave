@@ -347,7 +347,9 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
     const cabinet = group(art,0,0,z);
     cabinet.name = "checkout-register";
     // One linear map for the brushed trim and fine wipe marks in the lacquer.
-    const polish = detailed ? texture(256, 128, c => {
+    const polish = detailed ? texture(128, 64, c => {
+      // Keep the original brush spacing in half-resolution texels.
+      c.scale(.5, .5);
       c.fillStyle = "#dedede";
       c.fillRect(0, 0, 256, 128);
       for (let i = 0; i < 960; i++) {

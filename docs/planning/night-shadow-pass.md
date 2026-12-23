@@ -558,3 +558,9 @@ GFX-39. The detailed deck setting enables staggered cactus spine clusters and no
 Red Rock keeps the approved materials and pad shapes. Only the small raised dots use fewer facets. Three cacti drop from 9,576 to 5,880 triangles. The 15-second samples (old40.json and new40.json) compare index-DcFVFc6G.js to index-D03tXkvx.js. High WebGL2 averaged 265.5 then 259.5 FPS. Ultra WebGPU averaged 222.8 then 233.1 FPS. One run each cannot establish a speed increase.
 
 Checkout index-BpMNbDA9.js shares a linear roughness texture on detailed register parts. Labels and collision shapes stay unchanged. Self-review covered both tiers and the Ultra driving camera. Wyatt reviews the new finish next.
+
+### GFX-41 Checkout and Storerooms
+
+lastCheckoutArt.js uses 128 × 64 instead of 256 × 128 for register roughness. Base RGBA storage drops from 128 to 32 KiB. The comparison used the same camera and brush layout on High and Ultra. The automated 15-second Solo drives averaged 185.4 → 123.7 FPS on High WebGL2 and 122.3 → 86.6 on Ultra WebGPU. The camera paths and visible triangle counts varied. The local benchmark copy adds lastCheckout to the arena list. With the camera fixed on the register for eight seconds, index-BpMNbDA9.js → index-Bbd64r6b.js averaged 220.9 → 232.1 FPS High and 141 → 189.4 Ultra. Opposite results across runs make the frame-rate effect inconclusive.
+
+Storerooms uses storeStaging.js and backroomsSupermarket.js to share one 128² roughness texture between spawn crates and pallets and one 64² texture between all three wall carton colors. High and Ultra only. No new meshes or collision changes. Self-review covered High and Ultra close-ups, plus Ultra driving runs run-jztxk7 (index-Bbd64r6b.js) and run-8g5z8j (index-BTH18zU_.js) with zero reported errors. QA passed with 4,159 tests. Wyatt reviews the Storerooms preview.

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { describe, it, expect } from "vitest";
+import { buildStoreRoughness } from "../../src/levels/storeStaging.js";
 import { CONFIG } from "../../src/config.js";
 import {
   getBackroomsPitDressingSpec,
@@ -113,6 +114,21 @@ describe("Storerooms spawn booth mezzanine upgrades (STORE-GFX-BOOTH-1)", () => 
       expect(uv.getY(i)).toBeLessThanOrEqual(0.48);
     }
     pallet.dispose();
+  });
+
+  it("keeps tape glossier than labels and cardboard in both atlas layouts", () => {
+    for (const booth of [true, false]) {
+      const map = buildStoreRoughness(booth);
+      const { width, data } = map.image;
+      const sample = (x, y) => data[((width - 1 - y) * width + x) * 4 + 1];
+      const tape = booth ? sample(63, 10) : sample(41, 10);
+      const label = booth ? sample(16, 12) : sample(10, 30);
+      expect(map.colorSpace).toBe(THREE.NoColorSpace);
+      expect(tape).toBeLessThan(label);
+      expect(label).toBeLessThan(sample(4, 4));
+      if (booth) expect(sample(63, 94)).toBeGreaterThan(tape);
+      map.dispose();
+    }
   });
 
   it("seeds booth stripe, deck, divider, and staging atlas textures deterministically with SRGBColorSpace", () => {

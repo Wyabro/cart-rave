@@ -345,6 +345,7 @@ describe("multiplayer belt sync & surface gating", () => {
       };
       expect(finishMaps(clientScene)).toHaveLength(0);
       expect(finishMaps(hostScene)).toHaveLength(1);
+      expect(finishMaps(hostScene)[0].image).toMatchObject({ width: 128, height: 64 });
       expect(finishMaps(hostScene)[0].colorSpace).toBe(THREE.NoColorSpace);
       const tiles = [];
       hostScene.traverse(obj => { if (obj.userData.tile) tiles.push(obj.material.map); });
