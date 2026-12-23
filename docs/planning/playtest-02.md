@@ -58,3 +58,30 @@ Visual passes describe Wyatt’s experience. Exact settings, frame timings, alte
 ## Resume at 18 · RAM-CLASH
 
 Cart Rave, Solo Classic. Compare equal-speed head-on, one fully charged attacker, a slow target and a side hit. Record who moved farther, lift and ring-outs. Repeat matched contacts on The Storerooms. Friends sound and hit notifications require a separate two-PC pass. Continue with [PLAYTEST.md](../../PLAYTEST.md) afterward. Keep new observations separate from fixes and ask for one decision at a time.
+
+## RAM-CLASH baseline · December 23
+
+Codex self-review on cart-clash 8a14c46f. Both Windows packages remain present. No running CartClash or Electron process found. Local dist points to q_ElKU59. Only audio changed under src since 3749a05a. The later playtest executable and Wyatt's inputs remain unknown.
+
+**Shorter charged travel reproduced in both directions.** No consistent bot advantage in the launch. In src/simulation.js both drivers use applyArcadeControls. Pre-step velocity and facing qualify the hit. Direct comparable head-ons rebound both carts. Other hits use live motion and transfer limits. Boost changes approach speed and ram response. Hard affects pursuit, charge choices and edge recovery. The collision formula has no human or arena multiplier. Victim feedback in src/orchestration/cartOrchestration.js includes directional cues and shake thresholds. Camera feel was not measured.
+
+Chrome Solo Classic Hard recordings under .diag-captures, pt02-classicRecord.ccr and pt02-backrooms.ccr, verified with --ai at 600 steps each. No first difference. These supply starting worlds, not recordings of the staged contacts or the original complaint.
+
+1. Use the replay guide to record those filenames if absent. Verify each with npm run replay:verify -- FILE --ai.
+2. Run `node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs scripts/replay/ram-baseline.mjs` from the root. Local pt02-baseline.json matched a second run exactly. Optional --swap-floor, --flat and --no-grip each change only the probe.
+3. Compare attacker then target in each array. Both start at 37.5% cargo, mass 2.51651. Start at +16 versus −16 m/s, charge auto-fires after 1500 ms for the charged case. Slow target starts at −2, side target stationary at 90°. Contact step 2, launch step 3, post step 5, displacement and peak rise through step 30. Fall means crossing −10 or −18 m by step 150. No scoring or respawn callbacks.
+
+192 cases cover two lanes (Z ±7), 4 and 12 m along +X to the lip, both role orders and three recovery inputs after step 5. Below are coasting target results at 12 m across both lanes and orders. Travel measures outward displacement at 0.5 s. Falls are staged outcomes, not probabilities.
+
+| Contact | Cart Rave launch m/s | Storerooms launch m/s | Cart Rave travel m | Storerooms travel m | Falls Rave / Store |
+|---|---:|---:|---:|---:|---:|
+| Equal | 11.1 | 11.2 | 3.64–3.84 | 3.84–3.86 | 0/4 · 0/4 |
+| Charged | 34.2 | 33.6 | 7.95–8.90 | 12.35–12.65 | 1/4 · 4/4 |
+| Slow | 27.5 | 27.2 | 10.30–10.36 | 10.18 | 4/4 · 4/4 |
+| Side | 26.6 | 26.0–26.1 | 2.89–2.91 | 2.91–2.92 | 0/4 · 0/4 |
+
+Charged targets rose 1.40–1.46 m versus 0.87 m and deflected sideways 3.82–5.21 m versus 1.51–1.92 m. Swapping floor friction (0.80 and 0.55) gave mixed results. A flat substitute also varied by lane. Removing lateral grip after step 5 narrowed charged travel to 12.95–13.25 versus 13.66–13.80 m. All eight fell. Grip during rotation contributes. The cause of the different rotation and lift remains open.
+
+Recovery matters independently. At Z +7 and 4 m on Cart Rave, a slow bot target coasted 11.22 m and fell. Hard steering reduced travel to 2.27 m and saved it. The third control holds both drivers forward. The bot arm calls getAiAxis with two carts and a coasting human. It excludes full match tactics, hop and charge orchestration. No evidence establishes why all three difficulties felt soft.
+
+**Next decision for Wyatt.** Consider a small temporary reduction in lateral grip only on the receiving cart after a fully charged direct hit. Compare lift and edge saves before adopting it. No tuning applied. Independent review, player feel and Friends remain open. Resume at 18 only when ready.

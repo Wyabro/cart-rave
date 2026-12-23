@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). Investigate Cart Rave knockback before resuming guided play.
+**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). Matched tests reproduced shorter charged travel. Keep item 18 paused until Wyatt resumes.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 
