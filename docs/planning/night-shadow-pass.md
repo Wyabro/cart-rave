@@ -548,3 +548,7 @@ GFX-37. The detailed deck setting now gives the service assemblies, booth suppor
 ### Sundial material optimization
 
 GFX-39. zanzibarPlatform.js now draws 850 wear marks and 48 scratches into both service maps in one seeded loop. Coast and gates share one texture, removing one 128 × 128 texture and 850 paint operations. Chrome canvas outputs matched 2cf8c7b2 exactly for weathering, steel and roughness. Codex self-review of index-B5AyUe4R.js with a High driving check run-rufCfR and Ultra booth view. No FPS claim.
+
+### Red Rock Rim prop materials
+
+GFX-39. The detailed deck setting enables staggered cactus spine clusters and normal relief in slickrockCacti.js via slickrockDivide.js. Existing vertex colors carry basal dust and vehicle weathering in slickrockArt.js. No new draws or collision changes. The first vehicle preview used the wrong options variable. The corrected build index-DcFVFc6G.js reached gameplay on High and Ultra. Codex self-review of .diag-captures/night36/.diag-captures/rock-final.jpg and High run-YgReNO included a fall and respawn. QA passed 4,158 tests and replay checks. Independent review and sustained performance open.

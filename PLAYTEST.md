@@ -500,3 +500,5 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 **GFX-37.** Check Sundial booth frames, rail posts, trim and rooftop equipment in sunset light on High and Ultra. Compare against sundialMaterials=0, which also disables detailed deck wear.
 
 **GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
+
+**GFX-39.** Review Red Rock Rim cactus spines and lower pad dust from the driving view on High and Ultra. Check canyon vehicle finishes during a fall.
