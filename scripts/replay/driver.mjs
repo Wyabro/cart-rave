@@ -216,6 +216,7 @@ export function drive(run, args) {
       delta: carts.map((c, i) => state(c, prior[i])),
       remote: [],
     };
+    if (request.captureInput) api.difficulty = frame.difficulty;
     pending = [];
     return {
       ...args,

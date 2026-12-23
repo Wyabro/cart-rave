@@ -125,7 +125,7 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 ## 1 · Active & Review Board
 
-PLAYTEST-02 · Codex · Review · [Cart Rave trials](docs/planning/playtest-02.md#cart-rave-tap-and-recovery-trials). src/input.js, tests/input, scripts/replay/{cli,driver}, PLAYTEST. Immediate pad/touch steering, RT at 25%, keyboard ramp and charge timing retained. Raw controls only in local ram recordings. Self-reviewed focus and input paths. Build, QA 4152, simulated pad polls and 600-step combined Chrome AI replay passed. Wyatt checks respawns and light presses. Independent review open.
+PLAYTEST-02 · Codex · Review · [Angled shove preview](docs/planning/playtest-02.md#angled-shove-preview). scripts/replay/{cli,driver,ram-preview}, PLAYTEST. Cart Rave Solo only. Self-reviewed six guards, six rejected levels, Hard and Medium replays plus 600-step Medium smoke verified. Excluded one divergent bot snapshot. Wyatt checks feel. Independent review open.
 
 AUDIO-REPLAY · Codex · Review · Disabled Howler idle suspension on the shared context in src/audioManager.js. Added tests/audio/audioManager.test.js coverage. Self-review, 60 tests, typecheck and build passed. Electron zrIX2v6G froze after Hop + 30s in opening replay. q_ElKU59 kept running and measured menu audio after 45s skip. Wyatt listening check in PLAYTEST.md and independent review open.
 

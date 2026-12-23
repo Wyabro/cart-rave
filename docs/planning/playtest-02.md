@@ -188,3 +188,9 @@ The [preview commands](../guides/replays.md#cart-rave-tap-and-recovery-previews)
 | Both | 5 | 208, 3538, 5587, 6175, 8713 |
 
 The combination produced the center-hole fall at 208 and both close edge falls at 5587 and 8713. At the end of the 1586 comparison the combined target was beyond the rim at radius 29.74 m and Y −1.51 m, short of the −10 m threshold. Its outcome is unknown. Watch for loss of control after taking hits and overly easy center-hole falls. No balance approval yet.
+
+## Angled shove preview
+
+Run `node scripts/replay/cli.mjs record NEW.ccr classicRecord classic 15000 --manual --ram-preview=angled`. This local Medium Solo trial includes both earlier changes. Use the same flag on verification. For an initial glancing contact with at least 8 m/s toward an outward target, restore the incoming heading only when an outward approach produces an inward queued impulse. Preserve planar impulse magnitude and recompute yaw. Both bots and humans use the rule.
+
+Chrome verified both 4f937b61+ram-both recordings with AI, Hard 8,996 and Medium 8,999 steps. Isolated contact trials replay recorded controls for up to two seconds. Hard bot contact 1814 diverged at 1845 in the restored control and was excluded. No player control diverged. At Hard steps 6678 and 7935 the target radius after 0.5 s rose from 9.0 to 10.1 m and 8.7 to 15.3 m. A halfway blend gave only 9.6 and 8.7 m. Neither correction added a fall in those windows. Medium had no qualifying player reversal and one qualifying bot reversal. These trials cannot predict a full match score. The CLI rejects all six other level IDs and the injected hook checks classicRecord again. No shared physics changes.

@@ -48,10 +48,10 @@ if (
 )
   throw Error("Invalid step limit");
 
-if (ramPreview !== undefined && (!["minimum", "recovery", "both"].includes(ramPreview) ||
+if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled"].includes(ramPreview) ||
     request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
     request.rules !== "classic" || !["record", "verify"].includes(action)))
-  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery or both");
+  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both or angled");
 if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
   throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
@@ -185,7 +185,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: "hard",
+        cartRaveAiDifficulty: r.ramPreview === "angled" ? "medium" : "hard",
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",
@@ -274,7 +274,7 @@ try {
     if (manual) {
       await page.bringToFront();
       console.log("Manual round", await page.evaluate(() => ({
-        steps: window.replay01.steps, phase: window.replay01.phase, preview: window.replayRequest.ramPreview
+        difficulty: window.replay01.difficulty, steps: window.replay01.steps, phase: window.replay01.phase, preview: window.replayRequest.ramPreview
       })));
     }
     else {

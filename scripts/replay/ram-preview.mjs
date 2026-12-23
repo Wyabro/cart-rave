@@ -10,6 +10,7 @@ export function setTrial(mode) {
 export function previewHit(attacker, target, now, initial) {
   const mode = branchMode ?? globalThis.replayRequest?.ramPreview;
   if (!mode || !initial) return;
+  if (mode === "angled") correctAngle(attacker, target);
   const mass = target.body.mass();
   const impulse = target.pendingRam?.impulse;
   if (impulse && mode !== "minimum" && Math.hypot(impulse.x, impulse.z) >= 20 * mass) {
@@ -36,4 +37,24 @@ export function driveScale(cart) {
   if (left === 1) recovery.delete(cart);
   else recovery.set(cart, left - 1);
   return .35;
+}
+
+// Only redirect a glancing shove that reversed an outward approach.
+// Keep the original magnitude and recompute the yaw moment as in queueRam.
+export function correctAngle(attacker, target, v = attacker._preStepLinvel) {
+  const ram = target.pendingRam;
+  const impulse = ram?.impulse;
+  if (!impulse || !v) return false;
+  const a = attacker.body.translation(), p = target.body.translation();
+  const x = p.x - a.x, z = p.z - a.z;
+  const distance = Math.hypot(x, z), speed = Math.hypot(v.x, v.z);
+  if (distance < .001 || speed < 8) return false;
+  const approach = (v.x * x + v.z * z) / distance;
+  if (approach < 8 || approach >= .85 * speed || x * p.x + z * p.z <= 0 ||
+      v.x * p.x + v.z * p.z <= 0 || impulse.x * p.x + impulse.z * p.z >= 0) return false;
+  const scale = Math.hypot(impulse.x, impulse.z) / speed;
+  impulse.x = v.x * scale;
+  impulse.z = v.z * scale;
+  ram.moment = x * impulse.z - z * impulse.x;
+  return true;
 }
