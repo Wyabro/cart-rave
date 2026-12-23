@@ -120,9 +120,11 @@ describe("Storerooms spawn booth mezzanine upgrades (STORE-GFX-BOOTH-1)", () => 
     for (const booth of [true, false]) {
       const map = buildStoreRoughness(booth);
       const { width, data } = map.image;
-      const sample = (x, y) => data[((width - 1 - y) * width + x) * 4 + 1];
+      const sample = (x, y) => data[((width - 1 - y) * width + x) * 2 + 1];
       const tape = booth ? sample(63, 10) : sample(41, 10);
       const label = booth ? sample(16, 12) : sample(10, 30);
+      expect(map.format).toBe(THREE.RGFormat);
+      expect(data.byteLength).toBe(width * width * 2);
       expect(map.colorSpace).toBe(THREE.NoColorSpace);
       expect(tape).toBeLessThan(label);
       expect(label).toBeLessThan(sample(4, 4));

@@ -4,7 +4,7 @@ import * as THREE from "three";
 // start at the bottom, opposite the canvas used for the color artwork.
 export function buildStoreRoughness(booth) {
   const size = booth ? 128 : 64;
-  const pixels = new Uint8Array(size * size * 4);
+  const pixels = new Uint8Array(size * size * 2);
   const rng = makeRng(0xc47e);
   for (let row = 0; row < size; row++) {
     const y = (size - row - .5) * (booth ? 2 : 8);
@@ -22,12 +22,11 @@ export function buildStoreRoughness(booth) {
       } else if (x >= 22 && x < 84 && y >= 18 && y < 52) {
         value = 189;
       }
-      const at = (row * size + col) * 4;
+      const at = (row * size + col) * 2;
       pixels[at + 1] = value; // MeshStandardMaterial samples green.
-      pixels[at + 3] = 255;
     }
   }
-  const map = new THREE.DataTexture(pixels, size, size);
+  const map = new THREE.DataTexture(pixels, size, size, THREE.RGFormat);
   map.generateMipmaps = true;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;

@@ -501,4 +501,4 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 
 **GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
 
-**GFX-41.** On High and Ultra, check The Storerooms spawn crates and pallets. Look for soft reflections on tape, matte cardboard and readable shelf labels.
+**GFX-42.** Check Cart Rave on High and Ultra. Look for visible speaker cones, steady grille detail in motion and restrained highlights on the vinyl and mixer.
