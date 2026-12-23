@@ -3,6 +3,7 @@ import { createStore } from "zustand/vanilla";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import { isTouchLikeDevice } from "../utils/device.js";
 import { defaultTierForCaps, migrateStoredTierIfNeeded, probeGpu } from "../utils/gpuCaps.js";
+import { getDebugParams } from "../utils/debugParams.js";
 import { DEFAULT_SOLO, normalizeDifficulty } from "../aiDifficulty.js";
 
 export const TURN_MIN = 50;
@@ -11,6 +12,12 @@ export const TURN_STEP = 5;
 function normalizeTurn(value) {
   return Number.isFinite(value) && value >= TURN_MIN && value <= 100
     ? Math.round(value / TURN_STEP) * TURN_STEP : 100;
+}
+
+const MOTION_BLUR_DEFAULT = 50;
+
+function normalizeBlur(value) {
+  return Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : MOTION_BLUR_DEFAULT;
 }
 
 function readTurnSensitivity() {
@@ -66,6 +73,12 @@ function loadInitialSettings() {
   const steadyCamera = steadyPreference == null
     ? Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
     : steadyPreference === "on";
+  // Off until Wyatt approves the look.
+  // ?motionBlur= starts this visit with other values. Nothing is saved until the player changes them.
+  const blurTest = getDebugParams().motionBlur;
+  const motionBlur = blurTest ? blurTest.enabled : storageGet(STORAGE_KEYS.motionBlur) === "on";
+  const motionBlurStrength = blurTest?.strength
+    ?? normalizeBlur(Number(storageGet(STORAGE_KEYS.motionBlurStrength) ?? NaN));
   const fightHints = storageGet(STORAGE_KEYS.fightHints) !== "off";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
@@ -106,6 +119,8 @@ function loadInitialSettings() {
     fxPassEnabled,
     impactFlashesEnabled,
     steadyCamera,
+    motionBlur,
+    motionBlurStrength,
     fightHints,
     turnSensitivity: readTurnSensitivity(),
     qualityTier,
@@ -142,6 +157,17 @@ export const settingsStore = createStore((set) => ({
   setSteadyCamera: (enabled) => {
     set({ steadyCamera: Boolean(enabled) });
     storageSet(STORAGE_KEYS.steadyCamera, enabled ? "on" : "off");
+  },
+
+  setMotionBlur: (enabled) => {
+    set({ motionBlur: Boolean(enabled) });
+    storageSet(STORAGE_KEYS.motionBlur, enabled ? "on" : "off");
+  },
+
+  setMotionBlurStrength: (value) => {
+    const motionBlurStrength = normalizeBlur(value);
+    set({ motionBlurStrength });
+    storageSet(STORAGE_KEYS.motionBlurStrength, String(motionBlurStrength));
   },
 
   setFightHints: (enabled) => {

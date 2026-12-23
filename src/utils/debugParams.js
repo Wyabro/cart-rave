@@ -32,6 +32,8 @@
  *   ?reflections=0                        — no arena captures or floor reflections (default on)
  *   ?probes=0                             — no local bounce light on moving objects (default on)
  *   ?lighting=0                           — none of the three; add e.g. &probes=1 to keep one
+ *   ?motionBlur=0|1|2..100                — Ultra motion blur off, on, or on at that strength.
+ *                                           Overrides the saved setting, never reduced motion.
  *   ?perfPump                             — existing (utils/perfPump.js)
  *   ?blackmon=1                           — live black-frame flicker monitor (VFX-1, real HW)
  *   ?floor=og|v2                              — Classic vinyl floor (default og = jam matte
@@ -80,6 +82,7 @@
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
+ * @property {{enabled: boolean, strength: number | null} | null} motionBlur Test override for the Ultra motion blur setting.
  * @property {boolean} impactParticles Enable detailed collisions on High and Ultra.
  * @property {boolean} arenaAir Enhanced atmospheric motion outside Night Shift.
  * @property {boolean} nightParticles Night Shift atmospheric particles on High and Ultra.
@@ -130,6 +133,13 @@ const VISUAL_BOOKMARKS = {
 
 /** @type {DebugParams | null} */
 let cached = null;
+
+/** @param {string | null} raw */
+function parseMotionBlur(raw) {
+  const value = raw?.trim() ? Number(raw) : NaN;
+  if (!Number.isFinite(value)) return null;
+  return { enabled: value > 0, strength: value > 1 ? Math.min(100, Math.round(value)) : null };
+}
 
 /**
  * @param {string} raw
@@ -301,6 +311,7 @@ function parseDebugParams(search) {
     redRockGrade: gradeOverride("redRockGrade"),
     sundialGrade: gradeOverride("sundialGrade"),
     temporalAA: gradeOverride("taa") ?? (level === "rooftop" ? gradeOverride("nightTAA") : null) ?? true,
+    motionBlur: parseMotionBlur(params.get("motionBlur")),
     impactParticles: gradeOverride("impactParticles") ?? true,
     arenaAir: gradeOverride("arenaAir") ?? true,
     nightParticles: gradeOverride("nightParticles") ?? true,

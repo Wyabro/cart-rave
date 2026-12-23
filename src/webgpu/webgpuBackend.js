@@ -66,6 +66,7 @@ import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { arenaLighting } from "./lightingTsl.js";
+import { motionBlur, texel } from "./motionBlurTsl.js";
 import { supportsArenaLighting } from "../graphics/arenaLighting.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
@@ -452,6 +453,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  *   bloomEnabled: boolean,
  *   arcadeEnabled: boolean,
  *   temporalAA?: boolean,
+ *   motionBlur?: boolean,
  *   fxaaEnabled: boolean,
  *   gtaoEnabled?: boolean,
  *   width: number,
@@ -473,13 +475,15 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     return vec4(normalView, 1.0);
   })();
-  const sceneMrt = mrt(opts.temporalAA ? { output, normal: normalMrtNode, velocity } : { output, normal: normalMrtNode });
+  // Motion blur without temporal AA needs the same buffer. Switched on later, it follows the camera only.
+  const hasVelocity = Boolean(opts.temporalAA || opts.motionBlur);
+  const sceneMrt = mrt(hasVelocity ? { output, normal: normalMrtNode, velocity } : { output, normal: normalMrtNode });
   sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
   scenePass.setMRT(sceneMrt);
   const beauty = scenePass.getTextureNode("output");
   // Resolve scene motion before bloom, grading, screen effects and HUD.
   // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
-  if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
+  if (hasVelocity) scenePass.getTexture("velocity").format = THREE.RGFormat;
   // Haze and floor reflections go in before the temporal resolve, so it settles their edges too.
   const lightingFlags = getDebugParams();
   const lightingNode = supportsArenaLighting() && (lightingFlags.volumetrics || lightingFlags.reflections)
@@ -498,6 +502,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const uGtaoEnabled = uniform(opts.gtaoEnabled !== false ? 1.0 : 0.0);
   let litSceneColor = /** @type {any} */ (sceneColor);
   let aoPass = null;
+  /** @type {(color: any, occlusion?: any) => any} */
+  let shade = color => color;
   try {
     const sceneDepth = scenePass.getTextureNode("depth");
     const sceneNormal = scenePass.getTextureNode("normal");
@@ -508,10 +514,13 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       aoPass.thickness.value = 0.9;
       aoPass.scale.value = 0.85;
       // * GFX-07-QA (SZ-02): never let AO dim hot emissives / additive hologram cores / lamps.
-      const maxCh = /** @type {any} */ (max(sceneColor.r, max(sceneColor.g, sceneColor.b)));
-      const emissiveKeep = smoothstep(0.75, 1.6, maxCh);
-      const aoFactor = mix(float(1.0), mix(/** @type {any} */ (aoPass).r, float(1.0), emissiveKeep), uGtaoEnabled);
-      litSceneColor = vec4(sceneColor.rgb.mul(aoFactor), sceneColor.a);
+      shade = (color, occlusion = /** @type {any} */ (aoPass)) => {
+        const maxCh = /** @type {any} */ (max(color.r, max(color.g, color.b)));
+        const emissiveKeep = smoothstep(0.75, 1.6, maxCh);
+        const aoFactor = mix(float(1.0), mix(occlusion.r, float(1.0), emissiveKeep), uGtaoEnabled);
+        return vec4(color.rgb.mul(aoFactor), color.a);
+      };
+      litSceneColor = shade(sceneColor);
     }
   } catch {
     // * Safe degradation if depth/normal MRT is unavailable in a test stub.
@@ -520,6 +529,24 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
 
   // Without temporal AA they sit over the shaded arena, before bloom.
   if (lightingNode && !temporal) litSceneColor = lightingNode.over(litSceneColor);
+
+  // Built on first use. Off adds no pass, texture or shader.
+  let blurEnabled = false, blur = null, blurInput = null;
+  function sceneBlur() {
+    if (blur) return blur;
+    let sample;
+    if (lightingNode && !temporal) {
+      blurInput = convertToTexture(litSceneColor);
+      sample = at => texel(blurInput, at);
+    } else {
+      const shown = temporal ? /** @type {any} */ (temporal).getTextureNode() : beauty;
+      const occlusion = aoPass?.getTextureNode();
+      sample = at => shade(texel(shown, at), occlusion && texel(occlusion, at));
+    }
+    blur = motionBlur({ camera, sample, depth: scenePass.getTextureNode("depth"),
+      velocity: hasVelocity ? scenePass.getTextureNode("velocity") : null });
+    return blur;
+  }
 
   const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
   let bloomNode;
@@ -553,9 +580,11 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   let fxaaEnabled = false;
   function selectOutput(enabled) {
     if (temporal) enabled = false;
-    let graph = graphs.get(hdr);
+    const key = (hdr ? "hdr" : "display") + (blurEnabled ? "+blur" : "");
+    let graph = graphs.get(key);
     if (!graph) {
-      const input = hdr ? litSceneColor : renderOutput(litSceneColor);
+      const finished = blurEnabled ? sceneBlur().output : litSceneColor;
+      const input = hdr ? finished : renderOutput(finished);
       const glow = bloom(input, opts.bloomCfg.strength * opts.bloomStrengthMul, opts.bloomCfg.radius, opts.bloomCfg.threshold);
       if (hdr) glow.smoothWidth.value = opts.bloomCfg.smoothWidth ?? 0.01;
       const composite = input.add(glow.mul(uBloomEnabled));
@@ -564,7 +593,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         ? renderOutput(composite, renderer.toneMapping, renderer.outputColorSpace)
         : composite);
       graph = { glow, display };
-      graphs.set(hdr, graph);
+      graphs.set(key, graph);
     }
     const prevBloom = bloomNode;
     bloomNode = graph.glow;
@@ -587,6 +616,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     pipeline.outputNode = enabled ? graph.smooth : graph.plain;
     pipeline.needsUpdate = true;
   }
+  blurEnabled = Boolean(opts.motionBlur);
   selectOutput(opts.fxaaEnabled);
 
   // * GFX-07-QA: ensure custom procedural BufferGeometries (e.g. Points, lattice masts,
@@ -708,8 +738,27 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     passes: [],
     renderTarget1: null,
     renderTarget2: null,
+    motionBlur: {
+      get enabled() {
+        return blurEnabled;
+      },
+      set enabled(v) {
+        if (Boolean(v) === blurEnabled) return;
+        blurEnabled = Boolean(v);
+        blur?.state.reset();
+        selectOutput(fxaaEnabled);
+      },
+      get state() {
+        return blur?.state ?? null;
+      },
+      /** The driving frame to draw next. Left empty, the frame stays sharp. */
+      set next(frame) {
+        if (blur) blur.next = frame;
+      },
+    },
     render() {
       ensureSceneUvs();
+      if (blurEnabled) blur.beforeRender(renderer);
       pipeline.render();
     },
     async waitForGpuIdle() {
@@ -745,6 +794,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         graph.glow.dispose();
       }
       graphs.clear();
+      blur?.dispose();
+      blurInput?.dispose();
       temporal?.dispose();
       lightingNode?.dispose();
       if (temporalInput !== beauty) temporalInput.dispose();

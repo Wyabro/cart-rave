@@ -42,6 +42,7 @@ import { tickAutoQuality } from "./utils/autoQuality.js";
 import { tickBlackFrameMonitor } from "./utils/blackFrameMonitor.js";
 import { frameBudgetAllow } from "./utils/frameBudget.js";
 import { isComposerBypassActive } from "./scene.js";
+import { driveMotionBlur } from "./graphics/motionBlur.js";
 import { mark, timeLoopMs } from "./utils/perfSpans.js";
 import { resetRendererInfoFrame } from "./utils/rendererInfo.js";
 import { applyDisplayPoseFollow } from "./netcode/displayPoseFollow.js";
@@ -675,6 +676,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     if (roundState.phase === "running") {
       beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
     }
+    driveMotionBlur(deps.composer, deps.camera, allCarts, {
+      now, running: inRunningPhase, pulse: deps.getImpactPulse?.(),
+    });
     if (_roundStartRenderFrames > 0) {
       _roundStartRenderFrames -= 1;
       mark("render.roundStart", () => {

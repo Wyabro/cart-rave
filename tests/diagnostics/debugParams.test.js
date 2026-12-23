@@ -353,3 +353,14 @@ it("defaults collision particles on independently of the Night Shift air setting
   expect((await load("")).getDebugParams()).toMatchObject({impactParticles: true, nightParticles: true});
   expect((await load("?impactParticles=0")).getDebugParams().impactParticles).toBe(false);
 });
+
+it("reads the motion blur test values and leaves the setting alone without them", async () => {
+  for (const [query, expected] of [
+    ["", null], ["?motionBlur=0", { enabled: false }], ["?motionBlur=1", { enabled: true }],
+    ["?motionBlur=30", { enabled: true, strength: 30 }],
+  ]) {
+    const { motionBlur } = (await load(query)).getDebugParams();
+    if (expected) expect(motionBlur).toMatchObject(expected);
+    else expect(motionBlur ?? null).toBeNull();
+  }
+});

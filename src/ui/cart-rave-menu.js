@@ -30,7 +30,8 @@ import { getQualityTier } from "../utils/qualityMode.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { settingsStore, TURN_MIN, TURN_STEP } from "../stores/settingsStore.js";
 import { DEFAULT_SOLO, normalizeDifficulty } from "../aiDifficulty.js";
-import { togglePostFx, applyQualityTier } from "./graphicsToggles.js";
+import { togglePostFx, applyQualityTier, applyMotionBlur } from "./graphicsToggles.js";
+import { motionBlurChoice } from "../graphics/motionBlur.js";
 import { setAllAudioMuted, setMusicGainValue, setSfxSliderVolume, setVoiceSliderVolume } from "./audioControls.js";
 import { playUiClick } from "../sfxSynth.js";
 import {
@@ -1805,7 +1806,38 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         chip.setAttribute("aria-checked", on ? "true" : "false");
       });
     }
+    syncMotionBlurUi();
   }
+
+  function syncMotionBlurUi() {
+    const button = /** @type {HTMLButtonElement | null} */ ($("cr-blur-btn"));
+    const strength = /** @type {HTMLInputElement | null} */ ($("cr-blur-strength"));
+    if (!button || !strength) return;
+    const { motionBlur, motionBlurStrength } = settingsStore.getState();
+    const { reduced } = motionBlurChoice();
+    const available = getQualityTier() === "ultra" && !reduced;
+    const on = available && motionBlur;
+    button.disabled = !available;
+    button.setAttribute("aria-pressed", String(on));
+    button.classList.toggle("cr-btn--gfx-off", !on);
+    button.querySelector(".cr-btn-label").textContent = on ? "ON" : "OFF";
+    strength.disabled = !on;
+    strength.value = String(motionBlurStrength);
+    $("cr-blur-value").textContent = motionBlurStrength + "%";
+    $("cr-blur-status").textContent = reduced ? "OFF WITH REDUCED MOTION" : available ? "" : "ULTRA ONLY";
+  }
+
+  $("cr-blur-btn")?.addEventListener("click", () => {
+    const prefs = settingsStore.getState();
+    prefs.setMotionBlur(!prefs.motionBlur);
+    applyMotionBlur();
+    syncMotionBlurUi();
+    animateTogglePop($("cr-blur-btn"));
+  });
+  $("cr-blur-strength")?.addEventListener("input", (event) => {
+    settingsStore.getState().setMotionBlurStrength(/** @type {HTMLInputElement} */ (event.target).valueAsNumber);
+    syncMotionBlurUi();
+  });
 
   if (gfxBtn) {
     gfxBtn.addEventListener("click", () => {

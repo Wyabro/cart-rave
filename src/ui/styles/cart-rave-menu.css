@@ -2760,18 +2760,18 @@ html, body {
   flex-wrap: wrap;
   padding-top: 0.75rem;
 }
-#cr-settings-rumble-strength {
+:is(#cr-settings-rumble-strength,#cr-blur-strength) {
   flex: 1 1 8rem;
   min-width: 5rem;
   height: 24px;
   accent-color: var(--color-cyan);
 }
-#cr-settings-rumble-strength::-webkit-slider-runnable-track {
+:is(#cr-settings-rumble-strength,#cr-blur-strength)::-webkit-slider-runnable-track {
   background: var(--border-white-18, #ffffff30);
   height: 4px;
   border-radius: 2px;
 }
-#cr-settings-rumble-strength:disabled {
+:is(#cr-settings-rumble-strength,#cr-blur-strength):disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

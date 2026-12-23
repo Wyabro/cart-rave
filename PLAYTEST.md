@@ -317,6 +317,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-7.** Approved on all six arenas. On midrange hardware compare default High with `?bakedGI=0` during a full match. Check loading and a live switch from Medium to High.
 
+**GFX-38.** Motion blur waits for approval. Drive Night Shift Solo on Ultra with `?motionBlur=30`, `50` and `100`, then `0`. Check that your cart, rivals about to hit you and the edge stay easy to read. Boost, drift, take a hit, fall and respawn. Look for trails, halos around carts and discomfort in fast turns.
+
 **GFX-31.** All six decks approved. Compare fresh High and Ultra starts with `?deckMaterials=0` on slower hardware.
 
 **GFX-32.** Approved across all six arenas. Ultra WebGPU uses temporal AA by default. Compare with `?taa=0` on slower hardware and watch for trails after respawn.

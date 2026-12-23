@@ -10,14 +10,22 @@
 let postFxHandler = null;
 /** @type {((tier: import("../utils/qualityMode.js").QualityTier) => void) | null} */
 let qualityTierHandler = null;
+/** @type {(() => void) | null} */
+let motionBlurHandler = null;
 
 /**
  * Called once from main() when the composer passes and quality-rebuild flow exist.
- * @param {{ togglePostFx: (enabled: boolean) => void, applyQualityTier: (tier: import("../utils/qualityMode.js").QualityTier) => void }} handlers
+ * @param {{ togglePostFx: (enabled: boolean) => void, applyQualityTier: (tier: import("../utils/qualityMode.js").QualityTier) => void, applyMotionBlur?: () => void }} handlers
  */
-export function registerGraphicsToggleHandlers({ togglePostFx, applyQualityTier }) {
+export function registerGraphicsToggleHandlers({ togglePostFx, applyQualityTier, applyMotionBlur }) {
   postFxHandler = togglePostFx;
   qualityTierHandler = applyQualityTier;
+  motionBlurHandler = applyMotionBlur ?? null;
+}
+
+/** Applies the saved motion blur setting to the live scene. */
+export function applyMotionBlur() {
+  motionBlurHandler?.();
 }
 
 /**

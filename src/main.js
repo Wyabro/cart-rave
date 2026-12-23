@@ -120,6 +120,7 @@ import {
 } from "./orchestration/menuPlayEntry.js";
 import { syncHighAO } from "./highAmbientOcclusion.js";
 import { syncArenaLighting } from "./graphics/lightingPass.js";
+import { syncMotionBlur } from "./graphics/motionBlur.js";
 import { getQualityTier, setQualityTier, setSessionQualityTier } from "./utils/qualityMode.js";
 
 // * URL level / quality boot side effects (must run before renderer creation in main()).
@@ -1070,6 +1071,7 @@ async function main() {
       applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
     },
     applyQualityTier: (tier) => handleQualityTierChange(tier),
+    applyMotionBlur: () => syncMotionBlur(composer),
   });
 
   window.addEventListener("resize", updateViewport);

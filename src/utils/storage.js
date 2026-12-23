@@ -44,6 +44,9 @@ export const STORAGE_KEYS = {
   /** Impact frame flash preference ("on"/"off", FEEL-IMPACT-1). */
   impactFlashes: "cartRaveImpactFlashes",
   steadyCamera: "cartRaveSteadyCamera",
+  /** Ultra motion blur ("on"/"off") and strength (0 to 100). */
+  motionBlur: "cartRaveMotionBlur",
+  motionBlurStrength: "cartRaveMotionBlurStrength",
   fightHints: "cartRaveFightHints",
   turnSensitivity: "cartRaveTurnSensitivity",
   slowTurning: "cartRaveSlowTurning",

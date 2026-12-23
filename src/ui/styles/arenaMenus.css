@@ -665,7 +665,7 @@ html:root {
     #cr-quality-seg { display:flex; flex-wrap:wrap; padding:0; background:none; border:0; gap:3px }
     .cr-seg-chip { flex:auto; padding-inline:clamp(7px,1.1vw,22px) }
     .cr-seg-chip[aria-checked=true] { color:var(--on-action); background:var(--action) }
-    #cr-gfx-btn,#cr-settings-mute-btn,#cr-settings-rumble-btn {
+    #cr-gfx-btn,#cr-blur-btn,#cr-settings-mute-btn,#cr-settings-rumble-btn {
       min-width:5.6em; justify-content:center; text-align:center;
       .cr-btn-inner { display:flex; justify-content:center; width:100% }
     }
@@ -698,7 +698,9 @@ html:root {
     .cr-settings-ctl-lbl { font:400 var(--small)/1 var(--head); color:var(--ink) }
     .cr-settings-ctl-badge { margin-left:auto; color:var(--muted); font:700 var(--small)/1.2 var(--label) }
     .cr-settings-row-lbl small { letter-spacing:.03em }
-    #cr-settings-rumble-strength {
+    .cr-blur-controls { flex-wrap:nowrap; .cr-settings-row-lbl { letter-spacing:normal } }
+    #cr-blur-strength { flex-basis:3rem }
+    :is(#cr-settings-rumble-strength,#cr-blur-strength) {
       accent-color:var(--action); min-height:36px;
       &::-webkit-slider-thumb { background:var(--action); box-shadow:none }
       &::-moz-range-thumb { background:var(--action); box-shadow:none }
@@ -746,7 +748,7 @@ html:root {
       .cr-settings-row-lbl { min-width:0 }
       .cr-settings-row--rule .cr-settings-row-lbl { flex:1 1 120px }
       .cr-rumble-controls .cr-settings-chip { flex:1 0 100% }
-      #cr-settings-rumble-strength { min-height:44px }
+      :is(#cr-settings-rumble-strength,#cr-blur-strength) { min-height:44px }
       .cr-settings-ctl-key kbd { padding-inline:6px }
       .cr-screen-actions button { min-height:44px }
     }
