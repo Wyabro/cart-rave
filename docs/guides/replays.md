@@ -34,6 +34,17 @@ Playback starts a separate local Solo session for the arena setup. It restores t
 
 Play also writes a local .ccr.html file. Open it to inspect recorded X and Z positions, scores and trails. Use the slider to inspect a failed step. The diagram shows recorded data even if verification fails. Compare checks two recordings. To test a code change, run verify against the same file on both builds. Benchmark measures the verification loop including comparisons. It excludes loading, drawing and networking.
 
+### Cart Rave contact comparisons
+
+Run `npm run replay:verify -- path/to/solo.ccr --ai --ram-study` on a trusted Cart Rave Solo Classic recording. The runner writes a sibling `.ccr.ram.json` after full verification. This is an opt-in Chrome diagnostic. It does not change normal play.
+
+Each row starts with a hit credited to the local driver. Repeated contacts count separately. The study restores the post-contact world, queued impulse and re-hit timers. It checks the unmodified target pose and velocity every tick for up to two seconds, ending at the target fall or before a respawn teleport. Check `control.steps` and `firstDifference` before using results. A mismatch truncates comparisons to the matching prefix. No alternatives run with fewer than 30 matching steps.
+
+- `alignment` is the cosine between incoming travel and the line from attacker to target. `exitAlignment` uses the attacker velocity after contact. `shove` is queued horizontal impulse divided by mass before the speed limit. Zero leaves the normal collision response.
+- `tap` adds 15% to an existing minimum-charge shove. `glance` adds 5 m/s along the contact line for an approaching minimum-charge hit with no queued shove. `redirect` blends the queued direction 25% toward the contact line at constant magnitude.
+- `delay`, `short` and `soft` zero both driving axes for 200 ms, zero them for 100 ms or halve them for 200 ms. `steer` and `throttle` suppress only the named axis for 200 ms. `ease` ramps throttle back over that interval. `coast` zeros both axes throughout. Boost inputs remain recorded.
+- `half` reports the first 0.5 seconds. Radius is distance from center, in meters. `fall` is the step crossing the arena fall threshold. Modified branches keep later recorded controls and external events, even when another decision would be plausible. Windows can overlap. Never total their falls as match kills.
+
 ## D. Check NPC decisions
 
     npm run replay:verify -- .diag-captures/zone.ccr --ai

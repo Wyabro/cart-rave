@@ -15,7 +15,6 @@ const [
   steps = "15000",
 ] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const manual = process.argv.includes("--manual");
-const fixedRecord = process.argv.includes("--fixed-record");
 const multiplayer = action === "host";
 const play =
   action === "record" || multiplayer
@@ -29,21 +28,23 @@ const request = {
   action,
   multiplayer,
   ai: process.argv.includes("--ai"),
+  ramStudy: process.argv.includes("--ram-study"),
   level: data?.level ?? level,
   rules: data?.rules ?? rules,
   limit: play ? 15000 : Number(steps),
   build: execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
-  }).trim() + (fixedRecord ? "+fixed-record" : ""),
+  }).trim(),
 };
-if (fixedRecord && (multiplayer || request.level !== "classicRecord" || request.rules !== "classic"))
-  throw Error("Fixed record preview requires Cart Rave Solo Classic");
 if (
   !Number.isInteger(request.limit) ||
   request.limit < 1 ||
   request.limit > 20000
 )
   throw Error("Invalid step limit");
+
+if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
+  throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
 const cacheDir = mkdtempSync(resolve("node_modules/.vite-replay-"));
 const startServer = () => createServer({
@@ -66,11 +67,6 @@ const startServer = () => createServer({
         config.server.watch = null;
       },
       transform(code, id) {
-        if (fixedRecord && id.endsWith("/src/levels/arena.js")) {
-          const floor = "RigidBodyDesc.kinematicVelocityBased().setTranslation(0, config.record.y, 0)";
-          if (code.split(floor).length !== 2) throw Error("Check Cart Rave floor preview hook");
-          return code.replace(floor, floor.replace("kinematicVelocityBased()", "fixed()"));
-        }
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");
@@ -92,6 +88,8 @@ const startServer = () => createServer({
             "getRoundClockNowMs() - round.startedAtMs",
             "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
           );
+        // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
+        if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
         if (request.rules === "checkoutRush") {
           instrumented = instrumented.replaceAll(
             deliveryCall,
@@ -264,6 +262,11 @@ try {
     ...window.replay01,
     export: undefined,
   }));
+  if (request.ramStudy && !result.error) {
+    const rows = await page.evaluate(() => window.ramStudyRows);
+    writeFileSync(path + ".ram.json", JSON.stringify(rows, null, 2));
+    console.log("Ram contacts", rows.length);
+  }
   console.log(result);
   if (action === "play") {
     const target = path + ".html";

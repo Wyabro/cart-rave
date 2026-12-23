@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). [Fixed floor preview](docs/planning/playtest-02.md#cart-rave-fixed-floor-preview) available in Solo Classic. Wyatt felt some improvement but KOs were still difficult. Angled taps and ordinary rebounds remain open. Standard builds still use the original floor.
+**PLAYTEST-02 paused before 18 · RAM-CLASH.** See [findings and decisions](docs/planning/playtest-02.md). Cart Rave now uses the fixed floor locally. Wyatt felt some improvement but KOs were still difficult. Check angled taps, ordinary rebounds and near-edge recovery when guided testing resumes. Existing packaged builds predate the change.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 

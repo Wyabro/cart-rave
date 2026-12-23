@@ -3409,8 +3409,9 @@ export async function initArena(scene, world, config, options = {}) {
   await yieldForPaint();
   pMark = pnow();
 
+  // Only the visible record spins. A kinematic floor adds lift and roll during rams.
   const recordBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicVelocityBased().setTranslation(0, config.record.y, 0),
+    RAPIER.RigidBodyDesc.fixed().setTranslation(0, config.record.y, 0),
   );
   const yAxis = new THREE.Vector3(0, 1, 0);
 
