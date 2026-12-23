@@ -125,7 +125,7 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 ## 1 · Active & Review Board
 
-PLAYTEST-02 · Codex · Review · [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat). Simulation, arena setup, network reset, physics tests and replay tools. Self-review, build, 20 focused tests, fresh 1200 and preview 6700 steps, 900 other-map rows matched. Preserved known replay differences. Wyatt resumes item 18. Independent review and two PCs open.
+PLAYTEST-02 · Codex · Review · [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat). Simulation, arena setup, network reset, physics tests and replay tools. d3036976 self-review, build, QA 4157, fresh 1200 and preview 6700 steps, 900 other-map rows matched. Battery 6/8, both blocked clicks passed on Chrome. Preserved known replay differences. Wyatt resumes item 18. Independent review and two PCs open.
 
 AUDIO-REPLAY · Codex · Review · Disabled Howler idle suspension on the shared context in src/audioManager.js. Added tests/audio/audioManager.test.js coverage. Self-review, 60 tests, typecheck and build passed. Electron zrIX2v6G froze after Hop + 30s in opening replay. q_ElKU59 kept running and measured menu audio after 45s skip. Wyatt listening check in PLAYTEST.md and independent review open.
 
