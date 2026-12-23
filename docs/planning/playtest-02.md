@@ -139,3 +139,14 @@ Swapping only friction gave 9.16 m outward on Cart Rave. Settling for 30 steps b
 3. Run `node scripts/replay/ram-grip.mjs --floor` and `node scripts/replay/ram-grip-report.mjs --floor` using the six original captures. The comparison keeps normal grip. Local results are floor-LEVEL.json.
 
 Codex self-review. Chrome Cart Rave Solo Classic with --ai passed 600 steps each for 8a14c46f before and after enabling the hook and dc7354d1+fixed-record fresh. No first difference. Playback restores the recorded body type, so only the new recording proves fixed creation. Seven focused tests passed. Replay regression passed Classic 200, host 600 and Blue Light 9,000. No production change, battery or build. Independent review, player feel and Friends checks remain open.
+
+## Wyatt's fixed floor round
+
+Wyatt thought it felt somewhat better and still struggled to knock carts out. No approval or tuning decision. Guided play remains paused at RAM-CLASH.
+
+Cart Rave Solo Classic Hard, Chrome e12305f5+fixed-record. Local .diag-captures/wyatt-fixed-record-20261222-204832.ccr reached the podium in 8,998 steps. Chrome --ai --fixed-record verification and a second Chrome run logging recordHit both matched every step. Local wyatt-fixed-stats.json and wyatt-fixed-details.log. A separate Node probe first differed at step 2,863 on cart 3 X (4.321277141571045 expected, 4.320086479187012 actual). Cause open. Only Chrome results used.
+
+- Last recorded scores were 15, 12, 15, 18. Wyatt gained 3, 6 and 6 at roughly 61, 104 and 106 seconds. Each followed a bot fall with Wyatt the last recorded hitter. Scores are external replay inputs.
+- 20 of Wyatt's 26 recorded hit credits started at least 10 m from the outer lip, based on the target center. Repeat contacts can count more than once. The center hole is also a hazard.
+- 17 boosts used the minimum charge multiplier and one reached full charge. During that full boost at 129 s the target initially moved nearly tangent to the perimeter, peaked at 19.19 m radius over the next second and returned inward. The outer lip is at 26.4 m. A later unboosted shove reached about 26 m and the target survived.
+- The earlier straight full-charge tests represent a small part of this round. Compare oblique tap boosts and recovery before considering further changes. One round cannot establish a balance target. No gameplay edits.

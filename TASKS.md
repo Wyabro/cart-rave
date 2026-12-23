@@ -125,7 +125,7 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 ## 1 · Active & Review Board
 
-PLAYTEST-02 · Codex · Review · [Fixed floor preview](docs/planning/playtest-02.md#cart-rave-fixed-floor-preview). scripts/replay/{cli,ram-contact,ram-grip*}. Fixed Cart Rave floor restored outward travel in preview. Charged falls 39→46/60. Other 450 pairs unchanged. Self-review, 600-step AI, regression and 7 tests passed. Wyatt owns feel before integration. Independent review and Checkout replay step 35 open.
+PLAYTEST-02 · Codex · Review · [Fixed floor preview](docs/planning/playtest-02.md#cart-rave-fixed-floor-preview). scripts/replay/{cli,ram-contact,ram-grip*}. Fixed Cart Rave floor restored outward travel in preview. Charged falls 39→46/60. Other 450 pairs unchanged. Self-review, 600-step AI, regression and 7 tests passed. [Wyatt trial](docs/planning/playtest-02.md#wyatts-fixed-floor-round) improved but KOs still hard. Chrome 8,998 matched. Node step 2,863, Checkout step 35 and independent review open. Codex next compare angled taps.
 
 AUDIO-REPLAY · Codex · Review · Disabled Howler idle suspension on the shared context in src/audioManager.js. Added tests/audio/audioManager.test.js coverage. Self-review, 60 tests, typecheck and build passed. Electron zrIX2v6G froze after Hop + 30s in opening replay. q_ElKU59 kept running and measured menu audio after 45s skip. Wyatt listening check in PLAYTEST.md and independent review open.
 
