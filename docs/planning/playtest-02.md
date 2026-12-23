@@ -85,3 +85,30 @@ Charged targets rose 1.40–1.46 m versus 0.87 m and deflected sideways 3.82–5
 Recovery matters independently. At Z +7 and 4 m on Cart Rave, a slow bot target coasted 11.22 m and fell. Hard steering reduced travel to 2.27 m and saved it. The third control holds both drivers forward. The bot arm calls getAiAxis with two carts and a coasting human. It excludes full match tactics, hop and charge orchestration. No evidence establishes why all three difficulties felt soft.
 
 **Next decision for Wyatt.** Consider a small temporary reduction in lateral grip only on the receiving cart after a fully charged direct hit. Compare lift and edge saves before adopting it. No tuning applied. Independent review, player feel and Friends remain open. Resume at 18 only when ready.
+
+## Receiver grip prototype · December 23
+
+**Keep current gameplay.** A 35% lateral grip reduction for 18 steps (300 ms) after a fully charged head-on added 0.31 m to the original Cart Rave comparison. Three falls became saves. Hard bot targets still fell in 4 of 12 recovery cases. Global use made Sundial Station more vulnerable. The Cart Rave-only variant matched every measured baseline field on the other five arenas across 450 paired cases. No client, package or save changed.
+
+Each cell counts receiver falls in 60 staged charged hits. These are matched scenarios, not match probabilities. The last column counts individual outcomes reversed by the global 35% cut.
+
+| Solo Classic Hard | Stock | −10% | −20% | −35% | Cart Rave only −35% | Added / saved at global −35% |
+|---|---:|---:|---:|---:|---:|---:|
+| Cart Rave | 39 | 39 | 38 | 36 | 36 | 0 / 3 |
+| The Storerooms | 50 | 50 | 50 | 50 | 50 | 0 / 0 |
+| The Last Checkout | 55 | 55 | 55 | 53 | 55 | 1 / 3 |
+| Night Shift | 48 | 48 | 47 | 48 | 48 | 1 / 1 |
+| Sundial Station | 29 | 29 | 30 | 35 | 29 | 7 / 1 |
+| Red Rock Rim | 53 | 54 | 52 | 52 | 53 | 0 / 1 |
+
+Cart Rave mean outward travel at 0.5 s from 12 m with neutral inputs was 8.43, 8.49, 8.58 and 8.74 m in order of increasing reduction. Peak rise averaged 1.42 m stock and 1.39 m at −35%. The Storerooms baseline was 12.55 m. The restricted variant gained only 0.12 m on average across the bot recovery cases. Investigate the initial pitch, yaw and floor contacts before choosing another change.
+
+### Reproduce
+
+1. Use the local pt02-LEVEL.ccr recordings under .diag-captures. To create missing files, follow the replay guide with classicRecord, backrooms, lastCheckout, rooftop, zanzibar and slickrockDivide in Solo Classic. Preserve existing files.
+2. Run `node scripts/replay/ram-grip.mjs` then `node scripts/replay/ram-grip-report.mjs`. Both accept optional level IDs. The isolated Vite transform multiplies grip only for the staged receiver. It redirects deck and cliff contact queries to the restored world. The test sets the round clock three seconds in and uses the live arena callbacks. Raw output is .diag-captures/grip-LEVEL.json.
+3. Compare two lanes at 4, 8, 10, 12, 14 and 16 m from the outer lip, both role orders coasting or driving the receiver inward, plus a Hard bot steering against a coasting human. Equal-speed uncharged, slow and side controls run at 12 m. All 2,700 trials matched at initial contact. All uncharged controls matched across variants. Count threshold crossings over four seconds. Two carts only, no score callbacks, full bot orchestration or human feel test. Checkout starts off the belts. Red Rock Rim uphill cases produced unusually long travel even stock (33.48 m mean in the 12 m coasting sample). Treat those as slope-specific pending live confirmation.
+
+### Replay and review
+
+Chrome Solo Classic with AI passed 600 steps each on 8a14c46f for Cart Rave and The Storerooms and 120 each on 675c9ad5 for Night Shift, Sundial Station and Red Rock Rim. No first difference. The unchanged 675c9ad5 Last Checkout 120-step recording first diverged at step 35, cart 3 X velocity expected −4.604317, actual −4.955382 with AI and −4.955642 with recorded axes. Preserved pt02-lastCheckout.ccr, pt02-lastCheckout-verify.log and pt02-checkout-axes.log. Cause open. The controlled pair comparison uses the initial snapshot and does not resolve that replay failure. No simulation edits. Codex self-review only. Independent review, Wyatt feel and Friends checks remain open.
