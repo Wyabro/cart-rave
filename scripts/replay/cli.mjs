@@ -48,10 +48,10 @@ if (
 )
   throw Error("Invalid step limit");
 
-if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled"].includes(ramPreview) ||
+if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip"].includes(ramPreview) ||
     request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
     request.rules !== "classic" || !["record", "verify"].includes(action)))
-  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both or angled");
+  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both, angled or grip");
 if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
   throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
@@ -120,13 +120,13 @@ const startServer = () => createServer({
         if (ramPreview || ramTrials) {
           const credit = "callbacks?.onCreditedRam?.(victimSlotIndex, vp);";
           const drive = "const speedError = targetSpeed - (vForward + launchDelta);";
-          const controls = "if (axis.forward !== 0) {";
+          const controls = "const gripMag = mass * dvRight;";
           for (const marker of [credit, drive, controls]) {
             if (instrumented.split(marker).length !== 2) throw Error("Check preview hook: " + marker);
           }
-          instrumented = `import { getCurrentLevelId as previewLevel } from "/src/levels/levelManager.js";\nimport { previewHit, driveScale } from "/scripts/replay/ram-preview.mjs";\n` +
+          instrumented = `import { getCurrentLevelId as previewLevel } from "/src/levels/levelManager.js";\nimport { previewHit, gripScale, driveScale } from "/scripts/replay/ram-preview.mjs";\n` +
             instrumented.replace(credit, 'if (previewLevel() === "classicRecord") previewHit(rammer, victim, nowMs, initial); callbacks?.onCreditedRam?.(victimSlotIndex, vp, initial);')
-              .replace(controls, "const previewScale = driveScale(cart); " + controls)
+              .replace(controls, "dvRight *= gripScale(cart); const previewScale = driveScale(cart); " + controls)
               .replace(drive, "accelRate *= previewScale; " + drive);
         }
         if (request.rules === "checkoutRush") {
@@ -185,7 +185,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: r.ramPreview === "angled" ? "medium" : "hard",
+        cartRaveAiDifficulty: ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",

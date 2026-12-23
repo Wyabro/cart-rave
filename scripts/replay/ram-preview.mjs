@@ -10,7 +10,7 @@ export function setTrial(mode) {
 export function previewHit(attacker, target, now, initial) {
   const mode = branchMode ?? globalThis.replayRequest?.ramPreview;
   if (!mode || !initial) return;
-  if (mode === "angled") correctAngle(attacker, target);
+  if (mode === "angled" || mode === "grip") correctAngle(attacker, target);
   const mass = target.body.mass();
   const impulse = target.pendingRam?.impulse;
   if (impulse && mode !== "minimum" && Math.hypot(impulse.x, impulse.z) >= 20 * mass) {
@@ -29,6 +29,12 @@ export function previewHit(attacker, target, now, initial) {
     impulse: { x: x * scale, y: 0, z: z * scale },
     moment: 0, remainingSteps: 1, totalSteps: 1
   };
+}
+
+// Read before driveScale consumes the shared 12-step (200 ms) window.
+export function gripScale(cart) {
+  const mode = branchMode ?? globalThis.replayRequest?.ramPreview;
+  return mode === "grip" && recovery.has(cart) ? .75 : 1;
 }
 
 export function driveScale(cart) {
