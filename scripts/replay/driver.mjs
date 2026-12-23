@@ -245,7 +245,13 @@ export function drive(run, args) {
         },
         getAxis() {
           const axis = cb.getAxis();
-          guard(() => (frame.axis = { ...axis }));
+          guard(() => {
+            frame.axis = { ...axis };
+            if (request.captureInput) {
+              frame.rawInput = { ...globalThis.replayRaw, time: performance.now(),
+                polls: globalThis.replayPolls?.splice(0) ?? [] };
+            }
+          });
           return axis;
         },
         resolveCartForConn(id) {

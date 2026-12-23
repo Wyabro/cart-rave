@@ -33,6 +33,7 @@ const request = {
   ramStudy: ramTrials || process.argv.includes("--ram-study"),
   ramTrials,
   ramPreview,
+  captureInput: action === "record" && !!ramPreview,
   level: data?.level ?? level,
   rules: data?.rules ?? rules,
   limit: play ? 15000 : Number(steps),
@@ -75,6 +76,24 @@ const startServer = () => createServer({
         config.server.watch = null;
       },
       transform(code, id) {
+        if (request.captureInput && id.endsWith("/src/input.js")) {
+          // Sample the actual poll before deadzone and button filtering. Keep
+          // intermediate polls too, including presses between physics ticks.
+          const poll = "let lx = gp.axes[0] || 0;";
+          const read = "const touch = getTouchAxis();";
+          if (!code.includes(poll) || !code.includes(read)) throw Error("Input hook needs review");
+          return code.replace(poll, `
+            const polls = globalThis.replayPolls ??= [];
+            if (polls.length >= 120) polls.shift();
+            polls.push({ time: performance.now(), x: gp.axes[0], y: gp.axes[1],
+              rt: gp.buttons[7]?.value, pressed: !!gp.buttons[7]?.pressed,
+              b: !!gp.buttons[1]?.pressed, bValue: gp.buttons[1]?.value,
+              dpad: gp.buttons.slice(12, 16).map(button => button.pressed),
+              suppressed: suppressGamepadBoostUntilRelease, ui: _isUiMode });
+            ${poll}`).replace(read, `${read}
+            globalThis.replayRaw = { forward: targetForward, turn: targetTurn,
+              shift: localNitroHeld, touch: { ...touch, boost: isBoostHeld() } };`);
+        }
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");

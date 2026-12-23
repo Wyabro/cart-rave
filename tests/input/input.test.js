@@ -130,12 +130,12 @@ describe("input.js getAxis", () => {
       expect(settle(80).turn).toBe(-1);
     });
 
-    it("allows immediate touch reversal and preserves boost", () => {
+    it("allows immediate touch steering and reversal and preserves boost", () => {
       const stick = vi.spyOn(touch, "getTouchAxis").mockReturnValue({ forward: 1, turn: 0.8 });
       vi.spyOn(touch, "isJoystickActive").mockReturnValue(true);
       vi.spyOn(touch, "isBoostHeld").mockReturnValue(true);
       resumeSteeringAfterRespawn();
-      expect(tick()).toEqual({ forward: 1, turn: 0, boostHeld: true });
+      expect(tick()).toEqual({ forward: 1, turn: 0.8, boostHeld: true });
       stick.mockReturnValue({ forward: 1, turn: -0.5 });
       expect(tick().turn).toBe(-0.5);
     });
@@ -381,6 +381,32 @@ describe("GAMEPAD-FREEZE-1: blur / tab-hide reset of frozen gamepad input", () =
     // * (accumulated visibilitychange listeners would keep resetting input).
     Reflect.deleteProperty(document, "hidden");
     __resetInputAxisEaseForTest();
+  });
+
+  it("passes a stronger same-direction turn immediately after respawn", () => {
+    const pad = mockPad({ axes: [-0.01, -1], boost: false, hop: false, menu: false });
+    __pollGamepadForTest();
+    resumeSteeringAfterRespawn();
+    pad.axes = [-0.6, -0.8];
+    __pollGamepadForTest();
+    expect(getAxis().turn).toBeCloseTo(0.6);
+  });
+
+  it("accepts light RT pressure but requires release after a menu", () => {
+    const pad = mockPad({ axes: [0, 0], boost: false, hop: false, menu: false });
+    const sample = (value) => {
+      pad.buttons[7].value = value;
+      __pollGamepadForTest();
+      return getAxis().boostHeld;
+    };
+    expect(sample(0.2)).toBe(false);
+    expect(sample(0.25)).toBe(true);
+    setUiMode(true);
+    setUiMode(false);
+    expect(sample(0.35)).toBe(false);
+    expect(sample(0)).toBe(false);
+    expect(sample(0.35)).toBe(true);
+    sample(0);
   });
 
   it("scales analog steering after the stick dead zone and preserves throttle", () => {
