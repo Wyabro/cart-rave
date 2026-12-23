@@ -19,8 +19,8 @@ const CACTUS_RADIUS = 0.703;
 const CACTUS_HALF_HEIGHT = 0.767;
 const CACTUS_CENTER_Y = 0.707;
 
-function oval(x, y, z, sx, sy, sz, roll, tint) {
-  const geo = new THREE.SphereGeometry(1, 12, 8)
+function oval(x, y, z, sx, sy, sz, roll, tint, segments = 12, rings = 8) {
+  const geo = new THREE.SphereGeometry(1, segments, rings)
     .scale(sx, sy, sz).rotateZ(roll).translate(x, y, z);
   const color = new THREE.Color(tint);
   const colors = new Float32Array(geo.getAttribute("position").count * 3);
@@ -128,12 +128,12 @@ function cactusGeometry() {
     oval(0.49, 1.37, -0.025, 0.095, 0.105, 0.08, -0.35, 0xf29a7e),
     oval(-0.59, 1.10, 0.009, 0.073, 0.075, 0.06, 0.27, 0xf2cf77),
   ];
-  // Areoles are painted onto the pad surfaces as tiny pale specks.
+  // Keep the 3 cm areoles rounded, with fewer facets than the full pads.
   for (const side of [-1, 1]) {
     for (const [x, y, z] of [
       [-0.23, 0.56, 0.276], [0.11, 0.38, 0.30], [0.04, 0.75, 0.29],
       [-0.43, 0.86, 0.199], [-0.51, 1.01, 0.171], [0.32, 0.98, 0.189], [0.45, 1.18, 0.15],
-    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xd9e3a4));
+    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xd9e3a4, 8, 6));
   }
   const geometry = mergeGeometries(parts);
   for (const part of parts) part.dispose();

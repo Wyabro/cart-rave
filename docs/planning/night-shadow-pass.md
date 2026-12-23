@@ -552,3 +552,9 @@ GFX-39. zanzibarPlatform.js now draws 850 wear marks and 48 scratches into both 
 ### Red Rock Rim prop materials
 
 GFX-39. The detailed deck setting enables staggered cactus spine clusters and normal relief in slickrockCacti.js via slickrockDivide.js. Existing vertex colors carry basal dust and vehicle weathering in slickrockArt.js. No new draws or collision changes. The first vehicle preview used the wrong options variable. The corrected build index-DcFVFc6G.js reached gameplay on High and Ultra. Codex self-review of .diag-captures/night36/.diag-captures/rock-final.jpg and High run-YgReNO included a fall and respawn. QA passed 4,158 tests and replay checks. Independent review and sustained performance open.
+
+### GFX-40 Red Rock and Checkout
+
+Red Rock keeps the approved materials and pad shapes. Only the small raised dots use fewer facets. Three cacti drop from 9,576 to 5,880 triangles. The 15-second samples (old40.json and new40.json) compare index-DcFVFc6G.js to index-D03tXkvx.js. High WebGL2 averaged 265.5 then 259.5 FPS. Ultra WebGPU averaged 222.8 then 233.1 FPS. One run each cannot establish a speed increase.
+
+Checkout index-BpMNbDA9.js shares a linear roughness texture on detailed register parts. Labels and collision shapes stay unchanged. Self-review covered both tiers and the Ultra driving camera. Wyatt reviews the new finish next.

@@ -644,6 +644,7 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       try {
         const cactus = scene.getObjectByName("slickrock-arena-cacti").geometry;
         const detailed = repeatScene.getObjectByName("slickrock-arena-cacti").geometry;
+        expect(detailed.index.count / 3).toBe(5 * 168 + 14 * 80);
         expect(detailed.attributes.position.array).toEqual(cactus.attributes.position.array);
         expect(detailed.attributes.color.array).not.toEqual(cactus.attributes.color.array);
         const wheels = repeatScene.getObjectByName("slickrock-jeep-wheels").geometry;

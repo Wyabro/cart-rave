@@ -501,4 +501,4 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 
 **GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
 
-**GFX-39.** Review Red Rock Rim cactus spines and lower pad dust from the driving view on High and Ultra. Check canyon vehicle finishes during a fall.
+**GFX-40.** Check the brass trim, drawer and key labels on The Last Checkout on High and Ultra. Check readability from the belts.
