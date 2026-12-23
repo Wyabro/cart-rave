@@ -45,7 +45,7 @@ it("keeps the smaller marquee, animates the vents and releases the roof mirror w
   const deck = get("reflection");
   const release = vi.spyOn(deck.getRenderTarget(), "dispose");
   expect(get("marquee").scale.toArray()).toEqual([.8,.8,.8]);
-  expect(get("rooms").children[0].count).toBe(1);
+  expect(get("rooms")).toBeUndefined();
   for (let i=0; i<200; i++) effects.update(i * 20);
   const count = get("steam").children[0].geometry.instanceCount;
   expect(count).toBeGreaterThan(0);
@@ -58,7 +58,7 @@ it("keeps the smaller marquee, animates the vents and releases the roof mirror w
   expect(release).toHaveBeenCalledOnce();
   expect(get("air").visible).toBe(true);
   effects.applyQualityTier({ skyExtras: false, reflector: false });
-  for (const name of ["air", "rooms", "marquee"]) expect(get(name).visible).toBe(false);
+  for (const name of ["air", "marquee"]) expect(get(name).visible).toBe(false);
   effects.applyQualityTier({ skyExtras: true, reflector: true });
   expect(get("reflection")).not.toBe(deck);
   effects.dispose();
@@ -75,7 +75,7 @@ it("keeps static signage and hides moving air effects with reduced motion", () =
   expect(lampOpacities(get("air"))).toEqual(before);
   expect(before.every(opacity => opacity === 1)).toBe(true);
   expect(get("air").visible).toBe(false);
-  expect(get("rooms").visible).toBe(true);
+  expect(get("rooms")).toBeUndefined();
   effects.dispose();
 });
 

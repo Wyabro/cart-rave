@@ -606,6 +606,24 @@ describe("Night Shift city architecture", () => {
     material.dispose();
   });
 
+  it("shares metal surface maps between rooftop equipment and the mast", () => {
+    const root = new THREE.Group();
+    const normalMap = new THREE.Texture();
+    const roughnessMap = new THREE.Texture();
+    const hardwareMetal = new THREE.MeshStandardMaterial({ normalMap, roughnessMap });
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, 3.4, 2.8, [], { hardwareMetal });
+    for (const key of ["stage-hardware", "ac-rotors"]) {
+      const mesh = root.getObjectByName("night-shift-" + key);
+      expect(mesh.geometry.hasAttribute("uv")).toBe(true);
+      expect(mesh.material.normalMap).toBe(normalMap);
+      expect(mesh.material.roughnessMap).toBe(roughnessMap);
+    }
+    finish.dispose();
+    hardwareMetal.dispose();
+    normalMap.dispose();
+    roughnessMap.dispose();
+  });
+
   it("animates stage EQ bars, AC turbine rotors, and tiered updraft shimmer deterministically", () => {
     const root = new THREE.Group();
     const finish = createNightShiftArenaFinish(

@@ -1262,7 +1262,7 @@ function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
  * @param {number} stageTop
  * @param {number} plinthHeight
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
- * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial }} [options]
  */
 export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
@@ -1758,9 +1758,17 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     map.needsUpdate = true;
     return map;
   };
+  // Borrow the mast finish. The level material bundle owns these textures.
+  const metal = options.hardwareMetal;
+  const hardwareDetail = metal ? {
+    normalMap: metal.normalMap,
+    roughnessMap: metal.roughnessMap,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+  } : {};
   const zinc = finishMap(false);
   const lens = finishMap(true);
   const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
+    ...hardwareDetail,
     map: zinc,
     vertexColors: true,
     metalness: 0.22,
@@ -1916,6 +1924,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
   const rotorGeometry = mergeOwnedGeometries(rotorParts);
   const rotorMaterial = new THREE.MeshStandardMaterial({
+    ...hardwareDetail,
     map: zinc,
     // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
     polygonOffset: true,

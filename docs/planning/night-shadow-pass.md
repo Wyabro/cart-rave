@@ -530,3 +530,9 @@ FPS low is 1000 divided by the mean duration in ms of the slowest 1% of frames. 
 15 of 20 rounds had no gaps over 100 ms. Of 103 gaps, 101 occurred during both Night Shift High rounds and the first Storerooms Ultra round. Other work overlapped this period. Cause unresolved. Red Rock and Sundial Ultra each had one rematch gap. No reported browser errors. All 443 local returns showed one stocked grocery group. These tests do not cover live network play or midrange hardware.
 
 Polish on the newer shared-depth build index-DmFlqhld.js folds the foil and receipt geometry in arenaAir.js without another draw call. Particles shrink near the driving camera in those four arenas and Sundial via sundialFinish.js and zanzibarPlatform.js. Night Shift unchanged. Checkout Ultra drive run-D4W6Ep passed seven seconds. Build, 4,148 tests and replay regression passed. Health passed separately after updating generated skill mirrors. Full performance tests after polish and independent review remain open.
+
+### Night Shift windows
+
+GFX-36. Fixed-view isolation on Night Shift at cam=28,4,-30,25,17,-132 and t=7000 showed a second grid crossing the physical facade. Disabling the additive room boxes removed the offset pattern. Retain the physical windows, architectural strips and tower glass. Removed the duplicate boxes and both shader paths from nightShiftEffects.js and storeroomsNightShiftTsl.js. High and Ultra detailed stage hardware and AC rotors reuse the mast metal normal and roughness maps through rooftop.js and nightShiftVisuals.js. The material bundle retains texture ownership.
+
+Codex self-review of index-BVQuzjCY.js. Two regression failures before removal. QA passed 4,158 tests and replay checks. See .diag-captures/night36/.diag-captures/windows.jpg for High before, High after and Ultra after. Ultra drive run-UFbZDT showed a fall and return with no browser errors. Independent review and sustained performance open.
