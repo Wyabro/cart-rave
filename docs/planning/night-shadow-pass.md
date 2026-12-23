@@ -540,3 +540,7 @@ Codex self-review of index-BVQuzjCY.js. Two regression failures before removal. 
 ### Night Shift window geometry
 
 GFX-37. In nightShiftVisuals.js only the window batch omits its inward face. High and Ultra submit 11,520 instead of 13,824 pane triangles. Direct writes avoid 4,096 temporary RGBA arrays. A Node test of the pane loop, five runs of 500 builds each, measured median 131 to 35 microseconds with identical bytes. No frame rate claim. Codex self-review of index-CbR_dlCJ.js, fixed High and Ultra views, 38 tests and seven-second Ultra drive run-Q7aJ78.
+
+### Sundial Station hardware
+
+GFX-37. The detailed deck setting now gives the service assemblies, booth supports and trim matching wear, roughness and relief in zanzibarPlatform.js. Fittings share the slab normal map. Lower tiers retain earlier materials. No geometry or simulation changes on Sundial. Codex self-review of index-1vHVhUHK.js on High and Ultra, including .diag-captures/night36/.diag-captures/sundetail.jpg and Ultra drive run-tZ25DE. Build and QA passed with 4,158 tests and replay regression. Visual approval, independent review and sustained timing open.

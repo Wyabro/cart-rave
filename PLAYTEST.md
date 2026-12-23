@@ -496,3 +496,5 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 2026-12-19 · CAM-01 · 056660eb · Sundial Friends High. All 13 spectator checks passed on one PC. Wyatt checks comfort. GFX-REG · 22e61858 · [Local comparisons](docs/planning/camera-arena-review.md). Codex holds the graphics patch. Sundial Medium timing remains open.
 
 **GFX-36.** Night Shift High and Ultra. Check the warm and blue windows above the roof during a turn. Check the brushed metal stage housings and spinning AC fans under neon lighting.
+
+**GFX-37.** Check Sundial booth frames, rail posts, trim and rooftop equipment in sunset light on High and Ultra. Compare against sundialMaterials=0, which also disables detailed deck wear.

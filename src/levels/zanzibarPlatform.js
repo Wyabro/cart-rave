@@ -252,18 +252,31 @@ function walkOctPerimeter(circumRadiusM, pitchM, visit) {
 
 // ===== Canvas texture builders =====
 
-/** @param {"glass"|"window"|"weathering"} kind */
+/** @param {"glass"|"window"|"weathering"|"steel"|"steelRoughness"} kind */
 function buildCoastalFinish(kind) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const rand = makeCityRng(0x710a);
-  ctx.fillStyle = "#fffaf6";
+  const rough = kind === "steelRoughness";
+  ctx.fillStyle = rough ? "#b0b0b0" : "#fffaf6";
   ctx.fillRect(0, 0, 128, 128);
-  if (kind === "weathering") {
+  if (kind === "weathering" || kind === "steel" || rough) {
     for (let i = 0; i < 850; i++) {
-      ctx.fillStyle = i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)";
+      ctx.fillStyle = rough
+        ? (i % 4 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.62)")
+        : (i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)");
       ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 4, 2 + rand() ** 3 * 18);
+    }
+    // The same seed registers scratches and salt streaks in both maps.
+    if (kind === "steel" || rough) {
+      for (let i = 0; i < 48; i++) {
+        const x = rand() * 128, y = rand() * 128;
+        ctx.fillStyle = rough ? "#737373" : "rgba(255,255,255,.74)";
+        ctx.fillRect(x, y, 2 + rand() * 10, .75);
+        ctx.fillStyle = rough ? "#fafafa" : "rgba(86,45,31,.45)";
+        ctx.fillRect(x, y + 1, 1.25, 2 + rand() * 8);
+      }
     }
   } else {
     for (let x = 0; x < 128; x += 16) {
@@ -278,7 +291,7 @@ function buildCoastalFinish(kind) {
     }
   }
   const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  map.colorSpace = rough ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 }
@@ -4502,12 +4515,21 @@ function buildDeck(scene, world, config, circumR, detailed) {
   const apothem = circumR * COS_HALF;
 
   const services = buildStationServices(apothem, config.booth, lowQ);
-  const serviceWear = buildCoastalFinish("weathering");
+  const serviceWear = buildCoastalFinish(detailed ? "steel" : "weathering");
   ownedTextures.push(serviceWear);
   const serviceMat = new THREE.MeshStandardMaterial({
     map: serviceWear,
     vertexColors: true, roughness: 0.48, metalness: 0.38,
   });
+  if (detailed) {
+    const relief = buildNormalMapFromCanvas(serviceWear.image, 1.6);
+    relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
+    serviceMat.normalMap = relief;
+    serviceMat.normalScale.setScalar(.32);
+    serviceMat.roughnessMap = buildCoastalFinish("steelRoughness");
+    serviceMat.roughness = .65;
+    ownedTextures.push(relief, serviceMat.roughnessMap);
+  }
   ownedGeometries.push(services);
   ownedMaterials.push(serviceMat);
   group.add(new THREE.Mesh(services, serviceMat));
@@ -6085,6 +6107,17 @@ function buildZanzibarBooths(
   /** @type {THREE.Texture[]} */
   const ownedTextures = [slabTex, slabNormalTex, legWearTex, trimWearTex, fabricTex];
 
+  if (serviceStandard.normalMap && serviceStandard.roughnessMap) {
+    for (const mat of [legMat, trimMat]) {
+      mat.normalMap = serviceStandard.normalMap.clone();
+      mat.roughnessMap = serviceStandard.roughnessMap.clone();
+      mat.normalMap.repeat.copy(mat.map.repeat);
+      mat.roughnessMap.repeat.copy(mat.map.repeat);
+      mat.normalScale.setScalar(.32);
+      mat.roughness = mat === legMat ? .78 : .86;
+      ownedTextures.push(mat.normalMap, mat.roughnessMap);
+    }
+  }
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
   const canopyY = B.platformY + B.platformThickness / 2 + 3.0;
@@ -6094,6 +6127,10 @@ function buildZanzibarBooths(
   const canopyGeo = buildSundialBoothCanopyGeometry(B);
   const fittingsGeo = buildSundialBoothFittingsGeometry(B);
   const fittingsMat = new THREE.MeshStandardMaterial({ map: slabTex, vertexColors: true, roughness: 0.76, metalness: 0.2 });
+  if (serviceStandard.normalMap) {
+    fittingsMat.normalMap = slabNormalTex;
+    fittingsMat.normalScale.setScalar(.3);
+  }
   const frameGeo = buildSundialBoothFrameGeometry(B);
   const bayLightGeo = buildSundialBoothBayLightGeometry(B);
   const antennaGeo = buildSundialBoothCommsGeometry();

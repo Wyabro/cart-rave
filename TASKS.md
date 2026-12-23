@@ -242,7 +242,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | GFX-7 | Codex | Review | Six approved baked maps default on High and Ultra. Final four optimized. [Evidence](docs/planning/night-shadow-pass.md#default-deck-lighting). Midrange full match pending. |
 | GFX-31 | Codex | Review | All six finishes enabled on High and Ultra. [Material checks](docs/planning/night-shadow-pass.md#material-defaults). |
 | GFX-32 | Codex | Review | [Ultra temporal AA defaults](docs/planning/night-shadow-pass.md#ultra-temporal-defaults) across six arenas. Slower hardware remains open. |
-| GFX-37 | Codex | Active | Night Shift optimization passed 38 tests and Ultra drive run-Q7aJ78. Sundial hardware active. |
+| GFX-37 | Codex | Review | [Night Shift and Sundial hardware](docs/planning/night-shadow-pass.md#night-shift-window-geometry). Two Ultra drives and QA passed. Sundial visual approval open. |
 | GFX-36 | Codex | Review | [Night Shift windows and metal](docs/planning/night-shadow-pass.md#night-shift-windows). Fixed-camera High and Ultra, Ultra drive, QA passed. Wyatt approved. |
 | GFX-35 | Codex | Review | [20 full rounds and particle polish](docs/planning/night-shadow-pass.md#full-room-rounds). Five rounds exceeded 100 ms. Wyatt stopped at 20. Checkout short drive only. |
 | GFX-34 | Codex | Review | [Arena air](docs/planning/night-shadow-pass.md#arena-air) on High and Ultra. Six Solo arenas checked. Independent review passed. Full rooms open. |
