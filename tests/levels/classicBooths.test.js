@@ -54,6 +54,9 @@ describe("Cart Rave spawn booths & pit shaft hardware (RAVE-GFX-BOOTH-1)", () =>
     // * Speaker grille must set anisotropy = 4 (was missing in pre-card code).
     const grilleFn = sliceBetween("function buildBoothGrilleTexture(", "function buildSpeakerTolexTextures()");
     expect(grilleFn).toContain("tex.anisotropy = 4");
+    expect(grilleFn).toContain("detailed ? 128 : 256");
+    expect(grilleFn).toContain("tex.repeat.set(detailed ? 4 : 3, detailed ? 8 : 5)");
+    expect(arenaSrc).toContain("new THREE.Mesh(mixerPanelGeo, mixerPanelMat)");
 
     const booths = sliceBetween("function buildBooths(", "export const CLASSIC_RECORD_RING_SEGMENTS");
     expect(booths).toContain("emissiveMap: boothMetal.emissiveMap");

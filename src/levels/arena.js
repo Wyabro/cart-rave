@@ -662,7 +662,8 @@ function buildBoothMetalTextures() {
  * @returns {THREE.CanvasTexture}
  */
 function buildBoothGrilleTexture(detailed = false) {
-  const size = 256;
+  // Tile a smaller patch at the same hole spacing and speck density.
+  const size = detailed ? 128 : 256;
   const rng = makeArenaRng(0x9a11e702);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -688,7 +689,7 @@ function buildBoothGrilleTexture(detailed = false) {
         ctx.fill();
       }
     }
-    for (let i = 0; i < 320; i += 1) {
+    for (let i = 0; i < (detailed ? 80 : 320); i += 1) {
       ctx.fillStyle = `rgba(255,255,255,${(rng() * 0.055).toFixed(3)})`;
       ctx.fillRect(rng() * size, rng() * size, 1, 1);
     }
@@ -697,7 +698,7 @@ function buildBoothGrilleTexture(detailed = false) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  tex.repeat.set(detailed ? 2 : 3, detailed ? 4 : 5);
+  tex.repeat.set(detailed ? 4 : 3, detailed ? 8 : 5);
   tex.needsUpdate = true;
   return tex;
 }
@@ -1965,7 +1966,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     forceSinglePass: true,
     side: THREE.DoubleSide,
   }));
-  const panelMats = boothColors.map((color) => createPhysicalMaterial({
+  const mixerPanelMat = createPhysicalMaterial({
     map: mixerTex.map,
     emissiveMap: mixerTex.emissiveMap,
     roughnessMap: detailed ? boothMetal.roughnessMap : null,
@@ -1974,7 +1975,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     metalness: 0.45,
     emissive: 0xffffff,
     emissiveIntensity: 0.85,
-  }));
+  });
   const dotMats = boothColors.map((color) => new THREE.MeshBasicMaterial({
     color,
     toneMapped: false,
@@ -2407,7 +2408,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       gearGroup.add(mixer);
 
       // * Backlit DJ mixer console face (channel strips, VU ladders, hot-cue pads).
-      const panel = new THREE.Mesh(mixerPanelGeo, panelMats[i]);
+      const panel = new THREE.Mesh(mixerPanelGeo, mixerPanelMat);
       panel.position.set(0, 0.525, 0);
       gearGroup.add(panel);
 
@@ -2626,7 +2627,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       boothMetal.emissiveMap, boothGrilleTex, speakerTolex.map, speakerTolex.roughnessMap, spkSideTexture,
       mixerTex.map, mixerTex.emissiveMap, scrimTex, deckRecordTex, platterWearTex,
       ...fogPuffMats, ...neonMats, ...trussLightMats, ...platMats, ...sidePanelMats,
-      ...panelMats, ...dotMats,
+      mixerPanelMat, ...dotMats,
     ],
   };
 }

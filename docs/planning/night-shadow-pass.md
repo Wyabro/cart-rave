@@ -570,3 +570,26 @@ Storerooms uses storeStaging.js and backroomsSupermarket.js to share one 128² r
 Storerooms storeStaging.js uses RG8 for the two roughness maps. Direct comparison with 2bcffe35 found all 20,480 green samples identical. Base storage dropped from 80 to 40 KiB. Nine-second Solo runs on index-BTH18zU_.js → index-CsYl6qN0.js averaged 82.1 → 102.6 FPS on High WebGL2 and 113.1 → 105.8 on Ultra WebGPU. Visible triangle counts differed and the runs do not establish a speed increase. High and Ultra close-ups preserved the tape and cardboard contrast. Ultra driving run-wWXSnA reported no errors.
 
 Cart Rave arena.js reuses existing maps for the speaker cabinet relief, turntable wear and mixer finish. The speaker grilles have shaded openings. Cool fill makes the drivers visible under the roof. Only High and Ultra with detailed materials use the changes. No lights, geometry or gameplay changes. Compare store41highrave.jpg and booth42highrave.jpg at camera 1,6,29.4,1,4.9,32.3. Wyatt reviews the booth finishes next.
+
+### GFX-43 Cart Rave optimization and six-arena checks
+
+Cart Rave arena.js now uses one shared mixer face material for four booths. Detailed grille textures use 128² instead of 256² texels, with twice the repeat count on both axes and unchanged speck density. The base RGBA texture drops from 256 to 64 KiB. Geometry and game rules are unchanged. Self-review of matched High and Ultra close-ups preserved hole spacing and contrast. Fixed-camera ten-second averages on index-BfLWG3Ws.js → index-D6qh0aO2.js were 273.2 → 270 FPS High and 210.1 → 269 Ultra. Short runs vary. The old Ultra and new High browser sessions overlapped during startup.
+
+Local all43.json covers 15 seconds of automated Solo driving per combination after warm-up, 1920 × 1080 viewport. A local copy of arena-perf-baseline adds lastCheckout, screenshots and renderer logs. High used WebGL2 and Ultra used WebGPU. All twelve reported the intended arena, no page exceptions, no missing /assets/ files and no context losses. The build stayed unchanged.
+
+| Arena | Tier | Average FPS | p99 ms | Worst frame ms |
+| --- | --- | ---: | ---: | ---: |
+| The Last Checkout | high | 192.1 | 10.8 | 53.5 |
+| Cart Rave | high | 214.8 | 10.8 | 35.7 |
+| Storerooms | high | 210.4 | 10.7 | 28.6 |
+| Sundial Station | high | 244.8 | 7.2 | 32.1 |
+| Night Shift | high | 251.2 | 7.2 | 39.3 |
+| Red Rock Rim | high | 275.7 | 7.1 | 25 |
+| The Last Checkout | ultra | 173.5 | 10.8 | 32.1 |
+| Cart Rave | ultra | 161.4 | 14.3 | 160.7 |
+| Storerooms | ultra | 175.7 | 10.8 | 64.3 |
+| Sundial Station | ultra | 193.3 | 10.7 | 32.1 |
+| Night Shift | ultra | 215.9 | 10.7 | 60.7 |
+| Red Rock Rim | ultra | 262.1 | 7.2 | 53.6 |
+
+Cart Rave Ultra repeated at 182.4 FPS with a 146.5 ms worst frame. The previous build also averaged 182.4 FPS with a 139.2 ms worst frame. The pause predates this optimization. Cause remains open. The separate ten-second Ultra drive run-Why68K reported no errors. QA passed all 4,159 tests. Local console messages included missing player-count and analytics endpoints and blocked Cloudflare telemetry. A menu audio request failed during loading but the preview directly served the full 2,140,802-byte file. No live multiplayer or full-round test in this pass.

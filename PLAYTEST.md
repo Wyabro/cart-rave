@@ -501,4 +501,4 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 
 **GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
 
-**GFX-42.** Check Cart Rave on High and Ultra. Look for visible speaker cones, steady grille detail in motion and restrained highlights on the vinyl and mixer.
+**GFX-43.** Cart Rave booth finishes approved. Check for a brief pause on Ultra during the first 15 seconds of driving, including falls.
