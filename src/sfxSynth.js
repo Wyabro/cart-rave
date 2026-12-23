@@ -204,6 +204,13 @@ export function playKillConfirm() {
 }
 
 /** Mechanical checkout bell with a bright strike and a longer metallic ring. */
+export function playBoostBleed() {
+  const playback = resolvePlayback();
+  if (!playback) return;
+  const { ctx, dest, vol, now } = playback;
+  spawnNoise(ctx, dest, "bandpass", 900, 260, .18, .12 * vol, now);
+}
+
 export function playCheckoutBell(count = 0) {
   const playback = resolvePlayback();
   if (!playback) return;

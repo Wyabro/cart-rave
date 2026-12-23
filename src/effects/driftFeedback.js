@@ -41,6 +41,13 @@ export function wheelFeedback(cart, velocity, now) {
   if (hasSurfaceFx()) sampleSurface(cart, velocity, hubs, count, now);
 }
 
+export function shoveHaze(cart, slot, now) {
+  if (!(cart?._shoveSmokeUntilMs > now) || !cart.mesh?.visible || cart.isShattering
+    || cart.respawnAtMs || cart.isSuddenDeathSpectator || cart.hopAirborne || cart.hopAwaitingLand) return;
+  const count = rearContacts(cart.mesh);
+  tireHaze(cart.mesh, hubs, count, 1, (cart._shoveSmokeUntilMs - now) / 320, slot);
+}
+
 function rearContacts(mesh) {
   const visual = mesh.userData.cartVisual;
   inverse.copy(mesh.quaternion).invert();
@@ -60,8 +67,8 @@ function rearContacts(mesh) {
   return count;
 }
 
-function drawSparks(mesh, now, slip, strength, color, count) {
-  tireHaze(mesh, hubs, count, slip, strength);
+function drawSparks(mesh, now, slip, strength, color, count, slot) {
+  tireHaze(mesh, hubs, count, slip, strength, slot);
   sparks ??= makeSparks();
   sparks.material.color.setHex(color).multiplyScalar(4);
   sparks.material.opacity = strength;
@@ -139,7 +146,7 @@ export function beginDriftFeedback(cart, camera, color, now, chargeMs, reduced) 
   const original = camera.quaternion.clone();
   const cargoX = cargo?.position.x;
   const yaw = wheels.map(w => w?.rotation.y);
-  if (contacts) drawSparks(mesh, now, slip, Math.max(spray, mix), color, contacts);
+  if (contacts) drawSparks(mesh, now, slip, Math.max(spray, mix), color, contacts, cart.slotIndex);
   camera.rotateZ(roll);
   if (cargo) cargo.position.x -= 0.08 * lean;
   wheels.forEach((w, i) => { if (w) w.rotation.y += i % 2 ? wobble : -wobble; });

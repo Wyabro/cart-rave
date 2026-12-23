@@ -1,5 +1,6 @@
 // netcode.js — partyserver + WebRTC networking, interpolation, host/client authority (extracted)
 
+import { ramContactFeedback } from "./effects/ramApproach.js";
 import { noteHit, noteSpill } from "./scoring/combatFeedback.js";
 import { podiumReplay, receiveReplay } from "./effects/replayTape.js";
 import PartySocket from "partysocket";
@@ -1812,6 +1813,7 @@ export function applySnapshotToCartBody(cart, snap) {
     // can start a newer burst before an old host end packet arrives.
     if (cart._localHostBoostLatched
       && cart.ramBoostActiveUntilMs === cart._localHostBoostUntilMs) {
+      cart._hostBoostEnded = true;
       cart.ramBoostActiveUntilMs = 0;
       cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
     }
@@ -2438,7 +2440,7 @@ function replayHostCollisionFx(msg, callbacks) {
   const slotA = Number.isFinite(msg.slotA) ? msg.slotA : -1;
   const rammerSlot = Number.isFinite(msg.rammerSlot) ? msg.rammerSlot : undefined;
   if (!msg.presentationOnly && rammerSlot >= 0 && rammerSlot === strictSlotIndexForConn(youConnId) && Number.isInteger(msg.slotB)
-      && GameState.getRoundState().phase === "running") noteHit(slotB, Boolean(msg.isBoosting));
+      && GameState.getRoundState().phase === "running") noteHit(slotB, Boolean(msg.isBoosting), nowFx, intensity);
   const pairKey = collisionFxPairKey(
     slotA,
     slotB,
@@ -2478,10 +2480,14 @@ function replayHostCollisionFx(msg, callbacks) {
   const crashOptions = { isBoosting };
   callbacks.playCollisionRef(intensity, crashOptions);
   if (GameState.getRoundState().phase === "running") {
-    callbacks.spawnTrashBurstRef(mp, intensity, "cart", crashOptions);
     // * slotB is always the victim slot (simulation queues slotA=rammer, slotB=victim).
     const rammerCart = rammerSlot != null ? carts?.[rammerSlot] : null;
     const victimCart = carts?.[slotB] ?? null;
+    const rp = rammerCart?.mesh?.position;
+    const vp = victimCart?.mesh?.position;
+    if (rp && vp) crashOptions.angle = Math.atan2(vp.z - rp.z, vp.x - rp.x);
+    ramContactFeedback(rammerCart, victimCart, intensity, carts?.[strictSlotIndexForConn(youConnId)], nowFx);
+    callbacks.spawnTrashBurstRef(mp, intensity, "cart", crashOptions);
     if (rammerCart || victimCart) callbacks.onCartImpactSquashRef(rammerCart, victimCart, intensity);
   }
   const localSlot = strictSlotIndexForConn(youConnId);

@@ -1758,7 +1758,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     const slotA = rammer.slotIndex;
     const slotB = victim.slotIndex;
     if (slotA >= 0 && slotB >= 0) {
-      if (fxIntensity > 0 && callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting);
+      if (fxIntensity > 0 && callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting, presentation);
       queueHostCollisionEvent({
         slotA,
         slotB,

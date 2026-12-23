@@ -13,17 +13,17 @@ export function noteCombo(tier) {
   if (tier > combatSummary.bestTier) combatSummary.bestTier = tier;
 }
 
-export function noteHit(slot, boosted, now = performance.now()) {
+export function noteHit(slot, boosted, now = performance.now(), intensity = 0) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= 4) return;
   recent.set(slot, now);
   // Spill and collision can arrive in either order.
   const spill = notice?.slot === slot && notice.spill && now - notice.time < 250;
-  notice = { slot, time: now, boosted, spill, hit: true };
+  notice = { slot, time: now, boosted, heavy: intensity >= .55, spill, hit: true };
 }
 
 export function noteSpill(slot, now = performance.now()) {
   const hit = notice?.slot === slot && notice.hit && now - notice.time < 900;
-  notice = { slot, time: now, hit, boosted: hit && notice.boosted, spill: true };
+  notice = { slot, time: now, hit, boosted: hit && notice.boosted, heavy: hit && notice.heavy, spill: true };
 }
 
 export function noteFall(event, local, now = performance.now()) {

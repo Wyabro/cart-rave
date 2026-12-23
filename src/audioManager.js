@@ -1592,13 +1592,10 @@ export function prefetchAmbienceAsync(keys, opts = {}) {
  * @returns {number | null} Sound ID
  */
 export function playCartCrash(intensity = 1, opts = {}) {
-  const isBoosting = Boolean(opts.isBoosting);
-  const rate = (isBoosting ? 0.72 : 0.82) + Math.random() * 0.43;
-  // * Volume floor (HIT-FEEL-1) — not an intensity gate; soft hits still play, just quieter.
-  // * AUDIO-RAM-IMPACT-1 — floor 0.25→0.45 and curve ×0.7→×1.0: cap-362/363 showed valid ids
-  // * but ~0.24 effective gain at defaults; rams were silent in the mix.
-  const floor = CONFIG.ramming?.fx?.crashVolumeFloor ?? 0.45;
-  const volume = Math.max(floor, Math.min(1, floor + (intensity ?? 1) * 1.0));
+  const strength = Math.min(1, Math.max(0, (intensity ?? 1) / 1.2));
+  const rate = 1.18 - .43 * strength + (Math.random() - .5) * .12;
+  const floor = CONFIG.ramming?.fx?.crashVolumeFloor ?? .35;
+  const volume = floor + (1 - floor) * strength;
   // * HIT-SFX-VAR-1 — random selection from 3 crash variants.
   const keys = ["cartCrash", "cartCrash2", "cartCrash3"];
   const key = keys[Math.floor(Math.random() * keys.length)];
@@ -1642,8 +1639,8 @@ export function playRamSurge(kind, strength) {
 export function playContactTap(speed01 = 0.5) {
   const keys = ["cartCrash", "cartCrash2", "cartCrash3"];
   const key = keys[Math.floor(Math.random() * keys.length)];
-  const volume = Math.min(1, Math.max(0.12, 0.12 + 0.22 * speed01));
-  return playSfx(key, undefined, { rate: 1.05 + Math.random() * 0.25, volume });
+  const volume = Math.min(.24, Math.max(.08, .08 + .16 * speed01));
+  return playSfx(key, undefined, { rate: 1.35 + Math.random() * .20, volume });
 }
 
 export function setSfxRate(key, id, rate) {

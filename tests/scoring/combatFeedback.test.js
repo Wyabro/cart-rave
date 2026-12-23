@@ -11,9 +11,9 @@ describe("Classic combat feedback", () => {
 
   it.each([true, false])("combines hit and spill in either order, spill first %s", first => {
     if (first) noteSpill(2, 10);
-    noteHit(2, true, 30);
+    noteHit(2, true, 30, .55);
     if (!first) noteSpill(2, 50);
-    expect(attackNotice(60)).toMatchObject({ slot: 2, hit: true, boosted: true, spill: true });
+    expect(attackNotice(60)).toMatchObject({ slot: 2, hit: true, boosted: true, heavy: true, spill: true });
     expect(attackNotice(1500)).toBeNull();
   });
 

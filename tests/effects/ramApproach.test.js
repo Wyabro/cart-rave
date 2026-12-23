@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fadeOutSfx, playRamRise } from "../../src/audioManager.js";
-import { clearRamRise, sampleRamApproach, updateRamRise } from "../../src/effects/ramApproach.js";
+import { missedBoost, ramContactFeedback, clearRamRise, sampleRamApproach, updateRamRise } from "../../src/effects/ramApproach.js";
 
 vi.mock("../../src/audioManager.js", () => ({
   playRamRise: vi.fn(() => 41),
@@ -19,6 +19,40 @@ function pair(now, { x = 0, y = 0, z = 9.6, speed = 20, stale = false } = {}) {
 }
 
 describe("Power Surge approach", () => {
+  it("fades a pass once, but lets a confirmed contact resolve", () => {
+    pair(100);
+    pair(500, { z: -1 });
+    pair(510, { z: -2 });
+    expect(fadeOutSfx).toHaveBeenCalledWith("powerSurge", 41, 70);
+    pair(900);
+    const local = { slotIndex: 2 };
+    const victim = { slotIndex: 0 };
+    ramContactFeedback(local, victim, .55, local, 1200);
+    expect(victim._shoveSmokeUntilMs).toBe(1520);
+    pair(1300, { z: -1 });
+    expect(fadeOutSfx).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves a miss once and suppresses a hit even on the first boost frame", () => {
+    const cart = { mesh: { visible: true }, ramBoostActiveUntilMs: 500 };
+    missedBoost(cart, 100, true);
+    ramContactFeedback(cart, {}, .19, cart, 200);
+    expect(missedBoost(cart, 500, true)).toBe(true);
+    expect(cart._bleedUntil).toBe(680);
+    expect(missedBoost(cart, 510, true)).toBe(false);
+    cart.ramBoostActiveUntilMs = 1500;
+    ramContactFeedback(cart, {}, .20, cart, 1000);
+    missedBoost(cart, 1000, true);
+    expect(missedBoost(cart, 1500, true)).toBe(false);
+    cart.ramBoostActiveUntilMs = 2500;
+    missedBoost(cart, 2000, true);
+    cart.ramBoostActiveUntilMs = 0;
+    cart._hostBoostEnded = true;
+    expect(missedBoost(cart, 2400, true)).toBe(true);
+    expect(missedBoost(cart, 2416, true)).toBe(false);
+    expect(cart._bleedUntil).toBe(2580);
+  });
+
   it("uses relative motion and plays one rise for a fast approach in either direction", () => {
     pair(100);
     pair(116, { z: 9.28 });

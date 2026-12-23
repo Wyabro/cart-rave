@@ -454,7 +454,7 @@ export function getAmbientParticles() {
  * @param {{ isBoosting?: boolean, angle?: number, onSurge?: () => void }} [opts] Optional ram FX modifiers.
  */
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
-  const isBoosting = Boolean(opts.isBoosting);
+  const isBoosting = Boolean(opts.isBoosting) && intensity >= .55;
   const safeI = Number.isFinite(intensity) ? intensity : 0;
   const clampedI = clamp(safeI, 0, 1.35);
   if (type === "cart" && sceneRef && position) {

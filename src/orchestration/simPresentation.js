@@ -1,8 +1,11 @@
+import { ramContactFeedback } from "../effects/ramApproach.js";
+
 // Consume contacts synchronously. Cart identity is live, vector samples are owned
 // by the event. Never defer physical debris creation past a physics step.
 export function contactPresentation(effects) {
   return {
     onRamContact({ rammer, victim, intensity, boosted, midpoint, fromX, fromZ, localCart, isHost }) {
+      ramContactFeedback(rammer, victim, intensity, localCart, performance.now());
       const opts = { isBoosting: boosted };
       effects.playCollision?.(intensity, opts);
       if (midpoint) effects.spawnTrashBurst?.(midpoint, intensity, "cart", { ...opts, angle: Math.atan2(-fromZ, -fromX) });

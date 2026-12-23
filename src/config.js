@@ -274,7 +274,7 @@ const physics = {
       // * Crash SFX volume floor (not an intensity gate — SFX still fires when fxIntensity > 0).
       // * AUDIO-RAM-IMPACT-1: raised 0.25→0.45; cap-362/363 proved the path but rams sat at
       // * ~0.24 effective gain under default sliders — inaudible against music.
-      crashVolumeFloor: 0.45, // unitless — playCartCrash volume max(floor, floor + intensity * 1.0)
+      crashVolumeFloor: 0.35, // Crash gain reaches unity at intensity 1.2.
       // * FEEL-POLISH-1: heavy boosted ram micro-hitstop (presentation-only, lighter than 80ms KO hitstop)
       heavyHitStopCooldownMs: 600, // ms between boosted pose freezes
       heavyHitStopMs: 30, // ms — ~2-frame pose freeze on heavy boosted rams

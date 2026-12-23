@@ -63,13 +63,13 @@ export function sprayWater(mesh, hubs, count, rate) {
 }
 
 const point = new THREE.Vector3();
-export function tireHaze(mesh, hubs, count, slip, strength) {
+export function tireHaze(mesh, hubs, count, slip, strength, slot = 0) {
   if (!pool || Math.abs(slip) <= .15) return;
   const rate = Math.min(90, Math.abs(slip) * 185) * strength;
   for (let i = 0; i < count; i++) {
     point.copy(hubs[i]).applyQuaternion(mesh.quaternion).add(mesh.position);
     point.y += .12;
-    pool.tire(i, point, rate);
+    pool.tire(slot * 2 + i, point, rate);
   }
 }
 
