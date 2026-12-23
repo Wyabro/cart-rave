@@ -60,6 +60,16 @@ it.each([[-1, "floor", 4], [-2, "edge", 0.2], [-3, "edge", 0.2]])(
   },
 );
 
+it("counts a guest's boost contact when the host wins a clash without awarding a guest hit", () => {
+  resetCombatFeedback();
+  carts[0].ramBoostActiveUntilMs = performance.now() + 1000;
+  const collisions = [{ slotA: 1, slotB: 0, rammerSlot: 1, clash: true, isBoosting: true,
+    intensity: 1.35, midpoint: { x: 0, y: 1, z: 0 } }];
+  hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 7, tHost: 1000, carts: [], collisions }), "host");
+  expect(carts[0]._boostHitLanded).toBe(true);
+  expect(attackNotice()).toBeNull();
+});
+
 it("keeps the original three arguments for a ram", () => {
   context = { onCartImpactSquash: vi.fn() };
   replay(0, 1);

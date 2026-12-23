@@ -1562,12 +1562,12 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
  * physics, attribution, combo, or tail writes. Reconcile replay stays quiet via
  * the localRammerOptimistic gate, exactly as before.
  */
-function emitRamContact(rammer, victim, rp, vp, intensity, boosted, callbacks, isHost) {
+function emitRamContact(rammer, victim, rp, vp, intensity, boosted, clash, callbacks, isHost) {
   if (!callbacks?.onRamContact) return;
   const localCart = callbacks.localCart;
   if (!isHost && (localCart !== rammer || intensity <= 0)) return;
   callbacks.onRamContact({
-    rammer, victim, intensity, boosted, localCart, isHost,
+    rammer, victim, intensity, boosted, clash, localCart, isHost,
     fromX: -_toVictim.x, fromZ: -_toVictim.z,
     midpoint: GameState.getRoundState().phase === "running"
       ? { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 }
@@ -1605,7 +1605,7 @@ function facesContact(cart, sign) {
 function rebound(cart, other, incoming, boosted, liveOut) {
   const mass = getBodyMass(cart.body);
   const weight = clamp(getBodyMass(other.body) / mass, 0.8, 1.2);
-  const target = Math.min(20, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
+  const target = Math.min(25, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
   return clamp((target - liveOut) * mass, 0, CONFIG.ramming.maxImpulse);
 }
 
@@ -1687,7 +1687,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, isRammerBoosting).fxIntensity;
   }
   if (presentation > 0) {
-    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, callbacks, isHost);
+    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, clash, callbacks, isHost);
     victim.lastRamTimeMs = nowMs;
     rammer.lastRamTimeMs = nowMs;
   }
@@ -1764,6 +1764,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
         slotB,
         rammerSlot: rammer.slotIndex,
         isBoosting: isRammerBoosting,
+        clash,
         presentationOnly: fxIntensity <= 0,
         intensity: presentation,
         midpoint: { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 },

@@ -33,6 +33,14 @@ describe("Power Surge approach", () => {
     expect(fadeOutSfx).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])("only a mutual clash counts when the other cart gets credit (clash %s)", clash => {
+    const local = { mesh: { visible: true }, ramBoostActiveUntilMs: 500 };
+    missedBoost(local, 100, true);
+    ramContactFeedback({}, local, 1.35, local, 200, clash);
+    expect(missedBoost(local, 500, true)).toBe(!clash);
+    expect(local._bleedUntil > 500).toBe(!clash);
+  });
+
   it("resolves a miss once and suppresses a hit even on the first boost frame", () => {
     const cart = { mesh: { visible: true }, ramBoostActiveUntilMs: 500 };
     missedBoost(cart, 100, true);

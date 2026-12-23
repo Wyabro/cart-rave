@@ -2486,7 +2486,7 @@ function replayHostCollisionFx(msg, callbacks) {
     const rp = rammerCart?.mesh?.position;
     const vp = victimCart?.mesh?.position;
     if (rp && vp) crashOptions.angle = Math.atan2(vp.z - rp.z, vp.x - rp.x);
-    ramContactFeedback(rammerCart, victimCart, intensity, carts?.[strictSlotIndexForConn(youConnId)], nowFx);
+    ramContactFeedback(rammerCart, victimCart, intensity, carts?.[strictSlotIndexForConn(youConnId)], nowFx, msg.clash === true);
     callbacks.spawnTrashBurstRef(mp, intensity, "cart", crashOptions);
     if (rammerCart || victimCart) callbacks.onCartImpactSquashRef(rammerCart, victimCart, intensity);
   }

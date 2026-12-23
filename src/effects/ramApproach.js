@@ -9,10 +9,12 @@ let riseTarget = null;
 let riseId = null;
 let riseUntil = -Infinity;
 
-export function ramContactFeedback(rammer, victim, intensity, local, now) {
+export function ramContactFeedback(rammer, victim, intensity, local, now, clash = false) {
   if (victim && intensity >= .55) victim._shoveSmokeUntilMs = now + 320;
   if (!local || !rammer || !victim) return;
-  if (local === rammer && intensity >= .20 && (local.ramBoostActiveUntilMs > now || local._boostFxUntil)) {
+  // Both noses connected in a clash even though only one cart gets hit credit.
+  const connected = local === rammer || (clash && local === victim);
+  if (connected && intensity >= .20 && (local.ramBoostActiveUntilMs > now || local._boostFxUntil)) {
     local._boostContactUntil = local.ramBoostActiveUntilMs;
     local._boostHitLanded = true;
   }

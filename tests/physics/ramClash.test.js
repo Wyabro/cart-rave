@@ -67,15 +67,23 @@ it("rebounds both carts, credits one hit and sends one collision", () => {
   expect(a.pendingRam.impulse.z).toBeCloseTo(19.2);
   expect(b.pendingRam.impulse.z).toBeCloseTo(-19.2);
   expect(record).toHaveBeenCalledOnce();
-  expect(drainHostCollisionBatch()).toHaveLength(1);
+  expect(drainHostCollisionBatch()).toMatchObject([{ clash: true }]);
 });
 
-it("caps the boosted side at 20 m/s without equalizing the two rebounds", () => {
+it("allows a boosted hit above 20 m/s without equalizing the two rebounds", () => {
   const [a, b] = pair(20, 20);
   a.ramBoostActiveUntilMs = 1100;
   hit([a, b]);
   expect(a.pendingRam.impulse.z / 2).toBeCloseTo(17);
-  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-21.25);
+});
+
+it("caps both boosted rebound targets at 25 m/s", () => {
+  const [a, b] = pair(26, 26);
+  a.ramBoostActiveUntilMs = b.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(25);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-25);
 });
 
 it("requires nose alignment and skips extra force on sustained touches", () => {

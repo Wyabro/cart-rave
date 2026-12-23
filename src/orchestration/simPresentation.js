@@ -4,8 +4,8 @@ import { ramContactFeedback } from "../effects/ramApproach.js";
 // by the event. Never defer physical debris creation past a physics step.
 export function contactPresentation(effects) {
   return {
-    onRamContact({ rammer, victim, intensity, boosted, midpoint, fromX, fromZ, localCart, isHost }) {
-      ramContactFeedback(rammer, victim, intensity, localCart, performance.now());
+    onRamContact({ rammer, victim, intensity, boosted, clash, midpoint, fromX, fromZ, localCart, isHost }) {
+      ramContactFeedback(rammer, victim, intensity, localCart, performance.now(), clash);
       const opts = { isBoosting: boosted };
       effects.playCollision?.(intensity, opts);
       if (midpoint) effects.spawnTrashBurst?.(midpoint, intensity, "cart", { ...opts, angle: Math.atan2(-fromZ, -fromX) });
