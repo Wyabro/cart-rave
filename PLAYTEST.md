@@ -66,7 +66,7 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **RAM-CUES** — Use a fresh build in Solo Classic and Friends. Compare a scrape, boosted graze, clean shove and boosted shove. Check cyan HIT, gold SHOVE or BOOST SHOVE, sparks toward the victim and rear-wheel smoke. Miss a boost and listen for a soft fade as the trail shrinks. A landed boost should end quietly.
 
-**RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Both carts should rebound. Repeat with boost on one cart. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
+**RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Check that both carts bounce back a little farther at 0.85 and still recover in time to steer near the rim. Repeat with boost on one cart. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 

@@ -63,10 +63,19 @@ it("rebounds both carts, credits one hit and sends one collision", () => {
   const record = vi.spyOn(state, "recordHit");
   const [a, b] = pair(16, 16, -4, -4);
   hit([b, a]);
-  expect(a.pendingRam.impulse.z).toBeCloseTo(16);
-  expect(b.pendingRam.impulse.z).toBeCloseTo(-16);
+  // Each target is 13.6 m/s. Rapier already supplied 4 m/s to each cart.
+  expect(a.pendingRam.impulse.z).toBeCloseTo(19.2);
+  expect(b.pendingRam.impulse.z).toBeCloseTo(-19.2);
   expect(record).toHaveBeenCalledOnce();
   expect(drainHostCollisionBatch()).toHaveLength(1);
+});
+
+it("caps the boosted side at 20 m/s without equalizing the two rebounds", () => {
+  const [a, b] = pair(20, 20);
+  a.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(17);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
 });
 
 it("requires nose alignment and skips extra force on sustained touches", () => {
