@@ -604,6 +604,7 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishBay = forPlay && composer?.isWebGpuPipeline ? GroceryPool.prepareSpareBay(scene) : null;
       const finishDrift = forPlay ? prepareDriftSparks(scene) : null;
       const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
         id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
@@ -726,6 +727,7 @@ export function createLevelOrchestration(deps) {
         finishContact?.();
         finishSparks?.();
         finishDrift?.();
+        finishBay?.();
         finishImpacts?.();
         finishKoWarmup?.();
         for (const mesh of warmMeshes) mesh.frustumCulled = true;

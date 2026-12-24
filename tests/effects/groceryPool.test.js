@@ -307,6 +307,28 @@ describe("groceryPool QA & upgrades", () => {
     });
   });
 
+  it("keeps one warmed spare bay until the pool is replaced", async () => {
+    const stage = new THREE.Scene();
+    const finish = GroceryPool.prepareSpareBay(stage);
+    const bay = stage.getObjectByName("spareCargoBay");
+    const disposed = vi.fn();
+    let meshes = 0;
+    bay.traverse((child) => {
+      if (!child.isInstancedMesh) return;
+      meshes += 1;
+      expect(child.visible && child.count > 0 && !child.frustumCulled).toBe(true);
+      child.addEventListener("dispose", disposed);
+    });
+    expect(meshes).toBe(12);
+    finish();
+    expect(bay.parent).toBeNull();
+    GroceryPool.resetSpills();
+    expect(disposed).not.toHaveBeenCalled();
+    GroceryPool.prepareSpareBay(stage)();
+    await GroceryPool.init(new THREE.Scene(), createMockWorld());
+    expect(disposed).toHaveBeenCalledTimes(12);
+  });
+
   it("hides idle spill InstancedMeshes, reveals on spill, guards NaN inputs, and hides again on resetSpills", () => {
     const spillMeshes = scene.children.filter((c) => c instanceof THREE.InstancedMesh);
     expect(spillMeshes.length).toBe(6);

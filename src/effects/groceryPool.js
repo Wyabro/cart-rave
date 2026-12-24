@@ -158,6 +158,9 @@ let activeSlotCount = 0;
 /** @type {Map<THREE.Object3D, () => void>} At most one detached batch per cart root. */
 const pendingBayDisposals = new Map();
 
+/** @type {THREE.Group | null} Spare bay that keeps the cargo pipelines in use. */
+let spareBay = null;
+
 /**
  * * Fixed 30-slot basket fill grid (15 floor · 10 mid · 5 crest).
  * * Hoisted to module scope so populateCargoBay allocates zero grid objects per respawn.
@@ -676,6 +679,30 @@ export function removeCargoBaysFromMesh(mesh, { deferInstanceDispose = false } =
   frame = requestAnimationFrame(() => {
     if (pendingBayDisposals.get(mesh) === release) frame = requestAnimationFrame(release);
   });
+}
+
+/**
+ * WebGPU drops a pipeline with its last user. The bots' warmed bays held the
+ * cargo pipelines only until each bot's first knockout. After that, every player
+ * respawn rebuilt them. Draw one spare bay during warmup and keep it off the
+ * scene until the pool is replaced.
+ * @param {THREE.Scene} scene
+ * @returns {(() => void) | null}
+ */
+export function prepareSpareBay(scene) {
+  if (loadedGeometries.length === 0) return null;
+  if (!spareBay) {
+    spareBay = createCargoBay();
+    spareBay.name = "spareCargoBay";
+    spareBay.position.y = -500;
+    spareBay.traverse((child) => {
+      child.visible = true;
+      child.frustumCulled = false;
+      if (child instanceof THREE.InstancedMesh) child.count = Math.max(1, child.count);
+    });
+  }
+  scene.add(spareBay);
+  return () => spareBay?.removeFromParent();
 }
 
 /**
@@ -1450,6 +1477,11 @@ export function update(_dt, now, scatter = false) {
  */
 function dispose(scene, world) {
   for (const release of pendingBayDisposals.values()) release();
+  spareBay?.removeFromParent();
+  spareBay?.traverse((child) => {
+    if (child instanceof THREE.InstancedMesh) child.dispose();
+  });
+  spareBay = null;
   pendingSpills.length = 0;
   pendingBays.length = 0;
   activeSlotCount = 0;
