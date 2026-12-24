@@ -14,7 +14,7 @@ function normalizeTurn(value) {
     ? Math.round(value / TURN_STEP) * TURN_STEP : 100;
 }
 
-const MOTION_BLUR_DEFAULT = 50;
+const MOTION_BLUR_DEFAULT = 75;
 
 function normalizeBlur(value) {
   return Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : MOTION_BLUR_DEFAULT;

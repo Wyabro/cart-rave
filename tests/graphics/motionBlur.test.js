@@ -140,7 +140,7 @@ describe("motion blur setting", () => {
   });
 
   it("is off by default and only reaches Ultra", () => {
-    expect(settingsStore.getState()).toMatchObject({ motionBlur: false, motionBlurStrength: 50 });
+    expect(settingsStore.getState()).toMatchObject({ motionBlur: false, motionBlurStrength: 75 });
     expect(wantsMotionBlur("ultra")).toBe(false);
     settingsStore.getState().setMotionBlur(true);
     expect(["low", "medium", "high", "ultra"].map(wantsMotionBlur)).toEqual([false, false, false, true]);

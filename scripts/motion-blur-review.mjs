@@ -1,6 +1,6 @@
 // Matched motion blur checks on Ultra WebGPU. Local evidence only.
 // node scripts/motion-blur-review.mjs <new folder> [--arena=rooftop] [--seconds=20] [--size=1920x1080]
-//   [--variants=off,30,50,100] [--taa=0]     matched videos, one simulated frame at a time
+//   [--variants=off,30,50,75,100] [--taa=0]     matched videos, one simulated frame at a time
 //   --timing                                 GPU cost, alternating off and on in one live round
 // Every strength redraws the same finished scene frame, so the clips match exactly.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -17,7 +17,7 @@ const taa = option("taa", "1");
 const seconds = Number(option("seconds", "20"));
 const [width, height] = option("size", "1920x1080").split("x").map(Number);
 const timing = args.includes("--timing");
-const variants = option("variants", "off,50").split(",");
+const variants = option("variants", "off,75").split(",");
 const outDir = option("build", dir + "/build");
 
 if (!option("build")) await build({
@@ -174,7 +174,7 @@ try {
     page.on("console", m => { if (m.type() === "error" || /GPUValidation|Invalid/.test(m.text())) errors.push(m.text()); });
     await page.addInitScript(stage, { timing, level });
     const query = new URLSearchParams({ room: "solo", diag: "1", analytics: "off", level, preset: "ultra", taa,
-      motionBlur: timing ? "50" : "100" });
+      motionBlur: timing ? "75" : "100" });
     await page.goto(url + "?" + query);
     await page.waitForFunction(() => window.review.running, null, { timeout: 60000, polling: 250 }).catch(async e => {
       await page.screenshot({ path: `${dir}/stuck.png` });

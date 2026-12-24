@@ -1,10 +1,10 @@
 # GFX-38 · Motion blur
 
-Optional motion blur on Ultra WebGPU. Off by default until Wyatt approves it. Night Shift is the reference arena. The pass has no arena list, so it runs on any arena once a player turns it on. Only Night Shift has been checked.
+Optional motion blur on Ultra WebGPU. Off by default. Wyatt approved the look at 75 on Night Shift on 2026-12-23. Night Shift is the reference arena. The pass has no arena list, so it runs on any arena once a player turns it on. Only Night Shift has been checked.
 
 | Control | Effect |
 |------|------|
-| Settings, Graphics, MOTION BLUR | Toggle and strength from 0 to 100. Starts at 50. Disabled below Ultra. |
+| Settings, Graphics, MOTION BLUR | Toggle and strength from 0 to 100. Starts at 75. Disabled below Ultra. |
 | `?motionBlur=1`, `?motionBlur=30`, `?motionBlur=0` | On, on at 30, or off for one visit. Saves nothing until the player changes the setting. |
 | `?ablate=motionblur` | Leaves the pass out. |
 
@@ -42,7 +42,9 @@ Two runs, first / second.
 | 1% low | 90.9 / 56.1 fps | 53.9 / 90.6 fps |
 | Worst frame | 14.5 / 57.0 ms | 34.6 / 14.5 ms |
 
-Each run had one long pause, once with blur on and once with it off. It sets the 1% low for that side, so these runs show no stall caused by blur. With the exposure forced to 20 times normal, the GPU median rose by 0.01 to 0.03 ms.
+Each run had one long pause, once with blur on and once with it off. It sets the 1% low for that side, so these runs show no stall caused by blur. At 75, the starting strength, one run gave a GPU median of 0.703 ms off and 0.752 ms on, and a GPU p99 of 0.779 and 0.869 ms. The frame median was 3.6 ms and the frame p99 10.8 ms on both sides. The worst frame was 57.2 ms off and 17.7 ms on.
+
+With the exposure forced to 20 times normal, the GPU median rose by 0.01 to 0.03 ms.
 
 Turning blur on during a round compiles its shader once. The worst frame around that switch was 35 to 43 ms. The worst frame around switching off, which came first in each run, was 56 to 57 ms.
 
@@ -64,6 +66,6 @@ Measure on midrange hardware before building it. High is the tier for slower GPU
 
 ## Open
 
-- Wyatt judges the look and the default strength.
+- Wyatt decides if blur should start on for Ultra.
 - Midrange GPUs, Friends rooms, full matches and the other five arenas are unchecked.
 - Independent code review. Claude has reviewed its own work only.
