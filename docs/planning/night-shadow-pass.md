@@ -648,7 +648,19 @@ Each warm-up view now draws in its own three.js frame. Before this, a second dra
 | Sundial Station, 1 pair | 6.3 s | 2.4 s |
 | Night Shift, 1 pair | 10.1 s | 2.6 s |
 | Red Rock Rim, 1 pair | 5.9 s | 2.8 s |
+| Cart Rave, browser limited to 4 cores, 2 pairs | 20.3 s | 8.2 s |
+
+**Stutter.** Three alternating pairs each, 1920 x 1080 Ultra. No new large shader is created during play.
+
+| Worst frame, ms | Before | After |
+| --- | --- | --- |
+| Cart Rave, 15 s | 32 to 36 | 29 to 43 |
+| Cart Rave repeated falls, 30 s | 32 to 39 | 39 to 43 |
+| Night Shift, 15 s | 29 to 39 | 36 to 39 |
+| Red Rock Rim, 15 s | 39 to 57 | 32 to 57 |
+
+Each run had 0 to 2 frames over 33 ms. The GFX-44 pause was 143 to 207 ms. Motion blur draws during a boost, and the standing views match. One pair each on the code merged with 0d0aad79 loaded Cart Rave in 6.3 s instead of 20.2 and Storerooms in 4.2 instead of 14.1.
 
 **Behavior change.** The Quick Play arena rotation warms up without a loading screen. It used to freeze while shaders compiled. Parts of the new arena may now appear late. Not tested.
 
-Local evidence is in .diag-captures/ultra-load/.diag-captures. measure.mjs and measure-menu.mjs time the load. See ab-*.json, menu-*.json and six-*.json.
+Local evidence is in .diag-captures/ultra-load/.diag-captures. measure.mjs and measure-menu.mjs time the load. See ab-*.json, menu-*.json, six-*.json, rep-*.json, slow-*.json and merged-*.json.
