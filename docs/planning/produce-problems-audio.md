@@ -111,3 +111,35 @@ Use a 16-bar, 32-second source. Cut a short opening to the assembly and badge sh
 | Spoken lines | Individual mono Opus files, 48 kHz, 48 kbps target. One file per cue. | Voice |
 
 The master mute covers all three groups. All scene cues play once. The game fades them on skip and stops them when the page hides. Subtitles stay visible with audio off.
+
+## CH1-CUT audit (2026-12-23)
+
+All 42 `.opus` files in `public/sounds/cup/` were verified against active shot tables in `src/ui/cupShots.js` and `src/ui/*Shots.js`, and all 10 scenes plus Identity Theft were verified in live Chrome WebGL GPU playback (`.diag-captures/ch1-cut/report.json`).
+
+### Remaining temporary audio
+
+- **34 active temporary TTS voice takes** (`public/sounds/cup/`):
+  - Scene 1 (`opening`): `VHS_001`, `VHS_002`, `VHS_003` (3 · Microsoft Zira).
+  - Scene 2 (`expression`): `BR_KAREN_01–03` (3 · Zira), `BR_KEVIN_01–02` (2 · David).
+  - Scene 3 (`principle`): `PP03_KEVIN_01–02`, `PP03_WAYNE_01–02`, `PP03_GARY_01–02` (6 · David).
+  - Scene 4 (`award`): `PP04_GARY_01–02` (2 · David).
+  - Scene 5 (`road`): `PP05_WAYNE_01` (1 · David).
+  - Scene 6 (`lift`): `WAYNE_006`, `KAREN_007`, `KEVIN_008`, `KEVIN_013`, `WAYNE_007` (5 · pitch-shifted Zira).
+  - Scene 7 (`refreshments`): `PP07_GARY_01` (1 · David).
+  - Scene 8 (`dennis`): `GARY_006`, `GARY_007` (2 · Zira), `PP08_GARY_01`, `PP08_KEVIN_01` (2 · David).
+  - Scene 9 (`manager` inserts & victory): `GARY_001`–`GARY_005`, `GARY_008`, `GARY_009` (7 · pitch-shifted Zira).
+  - Scene 10 (`late`): 0 voice lines (silent visual gag + synthesized SFX).
+- **5 unused or unreachable prototype takes still in `public/sounds/cup/`**:
+  - **Unused**: `KAREN_001.opus` (“This cart is still in its packaging.”), `KEVIN_001.opus` (“Finally. A worthy rival.”).
+  - **Unreachable in Chapter 1** (generic dock `travel` fallback only): `KAREN_003.opus`, `KAREN_014.opus`, `WAYNE_001.opus`. Skip recording these unless Wyatt keeps them for Chapters 2–6.
+- **3 temporary scene score tracks**: `orientation-score.opus` (Scene 1), `PP03-fanfare.opus` (Scene 3 & Scene 8 opening), `PP06-ascent.opus` (Scene 6).
+- **Baked prototype film**: `public/cinematics/identity-theft.mp4` (temporary Zira voice, temporary music/SFX mix, burned-in English captions, fixed pink `Cart #128` look instead of the player's customized cart).
+- **Synthesized cues & boss music**: All scene Foley/ambience and the Scene 9 victory choir chord remain Web Audio synth in `src/ui/cupSceneSound.js`. Gary’s boss fight still uses ordinary Storerooms music + synth cues; Gary’s 11 in-fight text barks (`src/modes/garyFight.js`) have no voice takes.
+
+### Dialogue & clarity notes for Wyatt
+
+1. **Duplicate punchline — “That was organic.”**: Used both as Gary’s first returned-banana text bark in Phase 1 (`src/modes/garyFight.js:316`) and as his quiet victory punchline (`GARY_001` in Scene 9). Consider replacing the Phase 1 bark so `GARY_001` lands fresh at defeat.
+2. **Repeated accusation — “I’ve had this color since I saw you with it.”**: Spoken in Scene 2 (`BR_KEVIN_02`) and repeated inside `identity-theft.mp4` (`cupScene.js` fallback text too). If Match 1 + Match 2 trigger Identity Theft quickly, confirm whether the screenplay’s shorter “That’s identity theft.” alternate reads better, and note the video still shows fixed pink `Cart #128`.
+3. **Crossover bark — “Please take a number.”**: Gary says this on his second Phase 1 shrug (`src/modes/garyFight.js:326`), echoing Karen’s `Take a Number` dispenser. Confirm whether intentional or swap to a produce-policy line.
+4. **Cold first-frame spike on Scenes 1 & 10**: On RTX 4090 WebGL High, all 10 scenes ran at a 3.6 ms median (p95 3.7–7.2 ms on Scenes 2–10), except cold first-ever draws of Scene 1 (`max 432 ms`) and auto-triggered Scene 10 (`max 411 ms`, dropping to `7.1 ms` on warm replay) because `opening` and `late` lack a `warm()` pre-pass.
+
