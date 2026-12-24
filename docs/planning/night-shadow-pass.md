@@ -596,9 +596,33 @@ Cart Rave Ultra repeated at 182.4 FPS with a 146.5 ms worst frame. The previous 
 
 ### GFX-44 Cart Rave Ultra pause
 
-Paused for integration at Wyatt's request. No runtime fix yet. In the night36 worktree, run the local probe against a fresh client build from the integrated branch. The original command was
+Fixed on claude/project-thread-9i8gne, based on 1db5d437. Three first-use gaps, each fixed in the hidden play-entry render. No change to materials, geometry, lights or rules. Self-review on an RTX 4090.
 
+1. **Stage speaker grille.** The merged speaker grille mesh in stage.js (stageGrilleMat, under classicMainStageGroup) was drawn in warmup only by the floor mirror and the arena light probe. Both loading cameras face away from the stage. Its main-pass pipeline has three color targets and was built when the player first turned toward the stage. The pause and this pipeline coincided in all 12 original-build runs on the normal route. levelOrchestration.js now includes the stage in warmMeshes.
+2. **Drift sparks.** driftFeedback.js created four small pipelines on the first slide. Pauses of 57 to 75 ms coincided in some runs on Cart Rave, Storerooms and The Last Checkout. prepareDriftSparks now draws them in warmup.
+3. **Groceries after a respawn.** WebGPU drops a pipeline with its last user. The bots' hidden warmup bays kept the grocery pipelines loaded until each bot's first knockout. After all three, every player respawn rebuilt three pipelines. Releasing those bays at the start of a run reproduced it on 4 of 4 respawns in the original build (54 to 64 ms) and 0 of 4 with the fix. prepareSpareBay in groceryPool.js now holds one spare bay off the scene until the pool is replaced.
 
-    node .diag-captures/trace44.mjs --dist .diag-captures/all43 --arenas classicRecord --presets ultra --duration 20000 --out .diag-captures/b44.json
+| Cart Rave Ultra, fresh browser per run | Runs | Before, worst frame | After, worst frame |
+| --- | ---: | --- | --- |
+| Normal route, 15 s | 4 + 4 | 143 to 207 ms | 32 to 47 ms |
+| Repeated falls, 30 s, 7 to 8 player falls per run | 3 + 3 | 29 to 39 ms | 32 to 39 ms |
+| Falls with bot bays released, 18 s | 1 + 1 | 64 ms | 43 ms |
 
-Use new output paths to preserve the baseline. In b44.json, runs[0].sample.trace shows vertex and fragment modules of lengths 6936 and 63040 and renderPipeline_MeshPhysicalMaterial_441 at 29249 ms, followed by a queue completion delay of 164.4 ms during a 164.3 ms frame. This is correlation. Pipeline IDs vary, and queue completion includes scheduling delays. Identify the object and pass from the shader and draw call before changing warm-up. Compare multiple cold browser starts and first falls, impacts and respawns on the same driving route. Preserve approved materials, gameplay and WebGPU Ultra. Keep probes out of shipping code. See GFX-43 for previous-build timing. After the pause, follow GFX-RELEASE in TASKS.md.
+The fall route seldom turns toward the stage, so it did not show the first pause in the original build. The first repeated-fall comparison was discarded because it lacked the grocery fix.
+
+| Arena, 15 s, worst frame ms | High before | High after | Ultra before | Ultra after |
+| --- | ---: | ---: | ---: | ---: |
+| The Last Checkout | 35.6 | 32.1 | 67.9 | 32.2 |
+| Cart Rave | 32.2 | 24.9 | 164.2 | 35.7 |
+| Storerooms | 35.7 | 35.7 | 57.2 | 39.4 |
+| Sundial Station | 39.2 | 207.2 | 32.2 | 28.6 |
+| Night Shift | 35.7 | 39.3 | 42.8 | 35.8 |
+| Red Rock Rim | 42.9 | 35.6 | 39.3 | 53.5 |
+
+High used WebGL2 and Ultra used WebGPU at 1920 x 1080. No page errors, missing assets or context losses. The Ultra before column is from an earlier session than the after column.
+
+**Open.** Sundial Station High paused for 207 ms in the final run. Repeats paused for 118 ms in one of two runs on both the original and fixed builds, while another capture was running. The time was in script, not pipelines. Red Rock Rim Ultra had one 53.5 ms frame with no pipeline created near it. Neither cause is known. Live multiplayer, a full round and midrange hardware were not tested.
+
+**Loading.** Cart Rave Ultra spends 18 to 29 s compiling shaders in a fresh browser on the RTX 4090. The original build averaged 21.6 s over 20 runs. The final build averaged 25.1 s over 5 and its near-identical predecessor 22.5 s over 5. The ranges overlap, so a small added load cost is possible but not shown. waitForGpuIdle stops waiting after 25 s, so slower computers could start a round with shaders still queued. The other arenas took 4 to 13 s on Ultra. See GFX-LOAD in TASKS.md.
+
+Local evidence is in .diag-captures/gfx44/.diag-captures. trace44c.mjs and probe44.js name the object, material and pass for each pipeline. See z-*.json, h-*.json, drop-*.json, sun-*.json and six-*.json. Builds index-DSGWrt9x.js before and index-Cty2ygBj.js after.
