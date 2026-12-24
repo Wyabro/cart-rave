@@ -154,6 +154,36 @@ describe("Officer Earl · live host rules", () => {
     expect(fight.terminal).toEqual({ won: true, clean: fight.alarms === 0, trick: false });
   });
 
+  it("lets a hit during a stun pass without a block", () => {
+    const { fight, hero, hit, hide, tick } = roof(1, "easy");
+    hit();
+    hide();
+    hit();
+    expect(fight.phase).toBe(2);
+    tick(76); // past the hit cooldown, still inside the stun
+    expect(fight.time).toBeLessThan(fight.stunUntil);
+    const cues = fight.cues.length, misses = fight.misses;
+    hero.body.applyImpulse.mockClear();
+    hit();
+    expect(fight.cues).toHaveLength(cues);
+    expect(fight.misses).toBe(misses);
+    expect(hero.body.applyImpulse).not.toHaveBeenCalled();
+  });
+
+  it("credits the knockout when both carts go over the edge", () => {
+    const { fight, hero, earl, hit, tick } = roof(3);
+    tick(110);
+    hit();
+    earl.pos.y = -1.5;
+    expect(fight.isFalling()).toBe(true);
+    hero.pos.y = -3;
+    tick();
+    expect(fight.terminal).toBeNull();
+    earl.pos.y = -3;
+    tick();
+    expect(fight.terminal?.won).toBe(true);
+  });
+
   it("ends the attempt when the player falls", () => {
     const { fight, hero, tick } = roof(3);
     hero.pos.y = -3;

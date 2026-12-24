@@ -135,13 +135,18 @@ function persist(mergeDifficulty = true) {
   }
   const disk = loadCupSave(isCupProfile);
   if (disk.revision !== revision && disk.status !== "unavailable") {
-    // A second window can set the next difficulty while this match runs.
+    // A second window can set the next difficulty or visit the other chapter
+    // while this match runs. Keep both, and only the match is ours to report.
     // Only merge it if this exact attempt still owns the unfinished round.
     const other = isCupProfile(disk.data) ? live?.chapter === 2 ? disk.data.second : disk.data : null;
     if (mergeDifficulty && live && disk.revision > revision && other
       && (other.run.active?.id === live.id || bossId(disk.data, live.chapter) === live.id)) {
       revision = disk.revision;
-      profile = amend({ run: { ...saved().run, difficulty: other.run.difficulty } });
+      const mine = saved(), kept = { ...mine, run: { ...mine.run, difficulty: other.run.difficulty } };
+      for (const seen of ["openingSeen", "lateSeen"]) if (other[seen]) kept[seen] = true;
+      const theirs = /** @type {Profile} */ (disk.data);
+      profile = live.chapter === 2 ? { ...theirs, second: kept }
+        : { ...kept, chapter: theirs.chapter, second: theirs.second };
       return persist(false);
     }
     dirty = false;

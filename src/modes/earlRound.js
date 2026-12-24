@@ -96,7 +96,8 @@ export function updateEarlRound(deps, carts, round, nowMs, durationMs) {
     fight.savedPhase = fight.phase;
     recordBossCheckpoint({ attemptId:cup.id, phase:fight.phase });
   }
-  if (fight.terminal || isRoundTimerExpired(round.startedAtMs, durationMs, nowMs)) {
+  // The clock waits for a cart that is already on its way down.
+  if (fight.terminal || (!fight.isFalling() && isRoundTimerExpired(round.startedAtMs, durationMs, nowMs))) {
     const { won, clean, trick } = fight.terminal ?? { won:false, clean:false, trick:false };
     if (won && earl?.mesh) {
       const scene = deps.getScene?.();

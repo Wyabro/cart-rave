@@ -139,7 +139,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     beams: [], cameras: [], exposure: 0, seen: false, alarms: 0, dark: 0,
     stunUntil: 0, openUntil: 0, creditUntil: 0, lastHit: "", ownCamera: false, whirl: { from:0, until:0, side:1 },
     cues: [], impact: { count: 0, ms: 0, strength: 0 }, line: { text: "", until: 0 },
-    misses: 0, progressAt: 0, terminal: null, step, ram, isOpen, hintLevel,
+    misses: 0, progressAt: 0, terminal: null, step, ram, isOpen, hintLevel, isFalling,
   };
   let carts = null, closing = 0, swing = 0, spin = 0, stop = 0, goal = beat[0], goalUntil = 0;
   let quietSince = 0, lostFor = 0, chain = 0, tippedFor = 0, stuckFor = 0, backUntil = 0;
@@ -168,6 +168,10 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   }
   // Out of breath, or seeing stars.
   function isOpen() { return state.time < state.openUntil || state.move === "winded"; }
+  // Knocked off the roof by the player, and past the point of coming back.
+  function isFalling() {
+    return state.phase === 3 && state.time <= state.creditUntil && (carts?.[1]?.body?.translation().y ?? 0) < -1;
+  }
   function hintLevel() {
     const waiting = state.time - state.progressAt;
     return waiting > 40 || state.misses >= 6 ? 2 : waiting > 20 || state.misses >= 3 ? 1 : 0;
@@ -266,6 +270,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     const counts = solid && (open || unseen);
     capRam(carts[1], !solid ? 6 : state.phase < 3 ? counts ? 13 : 5 : counts ? 60 : 12);
     if (!solid || state.time < hitReady) return;
+    // Still seeing stars. He can neither take the hit nor brace for it.
+    if (!counts && state.time < state.stunUntil) return;
     const a = carts[0].body.translation(), b = carts[1].body.translation();
     if (!counts) {
       // Head on, in the light, he does not budge. The player bounces off.
@@ -590,7 +596,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     const p = hero.translation(), g = boss.translation(), v = hero.linvel(), bv = boss.linvel();
     const apart = distance(p,g) || 1;
     closing = ((v.x-bv.x)*(g.x-p.x) + (v.z-bv.z)*(g.z-p.z)) / apart;
-    if (p.y < fallY) {
+    // If you both go over, his fall was yours to claim.
+    if (p.y < fallY && !isFalling()) {
       state.terminal = { won:false, clean:false, trick:false };
       return;
     }

@@ -110,7 +110,7 @@ export function burritoGeometry() {
 
 /**
  * @param {THREE.Scene} scene
- * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean }} progress
+ * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean, chapter?: number }} progress
  */
 export function createBreakRoomDrive(scene, progress, toys = []) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
@@ -326,7 +326,7 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
       vx += 1.3*impact*nx;
       vz += 1.3*impact*nz;
       if (impact < 1.8) continue;
-      announce(space.id==="karen" ? "COMPLAINT FILED" : space.id==="wayne" ? "CLEANUP ON AISLE THREE" : "KEVIN · RESERVED");
+      announce(space.id==="karen" ? "COMPLAINT FILED" : space.id==="wayne" ? (progress.chapter===2 ? "TEMPORARY MANAGEMENT" : "CLEANUP ON AISLE THREE") : "KEVIN · RESERVED");
       for (const [i,toy] of toys.entries()) {
         if (toy.owner !== space.id || toy.loose) continue;
         toy.loose=true;

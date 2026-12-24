@@ -373,7 +373,7 @@ function tug(kit, cast, id) {
     root.visible = k > 0 && k < 1.001;
     root.position.x = x;
     for (const [hub, r] of wheels) hub.rotation.z = -x/r;
-    glow(beacon, 0xff8a10, s.still ? 1 : .5 + 1.8*Math.max(0, Math.sin(s.t*7)));
+    glow(beacon, 0xff8a10, s.calm ? 1 : .5 + 1.8*Math.max(0, Math.sin(s.t*7)));
   } };
 }
 

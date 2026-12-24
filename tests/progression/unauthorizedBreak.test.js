@@ -139,6 +139,22 @@ it("carries Kevin's costume and Karen's binder over from the first chapter", asy
   expect(cup.getCupTraits().complaints).toBe(1);
 });
 
+it("keeps what another window changed in the other chapter during a match", async () => {
+  const playing = await clockIn();
+  const live = playing.launchCupMatch(0);
+  const other = await openTab();
+  other.selectChapter(1);
+  other.changeCupDifficulty("hard");
+  playing.recordCupPodium(podium(live));
+  playing.leaveCupMatch();
+  const cup = await openTab();
+  cup.selectChapter(2);
+  expect(cup.getCupScreenModel().matches[0].place).toBe(1);
+  expect(cup.getCupScreenModel().difficulty).not.toBe("hard");
+  cup.selectChapter(1);
+  expect(cup.getCupScreenModel().difficulty).toBe("hard");
+});
+
 it("rejects a second chapter that could not have been earned", async () => {
   const cup = await clockIn();
   const key = Object.values(STORAGE_KEYS).find(k => localStorage.getItem(k)?.includes('"second"'));

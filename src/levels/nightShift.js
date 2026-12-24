@@ -125,7 +125,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
 
   function renderAt(t, shot = null, elapsed = 0) {
     /** @type {ReturnType<typeof motion.renderAt> & Record<string, any>} */
-    const s = { ...motion.renderAt(t), still: !!context.reducedMotion };
+    const s = { ...motion.renderAt(t), still: !!context.reducedMotion, calm: !flashes };
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
