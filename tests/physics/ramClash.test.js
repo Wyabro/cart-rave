@@ -142,6 +142,14 @@ it("clears strong-hit recovery on reset and leaves other arenas alone", () => {
   }
 });
 
+it("keeps symmetric head-on clashes free of slot-order recovery asymmetry on Cart Rave", () => {
+  setLevelHazards(null, "classicRecord");
+  const [a, b] = pair(26, 26);
+  hit([a, b]);
+  expect(a.raveRecoverySteps ?? 0).toBe(0);
+  expect(b.raveRecoverySteps ?? 0).toBe(0);
+});
+
 it("restores only reversed glancing shoves without adding momentum", () => {
   const [a, b] = pair(0, 0);
   a.body.translation = () => ({ x: 9, y: 1, z: 0 });

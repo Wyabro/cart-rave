@@ -1743,6 +1743,9 @@ export function applySnapshotToCartBody(cart, snap) {
   if (isFiniteVec3(av)) {
     cart.body.setAngvel({ x: av[0], y: av[1], z: av[2] }, true);
   }
+  cart.pendingRam = null;
+  cart.centerRecovery = null;
+  cart.raveRecoverySteps = 0;
 
   // * Local-cart boost authority (NH-BOOST consistency). Transforms-only snap left
   // * isChargingBoost / ramBoostActiveUntilMs as pure client prediction, so host fire
@@ -3008,8 +3011,17 @@ function startKeepaliveLoop() {
  * @param {boolean} nextIsHost True when this client becomes (or remains) the room host.
  */
 export function setAuthorityMode(nextIsHost) {
+  const wasHost = isHost;
   const becomingHost = nextIsHost && !isHost;
   isHost = Boolean(nextIsHost);
+  if (wasHost !== isHost) {
+    for (const cart of getAllCarts() || []) {
+      if (!cart) continue;
+      cart.pendingRam = null;
+      cart.centerRecovery = null;
+      cart.raveRecoverySteps = 0;
+    }
+  }
   if (!isHost) {
     // * Fresh hostship episode can re-warn if we become host again later.
     weakHostWarnedThisHostship = false;
