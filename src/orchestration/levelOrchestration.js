@@ -49,6 +49,7 @@ import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
+import { prepareDriftSparks } from "../effects/driftFeedback.js";
 import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
 import { installReplayProgramWarmup } from "../effects/replayStage.js";
 import { prepareReflectedStreaks } from "../effects/ramBoostStreaks.js";
@@ -603,6 +604,8 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishBay = forPlay && composer?.isWebGpuPipeline ? GroceryPool.prepareSpareBay(scene) : null;
+      const finishDrift = forPlay ? prepareDriftSparks(scene) : null;
       const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
         id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
         axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
@@ -643,7 +646,10 @@ export function createLevelOrchestration(deps) {
           const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
           // The opening pan reaches the transparent floor arrows just after digit 3.
           const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
-          if (obj.frustumCulled && (floorArrow || skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+          // The stage sits behind both loading cameras. Its speaker grille needs a
+          // main-pass pipeline that froze Ultra when the stage first came into view.
+          const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
+          if (obj.frustumCulled && (floorArrow || skyline || stage || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
             warmMeshes.push(obj);
           }
           // Empty receipt and cardboard pools need the same first draw as cargo.
@@ -720,6 +726,8 @@ export function createLevelOrchestration(deps) {
         finishSurface?.();
         finishContact?.();
         finishSparks?.();
+        finishDrift?.();
+        finishBay?.();
         finishImpacts?.();
         finishKoWarmup?.();
         for (const mesh of warmMeshes) mesh.frustumCulled = true;

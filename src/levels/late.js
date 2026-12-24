@@ -30,7 +30,7 @@ export function createLate(canvas,context={},pass=8){
   const dial=group(world,-3.51,2.62,-.93),head=group(world,-3.54,3.55,-1.04);
   const printer=group(world,-2.21,.9,-.08),paper=group(printer,0,.14,0);
   const {pad,pin,ink,cream,steel}=produceHardware({box,own});
-  const ready=pass===1?Promise.resolve():dress("kevin",actor,looks(5).kevin,context,abort.signal);
+  const ready=pass===1?Promise.resolve():dress("kevin",actor,looks(context.imitation??5).kevin,context,abort.signal);
   if(pass===1){
     box(body,0,.24,0,1.72,1.43,2.07,0x268abc);
     base.add(own(new T.ArrowHelper(new T.Vector3(0,0,-1),new T.Vector3(0,1,0),2)));

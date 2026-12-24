@@ -27,7 +27,7 @@ function playIdentityCut(dialog, reducedMotion, signal, finish) {
     video.pause();
     slate.hidden = false;
     dialog.querySelector("b").textContent = "KEVIN";
-    dialog.querySelector(".cs-words span").textContent = "I’ve had this color since I saw you with it. That’s identity theft.";
+    dialog.querySelector(".cs-words span").textContent = "First my color, now my whole look? That’s identity theft.";
     dialog.querySelector("button").textContent = "Continue";
   };
   if (reducedMotion) return fallback();
@@ -170,9 +170,10 @@ export function playCupScene(scene, options = {}) {
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
           }
-          if (shot.expression && !shot.line && (audioStore.getState().isMuted || !audioStore.getState().sfxVolume)) {
-            const sip = shot.id === "coffee" ? elapsed < .64 || elapsed >= 1.54
-              : shot.id === "welcome" && elapsed >= 1.6 && elapsed < 2.34;
+          if (shot.expression && !shot.line) {
+            const silent = audioStore.getState().isMuted || !audioStore.getState().sfxVolume;
+            const sip = silent && (shot.id === "coffee" ? elapsed < .64 || elapsed >= 1.54
+              : shot.id === "welcome" && elapsed >= 1.6 && elapsed < 2.34);
             subtitle.textContent = sip ? "[Straw gurgles]" : "";
           }
           view.render(shot, elapsed, Math.min(dt, .1));

@@ -229,3 +229,38 @@ it("starts a late scene without spending its last second warming shaders", async
     clock.mockRestore();
   }
 });
+
+it("clears the muted straw caption in Scene 2 if audio is unmuted mid-shot", async () => {
+  const { audioStore } = await import("../../src/stores/audioStore.js");
+  const prev = audioStore.getState();
+  try {
+    audioStore.setState({ isMuted: true, sfxVolume: 1 });
+    const done = playCupScene("expression");
+    await advance(0);
+    // Advance past argument (3s) + defense (2s) into welcome (5..8s), then to 1.8s in welcome
+    for (const ms of [3100, 2100, 1800]) await advance(ms);
+    expect(dialog().dataset.shot).toBe("welcome");
+    expect(dialog().querySelector("span").textContent).toBe("[Straw gurgles]");
+    audioStore.setState({ isMuted: false, sfxVolume: 1 });
+    await advance(50);
+    expect(dialog().querySelector("span").textContent).toBe("");
+    key("Escape");
+    await done;
+  } finally {
+    audioStore.setState(prev);
+  }
+});
+
+it("escalates Kevin’s Identity Theft accusation without repeating Scene 2 verbatim", async () => {
+  const mq = vi.spyOn(window, "matchMedia").mockReturnValue(/** @type {any} */ ({ matches: true }));
+  try {
+    const done = playCupScene("identity");
+    expect(dialog().querySelector("b").textContent).toBe("KEVIN");
+    expect(dialog().querySelector(".cs-words span").textContent)
+      .toBe("First my color, now my whole look? That’s identity theft.");
+    dialog().querySelector("button").click();
+    await done;
+  } finally {
+    mq.mockRestore();
+  }
+});

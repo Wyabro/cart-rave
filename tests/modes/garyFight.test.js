@@ -54,10 +54,12 @@ describe("Gary · live host rules", () => {
       expect(fight.strikes).toBe(fight.level.strikes);
     }
     expect(fight.cues.filter(cue=>cue === "shrug")).toHaveLength(2);
+    expect(fight.line.text).toBe("Do not squeeze the management.");
     expect(hero.body.applyImpulse).toHaveBeenCalled();
     for (let i=fight.strikes; i>0; i--) {
       expect(fight.strikes).toBe(i);
       returnBanana();
+      if (i === fight.level.strikes) expect(fight.line.text).toBe("Returns require a receipt!");
       expect(fight.isOpen()).toBe(true);
       ram();
     }

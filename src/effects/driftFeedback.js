@@ -20,6 +20,14 @@ function makeSparks() {
 }
 
 let sparks, squealId, lastHop, wasFull = false;
+// Compile the main and mirror variants during the hidden play-entry draw.
+export function prepareDriftSparks(scene) {
+  sparks ??= makeSparks();
+  sparks.position.set(0, -500, 0);
+  scene.add(sparks);
+  return () => sparks?.removeFromParent();
+}
+
 export function disposeDriftSparks() {
   if (!sparks) return;
   sparks.removeFromParent();

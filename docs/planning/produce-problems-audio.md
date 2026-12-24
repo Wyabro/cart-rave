@@ -52,10 +52,10 @@ Keep an expensive, polite smile. Take every minor breach of policy personally. �
 
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
-| KAREN_001 | Accidental registration | This cart is still in its packaging. | 2.1 s | Appeal to an official who clearly missed the evidence. |
-| KAREN_003 | Departure for Cart Rave | I specifically requested an aisle seat. | 2.4 s | Barely restrained anger. Stress “specifically.” |
-| KAREN_014 | Boarding with a complaint on file | I have documented everything. | 1.7 s | Very calm. Let the binder do the rest. |
-| KAREN_007 | Emergency button | I'd like to speak to whoever authorized this transportation. | 2.76 s | Stay calm after pressing the button. |
+| KAREN_001 | *(Unused prototype — skip for Ch. 1)* | This cart is still in its packaging. | 2.1 s | Retired from active Chapter 1 scenes. |
+| KAREN_003 | *(Fallback travel — skip for Ch. 1)* | I specifically requested an aisle seat. | 2.4 s | Unreachable in Chapter 1; keep only if reused in Ch. 2–6. |
+| KAREN_014 | *(Fallback travel — skip for Ch. 1)* | I have documented everything. | 1.7 s | Unreachable in Chapter 1; keep only if reused in Ch. 2–6. |
+| KAREN_007 | Emergency button (Scene 6) | I'd like to speak to whoever authorized this transportation. | 2.76 s | Stay calm after pressing the button. |
 
 ### Kevin
 
@@ -63,9 +63,10 @@ Young sports commentator. Imagine a stadium full of fans. “Rival” rhymes wit
 
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
-| KEVIN_001 | First look at Cart #128 | Finally. A worthy rival. | 2.2 s | This is the defining moment of his career. |
-| KEVIN_008 | Night Shift trip after copying the player | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
-| KEVIN_013 | After matching the glasses | Stop doing that. | 1.46 s | Blame the player. |
+| KEVIN_001 | *(Unused prototype — skip for Ch. 1)* | Finally. A worthy rival. | 2.2 s | Retired from active Chapter 1 scenes. |
+| KEVIN_008 | Night Shift trip (Scene 6) | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
+| KEVIN_013 | After matching the glasses (Scene 6) | Stop doing that. | 1.46 s | Blame the player. |
+| PP_ID_KEVIN_01 | Identity Theft accusation (in-engine replacement) | First my color, now my whole look? That’s identity theft. | 3.5 s | Total conviction; he genuinely believes he has a legal case. Replaces the earlier baked MP4 line. |
 
 ### Wayne
 
@@ -73,9 +74,9 @@ Use a tired warehouse supervisor’s voice. Make the two counts of “four” so
 
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
-| WAYNE_001 | Routine boarding | Four carts out. I want four carts back. | 3.6 s | Read the first sentence from the clipboard. Make eye contact for the second. |
-| WAYNE_006 | Elevator entry | Nobody touch anything. | 1.62 s | Address the whole group. |
-| WAYNE_007 | After the doors close | You didn't see that. | 1.58 s | Keep a straight face. |
+| WAYNE_001 | *(Fallback travel — skip for Ch. 1)* | Four carts out. I want four carts back. | 3.6 s | Unreachable in Chapter 1; keep only if reused in Ch. 2–6. |
+| WAYNE_006 | Elevator entry (Scene 6) | Nobody touch anything. | 1.62 s | Address the whole group. |
+| WAYNE_007 | After the doors close (Scene 6) | You didn't see that. | 1.58 s | Keep a straight face. |
 
 ## Music for Wyatt
 
@@ -111,3 +112,36 @@ Use a 16-bar, 32-second source. Cut a short opening to the assembly and badge sh
 | Spoken lines | Individual mono Opus files, 48 kHz, 48 kbps target. One file per cue. | Voice |
 
 The master mute covers all three groups. All scene cues play once. The game fades them on skip and stops them when the page hides. Subtitles stay visible with audio off.
+
+## CH1-CUT audit (2026-12-23)
+
+All 42 `.opus` files in `public/sounds/cup/` were verified against active shot tables in `src/ui/cupShots.js` and `src/ui/*Shots.js`, and all 10 scenes plus Identity Theft were verified in live Chrome WebGL GPU playback (`.diag-captures/ch1-cut/report.json`).
+
+### Remaining temporary audio
+
+- **34 active temporary TTS voice takes** (`public/sounds/cup/`):
+  - Scene 1 (`opening`): `VHS_001`, `VHS_002`, `VHS_003` (3 · Microsoft Zira).
+  - Scene 2 (`expression`): `BR_KAREN_01–03` (3 · Zira), `BR_KEVIN_01–02` (2 · David).
+  - Scene 3 (`principle`): `PP03_KEVIN_01–02`, `PP03_WAYNE_01–02`, `PP03_GARY_01–02` (6 · David).
+  - Scene 4 (`award`): `PP04_GARY_01–02` (2 · David).
+  - Scene 5 (`road`): `PP05_WAYNE_01` (1 · David).
+  - Scene 6 (`lift`): `WAYNE_006`, `KAREN_007`, `KEVIN_008`, `KEVIN_013`, `WAYNE_007` (5 · pitch-shifted Zira).
+  - Scene 7 (`refreshments`): `PP07_GARY_01` (1 · David).
+  - Scene 8 (`dennis`): `GARY_006`, `GARY_007` (2 · Zira), `PP08_GARY_01`, `PP08_KEVIN_01` (2 · David).
+  - Scene 9 (`manager` inserts & victory): `GARY_001`–`GARY_005`, `GARY_008`, `GARY_009` (7 · pitch-shifted Zira).
+  - Scene 10 (`late`): 0 voice lines (silent visual gag + synthesized SFX).
+- **5 unused or unreachable prototype takes still in `public/sounds/cup/`**:
+  - **Unused**: `KAREN_001.opus` (“This cart is still in its packaging.”), `KEVIN_001.opus` (“Finally. A worthy rival.”).
+  - **Unreachable in Chapter 1** (generic dock `travel` fallback only): `KAREN_003.opus`, `KAREN_014.opus`, `WAYNE_001.opus`. Skip recording these unless Wyatt keeps them for Chapters 2–6.
+- **3 temporary scene score tracks**: `orientation-score.opus` (Scene 1), `PP03-fanfare.opus` (Scene 3 & Scene 8 opening), `PP06-ascent.opus` (Scene 6).
+- **Baked prototype film**: `public/cinematics/identity-theft.mp4` (temporary Zira voice, temporary music/SFX mix, burned-in English captions, fixed pink `Cart #128` look instead of the player's customized cart).
+- **Synthesized cues & boss music**: All scene Foley/ambience and the Scene 9 victory choir chord remain Web Audio synth in `src/ui/cupSceneSound.js`. Gary’s boss fight still uses ordinary Storerooms music + synth cues; Gary’s 11 in-fight text barks (`src/modes/garyFight.js`) have no voice takes.
+
+### Dialogue & clarity updates (applied 2026-12-23)
+
+1. **Preserved “That was organic.” for Scene 9 Victory (`GARY_001`)**: Replaced Gary’s duplicate Phase 1 first returned-banana bark (`src/modes/garyFight.js:316`) with **“Returns require a receipt!”** so `GARY_001` lands fresh at defeat.
+2. **Removed Karen crossover bark**: Replaced Gary’s Phase 1 second un-dazed ram shrug (`src/modes/garyFight.js:326`, formerly “Please take a number.”) with **“Do not squeeze the management.”** to stay 100% Produce Department and keep Karen’s ticket dispenser distinct.
+3. **Escalated Kevin’s Identity Theft accusation**: Updated the fallback caption (`src/ui/cupScene.js:30`), screenplay (`PP_ID_KEVIN_01`), and cast sheet from repeating Scene 2’s `BR_KEVIN_02` verbatim to **“First my color, now my whole look? That’s identity theft.”** Note: the pre-rendered prototype video `public/cinematics/identity-theft.mp4` still carries the earlier baked temp audio/captions and fixed pink `Cart #128` until replaced by the customized in-engine scene.
+4. **Flagged 5 unused/unreachable legacy IDs as skip for Chapter 1**: Marked `KAREN_001`, `KEVIN_001`, `KAREN_003`, `KAREN_014`, and `WAYNE_001` in the recording tables above so Wyatt does not waste voice recording time on unreachable lines.
+5. **Cold first-frame spike on Scenes 1 & 10**: On RTX 4090 WebGL High, all 10 scenes ran at a 3.6 ms median (p95 3.7–7.2 ms on Scenes 2–10), except cold first-ever draws of Scene 1 (`max 432 ms`) and auto-triggered Scene 10 (`max 411 ms`, dropping to `7.1 ms` on warm replay) because `opening` and `late` lack a `warm()` pre-pass.
+

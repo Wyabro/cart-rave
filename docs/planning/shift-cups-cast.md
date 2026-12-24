@@ -36,9 +36,9 @@ Kevin copies the player’s paint in Scene 2. Each finish ahead of him adds the 
 
 **Identity Theft · Chapter 1.** Wyatt confirmed the accusation. The second time the player finishes ahead of Kevin, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
 
-**Draft performance.** Kevin rolls up beside the player in matching paint. The player slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
+**Draft performance.** Kevin rolls up beside the player in matching paint and pattern. The player slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
 
-> “I’ve had this color since I saw you with it. That’s identity theft.”
+> “First my color, now my whole look? That’s identity theft.”
 
 ## Encounter rules
 
