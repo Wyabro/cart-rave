@@ -192,8 +192,8 @@ export function createEarlDisplay(scene, cart, hero = null) {
       }
       // The mesh sits between physics steps. Hang the light from the mesh.
       const live = { ...beam, x, z };
-      lamps[i].pool.update(live, tint, .42*on*pulse);
-      lamps[i].shaft.update(live, lampY, tint, .16*on*pulse);
+      lamps[i].pool.update(live, tint, .62*on*pulse);
+      lamps[i].shaft.update(live, lampY, tint, .2*on*pulse);
     }
     mesh.userData.earlPose.lamp = state.phase === 3 ? 0 : state.lamp ?? 0;
 

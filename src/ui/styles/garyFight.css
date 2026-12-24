@@ -52,7 +52,7 @@
 /* Subtitles for him, a plain line for a hint. */
 #hud#hud#hud .gary-hud p {
   position: absolute;
-  bottom: 19%;
+  bottom: 25%;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;

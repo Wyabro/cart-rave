@@ -55,11 +55,47 @@ function crosses(a, b, r, pad) {
 }
 const obstacles = [...solids, ...vents];
 const inside = (p, r, pad) => p.x > r.x0-pad && p.x < r.x1+pad && p.z > r.z0-pad && p.z < r.z1+pad;
-const pathClear = (a, b, pad = BODY) => !obstacles.some(r => crosses(a, b, r, pad));
+// A point close beside a wall counts from the nearest open spot, so nobody can
+// hide by parking against a stage.
+function clearOf(p, pad = BODY) {
+  const r = obstacles.find(r => inside(p, r, pad));
+  if (!r) return p;
+  const sides = [
+    { x:r.x0-pad-.05, z:p.z }, { x:r.x1+pad+.05, z:p.z }, { x:p.x, z:r.z0-pad-.05 }, { x:p.x, z:r.z1+pad+.05 },
+  ];
+  let best = sides[0];
+  for (const side of sides) if (distance(p,side) < distance(p,best)) best = side;
+  return best;
+}
+function pathClear(from, to, pad = BODY) {
+  const a = clearOf(from,pad), b = clearOf(to,pad);
+  return !obstacles.some(r => crosses(a, b, r, pad));
+}
 const edge = p => Math.max(Math.abs(p.x),Math.abs(p.z));
 // The corners to drive around, a little wider than the test itself.
 const turns = obstacles.flatMap(r => [[r.x0-4.2,r.z0-4.2],[r.x1+4.2,r.z0-4.2],[r.x0-4.2,r.z1+4.2],[r.x1+4.2,r.z1+4.2]])
   .map(([x,z]) => ({ x, z })).filter(p => edge(p) < 32 && !obstacles.some(r => inside(p, r, BODY)));
+
+// Shortest drive between every pair of corners, worked out once. One corner is
+// not always enough: the strip behind a stage takes two.
+const legs = turns.map(a => turns.map(b => pathClear(a,b) ? distance(a,b) : Infinity));
+turns.forEach((_, k) => turns.forEach((_, i) => turns.forEach((_, j) => {
+  legs[i][j] = Math.min(legs[i][j], legs[i][k]+legs[k][j]);
+})));
+
+/** The corner to head for when a stage or vent is in the way. */
+export function wayAround(from, to) {
+  if (pathClear(from,to)) return to;
+  const last = turns.map(c => pathClear(c,to) ? distance(c,to) : Infinity);
+  let best = Infinity, pick = null;
+  turns.forEach((c, i) => {
+    const near = distance(from,c);
+    if (near < 2.6 || !pathClear(from,c)) return;
+    const cost = near + Math.min(...last.map((end, j) => legs[i][j]+end));
+    if (cost < best) { best = cost; pick = c; }
+  });
+  return pick;
+}
 
 /** How far one ray of a beam travels before a stage stops it. */
 export function reachOf(beam, yaw) {
@@ -89,11 +125,14 @@ export function lit(beam, p) {
   return !covers.some(r => crosses(beam, p, r, 0));
 }
 
+// A checkpoint retry owes the same hits as getting there in one go.
+const strikesIn = (phase, level) => phase === 1 ? level.strikes : phase === 2 ? 1 : 0;
+
 export function createEarlFight(phase = 1, difficulty = "medium") {
   const level = tuning[difficulty] ?? tuning.medium;
   const axis = { forward: 0, turn: 0, boostHeld: false, boostCancel: false };
   const state = {
-    time: 0, phase, phaseStart: 0, axis, level, strikes: level.strikes, vulnerable: phase === 3,
+    time: 0, phase, phaseStart: 0, axis, level, strikes: strikesIn(phase, level), vulnerable: phase === 3,
     // Driving: patrol, search, pursue, wind, rush, winded
     move: "patrol", moveUntil: 0, rushDir: null,
     // Light. `exposure` fills while he can see you and empties in the dark.
@@ -182,7 +221,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   function advance() {
     state.phase++;
     state.phaseStart = state.time;
-    state.strikes = state.phase === 2 ? 1 : 0;
+    state.strikes = strikesIn(state.phase, level);
     state.vulnerable = state.phase === 3;
     state.openUntil = 0;
     state.exposure = 0;
@@ -249,6 +288,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       state.creditUntil = state.time + 4;
       launch(carts[1].body, b.x-a.x, b.z-a.z, 11 + 5*Math.min(4,hits), 3);
       stun(level.stagger);
+      slowUntil = 0; // Let him slide.
       search(a);
       state.moveUntil = state.stunUntil + level.search;
       if (hits === 1) say("This vehicle is evidence!");
@@ -357,29 +397,19 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
 
   function detour(g, to) {
     if (route && state.time < routeUntil && distance(g,route) > 2.6 && pathClear(g,route)) return route;
-    let best = Infinity;
-    route = null;
-    for (const c of turns) {
-      const near = distance(g,c);
-      if (near < 2.6 || !pathClear(g,c)) continue;
-      const cost = near + distance(c,to) + (pathClear(c,to) ? 0 : 16);
-      if (cost < best) { best = cost; route = c; }
-    }
+    route = wayAround(g,to);
     routeUntil = state.time + .8;
     return route;
   }
 
   function steer(g, target, boss, gain = 2.6) {
     let to = { x:clamp(target.x,-RIM,RIM), z:clamp(target.z,-RIM,RIM) };
-    const stuck = obstacles.find(r => inside(g, r, BODY-.4));
-    if (stuck) {
-      // Leave by the nearest side before thinking about anyone else.
-      const cx = (stuck.x0+stuck.x1)/2, side = Math.sign(g.x-cx) || 1;
-      const inward = side*cx > 0 ? { x:cx-side*9, z:g.z } : { x:cx+side*9, z:g.z };
-      to = stuck.x1-stuck.x0 > 6 ? Math.abs(g.x) < Math.abs(cx) ? { x:g.x-Math.sign(cx)*8, z:g.z } : inward
-        : { x:g.x+side*8, z:g.z };
-      if (Math.abs(g.z-(stuck.z0+stuck.z1)/2) > (stuck.z1-stuck.z0)/2) to = { x:g.x, z:g.z+Math.sign(g.z-(stuck.z0+stuck.z1)/2)*8 };
-    } else if (!pathClear(g,to)) to = detour(g,to) ?? { x:g.x*.5, z:g.z*.5 };
+    const open = clearOf(g, BODY-.6);
+    // Leave by the nearest side before thinking about anyone else.
+    if (open !== g) {
+      const n = distance(g,open) || 1;
+      to = { x:g.x+(open.x-g.x)/n*7, z:g.z+(open.z-g.z)/n*7 };
+    } else if (!pathClear(g,to)) to = detour(g,to) ?? to;
     const yaw = yawFromQuaternion(boss.rotation());
     const diff = wrapAngleRad(Math.atan2(-(to.x-g.x),-(to.z-g.z))-yaw);
     turnWanted = clamp(diff*gain, -1, 1);
@@ -398,8 +428,9 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       return;
     }
     const limit = Math.abs(diff) > .9 ? Math.min(top, 9) : top;
-    axis.forward = 1;
-    if (speed > limit) slow(boss, Math.min(6, (speed-limit)*2), dt);
+    // Ease off the throttle first. The motor beats any amount of braking.
+    axis.forward = clamp((limit-speed)*.5+.12, 0, 1);
+    if (speed > limit+1) slow(boss, Math.min(6, (speed-limit)*1.5), dt);
     stuckFor = speed < 1.2 ? stuckFor+dt : 0;
     if (stuckFor > .8) {
       stuckFor = 0;

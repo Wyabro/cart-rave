@@ -1,0 +1,203 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Mesh } from "three";
+import { createEarlFight, lit, reachOf, wayAround } from "../../src/modes/earlFight.js";
+import { createEarlKit, createNightRig, createSecurityCamera, EARL_PHASES, getEarlScale } from "../../src/modes/earlRig.js";
+import { bossSpawns } from "../../src/modes/bossRound.js";
+
+const DT = 1/60;
+
+/** Bodies that stay where the test puts them. */
+function roof(phase = 1, difficulty = "medium") {
+  const fight = createEarlFight(phase, difficulty);
+  const cart = (x, z, yaw = 0) => {
+    const pos = { x, y: .4, z }, vel = { x: 0, y: 0, z: 0 }, turn = { yaw };
+    return {
+      pos, vel, turn, ramBoostActiveUntilMs: 0, pendingRam: null,
+      body: {
+        translation: () => pos, linvel: () => vel, mass: () => 2, applyImpulse: vi.fn(),
+        rotation: () => ({ x: 0, y: Math.sin(turn.yaw/2), z: 0, w: Math.cos(turn.yaw/2) }),
+      },
+    };
+  };
+  // He faces -Z. The player starts behind him, in the dark.
+  const carts = [cart(8, 12), cart(8, 0)], [hero, earl] = carts;
+  const recover = vi.fn();
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) fight.step(carts, DT, -2, recover); };
+  const until = (test, limit = 1500) => {
+    for (let i = 0; i < limit && !test(); i++) tick();
+    expect(test()).toBeTruthy();
+  };
+  /** A real run-up toward him, then the contact the simulation reports. */
+  const hit = (speed = 20) => {
+    const dx = earl.pos.x-hero.pos.x, dz = earl.pos.z-hero.pos.z, d = Math.hypot(dx, dz);
+    hero.vel.x = dx/d*speed;
+    hero.vel.z = dz/d*speed;
+    tick();
+    fight.ram(1);
+    hero.vel.x = hero.vel.z = 0;
+  };
+  // He looks where the noise came from, so be somewhere else, then wait him out.
+  const hide = () => {
+    hero.pos.x = hero.pos.x === 8 ? 26 : 8;
+    hero.pos.z = 12;
+    until(() => fight.dark === 0);
+    tick(110);
+  };
+  return { fight, carts, hero, earl, recover, tick, until, hit, hide };
+}
+
+describe("Officer Earl · live host rules", () => {
+  it("lights what is in front and leaves a shadow behind a stage", () => {
+    const beam = { x: 0, z: 10, yaw: Math.PI/2, half: .4, range: 40 };
+    expect(lit(beam, { x: -10, y: .4, z: 10 })).toBe(true);
+    expect(lit(beam, { x: 10, y: .4, z: 10 })).toBe(false);
+    expect(lit(beam, { x: -30, y: .4, z: 10 })).toBe(false); // behind the west stage
+    expect(lit(beam, { x: -10, y: 5, z: 10 })).toBe(false); // over his head
+    expect(reachOf(beam, beam.yaw)).toBeCloseTo(19.5, 1);
+    const way = wayAround({ x: -14, z: 10 }, { x: -31, z: 10 });
+    expect(way && Math.abs(way.z-10)).toBeGreaterThan(5);
+  });
+
+  it.each([["easy", 2], ["medium", 3], ["hard", 3]])("takes ambushes, not nudges, on %s", (difficulty, strikes) => {
+    const { fight, tick, hit, hide } = roof(1, difficulty);
+    expect(fight.strikes).toBe(strikes);
+    tick(5);
+    hit(4);
+    expect(fight.strikes).toBe(strikes);
+    for (let left = strikes-1; left >= 0; left--) {
+      hit();
+      if (left) {
+        expect(fight.strikes).toBe(left);
+        expect(fight.lastHit).toBe("ambush");
+        // A second bump inside the recovery does nothing.
+        hit();
+        expect(fight.strikes).toBe(left);
+        hide();
+      }
+    }
+    expect(fight.phase).toBe(2);
+    expect(fight.cameras).toHaveLength(2);
+    expect(fight.alarms).toBe(0);
+  });
+
+  it("shrugs off a hit he saw coming, and calls it in", () => {
+    const { fight, hero, until, hit } = roof();
+    hero.pos.z = -10; // straight ahead, in the beam
+    until(() => fight.alarms === 1);
+    expect(fight.line.text).toBe("Stop right there!");
+    hit();
+    expect(fight.strikes).toBe(3);
+    expect(fight.cues).toContain("block");
+    expect(hero.body.applyImpulse).toHaveBeenCalled();
+  });
+
+  it("is winded after a charge misses, and that opens him", () => {
+    const { fight, hero, until, hit } = roof(1, "easy");
+    hero.pos.z = -10;
+    until(() => fight.move === "rush");
+    hero.pos.x = 16;
+    until(() => fight.move === "winded");
+    expect(fight.isOpen()).toBe(true);
+    hit();
+    expect(fight.strikes).toBe(1);
+    expect(fight.lastHit).toBe("open");
+  });
+
+  it("covers him with two cameras until both are broken", () => {
+    const { fight, hero, tick, hit, hide } = roof(2);
+    tick(90);
+    hit();
+    expect(fight.phase).toBe(2);
+    expect(fight.line.text).toBe("The cameras saw that.");
+    for (const camera of fight.cameras) {
+      Object.assign(hero.pos, { x: camera.x, z: camera.z });
+      hero.vel.x = 9;
+      tick();
+      expect(camera.broken).toBe(true);
+      hero.vel.x = 0;
+    }
+    expect(fight.ownCamera).toBe(false);
+    hero.pos.x = 8;
+    hide();
+    hit();
+    expect(fight.phase).toBe(3);
+    expect(fight.vulnerable).toBe(true);
+  });
+
+  it("remembers when he drove through his own camera", () => {
+    const { fight, hero, earl, tick, until } = roof(2);
+    tick(90);
+    hero.pos.z = -10;
+    until(() => fight.move === "rush");
+    const camera = fight.cameras[0];
+    Object.assign(earl.pos, { x: camera.x, z: camera.z });
+    tick();
+    expect(fight.ownCamera).toBe(true);
+    expect(fight.isOpen()).toBe(true);
+    expect(fight.line.text).toBe("That one was already broken.");
+  });
+
+  it("wins only on a fall the player caused, with both stamps on the record", () => {
+    const { fight, earl, hit, tick, recover } = roof(3);
+    tick(120);
+    earl.pos.y = -3;
+    tick();
+    expect(fight.terminal).toBeNull();
+    expect(recover).toHaveBeenCalledOnce();
+    earl.pos.y = .4;
+    tick(110);
+    hit();
+    expect(fight.creditUntil).toBeGreaterThan(fight.time);
+    earl.pos.y = -3;
+    tick();
+    expect(fight.terminal).toEqual({ won: true, clean: fight.alarms === 0, trick: false });
+  });
+
+  it("ends the attempt when the player falls", () => {
+    const { fight, hero, tick } = roof(3);
+    hero.pos.y = -3;
+    tick();
+    expect(fight.terminal).toEqual({ won: false, clean: false, trick: false });
+  });
+
+  it("spawns both carts on open roof with his back turned", () => {
+    const { spawnForSlot, spawnYawForSlot } = bossSpawns("earl");
+    const hero = spawnForSlot(0), earl = spawnForSlot(1);
+    expect(Math.hypot(hero.x-earl.x, hero.z-earl.z)).toBeGreaterThan(20);
+    const yaw = spawnYawForSlot(1);
+    expect((hero.x-earl.x)*-Math.sin(yaw) + (hero.z-earl.z)*-Math.cos(yaw)).toBeLessThan(0);
+  });
+});
+
+describe("Officer Earl's equipment", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("swells into each phase and settles on its size", () => {
+    expect(getEarlScale(1)).toBe(EARL_PHASES[1].scale);
+    for (const phase of [2, 3]) {
+      expect(getEarlScale(phase, 0)).toBeCloseTo(EARL_PHASES[phase-1].scale, 6);
+      expect(Math.max(...[.2, .3, .4, .5].map(t => getEarlScale(phase, t)))).toBeGreaterThan(EARL_PHASES[phase].scale);
+      expect(getEarlScale(phase, 2)).toBe(EARL_PHASES[phase].scale);
+      expect(getEarlScale(phase, 0, true)).toBe(EARL_PHASES[phase].scale);
+    }
+  });
+
+  it("builds the tripod and the Code Brown rig, then frees every mesh", () => {
+    const tools = createEarlKit();
+    const camera = createSecurityCamera(tools.kit), rig = createNightRig(tools.kit);
+    expect(rig.group.visible).toBe(false);
+    rig.pose(1, .5);
+    expect(rig.group.visible).toBe(true);
+    const meshes = [];
+    for (const root of [camera.root, rig.group]) root.traverse(o => { if (o instanceof Mesh) meshes.push(o); });
+    expect(meshes.length).toBeGreaterThanOrEqual(9);
+    const freed = meshes.map(m => vi.spyOn(m.geometry, "dispose"));
+    for (const { geometry } of meshes) {
+      geometry.computeBoundingSphere();
+      expect(geometry.boundingSphere.radius).toBeGreaterThan(0);
+    }
+    tools.dispose();
+    for (const spy of freed) expect(spy).toHaveBeenCalled();
+  });
+});

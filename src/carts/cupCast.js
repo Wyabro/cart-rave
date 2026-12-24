@@ -515,7 +515,7 @@ const vest = 0xd9ff1f, navy = 0x162b54, midnight = 0x0f1c38, amber = 0xffa51f, c
 const LETTERS = {
   A:[2,5,7,5,5], B:[6,5,6,5,6], C:[7,4,4,4,7], D:[6,5,5,5,6], E:[7,4,6,4,7], G:[7,4,5,5,7], I:[7,2,2,2,7],
   L:[4,4,4,4,7], N:[5,7,7,7,5], O:[7,5,5,5,7], P:[7,5,7,4,4], R:[6,5,6,5,5], S:[7,4,7,1,7], T:[7,2,2,2,2],
-  U:[5,5,5,5,7], V:[5,5,5,5,2], Y:[5,5,2,2,2], " ":[0,0,0,0,0],
+  U:[5,5,5,5,7], W:[5,5,7,7,5], V:[5,5,5,5,2], Y:[5,5,2,2,2], " ":[0,0,0,0,0],
 };
 // Raised block letters. `face` turns them toward +X, -X, +Z or -Z.
 function stencil(k, color, text, x, y, z, width, height, face) {
