@@ -600,13 +600,16 @@ export function createLevelOrchestration(deps) {
         await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
-        // * WebGPU compiles the probe's own pipelines first. A second capture after
-        // * the arena is compiled would rebuild its materials on the first frame.
-        if (compileInParallel) await composer.compilePipelines([captureProbe]);
-        captureProbe();
+        if (!compileInParallel) captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT.dispose();
+      }
+      // * WebGPU compiles the probe's own pipelines before it captures. A second
+      // * capture after the arena compiles would rebuild materials on the first frame.
+      if (compileInParallel) {
+        await composer.compilePipelines([captureProbe]);
+        captureProbe();
       }
       if (audioWarmPromises.length) {
         try {
@@ -649,6 +652,8 @@ export function createLevelOrchestration(deps) {
       /** @type {THREE.Object3D[]} */
       const hiddenBasketParts = [];
       const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
+      /** @type {Promise<void> | null} */
+      let compiling = null;
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
@@ -750,9 +755,12 @@ export function createLevelOrchestration(deps) {
             const pose = CameraMod.getCinematicCountdownWarmupPose(deps.resolveCinematicCountdownOverrides());
             draws.push(() => renderFrom(pose, renderView));
           }
-          await composer.compilePipelines(draws);
+          // The draws run before this returns, so the props go away again below
+          // before any frame can show them.
+          compiling = composer.compilePipelines(draws);
+        } else {
+          mark(`warm.render.default${warmTag}`, renderDefault);
         }
-        mark(`warm.render.default${warmTag}`, renderDefault);
       } finally {
         for (const part of hiddenBasketParts) part.visible = false;
         finishSilhouettes?.();
@@ -782,6 +790,10 @@ export function createLevelOrchestration(deps) {
           }
         }
         if (forPlay) GroceryPool.setPoolMeshesVisibleForWarmup(false);
+      }
+      if (compiling) {
+        await compiling;
+        mark(`warm.render.default${warmTag}`, renderView);
       }
 
       // * MENU-WARM-1: the default gameplay camera does not cover the menu's

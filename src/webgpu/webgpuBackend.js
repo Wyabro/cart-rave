@@ -789,6 +789,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
      * with its new pipelines requested through createRenderPipelineAsync, which
      * compiles them on parallel threads. Three skips a draw until its pipeline is
      * ready, so anything that must keep its pixels has to be drawn again.
+     * Every draw runs before this first returns. The promise is the compile.
      * @param {Array<() => void>} draws
      */
     async compilePipelines(draws) {

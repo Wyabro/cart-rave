@@ -410,3 +410,45 @@ it.each([false, true])("rebuilds the cached WebGPU HDR output graph when rendere
     parts.composer.dispose();
   }
 });
+
+it("requests warm-up pipelines together and waits for all of them", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const releases = [];
+  const create = vi.fn((_renderObject, promises) => {
+    promises?.push(new Promise((resolve) => releases.push(resolve)));
+  });
+  const renderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    getDrawingBufferSize: size => size.set(1280, 720),
+    dispose: vi.fn(),
+    backend: { createRenderPipeline: create },
+    _nodes: { nodeFrame: { update: vi.fn() } },
+  };
+  const scene = new THREE.Scene();
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true;
+  scene.add(light);
+  const { composer } = createWebGpuPipeline(renderer, scene, new THREE.PerspectiveCamera(), {
+    width: 1280, height: 720, pixelRatio: 1, fxaaEnabled: false,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 1.05 },
+    bloomScale: 0.5, bloomStrengthMul: 1,
+    arcadeCfg: { aberration: 0, scanlineDensity: 0, vignette: 0 },
+    bloomEnabled: true, arcadeEnabled: true,
+  });
+  const draw = () => renderer.backend.createRenderPipeline({}, null);
+
+  let done = false;
+  const compiling = composer.compilePipelines([draw, draw]).then(() => { done = true; });
+
+  // Both draws have run and the backend is restored before anything is awaited.
+  expect(releases).toHaveLength(2);
+  expect(renderer.backend.createRenderPipeline).toBe(create);
+  expect(light.shadow.needsUpdate).toBe(true);
+  releases[0]();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(done).toBe(false);
+  releases[1]();
+  await compiling;
+  expect(done).toBe(true);
+});
