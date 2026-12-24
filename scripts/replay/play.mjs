@@ -1,3 +1,4 @@
+import { createRamStudy } from "./ram-study.mjs";
 import { DIRECTIVES } from "../../src/directives/directives.js";
 import { CONFIG } from "../../src/config.js";
 import { stripLifeCargo } from "../../src/physics/spill.js";
@@ -9,7 +10,9 @@ import {
   clearActiveCartContactsForCart,
   applyCartFrictionMode,
 } from "../../src/simulation.js";
-import { methods, check, pose, fingerprint } from "./tape.mjs";
+import { methods, check, pose, fingerprint, missingAwards } from "./tape.mjs";
+
+const SPILL_BONUS = Object.values(DIRECTIVES).find((d) => d.spillBonusPoints).spillBonusPoints;
 
 export function settings() {
   return Object.values(DIRECTIVES)
@@ -22,15 +25,62 @@ export function settings() {
     });
 }
 
+function prepareFrame(f, world, carts, bySlot, config, awards) {
+  if (f.modifiers)
+    config.forEach(
+      ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
+    );
+  function apply([slot, name, params, kind]) {
+    if (kind === "shape" && name === "setHalfExtents")
+      return world.getCollider(slot).setHalfExtents(...params);
+    if (kind === "prop" && methods.includes(name))
+      return world.getRigidBody(slot)[name](...params);
+    if (!methods.includes(name)) throw Error("Unexpected body operation");
+    const c = bySlot.get(slot);
+    // Cart cargo updates always clear density and refresh mass in the same call.
+    if (name === "setAdditionalMassProperties") c.collider.setDensity(0);
+    c.body[name](...params);
+    if (name === "setAdditionalMassProperties")
+      c.body.recomputeMassPropertiesFromColliders(true);
+  }
+  f.ops.forEach(apply);
+  // resetCartTransientState also clears JS contact history and restores
+  // the collider friction when the respawn teleport completes.
+  for (const [slot, name, , kind] of f.ops) {
+    if (kind || name !== "setRotation") continue;
+    const cart = bySlot.get(slot);
+    clearActiveCartContactsForCart(cart);
+    applyCartFrictionMode(cart, "normal");
+  }
+  carts.forEach((c, i) => Object.assign(c, f.delta[i]));
+  setRoundScores(f.scores);
+  return function onSpill(c) {
+    f.spillOps?.[c.slotIndex]?.forEach(apply);
+    stripLifeCargo(c);
+    c.spillBoostUntilMs = f.spills?.[c.slotIndex];
+    for (const [slot, patch] of f.spillState?.[c.slotIndex] ?? [])
+      Object.assign(bySlot.get(slot), patch);
+    for (const slot of awards.get(f) ?? []) {
+      const attacker = bySlot.get(slot);
+      if (attacker === c) continue;
+      // Match grantLifeCargo without loading the presentation modules.
+      attacker.lifeCargoPoints = Math.min(CONFIG.cargo.fullScore,
+        attacker.lifeCargoPoints + SPILL_BONUS);
+      if (!attacker.isShattering && attacker.respawnAtMs == null) attacker.hasSpilled = false;
+    }
+  };
+}
+
 export function play(run, args, t, api, ai) {
   if (
-    ![1, 2, 3].includes(t.format) ||
+    ![1, 2, 3, 4].includes(t.format) ||
     !t.frames.length ||
     t.variant !== getRapierBuild() ||
     t.version !== RAPIER.version() ||
     args.dt !== t.dt
   )
     throw Error("Incompatible replay");
+
   const world = RAPIER.World.restoreSnapshot(Uint8Array.from(t.snapshot));
   const eventQueue = new RAPIER.EventQueue(true);
   const carts = t.roster.map(([slotIndex, b, c]) => ({
@@ -42,6 +92,9 @@ export function play(run, args, t, api, ai) {
   const localCart = bySlot.get(t.local);
   const npcs = t.npcs.map((id) => bySlot.get(id));
   const config = settings();
+  const awards = missingAwards(t, SPILL_BONUS);
+  const prepare = (...args) => prepareFrame(...args, awards);
+  const study = globalThis.replayRequest?.ramStudy ? createRamStudy(t, run, prepare, config) : null;
   const slots = carts.map((c) => ({
     kind: npcs.includes(c) ? "npc" : "human",
     connId: String(c.slotIndex),
@@ -50,49 +103,19 @@ export function play(run, args, t, api, ai) {
   const start = performance.now();
   try {
     for (const [index, f] of t.frames.entries()) {
-      if (f.modifiers)
-        config.forEach(
-          ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
-        );
-      function apply([slot, name, params, kind]) {
-        if (kind === "shape" && name === "setHalfExtents")
-          return world.getCollider(slot).setHalfExtents(...params);
-        if (kind === "prop" && methods.includes(name))
-          return world.getRigidBody(slot)[name](...params);
-        if (!methods.includes(name)) throw Error("Unexpected body operation");
-        const c = bySlot.get(slot);
-        // Cart cargo updates always clear density and refresh mass in the same call.
-        if (name === "setAdditionalMassProperties") c.collider.setDensity(0);
-        c.body[name](...params);
-        if (name === "setAdditionalMassProperties")
-          c.body.recomputeMassPropertiesFromColliders(true);
-      }
-      f.ops.forEach(apply);
-      // resetCartTransientState also clears JS contact history and restores
-      // the collider friction when the respawn teleport completes.
-      for (const [slot, name, , kind] of f.ops) {
-        if (kind || name !== "setRotation") continue;
-        const cart = bySlot.get(slot);
-        clearActiveCartContactsForCart(cart);
-        applyCartFrictionMode(cart, "normal");
-      }
-      carts.forEach((c, i) => Object.assign(c, f.delta[i]));
-      setRoundScores(f.scores);
+      const onSpill = prepare(f, world, carts, bySlot, config);
       if (ai) {
         if (!f.reads) throw Error("No AI reads");
         ai.begin(f);
         setActiveAiDifficulty(f.difficulty);
       }
       const callbacks = {
+        onCreditedRam: study?.credit,
         recordColliderHandles: args.callbacks.recordColliderHandles,
         boothColliderHandles: args.callbacks.boothColliderHandles,
         pitWallColliderHandle: args.callbacks.pitWallColliderHandle,
         bollardColliderHandles: args.callbacks.bollardColliderHandles,
-        onSpill(c) {
-          f.spillOps?.[c.slotIndex]?.forEach(apply);
-          stripLifeCargo(c);
-          c.spillBoostUntilMs = f.spills?.[c.slotIndex];
-        },
+        onSpill,
         onHostObjectiveStep() {
           for (const [slot, patch] of f.objective ?? []) {
             const c = bySlot.get(slot);
@@ -143,9 +166,11 @@ export function play(run, args, t, api, ai) {
         throw Error("Gameplay state differs at step " + (index + 1));
       if (ai && ai.end() !== f.reads.length)
         throw Error("Unused NPC reads at step " + (index + 1));
+      study?.capture(index, world, carts, localCart);
       api.steps = index + 1;
     }
     api.elapsedMs = performance.now() - start;
+    if (study) globalThis.ramStudyRows = study.compare();
   } finally {
     for (const { obj, key, base } of config) obj[key] = base;
     eventQueue.free();

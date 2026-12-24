@@ -8,70 +8,6 @@ import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { BatchedRenderer, ParticleSystem, PointEmitter, ConstantValue } from "three.quarks";
 
-function windows(scene, time, tsl) {
-  const group = new T.Group();
-  const mat = tsl ? tsl.createNightRooms(time) : new T.ShaderMaterial({
-    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
-    uniforms:{time},
-    vertexShader:`
-      varying vec3 world, face;
-      varying vec2 metres;
-      void main(){
-        vec4 p=instanceMatrix*vec4(position,1.);
-        world=p.xyz;
-        face=normalize(mat3(instanceMatrix)*normal);
-        metres=vec2(dot(world,vec3(face.z,0.,-face.x)),world.y);
-        gl_Position=projectionMatrix*viewMatrix*p;
-      }`,
-    fragmentShader:`
-      varying vec3 world,face;
-      varying vec2 metres;
-      uniform float time;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(73.7,137.3)))*4318.19);}
-      void main(){
-        if(abs(face.y)>.5 || world.y < -6.) discard;
-        float dist=length(world.xz);
-        vec2 st=metres/vec2(2.45,3.15);
-        vec2 id=floor(st);
-        vec2 uv=fract(st);
-        float room=hash(id);
-        float suite=hash(floor(id/vec2(4.,1.)));
-        float on=smoothstep(.43,.53,suite+.09*sin(time*.35+suite*46.))*step(.23,room);
-        vec2 frame=smoothstep(vec2(.07,.21),vec2(.10,.25),min(uv,1.-uv));
-        vec3 view=normalize(cameraPosition-world);
-        vec2 rear=uv+vec2(dot(view,vec3(face.z,0.,-face.x)),view.y)*.35;
-        float wall=smoothstep(.07,.13,min(rear.x,1.-rear.x));
-        float panes=1.-.7*(1.-smoothstep(.01,.034,abs(uv.x-.5)));
-        float sill=step(.32+room*.10,uv.y);
-        float blindDrop=step(.66,hash(id+19.))*(.22+.30*hash(id+23.));
-        float blindShade=1.-blindDrop*smoothstep(.38,.44,uv.y);
-        float blindHem=blindDrop*(1.-smoothstep(.012,.028,abs(uv.y-.44)));
-        float lum=frame.x*frame.y*panes*(.18+.82*wall)*(.18+.82*sill);
-        lum=lum*blindShade+blindHem*.08;
-        vec3 lamp=mix(vec3(.15,.61,1.),vec3(1.,.54,.19),step(.57,hash(id+8.)));
-        vec3 mist=vec3(.014,.023,.05)*smoothstep(100.,310.,dist);
-        gl_FragColor=vec4(mist+lamp*lum*on*(.23+.72*room)*exp(-dist*.009),1.);
-      }`
-  });
-  for(const band of ["core","extended"]){
-    const blocks=scene.getObjectByName("night-shift-skyline-"+band);
-    const mesh=new T.InstancedMesh(new T.BoxGeometry(),mat,blocks.count);
-    const m=new T.Matrix4(),p=new T.Vector3(),q=new T.Quaternion(),size=new T.Vector3();
-    let n=0;
-    for(let i=0;i<blocks.count;i++){
-      blocks.getMatrixAt(i,m);
-      m.decompose(p,q,size);
-      if(Math.min(size.x,size.z)<5||size.y<3) continue;
-      size.x+=.14;
-      size.z+=.14;
-      mesh.setMatrixAt(n++,m.compose(p,q,size));
-    }
-    mesh.count=n;
-    group.add(mesh);
-  }
-  return group;
-}
-
 // Skip below-deck scenery and small particles in the half-resolution reflection.
 // Keep the skyline, lights and moving carts in both views.
 function nightMirrorPass(root, carts) {
@@ -367,16 +303,14 @@ function marquee(building){
 
 export function createNightShiftEffects(root, plan, roofMap, ramps) {
   const tsl = getWebGpuTsl();
-  const time = {value:0};
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  const rooms = windows(root, time, tsl);
+  // The skyline material owns the window grid. A second room mesh crosses its mullions.
   const sign = marquee(plan.buildings.find(b=>b.landmark==="wide-midrise"));
   const atmosphere = air(root, tsl);
   const particleTrial = !reduced && getDebugParams().nightParticles;
-  rooms.name = "night-shift-rooms";
   sign.group.name = "night-shift-marquee";
   atmosphere.group.name = "night-shift-air";
-  root.add(rooms, sign.group);
+  root.add(sign.group);
   sign.update(0);
   let deck, carts;
   let previous;
@@ -391,8 +325,8 @@ export function createNightShiftEffects(root, plan, roofMap, ramps) {
   }
   return {
     applyQualityTier(knobs) {
-      rooms.visible = sign.group.visible = knobs.skyExtras !== false;
-      atmosphere.group.visible = rooms.visible && !reduced;
+      sign.group.visible = knobs.skyExtras !== false;
+      atmosphere.group.visible = sign.group.visible && !reduced;
       atmosphere.setDetail(particleTrial && (knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra));
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
@@ -403,11 +337,10 @@ export function createNightShiftEffects(root, plan, roofMap, ramps) {
       }
     },
     update(ms) {
-      if (reduced || !rooms.visible) return;
+      if (reduced || !sign.group.visible) return;
       const t = ms * .001;
       const dt = Math.min(.05,Math.max(0,t-(previous ?? t)));
       previous = t;
-      time.value = t;
       sign.update(t);
       atmosphere.update(t,dt);
     },
@@ -416,7 +349,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps) {
       sign.dispose();
       atmosphere.dispose();
       const resources = new Set();
-      for (const group of [rooms, sign.group, atmosphere.group]) {
+      for (const group of [sign.group, atmosphere.group]) {
         group.removeFromParent();
         group.traverse(obj=>{
           if (obj instanceof T.InstancedMesh) obj.dispose();

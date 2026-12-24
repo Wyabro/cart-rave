@@ -121,6 +121,7 @@ vi.mock("howler", () => {
     autoUnlock: false,
     /** Howler private: sampleRate-reload latch (see initAudioManager pin). */
     _mobileUnloaded: false,
+    autoSuspend: true,
     ctx: null,
     masterGain: null,
     volume: () => {},
@@ -182,15 +183,15 @@ describe("Power Surge", () => {
     try {
       expect(playRamRise(1)).toBeNull();
       expect(playRamSurge("heavy", 1)).toBe(false);
-      playCartCrash(1);
+      playCartCrash(1.2);
       expect(volume).toHaveBeenLastCalledWith(1, 1);
       expect(play).not.toHaveBeenCalled();
       surge.load();
       expect(getSfxPlayDiagnostics("powerSurge")).toMatchObject({ howlState: "loaded", howlerState: "running" });
-      playCartCrash(.79);
-      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      playCartCrash(.6);
+      expect(volume).toHaveBeenLastCalledWith(.675, 1);
       const crashOptions = {};
-      playCartCrash(.8, crashOptions);
+      playCartCrash(1.35, crashOptions);
       expect(volume).toHaveBeenLastCalledWith(1, 1);
       crashOptions.onSurge();
       expect(volume).toHaveBeenLastCalledWith(.14, 1);
@@ -1060,6 +1061,12 @@ describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
     expect(filter.type).toBe("lowpass");
     expect(filter.frequency.value).toBe(20000);
     expect(filter.connectedTo).toBe(MockHowler.masterGain);
+  });
+
+  it("keeps cinematic and menu audio running when Howler effects go idle", () => {
+    MockHowler.autoSuspend = true;
+    initAudioManager(makeAudioContextStub());
+    expect(MockHowler.autoSuspend).toBe(false);
   });
 
   it("pins Howler._mobileUnloaded so unlock cannot close the shared THREE context", () => {

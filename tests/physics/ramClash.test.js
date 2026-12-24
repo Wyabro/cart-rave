@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { applyTapShove, correctAngle } from "../../src/physics/cartRaveCombat.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { applyRammingImpulse, resolveCartRamCollision } from "../../src/simulation.js";
+import { setLevelHazards, clearActiveCartContactsForCart, applyRammingImpulse, resolveCartRamCollision } from "../../src/simulation.js";
 import { clearHostCollisionBatch, drainHostCollisionBatch } from "../../src/hostCollisionBatch.js";
 import * as state from "../../src/stores/gameStore.js";
 
 afterEach(() => {
+  setLevelHazards(null);
   clearHostCollisionBatch();
   vi.restoreAllMocks();
   state.resetRoundToLobby();
@@ -61,10 +63,27 @@ it("rebounds both carts, credits one hit and sends one collision", () => {
   const record = vi.spyOn(state, "recordHit");
   const [a, b] = pair(16, 16, -4, -4);
   hit([b, a]);
-  expect(a.pendingRam.impulse.z).toBeCloseTo(16);
-  expect(b.pendingRam.impulse.z).toBeCloseTo(-16);
+  // Each target is 13.6 m/s. Rapier already supplied 4 m/s to each cart.
+  expect(a.pendingRam.impulse.z).toBeCloseTo(19.2);
+  expect(b.pendingRam.impulse.z).toBeCloseTo(-19.2);
   expect(record).toHaveBeenCalledOnce();
-  expect(drainHostCollisionBatch()).toHaveLength(1);
+  expect(drainHostCollisionBatch()).toMatchObject([{ clash: true }]);
+});
+
+it("caps a boosted hit at 20 m/s without equalizing the two rebounds", () => {
+  const [a, b] = pair(20, 20);
+  a.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(17);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
+});
+
+it("caps both boosted rebound targets at 20 m/s", () => {
+  const [a, b] = pair(26, 26);
+  a.ramBoostActiveUntilMs = b.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(20);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
 });
 
 it("requires nose alignment and skips extra force on sustained touches", () => {
@@ -95,4 +114,57 @@ it("keeps the original live shove when it exceeds the deficit", () => {
   const [a, b] = pair(10, 0, 6, -7);
   hit([a, b]);
   expect(b.pendingRam.impulse.z).toBeLessThan(-24);
+});
+
+it("only fills missing fast tap shoves in Cart Rave on the first host contact", () => {
+  for (const level of ["classicRecord", "backrooms", "zanzibar", "rooftop", "testArena", "slickrockDivide", "lastCheckout"]) {
+    setLevelHazards(null, level);
+    for (const initial of [true, false]) {
+      const [a, b] = pair(20, 0, 0, -60);
+      a.ramBoostActiveUntilMs = 1100;
+      a.boostChargeMultiplier = .3;
+      hit([a, b], true, initial);
+      if (level === "classicRecord" && initial) expect(b.pendingRam.impulse.z).toBe(-10);
+      else expect(b.pendingRam).toBeUndefined();
+      expect(b.raveRecoverySteps).toBeUndefined();
+    }
+  }
+});
+
+it("clears strong-hit recovery on reset and leaves other arenas alone", () => {
+  for (const level of ["classicRecord", "backrooms"]) {
+    setLevelHazards(null, level);
+    const [a, b] = pair(22, 0);
+    hit([a, b]);
+    expect(b.raveRecoverySteps ?? 0).toBe(level === "classicRecord" ? 12 : 0);
+    clearActiveCartContactsForCart(b);
+    expect(b.raveRecoverySteps).toBe(0);
+  }
+});
+
+it("restores only reversed glancing shoves without adding momentum", () => {
+  const [a, b] = pair(0, 0);
+  a.body.translation = () => ({ x: 9, y: 1, z: 0 });
+  b.body.translation = () => ({ x: 10, y: 1, z: 0 });
+  a._preStepLinvel = { x: 12, y: 0, z: 16 };
+  b.pendingRam = { impulse: { x: -6, y: 1, z: 8 } };
+  expect(correctAngle(a, b)).toBe(true);
+  expect(b.pendingRam.impulse).toEqual({ x: 6, y: 1, z: 8 });
+  expect(b.pendingRam.moment).toBe(8);
+  expect(correctAngle(a, b)).toBe(false);
+  a._preStepLinvel.x = -12;
+  b.pendingRam.impulse.x = -6;
+  expect(correctAngle(a, b)).toBe(false);
+});
+
+it("leaves slow taps and fully charged hits alone", () => {
+  const [a, b] = pair(15, 0);
+  a.ramBoostActiveUntilMs = 1100;
+  a.boostChargeMultiplier = .3;
+  applyTapShove(a, b, 1000);
+  expect(b.pendingRam).toBeUndefined();
+  a._preStepLinvel.z = -30;
+  a.boostChargeMultiplier = 1;
+  applyTapShove(a, b, 1000);
+  expect(b.pendingRam).toBeUndefined();
 });

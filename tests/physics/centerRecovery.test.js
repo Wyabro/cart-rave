@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { runFixedPhysicsStep } from "../../src/simulation.js";
+import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 
 function makeCart(slotIndex = 0) {
   const cart = {
@@ -57,6 +57,23 @@ function launch(radius, impulse) {
 }
 
 describe("center ram recovery", () => {
+  it("reduces only Cart Rave center braking and restores the normal rate on arena changes", () => {
+    try {
+      for (const id of ["backrooms", "zanzibar", "rooftop", "testArena", "slickrockDivide", "lastCheckout"]) {
+        setLevelHazards(null, "classicRecord");
+        const center = launch(11, 110);
+        expect(center.advance(4)).toBeCloseTo(87.5);
+        expect(center.cart.centerRecovery.rate).toBeCloseTo(2.25);
+        expect(center.advance(12)).toBeCloseTo(87.5 * Math.exp(-2.25 * .2));
+        expect(launch(16, 110).advance(16)).toBeCloseTo(87.5);
+        setLevelHazards(null, id);
+        expect(launch(11, 110).advance(16)).toBeCloseTo(27);
+      }
+    } finally {
+      setLevelHazards(null);
+    }
+  });
+
   it.each([20, 45, 65])("keeps %i m/s unchanged", speed => {
     const { advance, cart } = launch(0, speed);
     expect(advance(20)).toBe(speed);

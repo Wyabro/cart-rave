@@ -530,3 +530,75 @@ FPS low is 1000 divided by the mean duration in ms of the slowest 1% of frames. 
 15 of 20 rounds had no gaps over 100 ms. Of 103 gaps, 101 occurred during both Night Shift High rounds and the first Storerooms Ultra round. Other work overlapped this period. Cause unresolved. Red Rock and Sundial Ultra each had one rematch gap. No reported browser errors. All 443 local returns showed one stocked grocery group. These tests do not cover live network play or midrange hardware.
 
 Polish on the newer shared-depth build index-DmFlqhld.js folds the foil and receipt geometry in arenaAir.js without another draw call. Particles shrink near the driving camera in those four arenas and Sundial via sundialFinish.js and zanzibarPlatform.js. Night Shift unchanged. Checkout Ultra drive run-D4W6Ep passed seven seconds. Build, 4,148 tests and replay regression passed. Health passed separately after updating generated skill mirrors. Full performance tests after polish and independent review remain open.
+
+### Night Shift windows
+
+GFX-36. Fixed-view isolation on Night Shift at cam=28,4,-30,25,17,-132 and t=7000 showed a second grid crossing the physical facade. Disabling the additive room boxes removed the offset pattern. Retain the physical windows, architectural strips and tower glass. Removed the duplicate boxes and both shader paths from nightShiftEffects.js and storeroomsNightShiftTsl.js. High and Ultra detailed stage hardware and AC rotors reuse the mast metal normal and roughness maps through rooftop.js and nightShiftVisuals.js. The material bundle retains texture ownership.
+
+Codex self-review of index-BVQuzjCY.js. Two regression failures before removal. QA passed 4,158 tests and replay checks. See .diag-captures/night36/.diag-captures/windows.jpg for High before, High after and Ultra after. Ultra drive run-UFbZDT showed a fall and return with no browser errors. Independent review and sustained performance open.
+
+### Night Shift window geometry
+
+GFX-37. In nightShiftVisuals.js only the window batch omits its inward face. High and Ultra submit 11,520 instead of 13,824 pane triangles. Direct writes avoid 4,096 temporary RGBA arrays. A Node test of the pane loop, five runs of 500 builds each, measured median 131 to 35 microseconds with identical bytes. No frame rate claim. Codex self-review of index-CbR_dlCJ.js, fixed High and Ultra views, 38 tests and seven-second Ultra drive run-Q7aJ78.
+
+### Sundial Station hardware
+
+GFX-37. The detailed deck setting now gives the service assemblies, booth supports and trim matching wear, roughness and relief in zanzibarPlatform.js. Fittings share the slab normal map. Lower tiers retain earlier materials. No geometry or simulation changes on Sundial. Codex self-review of index-1vHVhUHK.js on High and Ultra, including .diag-captures/night36/.diag-captures/sundetail.jpg and Ultra drive run-tZ25DE. Build and QA passed with 4,158 tests and replay regression. Visual approval, independent review and sustained timing open.
+
+### Sundial material optimization
+
+GFX-39. zanzibarPlatform.js now draws 850 wear marks and 48 scratches into both service maps in one seeded loop. Coast and gates share one texture, removing one 128 × 128 texture and 850 paint operations. Chrome canvas outputs matched 2cf8c7b2 exactly for weathering, steel and roughness. Codex self-review of index-B5AyUe4R.js with a High driving check run-rufCfR and Ultra booth view. No FPS claim.
+
+### Red Rock Rim prop materials
+
+GFX-39. The detailed deck setting enables staggered cactus spine clusters and normal relief in slickrockCacti.js via slickrockDivide.js. Existing vertex colors carry basal dust and vehicle weathering in slickrockArt.js. No new draws or collision changes. The first vehicle preview used the wrong options variable. The corrected build index-DcFVFc6G.js reached gameplay on High and Ultra. Codex self-review of .diag-captures/night36/.diag-captures/rock-final.jpg and High run-YgReNO included a fall and respawn. QA passed 4,158 tests and replay checks. Independent review and sustained performance open.
+
+### GFX-40 Red Rock and Checkout
+
+Red Rock keeps the approved materials and pad shapes. Only the small raised dots use fewer facets. Three cacti drop from 9,576 to 5,880 triangles. The 15-second samples (old40.json and new40.json) compare index-DcFVFc6G.js to index-D03tXkvx.js. High WebGL2 averaged 265.5 then 259.5 FPS. Ultra WebGPU averaged 222.8 then 233.1 FPS. One run each cannot establish a speed increase.
+
+Checkout index-BpMNbDA9.js shares a linear roughness texture on detailed register parts. Labels and collision shapes stay unchanged. Self-review covered both tiers and the Ultra driving camera. Wyatt reviews the new finish next.
+
+### GFX-41 Checkout and Storerooms
+
+lastCheckoutArt.js uses 128 × 64 instead of 256 × 128 for register roughness. Base RGBA storage drops from 128 to 32 KiB. The comparison used the same camera and brush layout on High and Ultra. The automated 15-second Solo drives averaged 185.4 → 123.7 FPS on High WebGL2 and 122.3 → 86.6 on Ultra WebGPU. The camera paths and visible triangle counts varied. The local benchmark copy adds lastCheckout to the arena list. With the camera fixed on the register for eight seconds, index-BpMNbDA9.js → index-Bbd64r6b.js averaged 220.9 → 232.1 FPS High and 141 → 189.4 Ultra. Opposite results across runs make the frame-rate effect inconclusive.
+
+Storerooms uses storeStaging.js and backroomsSupermarket.js to share one 128² roughness texture between spawn crates and pallets and one 64² texture between all three wall carton colors. High and Ultra only. No new meshes or collision changes. Self-review covered High and Ultra close-ups, plus Ultra driving runs run-jztxk7 (index-Bbd64r6b.js) and run-8g5z8j (index-BTH18zU_.js) with zero reported errors. QA passed with 4,159 tests. Wyatt reviews the Storerooms preview.
+
+### GFX-42 Storerooms and Cart Rave
+
+Storerooms storeStaging.js uses RG8 for the two roughness maps. Direct comparison with 2bcffe35 found all 20,480 green samples identical. Base storage dropped from 80 to 40 KiB. Nine-second Solo runs on index-BTH18zU_.js → index-CsYl6qN0.js averaged 82.1 → 102.6 FPS on High WebGL2 and 113.1 → 105.8 on Ultra WebGPU. Visible triangle counts differed and the runs do not establish a speed increase. High and Ultra close-ups preserved the tape and cardboard contrast. Ultra driving run-wWXSnA reported no errors.
+
+Cart Rave arena.js reuses existing maps for the speaker cabinet relief, turntable wear and mixer finish. The speaker grilles have shaded openings. Cool fill makes the drivers visible under the roof. Only High and Ultra with detailed materials use the changes. No lights, geometry or gameplay changes. Compare store41highrave.jpg and booth42highrave.jpg at camera 1,6,29.4,1,4.9,32.3. Wyatt reviews the booth finishes next.
+
+### GFX-43 Cart Rave optimization and six-arena checks
+
+Cart Rave arena.js now uses one shared mixer face material for four booths. Detailed grille textures use 128² instead of 256² texels, with twice the repeat count on both axes and unchanged speck density. The base RGBA texture drops from 256 to 64 KiB. Geometry and game rules are unchanged. Self-review of matched High and Ultra close-ups preserved hole spacing and contrast. Fixed-camera ten-second averages on index-BfLWG3Ws.js → index-D6qh0aO2.js were 273.2 → 270 FPS High and 210.1 → 269 Ultra. Short runs vary. The old Ultra and new High browser sessions overlapped during startup.
+
+Local all43.json covers 15 seconds of automated Solo driving per combination after warm-up, 1920 × 1080 viewport. A local copy of arena-perf-baseline adds lastCheckout, screenshots and renderer logs. High used WebGL2 and Ultra used WebGPU. All twelve reported the intended arena, no page exceptions, no missing /assets/ files and no context losses. The build stayed unchanged.
+
+| Arena | Tier | Average FPS | p99 ms | Worst frame ms |
+| --- | --- | ---: | ---: | ---: |
+| The Last Checkout | high | 192.1 | 10.8 | 53.5 |
+| Cart Rave | high | 214.8 | 10.8 | 35.7 |
+| Storerooms | high | 210.4 | 10.7 | 28.6 |
+| Sundial Station | high | 244.8 | 7.2 | 32.1 |
+| Night Shift | high | 251.2 | 7.2 | 39.3 |
+| Red Rock Rim | high | 275.7 | 7.1 | 25 |
+| The Last Checkout | ultra | 173.5 | 10.8 | 32.1 |
+| Cart Rave | ultra | 161.4 | 14.3 | 160.7 |
+| Storerooms | ultra | 175.7 | 10.8 | 64.3 |
+| Sundial Station | ultra | 193.3 | 10.7 | 32.1 |
+| Night Shift | ultra | 215.9 | 10.7 | 60.7 |
+| Red Rock Rim | ultra | 262.1 | 7.2 | 53.6 |
+
+Cart Rave Ultra repeated at 182.4 FPS with a 146.5 ms worst frame. The previous build also averaged 182.4 FPS with a 139.2 ms worst frame. The pause predates this optimization. Cause remains open. The separate ten-second Ultra drive run-Why68K reported no errors. QA passed all 4,159 tests. Local console messages included missing player-count and analytics endpoints and blocked Cloudflare telemetry. A menu audio request failed during loading but the preview directly served the full 2,140,802-byte file. No live multiplayer or full-round test in this pass.
+
+### GFX-44 Cart Rave Ultra pause
+
+Paused for integration at Wyatt's request. No runtime fix yet. In the night36 worktree, run the local probe against a fresh client build from the integrated branch. The original command was
+
+
+    node .diag-captures/trace44.mjs --dist .diag-captures/all43 --arenas classicRecord --presets ultra --duration 20000 --out .diag-captures/b44.json
+
+Use new output paths to preserve the baseline. In b44.json, runs[0].sample.trace shows vertex and fragment modules of lengths 6936 and 63040 and renderPipeline_MeshPhysicalMaterial_441 at 29249 ms, followed by a queue completion delay of 164.4 ms during a 164.3 ms frame. This is correlation. Pipeline IDs vary, and queue completion includes scheduling delays. Identify the object and pass from the shader and draw call before changing warm-up. Compare multiple cold browser starts and first falls, impacts and respawns on the same driving route. Preserve approved materials, gameplay and WebGPU Ultra. Keep probes out of shipping code. See GFX-43 for previous-build timing. After the pause, follow GFX-RELEASE in TASKS.md.

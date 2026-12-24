@@ -14,6 +14,10 @@ const [
   rules = "classic",
   steps = "15000",
 ] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const ramPreview = process.argv.find(arg => arg.startsWith("--ram-preview="))?.slice("--ram-preview=".length);
+// Suffix denotes the reduction, not the remaining braking rate.
+const brakeScales = new Map([["brake25", .75], ["brake50", .5], ["brake75", .25]]);
+const ramTrials = process.argv.includes("--ram-trials");
 const manual = process.argv.includes("--manual");
 const multiplayer = action === "host";
 const play =
@@ -28,12 +32,17 @@ const request = {
   action,
   multiplayer,
   ai: process.argv.includes("--ai"),
+  ramStudy: ramTrials || process.argv.includes("--ram-study"),
+  ramTrials,
+  ramPreview,
+  brakeScale: brakeScales.get(ramPreview),
+  captureInput: action === "record" && !!ramPreview,
   level: data?.level ?? level,
   rules: data?.rules ?? rules,
   limit: play ? 15000 : Number(steps),
   build: execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
-  }).trim(),
+  }).trim() + (ramPreview ? "+ram-" + ramPreview : ""),
 };
 if (
   !Number.isInteger(request.limit) ||
@@ -41,6 +50,13 @@ if (
   request.limit > 20000
 )
   throw Error("Invalid step limit");
+
+if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip", ...brakeScales.keys()].includes(ramPreview) ||
+    request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
+    request.rules !== "classic" || !["record", "verify"].includes(action)))
+  throw Error("Ram preview requires Cart Rave Solo Classic and minimum, recovery, both, angled, grip, brake25, brake50 or brake75");
+if (request.ramStudy && (action !== "verify" || data?.multiplayer || request.rules !== "classic" || request.level !== "classicRecord"))
+  throw Error("Ram study requires Cart Rave Solo Classic verification");
 // Parallel runs must not replace each other's optimized modules during boot.
 const cacheDir = mkdtempSync(resolve("node_modules/.vite-replay-"));
 const startServer = () => createServer({
@@ -63,6 +79,24 @@ const startServer = () => createServer({
         config.server.watch = null;
       },
       transform(code, id) {
+        if (request.captureInput && id.endsWith("/src/input.js")) {
+          // Sample the actual poll before deadzone and button filtering. Keep
+          // intermediate polls too, including presses between physics ticks.
+          const poll = "let lx = gp.axes[0] || 0;";
+          const read = "const touch = getTouchAxis();";
+          if (!code.includes(poll) || !code.includes(read)) throw Error("Input hook needs review");
+          return code.replace(poll, `
+            const polls = globalThis.replayPolls ??= [];
+            if (polls.length >= 120) polls.shift();
+            polls.push({ time: performance.now(), x: gp.axes[0], y: gp.axes[1],
+              rt: gp.buttons[7]?.value, pressed: !!gp.buttons[7]?.pressed,
+              b: !!gp.buttons[1]?.pressed, bValue: gp.buttons[1]?.value,
+              dpad: gp.buttons.slice(12, 16).map(button => button.pressed),
+              suppressed: suppressGamepadBoostUntilRelease, ui: _isUiMode });
+            ${poll}`).replace(read, `${read}
+            globalThis.replayRaw = { forward: targetForward, turn: targetTurn,
+              shift: localNitroHeld, touch: { ...touch, boost: isBoostHeld() } };`);
+        }
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");
@@ -84,6 +118,30 @@ const startServer = () => createServer({
             "getRoundClockNowMs() - round.startedAtMs",
             "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
           );
+        // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
+        if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
+        if (ramPreview || ramTrials) {
+          // Historical previews inject their own rules. Do not apply them twice.
+          const gate = 'cartRaveCombat = levelId === "classicRecord";';
+          if (!instrumented.includes(gate)) throw Error("Check Cart Rave replay gate");
+          instrumented = instrumented.replace(gate, "cartRaveCombat = false;");
+          if (request.brakeScale !== undefined) {
+            const rate = "rate: 9 * strength";
+            if (instrumented.split(rate).length !== 2) throw Error("Check center braking hook");
+            instrumented = instrumented.replace(rate,
+              `rate: 9 * strength * (previewLevel() === "classicRecord" ? ${request.brakeScale} : 1)`);
+          }
+          const credit = "callbacks?.onCreditedRam?.(victimSlotIndex, vp);";
+          const drive = "const speedError = targetSpeed - (vForward + launchDelta);";
+          const controls = "const gripMag = mass * dvRight;";
+          for (const marker of [credit, drive, controls]) {
+            if (instrumented.split(marker).length !== 2) throw Error("Check preview hook: " + marker);
+          }
+          instrumented = `import { getCurrentLevelId as previewLevel } from "/src/levels/levelManager.js";\nimport { previewHit, gripScale, driveScale } from "/scripts/replay/ram-preview.mjs";\n` +
+            instrumented.replace(credit, 'if (previewLevel() === "classicRecord") previewHit(rammer, victim, nowMs, initial); callbacks?.onCreditedRam?.(victimSlotIndex, vp, initial);')
+              .replace(controls, "dvRight *= gripScale(cart); const previewScale = driveScale(cart); " + controls)
+              .replace(drive, "accelRate *= previewScale; " + drive);
+        }
         if (request.rules === "checkoutRush") {
           instrumented = instrumented.replaceAll(
             deliveryCall,
@@ -117,7 +175,7 @@ try {
     channel: "chrome",
     args: ["--enable-gpu", "--ignore-gpu-blocklist"],
   });
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const page = await browser.newPage({ viewport: manual && ramPreview ? null : { width: 640, height: 360 } });
   page.on("console", (msg) => {
     if (msg.type() === "error") console.error(msg.text().slice(0, 160));
   });
@@ -140,7 +198,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: "hard",
+        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",
@@ -226,7 +284,12 @@ try {
       null,
       { timeout: 90000 },
     );
-    if (manual) await page.bringToFront();
+    if (manual) {
+      await page.bringToFront();
+      console.log("Manual round", await page.evaluate(() => ({
+        difficulty: window.replay01.difficulty, steps: window.replay01.steps, phase: window.replay01.phase, preview: window.replayRequest.ramPreview
+      })));
+    }
     else {
       await page.keyboard.down("w");
       await page.keyboard.down("a");
@@ -256,6 +319,11 @@ try {
     ...window.replay01,
     export: undefined,
   }));
+  if (request.ramStudy && !result.error) {
+    const rows = await page.evaluate(() => window.ramStudyRows);
+    writeFileSync(path + (ramTrials ? ".trials.json" : ".ram.json"), JSON.stringify(rows, null, 2));
+    console.log("Ram contacts", rows.length);
+  }
   console.log(result);
   if (action === "play") {
     const target = path + ".html";

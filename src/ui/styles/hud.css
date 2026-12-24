@@ -94,6 +94,7 @@
   border-right: 5px solid var(--ram-color);
   text-align: right;
 }
+#hud .hud-outgoing-ram.heavy:not([hidden]) { --ram-color: var(--hud-gold, #ffbf36); }
 #hud .hud-outgoing-ram strong,
 #hud .hud-incoming-ram strong {
   color: var(--ram-color);

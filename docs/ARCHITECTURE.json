@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T22:58:53.528Z",
-    "commit": "2f0f3b5a"
+    "at": "2026-12-23T20:32:42.165Z",
+    "commit": "7ef5e5ac"
   },
-  "source_digest": "aad3b935",
+  "source_digest": "64cce166",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -158,12 +158,13 @@
         "src/entities.js",
         "src/physics/boost.js",
         "src/physics/cartHeading.js",
+        "src/physics/cartRaveCombat.js",
         "src/physics/deckSide.js",
         "src/physics/rapierInstance.js",
         "src/physics/spill.js",
         "src/simulation.js"
       ],
-      "file_count": 7,
+      "file_count": 8,
       "edges": [
         {
           "to": "scoring-progression",
@@ -1672,36 +1673,32 @@
       "docs/BRIEFING.md and npm run dashboard — optional browser history and diagnostics."
     ],
     "execution_loop": [
-      "Read git status and the active rows first. Take one assigned task per session.",
-      "Keep unrelated edits intact. For concurrent implementation use separate Git",
-      "Proceed with reversible work in scope. Ask Wyatt before major design or architecture",
-      "Fix in-scope failures and repeat the checks. Record the result, remaining risk and next owner in your row.",
-      "Commit related work together in checkpoint commits per verified wave (do not stack",
-      "Keep TASKS.md concise: when checkpointing a completed wave, archive",
-      "At the end of each task, record the result and evidence in TASKS.md."
+      "1. Recon (Read-Only): Inspect git state, target files, and tests in parallel. Record a baseline before editing.",
+      "2. Scoped Milestone: Define one brief in TASKS.md: `Outcome | Owned files | Invariants | Proof`. No edits outside owned files; return shared-file patches to the Coordinator.",
+      "3. Parallel Implementation: One writer per file in isolated worktrees. Stop after 3 failed attempts on the same root cause and escalate evidence.",
+      "4. Integration & Verification: Merge in dependency order, run `npm run build` + `npm run typecheck` + `npm run qa` (visual edits: isolated `npm run review:drive` + `scripts/arena-perf-baseline.mjs`; sim/physics: `npm run replay:regression` & `replay:verify`; net: `npm run battery`), then `npm run dashboard` (verify `.diag-captures/health.json` matches HEAD).",
+      "Git & Release: Explicit `git add <paths>` only (never `git add -A`). Commit per verified wave (`docs:` or `<TASK-ID>:`). Verify remote with `npm run verify:head`. Report local / committed / pushed / deployed states separately. Deploy ONLY on Wyatt's explicit `\"ship it\"`."
     ],
     "routing": [
-      "Wyatt decides product scope, game feel, major art changes and releases.",
-      "Codex owns coordination, art, UI, game code, desktop, networking, performance,",
-      "Codex reviews its own changes in a separate pass. Identify self-review clearly.",
-      "Use other agents only when Wyatt requests them."
+      "Wyatt approves product scope, game feel, major art direction, and releases.",
+      "Coordinator (Gemini 4 Neon xhigh) owns recon synthesis, milestone briefs, shared interface files (`src/config.js`, `src/main.js`, `src/gameLoop.js`, `src/orchestration/*`, `shared/*`), merges (`Physics → Netcode → Rendering → UI`), and final QA.",
+      "Domain Sub-Agents run in parallel isolated Git worktrees (`branch`/`share`) with exclusive write scopes:"
     ]
   },
   "do_not_break": {
     "invariants": [
-      "Host-authoritative client Rapier; predicting clients never own the outcome.",
-      "Server never simulates physics (`party/index.ts`: lobby, signaling, TURN, host selection, lifecycle only).",
-      "Realtime is P2P DataChannels (`src/netcode/p2p.js`) — not WebSocket relay for transforms/input/spills/kill-feed.",
-      "`CART_COLORS` / `PALETTE` in `shared/palette.js` (re-exported from `src/config.js`, imported by `party/index.ts`) are the single source of truth for cart neon; keep them brand-aligned to the 2D roster — art-direction palette rule.",
-      "The cart material traverse stays frozen.",
-      "Rounds start only via `MSG.gameStart`. Round length: `ROUND_DURATION_MS` in",
-      "No fixed-alpha per-frame camera lerp/slerp; dt-based damping is allowed. `index.html` is menu markup (do not recreate `cart-rave-menu.html`).",
-      "Null-guard all cart access. Host migration: oldest connection; clear buffers / re-init P2P.",
-      "Naming freeze for Worker / DO / `cartRave*` keys — docs/brand.md."
+      "Cart Colliders (Rapier3D): Always `RAPIER.ColliderDesc.roundCuboid(hx, hyPhys, hz, 0.08)` with `CoefficientCombineRule.Min` and `CART_COLLISION_GROUPS` (`src/entities.js`). Never swap to sharp cuboids or bare visual trimeshes; keep floor seams below 8 cm radius.",
+      "Suspension & Ground Raycasts: Every `world.castRay(...)` MUST pass Rapier `Collider` and `RigidBody` objects for self-exclusion—never raw `.handle` numbers. Never exclude kinematic bodies (Cart Rave floor is `kinematicVelocityBased`). Keep physics deterministic in `src/simulation.js`; keep visual suspension decoupled in `src/animations.js`.",
+      "Host-Authoritative Netcode: Host client Rapier owns all physics, ram, spill, and KO outcomes; predicting guests never decide state. `party/index.ts` (Cloudflare Worker/DO via `partyserver`, NOT legacy PartyKit) handles lobby, signaling, TURN, host selection, and round lifecycle only—never physics.",
+      "Transport & Round Lifecycle: Realtime transforms/inputs/spills/kill-feed flow over WebRTC P2P DataChannels (`src/netcode/p2p.js`), never WebSocket relay. Rounds start only via `MSG.gameStart`; duration is `ROUND_DURATION_MS` (`shared/roundConstants.js`, 150 s). Host migration picks oldest connection, clears buffers, and re-inits P2P. Null-guard all cart access.",
+      "AgX Color Grading: `THREE.AgXToneMapping` is the default standard. Route renderer tone mapping and per-arena exposure through `applyRendererColorGrading()` (`src/scene.js`) with live WebGPU parity in `src/webgpu/webgpuBackend.js`. No ad-hoc `renderer.toneMapping` overrides on gameplay renderers.",
+      "Arena Isolation & Art Locks: Every arena lazy-loads via `LEVEL_IMPORTERS` (`src/levels/index.js`) with isolated exposure, bloom (`HDR_BLOOM_PROFILES`), fog, and lighting (`src/graphics/arenaLighting.js`); `dispose()` MUST release GPU resources and restore mutated `CONFIG`/scene state. `CART_COLORS`/`PALETTE` (`shared/palette.js`) is the single neon source of truth; cart `mesh.traverse()` stays frozen; no flat untextured surfaces and no visible people (`docs/reference/art-direction.md`); `dt`-based camera damping only.",
+      "Electron Compatibility: `electron/main.cjs` serves `app://cart-clash/` with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Renderer code MUST use `src/utils/desktopBridge.js` (`window.__cartClashDesktop`) only—never Node APIs, raw `ipcRenderer`, or hardcoded `localhost` fetches. `index.html` is menu markup (never recreate `cart-rave-menu.html`). Verify desktop changes with `npm run desktop:pack` and `scripts/check-desktop-*.mjs`."
     ],
     "off_limits": [
-      "Keep tools, hooks, agent settings and dashboard styling separate from game changes.",
-      "Git hooks generate docs/BRIEFING.md and docs/ARCHITECTURE.json. Never edit them by hand."
+      "Keep agent/tool settings, hooks, and dashboard styling separate from game commits.",
+      "Never hand-edit `docs/BRIEFING.md` or `docs/ARCHITECTURE.json` (generated by tooling/hooks).",
+      "Never edit archived audits/handovers, restore deleted menu/PartyKit files, silence replay mismatches, or break the Worker/DO/`cartRave*` naming freeze (`docs/brand.md`)."
     ],
     "do_nots": [
       "Follow AGENTS.md. Wyatt controls the phase marker.",

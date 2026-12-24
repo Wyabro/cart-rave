@@ -26,9 +26,10 @@ afterEach(() => {
 
 describe("cinematic cue selection", () => {
   it("uses impulse for ordinary rams and the actual boost flag for Nitro", () => {
-    expect([.12, .6, .79, .8, 1, NaN, Infinity].map(i => ramCue(i, false)))
-      .toEqual([null, "light", "light", "heavy", "heavy", null, null]);
-    expect(ramCue(.41, true)).toBe("nitro");
+    expect([.12, .54, .55, .8, 1, NaN, Infinity].map(i => ramCue(i, false)))
+      .toEqual([null, "light", "heavy", "heavy", "heavy", null, null]);
+    expect(ramCue(.54, true)).toBe("light");
+    expect(ramCue(.55, true)).toBe("nitro");
     expect(ramCue(1.35, true)).toBe("nitro");
   });
 
@@ -145,14 +146,11 @@ describe("impact rendering", () => {
       if (repeat) showRamImpact(point, .29, false, 35 + age);
       return view(scene, 110 + age).geometry.drawRange.count;
     }
-    // One heavy spray has 78 trails, two ribbons per trail, six vertices
-    // per ribbon and four glow ribbons. A second touch must not double it.
-    const maxHeavy = (78 * 2 + 4) * 6;
-    const heavy = contact(0, -8, 80);
-    expect(heavy).toBeGreaterThan(720);
-    expect(heavy).toBeLessThanOrEqual(maxHeavy);
-    expect(contact(0, -8, 80, true)).toBe(heavy);
-    expect(contact(0, -8, 220)).toBeGreaterThan(720);
+    const graze = contact(0, -8, 80);
+    expect(graze).toBeGreaterThan(0);
+    expect(graze).toBeLessThan(360);
+    expect(contact(0, -8, 80, true)).toBe(graze);
+    expect(contact(0, -8, 220)).toBeGreaterThan(0);
     expect(contact(0, -8, 270)).toBe(0);
     expect(contact(0, -11, 80)).toBe(0);
     expect(contact(3, -8, 80)).toBe(0);
@@ -161,7 +159,7 @@ describe("impact rendering", () => {
     showRamImpact(point, .28, false, 110);
     const light = view(scene, 200).geometry.drawRange.count;
     expect(light).toBeGreaterThan(0);
-    expect(light).toBeLessThan(heavy / 2);
+    expect(light).toBeLessThan(360);
   });
 
   it("bounds pileups, ignores bad positions, and clears the arena resources", () => {

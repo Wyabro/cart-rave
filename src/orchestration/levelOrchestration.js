@@ -283,7 +283,8 @@ export function createLevelOrchestration(deps) {
 
   function applyLoadedLevelSideEffects(levelId) {
     const resolved = levelId ?? getCurrentLevelId();
-    Simulation.setLevelHazards(levelHazards ?? null);
+    // The level manager publishes its new ID only after this load returns.
+    Simulation.setLevelHazards(levelHazards ?? null, resolved);
     setContactShadowHazards(levelHazards ?? null);
     // The local previews share Test Drive's slot. Resolve their lighting
     // separately so Test Drive retains its own exposure and neutral grade.
@@ -363,6 +364,11 @@ export function createLevelOrchestration(deps) {
         setSceneFog(scene, renderer, {
           color: CONFIG.postFx.fog.zanzibar.color,
           density: CONFIG.postFx.fog.zanzibar.density,
+        });
+      } else if (resolved === "rooftop") {
+        setSceneFog(scene, renderer, {
+          color: CONFIG.postFx.fog.rooftop.color,
+          density: CONFIG.postFx.fog.rooftop.density,
         });
       } else {
         setSceneFog(scene, renderer, {

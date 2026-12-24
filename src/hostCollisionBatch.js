@@ -25,6 +25,7 @@ function collisionPairKey(slotA, slotB) {
  *   midpoint?: { x: number, y: number, z: number } | null,
  *   rammerSlot?: number,
  *   isBoosting?: boolean,
+ *   clash?: boolean,
  *   presentationOnly?: boolean,
  * }} event
  * @returns {void}
@@ -46,6 +47,7 @@ export function queueHostCollisionEvent(event) {
     intensity,
     rammerSlot: Number.isFinite(event.rammerSlot) ? event.rammerSlot : undefined,
     isBoosting: Boolean(event.isBoosting),
+    ...(event.clash ? { clash: true } : {}),
     ...(event.presentationOnly ? { presentationOnly: true } : {}),
     midpoint: mp && Number.isFinite(mp.x) && Number.isFinite(mp.y) && Number.isFinite(mp.z)
       ? { x: mp.x, y: mp.y, z: mp.z }

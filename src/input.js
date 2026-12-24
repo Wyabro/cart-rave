@@ -216,7 +216,7 @@ export function setUiMode(enabled) {
         const btn = gp.buttons[idx];
         return btn && (btn.value > 0.5 || btn.pressed);
       };
-      const boostPressed = isPressed(7) || isPressed(1);
+      const boostPressed = padBoostPressed(gp);
       const hopPressed = isPressed(6) || isPressed(0);
       prevBtnStates = {
         boost: boostPressed,
@@ -248,7 +248,7 @@ export function resetGamepadInput() {
       const btn = gp.buttons[idx];
       return btn && (btn.value > 0.5 || btn.pressed);
     };
-    const boostPressed = isPressed(7) || isPressed(1);
+    const boostPressed = padBoostPressed(gp);
     prevBtnStates = {
       boost: boostPressed,
       hop: isPressed(6) || isPressed(0),
@@ -292,6 +292,14 @@ if (typeof window !== "undefined") {
       suppressGamepadBoostUntilRelease = false;
     }
   });
+}
+
+// Match trigger pressure during play, UI exit and focus recovery.
+/** @param {Gamepad} gp */
+function padBoostPressed(gp) {
+  const rt = gp.buttons[7];
+  const b = gp.buttons[1];
+  return Boolean(rt?.pressed || (rt?.value ?? 0) >= 0.25 || b?.pressed || (b?.value ?? 0) > 0.5);
 }
 
 // --- Gamepad polling ---
@@ -355,7 +363,7 @@ function pollGamepad() {
     gamepadBoostHeld = false;
     // Still update prevBtnStates so we don't double-fire when exiting UI mode
     const currBtnStates = {};
-    currBtnStates.boost = isPressed(7) || isPressed(1);
+    currBtnStates.boost = padBoostPressed(gp);
     currBtnStates.hop = isPressed(6) || isPressed(0);
     currBtnStates.menu = menuPressed;
     currBtnStates.mute = mutePressed;
@@ -366,7 +374,7 @@ function pollGamepad() {
   const currBtnStates = {};
 
   // Boost (RT or B)
-  const boostPressed = isPressed(7) || isPressed(1);
+  const boostPressed = padBoostPressed(gp);
   if (suppressGamepadBoostUntilRelease) {
     gamepadBoostHeld = false;
     if (!boostPressed) suppressGamepadBoostUntilRelease = false;
@@ -435,7 +443,7 @@ let respawnStartMs = 0;
 export function resumeSteeringAfterRespawn() {
   respawnTurnSign = 0;
   const axis = getAxis();
-  if (axis.forward <= 0 || !axis.turn) return;
+  if (axis.forward <= 0 || !axis.turn || gamepadAxis.turn || getTouchAxis().turn) return;
   respawnTurnSign = Math.sign(axis.turn);
   respawnStartMs = performance.now();
 }
@@ -633,6 +641,8 @@ export function getAxis() {
     finalTurn = touch.turn;
   }
 
+  // A tiny stick offset at spawn must never mask a deliberate turn.
+  if (gamepadAxis.turn || touch.turn) respawnTurnSign = 0;
   if (respawnTurnSign) {
     const elapsed = nowMs - respawnStartMs;
     if (Math.sign(finalTurn) !== respawnTurnSign || finalForward <= 0 || elapsed >= 1650) {

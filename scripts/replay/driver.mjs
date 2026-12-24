@@ -1,7 +1,7 @@
 import { play, settings } from "./play.mjs";
 import { getRoundState } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
-import { state, pose, fingerprint, methods, encode, decode } from "./tape.mjs";
+import { state, changes, pose, fingerprint, methods, encode, decode } from "./tape.mjs";
 import { getZoneWireState } from "../../src/modes/blueLightSpecial.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../../src/levels/levelManager.js";
@@ -56,7 +56,7 @@ function start(args, carts) {
     throw Error("Wrong arena " + getCurrentLevelId());
   config = settings();
   tape = {
-    format: 3,
+    format: 4,
     multiplayer: request.multiplayer,
     level: request.level,
     rules: request.rules,
@@ -207,6 +207,7 @@ export function drive(run, args) {
       ),
       spills: {},
       spillOps: {},
+      spillState: {},
       zone: getZoneWireState(),
       scores: round.scores,
       ops: pending,
@@ -216,6 +217,7 @@ export function drive(run, args) {
       delta: carts.map((c, i) => state(c, prior[i])),
       remote: [],
     };
+    if (request.captureInput) api.difficulty = frame.difficulty;
     pending = [];
     return {
       ...args,
@@ -223,7 +225,11 @@ export function drive(run, args) {
         ...cb,
         onSpill(c, nowMs) {
           const offset = pending.length;
+          // A Spill Bonus also changes the attacker here, inside the step.
+          const before = guard(() => carts.map((cart) => state(cart)));
           cb.onSpill(c, nowMs);
+          if (before)
+            guard(() => (frame.spillState[c.slotIndex] = changes(carts, before)));
           guard(() => (frame.spillOps[c.slotIndex] = pending.splice(offset)));
           guard(() => (frame.spills[c.slotIndex] = c.spillBoostUntilMs));
         },
@@ -233,19 +239,19 @@ export function drive(run, args) {
           cb.onHostObjectiveStep(allCarts, dt);
           if (before)
             guard(() => {
-              const patch = [];
-              for (let i = 0; i < allCarts.length; i++) {
-                const c = allCarts[i];
-                if (!c || !before[i]) continue;
-                const d = state(c, before[i]);
-                if (Object.keys(d).length > 0) patch.push([c.slotIndex, d]);
-              }
+              const patch = changes(allCarts, before);
               if (patch.length) frame.objective = patch;
             });
         },
         getAxis() {
           const axis = cb.getAxis();
-          guard(() => (frame.axis = { ...axis }));
+          guard(() => {
+            frame.axis = { ...axis };
+            if (request.captureInput) {
+              frame.rawInput = { ...globalThis.replayRaw, time: performance.now(),
+                polls: globalThis.replayPolls?.splice(0) ?? [] };
+            }
+          });
           return axis;
         },
         resolveCartForConn(id) {

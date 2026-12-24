@@ -23,6 +23,8 @@ Use Node with the project dependencies and Chrome. Run from the repository root.
 
 The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. Use checkoutRush only in local Cart Rave Solo. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
 
+Format 4 also stores changes to every cart made inside the spill callback. A Spill Bonus reloads the attacker there. Formats 1 to 3 omit that reload, so later spills can be skipped and carts can differ thousands of steps afterwards. Playback restores a missing award in older Classic files when a spill step is followed by a score gain equal to the bonus with no recorded cargo change. The file is never edited. If a contact differs without an input difference, first compare recorded spills with replayed spills.
+
 ## C. Play and compare
 
     npm run replay:verify -- .diag-captures/solo.ccr
@@ -33,6 +35,23 @@ The arguments are path, arena, rules and optional maximum physics steps. Use cla
 Playback starts a separate local Solo session for the arena setup. It restores the initial world in memory and runs the real fixed-step function with live input disconnected. It compares all 13 pose and velocity components for every cart after each step. New captures also check a hash of these values, cargo, score inputs, hop, boost, respawn and pending ram state. The first different step fails the command. Step numbers start at 1. A hash difference alone identifies the step. The pose comparison also identifies the cart and field.
 
 Play also writes a local .ccr.html file. Open it to inspect recorded X and Z positions, scores and trails. Use the slider to inspect a failed step. The diagram shows recorded data even if verification fails. Compare checks two recordings. To test a code change, run verify against the same file on both builds. Benchmark measures the verification loop including comparisons. It excludes loading, drawing and networking.
+
+### Cart Rave contact comparisons
+
+Run `npm run replay:verify -- path/to/solo.ccr --ai --ram-study` on a trusted Cart Rave Solo Classic recording. The runner writes a sibling `.ccr.ram.json` after full verification. This is an opt-in Chrome diagnostic. It does not change normal play.
+
+Each row starts with a hit credited to the local driver. Repeated contacts count separately. The study restores the post-contact world, queued impulse and re-hit timers. It checks the unmodified target pose and velocity every tick for up to two seconds, ending at the target fall or before a respawn teleport. Check `control.steps` and `firstDifference` before using results. A mismatch truncates comparisons to the matching prefix. No alternatives run with fewer than 30 matching steps.
+
+- `alignment` is the cosine between incoming travel and the line from attacker to target. `exitAlignment` uses the attacker velocity after contact. `shove` is queued horizontal impulse divided by mass before the speed limit. Zero leaves the normal collision response.
+- `tap` adds 15% to an existing minimum-charge shove. `glance` adds 5 m/s along the contact line for an approaching minimum-charge hit with no queued shove. `redirect` blends the queued direction 25% toward the contact line at constant magnitude.
+- `delay`, `short` and `soft` zero both driving axes for 200 ms, zero them for 100 ms or halve them for 200 ms. `steer` and `throttle` suppress only the named axis for 200 ms. `ease` ramps throttle back over that interval. `coast` zeros both axes throughout. Boost inputs remain recorded.
+- `half` reports the first 0.5 seconds. Radius is distance from center, in meters. `fall` is the step crossing the arena fall threshold. Modified branches keep later recorded controls and external events, even when another decision would be plausible. Windows can overlap. Never total their falls as match kills.
+
+### Cart Rave tap and recovery previews
+
+Use `npm run replay:verify -- path/to/original.ccr --ai --ram-trials` on an unmodified Cart Rave Solo Classic round. The sibling `.ccr.trials.json` contains the control plus minimum, recovery and both for each eligible hit window. The alternatives reuse recorded controls, including later input decisions. Each starts at its own contact without prior experimental effects. A later hit in the same window uses the selected rule too.
+
+Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicRecord classic 15000 --manual --ram-preview=both`. Use a fresh filename. Replace `both` with `minimum` or `recovery` for individual tests. Include the matching `--ram-preview=both` (or other recorded mode) when verifying that capture. Preview builds carry the mode suffix. Standard Cart Rave now includes the approved combat settings. Use no flags for new standard rounds. Historical preview flags replace the standard rules to avoid applying the recovery and braking changes twice. Use `--ram-preview=brake75` for the original 75% preview.
 
 ## D. Check NPC decisions
 

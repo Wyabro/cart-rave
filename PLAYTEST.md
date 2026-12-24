@@ -1,5 +1,9 @@
 # Human playtests
 
+**PLAYTEST-02 · 18 · RAM-CLASH** — [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat) is ready for guided Electron testing. Start in Solo Classic with an equal-speed head-on and no boost. Then compare one charged cart, a slow target and a side hit with The Storerooms. Note rebound, lift and ring-outs. Friends audio and hit notices need two PCs. Older packages predate the change.
+
+**AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
+
 **BOT-01** — In Solo Classic, play Easy, Medium and Hard on any arena. Check that Hard bots boost at you and dodge more often than Easy ones, and that Easy still feels alive. In The Storerooms, check that bots drive past the pits instead of backing away. In Blue Light, check that Easy leaves the ring open at times and Hard keeps it. On The Last Checkout, roll slowly off the counter while steering back. The cart should drop into the bag. On Night Shift, slip off the roof while steering back and check that you fall straight away. Check that Hard bots reach you without feeling glued to you. Replay Shift Cup matches 2 and 5.
 
 **TRAIN-01** — Wyatt approved the revised Sundial tutorial. Check How to Play on a physical controller and touch screen. Try a tap and a full boost. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
@@ -62,7 +66,9 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **RAM-FX** — In Cart Rave Classic, hit a cart from the side and from behind. Check that the basket flexes briefly along the hit direction. Compare medium and heavy sparks. Boost through a group and check for repeated freezes. Repeat with reduced motion.
 
-**RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Both carts should rebound. Repeat with boost on one cart. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
+**RAM-CUES** — Use a fresh build in Solo Classic and Friends. Compare a scrape, boosted graze, clean shove and boosted shove. Check cyan HIT, gold SHOVE or BOOST SHOVE, sparks toward the victim and rear-wheel smoke. Miss a boost and listen for a soft fade as the trail shrinks. A landed boost should end quietly.
+
+**RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Check that both carts bounce back a little farther at 0.85 and still recover in time to steer near the rim. Repeat with one and both boosting. Check the 20 m/s rebound cap near the rim. Neither cart should play the miss cue on a head-on clash. Drive past without contact to hear it. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
@@ -492,3 +498,11 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
 2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.
 2026-12-19 · CAM-01 · 056660eb · Sundial Friends High. All 13 spectator checks passed on one PC. Wyatt checks comfort. GFX-REG · 22e61858 · [Local comparisons](docs/planning/camera-arena-review.md). Codex holds the graphics patch. Sundial Medium timing remains open.
+
+**GFX-36.** Night Shift High and Ultra. Check the warm and blue windows above the roof during a turn. Check the brushed metal stage housings and spinning AC fans under neon lighting.
+
+**GFX-37.** Check Sundial booth frames, rail posts, trim and rooftop equipment in sunset light on High and Ultra. Compare against sundialMaterials=0, which also disables detailed deck wear.
+
+**GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
+
+**GFX-43.** Cart Rave booth finishes approved. Check for a brief pause on Ultra during the first 15 seconds of driving, including falls.

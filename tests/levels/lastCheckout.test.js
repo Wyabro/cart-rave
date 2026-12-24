@@ -304,6 +304,7 @@ describe("multiplayer belt sync & surface gating", () => {
     const hostScene = new THREE.Scene();
     const clientScene = new THREE.Scene();
     const hostLevel = initLastCheckout(hostScene, world, { ...cfg, record: { ...cfg.record }, cart: { ...cfg.cart } }, {
+      detailedDeck: true,
       isHost: () => true,
       getHostClockOffsetMs: () => offsetMs, // ignored on host
     });
@@ -335,6 +336,17 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(hostScene.getObjectByName("checkout-shop").isInstancedMesh).toBe(true);
       expect(hostScene.getObjectByName("checkout-topiary").count).toBe(14);
       expect(hostScene.getObjectsByProperty("name", "checkout-fascia")).toHaveLength(7);
+      const finishMaps = scene => {
+        const maps = new Set();
+        scene.traverse(({ material }) => {
+          if (material?.metalness === .62 || material?.metalness === .14) maps.add(material.roughnessMap);
+        });
+        return [...maps];
+      };
+      expect(finishMaps(clientScene)).toHaveLength(0);
+      expect(finishMaps(hostScene)).toHaveLength(1);
+      expect(finishMaps(hostScene)[0].image).toMatchObject({ width: 128, height: 64 });
+      expect(finishMaps(hostScene)[0].colorSpace).toBe(THREE.NoColorSpace);
       const tiles = [];
       hostScene.traverse(obj => { if (obj.userData.tile) tiles.push(obj.material.map); });
       expect(tiles).toHaveLength(4);

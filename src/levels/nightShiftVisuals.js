@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { offbeatPulse } from "../effects/beatClock.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { CONFIG } from "../config.js";
 import { getWebGpuTsl } from "../scene.js";
 import {
   NIGHT_SHIFT_MAST_BUILDING_ID,
@@ -1262,7 +1263,7 @@ function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
  * @param {number} stageTop
  * @param {number} plinthHeight
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
- * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial }} [options]
  */
 export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
@@ -1743,11 +1744,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const grain = makeRng(0x414354);
     const pixels = new Uint8Array(64 * 64 * 4);
     for (let row = 0; row < 64; row++) {
-      const stripe = grain() * 25;
+      const stripe = diffuser ? 0 : grain() * 25;
       for (let col = 0; col < 64; col++) {
         const i = (row * 64 + col) * 4;
         const value = diffuser ? (col % 4 && row % 4 ? 255 : 193) : 205 + stripe + grain() * 25;
-        pixels.fill(value, i, i + 3);
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
         pixels[i + 3] = 255;
       }
     }
@@ -1758,9 +1759,17 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     map.needsUpdate = true;
     return map;
   };
+  // Borrow the mast finish. The level material bundle owns these textures.
+  const metal = options.hardwareMetal;
+  const hardwareDetail = metal ? {
+    normalMap: metal.normalMap,
+    roughnessMap: metal.roughnessMap,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+  } : {};
   const zinc = finishMap(false);
   const lens = finishMap(true);
   const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
+    ...hardwareDetail,
     map: zinc,
     vertexColors: true,
     metalness: 0.22,
@@ -1916,6 +1925,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
   const rotorGeometry = mergeOwnedGeometries(rotorParts);
   const rotorMaterial = new THREE.MeshStandardMaterial({
+    ...hardwareDetail,
     map: zinc,
     // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
     polygonOffset: true,
@@ -3192,7 +3202,9 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       const curtain = x > 44 ? 0.55 + 0.12 * Math.cos(x * 0.9) : 1;
       const shade = frame ? 27 : (126 + y * 1.75) * curtain;
       const offset = (y * paneSize + x) * 4;
-      pixels.set([shade, shade, Math.min(255, shade * 1.05), 255], offset);
+      pixels[offset] = pixels[offset + 1] = shade;
+      pixels[offset + 2] = Math.min(255, shade * 1.05);
+      pixels[offset + 3] = 255;
     }
   }
   const windowMap = new THREE.DataTexture(pixels, paneSize, paneSize);
@@ -3207,7 +3219,11 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     toneMapped: false,
   });
   const allWindowSpecs = [...windowBuffers.core, ...windowBuffers.extended];
-  const skylineWindows = new THREE.InstancedMesh(unitBox, windowMaterial, Math.max(1, allWindowSpecs.length));
+  // Every window's local +Z points away from its wall. Omit the buried -Z
+  // face, retaining the four returns visible along the edge of the tower.
+  const paneGeometry = new THREE.BoxGeometry();
+  paneGeometry.setDrawRange(0, paneGeometry.groups[5].start);
+  const skylineWindows = new THREE.InstancedMesh(paneGeometry, windowMaterial, Math.max(1, allWindowSpecs.length));
   skylineWindows.name = "night-shift-windows";
   writeColoredBoxInstances(skylineWindows, allWindowSpecs);
 
@@ -3325,6 +3341,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       if (extendedSkylineGeo !== unitBox) extendedSkylineGeo.dispose();
       tankGeometry.dispose();
       tankSteel.dispose();
+      paneGeometry.dispose();
       windowMap.dispose();
       windowMaterial.dispose();
       neonMaterial.dispose();
@@ -3588,7 +3605,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
  */
 export function createNightShiftAtmosphere(scene, root, options = {}) {
   const previousFog = scene.fog;
-  scene.fog = new THREE.FogExp2(0x0c1b3a, 0.00115);
+  scene.fog = new THREE.FogExp2(CONFIG.postFx.fog.rooftop.color, CONFIG.postFx.fog.rooftop.density);
 
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"

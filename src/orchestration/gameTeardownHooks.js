@@ -29,6 +29,7 @@
  * @property {() => void} showEscOverlay HUD.showEscOverlay
  * @property {() => void} hideEscOverlay HUD.hideEscOverlay
  * @property {() => void} clearActiveDirective directives/directiveEngine
+ * @property {() => void} clearKoHitmarkers effects/koHitmarkerFx
  * @property {() => void} stopAnnouncer announcer/announcerManager
  * @property {(levelId?: string | null) => void} startArenaAmbience ambience/arenaAmbience
  * @property {() => void} stopArenaAmbience ambience/arenaAmbience
@@ -53,6 +54,7 @@ export const gameTeardownHooks = {
   showEscOverlay: () => {},
   hideEscOverlay: () => {},
   clearActiveDirective: () => {},
+  clearKoHitmarkers: () => {},
   stopAnnouncer: () => {},
   startArenaAmbience: () => {},
   stopArenaAmbience: () => {},

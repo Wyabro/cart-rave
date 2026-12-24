@@ -7,6 +7,11 @@ const spec = getClassicRecordColliderSpec(CONFIG.record);
 const src = readFileSync(new URL("../../src/levels/arena.js", import.meta.url), "utf8");
 
 describe("Classic record floor collider spec", () => {
+  it("keeps the collision floor fixed while the vinyl mesh spins", () => {
+    const body = src.slice(src.indexOf("const recordBody = world.createRigidBody("), src.indexOf("const spec = getClassicRecordColliderSpec(config.record)"));
+    expect(body).toContain("RigidBodyDesc.fixed()");
+  });
+
   it("builds one annulus, not 16 radial hulls", () => {
     expect(spec.segments).toBe(CLASSIC_RECORD_RING_SEGMENTS);
     expect(spec.vertices.length).toBe(spec.segments * 4 * 3);

@@ -248,7 +248,7 @@ const physics = {
     directTransfer: 1.9, // minimum total speed transfer per m/s of direct approach
     clashMinSpeed: 8, // m/s per cart along the line between centers
     clashRatio: 0.72, // slower approach / faster approach
-    clashRebound: 0.75, // outgoing speed per m/s of opposing approach
+    clashRebound: 0.85, // outgoing speed per m/s of opposing approach
     tipTorqueScale: 0.7, // side ram roll and off-center yaw
     spreadSteps: 1, // count — fixed steps over which ram impulse is applied; 1 = full knockback on the next step (3 read as a hit→launch delay in playtests)
     alignmentDotMin: 0.18, // unitless — min rammer→victim alignment dot (~80° cone; eased 10% from 0.2/~78°)
@@ -274,7 +274,7 @@ const physics = {
       // * Crash SFX volume floor (not an intensity gate — SFX still fires when fxIntensity > 0).
       // * AUDIO-RAM-IMPACT-1: raised 0.25→0.45; cap-362/363 proved the path but rams sat at
       // * ~0.24 effective gain under default sliders — inaudible against music.
-      crashVolumeFloor: 0.45, // unitless — playCartCrash volume max(floor, floor + intensity * 1.0)
+      crashVolumeFloor: 0.35, // Crash gain reaches unity at intensity 1.2.
       // * FEEL-POLISH-1: heavy boosted ram micro-hitstop (presentation-only, lighter than 80ms KO hitstop)
       heavyHitStopCooldownMs: 600, // ms between boosted pose freezes
       heavyHitStopMs: 30, // ms — ~2-frame pose freeze on heavy boosted rams
@@ -759,6 +759,12 @@ export const CONFIG = {
         color: 0xff5a22, // sunset ember — melts ocean seamlessly into sunset horizon
         // * Slightly denser than Classic — Sundial is the mood arena (golden-hour haze).
         density: 0.00355,
+      },
+      rooftop: {
+        // * Night Shift deep night-city navy — single-sourced with createNightShiftAtmosphere
+        // * so applyLoadedLevelSideEffects never overwrites it with the default rave fog.
+        color: 0x0c1b3a,
+        density: 0.00115,
       },
     },
 

@@ -2894,7 +2894,8 @@ export function update({
     if (notice && attack.lastNotice !== notice) {
       attack.lastNotice = notice;
       attack.firstChild.textContent = netSlots?.[notice.slot]?.name || "P" + (notice.slot + 1);
-      const result = notice.boosted ? "BOOST HIT" : "HIT";
+      attack.classList.toggle("heavy", Boolean(notice.heavy));
+      const result = notice.heavy ? (notice.boosted ? "BOOST SHOVE" : "SHOVE") : "HIT";
       attack.lastChild.textContent = notice.assist ? "ASSIST" : notice.spill
         ? (notice.hit ? result + " · SPILL" : "CARGO SPILLED") : result;
     }

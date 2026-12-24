@@ -661,26 +661,35 @@ function buildBoothMetalTextures() {
  * Speaker grille / perforated mesh fabric — dark diamond weave with anisotropy 4.
  * @returns {THREE.CanvasTexture}
  */
-function buildBoothGrilleTexture() {
-  const size = 256;
+function buildBoothGrilleTexture(detailed = false) {
+  // Tile a smaller patch at the same hole spacing and speck density.
+  const size = detailed ? 128 : 256;
   const rng = makeArenaRng(0x9a11e702);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#10101a";
+    ctx.fillStyle = detailed ? "#282836" : "#10101a";
     ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#1c1c2c";
-    const step = 6;
+    ctx.fillStyle = detailed ? "#090910" : "#1c1c2c";
+    const step = detailed ? 8 : 6;
     for (let y = 0; y < size; y += step) {
-      for (let x = 0; x < size; x += step) {
+      for (let x = 0; x < size + (detailed ? 1 : 0); x += step) {
         const off = ((y / step) % 2) * (step / 2);
+        // Bake a narrow lip below each punched hole into the existing grille.
+        if (detailed) {
+          ctx.fillStyle = "#515264";
+          ctx.beginPath();
+          ctx.arc(x + off, y + step * 0.5 + 0.7, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#090910";
+        }
         ctx.beginPath();
-        ctx.arc(x + off, y + step * 0.5, 1.8, 0, Math.PI * 2);
+        ctx.arc(x + off, y + step * 0.5, detailed ? 2.4 : 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    for (let i = 0; i < 320; i += 1) {
+    for (let i = 0; i < (detailed ? 80 : 320); i += 1) {
       ctx.fillStyle = `rgba(255,255,255,${(rng() * 0.055).toFixed(3)})`;
       ctx.fillRect(rng() * size, rng() * size, 1, 1);
     }
@@ -689,7 +698,7 @@ function buildBoothGrilleTexture() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  tex.repeat.set(3, 5);
+  tex.repeat.set(detailed ? 4 : 3, detailed ? 8 : 5);
   tex.needsUpdate = true;
   return tex;
 }
@@ -1704,7 +1713,7 @@ function buildTonearmGeometry() {
   return merged ?? new THREE.BoxGeometry(0.1, 0.08, 0.4);
 }
 
-function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles) {
+function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, detailed = false) {
   const B = config.booth;
   const arenaR = config.record.radius;
 
@@ -1720,7 +1729,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
 
   // * Shared deterministic booth PBR maps — plate steel, speaker tolex/grille, mixer, scrim.
   const boothMetal = buildBoothMetalTextures();
-  const boothGrilleTex = buildBoothGrilleTexture();
+  const boothGrilleTex = buildBoothGrilleTexture(detailed);
   const speakerTolex = buildSpeakerTolexTextures();
   const mixerTex = buildMixerConsoleTextures();
   const scrimTex = buildBoothScrimTexture();
@@ -1808,12 +1817,18 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     map: speakerTolex.map,
     roughnessMap: speakerTolex.roughnessMap,
     color: 0xffffff,
+    bumpMap: detailed ? speakerTolex.roughnessMap : null,
+    bumpScale: 0.003,
     roughness: 0.82,
-    metalness: 0.18,
+    metalness: detailed ? 0 : 0.18,
   });
   const spkGrilleGeo = new THREE.PlaneGeometry(0.8, 1.48);
   const spkGrilleMat = createPhysicalMaterial({
     map: boothGrilleTex,
+    // Bake a little cool stage fill into the inset faces under the booth roof.
+    emissiveMap: detailed ? boothGrilleTex : null,
+    emissive: detailed ? 0xdfe5ff : 0,
+    emissiveIntensity: 1.3,
     color: 0x626684,
     roughness: 0.62,
     metalness: 0.48,
@@ -1823,9 +1838,12 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const coneMat = createPhysicalMaterial({
     map: speakerTolex.map,
     roughnessMap: speakerTolex.roughnessMap,
+    emissiveMap: detailed ? speakerTolex.map : null,
+    emissive: detailed ? 0xbfcae2 : 0,
+    emissiveIntensity: 0.9,
     color: 0x3b3d50,
     roughness: 0.65,
-    metalness: 0.32,
+    metalness: detailed ? 0.04 : 0.32,
   });
   const platterGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.02, 24);
   const platterMat = createPhysicalMaterial({
@@ -1838,11 +1856,12 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const deckRecordMat = createPhysicalMaterial({
     map: deckRecordTex,
     emissiveMap: deckRecordTex,
+    roughnessMap: detailed ? platterWearTex : null,
     emissive: 0xffffff,
     emissiveIntensity: 0.32,
     color: 0xffffff,
-    roughness: 0.44,
-    metalness: 0.2,
+    roughness: detailed ? 0.95 : 0.44,
+    metalness: detailed ? 0 : 0.2,
     clearcoat: 0.45,
     clearcoatRoughness: 0.22,
   });
@@ -1947,15 +1966,16 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     forceSinglePass: true,
     side: THREE.DoubleSide,
   }));
-  const panelMats = boothColors.map((color) => createPhysicalMaterial({
+  const mixerPanelMat = createPhysicalMaterial({
     map: mixerTex.map,
     emissiveMap: mixerTex.emissiveMap,
+    roughnessMap: detailed ? boothMetal.roughnessMap : null,
     color: 0xd8dcf0,
     roughness: 0.42,
     metalness: 0.45,
     emissive: 0xffffff,
     emissiveIntensity: 0.85,
-  }));
+  });
   const dotMats = boothColors.map((color) => new THREE.MeshBasicMaterial({
     color,
     toneMapped: false,
@@ -2388,7 +2408,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       gearGroup.add(mixer);
 
       // * Backlit DJ mixer console face (channel strips, VU ladders, hot-cue pads).
-      const panel = new THREE.Mesh(mixerPanelGeo, panelMats[i]);
+      const panel = new THREE.Mesh(mixerPanelGeo, mixerPanelMat);
       panel.position.set(0, 0.525, 0);
       gearGroup.add(panel);
 
@@ -2607,7 +2627,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       boothMetal.emissiveMap, boothGrilleTex, speakerTolex.map, speakerTolex.roughnessMap, spkSideTexture,
       mixerTex.map, mixerTex.emissiveMap, scrimTex, deckRecordTex, platterWearTex,
       ...fogPuffMats, ...neonMats, ...trussLightMats, ...platMats, ...sidePanelMats,
-      ...panelMats, ...dotMats,
+      mixerPanelMat, ...dotMats,
     ],
   };
 }
@@ -3409,8 +3429,9 @@ export async function initArena(scene, world, config, options = {}) {
   await yieldForPaint();
   pMark = pnow();
 
+  // Only the visible record spins. A kinematic floor adds lift and roll during rams.
   const recordBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicVelocityBased().setTranslation(0, config.record.y, 0),
+    RAPIER.RigidBodyDesc.fixed().setTranslation(0, config.record.y, 0),
   );
   const yAxis = new THREE.Vector3(0, 1, 0);
 
@@ -3452,7 +3473,7 @@ export async function initArena(scene, world, config, options = {}) {
   lap("recordColliders");
 
   // DJ spawn booths (4x, N/S/E/W)
-  const boothBuild = buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles);
+  const boothBuild = buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, options.detailedDeck);
   lap("booths");
   await yieldForPaint();
   pMark = pnow();

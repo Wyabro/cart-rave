@@ -730,7 +730,8 @@ function buildRooftop(scene, world, config, options = {}) {
     materialBundle.materials, options,
   );
   const arenaFinish = createNightShiftArenaFinish(
-    root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms, options,
+    root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms,
+    { ...options, hardwareMetal: options.detailedDeck ? materialBundle.materials.mastMetal : undefined },
   );
   const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, options);
   const atmosphere = createNightShiftAtmosphere(scene, root, options);

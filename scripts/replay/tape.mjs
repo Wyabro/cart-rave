@@ -36,6 +36,36 @@ export function state(cart, previous) {
   }
   return out;
 }
+// Changes a callback made to any cart partway through a step.
+export function changes(carts, before) {
+  const out = [];
+  carts.forEach((c, i) => {
+    if (!c || !before[i]) return;
+    const delta = state(c, before[i]);
+    if (Object.keys(delta).length) out.push([c.slotIndex, delta]);
+  });
+  return out;
+}
+
+// Formats 1-3 omit the Spill Bonus grant to the attacker. Only the score kept
+// it. A knockout award lands between steps, so its cargo is in the next delta.
+export function missingAwards(t, points) {
+  const awards = new Map();
+  if (t.format > 3 || t.rules !== "classic") return awards;
+  for (const [i, f] of t.frames.entries()) {
+    const next = t.frames[i + 1];
+    const victims = Object.keys(f.spills ?? {}).map(Number);
+    if (!next || !victims.length) continue;
+    const found = t.roster.flatMap(([slot], j) => {
+      const delta = next.delta[j];
+      return next.scores[slot] - f.scores[slot] === points &&
+        !("lifeCargoPoints" in delta || "hasSpilled" in delta) &&
+        victims.some((v) => v !== slot) ? [slot] : [];
+    });
+    if (found.length) awards.set(f, found);
+  }
+  return awards;
+}
 const fields = "x y z qx qy qz qw vx vy vz wx wy wz".split(" ");
 export function pose({ body }) {
   const p = body.translation(),

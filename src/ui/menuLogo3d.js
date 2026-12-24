@@ -7,6 +7,7 @@
  */
 
 import * as THREE from "three";
+import { applyRendererColorGrading } from "../scene.js";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { ROAD_RAGE_LOGO_FONT } from "./menuLogoGlyphs.js";
@@ -170,8 +171,7 @@ export class MenuLogo3D {
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    applyRendererColorGrading(renderer, undefined, 1.18);
 
     const canvas = renderer.domElement;
     canvas.className = "cr-title-3d-canvas";
