@@ -14,14 +14,14 @@ const DECK_REACH = 23;
 /**
  * Kevin's marks in metres from the lesson's start. `side` points at the rim.
  * With a `path` he shows the move first. `delay` waits in ms, `leads` waits for
- * the player to set off and `hopAt` is where he takes off. `stays` keeps him parked.
+ * the player to set off and `hops` is where he takes off. `stays` keeps him parked after that.
  * @type {Record<number, { side: number, ahead: number, path?: number[][], delay?: number,
- *   leads?: boolean, boosts?: boolean, hopAt?: number, stays?: boolean }>}
+ *   leads?: boolean, boosts?: boolean, hops?: number[], stays?: boolean }>}
  */
 const MARKS = {
   0: { side: 0, ahead: 8, path: [[0, 23], [5.2, 34]], leads: true },
   1: { side: 5.2, ahead: 6, path: [[5.2, 19]], delay: 1500, boosts: true },
-  2: { side: 4, ahead: 4, path: [[4, 25]], delay: 1500, hopAt: 11.5 },
+  2: { side: 3, ahead: 3, path: [[2.5, 50.5]], delay: 1500, hops: [6.5, 25, 43.5], stays: true },
   3: { side: 0, ahead: 22, stays: true },
   4: { side: 5.2, ahead: 12 },
   5: { side: 4, ahead: 16, stays: true },
@@ -80,7 +80,7 @@ export function clearPath(a, b) {
 
 /** Drives Kevin between marks. A ram always wins over his own steering. */
 export function createCoachDriver(cart) {
-  let goal = null, path = [], mark = MARKS[3], startAt = 0, hopZ = null, parkedAt = 0;
+  let goal = null, path = [], mark = MARKS[3], startAt = 0, hops = [], parkedAt = 0;
   const yawOf = q => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
   function face(yaw) {
     cart.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
@@ -94,7 +94,7 @@ export function createCoachDriver(cart) {
       const spot = (side, ahead) => ({ x: state.x + Math.sign(state.x) * side, z: state.z - ahead });
       goal = null;
       path = (mark.path ?? []).map(([side, ahead]) => spot(side, ahead));
-      hopZ = mark.hopAt == null ? null : state.z - mark.hopAt;
+      hops = (mark.hops ?? []).map(ahead => state.z - ahead);
       startAt = now + (mark.delay ?? 0);
       parkedAt = now;
       cart.isChargingBoost = false;
@@ -107,8 +107,9 @@ export function createCoachDriver(cart) {
       const pace = Math.hypot(w.x, w.z);
       // A shove rolls out before he steers again. In the ram lesson he never does.
       if (p.y < -.5 || (cart.lastRamTimeMs > 0 && (mark === MARKS[3] || now - cart.lastRamTimeMs < 1500))) {
-        goal = hopZ = null;
+        goal = null;
         path = [];
+        hops = [];
         cart.isChargingBoost = false;
         parkedAt = now;
         return null;
@@ -124,8 +125,8 @@ export function createCoachDriver(cart) {
           move = "Boost";
         }
       }
-      if (hopZ != null && p.z < hopZ) {
-        hopZ = null;
+      if (goal && hops.length && p.z < hops[0]) {
+        hops.shift();
         cart.lastHopAtMs = now;
         cart.body.applyImpulse({ x: 0, y: CONFIG.cart.hop.impulse, z: 0 }, true);
         move = "Hop";

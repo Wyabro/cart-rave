@@ -113,10 +113,7 @@ async function start() {
   function reset(index, recover = false) {
     if (!recover) state = beginLesson(index);
     state.hit = state.charging = state.tooQuick = false;
-    if (recover) {
-      state.bar = 15;
-      if (index === 0) state.cleared = Math.min(state.cleared, 2);
-    }
+    if (recover && index === 0) state.cleared = Math.min(state.cleared, 2);
     if (touch) setTouchControlsVisible(true);
     outcome = null;
     finished = false;

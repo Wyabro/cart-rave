@@ -100,13 +100,15 @@ describe("Kevin's driving", () => {
     expect(kevin.at.x).toBeGreaterThan(18);
   });
 
-  it("hops just before the bar", () => {
+  it("hops just before each of the three bars", () => {
     const { moves, run } = lesson(2);
-    run(5);
-    expect(moves).toHaveLength(1);
-    expect(moves[0][0]).toBe("Hop");
-    expect(moves[0][1]).toBeGreaterThan(3);
-    expect(moves[0][1]).toBeLessThan(7);
+    run(6);
+    expect(moves.map(([move]) => move)).toEqual(["Hop", "Hop", "Hop"]);
+    beginLesson(2).bars.forEach((bar, i) => {
+      const gap = moves[i][1] - (26 - bar);
+      expect(gap).toBeGreaterThan(2);
+      expect(gap).toBeLessThan(4);
+    });
   });
 
   it("moves up the lane when the player leaves him behind", () => {

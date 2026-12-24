@@ -111,17 +111,20 @@ export function guide(state, axis, player, now) {
     }
   }
   if (index === 2) {
-    const gap = state.bar - distance;
-    if (gap < -1.5) {
+    detail = state.cleared + " / 3 BARS";
+    // Look along the player's travel, so a missed bar also works on the way back.
+    const ahead = player.body.linvel().z > 2 ? -1 : 1;
+    const gap = Math.min(...state.bars.map(bar => (bar - distance) * ahead).filter(d => d > -1.5));
+    if (gap === Infinity) {
       actions = [];
-      hint = "Turn back toward the bar";
+      hint = "Turn back for the next bar";
     } else if (player.hopAirborne) {
       actions = [];
       hint = "Steer in the air";
     } else if (gap < 9) {
       actions = [0, 3];
       hint = "Hop now";
-    } else hint = "Drive toward the light bar";
+    } else hint = "Drive toward the next bar";
   }
   if (index === 3) {
     actions = state.hit ? [4] : [0];
