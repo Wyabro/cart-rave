@@ -17,6 +17,8 @@ export function createLate(canvas,context={},pass=8){
   const room=buildBreakRoom(progress),world=room.scene,drive=createBreakRoomDrive(world,progress);
   const trophy=world.getObjectByName("GaryTrophy"),poster=world.getObjectByName("Fridge door");
   poster.scale.multiplyScalar(.48);poster.position.y=2.37;
+  // Here the shrunk door is a pinned poster, so its handle and frame come off.
+  world.getObjectByName("Fridge hardware").visible=false;
   const resources=new Set(),abort=new AbortController();
   function own(a){resources.add(a);return a;}
   function group(p,x=0,y=0,z=0){const g=new T.Group();p.add(g);g.position.set(x,y,z);return g;}

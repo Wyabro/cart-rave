@@ -43,6 +43,36 @@ function propGeometry(place) {
     fruit.computeBoundingBox();
     fruit.translate(0,-.199-fruit.boundingBox.min.y,0);
     pieces.push(fruit);
+  } else if (place === "lunch") {
+    // A foil-wrapped burrito lying on its side, filling showing at the open end.
+    // Unshared corners give the foil hard creases.
+    const flat = shape => {
+      const open = shape.toNonIndexed();
+      shape.dispose();
+      open.computeVertexNormals();
+      return open;
+    };
+    const roll = (radius, length, tint, x) =>
+      piece(flat(new THREE.CylinderGeometry(radius, radius, length, 12).rotateZ(Math.PI / 2)), tint, x);
+    // Push the foil's points in and out by where they sit, so shared edges stay closed.
+    const crinkle = shape => {
+      const at = shape.getAttribute("position");
+      for (let i = 0; i < at.count; i++) {
+        const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
+        const bump = 1 + .16 * Math.sin(x * 190 + y * 130 + z * 240);
+        at.setXYZ(i, x + .008 * Math.sin(y * 210 + z * 160), y * bump, z * bump);
+      }
+      return flat(shape);
+    };
+    roll(.078, .2, 0xeec27c, .045);
+    piece(crinkle(new THREE.CylinderGeometry(.087, .087, .15, 11, 3).rotateZ(Math.PI / 2)), 0xe3ebf4, -.095);
+    piece(crinkle(new THREE.SphereGeometry(.082, 11, 6).scale(.6, 1, 1)), 0xc9d4e0, -.172);
+    roll(.066, .02, 0x6e3b2a, .15);
+    [0x7fbf4d, 0xe0503f, 0xffc428, 0x7fbf4d, 0xe0503f].forEach((tint, i) => {
+      const a = i * 1.26;
+      piece(flat(new THREE.SphereGeometry(.024, 6, 5)), tint, .164, Math.sin(a) * .038, Math.cos(a) * .038);
+    });
+    for (const x of [0, .07]) roll(.0795, .012, 0xa9743c, x);
   } else if (place) {
     const metal = METALS[place - 1];
     piece(new THREE.CylinderGeometry(0.137, 0.166, 0.11, 8), 0x27213c, 0, -0.305);
@@ -73,6 +103,11 @@ function propGeometry(place) {
   return geometry;
 }
 
+/** The lunch in the microwave and the one that flies out of it. */
+export function burritoGeometry() {
+  return propGeometry("lunch");
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean }} progress
@@ -89,16 +124,19 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
   const paper = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
   const gentle = progress.reducedMotion;
   let accumulator = 0, noticeTime = 0, coffeeOrders = 0;
+  const lunches = [];
+  let served = 0, doorTime = 0;
   let vx = 0, vz = 0, hitSide = 0;
 
   function addProp(place) {
     if (!geometry.has(place)) geometry.set(place, propGeometry(place));
-    const mesh = new THREE.Mesh(geometry.get(place), place ? metal : paper);
-    mesh.name = place ? "RoundTrophy" : "CoffeeCup";
+    const lunch = place === "lunch", award = !!place && !lunch;
+    const mesh = new THREE.Mesh(geometry.get(place), award ? metal : paper);
+    mesh.name = lunch ? "FlyingBurrito" : award ? "RoundTrophy" : "CoffeeCup";
     mesh.rotation.order = "YXZ";
     mesh.castShadow = true;
     props.add(mesh);
-    return { mesh, h: place ? 0.36 : 0.14, r: place ? 0.211 : 0.117,
+    return { mesh, h: lunch ? 0.09 : award ? 0.36 : 0.14, r: lunch ? 0.09 : award ? 0.211 : 0.117,
       vx: 0, vy: 0, vz: 0, spin: 0, loose: false };
   }
 
@@ -156,6 +194,23 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
     announce(coffeeOrders === 1 ? "ONE SMALL COFFEE" : coffeeOrders === 2 ? "FREE REFILLS" : "PLEASE REMOVE YOUR CUP");
   }
 
+  // The counter under the microwave. A second ram waits for the door to shut.
+  function serveLunch() {
+    if (doorTime > 0) return;
+    doorTime = 4;
+    served++;
+    const lunch = lunches.length < 6 ? addProp("lunch") : lunches.shift();
+    lunches.push(lunch);
+    lunch.loose = true;
+    lunch.mesh.position.set(6.6, 1.55, 3.9);
+    lunch.mesh.rotation.set(0, served * 0.7, 0);
+    lunch.vx = -2.3 - (served % 3) * 0.45;
+    lunch.vy = gentle ? 0.4 : 1.7;
+    lunch.vz = -0.9 + (served % 4) * 0.6;
+    lunch.spin = gentle ? 1.5 : 6;
+    announce(served === 1 ? "DING · LUNCH, AT LAST" : served === 2 ? "FOIL. IN THE MICROWAVE. AGAIN." : "INCIDENT #05 · FILED");
+  }
+
   let fridgeOpen = false;
   function hitWall(side, force) {
     if (side === hitSide || force < 1.25) return;
@@ -165,6 +220,8 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
       announce(fridgeOpen ? "STAFF REFRESHMENTS" : "KEEP REFRIGERATED");
     } else if (side === 1 && Math.abs(state.z - 0.6) <= 2.05) {
       rattleShelf(force);
+    } else if (side === 1 && Math.abs(state.z - 4.08) < 1.05) {
+      serveLunch();
     } else if (side === -1 && Math.abs(state.z - 3.3) < 1.05) {
       orderCoffee();
     } else if (side === -1 && Math.abs(state.z - 0.8) < 1.23 && force >= 2.7) {
@@ -288,6 +345,7 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
     hopHeld=hop;
     noticeTime -= DT;
     if (noticeTime <= 0) state.notice = "";
+    doorTime = Math.max(0, doorTime - DT);
     // Keep the tight room pivot. Reduce steering at speed and damp sideways slip separately.
     const speed = Math.min(1, Math.abs(state.speed) / 9);
     const airborne = hopTime > .08;
@@ -318,12 +376,16 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
     for (const trophy of trophies) moveProp(trophy);
     for (const cup of cups) moveProp(cup);
     for (const toy of toys) moveProp(toy);
+    for (const lunch of lunches) moveProp(lunch);
     if (state.miniGary) moveGary();
   }
 
   return {
     mini,
     get fridgeOpen() { return fridgeOpen; },
+    /** True while the microwave door hangs open. */
+    get lunchOpen() { return doorTime > 0; },
+    get lunchesServed() { return served; },
     get lift() {
       const t = clamp((.5-hopTime)/.42,0,1);
       return (gentle ? .22 : .64)*4*t*(1-t);

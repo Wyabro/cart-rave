@@ -42,6 +42,37 @@ describe("break room drive", () => {
     drive.dispose();
   });
 
+  it("serves a burrito when the cart rams the microwave counter, one per door swing", () => {
+    const {drive,props,advance}=room();
+    const state=drive.step(0,{});
+    const burritos=()=>props.filter(p=>p.name==="FlyingBurrito");
+    const ram=()=>{
+      Object.assign(state,{x:5.4,z:4.08,yaw:-Math.PI/2,speed:0});
+      advance(54,1);
+      advance(40,-1);
+    };
+    ram();
+    expect(drive.lunchesServed).toBe(1);
+    expect(drive.lunchOpen).toBe(true);
+    expect(burritos()).toHaveLength(1);
+    expect(state.notice).toContain("LUNCH");
+    ram();
+    expect(drive.lunchesServed).toBe(1);
+    for(let i=2;i<=8;i++){
+      advance(480);
+      expect(drive.lunchOpen).toBe(false);
+      ram();
+      expect(drive.lunchesServed).toBe(i);
+    }
+    expect(burritos()).toHaveLength(6);
+    advance(600);
+    for(const {position} of burritos()){
+      expect(Math.abs(position.x)).toBeLessThanOrEqual(6.6);
+      expect(position.y).toBeCloseTo(.09);
+    }
+    drive.dispose();
+  });
+
   it.each(["wayne","karen"])("scatters only %s's props on impact", owner => {
     const scene = new Scene();
     const toys = ["wayne","karen"].map(id=>({owner:id,mesh:new Group(),loose:false,h:.15,r:.15}));
