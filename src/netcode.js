@@ -3509,19 +3509,20 @@ export function initNetcode(roomOverride, hops = 0) {
     const colorToSend = resolveServerColorPick();
     const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
 
-    const boss = modeAtConnect === "solo" && getCupMatch()?.boss === "gary";
+    const boss = modeAtConnect === "solo" ? getCupMatch()?.boss : undefined;
     if (modeAtConnect === "testdrive" || boss) {
       netSlots = declashNpcSlotColors([
         { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId, uniform },
-        boss ? { slotId: 1, kind: "npc", connId: null, name: "Gary", color: "green" }
+        boss ? { slotId: 1, kind: "npc", connId: null, name: boss === "earl" ? "Earl" : "Gary", color: boss === "earl" ? "blue" : "green" }
           : { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
-      if (boss) Object.assign(netSlots[1], { cupPaint: CART_COLORS.green.hex, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
+      if (boss === "earl") Object.assign(netSlots[1], { cupPaint: 0x1d3a78, cupStyle: "silverMirror", cupPattern: "stripes", basketId: "groceries" });
+      else if (boss) Object.assign(netSlots[1], { cupPaint: CART_COLORS.green.hex, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
     } else {
       const cup = getCupMatch();
-      const npcNames = cup ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();
+      const npcNames = cup ? ["", "Karen", "Kevin", cup.chapter === 2 ? "Greg" : "Wayne"] : callbacks.getInitialNpcNames();
       // * Shuffled NPC colors per session (mirrors the server-side slot shuffle) —
       // * declashNpcSlotColors still resolves any clash with the human's pick.
       const npcColors = cup ? ["pink", "blue", "neonOrange"] : ["blue", "green", "yellow"];
@@ -3553,7 +3554,8 @@ export function initNetcode(roomOverride, hops = 0) {
           cupStyle: imitation >= 3 ? sunglassesStyle : "blueMirror",
           basketId: imitation >= 4 ? basketId : "rave-crew",
         });
-        Object.assign(netSlots[3], { cupStyle: "silverMirror", cupPattern: "stripes", basketId: "clean-up" });
+        if (cup.chapter === 2) Object.assign(netSlots[3], { cupPaint: 0x2c3340, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
+        else Object.assign(netSlots[3], { cupStyle: "silverMirror", cupPattern: "stripes", basketId: "clean-up" });
       } else {
         assignNpcBaskets(netSlots);
       }

@@ -5,7 +5,7 @@
 export function markCupRivals(carts, slots, opening = false) {
   for (const cart of carts ?? []) {
     const slot = slots?.[cart?.slotIndex];
-    if (!cart || slot?.kind !== "npc" || !["Karen","Kevin","Wayne","Gary"].includes(slot.name)) continue;
+    if (!cart || slot?.kind !== "npc" || !["Karen","Kevin","Wayne","Gary","Greg","Earl"].includes(slot.name)) continue;
     cart.cupRival = slot.name;
     cart.showsOff = opening && slot.name === "Kevin";
     cart.grudgeSlot = null;
@@ -44,6 +44,21 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
     const x = Math.sign(origin.x || 1) * 10;
     const z = Math.sign(origin.z || 1) * 10;
     return { x, z, tactic:"guard" };
+  }
+  // Greg tails from a careful distance and waits behind a corner. He breaks
+  // cover when his target slows down, turns to fight or gets too close.
+  if (cart.cupRival === "Greg" && distance > 7 && roll < .6) {
+    const v = carts?.[human.humanSlot]?.body?.linvel?.();
+    const speed = v ? Math.hypot(v.x, v.z) : 0;
+    if (speed > 6) {
+      const back = distance > 16 ? 6 : 10;
+      return { x:human.x - v.x/speed*back, y:human.y, z:human.z - v.z/speed*back, tactic:"tail" };
+    }
+    if (distance > 15) {
+      const x = Math.sign(human.x || origin.x || 1) * 14;
+      const z = Math.sign(human.z || origin.z || 1) * 14;
+      return Math.hypot(x-origin.x, z-origin.z) > 3 ? { x, z, tactic:"hide" } : null;
+    }
   }
   return null;
 }

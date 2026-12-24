@@ -1,6 +1,7 @@
 import { showStamp } from "../ui/hudStamp.js";
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
-import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening, finishCupLate } from "../progression/shiftCups.js";
+import { getCupScreenModel, launchCupMatch, launchBoss, changeCupDifficulty, leaveCupMatch, finishCupOpening, finishCupLate, openNextChapter, finishCupAftermath, selectChapter } from "../progression/shiftCups.js";
+import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
@@ -406,8 +407,8 @@ export function createMenuPlayEntry(deps) {
       const model = getCupScreenModel();
       const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
       const firstVisit = !match.retry && match.matchIndex != null
-        ? (/** @type {const} */ (["principle", "award", "road", "travel", "refreshments"]))[match.matchIndex] : null;
-      scene = showCupScene(match.boss ? "gary" : firstVisit ?? "travel", { ...match, rank, hold: true });
+        ? chapterOf(match.chapter).scenes[match.matchIndex] : null;
+      scene = showCupScene(match.boss ? chapterOf(match.chapter).intro : firstVisit ?? "travel", { ...match, rank, hold: true });
     }
     const url = new URL(window.location.href);
     url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
@@ -437,7 +438,7 @@ export function createMenuPlayEntry(deps) {
     if (outcome || getCupScreenModel().showOpening) {
       stopMenuAttract();
       AudioManager.stopMenuMusic();
-      await showCupScene(outcome?.outcome ?? "opening", outcome ?? {});
+      await showCupScene(outcome ? chapterOf(outcome.chapter)[outcome.outcome] : "opening", outcome ?? {});
       if (!getMenuVisible()) return;
       if (!outcome) {
         await showCupScene("expression");
@@ -458,17 +459,33 @@ export function createMenuPlayEntry(deps) {
 
   function openEmployeeRoom(focus = "clock", replayId = "") {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
-    if(!replayId&&getCupScreenModel().showLate){
-      stopMenuAttract();
-      AudioManager.stopMenuMusic();
-      return showCupScene("late",{}).then(()=>{
-        if(!getMenuVisible())return;
-        finishCupLate();
-        startMenuBed();
-        drawEmployeeRoom(focus,replayId);
-      });
-    }
+    const model = getCupScreenModel();
+    if (!replayId && (model.showLate || model.showNext || model.showAftermath)) return playBetweenShifts(focus);
     drawEmployeeRoom(focus,replayId);
+  }
+
+  // One Minute Late runs straight into Zero Tolerance, which opens Chapter 2.
+  // A skip still counts. Both stay in the replay library.
+  async function playBetweenShifts(focus) {
+    stopMenuAttract();
+    AudioManager.stopMenuMusic();
+    const { showLate, showNext } = getCupScreenModel();
+    if (showLate || showNext) {
+      if (showLate) {
+        await showCupScene("late", { hold: true });
+        if (!getMenuVisible()) return lowerCurtain();
+        finishCupLate();
+      }
+      await showCupScene("zeroTolerance");
+      if (!getMenuVisible()) return;
+      openNextChapter();
+    } else {
+      await showCupScene("paperTrail");
+      if (!getMenuVisible()) return;
+      finishCupAftermath();
+    }
+    startMenuBed();
+    drawEmployeeRoom(focus, "");
   }
 
   function drawEmployeeRoom(focus,replayId){
@@ -489,9 +506,13 @@ export function createMenuPlayEntry(deps) {
         else openShiftCup();
       },
       boss: () => {
-        const match = launchGary();
+        const match = launchBoss();
         if (match) playSolo(match);
         else openShiftCup();
+      },
+      chapter(number) {
+        selectChapter(number);
+        openEmployeeRoom("clock");
       },
     }, replayId);
   }
@@ -516,7 +537,11 @@ export function createMenuPlayEntry(deps) {
         draw();
       },
       play: index => launch(() => launchCupMatch(index)),
-      boss: restart => launch(() => launchGary(restart)),
+      boss: restart => launch(() => launchBoss(restart)),
+      chapter(number) {
+        selectChapter(number);
+        draw();
+      },
     });
     draw();
     dialog.showModal();

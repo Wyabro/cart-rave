@@ -8,7 +8,7 @@ import { replayRecorder } from "../effects/replayTape.js";
 import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
 import { getBlueLightView } from "../modes/blueLightSpecial.js";
-import { clearGaryFight, getGaryFight, prepareGary } from "../modes/garyRound.js";
+import { bossSpawns, clearBossFight, getBossFight, prepareBoss } from "../modes/bossRound.js";
 import { showOffHop } from "../progression/cupRivals.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
@@ -1002,7 +1002,7 @@ function updateNameLabels() {
   const leaderSlot = HUD.getLeaderSlotIndex();
   // In a two-cart duel the player's tag hides Gary's launchers. The
   // phase strip identifies Gary and already points toward him.
-  const duel = getCupMatch()?.boss === "gary";
+  const duel = !!getCupMatch()?.boss;
   for (let i = 0; i < allCarts.length; i++) {
     const slot = Netcode.getNetSlots()[i];
     const cart = allCarts[i];
@@ -1097,14 +1097,14 @@ function bootstrapSessionCarts(expectedGen) {
   // * cart bodies only; leave the bootstrap promise latch intact.
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
-  clearGaryFight();
+  clearBossFight();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
   setAllCartsRef(null);
   sessionRefs.clearSessionCallbackRefs();
 
-  const boss = Netcode.detectGameMode() === "solo" && getCupMatch()?.boss === "gary";
+  const boss = Netcode.detectGameMode() === "solo" ? getCupMatch()?.boss : undefined;
   const { allCarts: carts, nextPendingMidRoundJoinRespawnConnId } = Entities.initCarts({
     scene,
     world: getWorld(),
@@ -1116,11 +1116,7 @@ function bootstrapSessionCarts(expectedGen) {
     themeForSlot: (slot) => resolveCartThemeForSlot(slot, { youConnId: Netcode.getYouConnId() }),
     pendingMidRoundJoinRespawnConnId: getPendingMidRoundJoinRespawnConnId(),
     ...(boss
-      ? {
-        // The eastern aisle clears the center furniture and all four shafts.
-        spawnForSlot: i => ({ x:10, y:.72, z:i === 0 ? 12 : -9 }),
-        spawnYawForSlot: i => i === 0 ? 0 : Math.PI,
-      }
+      ? bossSpawns(boss)
       : Netcode.detectGameMode() === "testdrive"
       ? {
         spawnForSlot: () => testDriveSpawnForSlot(0, CONFIG),
@@ -1144,7 +1140,7 @@ function bootstrapSessionCarts(expectedGen) {
   // * Slot colors are authoritative: server-provided in multiplayer (accepted verbatim),
   // * and declashed once at init for solo/testdrive. No re-derivation here.
   updateCartMaterialsFromSlots(Netcode.getNetSlots());
-  if (boss) prepareGary(carts[1]);
+  if (boss) prepareBoss(carts[1]);
   sessionRefs.updateNameLabelsRef.current = updateNameLabels;
   updateNameLabels();
   if (Netcode.getIsHost() && !Netcode.getHostSendTimer()) Netcode.startHostSendLoop();
@@ -1167,7 +1163,7 @@ function bootstrapSessionCarts(expectedGen) {
 function destroySessionCarts() {
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
-  clearGaryFight();
+  clearBossFight();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -1177,8 +1173,8 @@ function destroySessionCarts() {
 }
 
 function getAiAxis(now, cart) {
-  const gary = getGaryFight();
-  if (gary && cart?.slotIndex === 1) return gary.axis;
+  const boss = getBossFight();
+  if (boss && cart?.slotIndex === 1) return boss.axis;
   // * Solo rubberband is host-local AI only — never arm it for multiplayer rooms.
   Simulation.setSoloRubberbandActive(Netcode.detectGameMode() === "solo");
   // * Latch room difficulty once for the host brain (Quickplay → medium; Solo/Friends → store).
@@ -1486,7 +1482,7 @@ function npcAimAngleDeg(npc, targetPos) {
 
 /** Gary's fight is tuned around a fresh roll every frame. Everyone else rolls once per opportunity. */
 function npcTakesChance(npc, key, nowMs, chance) {
-  return getGaryFight() ? Math.random() < chance : rollNpcChance(npc, key, nowMs, chance);
+  return getBossFight() ? Math.random() < chance : rollNpcChance(npc, key, nowMs, chance);
 }
 
 /**
@@ -1568,7 +1564,7 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
       dist,
       difficulty: diff,
       cfg: ncfg,
-    }).commit * (getGaryFight() ? 1 : getDifficultyMods(diff).humanBoostCommitMul);
+    }).commit * (getBossFight() ? 1 : getDifficultyMods(diff).humanBoostCommitMul);
     if (!npcTakesChance(npc, "human", nowMs, commit)) return;
   }
 

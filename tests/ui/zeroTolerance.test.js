@@ -70,20 +70,11 @@ describe("Zero Tolerance (Chapter 2 Scene 1)", () => {
     expect(score.includes("OpusHead")).toBe(true);
   });
 
-  it("unlocks Zero Tolerance in Cinematics only after beating Gary and seeing One Minute Late", () => {
-    const beforeWin = cupCinematics({ rows: [], matches: [], gary: { starts: 1, phase: 1, wins: 0, losses: 0 } });
-    expect(beforeWin.some(s => s.cue === "zeroTolerance")).toBe(false);
-
-    const beforeLate = cupCinematics({ rows: [], matches: [], showLate: true, gary: { starts: 1, phase: 1, wins: 1, losses: 0 } });
-    expect(beforeLate.some(s => s.cue === "zeroTolerance")).toBe(false);
-
-    const unlocked = cupCinematics({ rows: [], matches: [], showLate: false, gary: { starts: 1, phase: 1, wins: 1, losses: 0 } });
-    const entry = unlocked.at(-1);
-    expect(entry).toMatchObject({
-      id: "zeroTolerance",
-      cue: "zeroTolerance",
-      title: "Zero Tolerance",
-      category: "Chapter 2 · Unauthorized Break",
+  it("opens the Chapter 2 replay shelf and stays off the Chapter 1 shelf", () => {
+    const gary = { starts: 1, phase: 1, wins: 1, losses: 0 };
+    expect(cupCinematics({ rows: [], matches: [], gary }).some(s => s.cue === "zeroTolerance")).toBe(false);
+    expect(cupCinematics({ chapter: 2, rows: [], matches: [], gary })[0]).toMatchObject({
+      id: "zeroTolerance", cue: "zeroTolerance", title: "Zero Tolerance",
     });
   });
 

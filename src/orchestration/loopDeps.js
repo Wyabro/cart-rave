@@ -25,7 +25,7 @@ import {
 } from "../directives/directiveEngine.js";
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
 import { getCheckoutRush, onCheckoutRam, stepCheckoutRush } from "../modes/checkoutRound.js";
-import { getGaryFight, stepGaryFight } from "../modes/garyRound.js";
+import { getBossFight, stepBossFight } from "../modes/bossRound.js";
 import { showCheckoutImpact } from "../modes/checkoutVisuals.js";
 import { resolveCargoSpill } from "../physics/spill.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
@@ -210,7 +210,7 @@ export function createLoopDeps(deps) {
     }
 
     function resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, fromFall, nowMs) {
-      if (getCheckoutRush() || getGaryFight()) return;
+      if (getCheckoutRush() || getBossFight()) return;
       const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
       const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
       const viewPos = fromFall ? spillViewPosition(cartRef, getLocalCart(), pos) : pos;
@@ -287,14 +287,14 @@ export function createLoopDeps(deps) {
     const hostSimCallbacks = {
       isReconcileReplay: false,
       onCreditedRam(index, pos) {
-        getGaryFight()?.ram(index);
+        getBossFight()?.ram(index);
         const rush = getCheckoutRush();
         if (!rush) return;
         const dropped = onCheckoutRam(index, pos);
         if (dropped) showCheckoutImpact(rush, index, pos, dropped);
       },
       onHostObjectiveStep(carts, dt) {
-        if (getGaryFight()) stepGaryFight(carts, dt);
+        if (getBossFight()) stepBossFight(carts, dt);
         else stepCheckoutRush(carts, dt);
       },
       getAxis: Input.getAxis,

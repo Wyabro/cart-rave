@@ -1,6 +1,6 @@
 // Cosmetic data only. A fixed employee and a mixed outfit are mutually exclusive.
 // Slots and hosts exchange one bounded, canonical string, never a save or a name.
-export const EMPLOYEE_IDS = ["karen", "kevin", "wayne", "gary"];
+export const EMPLOYEE_IDS = ["karen", "kevin", "wayne", "gary", "greg", "earl"];
 // Mirror, wheel and grip colors share a palette. Keep the original five
 // finish keys so saved uniforms and room messages remain valid.
 export const FINISHES = Object.freeze({
@@ -16,6 +16,10 @@ export const PART_SLOTS = Object.freeze({
   catEye: "frames", sports: "frames", executive: "frames",
   dispenser: "cargo", parcels: "cargo", bananas: "cargo",
   headset: "headset", scanner: "scanner", tie: "tie", goldRim: "rim",
+  // Unauthorized Break. These share the older sockets, which also keeps the
+  // longest outfit inside the 80 characters a room accepts.
+  aviators: "frames", evidence: "cargo", lunch: "cargo", monitors: "cargo",
+  cap: "headset", hiVis: "scanner", stache: "tie", beacon: "rim",
 });
 
 export function normalizeUniform(value) {

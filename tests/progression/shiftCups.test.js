@@ -38,37 +38,37 @@ describe("Gary's encounter", () => {
     cup.finishCupOpening();
     cup.finishCupOpening();
     expect((await openTab()).getCupScreenModel().showOpening).toBe(false);
-    expect(cup.launchGary()).toBeNull();
+    expect(cup.launchBoss()).toBeNull();
     for (let i = 0; i < 5; i++) {
       cup.recordCupPodium(podium(cup.launchCupMatch(i), { scores: [2, 5, 3, 0] }));
       cup.leaveCupMatch();
     }
-    expect(cup.launchGary()).toBeNull();
+    expect(cup.launchBoss()).toBeNull();
     expect(cup.getCupScreenModel().gary.available).toBe(false);
   });
 
   it("keeps the phase after a quit, but requires one uninterrupted fight to earn the stamp", async () => {
     let cup = await qualify();
     const before = cup.getCupScreenModel();
-    let attemptId = cup.launchGary().id;
+    let attemptId = cup.launchBoss().id;
     expect(cup.launchCupMatch(0)).toBeNull();
-    cup.recordGaryCheckpoint({ attemptId, phase: 3 });
-    cup.recordGaryResult({ attemptId, phase: 3, won: true });
+    cup.recordBossCheckpoint({ attemptId, phase: 3 });
+    cup.recordBossResult({ attemptId, phase: 3, won: true });
     expect(cup.getCupScreenModel().gary).toMatchObject({ phase: 1, wins: 0 });
-    cup.recordGaryCheckpoint({ attemptId, phase: 2 });
-    cup.recordGaryCheckpoint({ attemptId, phase: 2 });
+    cup.recordBossCheckpoint({ attemptId, phase: 2 });
+    cup.recordBossCheckpoint({ attemptId, phase: 2 });
     expect(cup.getCupMatch().phase).toBe(1);
     cup = await openTab();
     expect(cup.getCupMatch()).toBeNull();
     expect(cup.getCupScreenModel().gary.phase).toBe(2);
     cup.changeCupDifficulty("easy");
-    const resume = cup.launchGary();
+    const resume = cup.launchBoss();
     expect(resume).toMatchObject({ phase: 2, retry: true, difficulty: "easy" });
-    cup.recordGaryResult({ attemptId, phase: 2, won: false });
+    cup.recordBossResult({ attemptId, phase: 2, won: false });
     attemptId = resume.id;
-    cup.recordGaryCheckpoint({ attemptId, phase: 3 });
-    cup.recordGaryResult({ attemptId, phase: 3, won: true, bananaKO: true });
-    cup.recordGaryResult({ attemptId, phase: 3, won: false });
+    cup.recordBossCheckpoint({ attemptId, phase: 3 });
+    cup.recordBossResult({ attemptId, phase: 3, won: true, trick: true });
+    cup.recordBossResult({ attemptId, phase: 3, won: false });
     cup.leaveCupMatch();
     const after = (await openTab()).getCupScreenModel();
     expect(after.gary).toMatchObject({ wins: 1, losses: 0, cleanWin: false, bananaKO: true, phase: 1 });
@@ -80,21 +80,21 @@ describe("Gary's encounter", () => {
   it("counts losses once, supports restart for mastery and retains both stamps on a regular retry", async () => {
     const cup = await qualify();
     for (let loss = 1; loss <= 10; loss++) {
-      const { id: attemptId, phase } = cup.launchGary();
-      if (loss === 1) cup.recordGaryCheckpoint({ attemptId, phase: 2 });
+      const { id: attemptId, phase } = cup.launchBoss();
+      if (loss === 1) cup.recordBossCheckpoint({ attemptId, phase: 2 });
       else expect(phase).toBe(2);
       const report = { attemptId, phase: 2, won: false };
-      cup.recordGaryResult(report);
-      cup.recordGaryResult(report);
+      cup.recordBossResult(report);
+      cup.recordBossResult(report);
       expect(cup.getCupMatch()).toMatchObject({ outcome: "loss", losses: loss });
       cup.leaveCupMatch();
     }
     for (let win = 1; win <= 2; win++) {
-      const { id: attemptId, phase } = cup.launchGary(true);
+      const { id: attemptId, phase } = cup.launchBoss(true);
       expect(phase).toBe(1);
-      cup.recordGaryCheckpoint({ attemptId, phase: 2 });
-      cup.recordGaryCheckpoint({ attemptId, phase: 3 });
-      cup.recordGaryResult({ attemptId, phase: 3, won: true, bananaKO: win === 1 });
+      cup.recordBossCheckpoint({ attemptId, phase: 2 });
+      cup.recordBossCheckpoint({ attemptId, phase: 3 });
+      cup.recordBossResult({ attemptId, phase: 3, won: true, trick: win === 1 });
       expect(cup.getCupMatch().outcome).toBe("victory");
       expect(cup.getCupMatch().stamps).toEqual(win === 1 ? ["clean", "banana"] : []);
       cup.leaveCupMatch();
@@ -108,14 +108,14 @@ describe("Gary's encounter", () => {
 
   it("treats a pause restart in phase 3 as a retry and preserves a change of difficulty in another tab", async () => {
     const cup = await qualify();
-    const { id: attemptId } = cup.launchGary();
-    cup.recordGaryCheckpoint({ attemptId, phase: 2 });
-    cup.recordGaryCheckpoint({ attemptId, phase: 3 });
+    const { id: attemptId } = cup.launchBoss();
+    cup.recordBossCheckpoint({ attemptId, phase: 2 });
+    cup.recordBossCheckpoint({ attemptId, phase: 3 });
     expect(cup.getCupMatch().transform).toBe(true);
-    cup.restartGaryRound(attemptId);
+    cup.restartBossRound(attemptId);
     expect(cup.getCupMatch()).toMatchObject({ phase: 3, transform: false, retry: true });
     (await openTab()).changeCupDifficulty("hard");
-    cup.recordGaryResult({ attemptId, phase: 3, won: true });
+    cup.recordBossResult({ attemptId, phase: 3, won: true });
     cup.leaveCupMatch();
     expect((await openTab()).getCupScreenModel()).toMatchObject({
       difficulty: "hard", gary: { wins: 1, cleanWin: false },
@@ -124,11 +124,11 @@ describe("Gary's encounter", () => {
 
   it("preserves a new tab's active fight when a replaced one ends", async () => {
     const cup = await qualify();
-    const { id: attemptId } = cup.launchGary();
-    cup.recordGaryCheckpoint({ attemptId, phase: 2 });
+    const { id: attemptId } = cup.launchBoss();
+    cup.recordBossCheckpoint({ attemptId, phase: 2 });
     const next = await openTab();
-    next.launchGary(true);
-    cup.recordGaryResult({ attemptId, phase: 2, won: false });
+    next.launchBoss(true);
+    cup.recordBossResult({ attemptId, phase: 2, won: false });
     cup.leaveCupMatch();
     expect((await openTab()).getCupScreenModel().gary).toMatchObject({
       phase: 1, starts: 2, active: true, losses: 0,
@@ -143,8 +143,8 @@ describe("Gary's encounter", () => {
       localStorage.setItem(key, JSON.stringify(record));
     }
     const cup = await openTab();
-    const { id: attemptId } = cup.launchGary();
-    cup.recordGaryCheckpoint({ attemptId, phase: 2 });
+    const { id: attemptId } = cup.launchBoss();
+    cup.recordBossCheckpoint({ attemptId, phase: 2 });
     const key = STORAGE_KEYS.cupSaveB;
     const damaged = JSON.parse(localStorage.getItem(key));
     expect(damaged.version).toBe(2);

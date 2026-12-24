@@ -4,7 +4,7 @@ import { Group, Scene } from "three";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { updateGameFlow } from "../../src/gameFlow.js";
 import { clearGaryFight, getGaryFight, prepareGary, stepGaryFight } from "../../src/modes/garyRound.js";
-import { getCupScreenModel, launchCupMatch, launchGary, leaveCupMatch, recordCupPodium } from "../../src/progression/shiftCups.js";
+import { getCupScreenModel, launchCupMatch, launchBoss, leaveCupMatch, recordCupPodium } from "../../src/progression/shiftCups.js";
 
 vi.mock("../../src/physics/rapierInstance.js", async original => ({
   ...await original(),
@@ -65,7 +65,7 @@ describe("Gary host handoff", ()=>{
   it("saves phase two before a timeout, delivers a single loss and restores the original standings", ()=>{
     qualify();
     const standings = getCupScreenModel().rows;
-    expect(launchGary()?.phase).toBe(1);
+    expect(launchBoss()?.phase).toBe(1);
     document.body.innerHTML = '<div id="hud"></div>';
     const { carts, deps, scene, frame } = setup();
     frame();
@@ -89,7 +89,7 @@ describe("Gary host handoff", ()=>{
     expect(document.querySelector(".gary-hud")).toBeNull();
     leaveCupMatch();
     expect(getCupScreenModel().rows).toEqual(standings);
-    expect(launchGary()).toMatchObject({phase:2, losses:1});
+    expect(launchBoss()).toMatchObject({phase:2, losses:1});
     frame();
     expect(getGaryFight().phase).toBe(2);
   });
@@ -98,7 +98,7 @@ describe("Gary host handoff", ()=>{
     vi.stubGlobal("matchMedia", () => ({ matches:true }));
     try {
       qualify();
-      launchGary();
+      launchBoss();
       const { carts, frame } = setup();
       prepareGary(carts[1]);
       frame();
@@ -110,7 +110,7 @@ describe("Gary host handoff", ()=>{
 
   it("grows the model and the hull together and starts a checkpoint at full size", ()=>{
     qualify();
-    launchGary();
+    launchBoss();
     const { carts, frame } = setup();
     const gary = carts[1];
     const shapes = [];
@@ -142,7 +142,7 @@ describe("Gary host handoff", ()=>{
 
     leaveCupMatch();
     clearGaryFight();
-    launchGary();
+    launchBoss();
     prepareGary(gary);
     frame();
     expect(getGaryFight().phase).toBe(2);

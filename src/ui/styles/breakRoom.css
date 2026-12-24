@@ -76,12 +76,12 @@
 #cr-break-room [data-drive]:disabled { opacity: .45; }
 #cr-break-room .br-help { margin: 0 1em; text-align: center; font-size: clamp(11px,1vw,16px); letter-spacing:.05em; }
 #cr-break-room .br-touch, #cr-break-room:not([data-driving]) .br-help,
-#cr-break-room[data-driving] :is(nav, [data-drive], [data-cinematics], .br-record) { display: none; }
+#cr-break-room[data-driving] :is(nav, [data-drive], [data-cinematics], [data-chapter], .br-record) { display: none; }
 #cr-break-room [data-cinematics] { display:flex; align-items:center; gap:.65em; }
 #cr-break-room [data-cinematics] svg {
   width:1.6em; fill:none; stroke:var(--color-cyan); stroke-width:1.65; stroke-linejoin:round;
 }
-#cr-break-room[data-library] :is(header, nav, .br-info, [data-drive], [data-cinematics]) { display:none; }
+#cr-break-room[data-library] :is(header, nav, .br-info, [data-drive], [data-cinematics], [data-chapter]) { display:none; }
 html:root #cr-break-room[data-library] .br-view::after { background:#0c0719ac; pointer-events:auto; }
 #cr-break-room .br-library:not([hidden]) {
   display:grid; place-items:center; min-height:0; flex:1; position:relative; padding-top:3vh;

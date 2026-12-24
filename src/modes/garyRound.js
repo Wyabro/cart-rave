@@ -1,15 +1,14 @@
 import { settingsStore } from "../stores/settingsStore.js";
 import { CONFIG, CART_COLORS } from "../config.js";
-import { RAPIER } from "../physics/rapierInstance.js";
 import { captureCartsPhysicsPrevPoses, resetCartTransientState } from "../entities.js";
-import { getCupMatch, recordGaryCheckpoint, recordGaryResult } from "../progression/shiftCups.js";
+import { getCupMatch, recordBossCheckpoint, recordBossResult } from "../progression/shiftCups.js";
 import { isRoundTimerExpired } from "../roundClock.js";
 import { createGaryFight } from "./garyFight.js";
 import { silhouetteWarmup } from "../effects/cameraView.js";
 import { createGaryAisle } from "./garyAisle.js";
 import { createGaryDisplay } from "./garyDisplay.js";
 import { getGaryPromotionScale, getGaryPhaseScale } from "./garyVisuals.js";
-import { resetCartPulseScale } from "../animations.js";
+import { fitBossHull, scaleBoss } from "./bossHull.js";
 
 let fight = null;
 let display = null;
@@ -23,33 +22,12 @@ export function clearGaryFight() {
   fight = null;
 }
 
-// This cart lives only for one Solo session. Scale the round-cuboid hull
-// along with the model, holding its contact plane and driving mass fixed.
-function fitHull(cart, phase, plates, scale) {
-  if (!cart?.collider) return;
-  const { size, collider } = CONFIG.cart;
-  const half = size.y/2 - collider.hyReduction;
-  const y = half*scale;
-  // The left crate is last to break. Keep the cleared flank exposed.
-  const left = phase > 1 ? 1.22 : size.x/2;
-  const right = phase === 2 && plates === 1 ? size.x/2 : left;
-  const z = phase === 3 ? 1.36 : size.z/2;
-  cart.collider.setShape(new RAPIER.RoundCuboid((left+right)*scale/2, y, z*scale, collider.roundRadius));
-  cart.collider.setTranslationWrtParent({ x:(right-left)*scale/2, y:collider.localYOffset+y-half, z:0 });
-}
-
-// Grow the model, its ride height and the hull in one step. Impact tweens
-// return to userData.baseScale, so end any that began at the old size.
 function resize(cart, phase, plates, scale) {
-  const mesh = cart?.mesh;
-  if (!mesh) return;
-  const { size, collider, visualOffset } = CONFIG.cart;
-  const restY = size.y/2 - collider.hyReduction + collider.roundRadius - collider.localYOffset;
-  mesh.userData.garyStockScale ??= mesh.userData.baseScale ?? mesh.scale.x;
-  cart.bossLift = (scale-1) * (restY+visualOffset);
-  mesh.userData.baseScale = mesh.userData.garyStockScale * scale;
-  resetCartPulseScale(mesh);
-  fitHull(cart, phase, plates, scale);
+  if (!scaleBoss(cart, scale)) return;
+  // The left crate is last to break. Keep the cleared flank exposed.
+  const left = phase > 1 ? 1.22 : CONFIG.cart.size.x/2;
+  const right = phase === 2 && plates === 1 ? CONFIG.cart.size.x/2 : left;
+  fitBossHull(cart, left, right, phase === 3 ? 1.36 : CONFIG.cart.size.z/2, scale);
 }
 
 export function prepareGary(cart) {
@@ -111,7 +89,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
         if (cart?.body?.isEnabled()) cart.body.setEnabled(false);
       }
       // A retry can start in a smaller or larger phase than the last attempt.
-      const gary = carts?.[1], stock = gary?.mesh?.userData.garyStockScale;
+      const gary = carts?.[1], stock = gary?.mesh?.userData.bossStockScale;
       if (stock && gary.mesh.userData.baseScale !== stock * getGaryPhaseScale(cup.phase)) prepareGary(gary);
     }
     return true;
@@ -144,7 +122,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
   }
   if (fight.phase > fight.savedPhase) {
     fight.savedPhase = fight.phase;
-    recordGaryCheckpoint({ attemptId:cup.id, phase:fight.phase });
+    recordBossCheckpoint({ attemptId:cup.id, phase:fight.phase });
   }
   if (fight.terminal || isRoundTimerExpired(round.startedAtMs, durationMs, nowMs)) {
     const { won, bananaKO } = fight.terminal ?? { won:false, bananaKO:false };
@@ -152,7 +130,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
       const scene = deps.getScene?.();
       if (scene) deps.triggerCartShatter?.(gary, scene, CART_COLORS.green.hex);
     }
-    recordGaryResult({ attemptId:cup.id, phase:fight.phase, won, bananaKO });
+    recordBossResult({ attemptId:cup.id, phase:fight.phase, won, trick:bananaKO });
     clearGaryFight();
     deps.addScore(won ? 0 : 1, 1);
     deps.endRound();

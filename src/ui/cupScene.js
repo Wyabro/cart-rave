@@ -12,7 +12,7 @@ import "./styles/cupScene.css";
 let active = null;
 
 /**
- * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"} scene
+ * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"|"enhance"|"binder"|"motionSensor"|"stakeout"|"lockdown"|"arrest"|"codeBrown"|"earlLoss"|"earlVictory"|"paperTrail"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */

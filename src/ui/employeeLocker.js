@@ -11,7 +11,8 @@ import {
   savePlayerCustomization,
 } from "../carts/customization.js";
 import { getCupScreenModel } from "../progression/shiftCups.js";
-import { staffCard, STAFF, STAMPS, PART_NAMES, togglePart } from "../progression/staff.js";
+import { CHAPTERS } from "../progression/cupChapters.js";
+import { staffCard, STAFF, STAMPS, chapterStamps, PART_NAMES, togglePart } from "../progression/staff.js";
 import {
   getPatternUnlockStatus, getCustomColorUnlockStatus, getSunglassesUnlockStatus,
   getBasketUnlockStatus, isDevUnlockAll,
@@ -36,6 +37,13 @@ const partsArt = {
   dispenser:"M13 37V9h38v28H40M23 37H13M20 18h24M20 24h24M24 30h16v19H24z M29 38h6",
   headset:"M10 28a22 22 0 0 1 44 0 M8 26h9v16H8z M47 26h9v16h-9z M51 42q0 7-16 7h-6",
   scanner:"M14 8h33l7 18H35l-4 23H19l3-24h-8z M43 9l6 17M22 32h10M25 17h10",
+  evidence:"M6 24h34v26H6z M6 32h34M16 38h14 M22 6h32v20H40v-2H22zM22 13h32M32 18h12",
+  lunch:"M8 24h36v26H8z M18 24v-6h16v6 M8 34h36 M46 50V30h12v20z M46 36h12 M52 30v-9h6",
+  stache:"M32 24Q22 12 12 24 8 30 3 27 6 42 20 40 29 39 32 32 35 39 44 40 58 42 61 27 56 30 52 24 42 12 32 24z",
+  hiVis:"M14 8l10-3 8 12 8-12 10 3v44H14z M14 28h36M14 38h36M32 17v35",
+  cap:"M10 30Q8 10 32 10T54 30z M6 30h52l-6 10H12z M28 16h8v8l-4 3-4-3z",
+  monitors:"M5 28h26v22H5z M9 32h18v13H9z M34 28h25v22H34z M38 32h17v13H38z M18 4h28v20H18z M22 8h20v11H22z",
+  beacon:"M18 36V22a14 14 0 0 1 28 0v14z M12 36h40v12H12z M32 4V1M9 14l-5-4M55 14l5-4 M27 22h10",
   parcels:"M9 15l23-9 23 9v25l-23 9-23-9zM9 15l23 9 23-9M32 24v25M20 11l24 9v10",
 };
 function finishIcon(slot, color) {
@@ -53,7 +61,7 @@ function finishIcon(slot, color) {
 }
 
 function partIcon(id) {
-  if (PART_SLOTS[id] === "frames") return shades({ catEye:"#ec417a", sports:"#03cce6", executive:"#ffbc35" }[id]);
+  if (PART_SLOTS[id] === "frames") return shades({ catEye:"#ec417a", sports:"#03cce6", executive:"#ffbc35", aviators:"#c3d4ee" }[id]);
   return `<svg class="lk-icon" viewBox="0 0 64 56" aria-hidden="true"><path d="${partsArt[id]}" fill="#161529" stroke="currentColor" stroke-width="3.25" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
@@ -82,7 +90,8 @@ function progress(status) {
 }
 
 function characterHint(id) {
-  return id === "gary" ? "Defeat Gary in Produce Problems." : "Finish ahead of " + STAFF[id].name + " in a Cup match.";
+  const chapter = Object.values(CHAPTERS).find(c => c.boss === id);
+  return chapter ? `Defeat ${STAFF[id].name} in ${chapter.title}.` : "Finish ahead of " + STAFF[id].name + " in a Cup match.";
 }
 
 export function createLocker(root, { preview, render, close }) {
@@ -225,7 +234,7 @@ export function createLocker(root, { preview, render, close }) {
 
   function drawStaff(row) {
     title.textContent = "Employee Directory";
-    count.textContent = EMPLOYEE_IDS.filter(owns).length + " / 4";
+    count.textContent = EMPLOYEE_IDS.filter(owns).length + " / " + EMPLOYEE_IDS.length;
     row.className = "lk-staff";
     for (const id of ["", ...EMPLOYEE_IDS]) {
       const look = id ? employeeLook(id) : draft;
@@ -241,15 +250,22 @@ export function createLocker(root, { preview, render, close }) {
     row.append(secret);
     if (!wearing) return describe(cupPlayerName(), "Temporary employee. Change parts in the locker.");
     const entry = STAFF[wearing];
-    const past = wearing === "gary" ? history.gary.wins + " victories" : history.history[wearing] + " finishes ahead";
+    const past = history[wearing] ? history[wearing].wins + " victories" : (history.history[wearing] ?? 0) + " finishes ahead";
     describe(entry.job, owns(wearing) ? entry.bio + " · " + past : characterHint(wearing));
   }
 
   function drawCard(row) {
-    title.textContent = "Produce Problems";
-    count.textContent = STAMPS.filter(s => card[s.id]).length + " / 5";
+    let last = 0;
+    title.textContent = "Punch Card";
+    count.textContent = STAMPS.filter(s => card[s.id]).length + " / " + STAMPS.length;
     row.className = "lk-stamps";
-    for (const stamp of STAMPS) {
+    for (const stamp of Object.keys(CHAPTERS).flatMap(n => chapterStamps(Number(n)))) {
+      if ((stamp.chapter ?? 1) !== last) {
+        last = stamp.chapter ?? 1;
+        const heading = document.createElement("h4");
+        heading.textContent = CHAPTERS[last].title;
+        row.append(heading);
+      }
       const taken = card[stamp.id];
       const button = item(row, stamp.id, stamp.title, "", true, activeStamp === stamp.id,
         () => { activeStamp = stamp.id; draw(); });

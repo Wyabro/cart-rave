@@ -113,6 +113,7 @@ import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState, shiftBlueLightTimersBy } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import { getCupMatch } from "../progression/shiftCups.js";
+import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, raiseCurtain, lowerCurtain } from "./cupDirection.js";
 import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
 import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
@@ -466,7 +467,7 @@ export function bootGameSystems(ctx) {
       bags: rush.bags.map(({ x, z, owner, former, ready, leaderDrop }) => ({ x, z, owner, former, ready, leaderDrop })),
     };
   });
-  const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null || getCupMatch()?.boss === "gary";
+  const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null || !!getCupMatch()?.boss;
   initAnnouncerDirector({
     announce,
     getNetSlots: () => Netcode.getNetSlots(),
@@ -1676,7 +1677,7 @@ export function bootGameSystems(ctx) {
     Input.setTouchControlsVisible(false);
     stopAllChargeSfx();
     try {
-      await showCupScene("refrigeration", { ...match, phase: 3, hold: true });
+      await showCupScene(chapterOf(match.chapter).transform, { ...match, phase: 3, hold: true });
       // Show the arena again before the carts move.
       await lowerCurtain();
     } finally {

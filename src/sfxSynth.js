@@ -226,6 +226,31 @@ export function playCheckoutBell(count = 0) {
   spawnNoise(ctx, dest, "bandpass", 1750, 1050, 0.05, 0.07 * vol, now, 0.002, 1.6);
 }
 
+/** Two rising notes when a light finds you, or the full alarm once it is sure. */
+export function playSecurityTone(alarm = false) {
+  const playback = resolvePlayback();
+  if (!playback) return;
+  const { ctx, dest, vol, now } = playback;
+  if (!alarm) {
+    spawnTone(ctx, dest, "triangle", 520, 780, .16, .2 * vol, now, .01);
+    return;
+  }
+  for (let i = 0; i < 4; i++) {
+    const [low, high] = i % 2 ? [620, 610] : [880, 870];
+    spawnTone(ctx, dest, "sawtooth", low, high, .15, .1 * vol, now + .16 * i, .008);
+    spawnTone(ctx, dest, "triangle", low / 2, high / 2, .15, .16 * vol, now + .16 * i, .008);
+  }
+}
+
+/** Squelch before and after a radio call. */
+export function playRadioSquelch() {
+  const playback = resolvePlayback();
+  if (!playback) return;
+  const { ctx, dest, vol, now } = playback;
+  spawnNoise(ctx, dest, "bandpass", 2100, 1500, .09, .2 * vol, now, .004, 2.2);
+  spawnTone(ctx, dest, "square", 1180, 1180, .05, .05 * vol, now + .1, .003);
+}
+
 /** Barcode chirp over the paper bag folding around a falling cart. */
 export function playCheckoutBag(gain = 1, stolen = false) {
   const playback = resolvePlayback();

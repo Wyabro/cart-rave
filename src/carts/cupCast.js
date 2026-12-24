@@ -378,6 +378,15 @@ export function looseCargo(name, alternate) {
   return mesh;
 }
 
+// Greg packs spares.
+export function looseMustache() {
+  const material = new THREE.MeshStandardMaterial({ map: scuffMap(false), vertexColors: true, roughness: .8, emissive: 0x18111b });
+  const mesh = mustache(makeKit(new THREE.Group(), material));
+  mesh.position.set(0,0,0);
+  mesh.removeFromParent();
+  return mesh;
+}
+
 function scanner(k) {
   // Rubber grip, trigger, flared barrel, bumper and inset red scan window.
   const x = .396, z = -.666;
@@ -501,6 +510,196 @@ function necktie(k) {
   return tie;
 }
 
+// ── Night Shift ─────────────────────────────────────────────────────────────
+const vest = 0xd9ff1f, navy = 0x162b54, midnight = 0x0f1c38, amber = 0xffa51f, cream = 0xf4ecd2;
+const LETTERS = {
+  A:[2,5,7,5,5], B:[6,5,6,5,6], C:[7,4,4,4,7], D:[6,5,5,5,6], E:[7,4,6,4,7], G:[7,4,5,5,7], I:[7,2,2,2,7],
+  L:[4,4,4,4,7], N:[5,7,7,7,5], O:[7,5,5,5,7], P:[7,5,7,4,4], R:[6,5,6,5,5], S:[7,4,7,1,7], T:[7,2,2,2,2],
+  U:[5,5,5,5,7], V:[5,5,5,5,2], Y:[5,5,2,2,2], " ":[0,0,0,0,0],
+};
+// Raised block letters. `face` turns them toward +X, -X, +Z or -Z.
+function stencil(k, color, text, x, y, z, width, height, face) {
+  const cell = width/(text.length*4-1), row = height/5;
+  for (let n=0; n<text.length; n++) for (let r=0; r<5; r++) {
+    const bits = LETTERS[text[n]][r];
+    for (let c=0; c<3; c++) {
+      if (!(bits & (4>>c))) continue;
+      let run = 1;
+      while (c+run < 3 && bits & (4>>(c+run))) run++;
+      const u = (n*4+c+run/2)*cell - width/2, h = y + (2-r)*row;
+      if (face === "back") k.box(color, x+u, h, z, cell*run, row*1.04, .014);
+      else if (face === "front") k.box(color, x-u, h, z, cell*run, row*1.04, .014);
+      else k.box(color, x, h, z + (face === "left" ? u : -u), .014, row*1.04, cell*run);
+      c += run;
+    }
+  }
+}
+
+// The brightest thing on the roof says he is not here.
+function hiVis(k) {
+  for (const s of [-1,1]) {
+    k.box(vest, s*.835,-.55,.04,.05,.62,1.5);
+    for (const y of [-.3,-.8]) k.box(0xdfe9f5, s*.863,y,.04,.016,.082,1.48);
+    stencil(k, 0x111622, "UNDERCOVER", s*.868,-.55,.04,1.3,.26, s < 0 ? "left" : "right");
+  }
+  k.box(vest,0,-.55,.985,1.5,.62,.05);
+  for (const y of [-.3,-.8]) k.box(0xdfe9f5,0,y,1.014,1.48,.082,.016);
+  stencil(k, 0x111622, "UNDERCOVER",0,-.55,1.02,1.3,.26,"back");
+  k.box(vest,0,-1.32,-1.13,1.36,.25,.06);
+  stencil(k, 0x111622, "UNDERCOVER",0,-1.32,-1.166,1.14,.15,"front");
+}
+
+function mustache(k) {
+  // Two bushy halves held on by one strip of tape.
+  for (const s of [-1,1]) {
+    k.bend(0x3a2416,.082,[0,.025,0],[s*.18,.05,-.035],[s*.36,-.022,-.022],[s*.46,-.1,.012]);
+    k.bend(0x26160d,.056,[s*.05,-.025,-.022],[s*.25,-.05,-.035],[s*.4,-.115,.004]);
+  }
+  k.box(paper,.05,.07,-.075,.2,.062,.014,0,0,.16);
+  return k.assemble("FakeMustache",0,-.92,-1.35);
+}
+
+function stakeoutKit(k) {
+  // Binoculars, a radio and a plant that has followed him to four stores.
+  k.box(0x3d2f29,0,-.51,.02,1.16,.72,1.28);
+  k.box(0x59483b,0,-.14,.02,1.2,.05,1.32);
+  k.disc(0xb25a35,.28,.02,.27,.23,.34,0,.17);
+  k.disc(0xc76c42,.28,.19,.27,.25,.06);
+  k.disc(0x2c1d14,.28,.225,.27,.21,.02);
+  for (let i=0; i<9; i++) {
+    const a = i*2.4, lean = .16+.05*(i%3), top = .62+.13*(i%4);
+    const x = .28+Math.cos(a)*lean, z = .27+Math.sin(a)*lean;
+    k.bend(0x2f9a4c,.022,[.28,.22,.27],[.28+(x-.28)*.4,.22+(top-.22)*.6,.27+(z-.27)*.4],[x,top,z]);
+    k.oval(i%2 ? 0x38c465 : 0x219c4e,x,top,z,.115,.05,.075,Math.cos(a)*.5);
+  }
+  for (const s of [-1,1]) {
+    k.put(new THREE.CylinderGeometry(.1,.125,.42,14),ink,-.29+s*.13,.04,-.36,halfPi);
+    k.put(new THREE.CylinderGeometry(.1,.1,.02,14),0x2f9ad0,-.29+s*.13,.04,-.578,halfPi);
+  }
+  k.box(steel,-.29,.08,-.3,.17,.05,.18);
+  k.box(ink,-.33,.12,.3,.22,.46,.16);
+  k.box(0x3c4d63,-.33,.19,.215,.16,.17,.014);
+  k.box(red,-.27,.315,.215,.035,.035,.02);
+  k.disc(ink,-.4,.5,.3,.02,.4);
+  k.assemble("StakeoutKit");
+}
+
+function greg(k) {
+  hiVis(k);
+  k.assemble("UndercoverVest");
+  stakeoutKit(k);
+  return mustache(k);
+}
+
+function crt(k,x,y,z,w,h,d,turn = 0) {
+  // Boxy tube set with a bright picture on both sides, so it reads from behind.
+  k.box(0x2b3547,x,y,z,w,h,d,0,turn);
+  for (const s of [-1,1]) {
+    const nx = Math.sin(turn)*s, nz = Math.cos(turn)*s;
+    const at = o => [x+nx*(d/2+o), z+nz*(d/2+o)];
+    let [px,pz] = at(.008);
+    k.box(ink,px,y,pz,w*.86,h*.82,.03,0,turn);
+    [px,pz] = at(.028);
+    k.box(0x0d3a2a,px,y,pz,w*.76,h*.68,.016,0,turn);
+    [px,pz] = at(.04);
+    for (let i=0; i<3; i++) k.box(i === 1 ? 0x9dffcb : 0x37c98a,px,y+(i-1)*h*.18,pz,w*(.66-.16*i),h*.07,.01,0,turn);
+  }
+  k.box(red,x-w*.36,y+h*.44,z,.04,.02,.06);
+}
+
+function monitors(k) {
+  k.box(midnight,0,-.5,.02,1.17,.74,1.32);
+  k.box(amber,0,-.115,.02,1.2,.045,1.35);
+  crt(k,-.27,.11,.29,.56,.44,.5,.1);
+  crt(k,.31,.07,.31,.48,.38,.44,-.14);
+  crt(k,.17,.17,-.27,.66,.5,.52,.06);
+  crt(k,.02,.51,.27,.5,.36,.42,-.08);
+  k.bend(ink,.026,[-.4,.0,-.05],[-.52,-.06,-.3],[-.33,-.05,-.52],[-.05,-.03,-.55]);
+}
+
+function securityCap(k, x = -.25, y = -.09, z = -.76) {
+  k.disc(midnight,x,y+.05,z,.27,.15);
+  k.disc(0x24427c,x,y+.17,z+.02,.35,.1,0,.29);
+  k.disc(ink,x,y+.005,z,.283,.05);
+  k.box(0x090d18,x,y+.0,z-.31,.46,.03,.2,.16);
+  k.silhouette(gold,z-.335,[[x-.07,y+.2],[x,y+.24],[x+.07,y+.2],[x+.052,y+.09],[x,y+.05],[x-.052,y+.09]],.03);
+}
+
+function beacon(k, x, y, z, size = 1) {
+  k.disc(ink,x,y,z,.17*size,.07*size);
+  k.disc(amber,x,y+.15*size,z,.12*size,.24*size,0,.145*size);
+  k.disc(0xffe2a0,x,y+.14*size,z,.055*size,.27*size);
+  for (let i=0; i<4; i++) k.box(steel,x+Math.cos(i*halfPi)*.15*size,y+.13*size,z+Math.sin(i*halfPi)*.15*size,.018*size,.25*size,.018*size);
+}
+
+function earl(k) {
+  monitors(k);
+  securityCap(k);
+  beacon(k,.62,-.07,.78);
+  // Push bar, rubber teeth and the plate that explains who may touch him.
+  k.box(steel,0,-1.52,-1.2,1.86,.17,.13);
+  k.box(ink,0,-1.52,-1.27,1.74,.066,.034);
+  for (const s of [-1,1]) {
+    k.box(ink,s*.76,-1.27,-1.19,.14,.62,.14);
+    k.box(amber,s*.76,-1.27,-1.265,.095,.54,.034);
+  }
+  k.box(steel,0,-1.31,-1.215,1.2,.28,.056);
+  k.box(0x122645,0,-1.31,-1.246,1.13,.225,.016);
+  stencil(k,0xffdd78,"SECURITY",0,-1.31,-1.257,.98,.13,"front");
+  for (const s of [-1,1]) {
+    k.box(navy,s*.835,-.55,.04,.05,.5,1.5);
+    k.box(steel,s*.863,-.77,.04,.018,.05,1.46);
+    stencil(k,cream,"SECURITY",s*.868,-.52,.04,1.2,.27, s < 0 ? "left" : "right");
+  }
+  // Telescopic aerial. The tip sits above everything else he owns.
+  k.disc(ink,-.71,-.02,.8,.075,.42);
+  k.disc(steel,-.71,.49,.8,.034,.7);
+  k.disc(steel,-.71,1.12,.8,.022,.66);
+  k.disc(red,-.71,1.48,.8,.055,.09);
+  k.disc(steel,-.66,-.1,-.44,.085,.24);
+  k.assemble("SecurityDesk");
+  return lampHead(k);
+}
+
+function lampHead(k) {
+  k.put(new THREE.CylinderGeometry(.21,.15,.34,16),ink,0,0,0,-halfPi);
+  k.put(new THREE.CylinderGeometry(.226,.226,.05,16),steel,0,0,-.165,-halfPi);
+  k.put(new THREE.CylinderGeometry(.185,.185,.02,16),0xfff8dc,0,0,-.194,-halfPi);
+  k.box(steel,0,-.16,.02,.1,.14,.12);
+  return k.assemble("EarlLamp",-.66,.19,-.44);
+}
+
+function evidence(k) {
+  carton(k,-.27,.0,-.24,.6,.52,.74,0xd9a35c);
+  carton(k,.32,.04,.12,.56,.6,.8,0xe8bf80);
+  carton(k,-.24,.42,-.2,.5,.34,.54,0xd49a4f);
+  carton(k,.014,-.583,-.05,1.17,.6,1.36,0xb87a3e);
+  // Red evidence tape over every lid, whether it needs it or not.
+  k.box(red,-.27,.268,-.24,.62,.016,.1);
+  k.box(red,.32,.348,.12,.58,.016,.1);
+  k.box(red,-.24,.6,-.2,.52,.016,.09,0,.4);
+  k.box(paper,.32,.05,.546,.42,.24,.014);
+  stencil(k,red,"EVIDENCE",.32,.05,.556,.36,.09,"back");
+}
+
+function lunch(k) {
+  k.box(0x232138,0,-.51,.02,1.16,.72,1.28);
+  k.box(teal,0,-.145,.02,1.2,.05,1.32);
+  k.box(0xff367e,-.22,.07,-.16,.62,.36,.5);
+  k.box(paper,-.22,.1,-.16,.636,.034,.516);
+  k.bend(ink,.034,[-.37,.25,-.16],[-.34,.38,-.16],[-.1,.38,-.16],[-.07,.25,-.16]);
+  for (const s of [-1,1]) k.box(gold,-.22+s*.19,.1,-.428,.07,.1,.03);
+  k.disc(0x2f8f6a,.35,.14,-.2,.15,.6);
+  k.disc(steel,.35,.49,-.2,.12,.12,0,.14);
+  k.box(0xe9b66b,-.2,-.03,.4,.44,.09,.3,0,.18);
+  k.box(0x52c456,-.2,.03,.4,.47,.03,.33,0,.18);
+  k.box(0xf5d08a,-.2,.09,.4,.44,.09,.3,0,.18);
+  // Fifteen minutes, wound to sixteen.
+  k.put(new THREE.CylinderGeometry(.2,.2,.09,18),paper,.33,.13,.42,halfPi);
+  k.box(ink,.33,.19,.474,.022,.12,.014);
+  k.box(red,.36,.13,.476,.09,.02,.014);
+}
+
 function frames(id, k) {
   // Each lens is cut from its own frame silhouette. A bright rim, dark upper
   // tint and a pair of raked highlights keep the lens legible in low light.
@@ -513,7 +712,7 @@ function frames(id, k) {
   const tortoise = 0x48212a;
   for (const s of [-1,1]) {
     const side = points => points.map(([x,y]) => [s*x,y]);
-    const hinge = id === "gary" ? gold : id === "karen" ? burgundy : id === "wayne" ? tortoise : ink;
+    const hinge = id === "gary" || id === "greg" ? gold : id === "earl" ? steel : id === "karen" ? burgundy : id === "wayne" ? tortoise : ink;
     k.box(hinge, s*.702,.085,.16,.081,.094,.319);
     if (id === "karen") {
       lens(side([[.046,.07],[.17,.152],[.375,.213],[.833,.297],[.724,-.043],
@@ -531,6 +730,11 @@ function frames(id, k) {
         [.662,-.177],[.164,-.177],[.106,-.139]]), gold, 0x1abcd2, s*.429, .842);
       k.decal(0xffed95,-.034,side([[.073,.138],[.11,.182],[.734,.182],[.7,.141]]));
       k.box(ink,s*.711,.074,-.029,.032,.046,.012);
+    } else if (id === "greg" || id === "earl") {
+      // Oversized teardrops. Greg's are a size larger than regulation.
+      const wide = id === "greg" ? 1.07 : 1;
+      lens(side([[.07,.15],[.17,.215],[.6,.215],[.765,.165],[.775,.02],[.69,-.155],[.53,-.265],[.35,-.265],[.19,-.17],[.09,-.01]]
+        .map(([x,y]) => [x*wide,y*wide])), id === "greg" ? gold : steel, id === "greg" ? 0x7d5a22 : 0x9fc6ff, s*.43*wide, .865);
     } else {
       // Continuous shield with a deep V on the nose and clipped lower corners.
       k.decal(teal,-.036,side([[.45,.142],[.756,.207],[.698,.118],[.574,.104]]));
@@ -548,6 +752,8 @@ function frames(id, k) {
       [.528,-.212],[.216,-.212],[0,-.052],[-.216,-.212],[-.528,-.212],[-.727,-.079]],
     ink, 0x089bff, 0, .887);
     k.decal(teal, -.035, [[-.56,.169],[0,.119],[.56,.169],[0,.072]]);
+  } else if (id === "greg" || id === "earl") {
+    for (const y of [.17,.075]) k.box(id === "greg" ? gold : steel,0,y,.011,.24,.034,.05);
   } else if (id === "gary") {
     for (const y of [.14,.028]) k.box(gold,0,y,.011,.221,.049,.055);
   } else if (id === "wayne") {
@@ -581,6 +787,19 @@ function accessories(k, parts, isRave) {
     k.box(burgundy, 0, -.48, -.43, 1.12, .61, .65);
     k.assemble("Counter");
   }
+  if (parts.includes("evidence")) { evidence(k); k.assemble("Evidence"); }
+  if (parts.includes("lunch")) { lunch(k); k.assemble("LunchBreak"); }
+  if (parts.includes("monitors")) { monitors(k); k.assemble("Monitors"); }
+  if (parts.includes("hiVis")) { hiVis(k); k.assemble("UndercoverVest"); }
+  if (parts.includes("cap")) { securityCap(k); k.assemble("SecurityCap"); }
+  if (parts.includes("beacon")) {
+    for (const s of [-1,1]) beacon(k,s*.66,-.06,.8,.85);
+    k.assemble("Beacons");
+  }
+  if (parts.includes("stache")) {
+    const hair = mustache(k);
+    if (!isRave) hair.position.set(0, -.36, -1.21);
+  }
   if (parts.includes("scanner")) {
     scanner(k);
     const mount = k.assemble("Scanner");
@@ -601,22 +820,33 @@ function accessories(k, parts, isRave) {
 }
 
 export function replacesCargo(uniform) {
-  return !!uniform && (EMPLOYEE_IDS.includes(uniform) || /(^|\+)(bananas|parcels|dispenser)(\+|$)/.test(uniform));
+  return !!uniform && (EMPLOYEE_IDS.includes(uniform) || /(^|\+)(bananas|parcels|dispenser|evidence|lunch|monitors)(\+|$)/.test(uniform));
 }
 
-const builders = { player: playerTag, karen, kevin, wayne, gary };
+/** The same scuffed paint and part builder, for equipment that is not worn. */
+export function propPaint() {
+  const material = new THREE.MeshStandardMaterial({
+    map: scuffMap(false), vertexColors: true, metalness: .22, roughness: .5, emissive: 0x141822,
+  });
+  return {
+    on: parent => ({ ...makeKit(parent, material), stencil }),
+    dispose() { material.map.dispose(); material.dispose(); },
+  };
+}
+
+const builders = { player: playerTag, karen, kevin, wayne, gary, greg, earl };
 
 /**
  * Attach group to a CartVisual after cart material setup. Time is in seconds.
- * @param {"player"|"karen"|"kevin"|"wayne"|"gary"} id
+ * @param {"player"|"karen"|"kevin"|"wayne"|"gary"|"greg"|"earl"} id
  * @param {{complaints?:number, imitation?:number, reducedMotion?:boolean, isRave?:boolean, uniform?:string, tag?:boolean}} [options]
  */
 export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotion = false, isRave = false, uniform = "", tag = true } = {}) {
   if (EMPLOYEE_IDS.includes(uniform)) id = /** @type {typeof id} */ (uniform);
   const parts = id === "player" && uniform ? uniform.split("+") : [];
   const frameId = id !== "player" ? id : parts.includes("catEye") ? "karen"
-    : parts.includes("sports") ? "kevin" : parts.includes("executive") ? "gary" : "";
-  const useKraft = id === "wayne" || parts.includes("parcels");
+    : parts.includes("sports") ? "kevin" : parts.includes("executive") ? "gary" : parts.includes("aviators") ? "earl" : "";
+  const useKraft = id === "wayne" || parts.includes("parcels") || parts.includes("evidence");
   const group = new THREE.Group();
   group.name = "CupActor-" + id;
   // Reuse the named, per-cart GLTF parts. Never modify shared source materials.
@@ -664,8 +894,10 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   const tiePart = parts.includes("tie") ? art.getObjectByName("PerfectTie") : null;
   const headsetPart = parts.includes("headset") ? art.getObjectByName("Headphones") : null;
   const shelf = id === "karen" ? art : id === "wayne" ? art.getObjectByName("StockAndScanner")
+    : id === "greg" ? art.getObjectByName("StakeoutKit")
     : id === "kevin" && imitation < 4 ? art.getObjectByName("EnergyDrinks") : null;
   const shelfRest = shelf?.position.y;
+  if (!isRave && id === "greg") prop.position.set(0, -.36, -1.21);
   if (!isRave && id === "gary") prop.position.set(0, -.667, -1.114);
   if (!isRave && (id === "wayne" || id === "player")) prop.position.z -= .097;
   // Keep the player's selected visor, and Kevin's copy from stage three.
@@ -719,6 +951,14 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
     } else if (id === "wayne") {
       prop.rotation.x = -.075 - .284*flourish - .078*expression;
       prop.rotation.z = -.141 + .096*expression;
+    } else if (id === "greg") {
+      // One side lets go when he is found out.
+      const slip = Math.max(0, -expression);
+      prop.rotation.z = .035*tilt - .42*slip;
+      prop.position.y = (isRave ? -.92 : -.36) - .06*slip;
+    } else if (id === "earl") {
+      const pose = group.parent?.userData.earlPose;
+      prop.rotation.y = pose?.lamp ?? .8*Math.sin(t*.7);
     } else if (id === "gary") {
       const pose = group.parent?.userData.garyPose;
       prop.rotation.z = pose?.tieAngleRad ?? (.055*tilt + .25*Math.min(0,expression)) * (1-flourish);

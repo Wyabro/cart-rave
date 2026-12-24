@@ -54,7 +54,7 @@ describe("Acting Manager",()=>{
     gary.losses=6;
     expect(rows().at(-1).context.losses).toBe(6);
     gary.wins=1;gary.phase=1;
-    expect(rows().slice(-5).map(s=>s.cue)).toEqual(["refrigeration","loss","victory","late","zeroTolerance"]);
+    expect(rows().slice(-4).map(s=>s.cue)).toEqual(["refrigeration","loss","victory","late"]);
   });
   it("holds the picture for a long take without shifting the printer cue",async()=>{
     vi.stubGlobal("fetch",async()=>({ok:true,arrayBuffer:async()=>4}));

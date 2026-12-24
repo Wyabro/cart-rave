@@ -3,8 +3,8 @@
 import { createCupActor, replacesCargo } from "./cupCast.js";
 import { cargoFillLevelFor } from "../physics/spill.js";
 
-/** @type {Map<string, "karen" | "kevin" | "wayne" | "gary">} */
-const rivals = new Map([["Karen", "karen"], ["Kevin", "kevin"], ["Wayne", "wayne"], ["Gary", "gary"]]);
+/** @type {Map<string, "karen" | "kevin" | "wayne" | "gary" | "greg" | "earl">} */
+const rivals = new Map([["Karen", "karen"], ["Kevin", "kevin"], ["Wayne", "wayne"], ["Gary", "gary"], ["Greg", "greg"], ["Earl", "earl"]]);
 const actors = new WeakMap();
 
 export function disposeCupActor(cart) {

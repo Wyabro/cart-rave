@@ -42,18 +42,20 @@ it("labels the chapter schedule with the menu mode", () => {
 it("moves focus to the saved boss phase and offers a separate fresh fight for the stamp", () => {
   model.qualified = true;
   model.matches.forEach(m => { m.place = 2; m.available = true; });
-  model.gary = { available: true, phase: 3, losses: 5, wins: 0, cleanWin: false, bananaKO: false };
+  const stamps = [["clean", false], ["banana", false]].map(([id, earned]) => ({ id, hint: id, earned }));
+  model.boss = { id: "gary", name: "Gary", arena: "The Storerooms", available: true, phase: 3, losses: 5, wins: 0, stamps };
   actions.boss = vi.fn();
   renderCupScreen(dialog, model, actions);
   expect(dialog.querySelector("[autofocus]").textContent).toContain("Retry phase 3");
-  dialog.querySelector("[data-gary]").click();
+  dialog.querySelector("[data-fight]").click();
   dialog.querySelector("[data-restart]").click();
   expect(actions.boss.mock.calls).toEqual([[false], [true]]);
-  model.gary = { ...model.gary, wins: 1, phase: 1, cleanWin: true };
+  stamps[0].earned = true;
+  model.boss = { ...model.boss, wins: 1, phase: 1 };
   renderCupScreen(dialog, model, actions);
   expect(dialog.querySelector("[data-restart]").hidden).toBe(true);
   expect(dialog.querySelectorAll("[data-earned]")).toHaveLength(1);
-  expect(dialog.querySelector("[data-gary]").textContent).toContain("Rematch");
+  expect(dialog.querySelector("[data-fight]").textContent).toContain("Rematch");
 });
 
 it("leaves the opening table unranked and only starts an available round", () => {

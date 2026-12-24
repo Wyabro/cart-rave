@@ -199,7 +199,10 @@
   padding-top: var(--cup-gap);
 }
 #cr-cup-screen .cup-boss div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-#cr-cup-screen [data-gary] { flex: 1; }
+#cr-cup-screen [data-fight] { flex: 1; }
+#cr-cup-screen .cup-chapters:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#cr-cup-screen .cup-chapters button { flex: none; padding: 5px 12px; font-size: max(13px, .8em); }
+#cr-cup-screen .cup-chapters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
 #cr-cup-screen [data-stamp] {
   display: flex; align-items: center; gap: .75em;
   margin-top: .65em; font-size: max(12px, .9rem);

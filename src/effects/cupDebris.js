@@ -1,6 +1,6 @@
 import { wheelSurfaceY } from "../contactShadows.js";
 import { Vector3 } from "three";
-import { looseCargo } from "../carts/cupCast.js";
+import { looseCargo, looseMustache } from "../carts/cupCast.js";
 import { looseBanana } from "../levels/displayBananas.js";
 import { complaintForm } from "./complaintForm.js";
 
@@ -14,6 +14,7 @@ export function prepareCupProps(cart) {
   let models;
   if (name === "Karen") models = [complaintForm()];
   else if (name === "Gary") models = [looseBanana()];
+  else if (name === "Greg") models = [looseMustache(), looseCargo("Kevin",true)];
   else if (name === "Kevin" || name === "Wayne") models = [looseCargo(name,false), looseCargo(name,true)];
   else return;
   for (const model of models) model.material.userData.isSharedMaterial = true;
@@ -45,7 +46,7 @@ export function scatterCupProps(scene, parts, cart, point, gentle) {
     const x = Math.cos(angle), z = Math.sin(angle);
     mesh.position.set(point.x+.32*x,baseY+.13*(i%3),point.z+.32*z);
     mesh.rotation.set(-.32+i%3*.21,angle,i%2 ? -.28 : .22);
-    const size = paper ? 1.09 : name === "Kevin" ? 1.42 : name === "Gary" ? 1.35 : 1.06;
+    const size = paper ? 1.09 : name === "Kevin" ? 1.42 : name === "Greg" ? 1.5 : name === "Gary" ? 1.35 : 1.06;
     mesh.scale.setScalar(size*(i===0 ? 1.21 : 1));
     scene.add(mesh);
     const speed = gentle ? 1.4 : 3.3+i%3;

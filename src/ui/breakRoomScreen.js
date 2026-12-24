@@ -22,6 +22,7 @@ function getRoomProgress(model) {
     rank: places.length ? positions[player] : "–", qualified: model.qualified,
     dennisMissing: (model.gary?.starts ?? 0) > 0,
     garyDefeated: (model.gary?.wins ?? 0) > 0,
+    chapter: model.chapter ?? 1, earlDefeated: (model.earl?.wins ?? 0) > 0,
     // Gary and the championship endings are separate campaign milestones.
     champion: model.champion === true, secretWin: model.secretWin === true,
     reducedMotion: !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
@@ -34,15 +35,18 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   if (!room || room.open) return;
   const progress = getRoomProgress(model);
   const { completed, next, qualified } = progress;
+  const boss = model.boss ?? { name: "Gary", ...model.gary };
+  const label = `0${model.chapter ?? 1} / ${(model.title ?? "Produce Problems").toUpperCase()}`;
+  const others = (model.chapters ?? []).filter(c => c.unlocked && !c.current);
   const captions = [
     next >= 0 ? `Play match ${next + 1}` : !qualified ? "View standings"
-      : model.gary.phase > 1 ? `Gary · Phase ${model.gary.phase}` : model.gary.wins ? "Rematch Gary" : "Challenge Gary",
+      : boss.phase > 1 ? `${boss.name} · Phase ${boss.phase}` : `${boss.wins ? "Rematch" : "Challenge"} ${boss.name}`,
     "Standings & retries", "Customize cart", "Endless Shift · Locked",
   ];
   room.innerHTML = `
     <div class="br-view"><canvas aria-label="Employee break room"></canvas></div>
     <header>
-      <div><span class="br-employee"></span> <span class="br-chapter">01 / PRODUCE PROBLEMS</span>
+      <div><span class="br-employee"></span> <span class="br-chapter">${label}</span>
       <h2 id="cr-room-title">EMPLOYEE BREAK ROOM</h2></div>
       <div class="br-record"><span>${completed}/5 <small>PLAYED</small></span>
       <span>${progress.rank} <small>PLACE</small></span></div>
@@ -56,7 +60,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     </nav>
     <section class="br-library" aria-labelledby="br-library-title" hidden>
       <div class="br-shelf">
-        <div class="br-catalog"><span class="br-chapter">01 / PRODUCE PROBLEMS</span><span class="br-count"></span></div>
+        <div class="br-catalog"><span class="br-chapter">${label}</span><span class="br-count"></span></div>
         <h2 id="br-library-title">CINEMATICS</h2>
         <div class="br-tapes"></div>
         <p>Watch again without changing your progress.</p>
@@ -68,6 +72,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM6 5v14M18 5v14M2 10h4m12 0h4M2 14h4m12 0h4M10 9l5 3-5 3z"/></svg>
         CINEMATICS
       </button>
+      ${others.map(c => `<button type="button" data-chapter="${c.number}">CHAPTER ${c.number} ⇄</button>`).join("")}
       <span class="br-help">WASD / STICK   ·   SPACE / A HOP   ·   SHIFT / RB BOOST   ·   ESC / B PARK</span>
       <button type="button" data-drive disabled>FREE DRIVE ↗</button>
     </footer>
@@ -150,7 +155,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     close();
     if (id === "locker") actions.locker();
     else if (id === "clock" && next >= 0) actions.play(next);
-    else if (id === "clock" && model.gary?.available) actions.boss();
+    else if (id === "clock" && boss.available) actions.boss();
     else actions.schedule();
   }
   function toggleDrive(on) {
@@ -173,6 +178,13 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     else close();
   }
   cinema.onclick = () => showLibrary("");
+  room.querySelectorAll("[data-chapter]").forEach((/** @type {HTMLButtonElement} */ button) => {
+    button.onclick = () => {
+      if (driving || !library.hidden) return;
+      close();
+      actions.chapter?.(Number(button.dataset.chapter));
+    };
+  });
   back.addEventListener("click", goBack);
   drive.onclick = () => toggleDrive(true);
   for (const [id] of stations) {

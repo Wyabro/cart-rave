@@ -179,6 +179,7 @@
   background:#fff3d7;color:#302339;border-color:#ecdebe;padding:.55em .9em;
 }
 #cr-customize-screen .lk-stamps button.cr-lk-item[aria-pressed=true] {color:#25152e;background:var(--tape)}
+.lk-stamps h4 {margin:.4em 0 0;font:700 .9em var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#c7c5dd}
 .lk-stamps small,.lk-stamps b {font:700 .84em var(--mono);text-transform:uppercase}
 .lk-stamps b {border:2px dashed;border-radius:4px;padding:.32em .4em;color:#69526d}
 .lk-stamps .stamped b {color:#006856;border-style:solid;transform:rotate(-5deg)}

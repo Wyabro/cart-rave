@@ -3,7 +3,7 @@ import { markCupRivals } from "../progression/cupRivals.js";
 import { showStamp } from "../ui/hudStamp.js";
 import { recordTimerResult } from "../regulation.js";
 import { rankPodiumSlots } from "../scoring/podiumOrder.js";
-import { getCupMatch, recordCupPodium, resetCupIncidents, restartGaryRound } from "../progression/shiftCups.js";
+import { getCupMatch, recordCupPodium, resetCupIncidents, restartBossRound } from "../progression/shiftCups.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
@@ -1281,7 +1281,7 @@ function onHostRestartRoundClick() {
   const mode = detectGameMode();
   if (mode !== "solo" && mode !== "testdrive") return;
   const cup = getCupMatch();
-  if (cup?.boss) restartGaryRound(cup.id);
+  if (cup?.boss) restartBossRound(cup.id);
   clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   clearRoundCountdownTimeout();

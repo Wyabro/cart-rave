@@ -8,7 +8,7 @@ import { looseBanana } from "../levels/displayBananas.js";
 import { playRamSurge, playSfx } from "../audioManager.js";
 import { playCheckoutBell, playCrateBreak, playGrocerySpill } from "../sfxSynth.js";
 import { wrapAngleRad, headingYawFromQuat } from "../physics/cartHeading.js";
-import "../ui/styles/garyFight.css";
+import { createBossHud } from "./bossHud.js";
 
 const TICK = 1/60;
 
@@ -52,45 +52,9 @@ function hintFor(fight) {
   return level === 2 ? "Ram Gary off the floor. He flies farther when he’s dazed." : "He’s running out of floor.";
 }
 
-function makeHud() {
-  const root = document.createElement("section");
-  root.className = "gary-hud";
-  root.innerHTML = `<i></i><div><strong>GARY</strong><span></span></div><b></b><p></p>`;
-  document.getElementById("hud")?.append(root);
-  const phase = root.querySelector("span");
-  const left = root.querySelector("i");
-  const right = root.querySelector("b");
-  const caption = root.querySelector("p");
-  write(left, "◀");
-  write(right, "▶");
-
-  function write(node, value) {
-    if (node.textContent !== value) node.textContent = value;
-  }
-
-  // His cart shows how the fight is going. Name each phase once, point the
-  // way when he is out of view, and otherwise stay off the screen.
-  function update(fight, hero, boss) {
-    const p = hero?.translation(), g = boss?.translation();
-    if (!p || !g) return;
-    const angle = wrapAngleRad(Math.atan2(p.x-g.x,p.z-g.z)-headingYawFromQuat(hero.rotation()));
-    const { fightHints } = settingsStore.getState();
-    const side = !fightHints || Math.abs(angle) < .85 ? "" : angle > 0 ? "left" : "right";
-    if (root.dataset.side !== side) root.dataset.side = side;
-    const intro = fight.time - fight.phaseStart < 3.2 ? "true" : "false";
-    if (root.dataset.intro !== intro) root.dataset.intro = intro;
-    write(phase, GARY_PHASE_VISUAL_CONFIG[fight.phase].name);
-    const speaking = fight.time < fight.line.until;
-    write(caption, speaking ? "“" + fight.line.text + "”" : fightHints ? hintFor(fight) : "");
-    const voice = speaking ? "gary" : "hint";
-    if (caption.dataset.voice !== voice) caption.dataset.voice = voice;
-  }
-  return { update, dispose:() => root.remove() };
-}
-
 export function createGaryDisplay(scene, cart, hero = null, shared = null) {
   const mesh = cart.mesh;
-  const hud = makeHud();
+  const hud = createBossHud("GARY", phase => GARY_PHASE_VISUAL_CONFIG[phase].name, hintFor);
   const rig = createGaryTransporter();
   const armor = createGaryArmor();
   const phaseRig = createGaryPhaseRig();

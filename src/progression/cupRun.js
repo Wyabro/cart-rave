@@ -1,5 +1,7 @@
-// Produce Problems. Store one result per scheduled match, independent of cart slots.
-const DRIVERS = ["player", "karen", "kevin", "wayne"];
+// One Cup. Store one result per scheduled match, independent of cart slots.
+// Karen and Kevin enter every Cup. The fourth seat belongs to the local rival.
+const LOCALS = ["wayne", "greg"];
+const driversOf = run => ["player", "karen", "kevin", run.rival ?? LOCALS[0]];
 const POINTS = [10, 7, 4, 1];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MATCH_COUNT = 5;
@@ -12,15 +14,16 @@ const MATCH_COUNT = 5;
  * @property {number} attempt Number of starts, including abandoned attempts.
  * @property {{id: string, matchIndex: number} | null} active
  * @property {(CupResult | null)[]} results
+ * @property {string} [rival] Local rival. Absent in Chapter 1.
  */
 
-function validResult(result) {
+function validResult(result, drivers) {
   const order = result?.order;
   const scores = result?.scores;
-  return Array.isArray(order) && order.length === DRIVERS.length
-    && DRIVERS.every(id => order.includes(id))
-    && Array.isArray(scores) && scores.length === DRIVERS.length
-    && DRIVERS.every((_, i) => Number.isSafeInteger(scores[i]) && scores[i] >= 0);
+  return Array.isArray(order) && order.length === drivers.length
+    && drivers.every(id => order.includes(id))
+    && Array.isArray(scores) && scores.length === drivers.length
+    && drivers.every((_, i) => Number.isSafeInteger(scores[i]) && scores[i] >= 0);
 }
 
 function canStart(results, matchIndex) {
@@ -31,7 +34,9 @@ function canStart(results, matchIndex) {
 /** @param {any} value Parsed save data. @returns {value is CupRun} */
 export function isValidCupRun(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const { runId, difficulty, results, attempt, active } = value;
+  const { runId, difficulty, results, attempt, active, rival } = value;
+  if (rival !== undefined && !LOCALS.includes(rival)) return false;
+  const drivers = driversOf(value);
   if (typeof runId !== "string" || !runId.trim() || !DIFFICULTIES.includes(difficulty)
     || !Number.isSafeInteger(attempt) || attempt < 0
     || !Array.isArray(results) || results.length !== MATCH_COUNT) return false;
@@ -39,7 +44,7 @@ export function isValidCupRun(value) {
   let completed = 0;
   for (let i = 0; i < MATCH_COUNT; i++) {
     if (results[i] === null) continue;
-    if (i !== completed || !validResult(results[i])) return false;
+    if (i !== completed || !validResult(results[i], drivers)) return false;
     completed++;
   }
   if (active === null) return attempt >= completed;
@@ -48,8 +53,11 @@ export function isValidCupRun(value) {
 }
 
 /** @param {string} runId Unique to this campaign start. @returns {CupRun | null} */
-export function createCupRun(runId, difficulty = "medium") {
-  const run = { runId, difficulty, attempt: 0, active: null, results: Array(MATCH_COUNT).fill(null) };
+export function createCupRun(runId, difficulty = "medium", rival = LOCALS[0]) {
+  const run = {
+    runId, difficulty, attempt: 0, active: null, results: Array(MATCH_COUNT).fill(null),
+    ...(rival !== LOCALS[0] && { rival }),
+  };
   return isValidCupRun(run) ? run : null;
 }
 
@@ -80,7 +88,7 @@ export function setCupDifficulty(run, difficulty) {
  * @param {CupResult & {id: string}} report
  */
 export function finishCupMatch(run, report) {
-  if (!isValidCupRun(run) || !run.active || report?.id !== run.active.id || !validResult(report)) return run;
+  if (!isValidCupRun(run) || !run.active || report?.id !== run.active.id || !validResult(report, driversOf(run))) return run;
   const index = run.active.matchIndex;
   const best = run.results[index];
   if (best && best.order.indexOf("player") <= report.order.indexOf("player")) return abandonCupMatch(run);
@@ -92,7 +100,7 @@ export function finishCupMatch(run, report) {
 /** @param {CupRun} run */
 export function getCupStandings(run) {
   const matches = run.results.filter(Boolean);
-  const rows = DRIVERS.map(id => {
+  const rows = driversOf(run).map(id => {
     let points = 0;
     let wins = 0;
     for (const match of matches) {

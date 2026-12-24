@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-24T03:13:02.266Z",
-    "commit": "fb64d3e6"
+    "at": "2026-12-24T06:01:10.393Z",
+    "commit": "a418c6cd"
   },
-  "source_digest": "a5cc5266",
+  "source_digest": "9c7e433d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -110,10 +110,18 @@
         "src/gameLoop.js",
         "src/modes/blueLightSpecial.js",
         "src/modes/blueLightVisuals.js",
+        "src/modes/bossHud.js",
+        "src/modes/bossHull.js",
+        "src/modes/bossMotion.js",
+        "src/modes/bossRound.js",
         "src/modes/checkoutArt.js",
         "src/modes/checkoutRound.js",
         "src/modes/checkoutRush.js",
         "src/modes/checkoutVisuals.js",
+        "src/modes/earlDisplay.js",
+        "src/modes/earlFight.js",
+        "src/modes/earlRig.js",
+        "src/modes/earlRound.js",
         "src/modes/garyAisle.js",
         "src/modes/garyCombat.js",
         "src/modes/garyDebris.js",
@@ -128,7 +136,7 @@
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 24,
+      "file_count": 32,
       "edges": [
         {
           "to": "physics-simulation",
@@ -800,6 +808,7 @@
       ],
       "files": [
         "src/progression/breakRoomDrive.js",
+        "src/progression/cupChapters.js",
         "src/progression/cupMemories.js",
         "src/progression/cupPlayerName.js",
         "src/progression/cupRivals.js",
@@ -817,7 +826,7 @@
         "src/scoring/spillCredit.js",
         "src/unlockConfig.js"
       ],
-      "file_count": 17,
+      "file_count": 18,
       "edges": [
         {
           "to": "state-stores",

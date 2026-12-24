@@ -1,4 +1,6 @@
-import { PRODUCE_PROBLEMS } from "../progression/shiftCups.js";
+import { PRODUCE_PROBLEMS, CHAPTERS } from "../progression/cupChapters.js";
+
+const NIGHT = { enhance: "Enhance", binder: "The Binder", motionSensor: "Do Not Move", stakeout: "Stakeout", lockdown: "Lockdown" };
 
 // Reconstruct full cuts from existing milestones, including older saves.
 // Never launch an attempt or pass a retry flag to the scene player.
@@ -7,6 +9,7 @@ export function cupCinematics(model) {
   function add(cue, title, category, context = {}, id = cue) {
     scenes.push({ id, cue, title, category, context });
   }
+  if (model.chapter === 2) return nightShift(model, scenes, add);
   add("opening", "Another Day at Work", "Opening");
   // Older saves can replay the introduction they missed.
   add("expression", "Personal Expression", "Break room");
@@ -43,11 +46,27 @@ export function cupCinematics(model) {
     if (boss.losses) add("loss", "Dismissal", "Gary · Defeat", { ...context, phase: boss.phase, losses: boss.losses });
     if (boss.wins) {
       add("victory", "That Was Organic", "Gary · Victory", context);
-      if(!model.showLate){
-        add("late","One Minute Late","Chapter 1 · Break room");
-        add("zeroTolerance","Zero Tolerance","Chapter 2 · Unauthorized Break");
-      }
+      if(!model.showLate) add("late","One Minute Late","Break room");
     }
+  }
+  return scenes;
+}
+
+// Chapter 2 keeps its own shelf. The chapter buttons switch between them.
+function nightShift(model, scenes, add) {
+  add("zeroTolerance", "Zero Tolerance", "Opening");
+  model.matches.forEach(({ place, mode }, index) => {
+    const cue = CHAPTERS[2].scenes[index];
+    if (place) add(cue, NIGHT[cue], `Match ${index + 1} · ${mode}`);
+  });
+  const { earl } = model;
+  if (!earl?.starts) return scenes;
+  add("arrest", "Active Investigation", "Officer Earl");
+  if (earl.phase === 3 || earl.wins) add("codeBrown", "Code Brown", "Earl · Phase 3", { phase: 3 });
+  if (earl.losses) add("earlLoss", "Escorted Out", "Earl · Defeat", { phase: earl.phase, losses: earl.losses });
+  if (earl.wins) {
+    add("earlVictory", "Asked to Leave", "Earl · Victory");
+    if (!model.showAftermath) add("paperTrail", "Exit Footage", "Aftermath");
   }
   return scenes;
 }

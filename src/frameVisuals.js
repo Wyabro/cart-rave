@@ -289,8 +289,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     _cargoCtx.netSlots = netSlotsForFrame;
     _cargoCtx.roundPhase = roundState.phase;
     updateCargoLoad(allCarts, now, _cargoCtx);
-    // Gary carries his own stickered bananas in place of the generic cargo.
-    const bossBay = getCupMatch()?.boss === "gary" && allCarts?.[1]?.cargoBay;
+    // A boss carries his own cargo in place of the generic groceries.
+    const bossBay = getCupMatch()?.boss && allCarts?.[1]?.cargoBay;
     if (bossBay?.visible) bossBay.visible = false;
 
     // * The Living Store — host schedules/fires PA directives; every peer ticks expiry.
