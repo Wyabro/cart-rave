@@ -23,6 +23,8 @@ Use Node with the project dependencies and Chrome. Run from the repository root.
 
 The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. Use checkoutRush only in local Cart Rave Solo. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
 
+Format 4 also stores changes to every cart made inside the spill callback. A Spill Bonus reloads the attacker there. Formats 1 to 3 omit that reload, so later spills can be skipped and carts can differ thousands of steps afterwards. Playback restores a missing award in older Classic files when a spill step is followed by a score gain equal to the bonus with no recorded cargo change. The file is never edited. If a contact differs without an input difference, first compare recorded spills with replayed spills.
+
 ## C. Play and compare
 
     npm run replay:verify -- .diag-captures/solo.ccr

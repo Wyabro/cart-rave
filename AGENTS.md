@@ -1,99 +1,36 @@
-# Cart Clash
+# Cart Clash — Agent Constitution
 
-Read [TASKS.md](TASKS.md) for assignments. This file governs work in this repo.
-Use the [file map](docs/README.md) to find code and tests. Update the relevant row when an entry point moves.
-Use the code for current behavior. Older process notes are historical.
-Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
+Read [TASKS.md](TASKS.md) and `git status -sb` first. Find files via [docs/README.md](docs/README.md); query `docs/ARCHITECTURE.json` by filename only (never load whole).
 
 ## MODEL / TOOL ROUTING
-
-- Wyatt decides product scope, game feel, major art changes and releases.
-- Codex owns coordination, art, UI, game code, desktop, networking, performance,
-  reproduction and verification. Kimi is retired. Gemini is paused until Wyatt
-  restores availability. No work depends on either service.
-- Codex reviews its own changes in a separate pass. Identify self-review clearly.
-  Keep independent checks open until a separate reviewer performs them.
-- Use other agents only when Wyatt requests them.
+- **Wyatt** approves product scope, game feel, major art direction, and releases.
+- **Coordinator (Gemini 4 Neon xhigh)** owns recon synthesis, milestone briefs, shared interface files (`src/config.js`, `src/main.js`, `src/gameLoop.js`, `src/orchestration/*`, `shared/*`), merges (`Physics → Netcode → Rendering → UI`), and final QA.
+- **Domain Sub-Agents** run in parallel isolated Git worktrees (`branch`/`share`) with exclusive write scopes:
+  - `rendering-agent`: `src/scene.js`, `src/graphics/**`, `src/webgpu/**`, `src/levels/**`, `src/carts/**`, `src/effects/**`, `src/camera.js`, `src/frameVisuals.js`, `src/contactShadows.js`, `src/highAmbientOcclusion.js`, `src/utils/quality*.js`, `tests/{levels,effects,carts}/**`
+  - `physics-agent`: `src/simulation.js`, `src/entities.js`, `src/physics/**`, `src/input.js`, `src/aiDifficulty.js`, `src/animations.js`, `src/cargoLoad.js`, `src/modes/**`, `src/scoring/**`, `tests/{physics,rapier-live,scoring,modes}/**`
+  - `netcode-agent`: `src/netcode.js`, `src/netcode/**`, `party/**`, `tests/netcode/**`
+  - `ui-agent`: `index.html`, `training.html`, `src/hud.js`, `src/ui/**`, `src/stores/**`, `src/progression/**`, `src/utils/desktopBridge.js`, `electron/**`, `tests/{ui,progression}/**`
 
 ## HOW WORK IS EXECUTED
-
-- Read git status and the active rows first. Take one assigned task per session.
-  Mark it Active. Record the outcome, owned files, constraints and proof in its
-  row or linked brief. Use [the work guide](docs/guides/work-cycle.md).
-- Keep unrelated edits intact. For concurrent implementation use separate Git
-  worktrees and one editor per shared file. Agree on interfaces before overlap.
-- Proceed with reversible work in scope. Ask Wyatt before major design or architecture
-   changes, destructive actions, spending, publishing or changing the release phase.
-- Fix in-scope failures and repeat the checks. Record the result, remaining risk and next owner in your row.
-   If blocked, name the missing decision or dependency. Leave unrelated edits intact.
-- Commit related work together in checkpoint commits per verified wave (do not stack
-   unrelated completed milestones in one dirty working tree). Stage explicit paths only.
-   Never use git add -A. Use docs: for documentation and the task ID for implementation
-   commits. Push approved batches to origin/cart-clash. Use npm run verify:head to
-   confirm remote state. Report local, committed, pushed and deployed states separately.
-- Keep [TASKS.md](TASKS.md) concise: when checkpointing a completed wave, archive
-   `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md)
-   and keep `## Next` current.
-- At the end of each task, record the result and evidence in [TASKS.md](TASKS.md).
-  Update [ROADMAP.md](ROADMAP.md) and [PLAYTEST.md](PLAYTEST.md) when their checks change.
-  After the final edit or commit, run `npm run dashboard` in your worktree.
-  Verify that `.diag-captures/health.json` shows the current branch and commit.
-  Report any refresh failure. Skip these writes for read-only tasks.
-
-## Checks
-
-- Run npm run qa when combining changes or preparing a release. Build client changes
-  with npm run build. Test physics, network and migration changes under realistic load
-  (`npm run battery`).
-- Check visual changes from the driving camera (`npm run review:drive`, see the work guide).
-  Add views or tiers when needed.
-- Group human checks in [PLAYTEST.md](PLAYTEST.md). Automate repeatable checks.
-  Opening the dashboard and playtest console is optional. Check build IDs and dates.
-- Deploy only on Wyatt's explicit "ship it". Avoid public post windows.
-  Follow [deployment checks](docs/guides/deploy-urls.md). Confirm zero 404s and the
-  expected bundle symbol before sharing a live URL or running production playtests.
-  Check changed behavior on production after deployment.
-
-## Replay checks
-
-- Read [the replay guide](docs/guides/replays.md) for simulation, AI, physics,
-  collision, scoring, host input and performance work.
-- Save a failing recording before a fix when the scenario is reproducible.
-  Run `npm run replay:verify -- file.ccr` before and after the change.
-  Add `--ai` for NPC decisions. Use the same file for timing comparisons.
-- Report the build, arena, mode, step count and first difference. Explain
-  intentional changes before replacing any baseline. Never silence a mismatch.
-- Run `npm run replay:regression` for shared simulation changes. Keep direct
-  scoring tests and live network, latency and host migration checks. Replay
-  consumes external scores and accepted inputs and cannot verify their origin.
+- **1. Recon (Read-Only):** Inspect git state, target files, and tests in parallel. Record a baseline before editing.
+- **2. Scoped Milestone:** Define one brief in [TASKS.md](TASKS.md): `Outcome | Owned files | Invariants | Proof`. No edits outside owned files; return shared-file patches to the Coordinator.
+- **3. Parallel Implementation:** One writer per file in isolated worktrees. Stop after 3 failed attempts on the same root cause and escalate evidence.
+- **4. Integration & Verification:** Merge in dependency order, run `npm run build` + `npm run typecheck` + `npm run qa` (visual edits: isolated `npm run review:drive` + `scripts/arena-perf-baseline.mjs`; sim/physics: `npm run replay:regression` & `replay:verify`; net: `npm run battery`), then `npm run dashboard` (verify `.diag-captures/health.json` matches HEAD).
+- **Git & Release:** Explicit `git add <paths>` only (never `git add -A`). Commit per verified wave (`docs:` or `<TASK-ID>:`). Verify remote with `npm run verify:head`. Report local / committed / pushed / deployed states separately. Deploy ONLY on Wyatt's explicit `"ship it"`.
 
 ## ARCHITECTURE INVARIANTS
+- **Cart Colliders (Rapier3D):** Always `RAPIER.ColliderDesc.roundCuboid(hx, hyPhys, hz, 0.08)` with `CoefficientCombineRule.Min` and `CART_COLLISION_GROUPS` (`src/entities.js`). Never swap to sharp cuboids or bare visual trimeshes; keep floor seams below 8 cm radius.
+- **Suspension & Ground Raycasts:** Every `world.castRay(...)` MUST pass Rapier `Collider` and `RigidBody` **objects** for self-exclusion—never raw `.handle` numbers. Never exclude kinematic bodies (Cart Rave floor is `kinematicVelocityBased`). Keep physics deterministic in `src/simulation.js`; keep visual suspension decoupled in `src/animations.js`.
+- **Host-Authoritative Netcode:** Host client Rapier owns all physics, ram, spill, and KO outcomes; predicting guests never decide state. `party/index.ts` (Cloudflare Worker/DO via `partyserver`, NOT legacy PartyKit) handles lobby, signaling, TURN, host selection, and round lifecycle only—never physics.
+- **Transport & Round Lifecycle:** Realtime transforms/inputs/spills/kill-feed flow over WebRTC P2P DataChannels (`src/netcode/p2p.js`), never WebSocket relay. Rounds start only via `MSG.gameStart`; duration is `ROUND_DURATION_MS` (`shared/roundConstants.js`, 150 s). Host migration picks oldest connection, clears buffers, and re-inits P2P. Null-guard all cart access.
+- **AgX Color Grading:** `THREE.AgXToneMapping` is the default standard. Route renderer tone mapping and per-arena exposure through `applyRendererColorGrading()` (`src/scene.js`) with live WebGPU parity in `src/webgpu/webgpuBackend.js`. No ad-hoc `renderer.toneMapping` overrides on gameplay renderers.
+- **Arena Isolation & Art Locks:** Every arena lazy-loads via `LEVEL_IMPORTERS` (`src/levels/index.js`) with isolated exposure, bloom (`HDR_BLOOM_PROFILES`), fog, and lighting (`src/graphics/arenaLighting.js`); `dispose()` MUST release GPU resources and restore mutated `CONFIG`/scene state. `CART_COLORS`/`PALETTE` (`shared/palette.js`) is the single neon source of truth; cart `mesh.traverse()` stays frozen; no flat untextured surfaces and no visible people (`docs/reference/art-direction.md`); `dt`-based camera damping only.
+- **Electron Compatibility:** `electron/main.cjs` serves `app://cart-clash/` with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Renderer code MUST use `src/utils/desktopBridge.js` (`window.__cartClashDesktop`) only—never Node APIs, raw `ipcRenderer`, or hardcoded `localhost` fetches. `index.html` is menu markup (never recreate `cart-rave-menu.html`). Verify desktop changes with `npm run desktop:pack` and `scripts/check-desktop-*.mjs`.
 
-- **Host-authoritative** client Rapier; predicting clients never own the outcome.
-- **Server never simulates physics** (`party/index.ts`: lobby, signaling, TURN, host selection, lifecycle only).
-- **Realtime is P2P DataChannels** (`src/netcode/p2p.js`) — not WebSocket relay for transforms/input/spills/kill-feed.
-- **`CART_COLORS` / `PALETTE`** in `shared/palette.js` (re-exported from `src/config.js`, imported by `party/index.ts`) are the single source of truth for cart neon; keep them brand-aligned to the 2D roster — [art-direction palette rule](docs/reference/art-direction.md).
-- **The cart material traverse stays frozen.**
-- **Rounds start only via `MSG.gameStart`.** Round length: `ROUND_DURATION_MS` in
-  `shared/roundConstants.js` only (150s).
-- **No fixed-alpha per-frame camera lerp/slerp; dt-based damping is allowed.** **`index.html`** is menu markup (do not recreate `cart-rave-menu.html`).
-- **Null-guard all cart access.** Host migration: oldest connection; clear buffers / re-init P2P.
-- **Naming freeze** for Worker / DO / `cartRave*` keys — [docs/brand.md](docs/brand.md).
-
-## References
-
-- [Steam scope](ROADMAP.md) and [art direction](docs/reference/art-direction.md).
-  Use [style guide](docs/style-guide.md) for player text.
-- Read [control flow](docs/reference/control-flow.md) for cross-module changes.
-  Search docs/ARCHITECTURE.json by filename. Never load the whole manifest.
 ## WHAT'S OFF-LIMITS
-
-- Keep tools, hooks, agent settings and dashboard styling separate from game changes.
-  Do not edit archived handovers or audits. Do not restore deleted menu or PartyKit files.
-  No open-world WebGPU engine ports.
-- Git hooks generate docs/BRIEFING.md and docs/ARCHITECTURE.json. Never edit them by hand.
-  STATUS and BRIEFING describe browser stabilization. Use TASKS.md for current work.
+- Keep agent/tool settings, hooks, and dashboard styling separate from game commits.
+- Never hand-edit `docs/BRIEFING.md` or `docs/ARCHITECTURE.json` (generated by tooling/hooks).
+- Never edit archived audits/handovers, restore deleted menu/PartyKit files, silence replay mismatches, or break the Worker/DO/`cartRave*` naming freeze (`docs/brand.md`).
 
 # Agent Rules <!-- tessl-managed -->
-
 @.tessl/RULES.md follow the local instructions in `.tessl/RULES.md` (generated by Tessl).

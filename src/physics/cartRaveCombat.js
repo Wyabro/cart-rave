@@ -1,17 +1,23 @@
+function bodyMass(body) {
+  const m = typeof body?.mass === "function" ? body.mass() : NaN;
+  return Number.isFinite(m) && m > 0 ? m : 1;
+}
+
 // Cart Rave only. Called on the host after the standard contact has been credited.
-export function applyCartRaveHit(attacker, target, now) {
+export function applyCartRaveHit(attacker, target, now, clash = false) {
   if (!attacker?.body || !target?.body) return;
   correctAngle(attacker, target);
   const impulse = target.pendingRam?.impulse;
   if (!impulse) {
     applyTapShove(attacker, target, now);
-  } else if (Math.hypot(impulse.x, impulse.z) >= 20 * target.body.mass()) {
+  } else if (!clash && Math.hypot(impulse.x, impulse.z) >= 20 * bodyMass(target.body)) {
     target.raveRecoverySteps = 12; // 200 ms at 60 Hz
   }
 }
 
 // Only fill a missing shove on a fast minimum-charge tap.
 export function applyTapShove(attacker, target, now) {
+  if (!attacker?.body || !target?.body) return;
   if (target.pendingRam || !(attacker.ramBoostActiveUntilMs > now) ||
       !(attacker.boostChargeMultiplier > 0 && attacker.boostChargeMultiplier <= .31)) return;
   const v = attacker._preStepLinvel;
@@ -20,7 +26,7 @@ export function applyTapShove(attacker, target, now) {
   const x = d.x - a.x, z = d.z - a.z;
   const distance = Math.hypot(x, z);
   if (distance < .001 || v.x * x + v.z * z < 8 * distance) return;
-  const scale = 5 * target.body.mass() / distance;
+  const scale = 5 * bodyMass(target.body) / distance;
   target.pendingRam = {
     impulse: { x: x * scale, y: 0, z: z * scale },
     moment: 0, remainingSteps: 1, totalSteps: 1
@@ -29,7 +35,8 @@ export function applyTapShove(attacker, target, now) {
 
 // Only redirect a glancing shove that reversed an outward approach.
 // Keep the original magnitude and recompute the yaw moment as in queueRam.
-export function correctAngle(attacker, target, v = attacker._preStepLinvel) {
+export function correctAngle(attacker, target, v = attacker?._preStepLinvel) {
+  if (!attacker?.body || !target?.body) return false;
   const ram = target.pendingRam;
   const impulse = ram?.impulse;
   if (!impulse || !v) return false;

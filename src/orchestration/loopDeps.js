@@ -299,7 +299,7 @@ export function createLoopDeps(deps) {
       },
       getAxis: Input.getAxis,
       getAiAxis,
-      onLocalHit: noteHit,
+      onLocalHit: (slot, boosted, intensity) => noteHit(slot, boosted, undefined, intensity),
       onSoftContact: (closing01) => AudioManager.playContactTap(closing01),
       ...contactPresentation({
         playCollision: (intensity, opts) => AudioManager.playCartCrash(intensity, opts),

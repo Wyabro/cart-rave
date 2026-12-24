@@ -98,8 +98,8 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
             p.velocity.set(side * random() * .7, .35 + random() * .58, random() * .8);
             p.color.set(.8, .76, .85, .31);
           } else {
-            const lateral = side * (3 + random() * 8) * slot.strength;
-            const forward = random() * 10 - 4;
+            const lateral = side * (3 + random() * 8) * slot.strength * (1 - .35 * slot.strength);
+            const forward = (1 + random() * 11) * slot.strength;
             const { sin, cos } = slot;
             p.velocity.set(forward * cos - lateral * sin, 1 + random() * 4, forward * sin + lateral * cos);
             p.color.set(4, 1 + random() * 1.6, .26, 1);
@@ -182,7 +182,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
   }
 
   const hits = Array.from({ length: 4 }, () => make("hit"));
-  const tires = [make("smoke"), make("smoke")];
+  const tires = Array.from({ length: 8 }, () => make("smoke"));
   const drops = rooftop ? [make("water"), make("water")] : [];
   const bursts = Array.from({ length: 4 }, () => make("ko"));
   const wheels = [...tires, ...drops];

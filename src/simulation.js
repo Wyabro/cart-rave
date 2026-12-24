@@ -886,7 +886,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     const mix = THREE.MathUtils.smoothstep(slip, 8, 12) * (1 - THREE.MathUtils.smoothstep(slip, 20, 32));
     dvRight += mix * (clamp(dvRight, -limit, limit) - dvRight);
   }
-  const recovering = cartRaveCombat && !replay && cart.raveRecoverySteps > 0;
+  const recovering = _stepIsHost && cartRaveCombat && !replay && cart.raveRecoverySteps > 0;
   if (recovering) {
     cart.raveRecoverySteps--;
     dvRight *= 0.75;
@@ -964,7 +964,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     const av = _scratchAngvel;
     // Restore yaw only on launch bounces. Keep throttle, drift and the
     // initial impact unchanged. Intentional hops use a separate target.
-    const recovery = cart.centerRecovery;
+    const recovery = _stepIsHost ? cart.centerRecovery : null;
     let steering = controlFactor + (1 - controlFactor) * 0.5 * slide;
     if (recovery && groundBlend > 0 && !cart.hopAwaitingLand && !cart.pendingRam
         && pos.y > CONFIG.fall.yThreshold) {
@@ -1562,12 +1562,12 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
  * physics, attribution, combo, or tail writes. Reconcile replay stays quiet via
  * the localRammerOptimistic gate, exactly as before.
  */
-function emitRamContact(rammer, victim, rp, vp, intensity, boosted, callbacks, isHost) {
+function emitRamContact(rammer, victim, rp, vp, intensity, boosted, clash, callbacks, isHost) {
   if (!callbacks?.onRamContact) return;
   const localCart = callbacks.localCart;
   if (!isHost && (localCart !== rammer || intensity <= 0)) return;
   callbacks.onRamContact({
-    rammer, victim, intensity, boosted, localCart, isHost,
+    rammer, victim, intensity, boosted, clash, localCart, isHost,
     fromX: -_toVictim.x, fromZ: -_toVictim.z,
     midpoint: GameState.getRoundState().phase === "running"
       ? { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 }
@@ -1687,7 +1687,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, isRammerBoosting).fxIntensity;
   }
   if (presentation > 0) {
-    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, callbacks, isHost);
+    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, clash, callbacks, isHost);
     victim.lastRamTimeMs = nowMs;
     rammer.lastRamTimeMs = nowMs;
   }
@@ -1708,7 +1708,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
-    if (cartRaveCombat && initial) applyCartRaveHit(rammer, victim, nowMs);
+    if (cartRaveCombat && initial) applyCartRaveHit(rammer, victim, nowMs, clash);
     callbacks?.onCreditedRam?.(victimSlotIndex, vp);
     if (import.meta.env?.DEV && typeof window !== "undefined" && /[?&]quarksKo=[23](&|$)/.test(window.location?.search)) {
       victim.koContact = {
@@ -1758,12 +1758,13 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     const slotA = rammer.slotIndex;
     const slotB = victim.slotIndex;
     if (slotA >= 0 && slotB >= 0) {
-      if (fxIntensity > 0 && callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting);
+      if (fxIntensity > 0 && callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting, presentation);
       queueHostCollisionEvent({
         slotA,
         slotB,
         rammerSlot: rammer.slotIndex,
         isBoosting: isRammerBoosting,
+        clash,
         presentationOnly: fxIntensity <= 0,
         intensity: presentation,
         midpoint: { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 },
@@ -2436,16 +2437,12 @@ function routeBackroomsChaseTarget(fx, fz, tx, tz, cautious) {
     return clampBackroomsAiTarget(tx, tz, cautious);
   }
 
-  const need = squareHoleKeepOutRadius(routeMargin);
-  const outsideX = Math.abs(fx - hole.x) >= need;
-  const outsideZ = Math.abs(fz - hole.z) >= need;
-
-  // * Already past one axis of the void — finish on the safe axis toward the human.
-  if (outsideX && !outsideZ) {
-    return clampBackroomsAiTarget(tx, fz, cautious);
-  }
-  if (outsideZ && !outsideX) {
-    return clampBackroomsAiTarget(fx, tz, cautious);
+  // * Pick a visible corner around the blocking hole before falling back to a gutter
+  // * waypoint — the old axis shortcut returned (tx, fz) when already outside X, which
+  // * drove straight back into the pit and stalled Classic bots opposite a target.
+  const corner = zoneHoleWaypoint(fx, fz, tx, tz, hole);
+  if (corner) {
+    return clampBackroomsAiTarget(corner.x, corner.z, cautious);
   }
 
   const wp = gutterWaypointAroundHole(hole, tx, tz, cautious);
@@ -4693,7 +4690,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     && !_roundArenaHazards && CONFIG.record.centerHole?.enabled !== false;
   // Frequent target changes reset distance progress even against a wall or post.
   // Measure actual displacement across decisions. Ignore spawn drops and recovery.
-  const trackMotion = _squareArenaHazards || sundialClassic || !classic;
+  const trackMotion = Boolean(_levelHazards) || _squareArenaHazards || sundialClassic || !classic;
   if (trackMotion && (cart.aiMotionAnchorMs == null || onSpawnPlatform || holdingZone
     || now < cart.aiReverseUntilMs || Math.hypot(p.x - cart.aiMotionX, p.z - cart.aiMotionZ) > 1.5)) {
     cart.aiMotionAnchorMs = now;
@@ -4792,6 +4789,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       // * `isStuck` stayed latched and this branch re-ran every 60Hz substep, thrashing
       // * targets so the bot ground in place near the edge (the freeze-near-hazard bug).
       cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
+      cart._aiWorkingTarget = null;
       toTarget.set(cart.aiTarget.x - p.x, 0, cart.aiTarget.z - p.z);
       cart.aiLastProgressMs = now;
       cart.aiMotionAnchorMs = null;
@@ -4807,8 +4805,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * Steer the heading away from arena hazards (hole voids, center pit, furniture).
   if (_levelHazards) {
     // * Backrooms: square-void keep-out zones + circular furniture avoidance.
-    const aim = cart.aiTarget.zoneIndex != null ? activeTarget : cart.aiTarget;
-    applySquareHoleAvoidance(p.x, p.z, lv, toTarget, aim.x, aim.z);
+    applySquareHoleAvoidance(p.x, p.z, lv, toTarget, activeTarget.x, activeTarget.z);
     applyBackroomsOuterRimAvoidance(p.x, p.z, lv, toTarget);
     applyCircularKeepOutAvoidance(p.x, p.z, toTarget, cart.aiTarget.x, cart.aiTarget.z);
   } else if (_octagonHazards) {

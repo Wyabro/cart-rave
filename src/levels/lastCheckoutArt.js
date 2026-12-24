@@ -346,13 +346,37 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
   function buildRegister(z) {
     const cabinet = group(art,0,0,z);
     cabinet.name = "checkout-register";
+    // One linear map for the brushed trim and fine wipe marks in the lacquer.
+    const polish = detailed ? texture(128, 64, c => {
+      // Keep the original brush spacing in half-resolution texels.
+      c.scale(.5, .5);
+      c.fillStyle = "#dedede";
+      c.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 960; i++) {
+        c.fillStyle = i % 3 ? "#ffffff55" : "#60483055";
+        c.fillRect((i * 73.17) % 256, (i * 41.73) % 128, 4 + i % 51, 1);
+      }
+    }).map : null;
+    if (polish) polish.colorSpace = T.NoColorSpace;
+    function finishPart(part, roughness, metalness) {
+      if (!polish) return part;
+      const key = "register:" + part.material.color.getHex() + ":" + roughness + ":" + metalness;
+      if (!materials.has(key)) {
+        materials.set(key, new T.MeshStandardMaterial({
+          color: part.material.color, map: part.material.map,
+          roughnessMap: polish, roughness, metalness,
+        }));
+      }
+      part.material = materials.get(key);
+      return part;
+    }
     block(cabinet,0,-4.8,0,21,9.5,9.6,INK,.7);
-    block(cabinet,0,1.5,0,21.6,4.5,10,RED,.72,.28).userData.enamel=true;
-    block(cabinet,0,3.42,0,21.8,.38,10.18,GOLD,.15,.29);
+    finishPart(block(cabinet,0,1.5,0,21.6,4.5,10,RED,.72,.28), .31, .14).userData.enamel=true;
+    finishPart(block(cabinet,0,3.42,0,21.8,.38,10.18,GOLD,.15,.29), .36, .62);
     // The drawer must sit above the deck line when seen across the belts.
     block(cabinet,0,1.64,5,19.9,2.95,.5,INK,.22);
-    block(cabinet,0,1.56,5.62,19.32,2.36,1.44,0xa41c36,.24,.32);
-    block(cabinet,0,1.6,6.34,18.84,1.93,.12,RED,.05,.3);
+    finishPart(block(cabinet,0,1.56,5.62,19.32,2.36,1.44,0xa41c36,.24,.32), .31, .14);
+    finishPart(block(cabinet,0,1.6,6.34,18.84,1.93,.12,RED,.05,.3), .31, .14);
     const drawer=texture(1536,160,c=>{
       const enamel=c.createLinearGradient(0,0,0,160);
       for(const [t,color] of [[0,"#831d35"],[.12,"#ff6554"],[.33,"#e3393d"],[.86,"#b62039"],[1,"#731732"]])
@@ -378,15 +402,16 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
     });
     const facing=label(cabinet,0,1.6,6.415,18.67,1.82,drawer.map);
     facing.material.roughness=.32;
-    block(cabinet,0,2,6.45,5.9,.75,.26,GOLD,.13);
+    if (polish) facing.material.roughnessMap = polish;
+    finishPart(block(cabinet,0,2,6.45,5.9,.75,.26,GOLD,.13), .36, .62);
     block(cabinet,0,1.86,6.63,4.95,.35,.34,INK,.13);
     for(const x of [-6.4,6.4]) block(cabinet,x,1.73,6.45,3.6,.2,.09,INK,.04);
-    mesh(cabinet,new T.CylinderGeometry(.44,.44,.21,16),mat(GOLD),0,1.05,6.45).rotation.x=Math.PI/2;
+    finishPart(mesh(cabinet,new T.CylinderGeometry(.44,.44,.21,16),mat(GOLD),0,1.05,6.45), .36, .62).rotation.x=Math.PI/2;
     block(cabinet,0,1.05,6.59,.14,.48,.06,INK);
-    block(cabinet,0,4.4,-.86,19.6,2.6,7.4,RED,.7,.27);
+    finishPart(block(cabinet,0,4.4,-.86,19.6,2.6,7.4,RED,.7,.27), .31, .14);
     block(cabinet,-3,6,-.28,2,2,1.1,INK,.18);
-    block(cabinet,-3,8.35,0,12.7,4.5,2.3,RED,.6,.23);
-    block(cabinet,-3,8.35,1.13,12.14,3.94,.38,GOLD,.17,.32);
+    finishPart(block(cabinet,-3,8.35,0,12.7,4.5,2.3,RED,.6,.23), .31, .14);
+    finishPart(block(cabinet,-3,8.35,1.13,12.14,3.94,.38,GOLD,.17,.32), .36, .62);
     const face=texture(512,144,()=>{});
     registerFace={ctx:face.ctx,map:face.map,step:-1};
     const display=label(cabinet,-3,8.35,1.35,11.5,3.31,face.map);
@@ -406,14 +431,14 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
     const labels=new T.MeshBasicMaterial({map:digits.map,alphaTest:.4});
     for(let j=0;j<3;j++)for(let i=0;i<3;i++){
       const x=-3.36+i*1.5, y=1.08-j*1.08;
-      block(pad,x,y,.39,1.29,.88,.48,cream,.14,.39);
+      finishPart(block(pad,x,y,.39,1.29,.88,.48,cream,.14,.39), .46, 0);
       const face=new T.PlaneGeometry(.91,.78);
       const uv=face.attributes.uv;
       for(let v=0;v<uv.count;v++)uv.setXY(v,(i+uv.getX(v))/3,(2-j+uv.getY(v))/3);
       mesh(pad,face,labels,x,y,.64);
     }
-    block(pad,1,0,.39,1.36,3.06,.48,GOLD,.2);
-    block(pad,3,0,.39,1.98,3.06,.48,TEAL,.2);
+    finishPart(block(pad,1,0,.39,1.36,3.06,.48,GOLD,.2), .46, 0);
+    finishPart(block(pad,3,0,.39,1.98,3.06,.48,TEAL,.2), .46, 0);
     // Tactile clear and enter marks on the two tall keys.
     for(const tilt of [-.78,.78]){
       block(pad,1,0,.642,.88,.135,.024,INK).rotation.z=tilt;

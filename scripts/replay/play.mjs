@@ -10,7 +10,9 @@ import {
   clearActiveCartContactsForCart,
   applyCartFrictionMode,
 } from "../../src/simulation.js";
-import { methods, check, pose, fingerprint } from "./tape.mjs";
+import { methods, check, pose, fingerprint, missingAwards } from "./tape.mjs";
+
+const SPILL_BONUS = Object.values(DIRECTIVES).find((d) => d.spillBonusPoints).spillBonusPoints;
 
 export function settings() {
   return Object.values(DIRECTIVES)
@@ -23,7 +25,7 @@ export function settings() {
     });
 }
 
-function prepareFrame(f, world, carts, bySlot, config) {
+function prepareFrame(f, world, carts, bySlot, config, awards) {
   if (f.modifiers)
     config.forEach(
       ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
@@ -52,16 +54,28 @@ function prepareFrame(f, world, carts, bySlot, config) {
   }
   carts.forEach((c, i) => Object.assign(c, f.delta[i]));
   setRoundScores(f.scores);
+  const pendingAwards = new Set(awards.get(f));
   return function onSpill(c) {
     f.spillOps?.[c.slotIndex]?.forEach(apply);
     stripLifeCargo(c);
     c.spillBoostUntilMs = f.spills?.[c.slotIndex];
+    for (const [slot, patch] of f.spillState?.[c.slotIndex] ?? [])
+      Object.assign(bySlot.get(slot), patch);
+    for (const slot of [...pendingAwards]) {
+      const attacker = bySlot.get(slot);
+      if (!attacker || attacker === c) continue;
+      pendingAwards.delete(slot);
+      // Match grantLifeCargo without loading the presentation modules.
+      attacker.lifeCargoPoints = Math.min(CONFIG.cargo.fullScore,
+        attacker.lifeCargoPoints + SPILL_BONUS);
+      if (!attacker.isShattering && attacker.respawnAtMs == null) attacker.hasSpilled = false;
+    }
   };
 }
 
 export function play(run, args, t, api, ai) {
   if (
-    ![1, 2, 3].includes(t.format) ||
+    ![1, 2, 3, 4].includes(t.format) ||
     !t.frames.length ||
     t.variant !== getRapierBuild() ||
     t.version !== RAPIER.version() ||
@@ -80,7 +94,9 @@ export function play(run, args, t, api, ai) {
   const localCart = bySlot.get(t.local);
   const npcs = t.npcs.map((id) => bySlot.get(id));
   const config = settings();
-  const study = globalThis.replayRequest?.ramStudy ? createRamStudy(t, run, prepareFrame, config) : null;
+  const awards = missingAwards(t, SPILL_BONUS);
+  const prepare = (...args) => prepareFrame(...args, awards);
+  const study = globalThis.replayRequest?.ramStudy ? createRamStudy(t, run, prepare, config) : null;
   const slots = carts.map((c) => ({
     kind: npcs.includes(c) ? "npc" : "human",
     connId: String(c.slotIndex),
@@ -89,7 +105,7 @@ export function play(run, args, t, api, ai) {
   const start = performance.now();
   try {
     for (const [index, f] of t.frames.entries()) {
-      const onSpill = prepareFrame(f, world, carts, bySlot, config);
+      const onSpill = prepare(f, world, carts, bySlot, config);
       if (ai) {
         if (!f.reads) throw Error("No AI reads");
         ai.begin(f);

@@ -111,9 +111,9 @@ function fastApproach(position, now) {
 // The existing presentation layer already merges predicted and echoed rams.
 export function showRamImpact(position, intensity, boosted, now = performance.now(), onSurge = null) {
   if (!finite(position)) return;
-  // A predicted full-speed hit can report less than the normal .25 FX
-  // threshold once contact has slowed the cart. Keep the Nitro flag intact.
-  if (intensity >= .1 && intensity < .8 && fastApproach(position, now)) intensity = .9;
+  // Preserve a light spray after prediction slows a cart. Approach speed
+  // alone cannot qualify a graze for a heavy or Nitro cue.
+  if (intensity >= .1 && intensity < .25 && fastApproach(position, now)) intensity = .25;
   const kind = ramCue(intensity, boosted);
   if (!kind) return;
   // Several prediction steps can report one contact while the carts overlap.

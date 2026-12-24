@@ -63,10 +63,27 @@ it("rebounds both carts, credits one hit and sends one collision", () => {
   const record = vi.spyOn(state, "recordHit");
   const [a, b] = pair(16, 16, -4, -4);
   hit([b, a]);
-  expect(a.pendingRam.impulse.z).toBeCloseTo(16);
-  expect(b.pendingRam.impulse.z).toBeCloseTo(-16);
+  // Each target is 13.6 m/s. Rapier already supplied 4 m/s to each cart.
+  expect(a.pendingRam.impulse.z).toBeCloseTo(19.2);
+  expect(b.pendingRam.impulse.z).toBeCloseTo(-19.2);
   expect(record).toHaveBeenCalledOnce();
-  expect(drainHostCollisionBatch()).toHaveLength(1);
+  expect(drainHostCollisionBatch()).toMatchObject([{ clash: true }]);
+});
+
+it("caps a boosted hit at 20 m/s without equalizing the two rebounds", () => {
+  const [a, b] = pair(20, 20);
+  a.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(17);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
+});
+
+it("caps both boosted rebound targets at 20 m/s", () => {
+  const [a, b] = pair(26, 26);
+  a.ramBoostActiveUntilMs = b.ramBoostActiveUntilMs = 1100;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 2).toBeCloseTo(20);
+  expect(b.pendingRam.impulse.z / 2).toBeCloseTo(-20);
 });
 
 it("requires nose alignment and skips extra force on sustained touches", () => {
@@ -123,6 +140,14 @@ it("clears strong-hit recovery on reset and leaves other arenas alone", () => {
     clearActiveCartContactsForCart(b);
     expect(b.raveRecoverySteps).toBe(0);
   }
+});
+
+it("keeps symmetric head-on clashes free of slot-order recovery asymmetry on Cart Rave", () => {
+  setLevelHazards(null, "classicRecord");
+  const [a, b] = pair(26, 26);
+  hit([a, b]);
+  expect(a.raveRecoverySteps ?? 0).toBe(0);
+  expect(b.raveRecoverySteps ?? 0).toBe(0);
 });
 
 it("restores only reversed glancing shoves without adding momentum", () => {

@@ -7,7 +7,7 @@ import { setMenuPreviewVisualLod } from "../utils/qualityMode.js";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { clearLevelLod } from "../utils/levelLod.js";
-import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
+import { gameTeardownHooks } from "../orchestration/gameTeardownHooks.js";
 import { installArenaLighting } from "../graphics/arenaLighting.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { ARENA_BY_ID } from "./arenaCatalog.js";
@@ -144,7 +144,7 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
 
   onProgress?.(60, "Building arena geometry…");
   clearLevelLod();
-  clearKoHitmarkers();
+  gameTeardownHooks.clearKoHitmarkers();
   let result;
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   // * Menu preview: force visual LOD gates (isLowQualityMode) for the init only —
@@ -191,7 +191,7 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
     const levelDispose = result.dispose;
     result.dispose = () => {
       clearLevelLod();
-      clearKoHitmarkers();
+      gameTeardownHooks.clearKoHitmarkers();
       levelDispose();
       restoreOverrides();
     };

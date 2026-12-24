@@ -29,7 +29,10 @@ function crateShape(kind, seed) {
     parts.push(paint(new THREE.BoxGeometry(...size).rotateZ(tilt).rotateY(turn).translate(x,y,z), hex));
   }
   parts.push(paint(new THREE.BoxGeometry(1.4,.06,.96).translate(0,.6,0), 0x4c2e18));
-  const one = fruitShape(kind).toNonIndexed(), { radius } = fruits[kind];
+  const rawFruit = fruitShape(kind);
+  const one = rawFruit.index ? rawFruit.toNonIndexed() : rawFruit;
+  if (one !== rawFruit) rawFruit.dispose();
+  const { radius } = fruits[kind];
   // Two layers, with the second sitting in the gaps of the first.
   const rows = kind === 2 ? [[4,2],[3,1]] : kind === 1 ? [[6,4],[5,3]] : [[7,2],[6,1]];
   for (const [layer,[wide,deep]] of rows.entries()) for (let i=0; i<wide*deep; i++) {

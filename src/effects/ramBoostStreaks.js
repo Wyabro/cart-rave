@@ -383,9 +383,10 @@ function spawnStreak(cart, birthMs, origin, yaw, lateral, lengthMul, gold, index
   const quiet = reducedMotion?.matches;
   const charged = gold || cart.nitroStreakCharged === true;
   const charge = charged ? clamp(cart.boostChargeMultiplier || 1, 0, 1) : 0;
+  const fade = cart._bleedUntil > birthMs ? Math.min(1, (cart._bleedUntil - birthMs) / 180) : 1;
   const intensity = 1 + ((rb.streakChargedIntensityMul ?? 1.25) - 1) * charge;
   const radius = (rb.streakRadiusMeters ?? .014) * (charged ? 1 + .12 * charge : .82);
-  const length = rb.streakLengthMeters * lengthMul * (quiet ? .6 : charged ? 1 : .78);
+  const length = rb.streakLengthMeters * fade * lengthMul * (quiet ? .6 : charged ? 1 : .78);
   const color = gold ? ramBoostStreakColorScratch.setHex(rb.streakChargedGoldHex ?? 0xffb020)
     : getAnimeStreakColor(cart.cartColor, rb);
   const clearance = CONFIG.cart.size.z * .5 + (rb.streakRearClearanceM ?? .1);
@@ -413,8 +414,8 @@ function spawnStreak(cart, birthMs, origin, yaw, lateral, lengthMul, gold, index
   entry.cart = cart;
   entry.baseRadius = radius;
   entry.length = length;
-  entry.baseCoreOpacity = (rb.streakCoreOpacity ?? .52) * (quiet ? .48 : charged ? intensity : .8);
-  entry.baseGlowOpacity = (rb.streakGlowOpacity ?? .62) * (quiet ? .28 : charged ? intensity : .7);
+  entry.baseCoreOpacity = fade * (rb.streakCoreOpacity ?? .52) * (quiet ? .48 : charged ? intensity : .8);
+  entry.baseGlowOpacity = fade * (rb.streakGlowOpacity ?? .62) * (quiet ? .28 : charged ? intensity : .7);
   core.uOpacity.value = entry.baseCoreOpacity;
   glow.uOpacity.value = entry.baseGlowOpacity;
   ramBoostStreaks.push(entry);
@@ -426,7 +427,7 @@ export function tickRamBoostStreakSpawners(allCarts, nowMs, dtSec) {
   const quiet = reducedMotion?.matches;
   const interval = 1000 / (rb.streakSpawnRatePerSec * (quiet ? .5 : 1));
   for (const cart of allCarts) {
-    if (!visible(cart) || !(cart.ramBoostActiveUntilMs > nowMs)) {
+    if (!visible(cart) || !(cart.ramBoostActiveUntilMs > nowMs || cart._bleedUntil > nowMs)) {
       emitters.delete(cart);
       continue;
     }
@@ -471,7 +472,7 @@ export function tickRamBoostStreakSpawners(allCarts, nowMs, dtSec) {
     prev.pos.copy(pos);
     prev.yaw = yaw;
     prev.time = nowMs;
-    prev.until = cart.ramBoostActiveUntilMs;
+    prev.until = cart._bleedUntil > nowMs ? cart._bleedUntil : cart.ramBoostActiveUntilMs;
   }
 }
 

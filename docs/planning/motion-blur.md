@@ -1,4 +1,6 @@
-# GFX-38 · Motion blur
+# GFX-BLUR · Motion blur
+
+The first commits used GFX-38, which the Sundial stripe work already had.
 
 Optional motion blur on Ultra WebGPU. On by default in every arena. Wyatt approved the look at 75 on Night Shift on 2026-12-23, then asked for it on across the whole game. Night Shift is the reference arena. The pass has no arena list, so it runs on every arena. Only Night Shift has been checked.
 
@@ -67,5 +69,6 @@ Measure on midrange hardware before building it. High is the tier for slower GPU
 ## Open
 
 - High and lower tiers have no motion blur.
+- Merged with cart-clash 656a6a92, which rebuilds the bloom pass when tone mapping changes. Timing above predates that merge.
 - Midrange GPUs, Friends rooms, full matches and the other five arenas are unchecked.
 - Independent code review. Claude has reviewed its own work only.

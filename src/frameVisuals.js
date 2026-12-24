@@ -32,10 +32,11 @@ import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
-import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
+import { playBoostBleed } from "./sfxSynth.js";
+import { missedBoost, sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
-import { beginDriftFeedback, wheelFeedback } from "./effects/driftFeedback.js";
+import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -458,6 +459,11 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         });
       }
     }
+  }
+
+  if (missedBoost(allCarts[localSlotIndexForFrame], now, inRunningPhase && !frameCtx.followSpectator)) playBoostBleed();
+  if (inRunningPhase && !hitStopActive) {
+    for (let i = 0; i < allCarts.length; i++) shoveHaze(allCarts[i], i, now);
   }
 
   // Place the trails after local and guest meshes reach their rendered pose.

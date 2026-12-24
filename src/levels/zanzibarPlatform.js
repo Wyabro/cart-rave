@@ -252,8 +252,11 @@ function walkOctPerimeter(circumRadiusM, pitchM, visit) {
 
 // ===== Canvas texture builders =====
 
-/** @param {"glass"|"window"|"weathering"} kind */
-function buildCoastalFinish(kind) {
+/**
+ * @param {"glass"|"window"|"weathering"} kind
+ * @param {HTMLCanvasElement} [steelRoughness] Paired linear map for detailed service steel.
+ */
+function buildCoastalFinish(kind, steelRoughness) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
@@ -261,9 +264,36 @@ function buildCoastalFinish(kind) {
   ctx.fillStyle = "#fffaf6";
   ctx.fillRect(0, 0, 128, 128);
   if (kind === "weathering") {
+    if (steelRoughness) steelRoughness.width = steelRoughness.height = 128;
+    const rough = steelRoughness?.getContext("2d");
+    if (rough) {
+      rough.fillStyle = "#b0b0b0";
+      rough.fillRect(0, 0, 128, 128);
+    }
+    // Generate each stroke once so paint and roughness stay registered.
     for (let i = 0; i < 850; i++) {
+      const x = rand() * 128, y = rand() * 128;
+      const width = 1 + rand() * 4, height = 2 + rand() ** 3 * 18;
       ctx.fillStyle = i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)";
-      ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 4, 2 + rand() ** 3 * 18);
+      ctx.fillRect(x, y, width, height);
+      if (rough) {
+        rough.fillStyle = i % 4 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.62)";
+        rough.fillRect(x, y, width, height);
+      }
+    }
+    if (rough) {
+      for (let i = 0; i < 48; i++) {
+        const x = rand() * 128, y = rand() * 128;
+        const width = 2 + rand() * 10, height = 2 + rand() * 8;
+        ctx.fillStyle = "rgba(255,255,255,.74)";
+        ctx.fillRect(x, y, width, .75);
+        ctx.fillStyle = "rgba(86,45,31,.45)";
+        ctx.fillRect(x, y + 1, 1.25, height);
+        rough.fillStyle = "#737373";
+        rough.fillRect(x, y, width, .75);
+        rough.fillStyle = "#fafafa";
+        rough.fillRect(x, y + 1, 1.25, height);
+      }
     }
   } else {
     for (let x = 0; x < 128; x += 16) {
@@ -589,19 +619,36 @@ function buildDeckTexture(circumR, detailed) {
   ctx.lineWidth = BAND_WIDTH_M * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
-  // Black chevron dashes over the band.
-  ctx.strokeStyle = "rgba(10,10,12,0.85)";
-  ctx.lineWidth = BAND_WIDTH_M * pxPerM;
-  ctx.setLineDash([1.1 * pxPerM, 1.9 * pxPerM]);
-  octPath(bandCircumR);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // Each flat has nine equal black/yellow pairs. Align both paint edges
+  // to the octagon mitres so the pattern closes without a short last dash.
+  const pairs = 9;
+  const middle = apothem - BAND_INSET_M;
+  const inner = middle - BAND_WIDTH_M / 2;
+  const outer = middle + BAND_WIDTH_M / 2;
+  const halfSpan = Math.tan(HALF_ANGLE);
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.scale(pxPerM, pxPerM);
+  ctx.fillStyle = "rgba(10,10,12,0.85)";
+  ctx.beginPath();
+  for (let side = 0; side < OCT_SIDES; side++) {
+    for (let i = 0; i < pairs; i++) {
+      // Offset the inner edge by half a repeat for a consistent diagonal.
+      const start = (2 * i / pairs - 1) * halfSpan;
+      const mid = start + halfSpan / pairs;
+      const end = mid + halfSpan / pairs;
+      ctx.moveTo(outer, outer * start);
+      ctx.lineTo(outer, outer * mid);
+      ctx.lineTo(inner, inner * end);
+      ctx.lineTo(inner, inner * mid);
+      ctx.closePath();
+    }
+    ctx.rotate(2 * HALF_ANGLE);
+  }
+  ctx.fill();
+  ctx.restore();
 
-  // Tyre rub — the band is the one painted surface every cart gets shoved across, and it
-  // was the only pristine one left on the deck (Rule 1). Erode it along its own path with
-  // randomized base-steel dashes: a wide faded pass, then a narrow break-through pass.
-  // * Mechanical wear only. Salt bloom, sun-bleach and spray staining belong to the deck
-  // * density pass, not here.
+  // Keep tyre scuffs narrow so they cannot read as additional black stripes.
   const rubDashes = (count, onLo, onHi, offLo, offHi) => {
     const d = [];
     for (let i = 0; i < count; i += 1) {
@@ -610,14 +657,14 @@ function buildDeckTexture(circumR, detailed) {
     }
     return d;
   };
-  ctx.strokeStyle = "rgba(38, 42, 49, 0.42)";
-  ctx.lineWidth = BAND_WIDTH_M * pxPerM;
+  ctx.strokeStyle = "rgba(38, 42, 49, 0.19)";
+  ctx.lineWidth = BAND_WIDTH_M * 0.28 * pxPerM;
   ctx.setLineDash(rubDashes(24, 0.5, 2.2, 1.8, 5.5));
   ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(34, 38, 45, 0.72)";
-  ctx.lineWidth = BAND_WIDTH_M * 0.45 * pxPerM;
+  ctx.strokeStyle = "rgba(34, 38, 45, 0.36)";
+  ctx.lineWidth = BAND_WIDTH_M * 0.10 * pxPerM;
   ctx.setLineDash(rubDashes(20, 0.2, 1.0, 3.0, 9.0));
   ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
@@ -3862,8 +3909,6 @@ function buildSeascape(scene, circumR, booth) {
     gateGroup.lookAt(0, WATER_Y + 10, 0);
 
     const gateGeo = buildSundialOrbitalGateGeometry();
-    const gateMap = buildCoastalFinish("weathering");
-    ownedTextures.push(gateMap);
     const gateTint = new Float32Array(gateGeo.attributes.position.count * 3);
     const seaMist = new THREE.Color(0xe17952);
     const steel = new THREE.Color();
@@ -3879,7 +3924,7 @@ function buildSeascape(scene, circumR, booth) {
     }
     gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 3));
     const gateMat = new THREE.MeshBasicMaterial({
-      map: gateMap, vertexColors: true, fog: false,
+      map: coastalWear, vertexColors: true, fog: false,
     });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
@@ -4502,12 +4547,23 @@ function buildDeck(scene, world, config, circumR, detailed) {
   const apothem = circumR * COS_HALF;
 
   const services = buildStationServices(apothem, config.booth, lowQ);
-  const serviceWear = buildCoastalFinish("weathering");
+  const steelRoughness = detailed ? document.createElement("canvas") : undefined;
+  const serviceWear = buildCoastalFinish("weathering", steelRoughness);
   ownedTextures.push(serviceWear);
   const serviceMat = new THREE.MeshStandardMaterial({
     map: serviceWear,
     vertexColors: true, roughness: 0.48, metalness: 0.38,
   });
+  if (steelRoughness) {
+    const relief = buildNormalMapFromCanvas(serviceWear.image, 1.6);
+    relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
+    serviceMat.normalMap = relief;
+    serviceMat.normalScale.setScalar(.32);
+    serviceMat.roughnessMap = new THREE.CanvasTexture(steelRoughness);
+    serviceMat.roughnessMap.wrapS = serviceMat.roughnessMap.wrapT = THREE.RepeatWrapping;
+    serviceMat.roughness = .65;
+    ownedTextures.push(relief, serviceMat.roughnessMap);
+  }
   ownedGeometries.push(services);
   ownedMaterials.push(serviceMat);
   group.add(new THREE.Mesh(services, serviceMat));
@@ -6085,6 +6141,17 @@ function buildZanzibarBooths(
   /** @type {THREE.Texture[]} */
   const ownedTextures = [slabTex, slabNormalTex, legWearTex, trimWearTex, fabricTex];
 
+  if (serviceStandard.normalMap && serviceStandard.roughnessMap) {
+    for (const mat of [legMat, trimMat]) {
+      mat.normalMap = serviceStandard.normalMap.clone();
+      mat.roughnessMap = serviceStandard.roughnessMap.clone();
+      mat.normalMap.repeat.copy(mat.map.repeat);
+      mat.roughnessMap.repeat.copy(mat.map.repeat);
+      mat.normalScale.setScalar(.32);
+      mat.roughness = mat === legMat ? .78 : .86;
+      ownedTextures.push(mat.normalMap, mat.roughnessMap);
+    }
+  }
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
   const canopyY = B.platformY + B.platformThickness / 2 + 3.0;
@@ -6094,6 +6161,10 @@ function buildZanzibarBooths(
   const canopyGeo = buildSundialBoothCanopyGeometry(B);
   const fittingsGeo = buildSundialBoothFittingsGeometry(B);
   const fittingsMat = new THREE.MeshStandardMaterial({ map: slabTex, vertexColors: true, roughness: 0.76, metalness: 0.2 });
+  if (serviceStandard.normalMap) {
+    fittingsMat.normalMap = slabNormalTex;
+    fittingsMat.normalScale.setScalar(.3);
+  }
   const frameGeo = buildSundialBoothFrameGeometry(B);
   const bayLightGeo = buildSundialBoothBayLightGeometry(B);
   const antennaGeo = buildSundialBoothCommsGeometry();
