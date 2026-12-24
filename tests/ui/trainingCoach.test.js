@@ -6,11 +6,11 @@ const view = (over = {}) => ({ player: { boostChargeMultiplier: 0, ramBoostActiv
   distance: 20, bumped: false, outcome: null, ...over });
 
 describe("Kevin's lines", () => {
-  it("coaches only Boost, Ram and Cargo", () => {
-    expect([0, 1, 2, 3, 4, 5, 6].filter(coached)).toEqual([1, 3, 4]);
+  it("coaches every lesson and leaves free practice alone", () => {
+    expect([0, 1, 2, 3, 4, 5, 6].filter(coached)).toEqual([0, 1, 2, 3, 4, 5]);
     const script = createCoachScript();
-    script.begin(2, 0);
-    script.update(beginLesson(2), view(), 100);
+    script.begin(6, 0);
+    script.update(beginLesson(6), view(), 100);
     expect(script.line).toBe("");
   });
 
@@ -39,6 +39,27 @@ describe("Kevin's lines", () => {
     expect(script.line).toBe("");
   });
 
+  it("notices missed gates, missed bars and an empty ring", () => {
+    const script = createCoachScript();
+    script.begin(0, 0);
+    script.update(beginLesson(0), view({ missed: true }), 100);
+    expect(script.line).toBe(lines.missedGate);
+    const hop = beginLesson(2);
+    script.begin(2, 0);
+    script.update(hop, view(), 100);
+    expect(script.line).toBe(lines.hop);
+    hop.bar = 27;
+    script.update(hop, view(), 200);
+    expect(script.line).toBe(lines.missedBar);
+    const ring = beginLesson(5);
+    script.begin(5, 0);
+    ring.elapsed = 400;
+    script.update(ring, view(), 100);
+    expect(script.line).toBe(lines.leftRing);
+    script.update(ring, view({ outcome: "passed" }), 200);
+    expect(script.line).toBe(lines.finale);
+  });
+
   it("gets cut off by the hit and comes back in new paint", () => {
     const script = createCoachScript(), ram = beginLesson(3);
     script.begin(3, 0);
@@ -62,7 +83,7 @@ function cart(x, z) {
   let q = { x: 0, y: 0, z: 0, w: 1 };
   return { at, lastRamTimeMs: 0, body: {
     translation: () => ({ ...at }), linvel: () => ({ ...v }), rotation: () => q,
-    setLinvel: next => Object.assign(v, next), setRotation: next => { q = next; }, setAngvel() {},
+    setLinvel: next => Object.assign(v, next), setRotation: next => { q = next; }, setAngvel() {}, applyImpulse() {},
     move(dt) { at.x += v.x * dt; at.z += v.z * dt; },
   } };
 }
@@ -75,16 +96,19 @@ describe("Kevin's driving", () => {
     const mark = driver.begin(state, 0);
     Object.assign(kevin.at, { x: mark.x, z: mark.z });
     let now = 0, fired = 0;
+    const moves = [];
     const run = seconds => {
       for (let i = 0; i < seconds * 60; i++) {
         now += dt * 1000;
-        if (driver.update(player, now, dt)) fired++;
+        const move = driver.update(player, now, dt);
+        if (move) moves.push([move, kevin.at.z]);
+        if (move) fired++;
         kevin.body.move(dt);
         player.body.move(dt);
       }
       return fired;
     };
-    return { kevin, player, mark, run, now: () => now };
+    return { kevin, player, mark, moves, run, now: () => now };
   }
 
   it("boosts once in his own lane and stops on deck", () => {
@@ -93,6 +117,30 @@ describe("Kevin's driving", () => {
     expect(kevin.at.z).toBeCloseTo(mark.z - 13, 0);
     expect(kevin.at.x).toBeCloseTo(mark.x, 1);
     expect(kevin.isChargingBoost).toBe(false);
+  });
+
+  it("waits for the player, then leads through every gate and clears the lane", () => {
+    const { kevin, player, mark, run } = lesson(0);
+    run(2);
+    expect(kevin.at.z).toBe(mark.z);
+    player.body.setLinvel({ x: 0, y: 0, z: -16 });
+    for (let i = 0; i < 20; i++) {
+      run(.1);
+      if (kevin.at.z > -4) expect(kevin.at.x).toBeCloseTo(14, 1);
+      if (kevin.at.z > -4) expect(kevin.at.z).toBeLessThan(player.at.z - 2);
+    }
+    player.body.setLinvel({ x: 0, y: 0, z: 0 });
+    run(2);
+    expect(kevin.at.x).toBeGreaterThan(18);
+  });
+
+  it("hops just before the bar", () => {
+    const { moves, run } = lesson(2);
+    run(5);
+    expect(moves).toHaveLength(1);
+    expect(moves[0][0]).toBe("Hop");
+    expect(moves[0][1]).toBeGreaterThan(3);
+    expect(moves[0][1]).toBeLessThan(7);
   });
 
   it("moves up the lane when the player leaves him behind", () => {

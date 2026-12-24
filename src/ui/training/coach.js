@@ -1,6 +1,7 @@
 // Kevin coaches the lessons he appears in. He talks over the plain prompt and
 // never replaces it. His cart is staged here, outside the match AI, so that
 // training needs no round phase, bot targets or difficulty.
+import { CONFIG } from "../../config.js";
 
 const SHOW_MS = 3600;
 const TOP_SPEED = 17;
@@ -10,15 +11,30 @@ const BRAKING = 24;
 const SUNDIAL_CLEARANCE = 12;
 const DECK_REACH = 23;
 
-/** Where Kevin waits, relative to the lesson's start. He stays on the rim side of the lane. */
+/**
+ * Kevin's marks in metres from the lesson's start. `side` points at the rim.
+ * With a `path` he shows the move first. `delay` waits in ms, `leads` waits for
+ * the player to set off and `hopAt` is where he takes off. `stays` keeps him parked.
+ * @type {Record<number, { side: number, ahead: number, path?: number[][], delay?: number,
+ *   leads?: boolean, boosts?: boolean, hopAt?: number, stays?: boolean }>}
+ */
 const MARKS = {
-  1: { side: 5.2, ahead: 6, dash: 13 },
-  3: { side: 0, ahead: 22, dash: 0 },
-  4: { side: 5.2, ahead: 12, dash: 0 },
+  0: { side: 0, ahead: 8, path: [[0, 23], [5.2, 34]], leads: true },
+  1: { side: 5.2, ahead: 6, path: [[5.2, 19]], delay: 1500, boosts: true },
+  2: { side: 4, ahead: 4, path: [[4, 25]], delay: 1500, hopAt: 11.5 },
+  3: { side: 0, ahead: 22, stays: true },
+  4: { side: 5.2, ahead: 12 },
+  5: { side: 4, ahead: 16, stays: true },
 };
 export const coached = index => Object.hasOwn(MARKS, index);
 
 export const lines = {
+  drive: "Follow me. Most people do.",
+  missedGate: "You missed one. I’ve never missed one.",
+  drivePassed: "Good stop. Mine have more meaning.",
+  hop: "Over the bar. My sponsors are watching.",
+  missedBar: "Under it. Interesting choice.",
+  hopPassed: "I’d have held the pose.",
   boost: "Hold it, then let go. I invented that.",
   tooQuick: "That was a tap. Professionals hold.",
   short: "Not bad. I held mine slightly better.",
@@ -33,7 +49,11 @@ export const lines = {
   returned: "I let you have that one.",
   cargo: "I’m only here to supervise.",
   paint: "New paint. No relation.",
-  cargoPassed: "We have completely different styles.",
+  cargoPassed: "I usually carry four.",
+  ring: "Just stand there and look sponsored.",
+  leftRing: "You left. That was the whole job.",
+  bumpedAgain: "We covered ramming.",
+  finale: "We have completely different styles.",
 };
 
 /** Chooses Kevin's line from the lesson state. Each cue fires once until it clears. */
@@ -58,20 +78,19 @@ export function createCoachScript() {
       queued = null;
       if (!coached(index)) return;
       if (retry) return say("playerFell", now);
-      if (index === 1) say("boost", now);
-      if (index === 3) say("ram", now);
-      if (index === 4) {
-        say(ramPassed ? "returned" : "cargo", now);
-        queued = "paint";
-      }
+      say(index === 4 && ramPassed ? "returned" : openers[index], now);
+      if (index === 4) queued = "paint";
     },
-    /** `distance` is from the player to Kevin. `bumped` marks a ram outside the ram lesson. */
-    update(state, { player, distance, bumped, outcome }, now) {
+    /** `distance` is from the player to Kevin. `missed` marks a gate left behind. */
+    update(state, { player, distance, bumped, missed, outcome }, now) {
       if (!coached(state.index)) return;
       if (outcome === "passed") {
-        if (once("passed", true)) say(state.index === 1 ? "boostPassed" : state.index === 3 ? "ramPassed" : "cargoPassed", now);
+        if (once("passed", true)) say(passes[state.index], now);
         return;
       }
+      if (state.index === 0 && once("missedGate", missed)) say("missedGate", now);
+      if (state.index === 2 && once("bar" + state.bar, state.bar > 15)) say("missedBar", now);
+      if (state.index === 5 && once("leftRing", state.elapsed > 0 && !state.zone.personalInside)) say("leftRing", now);
       if (state.index === 1) {
         const multiplier = player.boostChargeMultiplier;
         const fired = player.ramBoostActiveUntilMs > now;
@@ -85,13 +104,16 @@ export function createCoachScript() {
       if (state.index === 3) {
         // The hit cuts him off, so his half sentence stays up until he falls.
         if (once("close", distance < 10 && !state.hit)) say("ramClose", now, 9000);
-      } else if (once("bumped", bumped)) say("bumped", now);
+      } else if (once("bumped", bumped)) say(state.index > 3 ? "bumpedAgain" : "bumped", now);
       if (now < until) return;
       if (queued) say(queued, now);
       else line = "";
     },
   };
 }
+
+const openers = ["drive", "boost", "hop", "ram", "cargo", "ring"];
+const passes = ["drivePassed", "boostPassed", "hopPassed", "ramPassed", "cargoPassed", "finale"];
 
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -104,7 +126,7 @@ export function clearPath(a, b) {
 
 /** Drives Kevin between marks. A ram always wins over his own steering. */
 export function createCoachDriver(cart) {
-  let goal = null, dashAt = Infinity, dashed = false, parkedAt = 0, index = -1;
+  let goal = null, path = [], mark = MARKS[3], startAt = 0, hopZ = null, parkedAt = 0;
   const yawOf = q => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
   function face(yaw) {
     cart.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
@@ -114,41 +136,51 @@ export function createCoachDriver(cart) {
     get moving() { return goal != null; },
     /** @returns {{x: number, z: number, yaw: number}} his mark for this lesson */
     begin(state, now) {
-      index = state.index;
-      const { side, ahead, dash } = MARKS[index];
-      const mark = { x: state.x + Math.sign(state.x) * side, z: state.z - ahead };
+      mark = MARKS[state.index];
+      const spot = (side, ahead) => ({ x: state.x + Math.sign(state.x) * side, z: state.z - ahead });
       goal = null;
-      dashed = false;
+      path = (mark.path ?? []).map(([side, ahead]) => spot(side, ahead));
+      hopZ = mark.hopAt == null ? null : state.z - mark.hopAt;
+      startAt = now + (mark.delay ?? 0);
       parkedAt = now;
-      dashAt = dash ? now + 1500 : Infinity;
       cart.isChargingBoost = false;
-      return { ...mark, yaw: dash ? 0 : Math.PI };
+      return { ...spot(mark.side, mark.ahead), yaw: path.length ? 0 : Math.PI };
     },
-    /** @returns {boolean} true on the step his demonstration boost fires */
+    /** @returns {"Boost" | "Hop" | null} the sound of a move he makes on this step */
     update(player, now, dt) {
       const p = cart.body.translation(), v = cart.body.linvel();
       const q = player.body.translation(), w = player.body.linvel();
-      // The ram lesson leaves him parked. Everywhere else, a shove rolls out first.
-      if (index === 3 || p.y < -.5 || (cart.lastRamTimeMs > 0 && now - cart.lastRamTimeMs < 1500)) {
-        goal = null;
+      const pace = Math.hypot(w.x, w.z);
+      // A shove rolls out before he steers again. In the ram lesson he never does.
+      if (p.y < -.5 || (cart.lastRamTimeMs > 0 && (mark === MARKS[3] || now - cart.lastRamTimeMs < 1500))) {
+        goal = hopZ = null;
+        path = [];
         cart.isChargingBoost = false;
         parkedAt = now;
-        return false;
+        return null;
       }
-      let fired = false;
-      if (!dashed && now >= dashAt - 700) cart.isChargingBoost = now < dashAt;
-      if (!dashed && now >= dashAt) {
-        dashed = fired = true;
-        cart.lastRamBoostTimeMs = now;
-        goal = { x: p.x, z: p.z - MARKS[index].dash, top: DASH_SPEED };
+      let move = null;
+      if (!goal && path.length) {
+        const ready = mark.leads ? pace > .3 : now >= startAt;
+        cart.isChargingBoost = Boolean(mark.boosts) && !ready && now >= startAt - 700;
+        if (!ready) return null;
+        goal = { ...path.shift(), top: mark.boosts ? DASH_SPEED : TOP_SPEED };
+        if (mark.boosts) {
+          cart.lastRamBoostTimeMs = now;
+          move = "Boost";
+        }
+      }
+      if (hopZ != null && p.z < hopZ) {
+        hopZ = null;
+        cart.lastHopAtMs = now;
+        cart.body.applyImpulse({ x: 0, y: CONFIG.cart.hop.impulse, z: 0 }, true);
+        move = "Hop";
       }
       const yaw = yawOf(cart.body.rotation());
       if (!goal) {
-        if (now < dashAt) return fired;
-        const speed = Math.hypot(w.x, w.z);
-        if (now - parkedAt > 900 && speed > 3 && Math.hypot(q.x - p.x, q.z - p.z) > 14) {
+        if (!mark.stays && now - parkedAt > 900 && pace > 3 && Math.hypot(q.x - p.x, q.z - p.z) > 14) {
           // Wait further along the player's line, on the side he is already on.
-          const fx = w.x / speed, fz = w.z / speed;
+          const fx = w.x / pace, fz = w.z / pace;
           const side = (p.x - q.x) * -fz + (p.z - q.z) * fx > 0 ? 5.5 : -5.5;
           const next = { x: q.x + fx * 12 - fz * side, z: q.z + fz * 12 + fx * side, top: TOP_SPEED };
           const reach = Math.hypot(next.x, next.z);
@@ -160,24 +192,31 @@ export function createCoachDriver(cart) {
           const turn = wrap(Math.atan2(p.x - q.x, p.z - q.z) - yaw);
           if (Math.abs(turn) > .05) face(yaw + Math.max(-2.4 * dt, Math.min(2.4 * dt, turn)));
         }
-        return fired;
+        return move;
       }
       const dx = goal.x - p.x, dz = goal.z - p.z;
       const left = Math.hypot(dx, dz);
       const near = Math.hypot(q.x - p.x, q.z - p.z) < 4 && (q.x - p.x) * dx + (q.z - p.z) * dz > 0;
       if (left < .5 || near) {
         goal = null;
+        if (!near && path.length) {
+          goal = { ...path.shift(), top: TOP_SPEED };
+          return move;
+        }
+        path = [];
         parkedAt = now;
         cart.body.setLinvel({ x: 0, y: v.y, z: 0 }, true);
-        return fired;
+        return move;
       }
       const turn = wrap(Math.atan2(-dx, -dz) - yaw);
       const heading = yaw + Math.max(-4 * dt, Math.min(4 * dt, turn));
-      const wanted = Math.min(goal.top, Math.sqrt(2 * BRAKING * left)) * Math.max(0, Math.cos(turn));
-      const speed = Math.min(wanted, Math.hypot(v.x, v.z) + (goal.top > TOP_SPEED ? 120 : 26) * dt);
+      // Leading, he keeps just ahead of the player.
+      const top = mark.leads ? Math.max(goal.top, Math.min(27, pace + 4)) : goal.top;
+      const wanted = Math.min(top, path.length ? top : Math.sqrt(2 * BRAKING * left)) * Math.max(0, Math.cos(turn));
+      const speed = Math.min(wanted, Math.hypot(v.x, v.z) + (mark.leads || goal.top > TOP_SPEED ? 120 : 34) * dt);
       face(heading);
       cart.body.setLinvel({ x: -Math.sin(heading) * speed, y: v.y, z: -Math.cos(heading) * speed }, true);
-      return fired;
+      return move;
     },
   };
 }

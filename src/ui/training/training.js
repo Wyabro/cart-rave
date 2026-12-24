@@ -222,7 +222,8 @@ async function start() {
 
     // Feed a local input sample to this private world. No match lifecycle,
     // scoring store, transport, or campaign progression runs in training.
-    if (coached(state.index) && driver.update(player, now, dt)) play("Boost");
+    const move = coached(state.index) && driver.update(player, now, dt);
+    if (move) play(move);
     const boosting = player.ramBoostActiveUntilMs > now;
     runFixedPhysicsStep({
       world, eventQueue, remoteInputs, allCarts: active, localCart: player, isHost: true, dt, now,
@@ -239,6 +240,7 @@ async function start() {
     if (state.hit && !hit) play("cart-crash");
     const coachAt = bot.body.translation();
     script.update(state, { player, outcome, bumped: bot.lastRamTimeMs > 0,
+      missed: state.z - pos.z > state.gates[state.cleared] + .65,
       distance: Math.hypot(coachAt.x - pos.x, coachAt.z - pos.z) }, now);
     showCoach(script.line);
     if ((state.rush?.slots[0].load ?? state.cleared) > pickups && !outcome) play("stamp-ready");
