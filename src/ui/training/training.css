@@ -1,9 +1,9 @@
 * { box-sizing:border-box }
-:root { --ink:#09091af2; --accent:#22e6ff; --pad:clamp(10px,2.4vw,36px); color:white; background:#100f1d; font:400 clamp(13px,1.45vw,24px)/1.25 "Russo One",sans-serif }
+:root { --panel:#09091af2; --accent:#22e6ff; --pad:clamp(10px,2.4vw,36px); color:white; background:#100f1d; font:400 clamp(13px,1.45vw,24px)/1.25 "Russo One",sans-serif }
 body { margin:0; overflow:hidden; touch-action:none; user-select:none }
 #deck { position:fixed; inset:0; width:100%; height:100%; outline:none }
 main { position:fixed; inset:max(12px,env(safe-area-inset-top)) var(--pad) max(12px,env(safe-area-inset-bottom)); pointer-events:none }
-section,aside,#prompt,#loading,#status { background:var(--ink); border-radius:9px; padding:.8em 1.1em; width:fit-content }
+section,aside,#prompt,#loading,#status { background:var(--panel); border-radius:9px; padding:.8em 1.1em; width:fit-content }
 #card { border-left:6px solid var(--accent); max-width:58vw }
 small { display:block; color:var(--accent); letter-spacing:.07em }
 h1,h2 { font:inherit; font-size:2em; margin:.06em 0 }
@@ -18,12 +18,15 @@ aside { position:absolute; right:0; top:0; width:min(16em,34vw); font-size:.95em
 #loading,#finish { top:40%; max-width:90vw }
 #prompt { bottom:3vh; display:flex; align-items:center; gap:.85em; font-size:1.14em; border-bottom:3px solid var(--accent); max-width:58vw }
 #keys { display:flex; gap:.4em }
+#prompt { flex-wrap:wrap; justify-content:center }
+#coach { flex-basis:100%; color:white; font-size:1rem; font-weight:400 }
+#coach b { color:#5cb3ff; font-weight:400; letter-spacing:.07em; margin-right:.6em }
 kbd,button { font:inherit; font-size:.85em; border:0; border-radius:5px; color:#09091a; background:white; padding:.5em .8em; white-space:nowrap; text-transform:uppercase }
 kbd { box-shadow:0 4px #686678; min-width:2.2em }
 kbd.down,#solo { background:var(--accent) }
 kbd.down { transform:translateY(2px); box-shadow:0 2px #445061 }
 nav { position:absolute; bottom:0; right:0; display:flex; gap:.4em }
-button { pointer-events:auto; cursor:pointer; min-height:40px; color:white; background:var(--ink); border:1px solid #ffffff61 }
+button { pointer-events:auto; cursor:pointer; min-height:40px; color:white; background:var(--panel); border:1px solid #ffffff61 }
 button:is(:hover,:focus-visible) { outline:2px solid var(--accent); outline-offset:-3px }
 #solo { color:#07091a }
 #finish { padding:1.25em 2em; border-top:4px solid var(--accent) }
@@ -52,7 +55,8 @@ button:is(:hover,:focus-visible) { outline:2px solid var(--accent); outline-offs
   #card { max-width:56vw }
   #finish { width:90vw; top:33% }
   nav { flex-direction:column; top:6em; bottom:auto }
-  #prompt { flex-direction:column; gap:.5em }
+  #prompt { flex-flow:column nowrap; gap:.5em }
+  #coach { flex-basis:auto }
 }
 
 #hud { --hud-face:"Russo One",sans-serif; --color-cyan:#22e6ff }

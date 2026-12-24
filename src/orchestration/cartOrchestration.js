@@ -1286,7 +1286,7 @@ function onBoostRelease(cart) {
 /**
  * Auto-Charge Boost cancel callback — invoked by `applyArcadeControls` when the
  * player releases the boost button before 100ms of charging. Stops the looping
- * charge-up SFX silently (no boost sound, no visual pulse).
+ * charge-up SFX. The local driver gets a light cue that the press was too short.
  *
  * @param {ReturnType<typeof createCart>} cart
  */
@@ -1299,6 +1299,11 @@ function onBoostCancel(cart) {
     AudioManager.stopSfx("chargeUp", cart.chargeUpSfxId);
     cart.chargeUpSfxId = null;
   }
+  // * The countdown and podium input lock also cancels, but clears the start time first.
+  if (!cart.boostChargeStartedAtMs || cart !== localCartForConnId()) return;
+  AudioManager.playSfx("hop", undefined, { rate: 1.9, volume: 0.3 });
+  HUD.noteBoostCancel();
+  hapticPulse(0, 0.2, 25);
 }
 
 // * Local-input hop with a grounded gate: blocks air-hops / chain-hops (the human path

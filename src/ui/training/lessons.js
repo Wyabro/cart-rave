@@ -7,8 +7,8 @@ import { createCheckoutRush } from "../../modes/checkoutRush.js";
 const rows = [
   ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
   ["Boost", "Try a short burst and a full charge.", -14, 21, "#ffdb5b", "Both boosts mastered"],
-  ["Hop", "Hop over the light bar. You can steer in the air.", -14, 18, "#ff55d7", "Tip · Hop while turning to drift"],
-  ["Ram", "Knock the bot off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
+  ["Hop", "Hop over all three light bars. You can steer in the air.", -16, 26, "#ff55d7", "Tip · Hop while turning to drift"],
+  ["Ram", "Knock Kevin off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
   ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
   ["Blue Light", "Stay in the blue ring to score.", -18, 13, "#22e6ff", "Point earned"],
 ];
@@ -19,6 +19,8 @@ export function beginLesson(index) {
   const info = index === lessons.length ? practice : lessons[index];
   const { x, z } = info;
   const gates = index === 0 ? [10, 20, 30] : [];
+  // Spaced so that a cart at top speed lands before the next bar.
+  const bars = index === 2 ? [10, 28.5, 47] : [];
   const rush = index === 4 ? createCheckoutRush({
     homes: [8, 16, 24].map(d => ({ x, z: z - d })),
     checkout: { x, z: z - 34, radius: 3.4 },
@@ -29,9 +31,26 @@ export function beginLesson(index) {
     personalProgress01: 0, warnRemainingMs: null,
   } : null;
   return {
-    index, info, x, z, gates, rush, zone, cleared: 0, hit: false, elapsed: 0,
-    short: false, full: false, charging: false, tooQuick: false, banked: 0, bar: 15,
+    index, info, x, z, gates, bars, rush, zone, cleared: 0, hit: false, elapsed: 0,
+    short: false, full: false, charging: false, tooQuick: false, banked: 0, hoppedAt: 0,
   };
+}
+
+/** @returns {string} the boost lesson's prompt. `spent` covers the burst and its cooldown. */
+export function boostHint(state, player, spent, pct) {
+  const short = state.short;
+  if (spent) {
+    const multiplier = player.boostChargeMultiplier;
+    const partial = multiplier > .5 && multiplier < CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
+    if (partial) return short ? "Too early. Hold until it fires" : "Release sooner for a short burst";
+    return short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
+  }
+  if (player.isChargingBoost) {
+    if (short) return "Keep holding until it fires";
+    return pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
+  }
+  if (state.tooQuick) return short ? "Too quick. Hold until it fires" : "Press a little longer, then release";
+  return short ? "Hold for full boost" : "Hold briefly, then release";
 }
 
 export function advanceLesson(state, player, bot, now, dt) {
@@ -62,10 +81,20 @@ export function advanceLesson(state, player, bot, now, dt) {
       if (state.charging) state.tooQuick = false;
       break;
     }
-    case 2:
-      if (Math.abs(distance - state.bar) <= 1.5 && Math.abs(dx) <= 6 && player.hopAirborne && p.y > .65) return "passed";
-      if (distance > state.bar + 1.5 && state.bar < 39) state.bar += 12;
+    case 2: {
+      // One bar per hop, in any order and either direction, so a missed bar
+      // can be hopped on the way back.
+      if (player.lastHopAtMs !== state.hoppedAt && Math.abs(dx) <= 6 && player.hopAirborne && p.y > .65) {
+        const i = state.bars.findIndex(bar => Math.abs(distance - bar) <= 1.5);
+        if (i >= 0) {
+          state.bars.splice(i, 1);
+          state.cleared++;
+          state.hoppedAt = player.lastHopAtMs;
+          if (!state.bars.length) return "passed";
+        }
+      }
       break;
+    }
     case 3:
       state.hit ||= bot.lastRamTimeMs > 0;
       if (state.hit && bot.body.translation().y < -2) return "passed";

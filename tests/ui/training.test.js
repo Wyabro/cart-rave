@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceLesson, beginLesson } from "../../src/ui/training/lessons.js";
+import { advanceLesson, beginLesson, boostHint } from "../../src/ui/training/lessons.js";
 
 function course(index) {
   const state = beginLesson(index);
@@ -42,15 +42,35 @@ describe("Sundial training", () => {
     expect(step(5)).toBe("passed");
   });
 
-  it("offers another bar after a miss and accepts a straight airborne hop", () => {
+  it("explains cancelled and partial boosts before and after the short burst", () => {
+    const { state, player } = course(1);
+    expect(boostHint(state, player, false, 0)).toBe("Hold briefly, then release");
+    state.tooQuick = true;
+    expect(boostHint(state, player, false, 0)).toBe("Press a little longer, then release");
+    player.boostChargeMultiplier = .7;
+    expect(boostHint(state, player, true, 0)).toBe("Release sooner for a short burst");
+    state.short = true;
+    expect(boostHint(state, player, true, 0)).toBe("Too early. Hold until it fires");
+    expect(boostHint(state, player, false, 0)).toBe("Too quick. Hold until it fires");
+    player.boostChargeMultiplier = .3;
+    expect(boostHint(state, player, true, 0)).toBe("Short burst! Next, hold for full boost");
+  });
+
+  it("asks for three hops and lets a missed bar be hopped on the way back", () => {
     const { step, state, player, pos } = course(2);
-    expect(step(15)).toBeNull();
-    expect(step(17)).toBeNull();
-    expect(state.bar).toBe(27);
     pos.y = 1;
-    expect(step(27)).toBeNull();
-    player.hopAirborne = true;
-    expect(step(27)).toBe("passed");
+    expect(step(10)).toBeNull();
+    expect(state.cleared).toBe(0);
+    Object.assign(player, { hopAirborne: true, lastHopAtMs: 1000 });
+    step(28.5);
+    expect(step(47)).toBeNull();
+    expect(state.cleared).toBe(1);
+    player.lastHopAtMs = 2000;
+    step(47);
+    expect(state.bars).toEqual([10]);
+    player.lastHopAtMs = 3000;
+    expect(step(10)).toBe("passed");
+    expect(state.cleared).toBe(3);
   });
 
   it("keeps free practice open without objectives", () => {

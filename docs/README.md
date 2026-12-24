@@ -7,7 +7,7 @@
 | What should I work on? | [Current tasks and owners](../TASKS.md) |
 | Where are the approved animations? | [GSAP arena titles](../src/ui/arenaIntroTitle.js), [Lottie unlocks](../src/ui/rewardMotion.js) and [HUD stamps](../src/ui/hudStamp.js). See the Rive entries below for gauges, cards and menus. |
 | Where are the Three Quarks effects? | [Contact](../src/effects/contactFx.js), [surfaces](../src/effects/surfaceFx.js), [Sundial](../src/effects/sundialFx.js) and [events](../src/effects/eventParticles.js). |
-| Where is How to Play? | [Sundial training](../training.html), [practice world](../src/ui/training/training.js), [objectives](../src/ui/training/lessons.js), [markers](../src/ui/training/course.js), [prompts](../src/ui/training/guide.js) |
+| Where is How to Play? | [Sundial training](../training.html), [practice world](../src/ui/training/training.js), [objectives](../src/ui/training/lessons.js), [markers](../src/ui/training/course.js), [prompts](../src/ui/training/guide.js), [Kevin](../src/ui/training/coach.js) |
 | How do I build a campaign scene? | [Cinematic workflow · all eight passes with GSAP](guides/cinematic-workflow.md) or [review one pass at a time](guides/cup-cinematics.md) |
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
 | How do we test demand? | [Steam marketing and sales scenarios](./planning/steam-marketing.md) |
