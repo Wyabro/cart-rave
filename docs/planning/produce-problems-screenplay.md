@@ -183,11 +183,11 @@ Local evidence lives in `.diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-
 
 **04–08 s.** Kevin rolls half a wheel closer, as if sharing confidential information.
 
-> **Kevin** “I’ve had this color since I saw you with it. That’s identity theft.”
+> **Kevin** “First my color, now my whole look? That’s identity theft.”
 
 **08–10 s.** Karen slides a complaint form toward the player. Kevin intercepts it. He is the one filing. Cut to the existing award screen.
 
-Play the repeated opening sentence as Kevin quoting himself for the record. If both scenes run close together, test a shorter alternate take of just “That’s identity theft.” The full line is the default. Preserve the [existing film](shift-cups-work.md#identity-theft) as a timing reference. Use the customized in-engine cart for the new cut.
+This escalates Scene 2 (“I’ve had this color since I saw you with it.”) instead of repeating it verbatim once Kevin has copied both paint and pattern. Preserve the [existing film](shift-cups-work.md#identity-theft) as a timing reference until the customized in-engine cut replaces `public/cinematics/identity-theft.mp4`.
 
 ## Scene 6 · Freight Elevator
 

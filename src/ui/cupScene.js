@@ -27,7 +27,7 @@ function playIdentityCut(dialog, reducedMotion, signal, finish) {
     video.pause();
     slate.hidden = false;
     dialog.querySelector("b").textContent = "KEVIN";
-    dialog.querySelector(".cs-words span").textContent = "I’ve had this color since I saw you with it. That’s identity theft.";
+    dialog.querySelector(".cs-words span").textContent = "First my color, now my whole look? That’s identity theft.";
     dialog.querySelector("button").textContent = "Continue";
   };
   if (reducedMotion) return fallback();
