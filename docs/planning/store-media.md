@@ -26,7 +26,7 @@ See the [sample Steam AI disclosure](steam-ai-disclosure.md) before preparing th
 
 | Files | Evidence and action before public use |
 |---|---|
-| 24 new voice clips in public/sounds/cup | The [recording sheet](produce-problems-audio.md) covers 19 prototype voices including four additions, plus 20 VHS, Break Room and PP03–08 takes. Replace all 39 temporary desktop voices and document final performances. Check the separate voice mix in identity-theft.mp4 too. |
+| 24 new voice clips in public/sounds/cup | The [recording sheet](produce-problems-audio.md) covers 19 prototype voices including four additions, plus 20 VHS, Break Room and PP03–08 takes. Replace the 34 active temporary desktop voices and document final performances (the standalone `identity-theft.mp4` prototype film has been retired). |
 | 3 scores, 4 stamp cues and unlock.opus | Original score generators in scripts/render-orientation-score.mjs and scripts/cine/{principle,lift}-score.mjs. [Credits](../reference/CREDITS.md) identify synthesized stamps and the rendered reward chime. No external samples identified in these records. |
 | last-checkout-1/2.opus and 4 src/music/*.bin files | [Track notes](../reference/music.md) identify Wyatt's two Checkout MP3s. See the Suno confirmation above. The four binary files are beat analysis from scripts/analyze-rave-music.cjs, tied to the original Cart Rave and Night Shift tracks below. |
 | drift-caster.wav and drift-ready.wav | f1cecc29 and src/effects/driftFeedback.js establish use. Locate recordings, synthesis source or sample terms. Check the underlying samples for the earlier 11 [cinematic mixes](camera-feel.md) as well. |

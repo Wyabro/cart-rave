@@ -95,11 +95,10 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 | `song2.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
 | `song3.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
 | `song4.opus` | Music | Created with Suno | Wyatt confirmed Suno Pro. |
-| `cup/` dialogue | Temporary Chapter 1 dialogue | Microsoft Zira Desktop and David Desktop | 39 [internal timing takes](../planning/produce-problems-audio.md). Replace and document final performances before release. |
-| `cup/orientation-score.opus`, `cup/PP03-fanfare.opus`, `cup/PP06-ascent.opus` | Chapter 1 scores | Original project synthesis | [Generator sources](../planning/store-media.md) |
+| `cup/` dialogue | Temporary Chapter 1 & Chapter 2 dialogue | Microsoft Zira, David, and Mark (Windows SAPI) | 39 Chapter 1 [internal timing takes](../planning/produce-problems-audio.md) + 5 Chapter 2 Scene 1 (`UB01_*.opus`) [temporary timing takes](../planning/unauthorized-break-screenplay.md#audio--temporary-voice-status). Replace and document final performances before release. |
+| `cup/orientation-score.opus`, `cup/PP03-fanfare.opus`, `cup/PP06-ascent.opus`, `cup/UB01-patrol.opus` | Chapter 1 & Chapter 2 scores | Original project synthesis | [Generator sources](../planning/store-media.md) and [`scripts/cine/zero-tolerance-score.mjs`](../../scripts/cine/zero-tolerance-score.mjs) |
 | `last-checkout-1.opus`, `last-checkout-2.opus` | Music | Wyatt supplied Checkout.mp3 and Checkout (1).mp3 | Input rights pending |
 | `src/effects/drift-caster.wav`, `src/effects/drift-ready.wav` | Drift feedback | GAME-15 | Source records pending |
-| `cinematics/identity-theft.mp4` | Kevin’s Chapter 1 film | Original Cart Clash scene and temporary voice and sound mix | Internal playtest. Replace the temporary voice and check audio rights before release. |
 | `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
 | `storerooms.opus`, `storerooms2.opus` | Music | Mixcraft exports, 3df86b8e | Track inputs pending |

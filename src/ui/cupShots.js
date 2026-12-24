@@ -1,3 +1,4 @@
+import {zeroToleranceBeats,zeroToleranceLines} from "./zeroToleranceShots.js";
 import {lateShots} from "./lateShots.js";
 import {managerCut} from "./managerShots.js";
 import {dennisLines,dennisBeats} from "./dennisShots.js";
@@ -35,6 +36,7 @@ export const cupLines = {
   ...dennisLines,
   GARY_008: "Produce remains under my supervision.",
   GARY_009: "Again? Very well.",
+  ...zeroToleranceLines,
 };
 
 const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration, title, line, at });
@@ -75,6 +77,7 @@ export function cupShots(scene, context) {
       return levelId === "backrooms" ? [boarding, arrival] : [boarding, shot("dispatch", 1.65), arrival];
     }
     case "late": return lateShots();
+    case "zeroTolerance": return zeroToleranceBeats.map(b=>({...b}));
     case "gary": return retry?managerCut(scene,context):dennisBeats(rank);
     case "refrigeration":
     case "loss":

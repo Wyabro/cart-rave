@@ -12,6 +12,7 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { getActiveGamepad } from "../input.js";
+import { playCheckoutBell } from "../sfxSynth.js";
 
 const anchors = { clock: -5.9, schedule: -3.1, locker: 3.1, arcade: 5.9 };
 const deadZone = n => Math.abs(n) > .18 ? n : 0;
@@ -67,6 +68,7 @@ export function createBreakRoomView(canvas, progress, actions) {
   const assets = new Set();
   const abort = new AbortController();
   let drive = createBreakRoomDrive(scene, progress, toys);
+  let lunches = 0;
 
   function stock(owner, model, index, x, y, z, h, r) {
     const mesh = new THREE.Group();
@@ -222,7 +224,10 @@ export function createBreakRoomView(canvas, progress, actions) {
       rival.hub.rotation.y=watching ? 1.1+glance : space.yaw+glance;
       rival.actor.update(dt,elapsed+space.x,"idle");
     }
-    room.update(dt, elapsed, drive.fridgeOpen);
+    // The microwave dings once for each lunch it gives up.
+    if (drive.lunchesServed > lunches) playCheckoutBell();
+    lunches = drive.lunchesServed;
+    room.update(dt, elapsed, drive.fridgeOpen, drive.lunchOpen);
 
     const shift = anchors[selected] || 0;
     const lerp = progress.reducedMotion || elapsed < .01 ? 1 : 1 - Math.exp(-dt * 10);

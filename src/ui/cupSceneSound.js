@@ -8,12 +8,13 @@ export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
   const fanfare=shots[0]?.principle||shots[0]?.dennis;
+  const patrol=shots[0]?.zeroTolerance;
   const lift=shots[0]?.timeline?.destination==="rooftop";
-  const score = lift || fanfare || shots.some(shot => shot.tape != null)
-    ? fetch(publicUrl(lift?"sounds/cup/PP06-ascent.opus":fanfare?"sounds/cup/PP03-fanfare.opus":"sounds/cup/orientation-score.opus"), { signal }).then(async response => {
+  const score = lift || fanfare || patrol || shots.some(shot => shot.tape != null)
+    ? fetch(publicUrl(lift?"sounds/cup/PP06-ascent.opus":patrol?"sounds/cup/UB01-patrol.opus":fanfare?"sounds/cup/PP03-fanfare.opus":"sounds/cup/orientation-score.opus"), { signal }).then(async response => {
       if (!response.ok) throw Error(String(response.status));
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (!signal.aborted) for (const shot of shots) if (lift || shot.principle || (shot.dennis && shot.startSec<9) || shot.tape != null) shot.score = buffer;
+      if (!signal.aborted) for (const shot of shots) if (lift || shot.zeroTolerance || shot.principle || (shot.dennis && shot.startSec<9) || shot.tape != null) shot.score = buffer;
     }).catch(error => {
       if (!signal.aborted) console.warn("[Shift Cups] Missing scene score", error);
     }) : null;
@@ -75,7 +76,7 @@ export function createCupSceneSound() {
     cue(id, offset = 0, shot = null) {
       if (ctx.state !== "running") return;
       const picture = shot?.pictureDuration ?? shot?.duration;
-      const musicAt=shot?.timeline?.replay?24.9:shot?.timeline||shot?.principle||shot?.dennis?shot.startSec:shot?.tape;
+      const musicAt=shot?.timeline?.replay?24.9:shot?.timeline||shot?.zeroTolerance||shot?.principle||shot?.dennis?shot.startSec:shot?.tape;
       if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
@@ -105,6 +106,44 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if(shot?.zeroTolerance){
+        if(id==="checkpoint"){
+          scrape(.12,2.4,.055,.94);
+          fx(.18,84,2.5,.034,98);
+        }
+        if(id==="undercover"){
+          fx(.18,1480,.055,.085,620);scrape(.17,.08,.09,.35);
+          fx(1.38,1046,.52,.072);fx(1.44,1568,.44,.045);
+          scrape(1.46,.86,.145,.88);
+          fx(2.86,134,.18,.082,48);
+        }
+        if(id==="blocked"){
+          fx(.05,126,.22,.11,44);scrape(.06,.34,.105,.82);
+        }
+        if(id==="compromised"){
+          fx(.10,420,.09,.092,175);scrape(.12,.42,.11,.74);
+          fx(.24,1520,.052,.08,660);
+          scrape(1.76,1.65,.165,.89);
+          for(const at of [1.92,2.24,2.58,2.94])fx(at,168,.075,.054,82);
+        }
+        if(id==="searchlight"){
+          fx(.05,196,.15,.165,48);fx(.08,620,.34,.07,470);
+          scrape(.18,1.55,.14,.91);
+          fx(.95,310,.46,.098,1180);
+        }
+        if(id==="sixteen"){
+          fx(.04,1680,.06,.08,820);fx(.06,120,1.4,.036,122);
+          scrape(1.75,1.05,.13,.89);
+          fx(1.90,380,.56,.112,1640);
+        }
+        if(id==="lockdown"){
+          scrape(.08,.48,.13,.84);fx(.10,185,.44,.072,94);
+          fx(.62,138,.34,.24,34);scrape(.61,.16,.26,.42);
+          for(const [i,at] of [.68,1.38,2.08].entries())fx(at,880,.14,.075-i*.012,740);
+          fx(2.18,1480,.05,.075,620);scrape(2.17,.07,.085,.35);
+        }
+        return;
+      }
       if(shot?.late){
         if(id==="trophy"){
           fx(.51,124,.19,.13,54);fx(.52,1246,.84,.064);fx(.69,852,.53,.034);

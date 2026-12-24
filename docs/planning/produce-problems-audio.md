@@ -66,7 +66,6 @@ Young sports commentator. Imagine a stadium full of fans. “Rival” rhymes wit
 | KEVIN_001 | *(Unused prototype — skip for Ch. 1)* | Finally. A worthy rival. | 2.2 s | Retired from active Chapter 1 scenes. |
 | KEVIN_008 | Night Shift trip (Scene 6) | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
 | KEVIN_013 | After matching the glasses (Scene 6) | Stop doing that. | 1.46 s | Blame the player. |
-| PP_ID_KEVIN_01 | Identity Theft accusation (in-engine replacement) | First my color, now my whole look? That’s identity theft. | 3.5 s | Total conviction; he genuinely believes he has a legal case. Replaces the earlier baked MP4 line. |
 
 ### Wayne
 
@@ -115,7 +114,7 @@ The master mute covers all three groups. All scene cues play once. The game fade
 
 ## CH1-CUT audit (2026-12-23)
 
-All 42 `.opus` files in `public/sounds/cup/` were verified against active shot tables in `src/ui/cupShots.js` and `src/ui/*Shots.js`, and all 10 scenes plus Identity Theft were verified in live Chrome WebGL GPU playback (`.diag-captures/ch1-cut/report.json`).
+All 42 `.opus` files in `public/sounds/cup/` were verified against active shot tables in `src/ui/cupShots.js` and `src/ui/*Shots.js`, and all 10 live scenes were verified in Chrome WebGL GPU playback (`.diag-captures/ch1-cut/report.json`). The standalone `public/cinematics/identity-theft.mp4` prototype film was retired on Wyatt’s approval (2026-12-23); Scene 2 (*Personal Expression*) and Scene 6 (*Freight Elevator*) carry Kevin’s copying gag while the Identity Theft stamp and headset/glasses rewards remain unchanged.
 
 ### Remaining temporary audio
 
@@ -134,14 +133,13 @@ All 42 `.opus` files in `public/sounds/cup/` were verified against active shot t
   - **Unused**: `KAREN_001.opus` (“This cart is still in its packaging.”), `KEVIN_001.opus` (“Finally. A worthy rival.”).
   - **Unreachable in Chapter 1** (generic dock `travel` fallback only): `KAREN_003.opus`, `KAREN_014.opus`, `WAYNE_001.opus`. Skip recording these unless Wyatt keeps them for Chapters 2–6.
 - **3 temporary scene score tracks**: `orientation-score.opus` (Scene 1), `PP03-fanfare.opus` (Scene 3 & Scene 8 opening), `PP06-ascent.opus` (Scene 6).
-- **Baked prototype film**: `public/cinematics/identity-theft.mp4` (temporary Zira voice, temporary music/SFX mix, burned-in English captions, fixed pink `Cart #128` look instead of the player's customized cart).
 - **Synthesized cues & boss music**: All scene Foley/ambience and the Scene 9 victory choir chord remain Web Audio synth in `src/ui/cupSceneSound.js`. Gary’s boss fight still uses ordinary Storerooms music + synth cues; Gary’s 11 in-fight text barks (`src/modes/garyFight.js`) have no voice takes.
 
 ### Dialogue & clarity updates (applied 2026-12-23)
 
 1. **Preserved “That was organic.” for Scene 9 Victory (`GARY_001`)**: Replaced Gary’s duplicate Phase 1 first returned-banana bark (`src/modes/garyFight.js:316`) with **“Returns require a receipt!”** so `GARY_001` lands fresh at defeat.
 2. **Removed Karen crossover bark**: Replaced Gary’s Phase 1 second un-dazed ram shrug (`src/modes/garyFight.js:326`, formerly “Please take a number.”) with **“Do not squeeze the management.”** to stay 100% Produce Department and keep Karen’s ticket dispenser distinct.
-3. **Escalated Kevin’s Identity Theft accusation**: Updated the fallback caption (`src/ui/cupScene.js:30`), screenplay (`PP_ID_KEVIN_01`), and cast sheet from repeating Scene 2’s `BR_KEVIN_02` verbatim to **“First my color, now my whole look? That’s identity theft.”** Note: the pre-rendered prototype video `public/cinematics/identity-theft.mp4` still carries the earlier baked temp audio/captions and fixed pink `Cart #128` until replaced by the customized in-engine scene.
+3. **Retired standalone `identity-theft.mp4` cutscene**: Removed the 8.5 MB pre-rendered `CART #128` prototype video, `playIdentityCut()` in `src/ui/cupScene.js`, the Cinematics shelf entry, and the auto-play trigger in `menuPlayEntry.js`. Scene 2 (*Personal Expression*) and Scene 6 (*Freight Elevator*) carry Kevin’s copying gag; earning the Identity Theft stamp goes straight to standings with the Headset and Sports glasses rewards intact.
 4. **Flagged 5 unused/unreachable legacy IDs as skip for Chapter 1**: Marked `KAREN_001`, `KEVIN_001`, `KAREN_003`, `KAREN_014`, and `WAYNE_001` in the recording tables above so Wyatt does not waste voice recording time on unreachable lines.
 5. **Cold first-frame spike on Scenes 1 & 10**: On RTX 4090 WebGL High, all 10 scenes ran at a 3.6 ms median (p95 3.7–7.2 ms on Scenes 2–10), except cold first-ever draws of Scene 1 (`max 432 ms`) and auto-triggered Scene 10 (`max 411 ms`, dropping to `7.1 ms` on warm replay) because `opening` and `late` lack a `warm()` pre-pass.
 

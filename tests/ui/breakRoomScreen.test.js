@@ -96,7 +96,8 @@ it("offers full cuts after their milestones without starting a match or boss fig
   press("ArrowDown");
   expect(document.activeElement.dataset.replay).toBe("travel-3");
   const cuts = () => Array.from(room.querySelectorAll("[data-replay]"), el => el.dataset.replay);
-  expect(cuts().slice(-8)).toEqual(["travel-0", "travel-1", "travel-2", "travel-3", "travel-4", "identity", "gary", "loss"]);
+  expect(cuts().slice(-7)).toEqual(["travel-0", "travel-1", "travel-2", "travel-3", "travel-4", "gary", "loss"]);
+  expect(cuts()).not.toContain("identity");
   document.activeElement.click();
   expect(actions.replay).toHaveBeenCalledWith(expect.objectContaining({
     cue: "travel", context: { levelId: "rooftop", rank: 2 },

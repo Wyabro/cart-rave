@@ -6,7 +6,7 @@
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
 3. [The Third Principle](#scene-3--the-third-principle) · Match 1. Wayne, Gary and Dennis.
 4. [Employee of the Month](#scene-4--employee-of-the-month) · Match 2. Gary delivers a performance review.
-5. [On the Road](#scene-5--on-the-road) · Match 3. Wayne checks the passenger list. [Identity Theft](#identity-theft) follows its actual award.
+5. [On the Road](#scene-5--on-the-road) · Match 3. Wayne checks the passenger list.
 6. [Freight Elevator](#scene-6--freight-elevator) · Match 4. Preserve the approved Night Shift trip.
 7. [Staff Refreshments](#scene-7--staff-refreshments) · Match 5. Kevin notices the display.
 8. [Where’s Dennis?](#scene-8--wheres-dennis) · Qualification. Gary finally steps in.
@@ -175,19 +175,9 @@ The first trip to Match 3 plays the 13-second truck scene. Retries keep the 1.6-
 
 Local evidence lives in `.diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --road` for delivery and `node scripts/check-opening-continuity.mjs --road` for campaign checks.
 
-### Identity Theft
+### Identity Theft *(retired standalone cut)*
 
-**10 seconds · Once, when the reward is earned.** This can occur before or after Match 3. The [award rule](../../src/progression/staff.js) requires two finishes ahead of Kevin. Preserve the reward even when the scene is skipped. Do not make a player win another race to advance the story.
-
-**00–04 s.** At the results board, show the player's real name ahead of Kevin. A polished loading door reflects two carts with the same paint. Kevin checks his reflection, then the player. Use his actual copied features.
-
-**04–08 s.** Kevin rolls half a wheel closer, as if sharing confidential information.
-
-> **Kevin** “First my color, now my whole look? That’s identity theft.”
-
-**08–10 s.** Karen slides a complaint form toward the player. Kevin intercepts it. He is the one filing. Cut to the existing award screen.
-
-This escalates Scene 2 (“I’ve had this color since I saw you with it.”) instead of repeating it verbatim once Kevin has copied both paint and pattern. Preserve the [existing film](shift-cups-work.md#identity-theft) as a timing reference until the customized in-engine cut replaces `public/cinematics/identity-theft.mp4`.
+Wyatt retired the standalone `identity-theft.mp4` cutscene on 2026-12-23 so Scene 2 (*Personal Expression*) and Scene 6 (*Freight Elevator*) carry Kevin’s copying gag without repeating the paint line or showing the outdated fixed-pink `CART #128` video. The [Identity Theft Time Card stamp](../../src/progression/staff.js) (two finishes ahead of Kevin) and its Headset + Sports glasses rewards remain unchanged.
 
 ## Scene 6 · Freight Elevator
 
@@ -397,7 +387,6 @@ Use the dialogue above as subtitles. Record new takes separately. Keep existing 
 | PP04_GARY_01 | 00–03.5 | Warm professional approval. |
 | PP04_GARY_02 | 05–08 | Proud of the extra shift. |
 | PP05_WAYNE_01 | 00–04 | State the inventory count as a fact. |
-| PP_ID_KEVIN_01 | 04–08 | He believes he has a case. |
 | PP07_GARY_01 | 00–04 | Make “qualifying” sound generous. |
 | PP08_GARY_01 | 11–13 | Quiet concern. The anger comes later. |
 | PP08_KEVIN_01 | 15–18 | Offended on Gary’s behalf. |

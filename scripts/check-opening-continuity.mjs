@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
+const zeroTolerance=process.argv.includes("--zero-tolerance");
 const late=process.argv.includes("--late");
-const manager=late||process.argv.includes("--manager");
+const manager=zeroTolerance||late||process.argv.includes("--manager");
 const dennis=process.argv.includes("--dennis");
 const snacks=process.argv.includes("--refreshments");
 const lift=process.argv.includes("--lift");
 const road=process.argv.includes("--road");
-const dir=late?".diag-captures/cine-ch1-s10-one-minute-late/pass-07/":manager?".diag-captures/cine-ch1-s9-acting-manager/pass-07/":dennis?".diag-captures/cine-ch1-s8-wheres-dennis/revision-2/pass-07/":snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
+const dir=zeroTolerance?".diag-captures/cine-ch2-s1-zero-tolerance/pass-07/":late?".diag-captures/cine-ch1-s10-one-minute-late/pass-07/":manager?".diag-captures/cine-ch1-s9-acting-manager/pass-07/":dennis?".diag-captures/cine-ch1-s8-wheres-dennis/revision-2/pass-07/":snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});
@@ -42,7 +43,7 @@ async function run(mode){
       const first=manager?mode.startsWith("phase"):mode==="match"||mode==="second"||mode==="retry";
       const wins=manager||dennis?5:(first?0:1)+(snacks?4:lift?3:road?2:award?1:0);
       const defeat=manager&&mode.startsWith("defeat")?Number(mode.slice(6)):0;
-      const cue=late?"late":first?"gary":defeat?"loss":mode==="cold"?"refrigeration":"victory";
+      const cue=zeroTolerance?"zeroTolerance":late?"late":first?"gary":defeat?"loss":mode==="cold"?"refrigeration":"victory";
       const replay=manager?cue:dennis?"gary":snacks?"travel-4":lift?"travel-3":road?"travel-2":award?"travel-1":"travel-0";
       const profile={openingSeen:true,memories:{attempts:wins,retries:0,complaints:0,
         aheadOf:{kevin:wins,karen:wins,wayne:wins},reactionId:!wins?null:"kevin"},run:{runId:"third",difficulty:"medium",active:null,attempt:wins,
@@ -50,13 +51,13 @@ async function run(mode){
       if(manager){
         const phase=first?Number(mode.slice(5)):mode==="cold"?3:1;
         const losses=defeat||1;
-        profile.gary={starts:losses+1,phase,losses,wins:late||cue==="victory"?1:0,active:false,cleanWin:false,bananaKO:false};
+        profile.gary={starts:losses+1,phase,losses,wins:zeroTolerance||late||cue==="victory"?1:0,active:false,cleanWin:false,bananaKO:false};
       }
       if(dennis){
         if(mode==="second")for(const result of profile.run.results)result.order=["wayne","player","karen","kevin"];
         if(!first||mode==="retry")profile.gary={starts:1,phase:1,losses:1,wins:0,active:false,cleanWin:false,bananaKO:false};
       }
-      if(late&&mode!=="return")profile.lateSeen=true;
+      if((zeroTolerance||late)&&mode!=="return")profile.lateSeen=true;
       const raw=JSON.stringify({version:2,revision:3,data:profile});
       await p.evaluate(raw=>localStorage.cartRaveCupSaveA=raw,raw);
       await enter();
@@ -80,29 +81,29 @@ async function run(mode){
       await cut.waitFor();
       const at=async id=>p.waitForSelector('#cr-cup-scene[data-shot="'+id+'"]',{timeout:38000});
       if(mode==="early")await p.keyboard.press("Escape");
-      if(mode==="mid"){if(late)await at("assignment");else if(manager)await cut.locator(".cs-words span").filter({hasText:"That was organic."}).waitFor();else await at(dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
+      if(mode==="mid"){if(zeroTolerance)await at("blocked");else if(late)await at("assignment");else if(manager)await cut.locator(".cs-words span").filter({hasText:"That was organic."}).waitFor();else await at(dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
       if(mode==="last"){
-        const skipped=await cut.evaluate((dialog,[award,road,lift,snacks,dennis,manager,late])=>new Promise(resolve=>{
+        const skipped=await cut.evaluate((dialog,[award,road,lift,snacks,dennis,manager,late,zeroTolerance])=>new Promise(resolve=>{
           const watcher=new MutationObserver(()=>{
-            if(dialog.dataset.shot!== (late?"caught":manager?"classified":dennis?"tuesday":snacks?"blue":lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
+            if(dialog.dataset.shot!== (zeroTolerance?"lockdown":late?"caught":manager?"classified":dennis?"tuesday":snacks?"blue":lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
             watcher.disconnect();
             setTimeout(()=>{
               const active=dialog.open;
               dialog.querySelector("button").click();
               resolve(active&&!dialog.isConnected);
-            },late?640:manager?9790:dennis?1280:snacks?1210:lift?2490:road?1350:award?2300:2900);
+            },zeroTolerance?2100:late?640:manager?9790:dennis?1280:snacks?1210:lift?2490:road?1350:award?2300:2900);
           });
           watcher.observe(dialog,{attributes:true,attributeFilter:["data-shot"]});
           dialog.addEventListener("close",()=>resolve(false),{once:true});
-        }),[award,road,lift,snacks,dennis,manager,late]);
+        }),[award,road,lift,snacks,dennis,manager,late,zeroTolerance]);
         assert.equal(skipped,true);
       }
       if(mode==="loss"){
-        await at(late?"trophy":manager?"banana":dennis?"manager":snacks?"policy":lift?"enter":road?"manifest":award?"attendance":"whitewalls");
+        await at(zeroTolerance?"checkpoint":late?"trophy":manager?"banana":dennis?"manager":snacks?"policy":lift?"enter":road?"manifest":award?"attendance":"whitewalls");
         await cut.locator("canvas").evaluate(c=>c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
       }
       if(mode==="resume"){
-        await at(late?"assignment":manager?"organic":dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
+        await at(zeroTolerance?"compromised":late?"assignment":manager?"organic":dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
         const hide=hidden=>p.evaluate(hidden=>{
           Object.defineProperty(document,"hidden",{configurable:true,value:hidden});
           document.dispatchEvent(new Event("visibilitychange"));
@@ -112,7 +113,7 @@ async function run(mode){
         await p.waitForTimeout(1250);assert.equal(await hide(false),before);
       }
       if(manager&&(first||defeat||mode==="cold"||mode==="full")){
-        const id=late?"overtimeClock":first?"manager":defeat?({1:"inspection",2:"checklist",5:"shutter",10:"closing"})[defeat]:mode==="cold"?"refrigeration":"classified";
+        const id=zeroTolerance?"sixteen":late?"overtimeClock":first?"manager":defeat?({1:"inspection",2:"checklist",5:"shutter",10:"closing"})[defeat]:mode==="cold"?"refrigeration":"classified";
         await at(id);
         if(first)await cut.locator(".cs-title").filter({hasText:"PHASE "+mode.slice(5)}).waitFor({timeout:2500});
         await p.waitForTimeout(first?1030:1520);
@@ -256,8 +257,8 @@ async function run(mode){
   }finally{await p.close()}
 }
 try{
-  const modes=process.argv.slice(2).filter(a=>a!=="--late"&&a!=="--manager"&&a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
-  const list=modes.length?modes:late?["return","early","mid","last","loss","resume","full"]:manager?["phase1","phase2","phase3","cold","defeat1","defeat2","defeat5","defeat10","early","mid","loss","last","resume","full"]:dennis?["match","second","retry","early","mid","loss","last","resume","full"]:principle||award||road||lift||snacks||dennis?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
+  const modes=process.argv.slice(2).filter(a=>a!=="--zero-tolerance"&&a!=="--late"&&a!=="--manager"&&a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
+  const list=modes.length?modes:zeroTolerance?["early","mid","last","loss","resume","full"]:late?["return","early","mid","last","loss","resume","full"]:manager?["phase1","phase2","phase3","cold","defeat1","defeat2","defeat5","defeat10","early","mid","loss","last","resume","full"]:dennis?["match","second","retry","early","mid","loss","last","resume","full"]:principle||award||road||lift||snacks||dennis?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
   const out=[];
   const batch=manager||principle||award||road||lift||snacks||dennis?3:list.length;
   for(let i=0;i<list.length;i+=batch)out.push(...await Promise.allSettled(list.slice(i,i+batch).map(run)));
