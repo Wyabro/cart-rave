@@ -18,7 +18,7 @@ import { audioStore } from "../../stores/audioStore.js";
 import { advanceLesson, beginLesson, lessons } from "./lessons.js";
 import { createCourse } from "./course.js";
 import { startCard, guide, endCard, showCoach, showResult } from "./guide.js";
-import { coached, createCoachDriver, createCoachScript } from "./coach.js";
+import { coached, closes, createCoachDriver, createCoachScript } from "./coach.js";
 import { applyCartPattern } from "../../carts/cartPatterns.js";
 import { applyThemeColorToCache, buildCartThemeMaterialCache } from "../../carts/cartThemes.js";
 import { setEmissiveTrimMul } from "../../carts/cartRaveGltf.js";
@@ -100,7 +100,7 @@ async function start() {
   const [player, bot] = carts;
   player.driftEnabled = true;
   paint(player, look.hex, look.pattern);
-  const script = createCoachScript();
+  let script = createCoachScript();
   const driver = createCoachDriver(bot);
   const kevinSlot = { kind: "npc", name: "Kevin" }, running = { phase: "running" };
   let copying = null;
@@ -140,7 +140,7 @@ async function start() {
       const mark = driver.begin(state, now);
       place(bot, mark.x, mark.z, mark.yaw);
     }
-    script.begin(index, now, { retry: recover, ramPassed: passed.has(3) });
+    script.begin(index, now, { ramPassed: passed.has(3) });
     showCoach(script.line);
     clearCheckoutVisuals();
     course.reset(state);
@@ -150,7 +150,10 @@ async function start() {
   function retry() {
     if (!finished) return reset(state.index);
     const first = lessons.findIndex((_, i) => !passed.has(i));
-    if (first < 0) passed.clear();
+    if (first < 0) {
+      passed.clear();
+      script = createCoachScript();
+    }
     reset(Math.max(0, first));
   }
   function skip() {
@@ -238,10 +241,7 @@ async function start() {
     const pickups = state.rush?.slots[0].load ?? state.cleared;
     outcome = advanceLesson(state, player, bot, now, dt);
     if (state.hit && !hit) play("cart-crash");
-    const coachAt = bot.body.translation();
-    script.update(state, { player, outcome, bumped: bot.lastRamTimeMs > 0,
-      missed: state.z - pos.z > state.gates[state.cleared] + .65,
-      distance: Math.hypot(coachAt.x - pos.x, coachAt.z - pos.z) }, now);
+    script.update(state.index, outcome === "passed", now);
     showCoach(script.line);
     if ((state.rush?.slots[0].load ?? state.cleared) > pickups && !outcome) play("stamp-ready");
     if (outcome) {
@@ -300,7 +300,7 @@ async function start() {
       if (outcome) {
         now += delta * 1000;
         if (outcome === "passed") {
-          if (now - resultTime > (coached(state.index) ? 2300 : 1450)) skip();
+          if (now - resultTime > (closes(state.index) ? 2300 : 1450)) skip();
         } else if (now - resultTime > 550) reset(state.index, true);
       } else {
         accumulator += delta;

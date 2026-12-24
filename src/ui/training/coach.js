@@ -3,7 +3,7 @@
 // training needs no round phase, bot targets or difficulty.
 import { CONFIG } from "../../config.js";
 
-const SHOW_MS = 3600;
+const SHOW_MS = 2800;
 const TOP_SPEED = 17;
 const DASH_SPEED = 30;
 const BRAKING = 24;
@@ -30,90 +30,44 @@ export const coached = index => Object.hasOwn(MARKS, index);
 
 export const lines = {
   drive: "Follow me. Most people do.",
-  missedGate: "You missed one. I’ve never missed one.",
-  drivePassed: "Good stop. Mine have more meaning.",
-  hop: "Over the bar. My sponsors are watching.",
-  missedBar: "Under it. Interesting choice.",
-  hopPassed: "I’d have held the pose.",
-  boost: "Hold it, then let go. I invented that.",
-  tooQuick: "That was a tap. Professionals hold.",
-  short: "Not bad. I held mine slightly better.",
-  early: "You let go. I never let go.",
-  tooMuch: "Too much talent. Try a smaller amount.",
-  boostPassed: "I taught you that.",
-  ram: "Now hit me. My wheels are locked.",
-  ramClose: "You won’t even mo—",
+  boost: "I invented this.",
+  hop: "My sponsors are watching.",
+  ram: "Hit me. I won’t move.",
   ramPassed: "That was choreographed!",
-  playerFell: "I’ll count that as a win.",
-  bumped: "Ramming is lesson four.",
   returned: "I let you have that one.",
-  cargo: "I’m only here to supervise.",
-  paint: "New paint. No relation.",
-  cargoPassed: "I usually carry four.",
-  ring: "Just stand there and look sponsored.",
-  leftRing: "You left. That was the whole job.",
-  bumpedAgain: "We covered ramming.",
   finale: "We have completely different styles.",
 };
+const openers = { 0: "drive", 1: "boost", 2: "hop", 3: "ram" };
+const passes = { 3: "ramPassed", 5: "finale" };
+/** True when Kevin has the last word on a lesson, so the result needs reading time. */
+export const closes = index => Object.hasOwn(passes, index);
 
-/** Chooses Kevin's line from the lesson state. Each cue fires once until it clears. */
+/** At most one line as a lesson starts and one as it ends. Retries stay quiet. */
 export function createCoachScript() {
-  let line = "", until = 0, queued = null, seen = {};
-  function say(key, now, ms = SHOW_MS) {
+  let line = "", until = 0, ended = false;
+  const heard = new Set();
+  function say(key, now) {
+    if (!key || heard.has(key)) return;
+    heard.add(key);
     line = lines[key];
-    until = now + ms;
-    queued = null;
-  }
-  /** True on the first step that a condition holds. */
-  function once(key, on) {
-    const first = on && !seen[key];
-    seen[key] = on;
-    return first;
+    until = now + SHOW_MS;
   }
   return {
     get line() { return line; },
-    begin(index, now, { retry = false, ramPassed = false } = {}) {
-      seen = {};
+    begin(index, now, { ramPassed = false } = {}) {
       line = "";
-      queued = null;
-      if (!coached(index)) return;
-      if (retry) return say("playerFell", now);
+      ended = false;
       say(index === 4 && ramPassed ? "returned" : openers[index], now);
-      if (index === 4) queued = "paint";
     },
-    /** `distance` is from the player to Kevin. `missed` marks a gate left behind. */
-    update(state, { player, distance, bumped, missed, outcome }, now) {
-      if (!coached(state.index)) return;
-      if (outcome === "passed") {
-        if (once("passed", true)) say(passes[state.index], now);
-        return;
-      }
-      if (state.index === 0 && once("missedGate", missed)) say("missedGate", now);
-      if (state.index === 2 && once("bar" + state.bar, state.bar > 15)) say("missedBar", now);
-      if (state.index === 5 && once("leftRing", state.elapsed > 0 && !state.zone.personalInside)) say("leftRing", now);
-      if (state.index === 1) {
-        const multiplier = player.boostChargeMultiplier;
-        const fired = player.ramBoostActiveUntilMs > now;
-        if (once("tooQuick", state.tooQuick)) say("tooQuick", now);
-        if (once("fired", fired)) {
-          // Before the short burst, any longer hold is too long. After it, any release is too early.
-          if (multiplier <= .5) say("short", now);
-          else say(state.short ? "early" : "tooMuch", now);
-        }
-      }
-      if (state.index === 3) {
-        // The hit cuts him off, so his half sentence stays up until he falls.
-        if (once("close", distance < 10 && !state.hit)) say("ramClose", now, 9000);
-      } else if (once("bumped", bumped)) say(state.index > 3 ? "bumpedAgain" : "bumped", now);
-      if (now < until) return;
-      if (queued) say(queued, now);
-      else line = "";
+    update(index, passed, now) {
+      if (now >= until) line = "";
+      if (!passed || ended) return;
+      ended = true;
+      line = "";
+      say(passes[index], now);
     },
   };
 }
-
-const openers = ["drive", "boost", "hop", "ram", "cargo", "ring"];
-const passes = ["drivePassed", "boostPassed", "hopPassed", "ramPassed", "cargoPassed", "finale"];
 
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 

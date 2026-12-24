@@ -2,79 +2,45 @@ import { describe, expect, it } from "vitest";
 import { clearPath, coached, createCoachDriver, createCoachScript, lines } from "../../src/ui/training/coach.js";
 import { beginLesson } from "../../src/ui/training/lessons.js";
 
-const view = (over = {}) => ({ player: { boostChargeMultiplier: 0, ramBoostActiveUntilMs: 0 },
-  distance: 20, bumped: false, outcome: null, ...over });
-
 describe("Kevin's lines", () => {
-  it("coaches every lesson and leaves free practice alone", () => {
+  it("appears in every lesson and leaves free practice alone", () => {
     expect([0, 1, 2, 3, 4, 5, 6].filter(coached)).toEqual([0, 1, 2, 3, 4, 5]);
     const script = createCoachScript();
     script.begin(6, 0);
-    script.update(beginLesson(6), view(), 100);
     expect(script.line).toBe("");
   });
 
-  it("answers each boost result once, then goes quiet", () => {
-    const script = createCoachScript(), state = beginLesson(1);
-    const player = { boostChargeMultiplier: 0, ramBoostActiveUntilMs: 0 };
+  it("speaks once as a lesson starts, then stays quiet through retries", () => {
+    const script = createCoachScript();
     script.begin(1, 0);
     expect(script.line).toBe(lines.boost);
-    state.tooQuick = true;
-    script.update(state, view({ player }), 100);
-    expect(script.line).toBe(lines.tooQuick);
-    state.tooQuick = false;
-    Object.assign(player, { boostChargeMultiplier: .7, ramBoostActiveUntilMs: 1000 });
-    script.update(state, view({ player }), 200);
-    expect(script.line).toBe(lines.tooMuch);
-    script.update(state, view({ player }), 1100);
-    Object.assign(player, { boostChargeMultiplier: .3, ramBoostActiveUntilMs: 2000 });
-    state.short = true;
-    script.update(state, view({ player }), 1200);
-    expect(script.line).toBe(lines.short);
-    script.update(state, view({ player }), 2100);
-    Object.assign(player, { boostChargeMultiplier: .7, ramBoostActiveUntilMs: 4000 });
-    script.update(state, view({ player }), 2200);
-    expect(script.line).toBe(lines.early);
-    script.update(state, view({ player }), 9000);
+    script.update(1, false, 4000);
+    expect(script.line).toBe("");
+    script.begin(1, 5000);
+    expect(script.line).toBe("");
+    script.update(1, true, 6000);
     expect(script.line).toBe("");
   });
 
-  it("notices missed gates, missed bars and an empty ring", () => {
+  it("answers the ram, comes back for Cargo and closes on Blue Light", () => {
     const script = createCoachScript();
-    script.begin(0, 0);
-    script.update(beginLesson(0), view({ missed: true }), 100);
-    expect(script.line).toBe(lines.missedGate);
-    const hop = beginLesson(2);
-    script.begin(2, 0);
-    script.update(hop, view(), 100);
-    expect(script.line).toBe(lines.hop);
-    hop.bar = 27;
-    script.update(hop, view(), 200);
-    expect(script.line).toBe(lines.missedBar);
-    const ring = beginLesson(5);
-    script.begin(5, 0);
-    ring.elapsed = 400;
-    script.update(ring, view(), 100);
-    expect(script.line).toBe(lines.leftRing);
-    script.update(ring, view({ outcome: "passed" }), 200);
+    script.begin(3, 0);
+    script.update(3, true, 1000);
+    expect(script.line).toBe(lines.ramPassed);
+    script.begin(4, 3000, { ramPassed: true });
+    expect(script.line).toBe(lines.returned);
+    script.begin(5, 9000);
+    expect(script.line).toBe("");
+    script.update(5, true, 12000);
     expect(script.line).toBe(lines.finale);
+    script.update(5, true, 15000);
+    expect(script.line).toBe("");
   });
 
-  it("gets cut off by the hit and comes back in new paint", () => {
-    const script = createCoachScript(), ram = beginLesson(3);
-    script.begin(3, 0);
-    script.update(ram, view({ distance: 9 }), 1000);
-    ram.hit = true;
-    script.update(ram, view({ distance: 3, bumped: true }), 5000);
-    expect(script.line).toBe(lines.ramClose);
-    script.update(ram, view({ outcome: "passed" }), 5100);
-    expect(script.line).toBe(lines.ramPassed);
-    script.begin(4, 7000, { ramPassed: true });
-    expect(script.line).toBe(lines.returned);
-    script.update(beginLesson(4), view(), 11000);
-    expect(script.line).toBe(lines.paint);
+  it("has nothing to take back in Cargo when Ram was skipped", () => {
+    const script = createCoachScript();
     script.begin(4, 0);
-    expect(script.line).toBe(lines.cargo);
+    expect(script.line).toBe("");
   });
 });
 
