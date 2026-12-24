@@ -58,15 +58,27 @@ export function prepareGary(cart) {
   // Dress the store at spawn, behind the loading screen. It leaves with his cart.
   const scene = cart?.mesh?.parent;
   if (!scene || aisle?.owner === cart.mesh) return;
-  const set = { ...createGaryAisle(scene), owner:cart.mesh }, warm = silhouetteWarmup(cart.mesh);
+  const rawAisle = createGaryAisle(scene), warm = silhouetteWarmup(cart.mesh);
   scene.add(warm.group);
+  let disposed = false;
+  const onRemoved = () => {
+    set.dispose();
+  };
+  const set = {
+    ...rawAisle,
+    owner: cart.mesh,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      cart.mesh?.removeEventListener?.("removed", onRemoved);
+      warm.dispose();
+      rawAisle.dispose();
+      if (aisle === set) aisle = null;
+    },
+  };
   aisle?.dispose();
   aisle = set;
-  cart.mesh.addEventListener("removed", () => {
-    warm.dispose();
-    set.dispose();
-    if (aisle === set) aisle = null;
-  });
+  cart.mesh.addEventListener("removed", onRemoved);
 }
 
 // Gary's armor can rescue him. Return to a clear lane on the opposite side.

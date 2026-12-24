@@ -54,15 +54,17 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
   }
   carts.forEach((c, i) => Object.assign(c, f.delta[i]));
   setRoundScores(f.scores);
+  const pendingAwards = new Set(awards.get(f));
   return function onSpill(c) {
     f.spillOps?.[c.slotIndex]?.forEach(apply);
     stripLifeCargo(c);
     c.spillBoostUntilMs = f.spills?.[c.slotIndex];
     for (const [slot, patch] of f.spillState?.[c.slotIndex] ?? [])
       Object.assign(bySlot.get(slot), patch);
-    for (const slot of awards.get(f) ?? []) {
+    for (const slot of [...pendingAwards]) {
       const attacker = bySlot.get(slot);
-      if (attacker === c) continue;
+      if (!attacker || attacker === c) continue;
+      pendingAwards.delete(slot);
       // Match grantLifeCargo without loading the presentation modules.
       attacker.lifeCargoPoints = Math.min(CONFIG.cargo.fullScore,
         attacker.lifeCargoPoints + SPILL_BONUS);

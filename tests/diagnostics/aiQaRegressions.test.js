@@ -136,6 +136,21 @@ describe("Classic NPC rim recovery", () => {
     }
   });
 
+  it("steers Classic Storerooms bots around a blocking pit instead of stalling straight across it", () => {
+    setActiveAiDifficulty("hard");
+    const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
+    setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 }, "backrooms");
+    for (const { x, z } of squareHoles) {
+      const npc = makeFakeNpc({ x: Math.sign(x) * 32, z });
+      npc.aiTarget = { x: Math.sign(x) * 8, z, aiDriveIntent: "chase" };
+      npc.aiNextDecisionMs = 999999;
+      sampleAxis(npc);
+      expect(npc._aiWorkingTarget).toBeTruthy();
+      expect(Math.abs(npc._aiWorkingTarget.z - z)).toBeGreaterThan(7.25);
+      expect(npc.aiMotionAnchorMs).not.toBeNull();
+    }
+  });
+
   it("brakes on Cart Rave before the lip only while facing out", () => {
     const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
     npc.aiTarget = { x: 0, z: -12 };
