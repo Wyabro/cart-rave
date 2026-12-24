@@ -50,11 +50,11 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       const img=new Image();img.src=url;await img.decode();captions[id]=img;
     },[id,"data:image/png;base64,"+png.toString("base64")]);
   }
-  if(await p.evaluate(()=>scene==="lift"||scene==="gary")){
+  if(await p.evaluate(()=>scene==="lift"||scene==="gary"||scene==="zeroTolerance")){
     await p.evaluate(async()=>{
       const title=document.createElement("div");
       document.querySelector(".cs-words").replaceWith(title);
-      title.className="cs-title";title.textContent=scene==="gary"?shots.at(-1).title:"NIGHT SHIFT";title.style.color="white";
+      title.className="cs-title";title.textContent=scene==="gary"||scene==="zeroTolerance"?shots.at(-1).title:"NIGHT SHIFT";title.style.color="white";
       await document.fonts.ready;
     });
     const png=await p.locator(".cs-title").screenshot({omitBackground:true});
@@ -85,7 +85,7 @@ export async function exportCut(p,dir,seconds=20,rank=1){
       const shot=shots.findLast(b=>b.startSec<=t);
       stage.render(shot,t-shot.startSec);
       ctx.drawImage(canvas,0,0);
-      if(shot.id==="rooftop_title"||shot.id==="tuesday")ctx.drawImage(captions.roof,64,641-captions.roof.height);
+      if(shot.id==="rooftop_title"||shot.id==="tuesday"||shot.id==="lockdown")ctx.drawImage(captions.roof,64,641-captions.roof.height);
       if(shot.id==="manager"&&captions.retry&&!muted)ctx.drawImage(captions.retry,64,22);
       const img=captions[shot.line];
       if(img&&!muted&&t>=shot.startSec+shot.at)ctx.drawImage(img,(1280-img.width)/2,697-img.height);
@@ -96,7 +96,7 @@ export async function exportCut(p,dir,seconds=20,rank=1){
     const muted=name==="muted-gag";
     if(name==="reduced-motion")await p.evaluate(async()=>{
       stage.dispose();
-      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="gary"?{imitation:5}:scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})});
+      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="zeroTolerance"||scene==="gary"?{imitation:5}:scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})});
       await stage.ready;
     });
     const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","30","-i","-",

@@ -43,7 +43,10 @@ export function cupCinematics(model) {
     if (boss.losses) add("loss", "Dismissal", "Gary · Defeat", { ...context, phase: boss.phase, losses: boss.losses });
     if (boss.wins) {
       add("victory", "That Was Organic", "Gary · Victory", context);
-      if(!model.showLate)add("late","One Minute Late","Chapter 1 · Break room");
+      if(!model.showLate){
+        add("late","One Minute Late","Chapter 1 · Break room");
+        add("zeroTolerance","Zero Tolerance","Chapter 2 · Unauthorized Break");
+      }
     }
   }
   return scenes;

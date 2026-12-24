@@ -12,7 +12,7 @@ import "./styles/cupScene.css";
 let active = null;
 
 /**
- * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"} scene
+ * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
@@ -33,10 +33,11 @@ export function playCupScene(scene, options = {}) {
   const dialog = document.createElement("dialog");
   dialog.id = "cr-cup-scene";
   dialog.dataset.scene = scene;
-  dialog.setAttribute("aria-label", "Produce Problems");
+  const chapterLabel = scene === "zeroTolerance" ? "Unauthorized Break" : "Produce Problems";
+  dialog.setAttribute("aria-label", chapterLabel);
   dialog.innerHTML = `
     <canvas aria-hidden="true"></canvas>
-    <div class="cs-slate" aria-live="polite">PRODUCE PROBLEMS</div>
+    <div class="cs-slate" aria-live="polite">${chapterLabel.toUpperCase()}</div>
     <div class="cs-title"></div>
     <p role="status" class="cs-words"><b></b><span></span></p>
     <button type="button" autofocus>Skip <small>Esc / A</small> ▶▶</button>`;
@@ -109,7 +110,7 @@ export function playCupScene(scene, options = {}) {
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
-            const name = shot.line.split("_")[shot.line.startsWith("PP") || shot.line.startsWith("BR_") ? 1 : 0];
+            const name = shot.line.split("_")[shot.line.startsWith("PP") || shot.line.startsWith("BR_") || shot.line.startsWith("UB") ? 1 : 0];
             speaker.textContent = name === "VHS" ? "NARRATOR" : name;
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
@@ -153,7 +154,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((shots[index].timeline || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || shots[index].zeroTolerance || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

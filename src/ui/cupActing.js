@@ -59,6 +59,13 @@ export const moods={
     wayne:[[0,"flat"],[20.5,"shock",.14]],karen:[[0,"flat"],[20.5,"shock",.14]],
   },
   late:{kevin:[[0,"smile"],[6.31,"worry",.27],[7.24,"smug",.38],[8.88,"flat",.12]]},
+  zeroTolerance:{
+    greg:[[0,"smug"],[3.2,"smug"],[6.55,"flat",.25],[9.42,"shock",.12],[10.9,"worry",.3],[22.65,"smug",.25]],
+    earl:[[0,"glare"],[13.4,"glare"],[16.8,"teeth",.25],[18.5,"glare",.3],[20.8,"glare"]],
+    karen:[[0,"glare"],[5.4,"flat",.3],[6.4,"glare",.25],[13.2,"worry",.3],[20.8,"glare",.3]],
+    kevin:[[0,"smile"],[5.4,"grin",.3],[8.0,"worry",.3],[13.1,"shock",.14],[16.8,"worry",.35],[20.8,"sulk",.3]],
+    player:[[0,"flat"],[6.6,"flat"],[9.5,"smug",.3],[13.1,"worry",.3],[20.9,"flat",.3],[22.25,"flat"]],
+  },
   manager:{
     gary:[[0,"glare"],[5.5,"smile"],[7.6,"smug",.4],[8.7,"flat",.4],[10.4,"glare"],[11.25,"smug",.25],[13.4,"glare"],[16.4,"sulk"],
       [19.4,"sulk"],[20.45,"glare",.35],[22.35,"glare"],[23.95,"shock",.18],[24.7,"worry",.4],[25.4,"sulk",.4],[27.5,"flat",.4],[29.2,"worry",.35],
