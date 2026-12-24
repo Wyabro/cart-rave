@@ -26,6 +26,18 @@ describe("Employee break room", () => {
     }
   });
 
+  it("moves security in for Chapter 2 and leaves the log out once Earl is beaten", () => {
+    for (const [chapter, earlDefeated] of [[1, false], [2, false], [2, true]]) {
+      const room = buildBreakRoom({ chapter, earlDefeated, completed: 5, garyDefeated: true, dennisMissing: true });
+      expect(!!room.scene.getObjectByName("Break room camera")).toBe(chapter === 2);
+      expect(!!room.scene.getObjectByName("Photocopied log")).toBe(earlDefeated);
+      // Same spaces either way. Only the paint changes.
+      expect(room.scene.getObjectByName("wayne parking").parent.position.x).toBe(2.84);
+      expect(meshData(room.scene).length).toBeLessThan(80);
+      room.dispose();
+    }
+  });
+
   it("keeps the Scene 4 photo after Match 2, including a failed qualifier", () => {
     for (const completed of [1, 2, 5]) {
       const room = buildBreakRoom({ completed, qualified: false });

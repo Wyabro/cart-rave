@@ -105,7 +105,9 @@ export function createBreakRoomView(canvas, progress, actions) {
   const pose = { x: 0, y: 4.1, z: 10.5, tx: 0, ty: 1.25, tz: -2.5, fov: 46 };
 
   async function loadCart(id, session = driveSession) {
-    const look = outfits[id];
+    // Chapter 2 gives Wayne's space to Gary. The mini Gary toy keeps its own ID.
+    const who = id === "wayne" && progress.chapter === 2 ? "gary" : id;
+    const look = outfits[who];
     const cart = await loadPreviewCartGltf("rave", look.sunglassesStyle);
     if (disposed || (id === "gary" && (!driving || session !== driveSession))) {
       disposePreviewCartGltf(cart);
@@ -121,7 +123,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       scene.environment = env.texture;
       scene.environmentIntensity = .3;
     }
-    const actor = addCart(scene, cart, look, id, progress);
+    const actor = addCart(scene, cart, look, who, progress);
     if (id === "player") player = actor;
     else if (id !== "gary") {
       const space = staffParking.find(s=>s.id===id);

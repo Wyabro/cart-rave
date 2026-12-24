@@ -115,10 +115,12 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 | [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Wyatt + Codex | Review Gary’s three phases, checkpoint retries and both stamps. |
 | [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the direction reference. Check skips and replace [temporary audio](docs/planning/produce-problems-audio.md). |
 | [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Check the foil, basket placement, matching colors, controller input, Friends spills, the staff board, the time card and Kevin’s film. |
-| [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 2–6 with local rivals, boss encounters and clues. |
+| [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 3–6 with local rivals, boss encounters and clues. Chapter 2 is CAMPAIGN-2 below. |
 | [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Required parking lot finale, beach epilogue, credits and Dennis’s final sip. |
 | [CAMP-08](docs/planning/shift-cups-work.md#camp-08) | Codex | Mastery, final grants and Endless Shift. |
 | [CAMP-09](docs/planning/shift-cups-work.md#camp-09) | Codex + Wyatt | Integrated playtests, saves, balance, performance and final asset checks. |
+
+**CAMPAIGN-2 · Review.** Outcome: Chapter 2, Unauthorized Break, plays from the first match to the ending. | Owned files: `src/modes/{boss,earl}*.js`, `src/levels/night*.js`, `src/ui/nightShiftShots.js`, `src/progression/cupChapters.js`, Greg and Earl in `src/carts/cup*.js`. | Invariants: Chapter 1 saves and scenes keep working; host rules stay deterministic; no visible people. | Proof: [script](docs/planning/unauthorized-break-screenplay.md), `tests/ui/nightShift.test.js`, `tests/modes/earlFight.test.js`, `node scripts/earl-fight-sim.mjs`. Local branch only. Open: Wyatt plays the chapter, voices are temporary, controller check.
 
 ### Work outside the release order
 

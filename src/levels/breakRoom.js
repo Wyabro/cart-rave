@@ -1,6 +1,7 @@
 import { publicUrl } from "../utils/publicUrl.js";
 import { staffParking, burritoGeometry } from "../progression/breakRoomDrive.js";
 import { bananaGeometry, looseBanana } from "./displayBananas.js";
+import { chapterOf } from "../progression/cupChapters.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { CART_COLORS } from "../../shared/palette.js";
 // Employee room scenery only. All static hardware is batched by surface.
@@ -15,6 +16,7 @@ const cream = 0xffe8b0;
 const coral = 0xfb5344;
 const yellow = 0xffc346;
 const mint = 0x58e1cc;
+const ROUND_NAMES = { backrooms:"STOREROOMS", classicRecord:"CART RAVE", rooftop:"NIGHT SHIFT", zanzibar:"SUNDIAL" };
 
 function paintMap(width, height, draw, linear = false) {
   if (typeof document === "undefined") return null;
@@ -808,8 +810,38 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,progress.dennisMissing?"0":"31",u/2,386,184,"#b82936",220);
     type(c,"KEEP FLOORS DRY",u/2,556,30,"#495266",u-54);
   });
+  if(progress.chapter===2) {
+    // Earl's camera over the lockers. It has never blinked either.
+    const camera=group(root,4.42,3.78,-5.32);
+    camera.name="Break room camera";
+    box(camera,steel,0,.1,-.12,.09,.09,.42,.02);
+    const head=group(camera,0,0,.2,.62);
+    head.rotation.order="YXZ";
+    head.rotation.x=.42;
+    box(head,cream,0,0,0,.36,.29,.62,.035);
+    box(head,0x1b3566,0,.165,.05,.43,.04,.76,.012);
+    drum(head,ink,0,0,.36,.105,.13,true);
+    drum(head,mint,0,0,.432,.07,.012,true);
+    kit.ball(head,coral,.12,.08,.32,.026,"lamp");
+  }
+  if(progress.earlDefeated) {
+    const copy=group(root,7.94,0,.72,-Math.PI/2);
+    copy.name="Photocopied log";
+    decal(copy,0,2.2,.03,.86,1.12,(c,u,v)=>{
+      c.fillStyle="#f3f1ea"; c.fillRect(0,0,u,v);
+      c.fillStyle="#3b3d44"; c.fillRect(0,0,u,18); c.fillRect(0,0,12,v);
+      type(c,"RECYCLING LOG",u/2,92,54,"#2a2c33",u-70);
+      for(let i=0;i<4;i++){ c.fillStyle="#8b8d93"; c.fillRect(66,150+i*34,u-132,9); }
+      type(c,"IN   12",u/2,368,96,"#2a2c33",u-120);
+      type(c,"OUT   0",u/2,486,96,"#2a2c33",u-120);
+      c.strokeStyle="#c8232f"; c.lineWidth=13;
+      c.beginPath(); c.ellipse(u/2,486,190,62,-.05,0,Math.PI*2); c.stroke();
+      type(c,"COPY",u/2,602,40,"#8b8d93",u-160);
+    }).rotation.z=.04;
+    box(copy,steel,0,2.74,.05,.16,.07,.03,.008);
+  }
   const left=group(root,-7.94,0,5.15,Math.PI/2);
-  decal(left,0,2.43,.03,1.42,1.8,(c,u,v)=>{
+  decal(left,0,2.43,.03,1.42,1.8,progress.chapter===2?drawBreakPolicy:(c,u,v)=>{
     c.fillStyle="#f8dea6"; c.fillRect(0,0,u,v);
     c.fillStyle="#bf4941"; c.fillRect(14,14,u-28,v-28);
     type(c,"DREAM BIG.",u/2,80,70,"#ffe7ab",u-53);
@@ -880,6 +912,17 @@ function buildShell(root,ceiling,kit,progress) {
   if(progress.complaints) label(memo,0,1.41,.34,1.81,.27,"#ffe2b8","#9e2440",`${progress.complaints} FILED BY KAREN`);
 }
 
+function drawBreakPolicy(c,u,v){
+  c.fillStyle="#10233d"; c.fillRect(0,0,u,v);
+  c.strokeStyle="#ffd85e"; c.lineWidth=14; c.strokeRect(16,16,u-32,v-32);
+  type(c,"OVERNIGHT SECURITY",u/2,88,42,"#ffd85e",u-70);
+  c.fillStyle="#ffd85e"; c.beginPath(); c.arc(u/2,286,132,0,Math.PI*2); c.fill();
+  c.fillStyle="#10233d"; c.beginPath(); c.arc(u/2,286,112,0,Math.PI*2); c.fill();
+  type(c,"15",u/2,294,150,"#ffd85e",200);
+  type(c,"MINUTES MEANS",u/2,490,54,"#f4ecd2",u-70);
+  type(c,"FIFTEEN.",u/2,564,74,"#f4ecd2",u-70);
+}
+
 // Trace the top and bottom of each ring of the display mesh in poster space.
 function drawMissingFruit(c){
   const fruit=bananaGeometry(0xffce17,true),p=fruit.attributes.position,uv=fruit.attributes.uv;
@@ -906,12 +949,14 @@ function staffCorner(root,kit,p) {
   const {group,piece,box,drum,art,label,decal}=kit;
   for(const {id,x,z} of staffParking) {
     const space=group(root,x,0,z);
-    const paint=id==="kevin"?0xffcf51:id==="wayne"?0xf88b5e:0xeb6583;
+    // Gary lost his office. He parks where Wayne used to.
+    const demoted=id==="wayne"&&p.chapter===2;
+    const paint=demoted?0x35b457:id==="kevin"?0xffcf51:id==="wayne"?0xf88b5e:0xeb6583;
     for(const side of [-1,1]) {
       box(space,paint,side*.84,.025,0,.046,.012,1.88,0,"paint");
       box(space,paint,side*.66,.025,-.94,.4,.012,.05,0,"paint");
     }
-    const tag=label(space,0,.035,.96,1.72,.39,"#2a2438","#fff1c8",id.toUpperCase(),true);
+    const tag=label(space,0,.035,.96,1.72,.39,"#2a2438","#fff1c8",demoted?"GARY · TEMP":id.toUpperCase(),true);
     tag.rotation.x=-Math.PI/2;
     tag.name=id+" parking";
   }
@@ -1068,7 +1113,8 @@ function drawLockerDoors(c,owners,p) {
   };
   stick(drawDjFlyer,82,264,124,176,-.04);
   stick(drawShiftCard,256,264,135,209,0);
-  stick(drawSoupNote,430,242,124,116,.06);
+  if(p.chapter===2) stick(drawVacancy,430,242,130,130,-.05);
+  else stick(drawSoupNote,430,242,124,116,.06);
 }
 
 function drawDjFlyer(c,u,v) {
@@ -1101,6 +1147,15 @@ function drawShiftCard(c,u,v,p) {
     c.closePath(); c.fill(); c.stroke();
   });
   type(c,`${p.wins} ${p.wins===1?"WIN":"WINS"}`,u/2,v*.86,104,"#2c3547",u-40);
+}
+
+// Nobody took his soup note down until the locker was empty.
+function drawVacancy(c,u,v) {
+  c.fillStyle="#f4f0e2"; c.fillRect(0,0,u,v);
+  c.strokeStyle="#b12a45"; c.lineWidth=16; c.strokeRect(22,22,u-44,v-44);
+  type(c,"LOCKER",u/2,v*.27,88,"#3a2746",u-90);
+  type(c,"EMPTY",u/2,v*.53,124,"#b12a45",u-90);
+  type(c,"DO NOT ASK",u/2,v*.8,68,"#3a2746",u-90);
 }
 
 function drawSoupNote(c,u,v) {
@@ -1196,18 +1251,18 @@ function buildStations(root,kit,p) {
   box(board,0x283241,.54,.662,.27,.27,.075,.09,.022);
   for(const x of [-1.075,1.075]) for(const y of [.72,3.28]) ball(board,steel,x,y,.19,.032);
   label(board,0,3.01,.232,2.03,.39,"#283241","#ffe2a4","SHIFT SCHEDULE",true);
-  const rounds=["STOREROOMS","STOREROOMS","CART RAVE","NIGHT SHIFT","STOREROOMS"];
+  const rounds=chapterOf(p.chapter).schedule.map(({levelId})=>ROUND_NAMES[levelId]);
   rounds.forEach((name,i)=>{
     const sheet = group(board,0,2.572-i*.328,.239);
     sheet.rotation.z = .013*Math.sin(i*5);
     label(sheet,0,0,0,1.896,.304,i<p.completed?"#83cfac":"#f4deb1","#242138",`0${i+1}   ${name}   ${i<p.completed?" / OK":""}`);
     ball(sheet,i<p.completed?mint:coral,-.99,0,.03,.042);
   });
-  label(board,0,.913,.23,1.95,.26,"#ffc555","#2e2139",p.qualified?"REPORT TO PRODUCE":`${p.completed} OF 5   •   ${cupPlayerName()}`);
+  label(board,0,.913,.23,1.95,.26,"#ffc555","#2e2139",p.qualified?(p.chapter===2?"REPORT TO SECURITY":"REPORT TO PRODUCE"):`${p.completed} OF 5   •   ${cupPlayerName()}`);
 
   const locker=group(root,3.1,0,-5.4);
   box(locker,0x163944,0,1.73,0,1.95,3.34,1.05,.061);
-  const owners=["KEVIN",cupPlayerName().toUpperCase(),"WAYNE"];
+  const owners=["KEVIN",cupPlayerName().toUpperCase(),p.chapter===2?"VACANT":"WAYNE"];
   for(let i=-1;i<=1;i++){
     const door = group(locker,i*.631,0,.543);
     box(door,i===0?0x15a799:0x32807e,0,1.733,0,.588,3.239,.061,.021);
@@ -1689,7 +1744,7 @@ function buildLot(root,kit) {
 }
 
 /**
- * @param {{completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
+ * @param {{chapter?:number, earlDefeated?:boolean, completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
  */
 export function buildBreakRoom(progress={}) {
   const p={completed:0,wins:0,complaints:0,...progress};

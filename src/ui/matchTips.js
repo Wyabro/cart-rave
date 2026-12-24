@@ -111,7 +111,7 @@ function clear() {
 /** Called every frame. Leaving the round clears the lessons, so a restart begins again.
  * A pause moves the round clock, so the attempt ID identifies the match. */
 export function updateMatchTips(cup, round, carts, slot, rush, dt, now) {
-  const teaches = cup && !cup.boss && !cup.retry && (cup.matchIndex === 0 || cup.matchIndex === 2);
+  const teaches = cup && !cup.boss && !cup.retry && cup.chapter !== 2 && (cup.matchIndex === 0 || cup.matchIndex === 2);
   if (!teaches || round.phase !== "running" || round.isSuddenDeath) {
     if (tips) clear();
     return;
