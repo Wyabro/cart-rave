@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Mesh } from "three";
-import { createEarlFight, lit, reachOf, wayAround } from "../../src/modes/earlFight.js";
+import { createEarlFight, knockLine, lit, reachOf, wayAround } from "../../src/modes/earlFight.js";
 import { createEarlKit, createNightRig, createSecurityCamera, EARL_PHASES, getEarlScale } from "../../src/modes/earlRig.js";
 import { bossSpawns } from "../../src/modes/bossRound.js";
 
@@ -152,6 +152,29 @@ describe("Officer Earl · live host rules", () => {
     earl.pos.y = -3;
     tick();
     expect(fight.terminal).toEqual({ won: true, clean: fight.alarms === 0, trick: false });
+  });
+
+  it("slides just as far from a side hit, and glances past a stage", () => {
+    const { earl, tick, hit } = roof(3);
+    tick(100);
+    hit();
+    const push = earl.body.applyImpulse;
+    push.mockClear();
+    tick(); // grip has already eaten all of his speed
+    const [{ x, z }] = push.mock.lastCall;
+    expect(Math.hypot(x, z)).toBeGreaterThan(5);
+    earl.vel.x = x*20;
+    earl.vel.z = z*20;
+    push.mockClear();
+    tick();
+    expect(push).not.toHaveBeenCalled(); // already fast enough
+
+    const clear = knockLine({ x:0, z:15 }, 0, 1);
+    expect(clear.x).toBeCloseTo(0);
+    expect(clear.z).toBeCloseTo(1);
+    const bent = knockLine({ x:10, z:3 }, 1, .1); // straight at the east stage
+    expect(bent.z).toBeGreaterThan(.4);
+    expect(Math.hypot(bent.x, bent.z)).toBeCloseTo(1);
   });
 
   it("lets a hit during a stun pass without a block", () => {

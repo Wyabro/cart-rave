@@ -18,6 +18,8 @@ import {
   shiftBlueLightTimersBy,
   resetBlueLightForTest,
 } from "../../src/modes/blueLightSpecial.js";
+import { UNAUTHORIZED_BREAK } from "../../src/progression/cupChapters.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 
 const ACCRUAL_MS = 2500;
 const STAGGER_MS = 250;
@@ -749,6 +751,31 @@ it.each([["circuit", 6], ["cross", 5]])("uses the %s route only in local Solo", 
 });
 it("ignores Solo route settings with a shared room seed", () => {
   initBlueLight(makeDeps({ getSoloRoute: () => "cross", getZoneSeed: () => 123 }));
+  updateBlueLight(0);
+  expect(getBlueLightView().count).toBe(3);
+});
+
+it("follows the fixed Lockdown patrol, clear of every stage, vent and edge", () => {
+  const patrol = UNAUTHORIZED_BREAK[4].patrol, r = CONFIG.modes.blueLightSpecial.radiusM;
+  const { arenaHalf, boxKeepOuts, acLaunchers, stageRamps } = getNightShiftBlockoutHazards();
+  patrol.forEach(([x, z], i) => {
+    expect(Math.max(Math.abs(x), Math.abs(z)) + r).toBeLessThan(arenaHalf);
+    for (const box of boxKeepOuts) expect(Math.abs(x-box.x) > box.hx+r || Math.abs(z-box.z) > box.hz+r).toBe(true);
+    for (const vent of acLaunchers) expect(Math.hypot(x-vent.x, z-vent.z)).toBeGreaterThan(r);
+    for (const ramp of stageRamps) {
+      const low = Math.min(ramp.crestZ, ramp.toeZ), high = Math.max(ramp.crestZ, ramp.toeZ);
+      expect(Math.abs(x-ramp.x) > ramp.halfWidth+r || z < low-r || z > high+r).toBe(true);
+    }
+    if (i) expect(Math.hypot(x-patrol[i-1][0], z-patrol[i-1][1])).toBeGreaterThan(2*r);
+  });
+  initBlueLight(makeDeps({ getPatrol: () => patrol }));
+  updateBlueLight(0);
+  expect(getBlueLightView()).toMatchObject({ count: 5, zoneX: 0, zoneZ: 17.4, remainingMs: ROUND_MS / 5 });
+  runTicks(0, ROUND_MS / 5 + 100, 50);
+  expect(getBlueLightView()).toMatchObject({ index: 1, zoneX: -23 });
+});
+it("ignores a patrol with a shared room seed", () => {
+  initBlueLight(makeDeps({ getPatrol: () => [[1, 1], [9, 9]], getZoneSeed: () => 123 }));
   updateBlueLight(0);
   expect(getBlueLightView().count).toBe(3);
 });

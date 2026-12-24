@@ -525,6 +525,7 @@ export function bootGameSystems(ctx) {
     getZoneSeed: Netcode.getRoomZoneSeed,
     getSoloRoute: () => Netcode.detectGameMode() === "solo" && !getCupMatch()
       ? new URLSearchParams(location.search).get("zoneTrial") : null,
+    getPatrol: () => Netcode.detectGameMode() === "solo" ? getCupMatch()?.patrol ?? null : null,
     getArenaZoneParams: () => ({
       spawnRingRadius: CONFIG.cart.spawnRingRadius,
       spawnAngleOffset: CONFIG.cart.spawnAngleOffset ?? 0,

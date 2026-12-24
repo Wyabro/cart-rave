@@ -79,7 +79,7 @@ function bossId(data, n) {
 
 // Separate the live session from standings. The result receipt still belongs
 // to the Cup after the attempt has been consumed and before leaving the arena.
-/** @type {null | {id: string, chapter: 1|2, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean, matchIndex?: number,
+/** @type {null | {id: string, chapter: 1|2, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean, matchIndex?: number, patrol?: ReadonlyArray<readonly number[]>,
  * boss?: "gary" | "earl", phase?: number, losses?: number, outcome?: "victory" | "loss", transform?: boolean,
  * stamps?: string[], rewards?: string[]}} */
 let live = null;

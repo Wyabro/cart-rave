@@ -123,3 +123,19 @@ it("Kevin shows off more on a first try at Match 1", () => {
   markCupRivals(carts,slots);
   expect(hop()).toBe(false);
 });
+
+it("sends Chapter 2 rivals after each other, but never past the player", () => {
+  const {carts,slots} = roster();
+  const [,karen,kevin] = carts;
+  const at = (x, now = 0, roll = .7) => rivalGoal(karen,origin,carts,{x,z:0,y:1,humanSlot:0},now,roll,()=>false)?.tactic;
+  expect(at(30)).toBeUndefined(); // Chapter 1 keeps its own manners
+  slots[3].name = "Greg";
+  markCupRivals(carts,slots);
+  expect(at(30,0,.4)).toBeUndefined();
+  expect(at(8.5)).toBeUndefined();
+  expect(at(30)).toBe("feud");
+  expect(at(30,2000,.1)).toBe("feud"); // sees it through
+  expect(at(30,2600,.1)).toBeUndefined();
+  kevin.respawnAtMs = carts[3].respawnAtMs = 1;
+  expect(at(30)).toBeUndefined();
+});

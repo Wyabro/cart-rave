@@ -2,11 +2,15 @@
 // the replay captures the same rival, attacker and deadline as the host.
 // On a first try at Match 1, Kevin stays beside the player and hops more often,
 // so a new player sees the move before needing it.
+// In Chapter 2 everybody is a suspect, so the rivals also go after each other.
 export function markCupRivals(carts, slots, opening = false) {
+  const suspicious = !!slots?.some(slot => slot?.kind === "npc" && slot.name === "Greg");
   for (const cart of carts ?? []) {
     const slot = slots?.[cart?.slotIndex];
     if (!cart || slot?.kind !== "npc" || !["Karen","Kevin","Wayne","Gary","Greg","Earl"].includes(slot.name)) continue;
     cart.cupRival = slot.name;
+    cart.suspicious = suspicious;
+    cart.feudUntilMs = 0;
     cart.showsOff = opening && slot.name === "Kevin";
     cart.grudgeSlot = null;
     cart.grudgeUntilMs = 0;
@@ -19,6 +23,23 @@ export function fileComplaint(victim, attacker, now) {
   victim.grudgeUntilMs = now + 7500;
 }
 
+// The best rival to ram: near, on the same floor, and close to a drop, where a
+// hit can finish the job. The player still comes first in a close fight.
+function suspect(cart, origin, carts, reach, onBooth) {
+  let best = null, near = reach;
+  for (const other of carts ?? []) {
+    if (!other?.cupRival || other === cart || !other.body || other.respawnAtMs != null
+      || other.isSuddenDeathSpectator || other.fallEntryTimeMs != null) continue;
+    const p = other.body.translation(), gap = Math.hypot(p.x-origin.x, p.z-origin.z);
+    const d = Math.max(Math.abs(p.x), Math.abs(p.z)) > 20 ? gap*.5 : gap;
+    if (d >= near || Math.abs(p.y-origin.y) > 2.4 || onBooth(p)) continue;
+    const v = other.body.linvel(), lead = Math.min(.6, gap/24);
+    near = d;
+    best = { x:p.x+v.x*lead, y:p.y, z:p.z+v.z*lead, tactic:"feud" };
+  }
+  return best;
+}
+
 // Choose an aim point only. Normal routing, steering and collision rules apply.
 export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
   if (cart.cupRival === "Karen" && now < cart.grudgeUntilMs) {
@@ -27,6 +48,15 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
     const p = other.body.translation();
     if (onBooth(p) || Math.abs(p.y - origin.y) > 2.4) return null;
     return { x:p.x, y:p.y, z:p.z, tactic:"grudge" };
+  }
+  if (cart.suspicious) {
+    const player = human ? Math.hypot(human.x-origin.x, human.z-origin.z) : Infinity;
+    const settled = now < cart.feudUntilMs;
+    if ((settled || roll > .45) && player > 9) {
+      const other = suspect(cart, origin, carts, Math.min(24, player), onBooth);
+      if (other && !settled) cart.feudUntilMs = now + 2500;
+      if (other) return other;
+    }
   }
   if (!human) return null;
   const dx = human.x - origin.x, dz = human.z - origin.z;

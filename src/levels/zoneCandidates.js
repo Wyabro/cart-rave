@@ -28,7 +28,7 @@
  * @param {number} z
  * @returns {string}
  */
-function labelFor(x, z) {
+export function labelFor(x, z) {
   const SECTORS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
   const sector = Math.round(Math.atan2(z, x) / (Math.PI / 4));
   return SECTORS[((sector % 8) + 8) % 8];

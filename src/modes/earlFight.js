@@ -125,6 +125,20 @@ export function lit(beam, p) {
   return !covers.some(r => crosses(beam, p, r, 0));
 }
 
+/**
+ * Which way a knock sends him. The raised stages used to stop most of the
+ * hits, so a blocked one glances off to the nearest clear line.
+ */
+export function knockLine(from, dx, dz) {
+  const yaw = Math.atan2(dx,dz);
+  for (const bend of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8,1,-1,1.2,-1.2]) {
+    const x = Math.sin(yaw+bend), z = Math.cos(yaw+bend);
+    const end = { x:from.x+x*50, z:from.z+z*50 };
+    if (!solids.some(r => crosses(from, end, r, 1.9))) return { x, z };
+  }
+  return { x:dx, z:dz };
+}
+
 // A checkpoint retry owes the same hits as getting there in one go.
 const strikesIn = (phase, level) => phase === 1 ? level.strikes : phase === 2 ? 1 : 0;
 
@@ -145,7 +159,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   let quietSince = 0, lostFor = 0, chain = 0, tippedFor = 0, stuckFor = 0, backUntil = 0;
   let slowRate = 0, slowUntil = 0, hitReady = 0, route = null, routeUntil = 0, halted = false, graceUntil = 1.5;
   let warned = 0, hits = 0, turnWanted = 0, outburst = 0;
-  const lastSeen = { x:0, z:0 };
+  const lastSeen = { x:0, z:0 }, knock = { x:0, z:0, speed:0, until:0 };
   if (phase === 2) deploy();
 
   function cue(name) { if (state.cues.length < 12) state.cues.push(name); }
@@ -292,7 +306,10 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       // Every hit loosens another bolt, so he travels farther each time.
       hits++;
       state.creditUntil = state.time + 4;
-      launch(carts[1].body, b.x-a.x, b.z-a.z, 11 + 5*Math.min(4,hits), 3);
+      const line = knockLine(b, b.x-a.x, b.z-a.z);
+      const speed = 11 + 5*Math.min(4,hits);
+      launch(carts[1].body, line.x, line.z, speed, 3);
+      Object.assign(knock, line, { speed, until:state.time + .8 });
       stun(level.stagger);
       slowUntil = 0; // Let him slide.
       search(a);
@@ -456,6 +473,16 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     cue("charge");
   }
 
+  // Tire grip stops a sideways cart almost at once. Without this a hit from the
+  // side went nowhere, while one from behind sent him across the roof.
+  function slide(boss, dt) {
+    if (state.time >= knock.until) return;
+    knock.speed *= Math.exp(-.9*dt);
+    const v = boss.linvel(), short = knock.speed - (v.x*knock.x + v.z*knock.z);
+    const k = clamp(short, 0, 4) * boss.mass();
+    if (k) boss.applyImpulse({ x:knock.x*k, y:0, z:knock.z*k }, true);
+  }
+
   function drive(p, g, v, boss, dt) {
     turnWanted = 0;
     decide(p, g, v, boss, dt);
@@ -575,6 +602,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
 
   function reset(recover, p) {
     recover(carts[1], p);
+    knock.until = 0;
     state.openUntil = 0;
     state.exposure = 0;
     tippedFor = 0;
@@ -613,7 +641,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     if (p.y < -1 || g.y < -1) return;
     const q = boss.rotation();
     tippedFor = 1 - 2*(q.x*q.x + q.z*q.z) < .35 ? tippedFor+dt : 0;
-    if (tippedFor > 1.6) return reset(recover, p);
+    // A hit that rolls him over still gets the chance to finish the job.
+    if (tippedFor > 1.6 && !(state.phase === 3 && state.time <= state.creditUntil)) return reset(recover, p);
     if (outburst && state.time >= outburst) {
       outburst = 0;
       say("You have been asked to leave the premises.", 3.6);
@@ -621,6 +650,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     watchCameras(p, v, g, bv, dt);
     shine(p, g, boss, dt);
     drive(p, g, v, boss, dt);
+    slide(boss, dt);
   }
   return state;
 }

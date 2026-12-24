@@ -32,7 +32,7 @@
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { CONFIG } from "../config.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
-import { buildZoneCandidates } from "../levels/zoneCandidates.js";
+import { buildZoneCandidates, labelFor } from "../levels/zoneCandidates.js";
 import { RULESETS, normalizeRulesetId } from "../../shared/rulesets.js";
 
 /** Longest dt a single tick may credit — a backgrounded tab must not bank minutes of accrual. */
@@ -46,6 +46,7 @@ const MAX_TICK_MS = 100;
  * @property {() => Array<any> | null | undefined} getAllCarts
  * @property {() => string} getRulesetId Active match ruleset id.
  * @property {() => string | null} [getSoloRoute] Local route test, outside Cups.
+ * @property {() => ReadonlyArray<readonly number[]> | null} [getPatrol] Fixed targets for one Cup match.
  * @property {() => number} [getZoneSeed] Nonzero for a shared objective round.
  * @property {() => { spawnRingRadius: number, spawnAngleOffset: number, innerRadius: number,
  *   deckRadius: number, hazards: any } | null} getArenaZoneParams Current level geometry.
@@ -293,6 +294,15 @@ function startRound(nowMs) {
     // * must provide at least two targets; custom/invalid geometry gets an explicit fallback.
     console.warn(`[mode] Blue Light Special needs two legal targets; found ${candidates.length}.`);
     deps?.onInvalidLayout?.();
+    return;
+  }
+
+  const patrol = _seed ? null : deps?.getPatrol?.();
+  if (patrol) {
+    _schedule = patrol.map(([x, z]) => ({ x, z, label: labelFor(x, z) }));
+    _active = true;
+    resetAccrual(c);
+    openZone(0, c);
     return;
   }
 
