@@ -2464,11 +2464,18 @@ export function dressCanyon(root, ctx) {
   // Miniature desert pickup truck: merged vertex-colored body (1 draw) + spinning axle pairs (1 draw).
   const truckGroup = new THREE.Group();
   truckGroup.name = "slickrock-pickup-truck";
+  // Bake dust into the shared vertex colors. Axle meshes rotate, so their
+  // rubber gets an even coating rather than a height gradient.
+  const roadDust = new THREE.Color(0xb16a44);
   const paintVertexColor = (geo, hex) => {
     const col = new THREE.Color(hex);
     const count = geo.getAttribute("position").count;
     const arr = new Float32Array(count * 3);
     for (let k = 0; k < count; k++) {
+      if (ctx.detailedDeck) {
+        const low = 1 - THREE.MathUtils.smoothstep(geo.attributes.position.getY(k), .15, .86);
+        col.setHex(hex).lerp(roadDust, hex === 0x151515 || hex === 0xb9b9b4 ? .09 : .23 * low);
+      }
       arr[k * 3] = col.r;
       arr[k * 3 + 1] = col.g;
       arr[k * 3 + 2] = col.b;
@@ -2494,7 +2501,7 @@ export function dressCanyon(root, ctx) {
 
   const truckChassisMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.03 });
   extras.push(truckChassisMat);
-  const tireMat = material(0x18181a, 0.9);
+  const tireMat = material(ctx.detailedDeck ? 0x39271e : 0x18181a, 0.9);
   truckGroup.add(new THREE.Mesh(truckMergedGeo, truckChassisMat));
 
   const truckWheels = [];

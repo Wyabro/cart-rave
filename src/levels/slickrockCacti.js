@@ -19,8 +19,8 @@ const CACTUS_RADIUS = 0.703;
 const CACTUS_HALF_HEIGHT = 0.767;
 const CACTUS_CENTER_Y = 0.707;
 
-function oval(x, y, z, sx, sy, sz, roll, tint) {
-  const geo = new THREE.SphereGeometry(1, 12, 8)
+function oval(x, y, z, sx, sy, sz, roll, tint, segments = 12, rings = 8) {
+  const geo = new THREE.SphereGeometry(1, segments, rings)
     .scale(sx, sy, sz).rotateZ(roll).translate(x, y, z);
   const color = new THREE.Color(tint);
   const colors = new Float32Array(geo.getAttribute("position").count * 3);
@@ -29,9 +29,10 @@ function oval(x, y, z, sx, sy, sz, roll, tint) {
   return geo;
 }
 /**
- * @returns {{map?: THREE.CanvasTexture, roughnessMap?: THREE.CanvasTexture, ownedTextures: THREE.CanvasTexture[]}}
+ * @param {boolean} detailed
+ * @returns {{map?: THREE.CanvasTexture, normalMap?: THREE.CanvasTexture, roughnessMap?: THREE.CanvasTexture, ownedTextures: THREE.CanvasTexture[]}}
  */
-function buildCactusTextures() {
+function buildCactusTextures(detailed) {
   if (typeof document === "undefined") return { ownedTextures: [] };
   const albedoCanvas = document.createElement("canvas");
   const roughnessCanvas = document.createElement("canvas");
@@ -43,15 +44,49 @@ function buildCactusTextures() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  albedo.fillStyle = "#ffffff";
+  // Mid-gray decodes to half intensity. Compensate below so pale spines
+  // can catch the light without lifting the green pad color.
+  albedo.fillStyle = detailed ? "#bcbcbc" : "#ffffff";
   albedo.fillRect(0, 0, 256, 256);
   roughness.fillStyle = "#e2e2e2";
   roughness.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 16) {
-    albedo.fillStyle = x % 32 === 0 ? "rgba(35,70,40,0.22)" : "rgba(255,255,255,0.24)";
-    albedo.fillRect(x, 0, 5, 256);
-    roughness.fillStyle = x % 32 === 0 ? "#d4d4d4" : "#eeeeee";
-    roughness.fillRect(x, 0, 5, 256);
+  let normalMap;
+  if (detailed) {
+    // Stagger the areoles across each pad. Narrow the rows near the poles
+    // of the sphere UVs so the spines do not crowd into a dark cap.
+    const relief = document.createElement("canvas");
+    relief.width = relief.height = 256;
+    const normal = relief.getContext("2d");
+    normal.fillStyle = "#8080ff";
+    normal.fillRect(0, 0, 256, 256);
+    const spot = (ctx, x, y, rx, ry, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    for (let row = 0; row < 10; row++) {
+      const y = 20 + row * 24;
+      const count = Math.round(18 * Math.sin(Math.PI * y / 256));
+      for (let col = 0; col < count; col++) {
+        const x = (col + (row % 2 ? .65 : .25) + .12 * (rand() - .5)) * 256 / count;
+        const cy = y + (rand() - .5) * 6;
+        const r = .95 + rand() * .65;
+        spot(albedo, x, cy, r * 1.6, r * 2, "rgba(53,63,25,.22)");
+        spot(albedo, x, cy - .6, r, r * 1.4, "#fff2bd");
+        spot(roughness, x, cy, r * 1.6, r * 2, "#fafafa");
+        spot(normal, x, cy - 1, r * 1.6, r * 1.8, "#80ccdf");
+        spot(normal, x, cy + 1, r * 1.6, r * 1.8, "#8034df");
+      }
+    }
+    normalMap = new THREE.CanvasTexture(relief);
+  } else {
+    for (let x = 0; x < 256; x += 16) {
+      albedo.fillStyle = x % 32 === 0 ? "rgba(35,70,40,0.22)" : "rgba(255,255,255,0.24)";
+      albedo.fillRect(x, 0, 5, 256);
+      roughness.fillStyle = x % 32 === 0 ? "#d4d4d4" : "#eeeeee";
+      roughness.fillRect(x, 0, 5, 256);
+    }
   }
   for (let i = 0; i < 240; i += 1) {
     const x = rand() * 256, y = rand() * 256, r = 0.6 + rand() * 1.4;
@@ -75,12 +110,13 @@ function buildCactusTextures() {
   map.colorSpace = THREE.SRGBColorSpace;
   const roughnessMap = new THREE.CanvasTexture(roughnessCanvas);
   roughnessMap.colorSpace = THREE.NoColorSpace;
-  for (const texture of [map, roughnessMap]) {
+  const ownedTextures = normalMap ? [map, roughnessMap, normalMap] : [map, roughnessMap];
+  for (const texture of ownedTextures) {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = 4;
     texture.needsUpdate = true;
   }
-  return { map, roughnessMap, ownedTextures: [map, roughnessMap] };
+  return { map, roughnessMap, normalMap, ownedTextures };
 }
 
 
@@ -92,12 +128,12 @@ function cactusGeometry() {
     oval(0.49, 1.37, -0.025, 0.095, 0.105, 0.08, -0.35, 0xf29a7e),
     oval(-0.59, 1.10, 0.009, 0.073, 0.075, 0.06, 0.27, 0xf2cf77),
   ];
-  // Areoles are painted onto the pad surfaces as tiny pale specks.
+  // Keep the 3 cm areoles rounded, with fewer facets than the full pads.
   for (const side of [-1, 1]) {
     for (const [x, y, z] of [
       [-0.23, 0.56, 0.276], [0.11, 0.38, 0.30], [0.04, 0.75, 0.29],
       [-0.43, 0.86, 0.199], [-0.51, 1.01, 0.171], [0.32, 0.98, 0.189], [0.45, 1.18, 0.15],
-    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xd9e3a4));
+    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xd9e3a4, 8, 6));
   }
   const geometry = mergeGeometries(parts);
   for (const part of parts) part.dispose();
@@ -109,13 +145,29 @@ function cactusGeometry() {
  * @param {import("@dimforge/rapier3d").RigidBody} body
  * @param {(x: number, z: number) => {y: number}} sampleFloor
  * @param {(index: number, intensity: number, cart: any) => void} [onImpact]
+ * @param {boolean} [detailed]
  */
-export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
+export function createSlickrockCacti(world, body, sampleFloor, onImpact, detailed = false) {
   const geometry = cactusGeometry();
-  const textures = buildCactusTextures();
+  if (detailed) {
+    const colors = geometry.getAttribute("color");
+    const pos = geometry.getAttribute("position");
+    const dust = new THREE.Color(0xb97448);
+    const tint = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const base = 1 - THREE.MathUtils.smoothstep(pos.getY(i), 0, .34);
+      tint.fromBufferAttribute(colors, i).lerp(dust, base * .48).multiplyScalar(2);
+      colors.setXYZ(i, tint.r, tint.g, tint.b);
+    }
+  }
+  const textures = buildCactusTextures(detailed);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1.0, map: textures.map, roughnessMap: textures.roughnessMap,
   });
+  if (textures.normalMap) {
+    material.normalMap = textures.normalMap;
+    material.normalScale.setScalar(.32);
+  }
   const mesh = new THREE.InstancedMesh(geometry, material, SITES.length);
   mesh.name = "slickrock-arena-cacti";
   const instanceTint = new THREE.Color();

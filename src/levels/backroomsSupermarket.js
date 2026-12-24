@@ -16,7 +16,7 @@
 // it unchanged.
 
 import * as THREE from "three";
-import { makeRng, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV } from "./storeStaging.js";
+import { makeRng, buildStoreRoughness, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV } from "./storeStaging.js";
 export { buildBoothStagingAtlasTexture };
 import { buildStoreCartonMap, buildStoreTileTexture, createStoreEffects } from "./storeEffects.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -3005,6 +3005,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {THREE.Texture} wallpaperTex
  * @param {THREE.Texture} concreteTex
+ * @param {boolean} [detailed]
  * @returns {{
  *   group: THREE.Group,
  *   wallBodies: any[],
@@ -3014,7 +3015,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
+function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed = false) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const shelfRng = makeRng(0x54e1f001);
 
@@ -3409,17 +3410,19 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
     parts.forEach(shadeShelf);
   }
 
+  const cartonFinish = detailed ? buildStoreRoughness(false) : null;
+  if (cartonFinish) ownedTextures.push(cartonFinish);
   const shelfRedMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonMaps[0], color: 0xb56a5c, roughness: 0.88, metalness: 0.05,
+    map: cartonMaps[0], roughnessMap: cartonFinish, color: 0xb56a5c, roughness: 0.88, metalness: detailed ? 0 : 0.05,
   });
   const shelfBlueMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonMaps[1], color: 0x6a7a90, roughness: 0.88, metalness: 0.05,
+    map: cartonMaps[1], roughnessMap: cartonFinish, color: 0x6a7a90, roughness: 0.88, metalness: detailed ? 0 : 0.05,
   });
   const shelfBeigeMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonMaps[2], color: 0xc4b998, roughness: 0.9, metalness: 0.03,
+    map: cartonMaps[2], roughnessMap: cartonFinish, color: 0xc4b998, roughness: 0.9, metalness: detailed ? 0 : 0.03,
   });
   const signageMat = new THREE.MeshStandardMaterial({
     map: baySignTex,
@@ -5685,7 +5688,7 @@ export function buildStoreroomsBoothPalletGeometry() {
   return merged;
 }
 
-function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
+function buildBackroomsBooths(scene, world, config, boothColliderHandles, detailed = false) {
   const B = config.booth;
   // * Night Shift pattern: decks follow the live spawn ring so a
   // * spawnRingRadiusByLevel override cannot strand carts off the slab
@@ -5696,6 +5699,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
   const group = new THREE.Group();
   const bodies = [];
 
+  const stagingFinish = detailed ? buildStoreRoughness(true) : null;
   const stagingTex = buildBoothStagingAtlasTexture();
   const deckTex = buildBoothDeckTexture();
   const stripeTex = buildBoothStripeTexture();
@@ -5724,7 +5728,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
     color: 0x6c6a62, roughness: 0.72, metalness: 0.3, vertexColors: true,
   });
   const boxMat = new THREE.MeshStandardMaterial({
-    map: stagingTex, color: 0xffffff, roughness: 0.92, metalness: 0.0,
+    map: stagingTex, roughnessMap: stagingFinish, color: 0xffffff, roughness: 0.92, metalness: 0.0,
   });
   // Acoustic cubicle divider panels with seeded fabric-weave map + subtle bump.
   const dividerMat = new THREE.MeshStandardMaterial({
@@ -5746,7 +5750,9 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
   const stripeGeo = new THREE.BoxGeometry(B.platformWidth * 0.92, 0.03, 0.22);
 
   const ownedMaterials = [slabMat, stripeMat, railMat, boxMat, dividerMat];
+  /** @type {THREE.Texture[]} */
   const ownedTextures = [stagingTex, deckTex, stripeTex, dividerTex];
+  if (stagingFinish) ownedTextures.push(stagingFinish);
 
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
@@ -6555,7 +6561,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Walls (drywall + baseboards + pillars + aged shelves) =====
   const wallpaperTex = buildWallpaperTexture();
   wallpaperTex.repeat.set(1, 1);
-  const walls = buildWalls(scene, metalTex, world, wallpaperTex, concreteTex);
+  const walls = buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, options.detailedDeck);
 
   // ===== Dropped ceiling + fluorescent panels =====
   const ceilingTex = buildCeilingTexture();
@@ -6638,7 +6644,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Spawn booths (liminal office re-skin) =====
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
-  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles);
+  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, options.detailedDeck);
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
   const furniturePile = buildCenterFurniturePile(scene, metalTex, world);

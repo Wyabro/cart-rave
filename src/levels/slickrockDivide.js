@@ -599,7 +599,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
     body,
   );
-  const cacti = createSlickrockCacti(world, body, sampleSlickrockCapSurface, onCactusImpact);
+  const cacti = createSlickrockCacti(world, body, sampleSlickrockCapSurface, onCactusImpact, options.detailedDeck);
   root.add(cacti.mesh);
   ownedGeometries.push(cacti.mesh.geometry);
   ownedMaterials.push(cacti.mesh.material);

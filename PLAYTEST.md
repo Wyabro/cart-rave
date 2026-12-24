@@ -496,3 +496,11 @@ Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
 2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.
 2026-12-19 · CAM-01 · 056660eb · Sundial Friends High. All 13 spectator checks passed on one PC. Wyatt checks comfort. GFX-REG · 22e61858 · [Local comparisons](docs/planning/camera-arena-review.md). Codex holds the graphics patch. Sundial Medium timing remains open.
+
+**GFX-36.** Night Shift High and Ultra. Check the warm and blue windows above the roof during a turn. Check the brushed metal stage housings and spinning AC fans under neon lighting.
+
+**GFX-37.** Check Sundial booth frames, rail posts, trim and rooftop equipment in sunset light on High and Ultra. Compare against sundialMaterials=0, which also disables detailed deck wear.
+
+**GFX-38.** Check the diagonal black and yellow band across the Sundial corners and beside the bollards.
+
+**GFX-43.** Cart Rave booth finishes approved. Check for a brief pause on Ultra during the first 15 seconds of driving, including falls.

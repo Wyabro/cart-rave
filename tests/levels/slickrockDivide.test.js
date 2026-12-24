@@ -640,8 +640,17 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       const alpineUniforms = alpineShader.uniforms;
       const alpineGrain = alpineUniforms.uAlpineGrain.value;
       const repeatScene = new THREE.Scene();
-      const repeat = initSlickrockDivide(repeatScene, stub.world, cloneLevelConfig());
+      const repeat = initSlickrockDivide(repeatScene, stub.world, cloneLevelConfig(), { detailedDeck: true });
       try {
+        const cactus = scene.getObjectByName("slickrock-arena-cacti").geometry;
+        const detailed = repeatScene.getObjectByName("slickrock-arena-cacti").geometry;
+        expect(detailed.index.count / 3).toBe(5 * 168 + 14 * 80);
+        expect(detailed.attributes.position.array).toEqual(cactus.attributes.position.array);
+        expect(detailed.attributes.color.array).not.toEqual(cactus.attributes.color.array);
+        const wheels = repeatScene.getObjectByName("slickrock-jeep-wheels").geometry;
+        expect(wheels.attributes.color.array).not.toEqual(
+          scene.getObjectByName("slickrock-jeep-wheels").geometry.attributes.color.array,
+        );
         const repeated = repeatScene.getObjectByName("slickrock-formations").geometry;
         for (const attribute of ["position", "normal", "color"]) {
           const first = formations.geometry.getAttribute(attribute).array;

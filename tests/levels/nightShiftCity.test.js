@@ -349,6 +349,10 @@ describe("Night Shift city architecture", () => {
     architecture.applyQualityTier({ skyExtras: false });
     expect(architecture.extendedSkyline.visible).toBe(false);
     expect(architecture.skylineWindows.count).toBe(architecture.diagnostics.lowWindowCount);
+    const pane = architecture.skylineWindows.geometry;
+    const indices = pane.index.array.slice(0, pane.drawRange.count);
+    expect(indices).toHaveLength(30);
+    expect([...indices].every(i => pane.attributes.normal.getZ(i) !== -1)).toBe(true);
     expect(architecture.skylineNeon.count).toBe(architecture.diagnostics.lowNeonSignCount);
     expect(architecture.diagnostics.lowTowerCount).toBe(plan.lowBuildingCount);
     const tankRoof = plan.buildings.find((b) => b.landmark === "wide-midrise");
@@ -604,6 +608,24 @@ describe("Night Shift city architecture", () => {
 
     reduced.dispose();
     material.dispose();
+  });
+
+  it("shares metal surface maps between rooftop equipment and the mast", () => {
+    const root = new THREE.Group();
+    const normalMap = new THREE.Texture();
+    const roughnessMap = new THREE.Texture();
+    const hardwareMetal = new THREE.MeshStandardMaterial({ normalMap, roughnessMap });
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, 3.4, 2.8, [], { hardwareMetal });
+    for (const key of ["stage-hardware", "ac-rotors"]) {
+      const mesh = root.getObjectByName("night-shift-" + key);
+      expect(mesh.geometry.hasAttribute("uv")).toBe(true);
+      expect(mesh.material.normalMap).toBe(normalMap);
+      expect(mesh.material.roughnessMap).toBe(roughnessMap);
+    }
+    finish.dispose();
+    hardwareMetal.dispose();
+    normalMap.dispose();
+    roughnessMap.dispose();
   });
 
   it("animates stage EQ bars, AC turbine rotors, and tiered updraft shimmer deterministically", () => {

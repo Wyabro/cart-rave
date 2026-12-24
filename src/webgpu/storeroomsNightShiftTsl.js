@@ -845,41 +845,6 @@ export function createVentBatch() {
   return new WebGpuBatch();
 }
 
-export function createNightRooms(clock) {
-  const mat = new MeshBasicNodeMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-  });
-  const time = uniform(0);
-  time.onRenderUpdate(() => clock.value);
-  mat.colorNode = Fn(() => {
-    const face = normalWorld;
-    const axis = vec3(face.z, 0, face.x.negate());
-    const st = vec2(dot(positionWorld, axis), positionWorld.y).div(vec2(2.45, 3.15));
-    const id = floor(st);
-    const pane = fract(st);
-    const room = nsHash21(id);
-    const suite = nsHash21(floor(id.div(vec2(4, 1))));
-    const on = smoothstep(.43, .53, suite.add(sin(time.mul(.35).add(suite.mul(46))).mul(.09))).mul(step(.23, room));
-    const frame = smoothstep(vec2(.07, .21), vec2(.10, .25), min(pane, pane.oneMinus()));
-    const view = normalize(cameraPosition.sub(positionWorld));
-    const rear = pane.x.add(dot(view, axis).mul(.35));
-    const wall = smoothstep(.07, .13, min(rear, rear.oneMinus()));
-    const panes = smoothstep(.01, .034, abs(pane.x.sub(.5))).mul(.7).add(.3);
-    const sill = step(room.mul(.1).add(.32), pane.y);
-    const blindDrop = step(.66, nsHash21(id.add(19))).mul(nsHash21(id.add(23)).mul(.30).add(.22));
-    const blindShade = smoothstep(.38, .44, pane.y).mul(blindDrop).oneMinus();
-    const blindHem = blindDrop.mul(smoothstep(.012, .028, abs(pane.y.sub(.44))).oneMinus());
-    const lum = frame.x.mul(frame.y).mul(panes).mul(wall.mul(.82).add(.18)).mul(sill.mul(.82).add(.18))
-      .mul(blindShade).add(blindHem.mul(.08));
-    const lamp = mix(vec3(.15,.61,1), vec3(1,.54,.19), step(.57, nsHash21(id.add(8))));
-    const dist = length(positionWorld.xz);
-    const mist = vec3(.014,.023,.05).mul(smoothstep(100,310,dist));
-    const light = lamp.mul(lum).mul(on).mul(room.mul(.72).add(.23)).mul(exp(dist.mul(-.009)));
-    return mist.add(light).mul(step(-6,positionWorld.y)).mul(step(.5,abs(face.y)).oneMinus());
-  })();
-  return mat;
-}
-
 export function createNightDeck(geometry, pass, roofMap, banks) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   const mat = new MeshBasicNodeMaterial({
