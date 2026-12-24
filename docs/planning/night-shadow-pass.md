@@ -626,3 +626,41 @@ High used WebGL2 and Ultra used WebGPU at 1920 x 1080. No page errors, missing a
 **Loading.** Cart Rave Ultra spends 18 to 29 s compiling shaders in a fresh browser on the RTX 4090. The original build averaged 21.6 s over 20 runs. The final build averaged 25.1 s over 5 and its near-identical predecessor 22.5 s over 5. The ranges overlap, so a small added load cost is possible but not shown. waitForGpuIdle stops waiting after 25 s, so slower computers could start a round with shaders still queued. The other arenas took 4 to 13 s on Ultra. See GFX-LOAD in TASKS.md.
 
 Local evidence is in .diag-captures/gfx44/.diag-captures. trace44c.mjs and probe44.js name the object, material and pass for each pipeline. See z-*.json, h-*.json, drop-*.json, sun-*.json and six-*.json. Builds index-DSGWrt9x.js before and index-Cty2ygBj.js after.
+
+### GFX-LOAD Ultra shader load
+
+On claude/project-thread-7m7tog, based on 655bdae7. Self-review on an RTX 4090 with 24 logical processors.
+
+**Cause.** The WebGPU warm-up asked for about 320 pipelines through createRenderPipeline. Chrome compiles those one at a time.
+
+**Change.** composer.compilePipelines in webgpuBackend.js runs each warm-up view once with its new pipelines requested through createRenderPipelineAsync, then waits for all of them. Three skips a draw until its pipeline is ready, so the warm-up draws again afterwards. The reflection probe compiles and captures first. A capture after the arena compiles rebuilds its materials on the first frame. Shadow maps are redrawn. The wait stops after 60 s. High and Low use WebGL and are unchanged.
+
+Each warm-up view now draws in its own three.js frame. Before this, a second draw in the same frame skipped the scene pass, so the countdown view and the later menu views were not warmed on Ultra. Seven large shaders used to compile after the loading screen closed. None do now.
+
+| Ultra load, fresh browser, play to ready | Before | After |
+| --- | ---: | ---: |
+| Cart Rave direct to Solo, 4 alternating pairs | 21.7 to 25.4 s | 4.8 to 6.0 s |
+| Menu arena ready from page open, 2 pairs | 14.0 to 14.2 s | 6.2 to 6.3 s |
+| Solo from that menu, 2 pairs | 10.2 to 10.4 s | 3.7 to 6.0 s |
+| The Last Checkout, 1 pair | 8.7 s | 2.7 s |
+| Cart Rave, 1 pair | 23.5 s | 5.5 s |
+| Storerooms, 1 pair | 13.8 s | 4.3 s |
+| Sundial Station, 1 pair | 6.3 s | 2.4 s |
+| Night Shift, 1 pair | 10.1 s | 2.6 s |
+| Red Rock Rim, 1 pair | 5.9 s | 2.8 s |
+| Cart Rave, browser limited to 4 cores, 2 pairs | 20.3 s | 8.2 s |
+
+**Stutter.** Three alternating pairs each, 1920 x 1080 Ultra. No new large shader is created during play.
+
+| Worst frame, ms | Before | After |
+| --- | --- | --- |
+| Cart Rave, 15 s | 32 to 36 | 29 to 43 |
+| Cart Rave repeated falls, 30 s | 32 to 39 | 39 to 43 |
+| Night Shift, 15 s | 29 to 39 | 36 to 39 |
+| Red Rock Rim, 15 s | 39 to 57 | 32 to 57 |
+
+Each run had 0 to 2 frames over 33 ms. The GFX-44 pause was 143 to 207 ms. Motion blur draws during a boost, and the standing views match. One pair each on the code merged with 0d0aad79 loaded Cart Rave in 6.3 s instead of 20.2 and Storerooms in 4.2 instead of 14.1.
+
+**Behavior change.** The Quick Play arena rotation warms up without a loading screen. It used to freeze while shaders compiled. Parts of the new arena may now appear late. Not tested.
+
+Local evidence is in .diag-captures/ultra-load/.diag-captures. measure.mjs and measure-menu.mjs time the load. See ab-*.json, menu-*.json, six-*.json, rep-*.json, slow-*.json and merged-*.json.

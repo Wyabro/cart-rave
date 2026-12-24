@@ -784,6 +784,49 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       if (blurEnabled) blur.beforeRender(renderer);
       pipeline.render();
     },
+    /**
+     * Chrome compiles createRenderPipeline calls one at a time. Run each draw once
+     * with its new pipelines requested through createRenderPipelineAsync, which
+     * compiles them on parallel threads. Three skips a draw until its pipeline is
+     * ready, so anything that must keep its pixels has to be drawn again.
+     * Every draw runs before this first returns. The promise is the compile.
+     * @param {Array<() => void>} draws
+     */
+    async compilePipelines(draws) {
+      const backend = /** @type {any} */ (renderer.backend);
+      const nodeFrame = /** @type {any} */ (renderer)._nodes.nodeFrame;
+      const create = backend.createRenderPipeline;
+      /** @type {Promise<unknown>[]} */
+      const pending = [];
+      backend.createRenderPipeline = function (renderObject, promises) {
+        return create.call(this, renderObject, promises ?? pending);
+      };
+      try {
+        for (const draw of draws) {
+          // Scene, mirror and shadow passes draw only once per frame id.
+          nodeFrame.update();
+          draw();
+        }
+      } finally {
+        backend.createRenderPipeline = create;
+        // A skipped draw still clears a shadow map's redraw request.
+        scene.traverse((object) => {
+          const light = /** @type {any} */ (object);
+          if (light.castShadow && light.shadow) light.shadow.needsUpdate = true;
+        });
+      }
+      // A stalled device must not hold the loading screen indefinitely.
+      let timer;
+      try {
+        await Promise.race([
+          Promise.all(pending),
+          new Promise((resolve) => { timer = setTimeout(resolve, 60000); }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+        nodeFrame.update();
+      }
+    },
     async waitForGpuIdle() {
       try {
         const queue = renderer?.backend?.device?.queue;
