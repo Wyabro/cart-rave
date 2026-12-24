@@ -277,4 +277,122 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
 
     disposeObject3D(scene);
   });
+
+  it("uses neutral black stands materials without purple tints (playtest-02 item 15)", () => {
+    expect(crowdSrc).not.toContain("0x3b3457");
+    expect(crowdSrc).not.toContain("0x1a1630");
+    expect(crowdSrc).not.toContain("0xe0d5fa");
+    expect(crowdSrc).not.toContain("#2a2438");
+    expect(crowdSrc).not.toContain("#3d3450");
+
+    const pitR = 44.3;
+    const scene = new THREE.Scene();
+    initCrowd(scene, CART_COLORS, pitR);
+    scene.updateMatrixWorld(true);
+
+    let checked = 0;
+    stadiumGroup.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material?.isMeshStandardMaterial) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m.map) continue;
+        const c = m.color.getHexString();
+        const cr = parseInt(c.slice(0, 2), 16), cg = parseInt(c.slice(2, 4), 16), cb = parseInt(c.slice(4, 6), 16);
+        const tag = `${o.name || "(merged)"} color=${c} em=${m.emissive?.getHexString()}`;
+        expect(Math.abs(cr - cb), tag).toBeLessThanOrEqual(2);
+        expect(Math.abs(cg - cr), tag).toBeLessThanOrEqual(2);
+        if (m.emissiveMap) {
+          const e = m.emissive.getHexString();
+          const er = parseInt(e.slice(0, 2), 16), eb = parseInt(e.slice(4, 6), 16);
+          expect(Math.abs(er - eb), tag).toBeLessThanOrEqual(2);
+        }
+        checked += 1;
+      }
+    });
+    expect(checked).toBeGreaterThan(0);
+    disposeObject3D(scene);
+  });
+
+  it("seals the stage bay cheeks and rear ramps so no void gap remains beside the stage (playtest-02 item 15)", () => {
+    const pitR = 44.3;
+    const scene = new THREE.Scene();
+    initCrowd(scene, CART_COLORS, pitR);
+    scene.updateMatrixWorld(true);
+
+    const stageCenterR = pitR + 15;
+    const stageHalfWidth = 12.0;
+    const stageHalfDepth = 5.2;
+    const stageFrontR = stageCenterR - stageHalfDepth;
+    const stageBackR = stageCenterR + stageHalfDepth;
+    const wedgeHalf = Math.atan2(stageHalfWidth + 2.4, stageCenterR);
+    const lowerR0 = pitR + 2.7, lowerR1 = pitR + 28.7;
+    const lowerTopY = -3.0 + (lowerR1 - lowerR0) * 0.4;
+    const midR0 = pitR + 33.7, midFrontY = 12 - 0.1;
+
+    // Expected bay floor profile and cheek top profile (kept in lockstep with crowd.js).
+    const bayPts = [
+      [lowerR0, -3.0], [lowerR0 + 0.6, -2.92], [stageFrontR - 0.35, -2.92],
+      [stageFrontR, -1.52], [stageBackR, -1.52], [lowerR1, lowerTopY - 0.06],
+      [midR0, midFrontY - 0.06],
+    ];
+    const interp = (pts, r) => {
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+        if (r >= x0 && r <= x1) return y0 + ((r - x0) / (x1 - x0)) * (y1 - y0);
+      }
+      return pts[pts.length - 1][1];
+    };
+    const cheekTopAt = r => {
+      const a = [lowerR0, -2.96], b = [lowerR1, lowerTopY + 0.06], c = [midR0, midFrontY];
+      if (r <= lowerR0) return -2.92;
+      return r <= lowerR1 ? interp([a, b], r) : interp([b, c], r);
+    };
+
+    // 1. Bay floor never pokes above cheek top at any cheek radius on either side.
+    for (let r = lowerR0 + 0.2; r < midR0 - 0.15; r += 0.5) {
+      expect(bayFloorAt(r)).toBeLessThan(cheekTopAt(r));
+    }
+    function bayFloorAt(r) { return interp(bayPts, r); }
+
+    const ray = new THREE.Raycaster();
+    // 2. Vertical rays through the full cheek thickness hit solid geometry, never void below -3.3.
+    for (const sign of [-1, 1]) {
+      const phi = Math.PI / 2 + sign * wedgeHalf;
+      for (let i = 0; i <= 32; i += 1) {
+        const r = pitR + 0.5 + ((midR0 - pitR - 1.0) * i) / 32;
+        for (const t of [-0.2, 0, 0.2]) {
+          const x = r * Math.sin(phi) + t * Math.cos(phi);
+          const z = r * Math.cos(phi) - t * Math.sin(phi);
+          ray.set(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
+          const hits = ray.intersectObject(stadiumGroup, true).filter(h => h.object.visible);
+          expect(hits.length).toBeGreaterThan(0);
+          expect(hits[0].point.y).toBeGreaterThan(-3.3);
+        }
+      }
+      // 3. Horizontal rays from inside bay at 0.3m above bay floor hit cheek wall (not open air).
+      for (let r = lowerR0 + 1.5; r < midR0 - 1.0; r += 1.5) {
+        const y = bayFloorAt(r) + 0.3;
+        if (y >= cheekTopAt(r) - 0.05) continue;
+        const cx = r * Math.sin(phi), cz = r * Math.cos(phi);
+        const toStageCenter = new THREE.Vector3(stageCenterR - cx, 0, -cz).normalize();
+        const origin = new THREE.Vector3(cx, y, cz).addScaledVector(toStageCenter, 1.0);
+        ray.set(origin, toStageCenter.clone().negate());
+        const hits = ray.intersectObject(stadiumGroup, true).filter(h => h.object.visible);
+        expect(hits.length).toBeGreaterThan(0);
+        // Must hit within the cheek thickness band (before crossing 0.35m past the cut ray).
+        expect(hits[0].distance).toBeLessThan(1.4);
+      }
+    }
+
+    // 4. Nothing in the stadium shell intrudes into the stage box lateral envelope above its deck.
+    for (const sign of [-1, 1]) {
+      for (let x = stageFrontR + 0.4; x <= stageBackR - 0.4; x += 1.0) {
+        ray.set(new THREE.Vector3(x, -1.3, 0), new THREE.Vector3(0, 0, sign));
+        ray.far = stageHalfWidth - 0.05;
+        expect(ray.intersectObject(stadiumGroup, true).filter(h => h.object.visible)).toHaveLength(0);
+      }
+    }
+
+    disposeObject3D(scene);
+  });
 });

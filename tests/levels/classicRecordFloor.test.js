@@ -35,4 +35,25 @@ describe("Classic record floor collider spec", () => {
     expect(floor).toContain("TriMeshFlags.FIX_INTERNAL_EDGES");
     expect(floor).not.toContain("convexHull");
   });
+
+  it("keeps the center paper label opaque and depth-writing so mirror slices and floor overlays never streak it", () => {
+    const labelBlock = src.slice(
+      src.indexOf("const recordLabelMat = new THREE.MeshBasicMaterial({"),
+      src.indexOf("registerMirrorExclude(recordLabelMesh)"),
+    );
+    expect(labelBlock).toContain("depthWrite: true");
+    expect(labelBlock).toContain("opacity: 1");
+    expect(labelBlock).not.toContain("labelKnobs.reflector ? 0.72");
+
+    const toggleIdx = src.indexOf("if (recordLabelMat) {");
+    const toggleBlock = src.slice(toggleIdx, toggleIdx + 360);
+    expect(toggleBlock).toContain("recordLabelMat.opacity = 1");
+    expect(toggleBlock).toContain("recordLabelMat.depthWrite = true");
+    expect(toggleBlock).not.toContain("0.72");
+
+    // Interior paper stops are fully opaque (alpha 1) so edge feathering never leaves the interior translucent.
+    const gradBlock = src.slice(src.indexOf("const labelBodyGrad"), src.indexOf("recordLabelCtx.fillStyle = labelBodyGrad"));
+    expect(gradBlock).toContain("rgba(214,214,214,1)");
+    expect(gradBlock).not.toContain("0.88");
+  });
 });
