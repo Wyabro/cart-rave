@@ -28,7 +28,7 @@ for (const level of levels) {
     influenceBand: 2,
     suctionBand: 2.6,
     circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }]
-  } : null);
+  } : null, level === "fixed" ? "classicRecord" : level);
   const snapshot = Uint8Array.from(t.snapshot);
   // Sweep initial separation over one step of relative travel.
   for (const setup of level === "fixed" ? ["stock"] : ["stock", "body", "friction", "flat", "common", "settled"])
