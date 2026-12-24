@@ -32,6 +32,10 @@ it("follows charge and depletion, settles at ready and reuses the canvas on remo
     paint(root, "ready", 200, 2700);
     expect(calls).toEqual([["ready", 200], ["charging", 50], ["active", 50],
       ["cooldown", 100], ["ready", 0], ["ready", 200]]);
+    // A charge cancelled before it fires settles without the recovery sweep.
+    paint(root, "charging", 10, 2800);
+    paint(root, "ready", 200, 2900);
+    expect(calls.slice(6)).toEqual([["charging", 10], ["ready", 200]]);
     const next = document.createElement("div");
     const canvas = root.firstChild;
     paint(next, "ready", 200, 3000);

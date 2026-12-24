@@ -22,7 +22,10 @@ export async function createBoostDial() {
       canvas.remove();
       lastState = "";
     }
-    if (state === "ready" && lastState !== "ready") restoredAt = lastState ? now : -Infinity;
+    if (state === "ready" && lastState !== "ready") {
+      // A cancelled charge has nothing to recover from, so it skips the sweep.
+      restoredAt = lastState && lastState !== "charging" ? now : -Infinity;
+    }
     // The active clip empties in the opposite direction. A short sweep marks
     // recovery, then stops drawing until a new charge starts.
     const frame = state === "ready" ? Math.min(200, Math.floor((now - restoredAt) * 0.105))

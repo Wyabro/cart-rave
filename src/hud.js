@@ -20,7 +20,7 @@ import {
 } from "./animations.js";
 import { claimStage, resetStage, STAGE_PRIORITY } from "./ui/centerStage.js";
 import { svgIcon } from "./ui/icons.js";
-import { updateBoostRing } from "./touchControls.js";
+import { flashBoostCancel, updateBoostRing } from "./touchControls.js";
 import { getInputMode } from "./input.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
@@ -2961,6 +2961,14 @@ let dialRequested = false;
 /** @type {Awaited<ReturnType<typeof import("./ui/boostDial.js").createBoostDial>> | null} */
 let paintDial = null;
 
+let _boostCancelUntil = 0;
+
+/** The press was too short to fire. Prompt for a longer one on the meter or the touch button. */
+export function noteBoostCancel() {
+  _boostCancelUntil = performance.now() + 700;
+  flashBoostCancel();
+}
+
 function updateBoostDial(root, state, halfPct, powered) {
   if (powered || boostReducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) {
     root.querySelector(".hud-boost-rive")?.remove();
@@ -3043,7 +3051,7 @@ function updateBoostWidget(roundState) {
   const label = powered ? "POWER" : state === "charged" ? "FULL"
     : cart.driftEnabled && state === "charging" ? (cart.driftUntilMs > performance.now() ? "DRIFT" : "CHARGE")
     : state === "charging" ? "CHARGE"
-    : state === "active" ? "ACTIVE" : "BOOST";
+    : state === "active" ? "ACTIVE" : state === "ready" && performance.now() < _boostCancelUntil ? "HOLD" : "BOOST";
   if (elements.boostLabel && elements.boostLabel.textContent !== label) elements.boostLabel.textContent = label;
   const fillHalfPct = Math.round(fillPct * 2);
   if (fillHalfPct !== _boostFillHalfPct) {
@@ -3069,6 +3077,7 @@ function updateBoostWidget(roundState) {
  * flashing on the next match's countdown).
  */
 function resetBoostWidget() {
+  _boostCancelUntil = 0;
   if (elements.boost) {
     elements.boost.style.display = "none";
     delete elements.boost.dataset.state;

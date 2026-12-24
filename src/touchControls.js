@@ -51,18 +51,19 @@ function clearReleasePop() {
     window.clearTimeout(releasePopTimerId);
     releasePopTimerId = null;
   }
-  boostBtnEl?.classList.remove("is-release-pop");
+  boostBtnEl?.classList.remove("is-release-pop", "is-cancelled");
 }
 
-function triggerBoostReleasePop() {
+/** @param {"is-release-pop" | "is-cancelled"} cue */
+function playBoostCue(cue) {
   if (!boostBtnEl) return;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   if (reduced) return;
   clearReleasePop();
-  boostBtnEl.classList.add("is-release-pop");
+  boostBtnEl.classList.add(cue);
   releasePopTimerId = window.setTimeout(() => {
     releasePopTimerId = null;
-    boostBtnEl?.classList.remove("is-release-pop");
+    boostBtnEl?.classList.remove(cue);
   }, RELEASE_POP_MS);
 }
 
@@ -388,6 +389,13 @@ export function setTouchControlsVisible(visible) {
 export function flashBoostActivate() {
   if (!boostBtnEl || rootEl?.style.display === "none") return;
   animateBoostActivateFlash(boostBtnEl);
+  playBoostCue("is-release-pop");
+}
+
+/** Shakes the button when a press was too short to fire. */
+export function flashBoostCancel() {
+  if (!boostBtnEl || rootEl?.style.display === "none") return;
+  playBoostCue("is-cancelled");
 }
 
 // ───── Pointer handlers for Boost / Hop buttons ─────────────────────────────
@@ -414,11 +422,9 @@ function onBoostPointerEnd(e) {
     // Pointer may already be released.
   }
   const btn = e.currentTarget;
-  const wasCharged = btn.dataset.boostState === "charging" || btn.dataset.boostState === "charged";
   btn.classList.remove("is-held");
   animateTouchControlRelease(btn);
   resetBoost();
-  if (wasCharged) triggerBoostReleasePop();
 }
 
 function onHopPointerDown(e) {
@@ -610,6 +616,14 @@ function injectTouchStyles() {
     #game-touch-controls .gtc-btn--boost.is-release-pop {
       animation: gtcBoostReleasePop 200ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
     }
+    #game-touch-controls .gtc-btn--boost.is-cancelled {
+      animation: gtcBoostCancelled 200ms ease-out both;
+    }
+    @keyframes gtcBoostCancelled {
+      0%, 100% { transform: translateX(0); }
+      25%      { transform: translateX(-5px); }
+      65%      { transform: translateX(4px); }
+    }
     @keyframes gtcBoostCharged {
       from { filter: brightness(1); }
       to   { filter: brightness(1.38); }
@@ -621,6 +635,7 @@ function injectTouchStyles() {
     }
     @media (prefers-reduced-motion: reduce) {
       #game-touch-controls .gtc-btn--boost[data-boost-state="charged"],
+      #game-touch-controls .gtc-btn--boost.is-cancelled,
       #game-touch-controls .gtc-btn--boost.is-release-pop {
         animation: none;
       }
