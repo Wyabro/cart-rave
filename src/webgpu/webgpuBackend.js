@@ -551,8 +551,29 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const graphs = new Map();
   let hdr = !!opts.hdrBloom;
   let fxaaEnabled = false;
+  let lastToneMapping = renderer.toneMapping;
+  function disposeGraph(graph) {
+    graph.edges?.dispose();
+    graph.display.dispose();
+    graph.glow.dispose();
+  }
+  function syncToneMapping() {
+    if (renderer.toneMapping === lastToneMapping) return;
+    lastToneMapping = renderer.toneMapping;
+    const hdrGraph = graphs.get(true);
+    if (hdrGraph) {
+      disposeGraph(hdrGraph);
+      graphs.delete(true);
+    }
+    if (hdr) {
+      selectOutput(fxaaEnabled);
+    } else {
+      pipeline.needsUpdate = true;
+    }
+  }
   function selectOutput(enabled) {
     if (temporal) enabled = false;
+    lastToneMapping = renderer.toneMapping;
     let graph = graphs.get(hdr);
     if (!graph) {
       const input = hdr ? litSceneColor : renderOutput(litSceneColor);
@@ -709,6 +730,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     renderTarget1: null,
     renderTarget2: null,
     render() {
+      syncToneMapping();
       ensureSceneUvs();
       pipeline.render();
     },
@@ -740,9 +762,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     dispose() {
       pipeline.dispose();
       for (const graph of graphs.values()) {
-        graph.edges?.dispose();
-        graph.display.dispose();
-        graph.glow.dispose();
+        disposeGraph(graph);
       }
       graphs.clear();
       temporal?.dispose();

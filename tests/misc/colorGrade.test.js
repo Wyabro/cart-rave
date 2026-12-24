@@ -7,12 +7,15 @@ import { getDebugParams } from "../../src/utils/debugParams.js";
 import { createWebGpuPipeline } from "../../src/webgpu/webgpuBackend.js";
 
 describe("GFX-1A shared color grading", () => {
-  it("keeps the default and explicit ACES exposures unchanged", () => {
-    for (const choice of ["auto", "aces"]) {
+  it("defaults auto to AgX (1.06x) and keeps explicit ACES exposure unchanged", () => {
+    for (const choice of ["auto", "agx"]) {
       expect(resolveColorGrade(choice, 0.528)).toEqual({
-        toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.528,
+        toneMapping: THREE.AgXToneMapping, toneMappingExposure: 0.56,
       });
     }
+    expect(resolveColorGrade("aces", 0.528)).toEqual({
+      toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.528,
+    });
   });
 
   it("applies AgX compensation once when entering, repeating and leaving previews", () => {

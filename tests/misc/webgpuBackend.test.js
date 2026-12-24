@@ -370,3 +370,41 @@ it("keeps one shader when the arena capture replaces the neutral light", async (
   setArenaEnvironment(scene, null);
   expect(scene.environmentNode).toBeNull();
 });
+
+it("rebuilds the cached WebGPU HDR output graph when renderer.toneMapping changes", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const renderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    dispose: vi.fn(),
+  };
+  const parts = createWebGpuPipeline(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), {
+    width: 1280,
+    height: 720,
+    pixelRatio: 1,
+    fxaaEnabled: false,
+    hdrBloom: true,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 1.05, smoothWidth: 0.18 },
+    bloomScale: 0.5,
+    bloomStrengthMul: 1.2,
+    bloomEnabled: true,
+    arcadeCfg: { aberration: 0, scanlineDensity: 1, vignette: 0 },
+    arcadeEnabled: true,
+  });
+  const renderSpy = vi.spyOn(parts.composer.pipeline, "render").mockImplementation(() => {});
+  try {
+    const firstOutput = parts.composer.pipeline.outputNode;
+    parts.composer.pipeline.needsUpdate = false;
+    parts.composer.render();
+    expect(parts.composer.pipeline.outputNode).toBe(firstOutput);
+    expect(parts.composer.pipeline.needsUpdate).toBe(false);
+
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    parts.composer.render();
+    expect(parts.composer.pipeline.outputNode).not.toBe(firstOutput);
+    expect(parts.composer.pipeline.needsUpdate).toBe(true);
+  } finally {
+    renderSpy.mockRestore();
+    parts.composer.dispose();
+  }
+});

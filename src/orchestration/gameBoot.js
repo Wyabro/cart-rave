@@ -12,6 +12,7 @@ import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as CameraMod from "../camera.js";
 import { getWaterDeathSurfaceY } from "../effects/waterDeathFx.js";
+import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
 import * as Effects from "../effects.js";
 import * as Entities from "../entities.js";
 import * as GameState from "../stores/gameStore.js";
@@ -298,6 +299,7 @@ export function bootGameSystems(ctx) {
     showEscOverlay: () => HUD.showEscOverlay(),
     hideEscOverlay: () => HUD.hideEscOverlay(),
     clearActiveDirective: () => clearActiveDirective(),
+    clearKoHitmarkers: () => clearKoHitmarkers(),
     stopAnnouncer: () => stopAnnouncer(),
     startArenaAmbience: (levelId) => ArenaAmbience.startArenaAmbience(levelId),
     stopArenaAmbience: () => ArenaAmbience.stopArenaAmbience(),

@@ -760,6 +760,12 @@ export const CONFIG = {
         // * Slightly denser than Classic — Sundial is the mood arena (golden-hour haze).
         density: 0.00355,
       },
+      rooftop: {
+        // * Night Shift deep night-city navy — single-sourced with createNightShiftAtmosphere
+        // * so applyLoadedLevelSideEffects never overwrites it with the default rave fog.
+        color: 0x0c1b3a,
+        density: 0.00115,
+      },
     },
 
     // * Per-arena sun azimuth, radians. Lives here rather than in the level module because

@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { offbeatPulse } from "../effects/beatClock.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { CONFIG } from "../config.js";
 import { getWebGpuTsl } from "../scene.js";
 import {
   NIGHT_SHIFT_MAST_BUILDING_ID,
@@ -3604,7 +3605,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
  */
 export function createNightShiftAtmosphere(scene, root, options = {}) {
   const previousFog = scene.fog;
-  scene.fog = new THREE.FogExp2(0x0c1b3a, 0.00115);
+  scene.fog = new THREE.FogExp2(CONFIG.postFx.fog.rooftop.color, CONFIG.postFx.fog.rooftop.density);
 
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"

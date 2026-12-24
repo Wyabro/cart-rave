@@ -45,6 +45,9 @@ describe("Night Shift atmosphere", () => {
       }
     }
     expect(scene.fog.density).toBe(0.00115);
+    const orchestrationSrc = readFileSync("src/orchestration/levelOrchestration.js", "utf8");
+    expect(orchestrationSrc).toMatch(/else if \(resolved === "rooftop"\)/);
+    expect(orchestrationSrc).toContain("CONFIG.postFx.fog.rooftop");
     const disposals = [
       sky.geometry, sky.material, sky.material.uniforms.uStars.value, sky.material.uniforms.uMoonMap.value,
     ].map((asset) => vi.spyOn(asset, "dispose"));

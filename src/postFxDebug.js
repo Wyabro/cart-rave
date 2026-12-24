@@ -138,7 +138,7 @@ function isTypingTarget(e) {
  * @returns {string}
  */
 function getToneMappingName(renderer) {
-  return TONE_MAPPING_NAME_BY_VALUE[renderer.toneMapping] ?? "ACESFilmic";
+  return TONE_MAPPING_NAME_BY_VALUE[renderer.toneMapping] ?? "AgX";
 }
 
 /**

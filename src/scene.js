@@ -895,7 +895,7 @@ export function applyArcadeColorGrade(arcadePass, levelId, tier = getQualityTier
  * @param {number} baseExposure
  */
 export function resolveColorGrade(selection, baseExposure) {
-  const agx = selection === "agx";
+  const agx = selection !== "aces";
   return {
     toneMapping: agx ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping,
     toneMappingExposure: agx ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure,

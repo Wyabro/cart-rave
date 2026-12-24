@@ -365,6 +365,11 @@ export function createLevelOrchestration(deps) {
           color: CONFIG.postFx.fog.zanzibar.color,
           density: CONFIG.postFx.fog.zanzibar.density,
         });
+      } else if (resolved === "rooftop") {
+        setSceneFog(scene, renderer, {
+          color: CONFIG.postFx.fog.rooftop.color,
+          density: CONFIG.postFx.fog.rooftop.density,
+        });
       } else {
         setSceneFog(scene, renderer, {
           color: CONFIG.postFx.fog.color,
