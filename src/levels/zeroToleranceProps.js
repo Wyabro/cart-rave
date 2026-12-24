@@ -129,7 +129,7 @@ export function buildGregRig(kit, actor, pass) {
 
   // Side vest panels + rear back-plate hugged tightly to the cart's tapered basket walls.
   for (const side of [-1, 1]) {
-    const sideWrap = box(rig, side * 0.635, 0.02, 0.04, 0.042, 0.54, 1.24, vestYellow, own(new RoundedBoxGeometry(0.042, 0.54, 1.24, 2, 0.015)));
+    const sideWrap = box(rig, side * 0.635, 0.02, 0.04, 1, 1, 1, vestYellow, own(new RoundedBoxGeometry(0.042, 0.54, 1.24, 2, 0.015)));
     sideWrap.rotation.y = side * 0.045;
     sideWrap.material.emissive.setHex(0x6d8000);
     sideWrap.material.emissiveIntensity = 0.25;
@@ -140,7 +140,7 @@ export function buildGregRig(kit, actor, pass) {
     panel.material.emissive.setHex(0xffffff);
     panel.material.emissiveIntensity = 0.22;
   }
-  const backVest = box(rig, 0, 0.02, 0.78, 1.16, 0.54, 0.05, vestYellow, own(new RoundedBoxGeometry(1.16, 0.54, 0.05, 2, 0.015)));
+  const backVest = box(rig, 0, 0.02, 0.78, 1, 1, 1, vestYellow, own(new RoundedBoxGeometry(1.16, 0.54, 0.05, 2, 0.015)));
   backVest.material.emissive.setHex(0x6d8000);
   backVest.material.emissiveIntensity = 0.25;
   const backPrint = box(rig, 0, 0.02, 0.81, 1.1, 0.5, 1, 0xffffff, own(new T.PlaneGeometry()));

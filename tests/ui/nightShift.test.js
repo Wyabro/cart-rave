@@ -1,0 +1,115 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { directNight, nightScenes, nightSceneFor, nightShiftLines, nightShots } from "../../src/ui/nightShiftShots.js";
+import { cupShots, cupLines } from "../../src/ui/cupShots.js";
+import { cupCinematics } from "../../src/ui/cupCinematics.js";
+import { moods } from "../../src/ui/cupActing.js";
+import { CHAPTERS } from "../../src/progression/cupChapters.js";
+import { prepareCupVoices } from "../../src/ui/cupSceneSound.js";
+
+vi.mock("howler", () => ({
+  Howler: { ctx: { state: "running", decodeAudioData: async duration => ({ duration }) } },
+}));
+
+const ids = Object.keys(nightScenes);
+
+describe("Chapter 2 scenes", () => {
+  it("has a cut for every cue the chapter can ask for", () => {
+    const { scenes, intro, transform, loss, victory } = CHAPTERS[2];
+    for (const cue of [...scenes, intro, transform, loss, victory, "paperTrail"]) {
+      expect(cupShots(cue, { chapter: 2 }).length, cue).toBeGreaterThan(1);
+    }
+    // Chapter 1 keeps its own travel cut.
+    expect(nightSceneFor("travel", { levelId: "backrooms" })).toBeNull();
+    expect(nightSceneFor("travel", { chapter: 2 })).toBe("nightTravel");
+  });
+
+  it.each(ids)("%s draws the same frame forward, backward and fresh", id => {
+    for (const steady of [false, true]) {
+      const dir = directNight(id, steady, !steady);
+      const marks = dir.shots.flatMap(s => [s.startSec, s.startSec + s.duration/2, s.startSec + s.duration - .001]);
+      const samples = marks.map(dir.renderAt);
+      for (const sample of samples.reverse()) {
+        expect(dir.renderAt(sample.t)).toEqual(sample);
+        const fresh = directNight(id, steady, !steady);
+        expect(fresh.renderAt(sample.t)).toEqual(sample);
+        fresh.dispose();
+      }
+      if (steady) for (const shot of dir.shots) {
+        expect(dir.renderAt(shot.startSec).camera).toEqual(dir.renderAt(shot.startSec + shot.duration - .001).camera);
+        expect([0, .5]).toContain(dir.renderAt(shot.startSec + .5).alarm);
+      }
+      dir.dispose();
+    }
+  });
+
+  it.each(ids)("%s keeps its cast apart, inside the roof and out of the lens", id => {
+    const dir = directNight(id), { cast } = nightScenes[id];
+    for (let t = 0; t < dir.length; t += .05) {
+      const { poses, camera } = dir.renderAt(t);
+      expect(Object.keys(poses).sort()).toEqual([...cast].sort());
+      const spots = Object.entries(poses);
+      for (const [name, pose] of spots) {
+        expect(pose.every(Number.isFinite), name).toBe(true);
+        // A cart is about two meters tall. The monitor shot looks over Kevin.
+        if (camera[1] < 2.2) expect(Math.hypot(pose[0]-camera[0], pose[1]-camera[2]), `${name} at ${t.toFixed(2)}`).toBeGreaterThan(1.05);
+      }
+      for (let i = 0; i < spots.length; i++) for (let j = i+1; j < spots.length; j++) {
+        const [a, b] = [spots[i][1], spots[j][1]];
+        expect(Math.hypot(a[0]-b[0], a[1]-b[1]), `${spots[i][0]} and ${spots[j][0]} at ${t.toFixed(2)}`).toBeGreaterThan(1.3);
+      }
+    }
+    dir.dispose();
+  });
+
+  it("gives every line a voice file, a speaker on stage and a place in the script", () => {
+    const script = readFileSync("docs/planning/unauthorized-break-screenplay.md", "utf8");
+    const used = new Set();
+    for (const id of ids) for (const shot of nightShots(id)) {
+      if (!shot.line) continue;
+      used.add(shot.line);
+      expect(cupLines[shot.line]).toBe(nightShiftLines[shot.line]);
+      expect(nightScenes[id].cast).toContain(shot.line.split("_")[1].toLowerCase());
+      expect(readFileSync(`public/sounds/cup/${shot.line}.opus`).toString("ascii", 0, 4)).toBe("OggS");
+      expect(script).toContain(nightShiftLines[shot.line]);
+      // One breath. Nobody makes a speech.
+      expect(nightShiftLines[shot.line].split(/\s+/).length).toBeLessThanOrEqual(10);
+    }
+    expect([...used].sort()).toEqual(Object.keys(nightShiftLines).sort());
+    for (const id of ids) for (const name of nightScenes[id].cast) expect(moods[id]?.[name], `${id} ${name}`).toBeTruthy();
+    for (const cue of ["night", "brown"]) expect(existsSync(`public/sounds/cup/UB02-${cue}.opus`)).toBe(true);
+  });
+
+  it("names the destination, the phase and the shorter rematch", () => {
+    const title = context => cupShots("travel", { chapter: 2, ...context })[0].title;
+    expect(title({ levelId: "zanzibar" })).toBe("SUNDIAL STATION");
+    expect(title({ levelId: "rooftop" })).toBe("NIGHT SHIFT");
+    expect(cupShots("arrest", { phase: 1 }).at(-1).title).toContain("PHASE 1");
+    const again = cupShots("arrest", { retry: true, phase: 2 });
+    expect(again).toHaveLength(2);
+    expect(again.at(-1).title).toContain("PHASE 2");
+  });
+
+  it("offers a replay only after the scene has been earned", () => {
+    const shelf = extra => cupCinematics({ chapter: 2, rows: [], matches: [], ...extra }).map(s => s.cue);
+    expect(shelf({})).toEqual(["zeroTolerance"]);
+    expect(shelf({ matches: [{ place: 2, mode: "Classic" }, { place: null }] })).toEqual(["zeroTolerance", "enhance"]);
+    const earl = { starts: 1, phase: 1, wins: 1, losses: 1 };
+    expect(shelf({ earl })).toEqual(["zeroTolerance", "arrest", "codeBrown", "earlLoss", "earlVictory", "paperTrail"]);
+    expect(shelf({ earl, showAftermath: true })).not.toContain("paperTrail");
+  });
+
+  it("holds the picture for a long take and shares one score", async () => {
+    const asked = [];
+    vi.stubGlobal("fetch", async url => { asked.push(url); return { ok: true, arrayBuffer: async () => 5 }; });
+    try {
+      const shots = cupShots("binder", {});
+      await prepareCupVoices(shots, new AbortController().signal);
+      expect(asked.filter(url => url.includes("UB02-night"))).toHaveLength(1);
+      expect(shots.every(s => s.score)).toBe(true);
+      expect(shots[0].duration).toBeCloseTo(1.25 + 5 + .27, 5);
+      expect(shots[0].pictureDuration).toBe(3.3);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

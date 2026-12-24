@@ -1,0 +1,497 @@
+// Props for the Chapter 2 scenes. Each builder returns a pose function driven
+// only by the scene state, so seeking never leaves anything behind.
+import * as T from "three";
+import { produceHardware } from "./dennisProps.js";
+import { lettering } from "./produceProps.js";
+import { plaque } from "./zeroToleranceProps.js";
+import { createGaryPeel } from "../modes/garyPeel.js";
+import { createNightRig, createSecurityCamera } from "../modes/earlRig.js";
+import { looseMustache } from "../carts/cupCast.js";
+
+const PHOSPHOR = "#7bffb8", DIM = "#2c8a5d", BACK = "#081c14";
+
+function sheet(w, h, draw) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"), w, h);
+  return c;
+}
+
+/** One cart as the security camera sees it. */
+function filmCart(g, x, y, s, color = PHOSPHOR) {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  g.fillStyle = g.strokeStyle = color;
+  g.lineWidth = 9;
+  g.beginPath();
+  g.moveTo(-104, -84); g.lineTo(104, -84); g.lineTo(84, 40); g.lineTo(-84, 40);
+  g.closePath();
+  g.stroke();
+  g.lineWidth = 4;
+  for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i*35, -84); g.lineTo(i*29, 40); g.stroke(); }
+  for (const v of [-50, -10]) { g.beginPath(); g.moveTo(-98, v); g.lineTo(98, v); g.stroke(); }
+  g.fillStyle = "#06150f";
+  for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side*38, -30, 36, 26, 0, 0, Math.PI*2); g.fill(); g.lineWidth = 7; g.stroke(); }
+  g.fillStyle = color;
+  g.fillRect(-118, -98, 236, 13);
+  for (const side of [-1, 1]) { g.fillRect(side*68-6, 40, 12, 26); g.beginPath(); g.arc(side*68, 78, 23, 0, Math.PI*2); g.fill(); }
+  g.restore();
+}
+
+function overlay(g, W, H, camera, stamp) {
+  g.fillStyle = "rgba(70,255,165,.07)";
+  for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  g.fillStyle = "#ff4433";
+  g.beginPath(); g.arc(64, 62, 17, 0, Math.PI*2); g.fill();
+  g.fillStyle = "#c9ffe2";
+  g.font = "900 44px monospace";
+  g.textAlign = "left";
+  g.fillText("REC  " + camera, 98, 77);
+  g.textAlign = "right";
+  g.fillText(stamp, W-54, 77);
+}
+
+/** Kevin on his break. He is parked. That is the whole recording. */
+function breakRoom(g, W, H, clock) {
+  g.fillStyle = BACK;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#123f2b";
+  g.fillRect(0, 150, W, 420);
+  g.fillStyle = "#0d2e20";
+  g.fillRect(0, 570, W, H-570);
+  // Lockers, a fridge and the only clock in the building.
+  g.strokeStyle = "#1f6b47";
+  g.lineWidth = 6;
+  for (let i = 0; i < 4; i++) g.strokeRect(70+i*92, 210, 84, 350);
+  g.strokeRect(1010, 190, 190, 372);
+  g.fillStyle = DIM;
+  g.fillRect(500, 170, 300, 122);
+  g.fillStyle = "#d9ffe9";
+  g.textAlign = "center";
+  g.font = "900 92px monospace";
+  g.fillText(clock, 650, 264);
+  filmCart(g, 650, 520, 1.42);
+}
+
+const screens = {};
+function footage(clock) {
+  return (g, W, H) => {
+    breakRoom(g, W, H, clock);
+    overlay(g, W, H, "CAM-04  BREAK ROOM", clock);
+    g.fillStyle = "#ff5a47";
+    g.fillRect(54, H-108, W-108, 72);
+    g.fillStyle = "#fff6e0";
+    g.textAlign = "center";
+    g.font = "900 46px Arial, sans-serif";
+    g.fillText(clock === "8:16" ? "UNAUTHORIZED BREAK  +01:00" : "BREAK IN PROGRESS", W/2, H-56, W-160);
+  };
+}
+// Three enhancements. Each one keeps fewer squares than the last.
+function enhanced(cells, zoom) {
+  return (g, W, H) => {
+    const clear = sheet(W, H, (k, w, h) => breakRoom(k, w, h, "8:16"));
+    const small = sheet(cells, Math.round(cells*.62), (k, w, h) => {
+      const sw = W/zoom, sh = H/zoom;
+      k.drawImage(clear, 650-sw/2, 450-sh/2, sw, sh, 0, 0, w, h);
+    });
+    g.imageSmoothingEnabled = false;
+    g.drawImage(small, 0, 0, W, H);
+    g.fillStyle = "#081c14";
+    g.fillRect(0, H-112, W, 112);
+    g.fillStyle = "#c9ffe2";
+    g.font = "900 54px monospace";
+    g.textAlign = "center";
+    g.fillText("ENHANCED  ×" + zoom*4, W/2, H-40);
+  };
+}
+screens.footage0 = footage("8:16");
+screens.footage1 = enhanced(84, 2);
+screens.footage2 = enhanced(26, 3);
+screens.footage3 = enhanced(7, 4);
+["8:00", "8:05", "8:11", "8:16"].forEach((clock, i) => { screens["still"+i] = footage(clock); });
+screens.lunch = (g, W, H) => {
+  enhanced(34, 3)(g, W, H);
+  // Something yellow, just out of focus, beside his front wheel.
+  const cell = W/34;
+  const blob = [[21,14],[22,14],[23,13],[24,13],[25,12],[22,15],[23,14],[24,14],[25,13],[26,12],[21,15]];
+  for (const [i, [x, y]] of blob.entries()) { g.fillStyle = i%3 ? "#ffd21f" : "#e0a512"; g.fillRect(x*cell, y*cell, cell+1, cell+1); }
+  g.strokeStyle = "#ff4433";
+  g.lineWidth = 13;
+  g.beginPath(); g.ellipse(23.9*cell, 14.1*cell, 5*cell, 3.5*cell, -.2, 0, Math.PI*2); g.stroke();
+  g.fillStyle = BACK;
+  g.fillRect(0, H-112, W, 112);
+  g.fillStyle = "#ffd5cf";
+  g.font = "900 54px monospace";
+  g.fillText("UNIDENTIFIED PRODUCE", W/2, H-40);
+};
+function corridor(label, count, full) {
+  return (g, W, H) => {
+    g.fillStyle = BACK;
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = "#1f6b47";
+    g.lineWidth = 6;
+    for (const k of [0, .28, .5, .66]) g.strokeRect(W*k*.5, 110+H*k*.36, W*(1-k), (H-230)*(1-k*.92));
+    g.fillStyle = "#0b2c1e";
+    g.fillRect(W*.36, 340, W*.28, 170);
+    g.fillStyle = DIM;
+    g.font = "900 40px Arial, sans-serif";
+    g.textAlign = "center";
+    g.fillText("RECYCLING", W/2, 326);
+    if (full) for (const [x, y, s] of [[640,470,.42],[520,520,.62],[770,545,.7],[600,610,.98]]) filmCart(g, x, y, s);
+    else {
+      // The only thing that ever left.
+      g.strokeStyle = "#ffd21f";
+      g.lineWidth = 12;
+      g.lineCap = "round";
+      for (const [a, b] of [[-46,18],[-8,30],[38,14]]) { g.beginPath(); g.moveTo(650, 592); g.quadraticCurveTo(650+a*.5, 586, 650+a, 592+b); g.stroke(); }
+    }
+    overlay(g, W, H, label, "00:00–06:00");
+    g.fillStyle = full ? "#123f2b" : "#5a1712";
+    g.fillRect(54, H-112, W-108, 78);
+    g.fillStyle = full ? "#c9ffe2" : "#ffd5cf";
+    g.textAlign = "center";
+    g.font = "900 54px monospace";
+    g.fillText(count, W/2, H-54);
+  };
+}
+screens.entry = corridor("RECYCLING ENTRY", "CARTS IN  12", true);
+screens.exit = corridor("RECYCLING EXIT", "CARTS OUT  0", false);
+
+function glow(mesh, color, level) {
+  mesh.material.emissive.setHex(color);
+  mesh.material.emissiveIntensity = level;
+  return mesh;
+}
+
+/** Earl's review desk. One large tube and two smaller ones nobody watches. */
+function monitor(kit) {
+  const { world, group, box, own } = kit, { pad, disc, pipe, pin, steel, ink, red } = produceHardware(kit);
+  const desk = group(world, 0, 0, -4.35);
+  pad(desk, 0, .5, 0, 3.5, 1, .74, .04, 0x1b2c4a);
+  pad(desk, 0, 1.03, 0, 3.7, .08, .9, .025, steel);
+  for (const x of [-1.2, 0, 1.2]) { pad(desk, x, .52, .38, 1.04, .72, .03, .012, 0x263c63); pad(desk, x, .74, .41, .3, .04, .04, .01, steel); }
+  pad(desk, 0, 2.3, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
+  pad(desk, 0, 2.3, .18, 3.06, 1.94, .05, .03, ink);
+  pad(desk, 0, 1.14, 0, 1.3, .2, .5, .03, ink);
+  for (const s of [-1, 1]) {
+    const small = group(desk, s*2.15, 1.07, .02);
+    small.rotation.y = -s*.42;
+    pad(small, 0, .36, 0, .84, .68, .52, .045, 0x323f55);
+    pad(small, 0, .36, .26, .72, .56, .03, .014, ink);
+    glow(box(small, 0, .36, .281, .62, .46, 1, 0x1d5a40, own(new T.PlaneGeometry())), 0x2c8a5d, .6);
+    pin(small, .3, .08, .28, .018, .02, red);
+  }
+  pipe(desk, [[1.5, 1.5, -.2], [1.95, 1.2, -.36], [2.1, .5, -.4], [2, .05, -.3]], .024, ink);
+  disc(group(desk, -1.32, 0, .22), 1.13, .06, .12, 0xf4ecd2);
+  const textures = {};
+  const face = box(desk, 0, 2.3, .211, 2.86, 1.76, 1, 0xffffff, own(new T.PlaneGeometry()));
+  face.material = own(new T.MeshBasicMaterial({ toneMapped:false }));
+  const spill = new T.PointLight(0x5effb0, 5, 6);
+  spill.position.set(0, 2.2, 1.3);
+  desk.add(spill);
+  return {
+    // Draw every picture this scene needs before the first frame.
+    prepare(keys) {
+      for (const key of keys) {
+        const map = textures[key] = lettering(sheet(1280, 788, screens[key]), own);
+        // Keep the enlarged squares hard-edged.
+        if (key.startsWith("footage") && key !== "footage0") map.magFilter = T.NearestFilter;
+      }
+    },
+    pose(s) {
+      if (textures[s.screen] && face.material.map !== textures[s.screen]) {
+        face.material.map = textures[s.screen];
+        face.material.needsUpdate = true;
+      }
+      spill.color.setHex(s.screen === "exit" || s.screen === "lunch" ? 0xffa27a : 0x5effb0);
+    },
+  };
+}
+
+/** Gary's new title. The old one is still legible. */
+function binder(kit, cast) {
+  const { group } = kit, { pad, pin, steel, ink } = produceHardware(kit);
+  const holder = group(cast.gary.body, 0, .1, -1.42);
+  const arm = pad(group(cast.gary.body), 0, -.5, -1.12, .09, .07, .5, .02, steel);
+  void arm;
+  pad(holder, 0, 0, 0, 1.02, .78, .13, .025, 0x20365f);
+  pad(holder, 0, 0, -.004, .94, .7, .15, .01, 0xf6f2e4);
+  for (const y of [-.24, 0, .24]) pin(holder, .43, y, -.075, .035, .05, steel);
+  const cover = group(holder, .51, 0, -.08);
+  pad(cover, -.51, 0, 0, 1.02, .78, .03, .014, 0x20365f);
+  plaque(kit, cover, -.51, 0, -.018, .92, .66, ["GARY", "MANAGER", "NIGHT TEMP"], "#f6f2e4", "#1c2a44", Math.PI, .16);
+  const strike = pad(cover, -.51, -.012, -.022, .66, .024, .004, .001, 0xd8232f);
+  strike.rotation.z = .05;
+  pad(holder, 0, -.42, .16, .7, .07, .42, .02, ink);
+  // Flat like a tray while he drives, then up in front of his face.
+  return { pose(s) {
+    const k = s.up ?? 0;
+    holder.rotation.x = .12 - 1.55*(1-k);
+    holder.position.set(0, -.44 + .56*k, -1.68 + .26*k);
+  } };
+}
+
+/** Everything the equipment budget could buy, pointed at one parking space. */
+function sensors(kit) {
+  const { world, group, box, own, tools } = kit, { pad } = produceHardware(kit);
+  const spots = [[-1.95, -2.9], [1.55, -3.1], [-5.3, 1.2], [2.95, 1.05]];
+  const units = spots.map(([x, z], i) => {
+    const { root, head } = createSecurityCamera(tools.kit);
+    root.position.set(x, 0, z);
+    root.scale.setScalar(.72 + .06*(i%2));
+    world.add(root);
+    const lamp = box(root, 0, 2.95, 0, 1, 1, 1, 0x35ff8a, own(new T.SphereGeometry(.12, 16, 12)));
+    const beam = new T.Mesh(own(new T.ConeGeometry(.52, 1, 28, 1, true).translate(0, -.5, 0).rotateX(-Math.PI/2)),
+      own(new T.MeshBasicMaterial({ color:0xff3322, transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending })));
+    beam.userData.noShadow = true;
+    world.add(beam);
+    return { x, z, root, head, lamp, beam, home: Math.atan2(x, z) + (i%2 ? .8 : -.8) };
+  });
+  // Flat-packed spares.
+  for (const [x, z, y, w, turn] of [[4.6, -1.2, 0, 1.15, .2], [4.7, -1.25, .74, .92, -.15], [3.75, -2.75, 0, .95, -.3]]) {
+    const crate = group(world, x, y, z);
+    crate.rotation.y = turn;
+    pad(crate, 0, .36, 0, w, .72, .9, .02, 0xc98f51);
+    pad(crate, 0, .725, 0, w+.01, .012, .13, .003, 0xe8d3a2);
+    plaque(kit, crate, 0, .36, .457, w*.8, .4, ["MOTION SENSORS", "QTY 1,000"], "#e9d9b4", "#7a2a1c", 0, .05);
+  }
+  const from = new T.Vector3(), to = new T.Vector3();
+  return { pose(s) {
+    const red = s.red ?? 0, [kx, kz] = s.poses.kevin;
+    for (const u of units) {
+      // The camera faces local -Z, like the carts.
+      const aim = Math.atan2(u.x-kx, u.z-kz);
+      u.head.rotation.set(-.2, u.home + (aim-u.home)*(s.swivel ?? 0), 0, "YXZ");
+      glow(u.lamp, red ? 0xff2211 : 0x22ff77, red ? 1.2 + 2.2*s.alarm : 1.1);
+      u.lamp.material.color.setHex(red ? 0xff3a28 : 0x35ff8a);
+      from.set(u.x, 1.95, u.z);
+      to.set(kx, 1.0, kz);
+      u.beam.position.copy(from);
+      u.beam.lookAt(to);
+      u.beam.scale.set(1, 1, from.distanceTo(to));
+      u.beam.material.opacity = red ? .1 + .13*s.alarm : 0;
+    }
+  } };
+}
+
+/** A box, a plant and a sign. In that order of usefulness. */
+function hideout(kit) {
+  const { world, group, own } = kit, { pad, pipe, part, steel, ink } = produceHardware(kit);
+  const box = group(world, 1.98, 0, -2.3);
+  box.rotation.y = Math.PI + .3;
+  for (const s of [-1, 1]) pad(box, s*1.08, .42, 0, .05, .84, 2.6, .012, 0xb8803f);
+  pad(box, 0, .42, -1.31, 2.2, .84, .05, .012, 0xc98f51);
+  pad(box, 0, .42, 1.31, 2.2, .84, .05, .012, 0xb8803f);
+  for (const s of [-1, 1]) {
+    const flap = pad(box, s*1.3, .8, 0, .5, .03, 2.5, .01, 0xd6a263);
+    flap.rotation.z = -s*.5;
+  }
+  plaque(kit, box, 0, .42, -1.342, 1.7, .5, ["NOT GREG"], "#c98f51", "#21170c", Math.PI, .05);
+  const sign = group(world, 3.75, 0, -1.55);
+  sign.rotation.y = -.28;
+  pad(sign, 0, .75, 0, .08, 1.5, .08, .02, steel);
+  pad(sign, 0, .05, 0, .62, .1, .5, .03, ink);
+  plaque(kit, sign, 0, 1.5, .045, 1.3, .66, ["PLEASE IGNORE", "THIS AREA"], "#fff3cf", "#8d1f2a", 0, .16);
+  const plant = group(world, .42, 0, -1.55);
+  part(plant, 0, .24, 0, new T.CylinderGeometry(.3, .22, .48, 24), 0xb25a35);
+  part(plant, 0, .47, 0, new T.CylinderGeometry(.33, .33, .08, 24), 0xc76c42);
+  const leaf = own(new T.SphereGeometry(1, 14, 10));
+  const fronds = [];
+  for (let i = 0; i < 13; i++) {
+    const a = i*2.4, reach = .22 + .05*(i%4), top = 1.0 + .17*(i%5);
+    const x = Math.cos(a)*reach*1.7, z = Math.sin(a)*reach*1.7;
+    pipe(plant, [[0, .5, 0], [x*.35, .5+(top-.5)*.65, z*.35], [x, top, z]], .014, 0x2f7a44);
+    const blade = kit.box(plant, x, top, z, .2, .045, .1, i%2 ? 0x3dbb62 : 0x2a9850, leaf);
+    blade.rotation.set(.3*Math.sin(a), -a, .35);
+    fronds.push(blade);
+  }
+  return { pose(s) { plant.rotation.z = s.still ? 0 : .012*Math.sin(s.t*1.7); } };
+}
+
+/** The backup mustache goes on over the first one. */
+function spare(kit, cast) {
+  const mesh = looseMustache();
+  kit.own(mesh.geometry);
+  kit.own(mesh.material.map);
+  kit.own(mesh.material);
+  mesh.scale.setScalar(.9);
+  cast.greg.body.add(mesh);
+  return { pose(s) {
+    const k = s.swap ?? 0;
+    mesh.visible = k > 0;
+    mesh.position.set(0, .17 + .75*(1-k), -1.14);
+    mesh.rotation.z = -.11*k;
+  } };
+}
+
+/** The recycling tug. It has been in every shot of every store. */
+function tug(kit, cast, id) {
+  const { world, group, own } = kit, { pad, pin, disc, part, pipe, steel, ink } = produceHardware(kit);
+  const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.98), paint = 0xd3202c;
+  pad(root, 0, .52, 0, 1.75, .5, .82, .1, paint);
+  pad(root, -.62, .86, 0, .56, .34, .74, .08, paint);
+  pad(root, .42, .82, 0, .48, .1, .66, .04, ink);
+  pad(root, .64, 1.05, 0, .1, .46, .66, .04, ink);
+  pad(root, -.9, .44, 0, .1, .34, .86, .03, steel);
+  for (const [x, z] of [[-.3, .35], [-.3, -.35], [.78, .35], [.78, -.35]]) pad(root, x, 1.38, z, .045, 1.05, .045, .01, ink);
+  pad(root, .24, 1.92, 0, 1.3, .08, .84, .03, paint);
+  pipe(root, [[-.34, .98, 0], [-.22, 1.12, 0], [-.1, 1.2, 0]], .025, ink);
+  pin(root, -.08, 1.21, 0, .17, .03, ink, "x");
+  const beacon = part(group(root, .24, 2.03, 0), 0, 0, 0, new T.CylinderGeometry(.075, .1, .15, 20), 0xff9d18);
+  const lamps = [-.27, .27].map(z => pin(root, -.91, .68, z, .085, .04, 0xfff3cf, "x"));
+  for (const lamp of lamps) glow(lamp, 0xffe9b0, 1.8);
+  const wheels = [];
+  function wheel(parent, x, z, r) {
+    const hub = group(parent, x, r, z);
+    pin(hub, 0, 0, 0, r, .17, 0x181c24);
+    pin(hub, 0, 0, z > 0 ? .09 : -.09, r*.5, .02, steel);
+    pad(hub, 0, 0, z > 0 ? .105 : -.105, r*.82, .05, .012, .004, ink);
+    wheels.push([hub, r]);
+  }
+  for (const x of [-.55, .55]) for (const z of [-.42, .42]) wheel(root, x, z, .27);
+  const cart = group(root, 2.35, 0, 0);
+  pad(root, 1.18, .34, 0, .62, .06, .08, .02, steel);
+  pad(cart, 0, .42, 0, 1.8, .1, .9, .02, ink);
+  for (const x of [-.62, .62]) for (const z of [-.42, .42]) wheel(cart, x, z, .21);
+  // A sheet over something with a handle and four wheels.
+  const cover = own(new T.SphereGeometry(1, 40, 24));
+  const at = cover.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i), n = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+    const k = 1/(n*.62 + .38), a = Math.atan2(z, x);
+    at.setXYZ(i, x*k*.82, y*k*(.52 + .1*Math.max(0, x)) + (y < 0 ? .035*Math.sin(a*9) : .02*Math.sin(x*7+z*5)), z*k*.44*(1 + .05*Math.sin(a*9)*(y < 0 ? 1 : .2)));
+  }
+  cover.computeVertexNormals();
+  kit.box(cart, 0, 1.0, 0, 1, 1, 1, 0x5d6b80, cover).material.roughness = .92;
+  pipe(cart, [[.74, 1.35, -.34], [.95, 1.5, -.3], [.95, 1.5, .3], [.74, 1.35, .34]], .035, steel);
+  for (const s of [-1, 1]) plaque(kit, cart, 0, .92, s*.478, 1.02, .28, ["RECYCLING"], "#0f3b26", "#c9ffe2", s < 0 ? Math.PI : 0, .22);
+  disc(cart, .48, .03, .02, steel);
+  return { pose(s) {
+    const k = s.tug ?? 0, x = 9.5 - 15*k;
+    root.visible = k > 0 && k < 1.001;
+    root.position.x = x;
+    for (const [hub, r] of wheels) hub.rotation.z = -x/r;
+    glow(beacon, 0xff8a10, s.still ? 1 : .5 + 1.8*Math.max(0, Math.sin(s.t*7)));
+  } };
+}
+
+/** Exhibit B, in the largest bag the store sells. */
+function evidence(kit, cast, id) {
+  const { world, group, own } = kit, { pad, pipe, disc, steel, ink } = produceHardware(kit);
+  const [x, z] = id === "paperTrail" ? [-5.6, -.85] : [-.15, -1.1];
+  const stand = group(world, x, 0, z);
+  disc(stand, .03, .34, .06, ink);
+  disc(stand, .95, .03, 1.84, steel);
+  pipe(stand, [[0, 1.86, 0], [0, 2.02, .06], [0, 2.02, .2], [0, 1.94, .27]], .025, steel);
+  const bag = group(stand, 0, 1.92, .27);
+  const peel = createGaryPeel();
+  own(peel.geometry);
+  own(peel.material);
+  peel.scale.setScalar(.25);
+  peel.position.set(.02, -.5, -.03);
+  peel.rotation.set(1.15, .3, 0);
+  bag.add(peel);
+  const film = pad(bag, 0, -.46, 0, .82, .76, .15, .05, 0xcfeaff);
+  Object.assign(film.material, { transparent:true, opacity:.2, roughness:.08, metalness:.1, depthWrite:false });
+  film.userData.noShadow = true;
+  pad(bag, 0, -.05, 0, .84, .09, .05, .015, 0xd8232f);
+  plaque(kit, bag, 0, -.77, .084, .7, .17, ["EVIDENCE  B"], "#fff7e6", "#b3202b", 0, .14);
+  return { pose(s) { bag.rotation.z = s.still ? 0 : .025*Math.sin(s.t*1.6); } };
+}
+
+/** A photocopier, warm from use. */
+function copier(kit) {
+  const { world, group, box } = kit, { pad, pin, steel, ink } = produceHardware(kit);
+  const root = group(world, 3.75, 0, -2.25);
+  root.rotation.y = -.5;
+  pad(root, 0, .52, 0, 1.3, 1.04, .96, .05, 0xcfd6df);
+  for (const y of [.24, .52]) { pad(root, 0, y, .486, 1.12, .24, .02, .01, 0xb4bfcc); pad(root, 0, y+.07, .505, .34, .035, .03, .01, ink); }
+  pad(root, 0, 1.09, 0, 1.34, .09, 1, .03, 0xe6ebf0);
+  const glass = box(root, -.1, 1.139, 0, .92, .012, .7, 0x1c2b33);
+  const bar = glow(box(root, -.5, 1.15, 0, .07, .014, .7, 0xe9ffff), 0xbdf6ff, 0);
+  const lid = group(root, 0, 1.15, -.46);
+  pad(lid, 0, .03, .46, 1.24, .06, .92, .02, 0xb9c3ce);
+  lid.rotation.x = -.62;
+  pad(root, .56, 1.17, .3, .2, .05, .3, .015, ink);
+  pin(root, .56, 1.2, .3, .03, .02, 0x3dff9a, "x");
+  const slot = group(root, -.66, .8, .05);
+  pad(slot, -.2, -.05, 0, .42, .03, .62, .01, steel);
+  const page = group(slot, 0, 0, 0);
+  plaque(kit, page, 0, 0, 0, .5, .38, ["EXIT LOG", "OUT  0"], "#fffdf4", "#1c2a44", 0, .1).rotation.set(-Math.PI/2, 0, -Math.PI/2, "YXZ");
+  const light = new T.PointLight(0xc6f8ff, 0, 4);
+  light.position.set(0, 1.5, 0);
+  root.add(light);
+  void glass;
+  return { pose(s) {
+    const k = s.copy ?? 0, on = k > 0 && k < 1 ? 1 : 0;
+    // Out, then back, like every copier ever made.
+    bar.position.x = -.5 + .82*(k < .5 ? k*2 : 2-k*2);
+    bar.material.emissiveIntensity = 3.2*on;
+    light.intensity = 9*on;
+    light.position.x = bar.position.x;
+    page.position.x = .3 - .5*(s.page ?? 0);
+    page.visible = (s.page ?? 0) > 0;
+  } };
+}
+
+/** Everybody on the shift has a cart beside their name. Nearly everybody. */
+function roster(kit) {
+  const { world, group, own } = kit, { pad, steel } = produceHardware(kit);
+  const board = group(world, -6.05, 0, -4.35);
+  for (const x of [-.85, .85]) pad(board, x, 1.1, -.03, .08, 2.2, .08, .02, steel);
+  pad(board, 0, 1.75, 0, 2.1, 1.75, .08, .03, 0x3a2a1d);
+  const names = ["KAREN", "KEVIN", "GREG", "GARY", "EARL", "EMPLOYEE 0001"];
+  const map = lettering(sheet(1280, 1040, (g, W, H) => {
+    g.fillStyle = "#f7f1dc";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#1b2b46";
+    g.fillRect(0, 0, W, 170);
+    g.fillStyle = "#ffdc7c";
+    g.font = "900 96px Arial, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("NIGHT SHIFT ROSTER", W/2, 88, W-80);
+    names.forEach((name, i) => {
+      const y = 245+i*136, missing = i === names.length-1;
+      g.strokeStyle = "#c9bd9a";
+      g.lineWidth = 4;
+      g.beginPath(); g.moveTo(60, y+66); g.lineTo(W-60, y+66); g.stroke();
+      g.fillStyle = "#1b2b46";
+      g.textAlign = "left";
+      g.font = "900 82px Arial, sans-serif";
+      g.fillText(name, 90, y+4);
+      if (!missing) filmCart(g, 1090, y+2, .5, "#1b2b46");
+      else {
+        g.strokeStyle = "#c8232f";
+        g.lineWidth = 9;
+        g.setLineDash([22, 16]);
+        g.strokeRect(1012, y-50, 156, 104);
+        g.setLineDash([]);
+      }
+    });
+  }), own);
+  const face = kit.box(board, 0, 1.75, .045, 1.98, 1.62, 1, 0xffffff, own(new T.PlaneGeometry()));
+  face.material.map = map;
+  Object.assign(face.material, { emissiveMap: map, emissiveIntensity: .24 });
+  face.material.emissive.setHex(0xffffff);
+  return { pose() {} };
+}
+
+/** The Code Brown kit, at the scale of the cinematic carts. */
+function night(kit, cast) {
+  const rig = createNightRig(kit.tools.kit), holder = kit.group(cast.earl.body);
+  holder.scale.setScalar(.79);
+  holder.position.y = 1.26*.79 - 1;
+  holder.add(rig.group);
+  // Painted letters over the stencil, sharp enough for the close shot.
+  rig.group.children.slice(0, 2).forEach((plate, i) => plaque(kit, plate, i ? .128 : -.128, .13, 0, 1.6, .32,
+    ["CODE BROWN"], "#101d3b", "#f4ecd2", i ? Math.PI/2 : -Math.PI/2, .2));
+  return { pose(s) {
+    rig.pose(s.open ?? 0, s.still ? .4 : .4 + 5*(s.spin ?? 0));
+    rig.group.rotation.z = -.16*(s.sag ?? 0);
+  } };
+}
+
+export const nightProps = { monitor, binder, sensors, hideout, spare, tug, evidence, copier, roster, night };

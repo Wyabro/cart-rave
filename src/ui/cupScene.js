@@ -13,7 +13,7 @@ let active = null;
 
 /**
  * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"|"enhance"|"binder"|"motionSensor"|"stakeout"|"lockdown"|"arrest"|"codeBrown"|"earlLoss"|"earlVictory"|"paperTrail"} scene
- * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
+ * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
 export function playCupScene(scene, options = {}) {
@@ -33,7 +33,7 @@ export function playCupScene(scene, options = {}) {
   const dialog = document.createElement("dialog");
   dialog.id = "cr-cup-scene";
   dialog.dataset.scene = scene;
-  const chapterLabel = scene === "zeroTolerance" ? "Unauthorized Break" : "Produce Problems";
+  const chapterLabel = shots[0].zeroTolerance || shots[0].night ? "Unauthorized Break" : "Produce Problems";
   dialog.setAttribute("aria-label", chapterLabel);
   dialog.innerHTML = `
     <canvas aria-hidden="true"></canvas>
@@ -154,7 +154,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((shots[index].timeline || shots[index].zeroTolerance || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || shots[index].zeroTolerance || shots[index].night || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

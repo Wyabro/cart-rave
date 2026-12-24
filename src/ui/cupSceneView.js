@@ -1,5 +1,7 @@
 import {createLens} from "../levels/cinematicLens.js";
 import {createZeroTolerance} from "../levels/zeroTolerance.js";
+import {createNightShift} from "../levels/nightShift.js";
+import {nightSceneFor} from "./nightShiftShots.js";
 import {createLate} from "../levels/late.js";
 import {createManager} from "../levels/manager.js";
 import {createDennis} from "../levels/dennis.js";
@@ -104,6 +106,8 @@ function makeActor(scene, id, cart, look, context, spot) {
 
 export function createCupSceneView(canvas, scene, context) {
   if(scene==="zeroTolerance")return createZeroTolerance(canvas,context);
+  const night=nightSceneFor(scene,context);
+  if(night)return createNightShift(canvas,night,context);
   if(scene==="late")return createLate(canvas,context);
   if(scene==="travel"&&context.levelId==="rooftop")return createLift(canvas,context);
   if(scene==="gary"&&!context.retry)return createDennis(canvas,context);

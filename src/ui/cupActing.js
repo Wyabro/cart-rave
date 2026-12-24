@@ -66,6 +66,53 @@ export const moods={
     kevin:[[0,"smile"],[5.4,"grin",.3],[8.0,"worry",.3],[13.1,"shock",.14],[16.8,"worry",.35],[20.8,"sulk",.3]],
     player:[[0,"flat"],[6.6,"flat"],[9.5,"smug",.3],[13.1,"worry",.3],[20.9,"flat",.3],[22.25,"flat"]],
   },
+  enhance:{
+    earl:[[0,"glare"],[9.1,"teeth",.25],[11.4,"glare",.3]],
+    kevin:[[0,"smile"],[3.9,"flat",.3],[6.5,"smug",.25],[9.4,"worry",.3]],
+    karen:[[0,"glare"]],player:[[0,"flat"],[12.2,"worry",.3]],
+  },
+  binder:{
+    gary:[[0,"sulk"],[3.7,"smug",.3],[9.1,"glare",.4]],
+    earl:[[0,"flat"],[5.4,"glare",.3]],
+    kevin:[[0,"smile"],[5.8,"flat",.3],[11.8,"worry",.15],[13.7,"smile",.3]],
+    player:[[0,"flat"],[11.9,"smug",.4]],
+  },
+  motionSensor:{
+    kevin:[[0,"flat"],[3.4,"worry",.4],[5.85,"shock",.08],[9.1,"worry",.3]],
+    earl:[[0,"glare"],[6.7,"shock",.1],[7.1,"teeth",.2]],
+    karen:[[0,"glare"],[9.2,"smug",.3]],
+    player:[[0,"flat"],[6.6,"shock",.12],[11.6,"smug",.35]],
+  },
+  stakeout:{
+    greg:[[0,"smug"],[2.9,"shock",.15],[6.9,"flat",.3],[8.8,"worry",.12],[9.5,"smug",.3]],
+    player:[[0,"smile"],[6.9,"flat",.01]],kevin:[[0,"smile"]],karen:[[0,"glare"]],
+  },
+  lockdown:{
+    earl:[[0,"smug"],[7.3,"glare",.3],[10.1,"teeth",.2]],
+    gary:[[0,"flat"],[2.6,"worry",.4],[4.6,"flat",.01],[5.4,"glare",.4]],
+    kevin:[[0,"flat"],[2.7,"worry",.3]],greg:[[0,"flat"],[13,"worry",.3]],
+  },
+  arrest:{
+    earl:[[0,"glare"],[5.6,"teeth",.2],[8.3,"glare",.3]],
+    player:[[0,"flat"],[10.2,"glare",.3]],kevin:[[0,"smile"],[3.2,"worry",.3]],
+    karen:[[0,"glare"]],greg:[[0,"smug"],[8.5,"worry",.2]],
+  },
+  arrestAgain:{earl:[[0,"glare"],[2.5,"teeth",.25]],player:[[0,"glare"]]},
+  codeBrown:{
+    earl:[[0,"glare"],[.9,"teeth",.2],[7.2,"glare",.01]],
+    greg:[[0,"worry"],[6.6,"flat",.3]],
+  },
+  earlLoss:{earl:[[0,"glare"],[4,"smug",.3]],player:[[0,"sulk"]]},
+  earlVictory:{
+    earl:[[0,"shock"],[1.2,"worry",.4],[2.5,"sulk",.3],[7.6,"flat",.3]],
+    kevin:[[0,"smile"],[5.7,"smug",.3]],player:[[0,"grin"]],greg:[[0,"shock"],[2,"worry",.3]],
+  },
+  paperTrail:{
+    karen:[[0,"glare"],[3.4,"flat",.3],[6.4,"worry",.4],[8.1,"glare",.01]],
+    gary:[[0,"flat"],[10.9,"sulk",.01],[13.2,"worry",.4]],
+    kevin:[[0,"smile"]],
+  },
+  nightTravel:{karen:[[0,"glare"]],kevin:[[0,"smile"]],player:[[0,"smug"]],greg:[[0,"smug"]]},
   manager:{
     gary:[[0,"glare"],[5.5,"smile"],[7.6,"smug",.4],[8.7,"flat",.4],[10.4,"glare"],[11.25,"smug",.25],[13.4,"glare"],[16.4,"sulk"],
       [19.4,"sulk"],[20.45,"glare",.35],[22.35,"glare"],[23.95,"shock",.18],[24.7,"worry",.4],[25.4,"sulk",.4],[27.5,"flat",.4],[29.2,"worry",.35],

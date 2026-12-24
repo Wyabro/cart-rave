@@ -1,4 +1,5 @@
 import {zeroToleranceBeats,zeroToleranceLines} from "./zeroToleranceShots.js";
+import {nightSceneFor,nightShiftLines,nightShots} from "./nightShiftShots.js";
 import {lateShots} from "./lateShots.js";
 import {managerCut} from "./managerShots.js";
 import {dennisLines,dennisBeats} from "./dennisShots.js";
@@ -37,12 +38,16 @@ export const cupLines = {
   GARY_008: "Produce remains under my supervision.",
   GARY_009: "Again? Very well.",
   ...zeroToleranceLines,
+  ...nightShiftLines,
 };
 
 const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration, title, line, at });
 
+/** @returns {Array<any>} */
 export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, rank } = context;
+  const night = nightSceneFor(scene, context);
+  if (night) return nightShots(night, context);
   switch (scene) {
     case "refreshments": return refreshmentBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "road": return roadBeats.map(b=>({...b,pictureDuration:b.duration}));

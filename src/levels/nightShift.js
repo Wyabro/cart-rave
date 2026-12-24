@@ -1,0 +1,193 @@
+// Stage for the Chapter 2 scenes after the opening. The direction in
+// nightShiftShots.js supplies every position, so this file only dresses the
+// roof, moves the cast and draws.
+import * as T from "three";
+import { createLens } from "./cinematicLens.js";
+import { voiceCenter, shotAspect } from "./shotTiming.js";
+import { bakeWeight, faceAt, loudness } from "../ui/cupActing.js";
+import { looks } from "../ui/cupLooks.js";
+import { dress } from "./expressionCast.js";
+import { cupPlayerName } from "../progression/cupPlayerName.js";
+import { buildNightRoof, dressChapter2Actor, lightNightRoof } from "./nightRoof.js";
+import { directNight, nightScenes } from "../ui/nightShiftShots.js";
+import { buildTrafficCone, buildGregRig, buildEarlRig, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
+import { nightProps } from "./nightShiftProps.js";
+import { createEarlKit } from "../modes/earlRig.js";
+
+const RATE = 60;
+
+/** Wheel roll and caster angle for the whole cut, solved before the first frame. */
+function bakeWheels(poses, duration) {
+  const count = Math.ceil(duration*RATE)+1, tracks = {};
+  let last = null;
+  for (let i = 0; i < count; i++) {
+    const now = poses(i/RATE);
+    for (const [id, [x, z, yaw]] of Object.entries(now)) {
+      const track = tracks[id] ??= new Float32Array(count*2);
+      const before = last?.[id];
+      if (!i || !before) continue;
+      const dx = x-before[0], dz = z-before[1], step = Math.hypot(dx, dz);
+      let roll = 0, steer = track[2*i-1]*.9;
+      // A jump between shots is a cut. The wheels did not travel it.
+      if (step > .0005 && step < .25) {
+        const ahead = -dx*Math.sin(yaw)-dz*Math.cos(yaw), side = dx*Math.cos(yaw)-dz*Math.sin(yaw);
+        const sign = ahead < 0 ? -1 : 1;
+        roll = step*sign;
+        const want = Math.max(-.7, Math.min(.7, -Math.atan2(side*sign, Math.abs(ahead))));
+        steer = track[2*i-1]+(want-track[2*i-1])*.2;
+      }
+      track[2*i] = track[2*i-2]+roll;
+      track[2*i+1] = steer;
+    }
+    last = now;
+  }
+  return (id, t) => {
+    const i = Math.max(0, Math.min(count-1, Math.round(t*RATE)));
+    return [tracks[id]?.[2*i] ?? 0, tracks[id]?.[2*i+1] ?? 0];
+  };
+}
+
+/** @param {string} id A key of `nightScenes`. */
+export function createNightShift(canvas, id, context = {}, { preserveDrawingBuffer = false } = {}) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer });
+  const world = new T.Scene();
+  const camera = new T.PerspectiveCamera(38, 1, .05, 140);
+  const abort = new AbortController();
+  const resources = new Set();
+  const own = item => { resources.add(item); return item; };
+  const cube = own(new T.BoxGeometry());
+  const steady = !!(context.steady || context.reducedMotion);
+  const flashes = !steady && context.flashes !== false;
+  const lens = own(createLens(renderer, "nightShift"));
+  const motion = directNight(id, steady, flashes);
+  const scene = nightScenes[id];
+
+  function group(parent, x = 0, y = 0, z = 0) {
+    const node = new T.Group();
+    node.position.set(x, y, z);
+    parent.add(node);
+    return node;
+  }
+  function box(parent, x, y, z, w, h, d, color, geo = cube) {
+    const mesh = new T.Mesh(geo, own(new T.MeshStandardMaterial({ color })));
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  const tools = own(createEarlKit());
+  const kit = { world, own, group, box, pass: 8, tools };
+  const { floor, doors, disposeRoof } = buildNightRoof(kit);
+  const checkpoint = buildCheckpointProps(kit, 8);
+  buildTrafficCone(kit, world).position.set(-6.6, 0, 3.4);
+
+  const outfits = looks(context.imitation ?? 5);
+  /** @type {Record<string,{base:T.Group,body:T.Group,apply?:Function,dispose?:Function}>} */
+  const cast = {};
+  for (const name of scene.cast) {
+    const base = group(world);
+    cast[name] = { base, body: group(base, 0, 1, 0) };
+  }
+  const greg = cast.greg && buildGregRig(kit, cast.greg, 8);
+  const earl = cast.earl && buildEarlRig(kit, cast.earl, 8);
+  if (cast.player) {
+    box(cast.player.body, 0, .23, .96, 1.21, .27, .058, 0x162945);
+    plaque(kit, cast.player.body, 0, .23, .994, 1.16, .23, [cupPlayerName()], "#162945", "#ffedb7", 0, .15);
+  }
+  world.background = new T.Color(0x0b1630);
+  const { spotlight, strobeLight } = lightNightRoof(kit, renderer);
+
+  const length = motion.length;
+  const props = (scene.props ?? []).filter(name => name !== "barrier").map(name => {
+    const prop = nightProps[name](kit, cast, id);
+    if (prop.prepare) {
+      const keys = new Set();
+      for (let t = 0; t <= length; t += .1) keys.add(motion.renderAt(t).screen);
+      prop.prepare([...keys].filter(Boolean));
+    }
+    return prop;
+  });
+
+  const ready = Promise.all(scene.cast.map(name => name === "greg"
+    ? dressChapter2Actor(cast.greg, 0x20242e, "classic", "goldMirror", abort.signal)
+    : name === "earl" ? dressChapter2Actor(cast.earl, 0x162b54, "stripes", "silverMirror", abort.signal)
+      : dress(name, cast[name], outfits[name], context, abort.signal))).then(() => {
+    if (abort.signal.aborted) return;
+    world.traverse(o => {
+      if (o instanceof T.Mesh && o !== floor && !o.userData.noShadow) o.castShadow = true;
+    });
+  });
+
+  const posesAt = t => motion.renderAt(t).poses;
+  const weight = context.reducedMotion ? null : bakeWeight(posesAt, length);
+  const wheels = bakeWheels(posesAt, length);
+
+  function renderAt(t, shot = null, elapsed = 0) {
+    /** @type {ReturnType<typeof motion.renderAt> & Record<string, any>} */
+    const s = { ...motion.renderAt(t), still: !!context.reducedMotion };
+    const samples = shot?.voice?.getChannelData(0);
+    const center = samples ? voiceCenter(shot, elapsed) : null;
+    const speaker = shot?.line?.split("_")[1]?.toLowerCase();
+    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch]], i) => {
+      const actor = cast[name], heard = center !== null && speaker === name;
+      const [tip, roll] = weight ? weight(name, s.t) : [0, 0];
+      const breath = weight ? Math.sin(s.t*1.9+i*1.6) : 0;
+      const nod = heard && weight ? Math.min(.034, .17*loudness(samples, center, 7200, 24)) : 0;
+      actor.base.position.set(x, 0, z);
+      actor.base.rotation.y = yaw;
+      actor.base.scale.setScalar(name === "earl" ? 1+.2*(s.swell ?? 0) : 1);
+      actor.body.rotation.set(-pitch-tip-nod-.0035*breath, 0, roll);
+      actor.body.position.y = 1+.005*breath;
+      const [travel, steer] = wheels(name, s.t);
+      const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
+      actor.apply?.({ travel, steer, glance: 0 }, faceAt(id, name, s.t, talk));
+    });
+
+    doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });
+    // The hero rigs read the opening's clock for their lamps.
+    const lampTime = s.alarm ? 21 : s.still ? 0 : s.t%13;
+    greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0 });
+    earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm });
+    checkpoint.pose({ t: lampTime, barrier: s.barrier ?? 0, alarm: s.alarm });
+    for (const prop of props) prop.pose(s);
+
+    const [x, y, z, a, b, d, fov] = s.camera;
+    // The searchlight follows whatever the camera cares about.
+    spotlight.target.position.set(a, .8, d);
+    spotlight.intensity = 58;
+    strobeLight.intensity = 26*s.alarm;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+    camera.aspect = shotAspect(w, h, camera.aspect);
+    camera.fov = 2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1, 1.47/camera.aspect))*180/Math.PI;
+    camera.position.set(x, y, z);
+    camera.lookAt(a, b, d);
+    camera.updateProjectionMatrix();
+    lens.draw(world, camera, s);
+    return s;
+  }
+
+  async function warm(shots, signal, deadline = Infinity) {
+    const until = Math.min(deadline, performance.now()+5000);
+    for (const shot of shots) for (const part of [0, .5, .98]) {
+      if (signal?.aborted || performance.now() >= until) return;
+      renderAt(shot.startSec+shot.pictureDuration*part);
+      await new Promise(done => setTimeout(done));
+    }
+  }
+
+  return {
+    ready, warm, renderAt,
+    render(shot, t) { renderAt(shot.startSec+Math.min(t, shot.pictureDuration-.00001), shot, t); },
+    dispose() {
+      abort.abort();
+      motion.dispose();
+      disposeRoof();
+      for (const actor of Object.values(cast)) actor.dispose?.();
+      for (const item of resources) item.dispose();
+      renderer.resetState();
+      renderer.dispose();
+    },
+  };
+}
