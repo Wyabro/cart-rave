@@ -1605,7 +1605,7 @@ function facesContact(cart, sign) {
 function rebound(cart, other, incoming, boosted, liveOut) {
   const mass = getBodyMass(cart.body);
   const weight = clamp(getBodyMass(other.body) / mass, 0.8, 1.2);
-  const target = Math.min(25, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
+  const target = Math.min(20, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
   return clamp((target - liveOut) * mass, 0, CONFIG.ramming.maxImpulse);
 }
 
