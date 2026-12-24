@@ -3107,8 +3107,10 @@ export async function initArena(scene, world, config, options = {}) {
     // * Dim label/spindle only on solid+postFx (Medium). Low is solid without bloom.
     const solidBloom = !visible && getQualityKnobs().postFx;
     if (recordLabelMat) {
-      recordLabelMat.opacity = visible ? 0.72 : solidBloom ? 0.92 : 1.0;
-      recordLabelMat.depthWrite = !visible;
+      // * Paper label interior stays opaque and depth-writing on every tier (R15).
+      // * Never re-enable mirror bleed-through or lower floor overlays on quality toggles.
+      recordLabelMat.opacity = 1;
+      recordLabelMat.depthWrite = true;
       recordLabelMat.color.setHex(solidBloom ? 0x9a9aa4 : 0xffffff);
       recordLabelMat.needsUpdate = true;
     }
@@ -3146,17 +3148,19 @@ export async function initArena(scene, world, config, options = {}) {
   const labelInnerPx =
     (LABEL_RING_INNER_M / (2 * LABEL_RING_OUTER_M)) * recordLabelCanvas.width;
 
-  // * Paper label body, faded at BOTH edges so the annulus reads as a printed ring
-  // * rather than a hard washer. Stops are fractions of [labelInnerPx, labelR].
+  // * Paper label body, feathered only at the outer 5% of each edge so the annulus reads
+  // * as a printed ring with a clean die-cut margin. Interior alpha is 1.0: the material
+  // * renders at opacity 1 and writes depth, so mirror clip-plane slices and lower floor
+  // * overlays never bleed through the label. Base sRGB 214 (~0.68 linear) preserves the
+  // * previous 0.72-opacity perceived paper brightness under the label tint cycle.
   const labelBodyGrad = recordLabelCtx.createRadialGradient(
     labelCx, labelCy, labelInnerPx,
     labelCx, labelCy, labelR,
   );
-  labelBodyGrad.addColorStop(0, "rgba(255,255,255,0)");
-  labelBodyGrad.addColorStop(0.07, "rgba(255,255,255,0.93)");
-  labelBodyGrad.addColorStop(0.72, "rgba(255,255,255,0.88)");
-  labelBodyGrad.addColorStop(0.93, "rgba(255,255,255,0.45)");
-  labelBodyGrad.addColorStop(1, "rgba(255,255,255,0)");
+  labelBodyGrad.addColorStop(0, "rgba(214,214,214,0)");
+  labelBodyGrad.addColorStop(0.05, "rgba(214,214,214,1)");
+  labelBodyGrad.addColorStop(0.95, "rgba(214,214,214,1)");
+  labelBodyGrad.addColorStop(1, "rgba(214,214,214,0)");
   recordLabelCtx.fillStyle = labelBodyGrad;
   recordLabelCtx.beginPath();
   recordLabelCtx.arc(labelCx, labelCy, labelR, 0, Math.PI * 2);
@@ -3303,8 +3307,8 @@ export async function initArena(scene, world, config, options = {}) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
     transparent: true,
-    depthWrite: !labelKnobs.reflector,
-    opacity: labelKnobs.reflector ? 0.72 : labelSolidBloom ? 0.92 : 1.0,
+    depthWrite: true,
+    opacity: 1,
     blending: THREE.NormalBlending,
     color: labelSolidBloom ? 0x9a9aa4 : 0xffffff,
     forceSinglePass: true,
