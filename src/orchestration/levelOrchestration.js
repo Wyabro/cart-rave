@@ -514,6 +514,28 @@ export function createLevelOrchestration(deps) {
     const scratchRT = new THREE.WebGLRenderTarget(1, 1);
     /** @type {Promise<unknown>[]} */
     let audioWarmPromises = [];
+    // * GFX-LOAD: the WebGPU composer can compile a warm-up's pipelines in parallel.
+    const compileInParallel = typeof composer?.compilePipelines === "function";
+    const captureProbe = () => captureArenaEnvironment(renderer, scene, getCurrentLevelId());
+    const renderView = () => {
+      if (isComposerBypassActive()) renderer.render(scene, camera);
+      else composer.render();
+    };
+    /** @param {{ position: THREE.Vector3Like, lookAt: THREE.Vector3Like }} pose @param {() => void} render */
+    const renderFrom = (pose, render) => {
+      const savedPos = camera.position.clone();
+      const savedQuat = camera.quaternion.clone();
+      try {
+        camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+        camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+        camera.updateMatrixWorld(true);
+        render();
+      } finally {
+        camera.position.copy(savedPos);
+        camera.quaternion.copy(savedQuat);
+        camera.updateMatrixWorld(true);
+      }
+    };
     // * Menu path: still compileAsync so the first attract frame after a swap does not
     // * hitch. compileAsync uses KHR_parallel_shader_compile when available.
     // * Optional maxWaitMs / warm cap the readiness poll (scene.js patchSafeCompileAsync).
@@ -578,7 +600,10 @@ export function createLevelOrchestration(deps) {
         await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
-        captureArenaEnvironment(renderer, scene, getCurrentLevelId());
+        // * WebGPU compiles the probe's own pipelines first. A second capture after
+        // * the arena is compiled would rebuild its materials on the first frame.
+        if (compileInParallel) await composer.compilePipelines([captureProbe]);
+        captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT.dispose();
@@ -710,14 +735,24 @@ export function createLevelOrchestration(deps) {
       try {
         for (const part of hiddenBasketParts) part.visible = true;
         for (const mesh of warmMeshes) mesh.frustumCulled = false;
-        mark(`warm.render.default${warmTag}`, () => {
-          const render = () => {
-            if (isComposerBypassActive()) renderer.render(scene, camera);
-            else composer.render();
-          };
-          if (forPlay) withDebrisWarmup(scene, camera, render);
-          else render();
-        });
+        const renderDefault = () => {
+          if (forPlay) withDebrisWarmup(scene, camera, renderView);
+          else renderView();
+        };
+        if (compileInParallel) {
+          // Every view this warm-up draws, so their pipelines compile together.
+          const draws = [renderDefault];
+          if (!forPlay) {
+            for (const pose of getMenuAttractWarmupPoses(CONFIG.record.radius, getCurrentLevelId())) {
+              draws.push(() => renderFrom(pose, renderView));
+            }
+          } else if (opts.skipFlyover !== true) {
+            const pose = CameraMod.getCinematicCountdownWarmupPose(deps.resolveCinematicCountdownOverrides());
+            draws.push(() => renderFrom(pose, renderView));
+          }
+          await composer.compilePipelines(draws);
+        }
+        mark(`warm.render.default${warmTag}`, renderDefault);
       } finally {
         for (const part of hiddenBasketParts) part.visible = false;
         finishSilhouettes?.();
