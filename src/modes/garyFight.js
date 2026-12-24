@@ -313,7 +313,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
         state.openUntil = state.time + level.opening;
         whirl(carts[1].body.translation());
         stun(level.opening, "banana");
-        if (!praised) say("That was organic.");
+        if (!praised) say("Returns require a receipt!");
         praised = true;
         cue("dazed");
         impact(0, .7);
@@ -323,7 +323,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
         shrugReady = state.time + .8;
         const a = carts[0].body.translation(), b = carts[1].body.translation();
         launch(carts[0].body, a.x-b.x, a.z-b.z, gentle(a, a.x-b.x, a.z-b.z, 7), 1);
-        if (++shrugs === 2) say("Please take a number.");
+        if (++shrugs === 2) say("Do not squeeze the management.");
         cue("shrug");
         impact(0, .4);
       } else if (solid && isOpen()) {
