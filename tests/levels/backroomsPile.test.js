@@ -17,14 +17,9 @@ function assertValidPileGeo(geo) {
   expect(norm.count).toBe(pos.count);
   expect(uv.count).toBe(pos.count);
   expect(col.count).toBe(pos.count);
-  for (let i = 0; i < pos.count; i += 1) {
-    expect(Number.isFinite(pos.getX(i))).toBe(true);
-    expect(Number.isFinite(pos.getY(i))).toBe(true);
-    expect(Number.isFinite(pos.getZ(i))).toBe(true);
-    expect(Number.isFinite(norm.getX(i))).toBe(true);
-    expect(Number.isFinite(norm.getY(i))).toBe(true);
-    expect(Number.isFinite(norm.getZ(i))).toBe(true);
-    expect(Number.isFinite(col.getX(i))).toBe(true);
+  // One expect per buffer. One per number took over five seconds on CI.
+  for (const attribute of [pos, norm, col]) {
+    expect(Array.from(attribute.array).every(Number.isFinite)).toBe(true);
   }
   geo.computeBoundingBox();
   return /** @type {import("three").Box3} */ (geo.boundingBox);

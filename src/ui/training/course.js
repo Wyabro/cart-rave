@@ -52,17 +52,18 @@ export function createCourse(scene) {
     }
   }
 
-  let obstacle;
-  function reset({ index, info, x, z, gates: distances }) {
-    obstacle = null;
+  const bars = new Map();
+  function reset({ index, info, x, z, gates: distances, bars: hops }) {
+    bars.clear();
     group.clear();
     gates.length = 0;
     glow.color.set(info.color).multiplyScalar(1.8);
     for (const distance of distances) gate(x, z - distance);
-    if (index === 2) {
-      obstacle = new T.Group();
+    for (const distance of hops) {
+      const obstacle = new T.Group();
+      bars.set(distance, obstacle);
       group.add(obstacle);
-      obstacle.position.x = x;
+      obstacle.position.set(x, 0, z - distance);
       part(obstacle, line, steel, 0, .15, 0).scale.set(12, .3, .45);
       part(obstacle, line, glow, 0, .32, 0).scale.set(12, .08, .48);
       for (const side of [-1, 1]) {
@@ -71,11 +72,11 @@ export function createCourse(scene) {
       }
     }
     if (index === 4) gate(x, z - 34);
-    const end = [30, 0, 14, 18, 6, 7, 0][index];
+    const end = [30, 0, 10, 18, 6, 7, 0][index];
     for (let d = 5; d < end; d += 5) arrow(x, z - d, 0);
   }
-  return { reset, update({ cleared, z, bar }) {
-    if (obstacle) obstacle.position.z = z - bar;
+  return { reset, update({ cleared, bars: left }) {
+    bars.forEach((obstacle, distance) => { obstacle.visible = left.includes(distance); });
     gates.forEach((gate, i) => { gate.visible = i >= cleared; });
   } };
 }

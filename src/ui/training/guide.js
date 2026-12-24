@@ -1,14 +1,16 @@
-import { lessons } from "./lessons.js";
+import { boostHint, lessons } from "./lessons.js";
 import { showRing } from "../modeMotion.js";
 import { enabled } from "../interfaceMotion.js";
 import { CONFIG } from "../../config.js";
 import { getInputMode } from "../../input.js";
+import { updateBoostRing } from "../../touchControls.js";
 
 const byId = id => document.getElementById(id);
 const steps = lessons.map(() => byId("steps").appendChild(document.createElement("i")));
 const keys = byId("keys");
 const prompt = byId("prompt");
 const status = byId("status");
+const coach = byId("coach");
 const ringHud = { root: byId("hud"), zoneMeter: status };
 const dial = byId("dial");
 let drawBoost;
@@ -19,6 +21,12 @@ const devices = {
   touch: ["↑", "BOOST", "→", "HOP", "↓"],
 };
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+/** Kevin's line sits above the plain prompt. An empty line hides him. */
+export function showCoach(line) {
+  coach.hidden = !line;
+  if (line) write(coach.querySelector("q"), line);
+}
 
 export function startCard({ index, info }, passed) {
   showRing(ringHud, null);
@@ -77,46 +85,50 @@ export function guide(state, axis, player, now) {
       hint = "Circle back to the first lit gate";
     }
   }
+  const { boostChargeTimeMs, boostCooldownMs } = CONFIG.cart.ramBoost.boostCharge;
+  const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / boostChargeTimeMs * 100)) : 0;
+  const fired = player.ramBoostActiveUntilMs > now;
+  const spent = fired || player.boostCooldownUntilMs > now;
+  const boostState = fired ? "active" : spent ? "cooldown" : player.isChargingBoost ? "charging" : "ready";
+  const fill = fired ? (player.ramBoostActiveUntilMs - now) / player.ramBoostDurationMs
+    : spent ? 1 - (player.boostCooldownUntilMs - now) / boostCooldownMs
+    : player.isChargingBoost ? pct / 100 : 1;
+  updateBoostRing(fill * 100, boostState);
   if (index === 1 || index >= lessons.length) {
-    const duration = CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
-    const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / duration * 100)) : 0;
-    const fired = player.ramBoostActiveUntilMs > now;
-    detail = fired ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
+    detail = spent ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
     if (drawBoost && enabled()) {
-      const fill = fired ? (player.ramBoostActiveUntilMs - now) / player.ramBoostDurationMs : pct / 100;
       try {
-        drawBoost(dial, fired ? "active" : player.isChargingBoost ? "charging" : "ready", Math.round(fill * 200), now);
+        drawBoost(dial, boostState, Math.round(fill * 200), now);
       } catch { drawBoost = null; dial.replaceChildren(); }
     }
     actions = [1];
     if (index >= lessons.length) {
       actions = [0, 1, 3];
       hint = "Drive · Boost · Hop";
-    } else if (fired || player.boostCooldownUntilMs > now) {
-      actions = [];
-      hint = state.short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
-    } else if (state.short) {
-      hint = player.isChargingBoost ? "Keep holding until it fires" : "Hold for full boost";
-    } else if (player.isChargingBoost) {
-      hint = pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
-    } else hint = state.tooQuick ? "Press a little longer, then release" : "Tap boost for a short burst";
+    } else {
+      if (spent) actions = [];
+      hint = boostHint(state, player, spent, pct);
+    }
   }
   if (index === 2) {
-    const gap = state.bar - distance;
-    if (gap < -1.5) {
+    detail = state.cleared + " / 3 BARS";
+    // Look along the player's travel, so a missed bar also works on the way back.
+    const ahead = player.body.linvel().z > 2 ? -1 : 1;
+    const gap = Math.min(...state.bars.map(bar => (bar - distance) * ahead).filter(d => d > -1.5));
+    if (gap === Infinity) {
       actions = [];
-      hint = "Turn back toward the bar";
+      hint = "Turn back for the next bar";
     } else if (player.hopAirborne) {
       actions = [];
       hint = "Steer in the air";
     } else if (gap < 9) {
       actions = [0, 3];
       hint = "Hop now";
-    } else hint = "Drive toward the light bar";
+    } else hint = "Drive toward the next bar";
   }
   if (index === 3) {
     actions = state.hit ? [4] : [0];
-    hint = state.hit ? "Brake" : "Drive straight at the bot";
+    hint = state.hit ? "Brake" : "Drive straight at Kevin";
   }
   if (rush) {
     detail = state.banked + " BANKED · " + rush.slots[0].load + " ON BOARD";
