@@ -73,10 +73,10 @@ function loadInitialSettings() {
   const steadyCamera = steadyPreference == null
     ? Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
     : steadyPreference === "on";
-  // Off until Wyatt approves the look.
+  // On unless the player turned it off. Only Ultra draws it.
   // ?motionBlur= starts this visit with other values. Nothing is saved until the player changes them.
   const blurTest = getDebugParams().motionBlur;
-  const motionBlur = blurTest ? blurTest.enabled : storageGet(STORAGE_KEYS.motionBlur) === "on";
+  const motionBlur = blurTest ? blurTest.enabled : storageGet(STORAGE_KEYS.motionBlur) !== "off";
   const motionBlurStrength = blurTest?.strength
     ?? normalizeBlur(Number(storageGet(STORAGE_KEYS.motionBlurStrength) ?? NaN));
   const fightHints = storageGet(STORAGE_KEYS.fightHints) !== "off";

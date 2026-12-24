@@ -1,6 +1,6 @@
 # GFX-38 · Motion blur
 
-Optional motion blur on Ultra WebGPU. Off by default. Wyatt approved the look at 75 on Night Shift on 2026-12-23. Night Shift is the reference arena. The pass has no arena list, so it runs on any arena once a player turns it on. Only Night Shift has been checked.
+Optional motion blur on Ultra WebGPU. On by default in every arena. Wyatt approved the look at 75 on Night Shift on 2026-12-23, then asked for it on across the whole game. Night Shift is the reference arena. The pass has no arena list, so it runs on every arena. Only Night Shift has been checked.
 
 | Control | Effect |
 |------|------|
@@ -66,6 +66,6 @@ Measure on midrange hardware before building it. High is the tier for slower GPU
 
 ## Open
 
-- Wyatt decides if blur should start on for Ultra.
+- High and lower tiers have no motion blur.
 - Midrange GPUs, Friends rooms, full matches and the other five arenas are unchecked.
 - Independent code review. Claude has reviewed its own work only.
