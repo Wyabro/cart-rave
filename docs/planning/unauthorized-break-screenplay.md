@@ -59,144 +59,156 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 
 ### Scene 2: Match 1 intro: Enhance
 
-- **Cue:** `enhance` · **Plays:** Night Shift, Classic · **Length:** 14.0 s
-- Earl keeps zooming in on the break-room footage. Every zoom shows less, and he still finds the sixteenth minute.
+- **Cue:** `enhance` · **Plays:** Night Shift, Classic · **Length:** 25.0 s
+- Earl keeps zooming in on the break-room footage. Every zoom shows less, because Earl works the controls with his bumper. The third hit leaves four squares and a tube that no longer stands up straight. At the end it falls over.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `footage` | 0.0–2.9 | `UB02_EARL_01` | Camera four. Enhance. |
-| `worse` | 2.9–4.8 | `UB02_EARL_02` | Enhance. |
-| `worst` | 4.8–6.4 | — | *(silent)* |
-| `goodSide` | 6.4–8.7 | `UB02_KEVIN_01` | That's my good side. |
-| `sixteen` | 8.7–11.6 | `UB02_EARL_03` | There. Sixteen minutes. |
-| `reaction` | 11.6–14.0 | — | *(silent)* |
+| `footage` | 0.0–4.2 | `UB02_EARL_01` | Camera four. Enhance. |
+| `worse` | 4.2–7.2 | `UB02_EARL_02` | Enhance. |
+| `worst` | 7.2–11.0 | — | *(silent)* |
+| `goodSide` | 11.0–14.4 | `UB02_KEVIN_01` | That's my good side. |
+| `sixteen` | 14.4–19.2 | `UB02_EARL_03` | There. Sixteen minutes. |
+| `reaction` | 19.2–21.8 | — | *(silent)* |
+| `warranty` | 21.8–25.0 | — | *(silent)* |
 
 ### Scene 3: Match 2 intro: Sixteen Minutes
 
-- **Cue:** `binder` · **Plays:** Night Shift, Blue Light Special · **Length:** 16.7 s
-- Gary comes back demoted, carrying a binder of stills. Every still shows the same nine-second blink of nothing. The last page is the player's lunch.
+- **Cue:** `binder` · **Plays:** Night Shift, Blue Light Special · **Length:** 28.3 s
+- Gary comes back demoted, carrying a binder of stills. The clock on the tape jumps from 8:00 to 8:16 and Kevin does not move. Gary asks his one question. Kevin looks both ways, answers and backs out of the shot.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `reassigned` | 0.0–3.3 | `UB03_GARY_01` | I have been reassigned. |
-| `binder` | 3.3–5.4 | — | *(silent)* |
-| `still` | 5.4–9.0 | `UB03_EARL_01` | Sixteen minutes. He never blinks. |
-| `question` | 9.0–11.8 | `UB03_GARY_02` | What was he eating? |
-| `answer` | 11.8–14.3 | `UB03_KEVIN_01` | Nothing with a sticker. |
-| `lunch` | 14.3–16.7 | — | *(silent)* |
+| `reassigned` | 0.0–4.4 | `UB03_GARY_01` | I have been reassigned. |
+| `binder` | 4.4–6.9 | — | *(silent)* |
+| `still` | 6.9–13.1 | `UB03_EARL_01` | Sixteen minutes. He never blinks. |
+| `question` | 13.1–17.1 | `UB03_GARY_02` | What was he eating? |
+| `answer` | 17.1–22.6 | `UB03_KEVIN_01` | Nothing with a sticker. |
+| `lunch` | 22.6–25.3 | — | *(silent)* |
+| `pursuit` | 25.4–28.3 | — | *(silent)* |
 
 ### Scene 4: Match 3 intro: Motion Sensor
 
-- **Cue:** `motionSensor` · **Plays:** Sundial Station, Classic · **Length:** 13.8 s
-- A thousand motion sensors surround four carts on wheels. Kevin squeaks.
+- **Cue:** `motionSensor` · **Plays:** Sundial Station, Classic · **Length:** 25.7 s
+- A thousand motion sensors surround four carts on wheels. A long hold, one squeak, and every sensor finds Kevin. Earl charges in to make the arrest, so the sensors turn and find Earl.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `permit` | 0.0–3.0 | `UB04_EARL_01` | Nobody moves without a permit. |
-| `hold` | 3.0–5.3 | — | *(silent)* |
-| `squeak` | 5.3–6.6 | — | *(silent)* |
-| `rolling` | 6.6–9.1 | `UB04_EARL_02` | Suspect is rolling! |
-| `breathed` | 9.1–11.4 | `UB04_KAREN_01` | He also breathed. |
-| `caught` | 11.4–13.8 | — | *(silent)* |
+| `permit` | 0.0–3.6 | `UB04_EARL_01` | Nobody moves without a permit. |
+| `hold` | 3.6–6.8 | — | *(silent)* |
+| `nobody` | 6.8–9.1 | — | *(silent)* |
+| `squeak` | 9.1–11.6 | — | *(silent)* |
+| `rolling` | 11.6–15.5 | `UB04_EARL_02` | Suspect is rolling! |
+| `caughtHim` | 15.5–19.6 | — | *(silent)* |
+| `breathed` | 19.6–22.7 | `UB04_KAREN_01` | He also breathed. |
+| `caught` | 22.7–25.7 | — | *(silent)* |
 
 ### Scene 5: Match 4 intro: Stakeout
 
-- **Cue:** `stakeout` · **Plays:** Cart Rave, Checkout Rush · **Length:** 15.0 s
-- Greg hides in a box marked NOT GREG. Behind everybody, a tug pulls twelve carts through the door marked CARTS IN. Nobody mentions it.
+- **Cue:** `stakeout` · **Plays:** Cart Rave, Checkout Rush · **Length:** 26.0 s
+- Greg pops out of a box marked NOT GREG, loses one mustache and puts on another. Then the box tries to leave in three short dashes. Behind everybody, a tug pulls twelve carts through the door marked CARTS IN. Nobody mentions it.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `plant` | 0.0–2.8 | — | *(silent)* |
-| `eagle` | 2.8–6.9 | `UB05_GREG_01` | Eagle One, the suspect is looking directly at me. Over. |
-| `suspect` | 6.9–8.7 | — | *(silent)* |
-| `backup` | 8.7–11.6 | `UB05_GREG_02` | Switching to the backup. |
-| `tug` | 11.6–15.0 | — | *(silent)* |
+| `plant` | 0.0–4.2 | — | *(silent)* |
+| `eagle` | 4.2–9.3 | `UB05_GREG_01` | Eagle One, the suspect is looking directly at me. Over. |
+| `suspect` | 9.3–12.0 | — | *(silent)* |
+| `backup` | 12.0–16.8 | `UB05_GREG_02` | Switching to the backup. |
+| `shuffle` | 16.8–21.8 | — | *(silent)* |
+| `tug` | 21.8–26.0 | — | *(silent)* |
 
 ### Scene 6: Match 5 intro: Exhibit B
 
-- **Cue:** `lockdown` · **Plays:** Night Shift, Blue Light Special · **Length:** 15.6 s
-- Earl has a peel from the night Dennis went missing. It is not one of Gary's. The barrier drops with Greg on the wrong side.
+- **Cue:** `lockdown` · **Plays:** Night Shift, Blue Light Special · **Length:** 25.8 s
+- Earl has a peel from the night Dennis went missing. Gary counts his own bananas before he says it is not one of his. Three carts look at each other. The barrier drops with Greg on the wrong side, and he tries it three times.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `exhibit` | 0.0–2.6 | `UB06_EARL_01` | Exhibit B. |
-| `peel` | 2.6–4.6 | — | *(silent)* |
-| `notMine` | 4.6–7.3 | `UB06_GARY_01` | That is not one of mine. |
-| `someone` | 7.3–10.1 | `UB06_EARL_02` | Then someone brought it in. |
-| `seal` | 10.1–12.7 | `UB06_EARL_03` | Lock down the roof! |
-| `wrongSide` | 12.7–15.6 | `UB06_GREG_01` | I'm on the wrong side. |
+| `exhibit` | 0.0–3.4 | `UB06_EARL_01` | Exhibit B. |
+| `peel` | 3.4–5.9 | — | *(silent)* |
+| `notMine` | 5.9–10.9 | `UB06_GARY_01` | That is not one of mine. |
+| `glances` | 10.9–14.1 | — | *(silent)* |
+| `someone` | 14.1–17.7 | `UB06_EARL_02` | Then someone brought it in. |
+| `seal` | 17.7–20.8 | `UB06_EARL_03` | Lock down the roof! |
+| `wrongSide` | 20.8–25.8 | `UB06_GREG_01` | I'm on the wrong side. |
 
 ### Scene 7: Earl's intro: Interfering
 
-- **Cue:** `arrest` · **Plays:** Boss fight, first try · **Length:** 13.0 s
-- Earl reads the charges to five carts, then arrests all of them. Greg is hurt.
+- **Cue:** `arrest` · **Plays:** Boss fight, first try · **Length:** 21.1 s
+- Earl reads the charges to five carts, then arrests all of them. The line-up looks at Greg. Greg looks for somebody else.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `active` | 0.0–2.8 | `UB07_EARL_01` | This is an active investigation. |
-| `interfering` | 2.8–5.6 | `UB07_EARL_02` | And you are all interfering with it. |
-| `arrest` | 5.6–8.4 | `UB07_EARL_03` | You're under arrest. All of you. |
-| `meToo` | 8.4–10.1 | `UB07_GREG_01` | Me too? |
-| `challenge` | 10.1–13.0 | — | *(silent)* |
+| `active` | 0.0–3.3 | `UB07_EARL_01` | This is an active investigation. |
+| `interfering` | 3.3–7.0 | `UB07_EARL_02` | And you are all interfering with it. |
+| `arrest` | 7.0–11.0 | `UB07_EARL_03` | You're under arrest. All of you. |
+| `lineup` | 11.0–13.1 | — | *(silent)* |
+| `meToo` | 13.1–15.9 | `UB07_GREG_01` | Me too? |
+| `yes` | 15.9–18.1 | — | *(silent)* |
+| `challenge` | 18.1–21.1 | — | *(silent)* |
 
 ### Scene 8: Earl's rematch
 
-- **Cue:** `arrestAgain` · **Plays:** Boss fight, later tries · **Length:** 4.8 s
+- **Cue:** `arrestAgain` · **Plays:** Boss fight, later tries · **Length:** 5.0 s
 - Two shots, so a retry gets back to the fight.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `again` | 0.0–2.8 | `UB07_EARL_04` | Again? The charges stand. |
-| `challenge` | 2.8–4.8 | — | *(silent)* |
+| `again` | 0.0–3.0 | `UB07_EARL_04` | Again? The charges stand. |
+| `challenge` | 3.0–5.0 | — | *(silent)* |
 
 ### Scene 9: Phase 3: Code Brown
 
-- **Cue:** `codeBrown` · **Plays:** Boss fight, between phases 2 and 3 · **Length:** 10.5 s
-- Four floodlights and a riot plate come out of the basket. Greg shuts the gate behind him.
+- **Cue:** `codeBrown` · **Plays:** Boss fight, between phases 2 and 3 · **Length:** 14.7 s
+- He whispers it. The riot plates drop on, and the floodlights stick halfway until he jumps. Greg shuts the gate behind him.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `armor` | 0.0–2.5 | `UB08_EARL_01` | Code Brown. |
-| `lights` | 2.5–4.8 | — | *(silent)* |
-| `gate` | 4.8–7.2 | `UB08_GREG_01` | Good luck, everyone. |
-| `leave` | 7.2–10.5 | `UB08_EARL_02` | You have been asked to leave the premises. |
+| `whisper` | 0.0–3.0 | `UB08_EARL_01` | Code Brown. |
+| `armor` | 3.0–4.6 | — | *(silent)* |
+| `stuck` | 4.6–8.4 | — | *(silent)* |
+| `gate` | 8.4–11.3 | `UB08_GREG_01` | Good luck, everyone. |
+| `leave` | 11.3–14.7 | `UB08_EARL_02` | You have been asked to leave the premises. |
 
 ### Scene 10: Loss: Appeal
 
-- **Cue:** `earlLoss` · **Plays:** Boss fight, player falls · **Length:** 4.8 s
+- **Cue:** `earlLoss` · **Plays:** Boss fight, player falls · **Length:** 7.4 s
 - The barrier drops behind the player.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `escorted` | 0.0–1.5 | — | *(silent)* |
-| `appeal` | 1.5–4.8 | `UB09_EARL_01` | You may appeal in sixteen business days. |
+| `escorted` | 0.0–2.6 | — | *(silent)* |
+| `appeal` | 2.6–7.4 | `UB09_EARL_01` | You may appeal in sixteen business days. |
 
 ### Scene 11: Victory: Take Sixteen
 
-- **Cue:** `earlVictory` · **Plays:** Boss fight, Earl falls · **Length:** 10.6 s
-- Earl needs fifteen minutes. Kevin gives him sixteen, and the player clocks him out.
+- **Cue:** `earlVictory` · **Plays:** Boss fight, Earl falls · **Length:** 24.0 s
+- Earl tries to stand up with dignity and drops again. He needs fifteen minutes. Kevin gives him sixteen, and Greg rolls over to take the break with him.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `wreck` | 0.0–2.4 | — | *(silent)* |
-| `sitDown` | 2.4–5.7 | `UB10_EARL_01` | I need to sit down. Fifteen minutes. |
-| `sixteen` | 5.7–8.0 | `UB10_KEVIN_01` | Take sixteen. |
-| `clockOut` | 8.0–10.6 | — | *(silent)* |
+| `wreck` | 0.0–3.0 | — | *(silent)* |
+| `dignity` | 3.0–6.0 | — | *(silent)* |
+| `sitDown` | 6.0–10.8 | `UB10_EARL_01` | I need to sit down. Fifteen minutes. |
+| `fifteen` | 10.8–13.1 | — | *(silent)* |
+| `sixteen` | 13.1–16.8 | `UB10_KEVIN_01` | Take sixteen. |
+| `clockOut` | 16.8–19.8 | — | *(silent)* |
+| `break` | 19.8–24.0 | — | *(silent)* |
 
 ### Scene 12: Ending: Paper Trail
 
-- **Cue:** `paperTrail` · **Plays:** After the win, on the way back to the break room · **Length:** 21.0 s
+- **Cue:** `paperTrail` · **Plays:** After the win, on the way back to the break room · **Length:** 27.1 s
 - Karen counts the recycling log: twelve carts in, none out. The copier makes banana notices. The staff roster has one cart too few, and its last line is an employee number with no name. The tug goes past again.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `wentIn` | 0.0–3.1 | `UB11_KAREN_01` | Twelve carts went in. |
-| `cameOut` | 3.1–6.2 | `UB11_KAREN_02` | None came out. |
-| `notices` | 6.2–8.1 | — | *(silent)* |
-| `copies` | 8.1–10.9 | — | *(silent)* |
-| `wrongBanana` | 10.9–14.4 | `UB11_GARY_01` | I have been investigating the wrong banana. |
-| `roster` | 14.4–17.3 | — | *(silent)* |
-| `tug` | 17.3–21.0 | — | *(silent)* |
+| `wentIn` | 0.0–3.7 | `UB11_KAREN_01` | Twelve carts went in. |
+| `cameOut` | 3.7–7.7 | `UB11_KAREN_02` | None came out. |
+| `notices` | 7.7–10.3 | — | *(silent)* |
+| `copies` | 10.3–13.6 | — | *(silent)* |
+| `wrongBanana` | 13.6–19.2 | `UB11_GARY_01` | I have been investigating the wrong banana. |
+| `roster` | 19.2–22.8 | — | *(silent)* |
+| `tug` | 22.8–27.1 | — | *(silent)* |
 
 ### Scene 13: Travel card
 
@@ -209,5 +221,5 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 
 ### Audio status
 
-- **Scores:** `UB02-night.opus` (patrol) and `UB02-brown.opus` (Code Brown) are original procedural music from [`scripts/cine/night-shift-score.mjs`](../../scripts/cine/night-shift-score.mjs).
-- **Voices:** all 31 `UB02` to `UB11` lines are temporary synthetic timing takes. Record people before the Steam release. A longer take holds its shot automatically.
+- **Scores:** `UB02-night.opus` (patrol), `UB02-brown.opus` (pressure) and `UB02-code.opus` (Code Brown) are original procedural music from [`scripts/cine/night-shift-score.mjs`](../../scripts/cine/night-shift-score.mjs).
+- **Voices:** all 31 `UB02` to `UB11` lines are temporary synthetic timing takes. Record people before the Steam release. A longer take holds its shot automatically. In the binder scene, which is written in beats, set the new take length in `binderBeats` and everything after it moves.

@@ -62,6 +62,8 @@ Scenes 2–10 share [one acting layer](../../src/ui/cupActing.js).
 2. **Leave the suspension to `bakeWeight`.** It reads the cart path once and adds the braking dip, the lean and the settle. Do not key those by hand. Reduced motion turns it off.
 3. **Use `creep` on one reaction per scene.** It moves the camera up to 10% closer. Steady camera holds the first frame.
 4. **Keep focus shallow and quiet.** Set the blur radius between 4 and 6 in [`focusMark`](../../src/levels/cinematicLens.js). Faces and signs stay sharp.
+5. **Use the shared moves for physical gags.** Chapter 2 lists hops, flinches, glances and bumps per actor in `moves`. They live in [`cartMoves.js`](../../src/ui/cartMoves.js), and reduced motion keeps only the turns.
+6. **Write new scenes in beats.** [`layoutBeats`](../../src/ui/sceneBeats.js) takes each beat's line, take length, hold and reactions, all timed from the start of that beat or from the end of its line. A longer take or pause pushes the rest of the scene along. The Chapter 2 binder scene is the first one written this way.
 
 ## Eight passes
 

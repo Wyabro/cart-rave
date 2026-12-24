@@ -172,9 +172,11 @@ function monitor(kit) {
   pad(desk, 0, .5, 0, 3.5, 1, .74, .04, 0x1b2c4a);
   pad(desk, 0, 1.03, 0, 3.7, .08, .9, .025, steel);
   for (const x of [-1.2, 0, 1.2]) { pad(desk, x, .52, .38, 1.04, .72, .03, .012, 0x263c63); pad(desk, x, .74, .41, .3, .04, .04, .01, steel); }
-  pad(desk, 0, 2.3, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
-  pad(desk, 0, 2.3, .18, 3.06, 1.94, .05, .03, ink);
-  pad(desk, 0, 1.14, 0, 1.3, .2, .5, .03, ink);
+  // The tube turns on its left foot. It is not under warranty.
+  const tube = group(desk, -.62, 1.07, 0);
+  pad(tube, .62, 1.23, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
+  pad(tube, .62, 1.23, .18, 3.06, 1.94, .05, .03, ink);
+  pad(tube, .62, .07, 0, 1.3, .2, .5, .03, ink);
   for (const s of [-1, 1]) {
     const small = group(desk, s*2.15, 1.07, .02);
     small.rotation.y = -s*.42;
@@ -186,7 +188,7 @@ function monitor(kit) {
   pipe(desk, [[1.5, 1.5, -.2], [1.95, 1.2, -.36], [2.1, .5, -.4], [2, .05, -.3]], .024, ink);
   disc(group(desk, -1.32, 0, .22), 1.13, .06, .12, 0xf4ecd2);
   const textures = {};
-  const face = box(desk, 0, 2.3, .211, 2.86, 1.76, 1, 0xffffff, own(new T.PlaneGeometry()));
+  const face = box(tube, .62, 1.23, .211, 2.86, 1.76, 1, 0xffffff, own(new T.PlaneGeometry()));
   face.material = own(new T.MeshBasicMaterial({ toneMapped:false }));
   const spill = new T.PointLight(0x5effb0, 5, 6);
   spill.position.set(0, 2.2, 1.3);
@@ -201,6 +203,9 @@ function monitor(kit) {
       }
     },
     pose(s) {
+      const jolt = s.still ? 0 : (s.jolt ?? 0)*Math.sin(s.t*62);
+      tube.rotation.z = (s.tilt ?? 0) + .02*jolt;
+      tube.position.y = 1.07 + .02*Math.abs(jolt);
       if (textures[s.screen] && face.material.map !== textures[s.screen]) {
         face.material.map = textures[s.screen];
         face.material.needsUpdate = true;
@@ -259,7 +264,9 @@ function sensors(kit) {
   }
   const from = new T.Vector3(), to = new T.Vector3();
   return { pose(s) {
-    const red = s.red ?? 0, [kx, kz] = s.poses.kevin;
+    // They follow whoever moved last. The operator is not exempt.
+    const red = s.red ?? 0, turn = s.accuse ?? 0, kevin = s.poses.kevin, earl = s.poses.earl;
+    const kx = kevin[0]+(earl[0]-kevin[0])*turn, kz = kevin[1]+(earl[1]-kevin[1])*turn;
     for (const u of units) {
       // The camera faces local -Z, like the carts.
       const aim = Math.atan2(u.x-kx, u.z-kz);
@@ -307,7 +314,12 @@ function hideout(kit) {
     blade.rotation.set(.3*Math.sin(a), -a, .35);
     fronds.push(blade);
   }
-  return { pose(s) { plant.rotation.z = s.still ? 0 : .012*Math.sin(s.t*1.7); } };
+  return { pose(s) {
+    // The box goes where he goes. The plant did not agree to this.
+    const [x, z] = s.poses.greg;
+    box.position.set(x, 0, z);
+    plant.rotation.z = s.still ? 0 : .012*Math.sin(s.t*1.7);
+  } };
 }
 
 /** The backup mustache goes on over the first one. */
@@ -321,7 +333,7 @@ function spare(kit, cast) {
   return { pose(s) {
     const k = s.swap ?? 0;
     mesh.visible = k > 0;
-    mesh.position.set(0, .17 + .75*(1-k), -1.14);
+    mesh.position.set(0, .1 + .8*(1-k), -1.14);
     mesh.rotation.z = -.11*k;
   } };
 }

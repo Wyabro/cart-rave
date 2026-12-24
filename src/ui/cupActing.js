@@ -67,52 +67,49 @@ export const moods={
     player:[[0,"flat"],[6.6,"flat"],[9.5,"smug",.3],[13.1,"worry",.3],[20.9,"flat",.3],[22.25,"flat"]],
   },
   enhance:{
-    earl:[[0,"glare"],[9.1,"teeth",.25],[11.4,"glare",.3]],
-    kevin:[[0,"smile"],[3.9,"flat",.3],[6.5,"smug",.25],[9.4,"worry",.3]],
-    karen:[[0,"glare"]],player:[[0,"flat"],[12.2,"worry",.3]],
-  },
-  binder:{
-    gary:[[0,"sulk"],[3.7,"smug",.3],[9.1,"glare",.4]],
-    earl:[[0,"flat"],[5.4,"glare",.3]],
-    kevin:[[0,"smile"],[5.8,"flat",.3],[11.8,"worry",.15],[13.7,"smile",.3]],
-    player:[[0,"flat"],[11.9,"smug",.4]],
+    earl:[[0,"glare"],[3.62,"smug",.2],[4.9,"glare",.2],[6.25,"smug",.2],[7.2,"glare",.15],[7.9,"smug",.3],[15.5,"teeth",.25],[18,"smug",.3],[22.55,"shock",.1],[23.3,"flat",.4]],
+    kevin:[[0,"smile"],[3.62,"shock",.08],[4.3,"flat",.3],[6.22,"shock",.08],[6.8,"worry",.3],[11.2,"flat",.3],[12.4,"smug",.25],[13.3,"grin",.2],[15,"smile",.3],[22.55,"shock",.08]],
+    karen:[[0,"glare"],[22.55,"shock",.08],[23.3,"glare",.3]],
+    player:[[0,"flat"],[3.64,"worry",.1],[4.4,"flat",.3],[19.8,"worry",.3],[22.55,"shock",.08],[23.4,"flat",.4]],
   },
   motionSensor:{
-    kevin:[[0,"flat"],[3.4,"worry",.4],[5.85,"shock",.08],[9.1,"worry",.3]],
-    earl:[[0,"glare"],[6.7,"shock",.1],[7.1,"teeth",.2]],
-    karen:[[0,"glare"],[9.2,"smug",.3]],
-    player:[[0,"flat"],[6.6,"shock",.12],[11.6,"smug",.35]],
+    kevin:[[0,"flat"],[2.4,"worry",.4],[5.4,"sulk",.3],[11.6,"shock",.06],[13.6,"worry",.3],[22.8,"smile",.4],[23.9,"grin",.2]],
+    earl:[[0,"glare"],[11.65,"shock",.1],[12,"teeth",.2],[13.55,"shock",.08],[15.6,"flat",.3],[16.2,"worry",.3],[18.45,"shock",.08]],
+    karen:[[0,"glare"],[20.6,"smug",.3]],
+    player:[[0,"flat"],[11.65,"shock",.08],[13.8,"smug",.35],[23,"grin",.3]],
   },
   stakeout:{
-    greg:[[0,"smug"],[2.9,"shock",.15],[6.9,"flat",.3],[8.8,"worry",.12],[9.5,"smug",.3]],
-    player:[[0,"smile"],[6.9,"flat",.01]],kevin:[[0,"smile"]],karen:[[0,"glare"]],
+    greg:[[0,"flat"],[4.2,"smug",.15],[8.4,"shock",.15],[9.2,"flat",.3],[12.8,"shock",.08],[13.5,"worry",.25],[15.35,"smug",.25],[17.6,"flat",.2]],
+    player:[[0,"smile"],[2.5,"flat",.3]],kevin:[[0,"smile"],[3,"flat",.3],[10.3,"worry",.3]],karen:[[0,"glare"]],
   },
   lockdown:{
-    earl:[[0,"smug"],[7.3,"glare",.3],[10.1,"teeth",.2]],
-    gary:[[0,"flat"],[2.6,"worry",.4],[4.6,"flat",.01],[5.4,"glare",.4]],
-    kevin:[[0,"flat"],[2.7,"worry",.3]],greg:[[0,"flat"],[13,"worry",.3]],
+    earl:[[0,"smug"],[11,"glare",.3],[14.7,"glare"],[17.9,"teeth",.15],[19.3,"smug",.4]],
+    gary:[[0,"flat"],[3.2,"worry",.4],[6,"flat",.3],[7.3,"glare",.4],[8.5,"frown",.3],[10,"sulk",.4],[19.27,"shock",.08]],
+    kevin:[[0,"flat"],[3.4,"worry",.3],[12.7,"shock",.2],[14,"worry",.3],[19.27,"shock",.08]],
+    greg:[[0,"flat"],[21.45,"shock",.08],[21.8,"glare",.2],[22.7,"shock",.08],[23.3,"flat",.3],[24.6,"sulk",.4]],
   },
   arrest:{
-    earl:[[0,"glare"],[5.6,"teeth",.2],[8.3,"glare",.3]],
-    player:[[0,"flat"],[10.2,"glare",.3]],kevin:[[0,"smile"],[3.2,"worry",.3]],
-    karen:[[0,"glare"]],greg:[[0,"smug"],[8.5,"worry",.2]],
+    earl:[[0,"glare"],[5.15,"teeth",.12],[6.6,"glare",.3],[7.9,"teeth",.2],[10.3,"smug",.3],[15.8,"flat",.3],[17.15,"glare",.2]],
+    player:[[0,"flat"],[5.15,"shock",.08],[5.9,"flat",.3],[18.2,"glare",.3]],kevin:[[0,"smile"],[4,"worry",.3],[5.45,"shock",.08],[6.2,"worry",.3]],
+    karen:[[0,"glare"]],greg:[[0,"smug"],[12,"flat",.3],[13.3,"worry",.3],[14.9,"sulk",.4]],
   },
-  arrestAgain:{earl:[[0,"glare"],[2.5,"teeth",.25]],player:[[0,"glare"]]},
+  arrestAgain:{earl:[[0,"glare"],[2.6,"teeth",.25]],player:[[0,"flat"],[3.6,"glare",.2]]},
   codeBrown:{
-    earl:[[0,"glare"],[.9,"teeth",.2],[7.2,"glare",.01]],
-    greg:[[0,"worry"],[6.6,"flat",.3]],
+    earl:[[0,"flat"],[1.4,"glare",.2],[2.4,"teeth",.3],[5.45,"flat",.2],[6,"worry",.2],[6.8,"teeth",.15],[7.4,"smug",.3],[10.9,"glare",.2]],
+    greg:[[0,"worry"],[9.4,"flat",.3]],
   },
-  earlLoss:{earl:[[0,"glare"],[4,"smug",.3]],player:[[0,"sulk"]]},
+  earlLoss:{earl:[[0,"glare"],[5.4,"smug",.3]],player:[[0,"worry"],[1.78,"shock",.08],[2.6,"sulk",.3]]},
   earlVictory:{
-    earl:[[0,"shock"],[1.2,"worry",.4],[2.5,"sulk",.3],[7.6,"flat",.3]],
-    kevin:[[0,"smile"],[5.7,"smug",.3]],player:[[0,"grin"]],greg:[[0,"shock"],[2,"worry",.3]],
+    earl:[[0,"shock"],[2.2,"worry",.3],[3.4,"teeth",.2],[4.2,"shock",.1],[5.2,"sulk",.4],[10,"worry",.3],[14.8,"flat",.3],[20.6,"flat"],[22.3,"smile",.5]],
+    kevin:[[0,"smile"],[11.2,"flat",.3],[13.4,"smug",.3],[15.7,"grin",.2]],player:[[0,"grin"],[11.4,"smug",.3]],
+    greg:[[0,"shock"],[2,"worry",.3],[22.2,"smile",.5]],
   },
   paperTrail:{
-    karen:[[0,"glare"],[3.4,"flat",.3],[6.4,"worry",.4],[8.1,"glare",.01]],
-    gary:[[0,"flat"],[10.9,"sulk",.01],[13.2,"worry",.4]],
-    kevin:[[0,"smile"]],
+    karen:[[0,"glare"],[4.1,"flat",.3],[7.8,"worry",.4],[10.3,"glare",.01]],
+    gary:[[0,"flat"],[13.6,"flat"],[14.2,"worry",.3],[15.4,"flat",.3],[17.8,"sulk",.5]],
+    kevin:[[0,"smile"],[2.4,"worry",.3]],
   },
-  nightTravel:{karen:[[0,"glare"]],kevin:[[0,"smile"]],player:[[0,"smug"]],greg:[[0,"smug"]]},
+  nightTravel:{karen:[[0,"glare"]],kevin:[[0,"smile"]],player:[[0,"smug"]],greg:[[0,"shock"],[1.1,"smug",.3]]},
   manager:{
     gary:[[0,"glare"],[5.5,"smile"],[7.6,"smug",.4],[8.7,"flat",.4],[10.4,"glare"],[11.25,"smug",.25],[13.4,"glare"],[16.4,"sulk"],
       [19.4,"sulk"],[20.45,"glare",.35],[22.35,"glare"],[23.95,"shock",.18],[24.7,"worry",.4],[25.4,"sulk",.4],[27.5,"flat",.4],[29.2,"worry",.35],
@@ -129,9 +126,9 @@ function mix(name,talk){
 }
 const smooth=x=>x*x*(3-2*x);
 
-/** Mouth weights at a scene time. The sum never exceeds one. */
+/** Mouth weights at a scene time. The sum never exceeds one. A scene written in beats passes its own rows. */
 export function faceAt(scene,id,t,talk=0){
-  const track=moods[scene]?.[id]??[[0,"smile"]];
+  const track=(typeof scene==="string"?moods[scene]:scene)?.[id]??[[0,"smile"]];
   let i=track.findLastIndex(([at])=>at<=t);
   if(i<0)i=0;
   const [at,name,blend=0]=track[i];

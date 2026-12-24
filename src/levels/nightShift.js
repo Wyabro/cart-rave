@@ -59,7 +59,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const steady = !!(context.steady || context.reducedMotion);
   const flashes = !steady && context.flashes !== false;
   const lens = own(createLens(renderer, "nightShift"));
-  const motion = directNight(id, steady, flashes);
+  const motion = directNight(id, steady, flashes, !!context.reducedMotion);
   const scene = nightScenes[id];
 
   function group(parent, x = 0, y = 0, z = 0) {
@@ -129,19 +129,22 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
-    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch]], i) => {
+    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch, lift = 0, lean = 0, squash = 0, glance = 0, rear = 0]], i) => {
       const actor = cast[name], heard = center !== null && speaker === name;
       const [tip, roll] = weight ? weight(name, s.t) : [0, 0];
       const breath = weight ? Math.sin(s.t*1.9+i*1.6) : 0;
       const nod = heard && weight ? Math.min(.034, .17*loudness(samples, center, 7200, 24)) : 0;
-      actor.base.position.set(x, 0, z);
-      actor.base.rotation.y = yaw;
+      // The whole cart leaves the floor, wheels included. A wheelie turns on the back axle.
+      actor.base.position.set(x, lift+.62*Math.sin(rear), z);
+      actor.base.rotation.set(rear, yaw, 0, "YXZ");
       actor.base.scale.setScalar(name === "earl" ? 1+.2*(s.swell ?? 0) : 1);
-      actor.body.rotation.set(-pitch-tip-nod-.0035*breath, 0, roll);
-      actor.body.position.y = 1+.005*breath;
+      actor.body.rotation.set(-pitch-tip-nod-.0035*breath, 0, roll+lean);
+      actor.body.scale.set(1-.45*squash, 1+squash, 1-.25*squash);
+      // Squash down onto the wheels.
+      actor.body.position.y = 1+squash+.005*breath;
       const [travel, steer] = wheels(name, s.t);
       const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
-      actor.apply?.({ travel, steer, glance: 0 }, faceAt(id, name, s.t, talk));
+      actor.apply?.({ travel, steer, glance }, faceAt(scene.faces ?? id, name, s.t, talk));
     });
 
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });

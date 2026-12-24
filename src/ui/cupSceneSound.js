@@ -5,7 +5,7 @@ import { audioStore } from "../stores/audioStore.js";
 import { publicUrl } from "../utils/publicUrl.js";
 
 // Two reusable cues for Chapter 2. A scene names one and where it starts.
-const NIGHT_SCORES={night:"sounds/cup/UB02-night.opus",brown:"sounds/cup/UB02-brown.opus"};
+const NIGHT_SCORES={night:"sounds/cup/UB02-night.opus",brown:"sounds/cup/UB02-brown.opus",code:"sounds/cup/UB02-code.opus"};
 
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
@@ -85,9 +85,10 @@ export function createCupSceneSound() {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
         let bus=groups.music;
-        if(shot.dennis&&id==="manager"){
+        const duck=shot.dennis&&id==="manager"?.36:shot.quiet?.14:1;
+        if(duck<1){
           bus=ctx.createGain();
-          bus.gain.value=.36;
+          bus.gain.value=duck;
           bus.connect(groups.music);
         }
         play(source, bus, ctx.currentTime, musicAt + offset);

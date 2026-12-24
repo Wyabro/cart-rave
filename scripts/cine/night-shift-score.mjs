@@ -1,5 +1,5 @@
-// Two reusable cues for the Chapter 2 scenes. "night" is the patrol walk with
-// room for dialogue. "brown" is the pressure cue, with one hit at 13.1 s.
+// Three reusable cues for the Chapter 2 scenes. "night" is the patrol walk with
+// room for dialogue. "brown" is the pressure cue. "code" is the Code Brown hit.
 import { execFileSync } from "node:child_process";
 
 const rate = 48000;
@@ -75,10 +75,10 @@ function render(name, seconds, compose) {
 }
 
 // Four bars at 0.4 s a beat, then the same walk a fourth up. Swing the brushes.
-render("UB02-night", 32, () => {
+render("UB02-night", 48, () => {
   const walk = [38, 41, 43, 44, 45, 43, 41, 40, 38, 36, 33, 36, 38, 40, 41, 37];
   const chords = [[50, 57, 60, 64], [48, 55, 58, 62], [46, 53, 57, 60], [45, 52, 55, 61]];
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 120; i++) {
     const at = i * 0.4, bar = Math.floor(i / 16);
     voice(at, 0.37, walk[i % 16] + (bar === 2 ? 5 : 0), 0.066, "pluck");
     if (i % 2) brush(at + 0.02, 0.09, 0.016);
@@ -86,29 +86,32 @@ render("UB02-night", 32, () => {
     if (i % 8 === 0) for (const n of chords[(i / 8) % 4]) voice(at + 0.1, 2.7, n + (bar === 2 ? 5 : 0), 0.013, "vibe");
   }
   // A muted answer every other phrase, as if the detective had a thought.
-  for (const at of [5.2, 11.6, 18, 24.4]) for (const [i, n] of [62, 65, 64].entries()) voice(at + i * 0.2, 0.55, n, 0.021, "vibe");
+  for (const at of [5.2, 11.6, 18, 24.4, 30.8, 37.2, 43.6]) for (const [i, n] of [62, 65, 64].entries()) voice(at + i * 0.2, 0.55, n, 0.021, "vibe");
 });
 
-render("UB02-brown", 24, () => {
-  for (const at of [0, 4.2, 8.4]) {
+render("UB02-brown", 32, () => {
+  for (const at of [0, 4.2, 8.4, 12.6, 16.8, 21, 25.2]) {
     voice(at + 0.05, 0.8, 33, 0.11, "thump");
-    for (const n of at === 8.4 ? [37, 44, 49, 52] : [38, 45, 50, 53]) voice(at + 0.06, 3.7, n, 0.019, "brass");
+    for (const n of at % 12.6 === 8.4 ? [37, 44, 49, 52] : [38, 45, 50, 53]) voice(at + 0.06, 3.7, n, 0.019, "brass");
   }
-  for (let i = 0; i < 31; i++) {
+  for (let i = 0; i < 70; i++) {
     voice(i * 0.42, 0.34, [38, 38, 41, 38, 44, 38, 43, 41][i % 8], 0.046, "pluck");
     if (i % 2) brush(i * 0.42, 0.07, 0.014);
   }
-  // Code Brown. Lower, louder and twice as fast.
-  voice(13.1, 1.1, 26, 0.2, "thump");
-  for (const n of [38, 45, 50, 53, 56]) voice(13.12, 2.1, n, 0.026, "brass");
-  for (const [at, chord] of [[15.6, [36, 43, 48, 51]], [18, [34, 41, 46, 49]], [20.3, [38, 45, 50, 56, 62]]]) {
+});
+
+// Lower, louder and twice as fast. It starts under the whisper in the scene.
+render("UB02-code", 17, () => {
+  voice(3.4, 1.1, 26, 0.2, "thump");
+  for (const n of [38, 45, 50, 53, 56]) voice(3.42, 2.1, n, 0.026, "brass");
+  for (const [at, chord] of [[6.4, [36, 43, 48, 51]], [9, [34, 41, 46, 49]], [12.6, [38, 45, 50, 56, 62]]]) {
     voice(at, 0.8, 28, 0.15, "thump");
-    for (const n of chord) voice(at + 0.02, at > 20 ? 3.4 : 2.1, n, 0.022, "brass");
+    for (const n of chord) voice(at + 0.02, at > 12 ? 3.4 : 2.1, n, 0.022, "brass");
   }
-  for (let i = 0; i < 44; i++) {
-    const at = 13.52 + i * 0.21;
+  for (let i = 0; i < 58; i++) {
+    const at = 3.82 + i * 0.21;
     voice(at, 0.2, [26, 38, 26, 29, 38, 26, 32, 31][i % 8] + 12, 0.056, "pluck");
     brush(at, 0.05, i % 4 === 2 ? 0.032 : 0.011);
   }
 });
-console.log("Wrote UB02-night.opus and UB02-brown.opus");
+console.log("Wrote UB02-night, UB02-brown and UB02-code");

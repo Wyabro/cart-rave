@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { directNight, nightScenes, nightSceneFor, nightShiftLines, nightShots } from "../../src/ui/nightShiftShots.js";
 import { cupShots, cupLines } from "../../src/ui/cupShots.js";
 import { cupCinematics } from "../../src/ui/cupCinematics.js";
+import { layoutBeats } from "../../src/ui/sceneBeats.js";
 import { moods } from "../../src/ui/cupActing.js";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { prepareCupVoices } from "../../src/ui/cupSceneSound.js";
@@ -77,8 +78,20 @@ describe("Chapter 2 scenes", () => {
       expect(nightShiftLines[shot.line].split(/\s+/).length).toBeLessThanOrEqual(10);
     }
     expect([...used].sort()).toEqual(Object.keys(nightShiftLines).sort());
-    for (const id of ids) for (const name of nightScenes[id].cast) expect(moods[id]?.[name], `${id} ${name}`).toBeTruthy();
-    for (const cue of ["night", "brown"]) expect(existsSync(`public/sounds/cup/UB02-${cue}.opus`)).toBe(true);
+    for (const id of ids) for (const name of nightScenes[id].cast) expect((nightScenes[id].faces ?? moods[id])?.[name], `${id} ${name}`).toBeTruthy();
+    for (const cue of ["night", "brown", "code"]) expect(existsSync(`public/sounds/cup/UB02-${cue}.opus`)).toBe(true);
+  });
+
+  it("moves the rest of the scene when one beat gets longer", () => {
+    const plan = take => layoutBeats([
+      ["ask", { camera: [], line: ["A", 1, take], hold: 1 }, end => ({ moves: { gary: [["nod", end+.5, .1]] } })],
+      ["react", { camera: [], seconds: 2 }, () => ({ tracks: { back: [[.5, 1, 1]] }, faces: { kevin: [[.2, "shock", .1]] } })],
+    ]);
+    const short = plan(1), long = plan(2.5);
+    expect([short.beats[0].duration, long.beats[0].duration]).toEqual([3, 4.5]);
+    expect([short.moves.gary[0][1], long.moves.gary[0][1]]).toEqual([2.5, 4]);
+    expect([short.tracks.back[0], long.tracks.back[0]]).toEqual([[3.5, 1, 1], [5, 1, 1]]);
+    expect([short.faces.kevin[0][0], long.faces.kevin[0][0]]).toEqual([3.2, 4.7]);
   });
 
   it("names the destination, the phase and the shorter rematch", () => {
@@ -108,8 +121,8 @@ describe("Chapter 2 scenes", () => {
       await prepareCupVoices(shots, new AbortController().signal);
       expect(asked.filter(url => url.includes("UB02-night"))).toHaveLength(1);
       expect(shots.every(s => s.score)).toBe(true);
-      expect(shots[0].duration).toBeCloseTo(1.25 + 5 + .27, 5);
-      expect(shots[0].pictureDuration).toBe(3.3);
+      expect(shots[0].duration).toBeCloseTo(2.1 + 5 + .27, 5);
+      expect(shots[0].pictureDuration).toBeCloseTo(4.4, 5);
     } finally { vi.unstubAllGlobals(); }
   });
 });
