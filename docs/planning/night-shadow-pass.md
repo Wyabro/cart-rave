@@ -593,3 +593,12 @@ Local all43.json covers 15 seconds of automated Solo driving per combination aft
 | Red Rock Rim | ultra | 262.1 | 7.2 | 53.6 |
 
 Cart Rave Ultra repeated at 182.4 FPS with a 146.5 ms worst frame. The previous build also averaged 182.4 FPS with a 139.2 ms worst frame. The pause predates this optimization. Cause remains open. The separate ten-second Ultra drive run-Why68K reported no errors. QA passed all 4,159 tests. Local console messages included missing player-count and analytics endpoints and blocked Cloudflare telemetry. A menu audio request failed during loading but the preview directly served the full 2,140,802-byte file. No live multiplayer or full-round test in this pass.
+
+### GFX-44 Cart Rave Ultra pause
+
+Paused for integration at Wyatt's request. No runtime fix yet. In the night36 worktree, run the local probe against a fresh client build from the integrated branch. The original command was
+
+
+    node .diag-captures/trace44.mjs --dist .diag-captures/all43 --arenas classicRecord --presets ultra --duration 20000 --out .diag-captures/b44.json
+
+Use new output paths to preserve the baseline. In b44.json, runs[0].sample.trace shows vertex and fragment modules of lengths 6936 and 63040 and renderPipeline_MeshPhysicalMaterial_441 at 29249 ms, followed by a queue completion delay of 164.4 ms during a 164.3 ms frame. This is correlation. Pipeline IDs vary, and queue completion includes scheduling delays. Identify the object and pass from the shader and draw call before changing warm-up. Compare multiple cold browser starts and first falls, impacts and respawns on the same driving route. Preserve approved materials, gameplay and WebGPU Ultra. Keep probes out of shipping code. See GFX-43 for previous-build timing. After the pause, follow GFX-RELEASE in TASKS.md.
