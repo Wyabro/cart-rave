@@ -643,7 +643,10 @@ export function createLevelOrchestration(deps) {
           const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
           // The opening pan reaches the transparent floor arrows just after digit 3.
           const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
-          if (obj.frustumCulled && (floorArrow || skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+          // The stage sits behind both loading cameras. Its speaker grille needs a
+          // main-pass pipeline that froze Ultra when the stage first came into view.
+          const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
+          if (obj.frustumCulled && (floorArrow || skyline || stage || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
             warmMeshes.push(obj);
           }
           // Empty receipt and cardboard pools need the same first draw as cargo.
