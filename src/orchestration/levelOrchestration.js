@@ -49,6 +49,7 @@ import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
+import { prepareDriftSparks } from "../effects/driftFeedback.js";
 import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
 import { installReplayProgramWarmup } from "../effects/replayStage.js";
 import { prepareReflectedStreaks } from "../effects/ramBoostStreaks.js";
@@ -603,6 +604,7 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishDrift = forPlay ? prepareDriftSparks(scene) : null;
       const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
         id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
         axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
@@ -723,6 +725,7 @@ export function createLevelOrchestration(deps) {
         finishSurface?.();
         finishContact?.();
         finishSparks?.();
+        finishDrift?.();
         finishImpacts?.();
         finishKoWarmup?.();
         for (const mesh of warmMeshes) mesh.frustumCulled = true;

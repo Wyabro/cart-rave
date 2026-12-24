@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { beginDriftFeedback, disposeDriftSparks } from "../../src/effects/driftFeedback.js";
+import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks } from "../../src/effects/driftFeedback.js";
 import { playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
 
 vi.mock("../../src/audioManager.js", () => ({
@@ -52,6 +52,18 @@ it("restores camera, wheel and cargo transforms and removes sparks after each re
   expect(camera.quaternion.equals(new THREE.Quaternion())).toBe(true);
   expect(wheel.rotation.y).toBe(0);
   expect(cart.cargoBay.position.x).toBe(0);
+});
+
+it("reuses the warmed sparks for the first drift", () => {
+  const { scene, cart, camera } = setup();
+  const finish = prepareDriftSparks(scene);
+  const warmed = scene.getObjectByName("drift-sparks");
+  expect(warmed.position.y).toBe(-500);
+  finish();
+  expect(scene.getObjectByName("drift-sparks")).toBeUndefined();
+  beginDriftFeedback(cart, camera, 0xff22bb, 2200, 1500, false);
+  expect(scene.getObjectByName("drift-sparks")).toBe(warmed);
+  expect(warmed.position.x).toBe(cart.mesh.position.x);
 });
 
 it("starts the spray at the rear tire on landing and skips wheels above the floor", () => {
