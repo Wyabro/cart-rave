@@ -34,11 +34,7 @@ Kevin copies the player’s paint in Scene 2. Each finish ahead of him adds the 
 
 > “We have completely different styles.”
 
-**Identity Theft · Chapter 1.** Wyatt confirmed the accusation. The second time the player finishes ahead of Kevin, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
-
-**Draft performance.** Kevin rolls up beside the player in matching paint and pattern. The player slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
-
-> “First my color, now my whole look? That’s identity theft.”
+**Identity Theft · Chapter 1.** Finishing ahead of Kevin twice awards the **Identity Theft** Time Card stamp along with his headset and sports glasses. Scene 2 (*Personal Expression*) and Scene 6 (*Freight Elevator*) carry the copying gag; the earlier standalone `identity-theft.mp4` prototype video was retired on 2026-12-23.
 
 ## Encounter rules
 

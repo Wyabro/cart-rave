@@ -33,7 +33,6 @@ export function cupCinematics(model) {
     const title = levelId === "rooftop" ? "Freight Elevator" : arena;
     add("travel", title, `Match ${index + 1} · ${mode}`, { levelId, rank }, `travel-${index}`);
   });
-  if (model.history?.kevin >= 2) add("identity", "Identity Theft", "Kevin");
   const boss = model.gary;
   if (boss?.starts) {
     const context = { levelId: "backrooms", rank, phase: 1 };

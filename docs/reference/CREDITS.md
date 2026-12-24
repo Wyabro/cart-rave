@@ -99,7 +99,6 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 | `cup/orientation-score.opus`, `cup/PP03-fanfare.opus`, `cup/PP06-ascent.opus` | Chapter 1 scores | Original project synthesis | [Generator sources](../planning/store-media.md) |
 | `last-checkout-1.opus`, `last-checkout-2.opus` | Music | Wyatt supplied Checkout.mp3 and Checkout (1).mp3 | Input rights pending |
 | `src/effects/drift-caster.wav`, `src/effects/drift-ready.wav` | Drift feedback | GAME-15 | Source records pending |
-| `cinematics/identity-theft.mp4` | Kevin’s Chapter 1 film | Original Cart Clash scene and temporary voice and sound mix | Internal playtest. Replace the temporary voice and check audio rights before release. |
 | `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
 | `storerooms.opus`, `storerooms2.opus` | Music | Mixcraft exports, 3df86b8e | Track inputs pending |

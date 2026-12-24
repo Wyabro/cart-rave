@@ -251,16 +251,8 @@ it("clears the muted straw caption in Scene 2 if audio is unmuted mid-shot", asy
   }
 });
 
-it("escalates Kevin’s Identity Theft accusation without repeating Scene 2 verbatim", async () => {
-  const mq = vi.spyOn(window, "matchMedia").mockReturnValue(/** @type {any} */ ({ matches: true }));
-  try {
-    const done = playCupScene("identity");
-    expect(dialog().querySelector("b").textContent).toBe("KEVIN");
-    expect(dialog().querySelector(".cs-words span").textContent)
-      .toBe("First my color, now my whole look? That’s identity theft.");
-    dialog().querySelector("button").click();
-    await done;
-  } finally {
-    mq.mockRestore();
-  }
+it("ignores the retired standalone identity cutscene cue without opening a dialog", async () => {
+  await playCupScene(/** @type {any} */ ("identity"));
+  expect(dialog()).toBeNull();
+  expect(createCupSceneView).not.toHaveBeenCalled();
 });

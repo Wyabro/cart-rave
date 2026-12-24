@@ -677,8 +677,7 @@ export function createMenuPlayEntry(deps) {
       document.getElementById("cr-cup-open")?.addEventListener("click", () => void enterCup());
       document.getElementById("cr-cup-screen")?.addEventListener("cup-standings", event => {
         const match = /** @type {CustomEvent} */ (event).detail;
-        if (match?.rewards?.includes("identity")) void enterCup({ ...match, outcome: "identity" });
-        else if (match?.outcome) void enterCup(match);
+        if (match?.outcome) void enterCup(match);
         else openShiftCup(match?.rewards);
       });
       window.addEventListener("cartrave:menu", (e) => {

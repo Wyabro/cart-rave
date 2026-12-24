@@ -4,8 +4,7 @@
   background: var(--paper); color: var(--ink); font: 400 15px/1.25 var(--head);
 }
 #cr-cup-scene::backdrop { background: var(--paper); }
-#cr-cup-scene video { width: 100%; height: 100%; object-fit: contain; }
-#cr-cup-scene .cs-slate[hidden], #cr-cup-scene[data-shot="identity"]::after { display: none; }
+#cr-cup-scene .cs-slate[hidden] { display: none; }
 #cr-cup-scene canvas, #cr-cup-scene::after {
   position: absolute; top: 6%; width: 100%; height: 87%; display: block;
 }

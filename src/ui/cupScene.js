@@ -2,7 +2,6 @@
 // context and a completed scene release the same gate exactly once.
 import { getActiveGamepad } from "../input.js";
 import { getCupTraits } from "../progression/shiftCups.js";
-import { publicUrl } from "../utils/publicUrl.js";
 import { audioStore } from "../stores/audioStore.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { cupShots, cupLines } from "./cupShots.js";
@@ -12,63 +11,8 @@ import "./styles/cupScene.css";
 
 let active = null;
 
-// This cut uses a single temporary mix and embedded captions. Use the same
-// input and cancellation gate as the live scenes. Never hold up a Cup save.
-function playIdentityCut(dialog, reducedMotion, signal, finish) {
-  const video = document.createElement("video");
-  const slate = dialog.querySelector(".cs-slate");
-  dialog.setAttribute("aria-label", "Kevin · Identity Theft");
-  dialog.dataset.shot = "identity";
-  slate.textContent = "IDENTITY THEFT";
-  dialog.querySelector("canvas").replaceWith(video);
-  const fallback = () => {
-    if (signal.aborted || video.hidden) return;
-    video.hidden = true;
-    video.pause();
-    slate.hidden = false;
-    dialog.querySelector("b").textContent = "KEVIN";
-    dialog.querySelector(".cs-words span").textContent = "First my color, now my whole look? That’s identity theft.";
-    dialog.querySelector("button").textContent = "Continue";
-  };
-  if (reducedMotion) return fallback();
-  const volume = ({ isMuted, voiceVolume }) => {
-    video.muted = isMuted;
-    video.volume = Math.min(1, voiceVolume);
-  };
-  volume(audioStore.getState());
-  const unsubscribe = audioStore.subscribe(volume);
-  const play = () => {
-    if (!document.hidden && !video.hidden) video.play().catch(() => { if (!document.hidden) fallback(); });
-  };
-  let timeout;
-  const monitor = () => {
-    clearTimeout(timeout);
-    if (!document.hidden && !video.hidden) timeout = setTimeout(fallback, 8000);
-  };
-  signal.addEventListener("abort", () => {
-    unsubscribe();
-    clearTimeout(timeout);
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-  }, { once:true });
-  document.addEventListener("visibilitychange", () => {
-    monitor();
-    if (document.hidden) video.pause();
-    else play();
-  }, { signal });
-  video.addEventListener("playing", () => { if (!video.hidden) slate.hidden = true; }, { signal });
-  video.addEventListener("timeupdate", monitor, { signal });
-  video.addEventListener("ended", finish, { signal });
-  video.addEventListener("error", fallback, { signal });
-  video.playsInline = true;
-  video.src = publicUrl("cinematics/identity-theft.mp4");
-  monitor();
-  play();
-}
-
 /**
- * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"identity"} scene
+ * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
@@ -83,8 +27,8 @@ export function playCupScene(scene, options = {}) {
     ...options, ...getCupTraits(), reducedMotion, steady: settings.steadyCamera || reducedMotion,
     flashes: settings.impactFlashesEnabled && !reducedMotion,
   };
-  const shots = scene === "identity" ? [] : cupShots(scene, context);
-  if (scene !== "identity" && !shots.length) return Promise.resolve(undefined);
+  const shots = cupShots(scene, context);
+  if (!shots.length) return Promise.resolve(undefined);
 
   const dialog = document.createElement("dialog");
   dialog.id = "cr-cup-scene";
@@ -217,11 +161,6 @@ export function playCupScene(scene, options = {}) {
     try {
       dialog.showModal();
       raf = requestAnimationFrame(frame);
-      if (scene === "identity") {
-        clearTimeout(loadingTimeout);
-        playIdentityCut(dialog, reducedMotion, signal, finish);
-        return;
-      }
       const lines = shots.filter(s=>s.tape!=null && s.line).map(s=>cupLines[s.line]);
       view = createCupSceneView(canvas, scene, {...context,lines});
       // A slow voice file must not hold up the game or change a running shot.
