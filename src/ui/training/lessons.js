@@ -8,7 +8,7 @@ const rows = [
   ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
   ["Boost", "Try a short burst and a full charge.", -14, 21, "#ffdb5b", "Both boosts mastered"],
   ["Hop", "Hop over the light bar. You can steer in the air.", -14, 18, "#ff55d7", "Tip · Hop while turning to drift"],
-  ["Ram", "Knock the bot off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
+  ["Ram", "Knock Kevin off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
   ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
   ["Blue Light", "Stay in the blue ring to score.", -18, 13, "#22e6ff", "Point earned"],
 ];

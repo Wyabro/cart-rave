@@ -10,6 +10,7 @@ const steps = lessons.map(() => byId("steps").appendChild(document.createElement
 const keys = byId("keys");
 const prompt = byId("prompt");
 const status = byId("status");
+const coach = byId("coach");
 const ringHud = { root: byId("hud"), zoneMeter: status };
 const dial = byId("dial");
 let drawBoost;
@@ -20,6 +21,12 @@ const devices = {
   touch: ["↑", "BOOST", "→", "HOP", "↓"],
 };
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+/** Kevin's line sits above the plain prompt. An empty line hides him. */
+export function showCoach(line) {
+  coach.hidden = !line;
+  if (line) write(coach.querySelector("q"), line);
+}
 
 export function startCard({ index, info }, passed) {
   showRing(ringHud, null);
@@ -118,7 +125,7 @@ export function guide(state, axis, player, now) {
   }
   if (index === 3) {
     actions = state.hit ? [4] : [0];
-    hint = state.hit ? "Brake" : "Drive straight at the bot";
+    hint = state.hit ? "Brake" : "Drive straight at Kevin";
   }
   if (rush) {
     detail = state.banked + " BANKED · " + rush.slots[0].load + " ON BOARD";

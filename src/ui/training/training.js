@@ -17,7 +17,14 @@ import { STORAGE_KEYS } from "../../utils/storage.js";
 import { audioStore } from "../../stores/audioStore.js";
 import { advanceLesson, beginLesson, lessons } from "./lessons.js";
 import { createCourse } from "./course.js";
-import { startCard, guide, endCard, showResult } from "./guide.js";
+import { startCard, guide, endCard, showCoach, showResult } from "./guide.js";
+import { coached, createCoachDriver, createCoachScript } from "./coach.js";
+import { applyCartPattern } from "../../carts/cartPatterns.js";
+import { applyThemeColorToCache, buildCartThemeMaterialCache } from "../../carts/cartThemes.js";
+import { setEmissiveTrimMul } from "../../carts/cartRaveGltf.js";
+import { loadPlayerCustomization } from "../../carts/customization.js";
+import { updateCartFace } from "../../carts/cartFace.js";
+import { updateCupActor } from "../../carts/cupActors.js";
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("deck"));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -36,6 +43,24 @@ function play(name) {
   audio.volume = Math.min(1, sfxVolume * .7);
   audio.currentTime = 0;
   audio.play().catch(() => {});
+}
+
+function paint(cart, hex, pattern) {
+  cart.cartColor = hex;
+  cart.cartPatternId = pattern;
+  applyCartPattern(cart.mesh, pattern, hex, { allowFoil: true, allowWebGpuTsl: true });
+  cart._materialCache = buildCartThemeMaterialCache(cart.mesh);
+  setEmissiveTrimMul(cart._materialCache, pattern, cart.mesh);
+  applyThemeColorToCache(cart._materialCache, "rave", hex);
+}
+
+/** Kevin comes back from the fall on one wheel that doesn't match. */
+function replaceWheel(cart) {
+  const wheel = /** @type {T.Mesh | undefined} */ (cart.mesh.getObjectByName("tripo_part_1"));
+  if (!wheel || Array.isArray(wheel.material)) return;
+  const spare = /** @type {T.MeshStandardMaterial} */ (wheel.material.clone());
+  spare.color.setHex(CART_COLORS.neonOrange.hex);
+  wheel.material = spare;
 }
 
 function place(cart, x, z, yaw) {
@@ -64,12 +89,21 @@ async function start() {
 
   const course = createCourse(scene);
   const remoteInputs = new Map();
-  const carts = [CART_COLORS.pink.hex, CART_COLORS.blue.hex].map((color, slotIndex) => createCart({
-    scene, world, color, slotIndex, themeId: "rave", label: slotIndex ? "BOT" : "YOU",
+  const look = loadPlayerCustomization();
+  // Kevin arrives in his own paint and copies the player's after the ram lesson.
+  const kevinHex = look.hex === CART_COLORS.blue.hex ? CART_COLORS.green.hex : CART_COLORS.blue.hex;
+  const carts = [look.hex, kevinHex].map((color, slotIndex) => createCart({
+    scene, world, color, slotIndex, themeId: "rave", label: slotIndex ? "KEVIN" : "YOU",
+    sunglassesStyle: slotIndex ? "blueMirror" : look.sunglassesStyle,
     spawn: { x: 14, y: .5, z: 18 - slotIndex * 22 }, spawnYaw: 0,
   }));
   const [player, bot] = carts;
   player.driftEnabled = true;
+  paint(player, look.hex, look.pattern);
+  const script = createCoachScript();
+  const driver = createCoachDriver(bot);
+  const kevinSlot = { kind: "npc", name: "Kevin" }, running = { phase: "running" };
+  let copying = null;
   const passed = new Set();
   let state, active, outcome, resultTime, finished, hop, now = 2000, accumulator = 0;
   const chase = new T.Vector3(), aim = new T.Vector3(), heading = new T.Euler(0, 0, 0, "YXZ");
@@ -91,12 +125,23 @@ async function start() {
     cameraYaw = 0;
     const axis = getAxis();
     state.waiting = Math.abs(axis.forward) > .05 || Math.abs(axis.turn) > .05 || axis.boostHeld;
-    active = index === 3 ? carts : [player];
-    bot.body.setEnabled(index === 3);
-    bot.mesh.visible = index === 3;
-    if (bot.contactShadow) bot.contactShadow.visible = index === 3;
+    const kevin = coached(index);
+    active = kevin ? carts : [player];
+    bot.body.setEnabled(kevin);
+    bot.mesh.visible = kevin;
+    if (bot.contactShadow) bot.contactShadow.visible = kevin;
     place(player, state.x, state.z, 0);
-    if (index === 3) place(bot, state.x, state.z - 22, Math.PI);
+    if (kevin) {
+      if (copying !== index > 3) {
+        copying = index > 3;
+        paint(bot, copying ? look.hex : kevinHex, copying ? look.pattern : "checker");
+        if (copying) replaceWheel(bot);
+      }
+      const mark = driver.begin(state, now);
+      place(bot, mark.x, mark.z, mark.yaw);
+    }
+    script.begin(index, now, { retry: recover, ramPassed: passed.has(3) });
+    showCoach(script.line);
     clearCheckoutVisuals();
     course.reset(state);
     startCard(state, passed);
@@ -113,6 +158,7 @@ async function start() {
     if (state.index + 1 < lessons.length) return reset(state.index + 1);
     finished = true;
     setTouchControlsVisible(false);
+    showCoach("");
     endCard(passed);
   }
   function practice() { if (finished) reset(lessons.length); }
@@ -176,6 +222,7 @@ async function start() {
 
     // Feed a local input sample to this private world. No match lifecycle,
     // scoring store, transport, or campaign progression runs in training.
+    if (coached(state.index) && driver.update(player, now, dt)) play("Boost");
     const boosting = player.ramBoostActiveUntilMs > now;
     runFixedPhysicsStep({
       world, eventQueue, remoteInputs, allCarts: active, localCart: player, isHost: true, dt, now,
@@ -190,6 +237,10 @@ async function start() {
     const pickups = state.rush?.slots[0].load ?? state.cleared;
     outcome = advanceLesson(state, player, bot, now, dt);
     if (state.hit && !hit) play("cart-crash");
+    const coachAt = bot.body.translation();
+    script.update(state, { player, outcome, bumped: bot.lastRamTimeMs > 0,
+      distance: Math.hypot(coachAt.x - pos.x, coachAt.z - pos.z) }, now);
+    showCoach(script.line);
     if ((state.rush?.slots[0].load ?? state.cleared) > pickups && !outcome) play("stamp-ready");
     if (outcome) {
       resultTime = now;
@@ -209,10 +260,14 @@ async function start() {
       cart.mesh.quaternion.copy(cart.body.rotation());
       velocity.copy(cart.body.linvel());
       updateCartVisuals(cart.mesh, velocity, outcome ? 0 : delta, now);
+      updateCartFace(cart, now, true);
       if (cart.contactShadow) updateCartContactShadow(cart.contactShadow, {
         x: pos.x, z: pos.z, heightAboveFloor: pos.y,
         yaw: heading.setFromQuaternion(cart.mesh.quaternion).y,
       });
+    }
+    if (active.includes(bot)) {
+      updateCupActor(bot, kevinSlot, 1, running, { imitation: copying ? 2 : 0 }, false, now, delta, reduced.matches);
     }
     const yaw = heading.setFromQuaternion(player.mesh.quaternion).y;
     cameraYaw += Math.atan2(Math.sin(yaw - cameraYaw), Math.cos(yaw - cameraYaw)) * (1 - Math.exp(-10 * delta));
@@ -243,7 +298,7 @@ async function start() {
       if (outcome) {
         now += delta * 1000;
         if (outcome === "passed") {
-          if (now - resultTime > 1450) skip();
+          if (now - resultTime > (coached(state.index) ? 2300 : 1450)) skip();
         } else if (now - resultTime > 550) reset(state.index, true);
       } else {
         accumulator += delta;

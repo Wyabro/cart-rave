@@ -8,6 +8,8 @@
 
 **TRAIN-01** — Wyatt approved the revised Sundial tutorial. Check How to Play on a physical controller and touch screen. Try a tap and a full boost. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
 
+**TRAIN-02** — Open How to Play. In Boost, watch Kevin charge and dash. Tap too quickly, then let go of a full boost early. Check that his lines fit and never hide the instruction. In Ram, knock him off. In Cargo, check that he is back in your color on one orange wheel. Try a cart color other than pink. Ram him in Boost.
+
 **BOOST-D** — In Solo, tap Shift as quickly as you can. Check for a light tick and HOLD under the boost meter. Repeat on a controller and check for a faint rumble. On a touch screen, check that the button shakes on a quick tap, pops only when boost fires and changes color with the charge. In How to Play, let go too early on the full boost and check the prompt.
 
 **BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the original neon trails follow the path through the turn. Look for gaps or flicker behind the bumper. Check for cart color on taps and separate gold streaks at full charge. Repeat with Steady Camera and reduced motion.
