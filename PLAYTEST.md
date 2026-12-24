@@ -319,7 +319,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-7.** Approved on all six arenas. On midrange hardware compare default High with `?bakedGI=0` during a full match. Check loading and a live switch from Medium to High.
 
-**GFX-BLUR.** Motion blur approved at 75% on Night Shift. It is on by default on Ultra. Drive the other five arenas, then compare with `?motionBlur=0`. Check that your cart, rivals about to hit you and the edge stay easy to read. Boost, drift, take a hit, fall and respawn. Look for trails, halos around carts and discomfort in fast turns.
+**GFX-BLUR.** Motion blur approved at 75% on Night Shift. It is on by default on Ultra. Scripted Solo drives passed in all six arenas. Drive the other five yourself, then compare with `?motionBlur=0`. Check that your cart, rivals about to hit you and the edge stay easy to read. Boost, drift, take a hit, fall and respawn. Look for trails, halos around carts and discomfort in fast turns.
 
 **GFX-31.** All six decks approved. Compare fresh High and Ultra starts with `?deckMaterials=0` on slower hardware.
 

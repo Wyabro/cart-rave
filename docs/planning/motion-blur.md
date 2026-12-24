@@ -2,7 +2,7 @@
 
 The first commits used GFX-38, which the Sundial stripe work already had.
 
-Optional motion blur on Ultra WebGPU. On by default in every arena. Wyatt approved the look at 75 on Night Shift on 2026-12-23, then asked for it on across the whole game. Night Shift is the reference arena. The pass has no arena list, so it runs on every arena. Only Night Shift has been checked.
+Optional motion blur on Ultra WebGPU. On by default in every arena. Wyatt approved the look at 75 on Night Shift on 2026-12-23, then asked for it on across the whole game. Night Shift is the reference arena. The pass has no arena list, so it runs on every arena.
 
 | Control | Effect |
 |------|------|
@@ -48,6 +48,22 @@ Each run had one long pause, once with blur on and once with it off. It sets the
 
 With the exposure forced to 20 times normal, the GPU median rose by 0.01 to 0.03 ms.
 
+### Other arenas
+
+First run at strength 75, after the cart-clash merge. Same PC, size and method. Values are off / on.
+
+| Arena | GPU median | GPU p99 | Frame median | Frame p99 | 1% low | Worst frame |
+|------|------|------|------|------|------|------|
+| Cart Rave | 1.277 / 1.347 ms | 2.114 / 2.167 ms | 7.2 / 7.2 ms | 28.6 / 14.3 ms | 18.1 / 55.9 fps | 157.1 / 28.5 ms |
+| Storerooms | 0.935 / 0.975 ms | 1.171 / 1.365 ms | 7.2 / 7.2 ms | 17.8 / 14.3 ms | 38.8 / 61.9 fps | 75.0 / 21.4 ms |
+| Sundial Station | 0.662 / 0.695 ms | 0.819 / 0.813 ms | 7.1 / 7.1 ms | 10.8 / 10.8 ms | 75.9 / 53.4 fps | 25.0 / 60.8 ms |
+| Red Rock Rim | 0.729 / 0.761 ms | 1.026 / 1.103 ms | 3.6 / 3.6 ms | 10.7 / 14.3 ms | 52.9 / 52.9 fps | 64.3 / 42.9 ms |
+| Checkout | 0.728 / 0.783 ms | 0.903 / 0.920 ms | 7.2 / 7.2 ms | 10.8 / 14.3 ms | 76.9 / 36.5 fps | 14.3 / 67.9 ms |
+
+Every arena had a pause over 60 ms, three with blur off and two with it on. A second run on the two with the pause on the blur side reversed it. Checkout's worst frame was 78.6 ms off and 32.1 ms on. Sundial Station's was 32.1 ms off and 14.2 ms on. The GPU medians rose by 0.032 and 0.038 ms. Nothing here ties the pauses to blur.
+
+Matched 20-second Solo drives at 720p had no errors in any of the five. Stills at the strongest moments showed a sharp player cart, sharp HUD and no halos or trails. Distant rivals soften during a boost. The Sundial drive had no drift.
+
 Turning blur on during a round compiles its shader once. The worst frame around that switch was 35 to 43 ms. The worst frame around switching off, which came first in each run, was 56 to 57 ms.
 
 ## Checks
@@ -69,6 +85,6 @@ Measure on midrange hardware before building it. High is the tier for slower GPU
 ## Open
 
 - High and lower tiers have no motion blur.
-- Merged with cart-clash 656a6a92, which rebuilds the bloom pass when tone mapping changes. Timing above predates that merge.
-- Midrange GPUs, Friends rooms, full matches and the other five arenas are unchecked.
+- Merged with cart-clash 656a6a92, which rebuilds the bloom pass when tone mapping changes. The Night Shift timing predates that merge. The other arenas were measured after it.
+- Midrange GPUs, Friends rooms and full matches are unchecked.
 - Independent code review. Claude has reviewed its own work only.
