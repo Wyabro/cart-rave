@@ -6,7 +6,7 @@ let _navActive = true;
 let lastStickTime = 0;
 let navIndex = 0;
 let prevDpad = {
-  up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, start: false, lb: false, rb: false,
+  up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, start: false, lb: false, rb: false, rs: false,
 };
 
 // * The last node the ring actually focused, plus the radiogroup row it lived
@@ -398,11 +398,12 @@ function updateNav(now = performance.now()) {
       const tab = tabs[(i + pageStep + tabs.length) % tabs.length];
       if (tab instanceof HTMLButtonElement) { tab.click(); tab.focus(); }
     }
-    const axis = gp.axes[2] || 0;
-    if (Math.abs(axis) > .35) {
-      const dt = Math.min(50, Math.max(0, now - lastStickTime));
-      scope.dispatchEvent(new CustomEvent("locker-rotate", { detail: axis * dt * .003 }));
-    }
+    const push = i => Math.abs(gp.axes[i] || 0) > .2 ? gp.axes[i] : 0;
+    const pull = i => gp.buttons[i]?.value || 0;
+    const camera = { yaw: push(2), pitch: -push(3), zoom: pull(7) - pull(6), reset: isPressed(11) && !prevDpad.rs };
+    if (camera.yaw || camera.pitch || camera.zoom || camera.reset) setInputMode("gamepad");
+    const dt = Math.min(50, Math.max(0, now - lastStickTime)) / 1000;
+    scope.dispatchEvent(new CustomEvent("locker-camera", { detail: { ...camera, dt } }));
     lastStickTime = now;
   }
   // * LB/RB keep the established arena pager contract. The normal D-pad ring
@@ -544,7 +545,7 @@ function updateNav(now = performance.now()) {
     }
   }
 
-  prevDpad = { up: direction === "up", down: direction === "down", left: direction === "left", right: direction === "right", a, b, x, y, start, lb, rb };
+  prevDpad = { up: direction === "up", down: direction === "down", left: direction === "left", right: direction === "right", a, b, x, y, start, lb, rb, rs: isPressed(11) };
   scheduleNextNavFrame();
 }
 

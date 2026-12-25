@@ -39,6 +39,7 @@ import {
   loadPreviewCartGltf,
   preparePreviewCartGltf,
 } from "./cartPreviewGltf.js";
+import { LockerCamera } from "./lockerCamera.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
 import { DEFAULT_BASKET_ID, normalizeBasketId } from "../../shared/baskets.js";
 import {
@@ -166,15 +167,6 @@ function groundMenuWheels(cart) {
  * @returns {THREE.Vector3} look-at target used for this frame
  */
 function frameCartInCamera(camera, cartGroup, viewportAspect, zoomMultiplier = 1, elevation = CAMERA_ELEVATION, lookAtYRatio = LOOK_AT_Y_RATIO) {
-  if (cartGroup.userData.lockerTurntable) {
-    // Fix the frame across outfits. Measuring a rotating box would pump the camera.
-    const target = new THREE.Vector3(0, 1.05, 0);
-    const distance = Math.max(6.56, 6.65 / viewportAspect);
-    camera.position.set(Math.sin(CAMERA_AZIMUTH) * distance * Math.cos(elevation),
-      Math.sin(elevation) * distance, Math.cos(CAMERA_AZIMUTH) * distance * Math.cos(elevation)).add(target);
-    camera.lookAt(target);
-    return target;
-  }
   const bounds = new THREE.Box3().setFromObject(cartGroup);
   const size = bounds.getSize(new THREE.Vector3());
 
@@ -232,7 +224,8 @@ export class CartPreview {
     this._tireShadows = [];
     this._uniform = "";
     this._rig = null;
-    this._locker = false;
+    /** @type {LockerCamera | null} Owns the view and the cart's turn in Customize. */
+    this.view = null;
 
     /** @type {number | null} */
     this._rafId = null;
@@ -346,8 +339,7 @@ export class CartPreview {
     this._disposed = false;
     this._ownsRenderer = true;
     this.container = container;
-    this._locker = container.id === "cr-customize-cart-holder";
-    if (this._locker) this.resetTurntable();
+    this.view = container.id === "cr-customize-cart-holder" ? new LockerCamera(prefersReducedMotion) : null;
 
     const { width, height } = this._getContentSize();
     this._createScene(width, height);
@@ -1192,20 +1184,6 @@ export class CartPreview {
     return this._samples.tiles;
   }
 
-  resetTurntable() {
-    this._autoRotate = !prefersReducedMotion();
-    this._spinY = Math.PI + .41;
-    this._elevationTransition = null;
-    this._cameraElevation = .295;
-    this._applySpinRotation();
-  }
-
-  rotateBy(delta) {
-    this._autoRotate = false;
-    this._spinY += delta;
-    this._applySpinRotation();
-  }
-
   _clearUniform() {
     this._rig?.dispose();
     this._rig = null;
@@ -1214,7 +1192,6 @@ export class CartPreview {
   _mountUniform() {
     if (!this.cartGroup || !this._gltfReady) return;
     this._clearUniform();
-    if (this._locker) this.cartGroup.userData.lockerTurntable = true;
     if (this._uniform) {
       this._rig = createCupActor("player", { isRave:this._usesRaveGltf, uniform:this._uniform,
         reducedMotion:prefersReducedMotion(), tag:false });
@@ -1436,15 +1413,22 @@ export class CartPreview {
     const dt = Math.min((now - this._lastFrameTime) * 0.001, 0.05);
     this._lastFrameTime = now;
 
-    if (this._autoRotate) {
-      this._spinY += (this._locker ? .21 : ROTATION_SPEED_RAD_PER_SEC) * dt;
+    if (this.view) {
+      this.view.update(dt);
+      this._spinY = this.view.now.yaw;
+      this._applySpinRotation();
+    } else if (this._autoRotate) {
+      this._spinY += ROTATION_SPEED_RAD_PER_SEC * dt;
       this._applySpinRotation();
     }
 
     this._advanceZoomTransition(dt * 1000);
     this._advanceElevationTransition(dt * 1000);
     this._advancePointerParallax(dt);
-    if (this._locker) this._stageGroup.rotation.y = this._spinY;
+    if (this.view) {
+      this._stageGroup.rotation.y = this._spinY;
+      this.view.place(this.camera);
+    }
     this._rig?.update(dt, now * .001);
     tickPreviewBasket(this.cartGroup, dt);
     this._updateTireShadows();

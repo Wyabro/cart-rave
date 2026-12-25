@@ -20,6 +20,7 @@ import {
 import { BASKET_UNLOCKS, PATTERN_UNLOCKS, SUNGLASSES_UNLOCKS, rarityRank } from "../unlockConfig.js";
 import { buy, getBalance } from "../stores/wallet.js";
 import { employeePortrait } from "./employeePortrait.js";
+import { wireLockerCamera } from "./lockerCameraControls.js";
 import "./styles/locker.css";
 
 const colors = ["Hot Pink", "Electric Blue", "Lime", "Lemon", "Tangerine"];
@@ -416,12 +417,16 @@ export function createLocker(root, { preview, render, close }) {
     find(`[data-station="${station}"]`).focus();
   }
 
+  /** Point the camera at what the open tab changes. */
+  function frame(options) {
+    preview()?.view?.show(station === "locker" ? category : "whole", options);
+  }
+
   function selectTab() {
     confirming = "";
     wall.scrollTop = 0;
     draw();
-    preview()?.resetTurntable();
-    preview()?.setCameraElevation(category === "basket" && station === "locker" ? .49 : .295, { animate:true });
+    frame();
   }
   for (const b of all("button[data-station]")) b.onclick = () => {
     station = b.dataset.station;
@@ -429,21 +434,7 @@ export function createLocker(root, { preview, render, close }) {
     selectTab();
   };
   for (const b of all("[data-tab]")) b.onclick = () => { category = b.dataset.tab; selectTab(); };
-  for (const b of all("[data-turn]")) b.onclick = () => {
-    if (b.dataset.turn === "0") preview()?.resetTurntable();
-    else preview()?.rotateBy(Number(b.dataset.turn)*Math.PI/4);
-  };
-  root.addEventListener("locker-rotate", e => {
-    if (station === "locker" && e instanceof CustomEvent) preview()?.rotateBy(e.detail);
-  });
-  let dragX = 0;
-  holder.addEventListener("pointerdown", e => { dragX = e.clientX; holder.setPointerCapture(e.pointerId); });
-  holder.addEventListener("pointermove", e => {
-    if (holder.hasPointerCapture(e.pointerId)) {
-      preview()?.rotateBy((e.clientX-dragX)*.014);
-      dragX = e.clientX;
-    }
-  });
+  wireLockerCamera({ root, holder, view: () => preview()?.view, reset: frame });
   hue.oninput = () => change({customHue:Number(hue.value)});
   hue.onkeydown = e => {
     if (e.isTrusted || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
@@ -469,7 +460,7 @@ export function createLocker(root, { preview, render, close }) {
     if (!same(look, savePlayerCustomization(look))) return describe("Could not equip", "Check your save storage.");
     draw();
   };
-  find("#lk-revert").onclick = reset;
+  find("#lk-revert").onclick = () => { reset(); frame(); };
   // Also called when the lazy preview finishes loading after a fast tab change.
   async function showSamples() {
     if (!draft || station !== "locker" || category !== "pattern") return;
@@ -480,5 +471,5 @@ export function createLocker(root, { preview, render, close }) {
       find(`[data-section="pattern"] [data-item="${id}"]`)?.prepend(canvas);
     }
   }
-  return { reset, look: () => draft && shown(), refresh: draw, showSamples };
+  return { reset, frame, look: () => draft && shown(), refresh: draw, showSamples };
 }
