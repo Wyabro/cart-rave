@@ -1,4 +1,4 @@
-// wallet.js — Clash Points: what was earned, what was bought, what was paid out.
+// wallet.js — Store Credit: what was earned, what was bought, what was paid out.
 //
 // One record holds all three, so a purchase is a single write. A crash can never
 // take the points without giving the item. It stays out of cartRaveUnlocks because

@@ -81,7 +81,7 @@ function item(parent, id, text, icon, owned, selected, action, { price = 0, rari
   button.dataset.item = id;
   button.className = "cr-lk-item";
   button.setAttribute("aria-pressed", String(selected));
-  button.setAttribute("aria-label", [text, rarity, !owned && (price ? price + " Clash Points" : "Locked")].filter(Boolean).join(" · "));
+  button.setAttribute("aria-label", [text, rarity, !owned && (price ? price + " Store Credit" : "Locked")].filter(Boolean).join(" · "));
   if (rarity) button.dataset.rarity = rarity;
   button.innerHTML = icon + (owned ? "" : price ? `<b class="lk-price">${price.toLocaleString("en-US")}</b>` : lock);
   const label = document.createElement("span");
@@ -386,7 +386,7 @@ export function createLocker(root, { preview, render, close }) {
     done.textContent = offer ? (short > 0 ? `Need ${short.toLocaleString("en-US")} more`
       : (confirming === offer.key ? "Confirm " : "Buy · ") + offer.price.toLocaleString("en-US"))
       : !owned ? "Locked" : changed ? "Equip" : "Done";
-    balance.textContent = getBalance().toLocaleString("en-US") + " Clash Points";
+    balance.textContent = getBalance().toLocaleString("en-US") + " Store Credit";
     balance.hidden = station !== "locker" || isDevUnlockAll();
     if (!owned && !isCard && !fixed && !(category === "parts" && focusPart) && !progressText.textContent) {
       const missing = offer ?? lockedPicks()[0];

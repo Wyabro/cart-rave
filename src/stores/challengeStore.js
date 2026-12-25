@@ -9,7 +9,7 @@ const E = PROGRESSION_EVENTS;
 const daily = (id, points, title, description, goal, event) => ({ id, type: "daily", points, title, description, goal, event });
 const weekly = (id, title, description, goal, event) => ({ id, type: "weekly", points: 400, title, description, goal, event });
 
-/** `points` is the Clash Points payout. */
+/** `points` is the Store Credit payout. */
 export const CHALLENGE_POOL = [
   daily("spill_8", 100, "Slippery When Wet", "Cause 8 opponent spills", 8, E.SPILL),
   daily("spill_15", 150, "Spill Master", "Cause 15 opponent spills", 15, E.SPILL),

@@ -110,7 +110,7 @@ it("saves Earl's phases separately and requires a quiet win from phase 1 for Cle
   expect(cup.getCupScreenModel().showAftermath).toBe(false);
 });
 
-it("pays 300 Clash Points for the first win over Earl, once", async () => {
+it("pays 300 Store Credit for the first win over Earl, once", async () => {
   const cup = await clockIn();
   const { getBalance } = await import("../../src/stores/wallet.js");
   expect(getBalance()).toBe(300); // Gary's own bonus
@@ -119,7 +119,7 @@ it("pays 300 Clash Points for the first win over Earl, once", async () => {
   beat(cup);
   expect(staffCard().earl).toBe(true);
   expect(getBalance()).toBe(600);
-  expect(cup.getCupScreenModel().message).toContain("+300 Clash Points.");
+  expect(cup.getCupScreenModel().message).toContain("+300 Store Credit.");
   beat(cup);
   await openTab();
   expect((await import("../../src/stores/wallet.js")).getBalance()).toBe(600);

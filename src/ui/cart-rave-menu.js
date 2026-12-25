@@ -2818,7 +2818,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     refreshUnlockUi();
   });
   if (convertedPoints) {
-    showUnlockToast(`Your unlock progress is now ${convertedPoints.toLocaleString("en-US")} Clash Points. Spend them in Customize.`, 9000);
+    showUnlockToast(`Your unlock progress is now ${convertedPoints.toLocaleString("en-US")} Store Credit. Spend it in Customize.`, 9000);
   }
   unlockStore.subscribe(() => {
     // * Progress labels on locked chips (no toast spam).
@@ -2914,7 +2914,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
         const pay = document.createElement("span");
         pay.className = "cr-chal-pay";
         pay.textContent = `+${meta.points}`;
-        pay.setAttribute("aria-label", `${meta.points} Clash Points`);
+        pay.setAttribute("aria-label", `${meta.points} Store Credit`);
         header.appendChild(pay);
       }
 

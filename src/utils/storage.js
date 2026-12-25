@@ -29,7 +29,7 @@ export const STORAGE_KEYS = {
   challenges: "cartRaveChallenges",
   /** Lifetime unlocks: cosmetics, levels, KO counters. */
   unlocks: "cartRaveUnlocks",
-  /** Alternating Clash Points snapshots: earned, purchases, paid challenges. */
+  /** Alternating Store Credit snapshots: earned, purchases, paid challenges. */
   walletA: "cartRaveWalletA",
   walletB: "cartRaveWalletB",
   /** Alternating Solo championship snapshots. */

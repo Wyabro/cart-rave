@@ -133,7 +133,7 @@ function persist(mergeDifficulty = true) {
       message = [message, "Unlocked " + prizes.join(" · ")].filter(Boolean).join(" ");
     }
     const bonus = payBosses(staffCard());
-    if (bonus) message = [message, `+${bonus} Clash Points.`].filter(Boolean).join(" ");
+    if (bonus) message = [message, `+${bonus} Store Credit.`].filter(Boolean).join(" ");
     return true;
   }
   const disk = loadCupSave(isCupProfile);

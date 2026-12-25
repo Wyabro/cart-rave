@@ -11,7 +11,7 @@ Wyatt closed the [Chapter 1 and Solo session](playtest-BQdKtMNs.md) after Red Ro
 1. Open `release/FROZEN_COMPARISON.json`. The `artifacts.executable` field gives the local program. To use another PC, copy `artifacts.portableZip`, extract the entire folder and start **CartClash.exe**. Steam is disabled for this test.
 2. Record `gitSha` and `bundle` from the manifest. Match them to `BUILD_INFO.json` beside the executable. Use the [same browser files on both PCs](port-03b-two-pc-playtest.md). Windows and browser saves are separate.
 3. Highlight **Solo** and select **Campaign**. Follow [Session H](../../PLAYTEST.md#h--shift-cups) from the training tape to Gary. Change difficulty between matches. Replay one result. Check that only a better place changes all four standings.
-4. In **Customize**, preview locked parts, then equip a wheel finish and a grip finish. Restart and check both. Check four fixed employee looks, ten parts and five stamps. New profiles start with Groceries. Existing profiles keep their baskets. Earn custom paint after three rounds. See the [reward list](shift-cups.md#clash-points).
+4. In **Customize**, preview locked parts, then equip a wheel finish and a grip finish. Restart and check both. Check four fixed employee looks, ten parts and five stamps. New profiles start with Groceries. Existing profiles keep their baskets. Earn custom paint after three rounds. See the [reward list](shift-cups.md#store-credit).
 5. Run the [controller, sound, two-PC and midrange checks](../../PLAYTEST.md#group-the-next-review-by-setup). Record the first failed step, build, device, arena, settings and time. Keep a short clip if possible.
 
 ## What changed
