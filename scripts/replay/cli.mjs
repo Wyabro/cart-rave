@@ -97,6 +97,12 @@ const startServer = () => createServer({
             globalThis.replayRaw = { forward: targetForward, turn: targetTurn,
               shift: localNitroHeld, touch: { ...touch, boost: isBoostHeld() } };`);
         }
+        if (id.endsWith("/src/levels/lastCheckout.js") || id.endsWith("/src/levels/slickrockDivide.js")) {
+          // These callbacks close over the live world. Playback needs the restored one.
+          const pair = "world.contactPair(cart.collider,";
+          if (code.split(pair).length !== 2) throw Error("Surface replay hook needs review");
+          return code.replace(pair, "(cart.replayWorld ?? world).contactPair(cart.collider,");
+        }
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");

@@ -56,7 +56,7 @@ function start(args, carts) {
     throw Error("Wrong arena " + getCurrentLevelId());
   config = settings();
   tape = {
-    format: 4,
+    format: 5,
     multiplayer: request.multiplayer,
     level: request.level,
     rules: request.rules,
@@ -64,6 +64,7 @@ function start(args, carts) {
     variant: getRapierBuild(),
     version: RAPIER.version(),
     dt: args.dt,
+    startedAtMs: getRoundState().startedAtMs,
     snapshot: Array.from(args.world.takeSnapshot()),
     roster: carts.map((c) => [c.slotIndex, c.body.handle, c.collider.handle]),
     local: args.localCart?.slotIndex,
@@ -202,6 +203,7 @@ export function drive(run, args) {
     }
     frame = {
       now: args.now,
+      roundNowMs: args.roundNowMs,
       modifiers: config.map(({ obj, key, base }) =>
         obj[key] === base ? null : obj[key] / base,
       ),

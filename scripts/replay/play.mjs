@@ -2,7 +2,7 @@ import { createRamStudy } from "./ram-study.mjs";
 import { DIRECTIVES } from "../../src/directives/directives.js";
 import { CONFIG } from "../../src/config.js";
 import { stripLifeCargo } from "../../src/physics/spill.js";
-import { setRoundScores } from "../../src/stores/gameStore.js";
+import { gameStore, setRoundScores } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import {
@@ -75,7 +75,7 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
 
 export function play(run, args, t, api, ai) {
   if (
-    ![1, 2, 3, 4].includes(t.format) ||
+    ![1, 2, 3, 4, 5].includes(t.format) ||
     !t.frames.length ||
     t.variant !== getRapierBuild() ||
     t.version !== RAPIER.version() ||
@@ -89,6 +89,7 @@ export function play(run, args, t, api, ai) {
     slotIndex,
     body: world.getRigidBody(b),
     collider: world.getCollider(c),
+    replayWorld: world,
   }));
   const bySlot = new Map(carts.map((c) => [c.slotIndex, c]));
   const localCart = bySlot.get(t.local);
@@ -102,6 +103,9 @@ export function play(run, args, t, api, ai) {
     connId: String(c.slotIndex),
   }));
   if (ai) setSoloRubberbandActive(!t.multiplayer);
+  // The checkout belts follow the round clock. Older files did not record it.
+  const liveStartedAtMs = gameStore.getState().roundStartedAtMs;
+  if (t.startedAtMs) gameStore.getState().setRoundStartedAtMs(t.startedAtMs);
   const start = performance.now();
   try {
     for (const [index, f] of t.frames.entries()) {
@@ -155,6 +159,7 @@ export function play(run, args, t, api, ai) {
         remoteInputs: new Map(f.remote),
         dt: t.dt,
         now: f.now,
+        roundNowMs: f.roundNowMs,
         isHost: true,
         callbacks,
       });
@@ -174,6 +179,7 @@ export function play(run, args, t, api, ai) {
     api.elapsedMs = performance.now() - start;
     if (study) globalThis.ramStudyRows = study.compare();
   } finally {
+    gameStore.getState().setRoundStartedAtMs(liveStartedAtMs);
     for (const { obj, key, base } of config) obj[key] = base;
     eventQueue.free();
     world.free();
