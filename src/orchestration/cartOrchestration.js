@@ -18,6 +18,7 @@ import * as Simulation from "../simulation.js";
 import {
   NPC_TARGET_MAX_VERTICAL_DELTA_M,
   npcBoostPathIsUnsafe,
+  npcHopIsUnsafe,
   resolveNpcChargeHold,
 } from "../bots/boost.js";
 export { resolveNpcChargeHold } from "../bots/boost.js";
@@ -1508,6 +1509,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
   if (p.y < fallYThreshold + 3) return;
   if (Simulation.isOnSpawnBooth(p)) return;
   if (Math.abs(lv.y) > 2.2) return;
+  if (npcHopIsUnsafe(p, lv)) return;
 
   // * Near-hazard band (edge-save). Reuse the same keep-outs as nitro / reverse gates.
   let nearHazard = false;

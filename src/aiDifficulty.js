@@ -439,23 +439,34 @@ export function getChaseCommitMs(difficulty) {
   return CHASE_COMMIT_MS[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
 }
 
+/** How long a bot drives clear after a ram before it hunts again. @type {Readonly<Record<AiDifficulty, number>>} */
+const RUN_UP_MS = Object.freeze({ easy: 3200, medium: 3000, hard: 2600 });
+
+/** @param {AiDifficulty | string | null | undefined} difficulty @returns {number} */
+export function getRunUpMs(difficulty) {
+  return RUN_UP_MS[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
+}
+
 /**
  * Blue Light Special plan per difficulty. Milliseconds are [min, max] and rolled per bot,
- * so the ring empties in ones and twos rather than all at once.
+ * so the ring empties in ones and twos rather than all at once. `mapBreakMs` replaces
+ * `breakMs` under the new driver (src/bots/driver.js), whose bots lose less ring time to
+ * falls and wrong turns.
  * @type {Readonly<Record<AiDifficulty, Readonly<{
  *   reactMs: readonly number[], holdMs: readonly number[],
- *   breakMs: readonly number[], previewMs: number, defendReach: number, ramSpeed: number,
+ *   breakMs: readonly number[], mapBreakMs: readonly number[],
+ *   previewMs: number, defendReach: number, ramSpeed: number,
  * }>>>}
  */
 const ZONE_PLAY = Object.freeze({
   // * Easy: reaches a new ring late, wanders off for a while and lets rivals stay.
   easy: Object.freeze({ reactMs: [1800, 3800], holdMs: [6000, 10000], breakMs: [4500, 7500],
-    previewMs: 0, defendReach: 0.5, ramSpeed: 6 }),
+    mapBreakMs: [7500, 11500], previewMs: 0, defendReach: 0.5, ramSpeed: 6 }),
   medium: Object.freeze({ reactMs: [200, 1000], holdMs: [14000, 22000], breakMs: [2000, 3500],
-    previewMs: 2000, defendReach: 1, ramSpeed: 8 }),
+    mapBreakMs: [6500, 9500], previewMs: 2000, defendReach: 1, ramSpeed: 8 }),
   // * Hard: never leaves the ring by choice and hits intruders at full ram strength.
   hard: Object.freeze({ reactMs: [0, 0], holdMs: [Infinity, Infinity], breakMs: [0, 0],
-    previewMs: 2000, defendReach: 1.1, ramSpeed: 12 }),
+    mapBreakMs: [0, 0], previewMs: 2000, defendReach: 1.1, ramSpeed: 12 }),
 });
 
 /** @param {AiDifficulty | string | null | undefined} difficulty */

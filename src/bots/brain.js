@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   getActiveAiDifficulty,
   getRandomStopChance,
+  getRunUpMs,
   getStuckWindowMs,
   getZonePlay,
   isHardTactics,
@@ -29,6 +30,7 @@ import {
   nearestSquareHole,
   squareHoleKeepOutRadius,
 } from "../physics/arenaHazards.js";
+import { ARRIVE_M } from "./arenaMap.js";
 import {
   BACKROOMS_OUTER_RIM_BAND,
   BOX_KEEPOUT_AVOID_BAND,
@@ -67,8 +69,81 @@ import {
   squareHolePathCrosses,
   zoneHoleWaypoint,
 } from "./avoidance.js";
+import { canIdle, drive, getDriverMap, pickRunUp } from "./driver.js";
 
 const _aiToTarget = new THREE.Vector3();
+
+/** Where a bot stands relative to the live scoring ring. */
+function readZone(cart, p, zone) {
+  const classic = !zone?.count;
+  const distance = classic ? Infinity : Math.hypot(p.x - zone.zoneX, p.z - zone.zoneZ);
+  const radius = CONFIG.modes.blueLightSpecial.radiusM;
+  return {
+    zone,
+    classic,
+    distance,
+    radius,
+    holding: distance < radius * AI_ZONE_HOLD_FRACTION,
+    preview: !classic && cart.aiTarget?.preview && zone.warnRemainingMs != null,
+  };
+}
+
+/** Slows a bot so it stops inside the scoring ring instead of sliding through it. */
+function easeIntoZone(cart, ring, forward, absYawDiff, currentYaw) {
+  const { zone, distance, radius, holding, preview } = ring;
+  const p = _scratchPos;
+  const lv = _scratchLinvel;
+  if (cart.aiTarget?.offZone || distance >= radius + 5 || (preview && distance > radius) || forward <= 0) return forward;
+  // Bleed speed before entry. Never reverse a cart already sliding backwards.
+  // A short ram is useful only while the opponent is ahead and still in range.
+  const defending = holding && cart.aiTarget?.defending && absYawDiff < 0.8;
+  // A cart can still point outward after the chase ends. Brake before its
+  // current velocity carries it through the rim, even with a small yaw error.
+  const leaving = distance < radius
+    && Math.hypot(p.x - zone.zoneX + lv.x * 0.45, p.z - zone.zoneZ + lv.z * 0.45) > radius;
+  const limit = leaving ? 0 : defending ? getZonePlay(getActiveAiDifficulty()).ramSpeed : holding || preview ? 0 : absYawDiff > 1.2 ? 3 : distance * 1.4;
+  const along = -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z;
+  if (along > limit + 1) return -0.8;
+  return Math.min(forward, clamp((limit - along) * 0.16, 0, 1));
+}
+
+/** After a ram, drive clear for a moment and come back with speed. */
+function takeRunUp(map, now, cart) {
+  cart.aiRunUpUntilMs ??= 0;
+  const hit = now >= cart.aiRunUpUntilMs && cart.lastRamTimeMs > cart.aiRunUpUntilMs;
+  if (hit) cart.aiRunUpUntilMs = now + getRunUpMs(getActiveAiDifficulty());
+  const arrived = Math.hypot(cart.aiTarget.x - _scratchPos.x, cart.aiTarget.z - _scratchPos.z) < ARRIVE_M;
+  if (!hit && !(now < cart.aiRunUpUntilMs && arrived)) return;
+  const spot = pickRunUp(map);
+  if (!spot) return;
+  cart.aiTarget = { ...spot, aiDriveIntent: "patrol" };
+  cart.aiNextDecisionMs = cart.aiRunUpUntilMs;
+}
+
+/**
+ * The new driver takes over once the goal is known. See driver.js.
+ * @param {NonNullable<ReturnType<typeof getDriverMap>>} map
+ */
+function driveByMap(map, now, cart, allCarts, netSlots) {
+  const p = _scratchPos;
+  const ring = readZone(cart, p, _aiZoneObjective?.());
+  if (ring.classic) takeRunUp(map, now, cart);
+  const target = cart.aiTarget;
+  const guarding = target.tactic === "guard";
+  const distance = Math.hypot(target.x - p.x, target.z - p.z);
+  const ringMoved = !ring.classic && target.zoneIndex != null && (
+    target.zoneIndex !== (ring.zone.index ?? 0)
+    || (!ring.preview && (target.defending || target.zoneHold) && !ring.holding));
+  if (ringMoved || (distance < ARRIVE_M && ring.classic && !guarding)) cart.aiNextDecisionMs = now;
+
+  // Bots hunt players. A ring is worth clearing of anyone.
+  const isPrey = (other) => !ring.classic || netSlots?.[other.slotIndex]?.kind === "human";
+  const move = drive(map, now, cart, allCarts, isPrey, ring.holding || (guarding && distance < 5));
+  if (cart.aiPlanEscaping) return { forward: move.forward, turn: move.turn };
+  let forward = easeIntoZone(cart, ring, move.forward, Math.abs(move.yawError), yawFromQuaternion(_scratchRot));
+  if (guarding && distance < 5 && Math.hypot(_scratchLinvel.x, _scratchLinvel.z) > distance * 2) forward = Math.min(forward, 0);
+  return { forward, turn: move.turn };
+}
 
 function nextAiDecisionMs(now, personality) {
   const min = personality?.decisionIntervalMin ?? 300;
@@ -97,7 +172,8 @@ function nextAiDecisionMs(now, personality) {
 export function getAiAxis(now, cart, allCarts, netSlots) {
   ensureAiBehaviorState(cart);
 
-  if (now < cart.aiPauseUntilMs) {
+  const map = getDriverMap();
+  if (now < cart.aiPauseUntilMs && (!map || canIdle(map))) {
     cart.aiDriveIntent = "patrol";
     cart.aiLastProgressMs = now;
     cart.aiMotionAnchorMs = null;
@@ -128,7 +204,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     cart.aiNextDecisionMs = now + 200;
     cart.aiLastProgressMs = now;
     cart.aiLastDistToTarget = Math.hypot(p.x, p.z);
-    if (p.y < CONFIG.booth.platformY + 0.5) {
+    if (map || p.y < CONFIG.booth.platformY + 0.5) {
       // * Still on/near the booth deck — nudge forward with a gentle random swerve
       // * so bots don't sit idle or drive in a perfect straight line off the lip.
       const toCenterX = -p.x;
@@ -171,6 +247,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
     // * MODE-01: a bot idling inside a scoring zone reads as "not contesting it", so the
     // * random stop is off for the whole round while a zone is live.
+    if (map && (now < cart.aiReverseUntilMs || !canIdle(map))) allowPause = false;
     // Standing still on a moving belt rides it over the edge.
     if (allowPause && !belt && !_aiDeliveryTarget && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
       cart.aiPauseUntilMs = now + (400 + Math.random() * 700);
@@ -180,6 +257,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       return { forward: 0, turn: 0 };
     }
   }
+
+  if (map) return driveByMap(map, now, cart, allCarts, netSlots);
 
   // * Backrooms: re-route only when the path actually crosses a void (not wide safety bubbles).
   if (_levelHazards?.arenaHalf != null) {
@@ -274,12 +353,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
   cart.aiLastDistToTarget = distToTarget;
 
-  const liveZone = _aiZoneObjective?.();
-  const classic = !liveZone?.count;
-  const zoneDistance = classic ? Infinity : Math.hypot(p.x - liveZone.zoneX, p.z - liveZone.zoneZ);
-  const zoneRadius = CONFIG.modes.blueLightSpecial.radiusM;
-  const holdingZone = zoneDistance < zoneRadius * AI_ZONE_HOLD_FRACTION;
-  const preview = !classic && cart.aiTarget?.preview && liveZone.warnRemainingMs != null;
+  const ring = readZone(cart, p, _aiZoneObjective?.());
+  const { zone: liveZone, classic, holding: holdingZone, preview } = ring;
   if (!classic && cart.aiTarget?.zoneIndex != null && (
     cart.aiTarget.zoneIndex !== (liveZone.index ?? 0)
     || (!preview && (cart.aiTarget.defending || cart.aiTarget.zoneHold) && !holdingZone)
@@ -670,20 +745,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       forward = -0.85;
     }
   }
-  if (!cart.aiTarget?.offZone && zoneDistance < zoneRadius + 5 && (!preview || zoneDistance <= zoneRadius)
-    && now >= cart.aiAvoidanceCommitUntilMs && forward > 0) {
-    // Bleed speed before entry. Never reverse a cart already sliding backwards.
-    // A short ram is useful only while the opponent is ahead and still in range.
-    const defending = holdingZone && cart.aiTarget?.defending && absYawDiff < 0.8;
-    // A cart can still point outward after the chase ends. Brake before its
-    // current velocity carries it through the rim, even with a small yaw error.
-    const leaving = zoneDistance < zoneRadius
-      && Math.hypot(p.x - liveZone.zoneX + lv.x * 0.45, p.z - liveZone.zoneZ + lv.z * 0.45) > zoneRadius;
-    const limit = leaving ? 0 : defending ? getZonePlay(getActiveAiDifficulty()).ramSpeed : holdingZone || preview ? 0 : absYawDiff > 1.2 ? 3 : zoneDistance * 1.4;
-    const along = -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z;
-    if (along > limit + 1) forward = -0.8;
-    else forward = Math.min(forward, clamp((limit - along) * 0.16, 0, 1));
-  }
+  if (now >= cart.aiAvoidanceCommitUntilMs) forward = easeIntoZone(cart, ring, forward, absYawDiff, currentYaw);
   if (cart.aiTarget?.tactic === "guard" && !cart._aiWorkingTarget && distToTarget < 5
     && forward > 0 && now >= cart.aiAvoidanceCommitUntilMs && !isNpcNearHazardEdge(p.x, p.z)) {
     forward = Math.min(forward, Math.max(0, (distToTarget - 1) * .2));

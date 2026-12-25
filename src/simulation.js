@@ -16,6 +16,7 @@ import { PROGRESSION_EVENTS } from "./progression/eventIds.js";
 import { clamp } from "./utils.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
 import {
+  _scratchAngvel,
   _scratchLinvel,
   _scratchPos,
   _scratchRot,
@@ -135,8 +136,6 @@ function upDotFromRotation(rotation) {
 function pitchRollSpeed(angvel) {
   return Math.hypot(angvel.x, angvel.z);
 }
-
-const _scratchAngvel = { x: 0, y: 0, z: 0 };
 
 // * Ramming pair state scratch — populated once per cart-cart collision pair in
 // * processCollisionEvents, shared by qualification scoring + impulse application.
@@ -1991,7 +1990,7 @@ export function setLevelHazards(hazards, levelId = null) {
   _applySurfaceMotion = hazards?.applySurfaceMotion ?? null;
   _resolveCliffContact = hazards?.resolveCliffContact ?? null;
   _handleEnvironmentContact = hazards?.handleEnvironmentContact ?? null;
-  setArenaHazards(hazards);
+  setArenaHazards(hazards, levelId);
 }
 
 /**

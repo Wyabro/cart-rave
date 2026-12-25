@@ -112,7 +112,7 @@ function buildStartUrl(flags) {
       ? flags.url.trim()
       : `${APP_SCHEME}://${APP_HOST}/index.html`;
   const target = new URL(base);
-  for (const key of ["room", "level", "preset", "diag", "hud", "quality", "party"]) {
+  for (const key of ["room", "level", "preset", "diag", "hud", "quality", "party", "bots"]) {
     if (typeof flags[key] === "string" && flags[key].length > 0) {
       target.searchParams.set(key, flags[key]);
     }

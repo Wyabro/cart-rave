@@ -17,3 +17,5 @@ export const _scratchPos = { x: 0, y: 0, z: 0 };
 export const _scratchRot = { x: 0, y: 0, z: 0, w: 1 };
 
 export const _scratchLinvel = { x: 0, y: 0, z: 0 };
+
+export const _scratchAngvel = { x: 0, y: 0, z: 0 };

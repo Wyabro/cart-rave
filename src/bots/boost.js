@@ -12,6 +12,10 @@ import {
   findBlockingSquareHole,
   getEdgeVictimBias,
 } from "./avoidance.js";
+import { getDriverMap } from "./driver.js";
+
+const BOOST_MARGIN_M = 1.5;
+const HOP_CLEAR_S = 0.95; // time in the air, and a moment to brake after landing
 
 const _npcChargeFwd = new THREE.Vector3();
 const _npcChargeRight = new THREE.Vector3();
@@ -39,6 +43,11 @@ function npcBoostRunwayEndpoint(from, to) {
 export function npcBoostPathIsUnsafe(from, to) {
   const runwayEnd = npcBoostRunwayEndpoint(from, to);
   if (!runwayEnd) return true;
+  const map = getDriverMap();
+  if (map) {
+    return map.outerFloorLeft(runwayEnd.x, runwayEnd.z) < BOOST_MARGIN_M
+      || !map.pathClear(from, runwayEnd, BOOST_MARGIN_M, from.y);
+  }
   if (findBlockingSquareHole(from.x, from.z, runwayEnd.x, runwayEnd.z, 0.6)) return true;
 
   if (CONFIG.record.centerHole?.enabled !== false) {
@@ -61,6 +70,12 @@ export function npcBoostPathIsUnsafe(from, to) {
     || boostSegmentExitsSquareArena(from.x, from.z, runwayEnd.x, runwayEnd.z, from.y ?? 0, 1.5)
     || boostSegmentExitsBackrooms(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.5),
   );
+}
+
+/** Would a hop right now come down past an edge? Neither pedal nor wheel does much in the air. */
+export function npcHopIsUnsafe(from, velocity) {
+  const map = getDriverMap();
+  return map != null && map.secondsToDrop(from.x, from.z, velocity.x, velocity.z, HOP_CLEAR_S) < Infinity;
 }
 
 function npcChargeTarget(npc, carts) {

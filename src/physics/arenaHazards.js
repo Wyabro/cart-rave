@@ -70,16 +70,17 @@ export let _octagonHazards = null;
 export let _squareArenaHazards = null;
 
 /** The loaded arena's own descriptor. A new object each time an arena loads. */
-export let arenaSource = { hazards: /** @type {any} */ (null) };
+export let arenaSource = { hazards: /** @type {any} */ (null), levelId: /** @type {string | null} */ (null) };
 
 /**
  * Classifies a level's hazard descriptor. Physics and the bots both read the result.
  *
  * @param {any} hazards The descriptor given to `setLevelHazards`, or `null` for Classic Record.
+ * @param {string | null} [levelId]
  * @returns {void}
  */
-export function setArenaHazards(hazards) {
-  arenaSource = { hazards };
+export function setArenaHazards(hazards, levelId = null) {
+  arenaSource = { hazards, levelId };
   _getSurfaceVelocity = hazards?.getSurfaceVelocity ?? null;
   _surfaceKeepOuts = hazards?.sampleDriveSurface ? hazards.circularKeepOuts ?? null : null;
   _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;

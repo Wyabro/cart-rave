@@ -22,6 +22,9 @@ import { arenaSource } from "../physics/arenaHazards.js";
  * @typedef {{ dist: number, x: number, z: number }} Drop `x`/`z` point from the cart toward the drop.
  */
 
+/** A cart this close to a spot has reached it. */
+export const ARRIVE_M = 1.6;
+
 const RIM_SAMPLES = 180;
 const CIRCLE_CORNERS = 8;
 const NIGHT_SHIFT_STOP_M = 4;
@@ -32,10 +35,17 @@ const SUNDIAL_BOLLARD_HEIGHT = 1.6;
 
 /** @param {Disc | Box} shape Distance to its outline, negative inside. */
 function distanceTo(shape, x, z) {
-  if (shape.kind === "disc") return Math.hypot(x - shape.x, z - shape.z) - shape.radius;
+  // The driver asks this thousands of times a second, and Math.hypot is slow.
+  if (shape.kind === "disc") return Math.sqrt((x - shape.x) ** 2 + (z - shape.z) ** 2) - shape.radius;
   const dx = Math.abs(x - shape.x) - shape.hx;
   const dz = Math.abs(z - shape.z) - shape.hz;
-  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
+  return dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
+}
+
+/** The largest margin at which `crosses` still counts this point as outside. A box grows with square corners. */
+function roomAt(shape, { x, z }) {
+  if (shape.kind === "disc") return distanceTo(shape, x, z);
+  return Math.max(Math.abs(x - shape.x) - shape.hx, Math.abs(z - shape.z) - shape.hz);
 }
 
 /** @param {Disc | Box} shape True when the segment passes closer than `margin`. */
@@ -85,7 +95,7 @@ function cornersOf(shape, margin) {
 class ArenaMap {
   /**
    * @param {{ floor: Floor, holes?: (Disc | Box)[], solids?: Solid[], pull?: number }} shape
-   *   `pull`: width of the band around each hole that drags a cart in.
+   *   `pull`: width of the band around each hole that drags a cart in. Margins start outside it.
    */
   constructor({ floor, holes = [], solids = [], pull = 0 }) {
     this.floor = floor;
@@ -103,7 +113,7 @@ class ArenaMap {
       const straight = floor.half - floor.corner;
       const dx = Math.abs(x) - straight;
       const dz = Math.abs(z) - straight;
-      return floor.corner - Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) - Math.min(Math.max(dx, dz), 0);
+      return floor.corner - (dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz));
     }
     if (floor.kind === "octagon") {
       const ax = Math.abs(x);
@@ -121,11 +131,16 @@ class ArenaMap {
     return ((rim - Math.hypot(x, z)) / Math.hypot(1, slope)) * floor.trust;
   }
 
-  /** Meters of floor left before the nearest drop, a hole included. Negative past it. */
-  floorLeft(x, z) {
-    let left = this.outerFloorLeft(x, z);
+  /** Meters to the nearest hole. Negative inside one. */
+  holeLeft(x, z) {
+    let left = Infinity;
     for (const hole of this.holes) left = Math.min(left, distanceTo(hole, x, z));
     return left;
+  }
+
+  /** Meters of floor left before the nearest drop, a hole included. Negative past it. */
+  floorLeft(x, z) {
+    return Math.min(this.outerFloorLeft(x, z), this.holeLeft(x, z));
   }
 
   /** @param {Disc | Box} shape Distance to one hole or solid. */
@@ -162,10 +177,15 @@ class ArenaMap {
     return true;
   }
 
-  /** A cart already closer than the margin only has to avoid getting closer still. */
+  /** Meters to keep from a shape for this margin. A hole's danger starts where it pulls. */
+  clearance(shape, margin) {
+    return this.pull && this.holes.includes(shape) ? margin + this.pull : margin;
+  }
+
+  /** When an end of the way already lies closer than the margin, the rest may not get closer still. */
   blocks(shape, from, to, margin) {
-    const room = distanceTo(shape, from.x, from.z);
-    return crosses(shape, from.x, from.z, to.x, to.z, Math.min(margin, room - 0.05));
+    const room = Math.min(roomAt(shape, from), roomAt(shape, to));
+    return crosses(shape, from.x, from.z, to.x, to.z, Math.min(this.clearance(shape, margin), room - 0.05));
   }
 
   /**
@@ -182,7 +202,7 @@ class ArenaMap {
     for (const [i, p] of points.entries()) {
       const near = Math.hypot(p.x - from.x, p.z - from.z);
       // Standing on a corner already. Its neighbors carry on from here.
-      if (near < 1) continue;
+      if (near < ARRIVE_M) continue;
       let onward = Infinity;
       for (let j = 0; j < points.length; j += 1) onward = Math.min(onward, legs[i][j] + last[j]);
       if (near + onward < best && this.pathClear(from, p, margin, y)) {
@@ -199,9 +219,9 @@ class ArenaMap {
     if (graph) return graph;
     const shapes = [...this.holes, ...this.solids];
     // Stand a little outside the margin so a corner never blocks its own way.
-    const points = shapes.flatMap((shape) => cornersOf(shape, margin + 0.1))
+    const points = shapes.flatMap((shape) => cornersOf(shape, this.clearance(shape, margin) + 0.1))
       .filter((p) => this.outerFloorLeft(p.x, p.z) >= Math.min(margin, 1)
-        && shapes.every((shape) => distanceTo(shape, p.x, p.z) >= margin));
+        && shapes.every((shape) => distanceTo(shape, p.x, p.z) >= this.clearance(shape, margin)));
     const legs = points.map((a) => points.map((b) => (this.pathClear(a, b, margin)
       ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity)));
     for (let k = 0; k < points.length; k += 1) {
@@ -227,8 +247,8 @@ class ArenaMap {
     return Infinity;
   }
 
-  /** A nearby spot that keeps `margin` from every drop and solid. */
-  keepInside(x, z, margin, y = 0) {
+  /** A nearby spot that keeps `margin` from every hole and solid, and `edge` from the outer edge. */
+  keepInside(x, z, margin, y = 0, edge = margin) {
     const p = { x, z };
     const push = (gap, away) => {
       if (gap <= 0.01) return false;
@@ -238,11 +258,11 @@ class ArenaMap {
     };
     for (let pass = 0; pass < 6; pass += 1) {
       const outer = (px, pz) => this.outerFloorLeft(px, pz);
-      let moved = push(margin - outer(p.x, p.z), steepest(outer, p.x, p.z));
+      let moved = push(edge - outer(p.x, p.z), steepest(outer, p.x, p.z));
       for (const shape of [...this.holes, ...this.solids]) {
         if (y >= (/** @type {Solid} */ (shape).maxY ?? Infinity)) continue;
         const room = (px, pz) => distanceTo(shape, px, pz);
-        moved = push(margin - room(p.x, p.z), steepest(room, p.x, p.z)) || moved;
+        moved = push(this.clearance(shape, margin) - room(p.x, p.z), steepest(room, p.x, p.z)) || moved;
       }
       if (!moved) break;
     }

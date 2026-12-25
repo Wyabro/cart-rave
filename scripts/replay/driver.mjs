@@ -8,6 +8,7 @@ import { getZoneWireState } from "../../src/modes/blueLightSpecial.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../../src/levels/levelManager.js";
 import { arenaSource } from "../../src/physics/arenaHazards.js";
+import { getDriverMap } from "../../src/bots/driver.js";
 import { getAiAxis } from "../../src/bots/brain.js";
 import { getActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import { resolveNpcChargeHold } from "../../src/bots/boost.js";
@@ -65,6 +66,7 @@ function start(args, carts) {
     version: RAPIER.version(),
     dt: args.dt,
     startedAtMs: getRoundState().startedAtMs,
+    newDriver: !!getDriverMap(),
     // Loading an arena changes these. The Node runner has no arena to load.
     arena: structuredClone({ record: CONFIG.record, booth: CONFIG.booth, fall: CONFIG.fall, spawnRingRadius: CONFIG.cart.spawnRingRadius }),
     // Numbers only. An arena that also publishes functions needs the browser runner.

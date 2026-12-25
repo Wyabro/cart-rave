@@ -81,9 +81,11 @@ This starts a local Worker on port 8974 and two Chrome contexts. Use an availabl
     npm run replay:bots
     npm run qa
 
-`replay:bots` runs the bots again in Node on two 20-second hard matches, The Storerooms Classic and Cart Rave Blue Light. It fails if any bot steers, brakes or boosts differently. `replay:regression` and `qa` include it. Node and Chrome round sines differently in the last digits, so this check allows a difference of 1e-9 in the controls and keeps driving with the recorded ones. Night Shift, Sundial, Red Rock and The Last Checkout publish functions with their hazards, so check those in Chrome with `--ai`, which compares exactly.
+`replay:bots` runs the bots again in Node on three 20-second hard matches: The Storerooms Classic on the old rules, the same on the new driver, and Cart Rave Blue Light. It fails if any bot steers, brakes or boosts differently. `replay:regression` and `qa` include it. Node and Chrome round sines differently in the last digits, so this check allows a difference of 1e-9 in the controls and keeps driving with the recorded ones. Night Shift, Sundial, Red Rock and The Last Checkout publish functions with their hazards, so check those in Chrome with `--ai`, which compares exactly.
 
-If you change how bots play on purpose, record both files again with `--fast --difficulty=hard` and 1200 steps, and write down why.
+A recording stores which driver its bots used, and playback switches to it. Recordings made before the new driver play on the old rules.
+
+If you change how bots play on purpose, record the files it affects again with `--fast --difficulty=hard` and 1200 steps, and write down why. The recorder uses the new driver where an arena has it.
 
 The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
 

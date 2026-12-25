@@ -5,6 +5,7 @@ import { stripLifeCargo } from "../../src/physics/spill.js";
 import { gameStore, getRoundState, setRoundScores, setSuddenDeath } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { setNewDriverEnabled } from "../../src/bots/driver.js";
 import {
   setSoloRubberbandActive,
   clearActiveCartContactsForCart,
@@ -106,6 +107,8 @@ export function play(run, args, t, api, ai) {
     connId: String(c.slotIndex),
   }));
   if (ai) setSoloRubberbandActive(!t.multiplayer);
+  // Files from before the new driver play back on the old rules.
+  if (ai) setNewDriverEnabled(!!t.newDriver);
   // The checkout belts follow the round clock. Older files did not record it.
   const liveStartedAtMs = gameStore.getState().roundStartedAtMs;
   if (t.startedAtMs) gameStore.getState().setRoundStartedAtMs(t.startedAtMs);

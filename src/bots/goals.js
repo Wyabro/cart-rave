@@ -36,6 +36,7 @@ import {
   isWideOpenRoof,
   routeBackroomsChaseTarget,
 } from "./avoidance.js";
+import { GOAL_EDGE_M, GOAL_MARGIN_M, getDriverMap } from "./driver.js";
 
 /** When true, NPC chase/nitro use solo score rubberband (set from main for solo mode only). */
 let _soloRubberbandActive = false;
@@ -403,7 +404,7 @@ export function aiZoneCommitted(cart, zone, inside, nowMs) {
   if (nowMs < plan.awayUntilMs) return false;
   if (inside) plan.breakAtMs ??= nowMs + roll(play.holdMs);
   if (plan.breakAtMs != null && nowMs >= plan.breakAtMs) {
-    plan.awayUntilMs = nowMs + roll(play.breakMs);
+    plan.awayUntilMs = nowMs + roll(getDriverMap() ? play.mapBreakMs : play.breakMs);
     plan.breakAtMs = null;
     return false;
   }
@@ -603,10 +604,12 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   }
 
   // A Cup rival can change the chase point, never the route around a pit.
+  const map = getDriverMap();
   if (cart.cupRival && !isSuddenDeath) {
     const goal = rivalGoal(cart, fromPos, allCarts, humanTarget, nowMs, roll, isOnSpawnBooth);
     if (goal) {
-      const target = _levelHazards?.arenaHalf != null
+      const target = map ? map.keepInside(goal.x, goal.z, GOAL_MARGIN_M, fromPos.y, GOAL_EDGE_M)
+        : _levelHazards?.arenaHalf != null
         ? routeBackroomsChaseTarget(fromPos.x, fromPos.z, goal.x, goal.z, cautious)
         : clampAiTargetAwayFromHazards(goal.x, goal.z, cautious, { py: fromPos.y });
       return { ...target, y: goal.y ?? 0, tactic: goal.tactic, humanSlot: humanTarget?.humanSlot,
@@ -615,6 +618,10 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   }
 
   if (roll < humanWeight && humanTarget) {
+    // The new driver finds its own way around, so it chases the player's real spot.
+    if (map) {
+      return { ...map.keepInside(humanTarget.x, humanTarget.z, GOAL_MARGIN_M, fromPos.y, GOAL_EDGE_M), aiDriveIntent: "chase" };
+    }
     if (_levelHazards?.arenaHalf != null) {
       if (!findBlockingSquareHole(fromPos.x, fromPos.z, humanTarget.x, humanTarget.z, 0.04)) {
         return { ...clampBackroomsAiTarget(humanTarget.x, humanTarget.z, cautious), aiDriveIntent: "chase" };

@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { setNewDriverEnabled } from "../../src/bots/driver.js";
 import { resetCartTransientState } from "../../src/entities.js";
 import {
   boostSegmentExitsClassicDisc,
@@ -51,6 +52,7 @@ function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setNewDriverEnabled(true);
   setLevelHazards(null);
   setAiDeliveryTarget(null);
   setAiZoneObjective(null);
@@ -137,6 +139,7 @@ describe("Classic NPC rim recovery", () => {
   });
 
   it("steers Classic Storerooms bots around a blocking pit instead of stalling straight across it", () => {
+    setNewDriverEnabled(false); // The old rules. tests/bots/driver.test.js covers the new driver.
     setActiveAiDifficulty("hard");
     const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
     setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 }, "backrooms");
