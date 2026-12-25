@@ -5,9 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import { resetCartTransientState } from "../../src/entities.js";
 import {
-  boostSegmentExitsClassicDisc,
   getAiAxis,
-  routeAroundBlockingBox,
   runFixedPhysicsStep,
   setAiDeliveryTarget,
   setLevelHazards,
@@ -27,11 +25,7 @@ function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
     isSuddenDeathSpectator: false,
     aiTarget: { x: 14, z: -4 },
     aiNextDecisionMs: 999999,
-    aiLastProgressMs: 0,
-    aiLastDistToTarget: 1,
     aiReverseUntilMs: 0,
-    aiAvoidanceCommitUntilMs: 0,
-    aiContestPodiumUntilMs: 0,
     aiPauseUntilMs: 0,
     collider: { handle: 55, setFriction: vi.fn(), setFrictionCombineRule: vi.fn() },
     body: {
@@ -58,13 +52,19 @@ afterEach(() => {
   GameState.resetRoundToLobby();
 });
 
-function sampleAxis(npc) {
+/** The controls once the bot has had time to make a plan. */
+function plannedAxis(npc) {
+  sampleAxis(npc, 1000);
+  return sampleAxis(npc, 1100);
+}
+
+function sampleAxis(npc, now = 1000) {
   GameState.setRoundPhase("running");
   let axis;
   runFixedPhysicsStep({
     world: { step: vi.fn() }, eventQueue: { drainCollisionEvents: vi.fn() },
     allCarts: [npc], npcs: [npc], localCart: null, remoteInputs: null,
-    dt: 1 / 60, now: 1000, isHost: true,
+    dt: 1 / 60, now, isHost: true,
     callbacks: { getAiAxis: (t, cart) => {
       axis = getAiAxis(t, cart, [npc], [{ kind: "npc" }]);
       return axis;
@@ -74,20 +74,6 @@ function sampleAxis(npc) {
 }
 
 describe("Checkout Rush pursuit", () => {
-  it("brakes for a tight return on Hard only when moving forward at speed", () => {
-    const npc = makeFakeNpc({ vz: -20 });
-    npc.aiDriveIntent = "chase";
-    npc.aiTarget = { x: 14, z: 7 };
-    setActiveAiDifficulty("hard");
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-    setAiDeliveryTarget(() => npc.aiTarget);
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
-    npc.vel.z = 20;
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-    npc.vel.z = -8;
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-  });
-
   it("refreshes a moving interception quickly and keeps the chaser on the throttle", () => {
     setAiDeliveryTarget(() => ({ x: 14, z: -10, intercept: true }));
     for (const [difficulty, interval] of [["medium", 230], ["hard", 130]]) {
@@ -102,90 +88,54 @@ describe("Checkout Rush pursuit", () => {
   });
 
   it("lets loaded bots coast on Easy and Medium without changing Hard or Classic", () => {
-    const npc = makeFakeNpc({ vz: -19 });
-    npc.aiDriveIntent = "chase";
+    const npc = makeFakeNpc({ vz: -21 });
     npc.lifeCargoPoints = 3;
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    const forwardOn = (difficulty) => {
+      setActiveAiDifficulty(difficulty);
+      return sampleAxis(npc).forward;
+    };
+    expect(forwardOn("easy")).toBeGreaterThan(0);
     setAiDeliveryTarget(() => ({ x: 11, z: -11 }));
-    expect(sampleAxis(npc).forward).toBe(0);
-    setActiveAiDifficulty("hard");
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-    npc.vel.z = -13;
-    setActiveAiDifficulty("medium");
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-    setActiveAiDifficulty("easy");
-    expect(sampleAxis(npc).forward).toBe(0);
+    expect(forwardOn("medium")).toBe(0);
+    expect(forwardOn("hard")).toBeGreaterThan(0);
+    npc.vel.z = -16;
+    expect(forwardOn("medium")).toBeGreaterThan(0);
+    expect(forwardOn("easy")).toBe(0);
     npc.lifeCargoPoints = 0;
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    expect(forwardOn("easy")).toBeGreaterThan(0);
   });
 });
 
 describe("Classic NPC rim recovery", () => {
-  it("steers around all four Storerooms holes instead of aiming at its current position", () => {
-    setActiveAiDifficulty("hard"); // Reacts to a new ring at once.
-    vi.spyOn(Math, "random").mockReturnValue(0.25);
-    const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
-    setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 });
-    for (const { x, z } of squareHoles) {
-      const npc = makeFakeNpc({ x: Math.sign(x) * 32, z });
-      npc.aiNextDecisionMs = 0;
-      setAiZoneObjective(() => ({ count: 3, zoneX: Math.sign(x) * 8, zoneZ: z }));
-      sampleAxis(npc);
-      expect(Math.abs(npc._aiWorkingTarget.z - z)).toBeGreaterThan(7.25);
-      expect(Math.abs(npc._aiWorkingTarget.x)).toBeGreaterThan(27.25);
-    }
-  });
-
-  it("steers Classic Storerooms bots around a blocking pit instead of stalling straight across it", () => {
-    setActiveAiDifficulty("hard");
-    const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
-    setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 }, "backrooms");
-    for (const { x, z } of squareHoles) {
-      const npc = makeFakeNpc({ x: Math.sign(x) * 32, z });
-      npc.aiTarget = { x: Math.sign(x) * 8, z, aiDriveIntent: "chase" };
-      npc.aiNextDecisionMs = 999999;
-      sampleAxis(npc);
-      expect(npc._aiWorkingTarget).toBeTruthy();
-      expect(Math.abs(npc._aiWorkingTarget.z - z)).toBeGreaterThan(7.25);
-      expect(npc.aiMotionAnchorMs).not.toBeNull();
-    }
-  });
-
   it("brakes on Cart Rave before the lip only while facing out", () => {
-    const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
-    npc.aiTarget = { x: 0, z: -12 };
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
-    npc.quat = { x: 0, y: 1, z: 0, w: 0 };
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-  });
-
-  it("does not apply Classic rim braking outside the Blue Light approach", () => {
-    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -8 }));
-    const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
-    npc.aiTarget = { x: 0, z: -8 };
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    const forward = (quat) => {
+      const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
+      npc.aiTarget = { x: 0, z: -12 };
+      return plannedAxis(Object.assign(npc, { quat })).forward;
+    };
+    expect(forward({ x: 0, y: 0, z: 0, w: 1 })).toBeLessThan(0);
+    expect(forward({ x: 0, y: 1, z: 0, w: 0 })).toBeGreaterThan(0);
   });
 
   it("brakes when moving away from a nearby Blue Light circle at speed", () => {
     setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
     const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
     npc.aiTarget = { x: 0, z: -12 };
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    expect(plannedAxis(npc).forward).toBeLessThan(0);
   });
 
   it("holds a quiet scoring position past the stuck timeout", () => {
     setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
     const npc = makeFakeNpc({ x: 0, z: -10 });
     npc.aiTarget = { x: 0, z: -12, aiDriveIntent: "patrol" };
-    npc.aiLastProgressMs = -10000;
-    expect(sampleAxis(npc).forward).toBe(0);
+    expect(plannedAxis(npc).forward).toBe(0);
   });
 
   it("ends a defensive run before momentum carries the cart past the rim", () => {
     setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
     const npc = makeFakeNpc({ x: 0, z: -16.3, vz: -8.5 });
     npc.aiTarget = { x: 0, z: -19, defending: true, zoneIndex: 0 };
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    expect(plannedAxis(npc).forward).toBeLessThan(0);
   });
 
   it("reconsiders a defensive chase on the next tick after a knockback", () => {
@@ -209,23 +159,6 @@ describe("Classic NPC rim recovery", () => {
     sampleAxis(npc);
     expect(npc.aiTarget.zoneIndex).toBe(1);
     expect(npc.aiTarget.preview).toBeFalsy();
-  });
-
-  it("brakes before reaching the Sundial posts only in Classic", () => {
-    setLevelHazards({ isOctagon: true, arenaHalf: 31.7, podiumFloorY: () => 0 });
-    const npc = makeFakeNpc({ x: 9, z: -25, vz: -10 });
-    npc.aiTarget = { x: 0, z: -15 };
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
-    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -15 }));
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
-  });
-
-  it("stops backing off a Sundial post when the nose turns inward", () => {
-    setLevelHazards({ isOctagon: true, arenaHalf: 31.7, podiumFloorY: () => 0 });
-    const npc = makeFakeNpc({ x: 11, z: -30 });
-    expect(sampleAxis(npc).forward).toBeLessThan(0);
-    npc.quat = { x: 0, y: 1, z: 0, w: 0 };
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
   });
 });
 
@@ -254,125 +187,14 @@ describe("AI-QA-1 regressions", () => {
     }
   });
 
-  it("resetCartTransientState clears AI commitments, ring plans, chance rolls and working targets", () => {
+  it("resetCartTransientState clears ring plans and chance rolls", () => {
     const cart = makeFakeNpc();
-    cart.aiAvoidanceCommitUntilMs = 5000;
-    cart.aiContestPodiumUntilMs = 6000;
     cart.aiZonePlan = { index: 0, madeAtMs: 100, awayUntilMs: 6000, breakAtMs: null };
     cart.aiChanceRolls = { chase: { atMs: 100, value: .2 } };
-    cart._aiWorkingTarget = { x: 1, z: 2 };
 
     resetCartTransientState(cart);
 
-    expect(cart.aiAvoidanceCommitUntilMs).toBe(0);
-    expect(cart.aiContestPodiumUntilMs).toBe(0);
     expect(cart.aiZonePlan).toBeNull();
     expect(cart.aiChanceRolls).toBeNull();
-    expect(cart._aiWorkingTarget).toBeNull();
-  });
-
-  it("boostSegmentExitsClassicDisc returns false when a square arena is active", () => {
-    setLevelHazards({
-      isSquareArena: true,
-      arenaHalf: 34,
-      squareHoles: [],
-      boxKeepOuts: [],
-    });
-    // * Outside Classic radius (26.4m) but safely inside square arena (34m).
-    expect(boostSegmentExitsClassicDisc(28, 0, 30, 0)).toBe(false);
-  });
-
-  it("routeAroundBlockingBox skips corners blocked by another box keep-out", () => {
-    setLevelHazards({
-      isSquareArena: true,
-      arenaHalf: 34,
-      squareHoles: [],
-      boxKeepOuts: [
-        // * Main blocker between (-10, 0) and (10, 0)
-        { x: 0, z: 0, hx: 3, hz: 3, margin: 1.0, wall: true },
-        // * Second box sitting right on the +Z corners of the main blocker
-        { x: 0, z: 6, hx: 7, hz: 2.5, margin: 1.0, wall: true },
-      ],
-    });
-    const wp = routeAroundBlockingBox(-10, 0.5, 10, 0.5, 0.5);
-    expect(wp).not.toBeNull();
-    // * Even though start/target are slightly +Z, +Z corners fall inside the second box,
-    // * so routing must pick a clear -Z corner instead.
-    expect(wp.z).toBeLessThan(0);
-  });
-
-  it("Hard close-range tangent disengage is not clobbered by stuck-reverse on the same tick", () => {
-    setActiveAiDifficulty("hard");
-    GameState.setRoundPhase("running");
-    const human = makeFakeNpc({ x: 14, y: 0.6, z: -3 });
-    human.slotIndex = 0;
-    const npc = makeFakeNpc({ x: 14, y: 0.6, z: 0, vx: 0, vz: 0 });
-    npc.aiLastProgressMs = 0;
-
-    const allCarts = [human, npc];
-    const netSlots = [
-      { kind: "human", connId: "h1" },
-      { kind: "npc", connId: null },
-    ];
-
-    // * Populate scratch via runFixedPhysicsStep so getAiAxis sees npc's pose/vel.
-    let axisOut = null;
-    runFixedPhysicsStep({
-      world: { step: vi.fn() },
-      eventQueue: { drainCollisionEvents: vi.fn() },
-      allCarts,
-      localCart: null,
-      remoteInputs: null,
-      npcs: [npc],
-      dt: 1 / 60,
-      now: 3000,
-      isHost: true,
-      callbacks: {
-        getAiAxis: (now, cart) => {
-          axisOut = getAiAxis(now, cart, allCarts, netSlots);
-          return axisOut;
-        },
-      },
-    });
-
-    expect(npc.aiAvoidanceCommitUntilMs).toBe(3700);
-    expect(npc.aiReverseUntilMs).toBe(0);
-    expect(axisOut.forward).toBeGreaterThan(0);
-  });
-
-  it("Backrooms panic-reverse clamps escape target inside the arena floor", () => {
-    setLevelHazards({
-      arenaHalf: 38,
-      holeCenter: 20,
-      half: 4.25,
-      avoidMargin: 3.1,
-      influenceBand: 2.0,
-      squareHoles: [{ x: 20, z: 20 }],
-    });
-    GameState.setRoundPhase("running");
-    // * Cart diving toward hole (20, 20) from (26, 26) with target further out
-    const npc = makeFakeNpc({ x: 26, y: 0.6, z: 26, vx: -8, vz: -8 });
-    npc.aiTarget = { x: 24, z: 24 };
-    npc.aiNextDecisionMs = 999999;
-
-    runFixedPhysicsStep({
-      world: { step: vi.fn() },
-      eventQueue: { drainCollisionEvents: vi.fn() },
-      allCarts: [npc],
-      localCart: null,
-      remoteInputs: null,
-      npcs: [npc],
-      dt: 1 / 60,
-      now: 1000,
-      isHost: true,
-      callbacks: {
-        getAiAxis: (now, cart) => getAiAxis(now, cart, [npc], [{ kind: "npc", connId: null }]),
-      },
-    });
-
-    expect(npc.aiReverseUntilMs).toBeGreaterThan(1000);
-    // * Must be clamped inside arenaHalf - 2.8 = 35.2 (not 47.5 off the floor!)
-    expect(Math.abs(npc.aiTarget.x)).toBeLessThanOrEqual(35.2);
-    expect(Math.abs(npc.aiTarget.z)).toBeLessThanOrEqual(35.2);
   });
 });

@@ -152,7 +152,7 @@ import {
   onPodiumEndRejected,
 } from "../utils/podiumEndLatch.js";
 import { recordDiagEvent, registerDiagProbe } from "../utils/diagnostics.js";
-import { applyDebugCameraPose, getDebugAnimTimeMs, isDebugCameraLocked } from "../utils/debugParams.js";
+import { applyDebugCameraPose, getDebugAnimTimeMs, getDebugParams, isDebugCameraLocked } from "../utils/debugParams.js";
 import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";

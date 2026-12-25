@@ -93,8 +93,6 @@ describe("hop landing edge state machine (pure)", () => {
       aiPauseUntilMs: 0,
       aiReverseUntilMs: 0,
       aiSteerGain: 1.1,
-      aiLastProgressMs: 0,
-      aiLastDistToTarget: Infinity,
       hasSpilled: false,
       tipOverStartMs: null,
       respawnAtMs: 123,
@@ -126,7 +124,6 @@ describe("isNpcNearHazardEdge", () => {
       arenaHalf: 20,
       half: 3.5,
       avoidMargin: 0.6,
-      influenceBand: 4,
       squareHoles: [{ x: 10, z: 10 }],
     });
     expect(isNpcNearHazardEdge(10.2, 10.1, 3.2)).toBe(true);

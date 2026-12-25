@@ -13,7 +13,6 @@ function registerSuctionLevel() {
     arenaHalf: 38,
     half: HALF,
     avoidMargin: 2.4,
-    influenceBand: 1.6,
     suctionBand: BAND,
     squareHoles: [HOLE],
   });
@@ -28,7 +27,6 @@ describe("computeSquareHoleSuction", () => {
       arenaHalf: 38,
       half: HALF,
       avoidMargin: 1.2,
-      influenceBand: 1.2,
       squareHoles: [HOLE],
     });
     // * At the lip but no suctionBand key → feature off.

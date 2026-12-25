@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { generateRoomCode } from "../../shared/roomCodes.js";
 import { writeView } from "./view.mjs";
 import { decode } from "./tape.mjs";
+import { instrumentBots } from "./bot-hooks.mjs";
 const [
   action,
   path = "match.ccr",
@@ -20,6 +21,8 @@ const brakeScales = new Map([["brake25", .75], ["brake50", .5], ["brake75", .25]
 const ramTrials = process.argv.includes("--ram-trials");
 const manual = process.argv.includes("--manual");
 const multiplayer = action === "host";
+const fast = process.argv.includes("--fast");
+const difficulty = process.argv.find(arg => arg.startsWith("--difficulty="))?.slice("--difficulty=".length) ?? "hard";
 const play =
   action === "record" || multiplayer
     ? null
@@ -32,6 +35,7 @@ const request = {
   action,
   multiplayer,
   ai: process.argv.includes("--ai"),
+  difficulty,
   ramStudy: ramTrials || process.argv.includes("--ram-study"),
   ramTrials,
   ramPreview,
@@ -50,6 +54,9 @@ if (
   request.limit > 20000
 )
   throw Error("Invalid step limit");
+
+if (!["easy", "medium", "hard"].includes(difficulty)) throw Error("Invalid difficulty");
+if (fast && (manual || multiplayer || ramPreview)) throw Error("Fast runs drive a local Solo round by themselves");
 
 if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip", ...brakeScales.keys()].includes(ramPreview) ||
     request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
@@ -97,27 +104,35 @@ const startServer = () => createServer({
             globalThis.replayRaw = { forward: targetForward, turn: targetTurn,
               shift: localNitroHeld, touch: { ...touch, boost: isBoostHeld() } };`);
         }
+        if (fast && !play && id.endsWith("/src/orchestration/gameBoot.js")) {
+          const step = "const physicsStep = runPhysicsStep(";
+          if (code.split(step).length !== 2) throw Error("Fast recording hook needs review");
+          return 'import { runFastRound } from "/scripts/replay/fast.mjs";\n' + code.replace(step, `
+            if (GameState.getRoundState().phase === "running" && !window.replay01.done) {
+              runFastRound({
+                loopState: gameCtx.loopState,
+                physics: gameCtx.deps.physics,
+                runPhysicsStep,
+                updateFlow: (now, dt) => updateGameFlow(gameCtx.deps.gameFlow, {
+                  ...gameCtx.makePhaseContext(dt), now, dt, roundNowMs: getRoundClockNowMs(),
+                }),
+              });
+              return;
+            }
+            ${step}`);
+        }
+        if (id.endsWith("/src/levels/lastCheckout.js") || id.endsWith("/src/levels/slickrockDivide.js")) {
+          // These callbacks close over the live world. Playback needs the restored one.
+          const pair = "world.contactPair(cart.collider,";
+          if (code.split(pair).length !== 2) throw Error("Surface replay hook needs review");
+          return code.replace(pair, "(cart.replayWorld ?? world).contactPair(cart.collider,");
+        }
+        if (id.includes("/src/bots/"))
+          return instrumentBots(code, id, { checkoutRush: request.rules === "checkoutRush", from: "/scripts/replay/reads.mjs" });
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");
-        const deliveryCall =
-          "_aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name)";
-        if (request.rules === "checkoutRush" && !code.includes(deliveryCall))
-          throw Error("Checkout Rush replay hook needs review");
-        let instrumented = code
-          .replace(
-            "export function runFixedPhysicsStep({",
-            "function fixedStep({",
-          )
-          .replaceAll("Math.random()", "draw()")
-          .replaceAll(
-            "_aiZoneObjective?.()",
-            "observe('zone',_aiZoneObjective)",
-          )
-          .replace(
-            "getRoundClockNowMs() - round.startedAtMs",
-            "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
-          );
+        let instrumented = code.replace("export function runFixedPhysicsStep({", "function fixedStep({");
         // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
         if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
         if (ramPreview || ramTrials) {
@@ -142,14 +157,8 @@ const startServer = () => createServer({
               .replace(controls, "dvRight *= gripScale(cart); const previewScale = driveScale(cart); " + controls)
               .replace(drive, "accelRate *= previewScale; " + drive);
         }
-        if (request.rules === "checkoutRush") {
-          instrumented = instrumented.replaceAll(
-            deliveryCall,
-            `observe('delivery',()=>${deliveryCall})`,
-          );
-        }
         return (
-          'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n' +
+          'import {drive} from "/scripts/replay/driver.mjs";\n' +
           instrumented +
           "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}"
         );
@@ -190,6 +199,12 @@ try {
     await page.route("**/replay-input.ccr", (r) =>
       r.fulfill({ body: play, contentType: "application/json" }),
     );
+  if (fast)
+    await page.addInitScript(() => {
+      // Software rendering is most of the wait, and a replay never reads the picture.
+      const calls = ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"];
+      for (const call of calls) WebGL2RenderingContext.prototype[call] = () => {};
+    });
   await page.addInitScript(
     (r) => {
       window.replayRequest = r;
@@ -198,7 +213,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
+        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : r.difficulty,
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",

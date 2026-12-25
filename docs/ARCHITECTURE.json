@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-25T07:06:57.660Z",
-    "commit": "6be9f0b4"
+    "at": "2026-12-25T07:18:19.484Z",
+    "commit": "a4c40b4"
   },
-  "source_digest": "ce5363ad",
+  "source_digest": "a4bc61b5",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -164,15 +164,17 @@
       ],
       "files": [
         "src/entities.js",
+        "src/physics/arenaHazards.js",
         "src/physics/boost.js",
         "src/physics/cartHeading.js",
         "src/physics/cartRaveCombat.js",
         "src/physics/deckSide.js",
         "src/physics/rapierInstance.js",
         "src/physics/spill.js",
+        "src/physics/stepState.js",
         "src/simulation.js"
       ],
-      "file_count": 8,
+      "file_count": 10,
       "edges": [
         {
           "to": "scoring-progression",
@@ -187,23 +189,30 @@
       ],
       "notes": [
         "Rapier is host-AUTHORITATIVE, not host-exclusive: the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch). The server never simulates — zero Rapier in party/.",
-        "Bot AI lives INSIDE simulation.js and gameFlow.js — there is no separate bots module.",
+        "Bot AI lives in src/bots/ (BOT-02). simulation.js calls getAiAxis through its callbacks and re-exports the bot functions other files import. arenaHazards.js and stepState.js in src/physics/ hold the state both sides read.",
         "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles. src/physics/deckSide.js sheds carts hanging off Night Shift / Last Checkout sides in both host and predicting guest steps."
       ]
     },
     {
       "id": "ai-bots",
       "name": "AI bots (virtual)",
-      "responsibility": "Solo NPC support. Only the rubberband assist has its own module; the actual bot decision logic is embedded in simulation.js and gameFlow.js, not extracted.",
+      "responsibility": "Bot decisions: goals.js picks a target, brain.js turns it into steering, avoidance.js handles edges and obstacles, boost.js decides boosts, arenaMap.js describes each arena for the new driver.",
       "entry": [
-        "src/utils/soloRubberband.js",
+        "src/bots/brain.js",
         "src/aiDifficulty.js"
       ],
       "files": [
         "src/aiDifficulty.js",
+        "src/bots/arenaMap.js",
+        "src/bots/avoidance.js",
+        "src/bots/boost.js",
+        "src/bots/brain.js",
+        "src/bots/cartPrediction.js",
+        "src/bots/driver.js",
+        "src/bots/goals.js",
         "src/utils/soloRubberband.js"
       ],
-      "file_count": 2,
+      "file_count": 9,
       "edges": [
         {
           "to": "physics-simulation",
@@ -212,7 +221,7 @@
         }
       ],
       "notes": [
-        "bot logic lives inside simulation.js and gameFlow.js — there is no bots module; aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
+        "Bots run on the host only, inside the fixed step. Random draws go through rollNpcChance and stay in a fixed order, because replays play them back. aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
         "soloRubberband is solo-gated; it must not leak into multiplayer (verified-healthy item in project-state §5)."
       ]
     },
@@ -1026,7 +1035,7 @@
     },
     {
       "path": "src/simulation.js",
-      "role": "Host Rapier physics + the single drainCollisionEvents callback; bot decision logic lives here too."
+      "role": "Host Rapier physics + the single drainCollisionEvents callback; bot decisions live in src/bots/."
     },
     {
       "path": "src/levels/levelManager.js",

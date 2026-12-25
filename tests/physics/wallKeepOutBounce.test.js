@@ -1,8 +1,6 @@
 // @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { Vector3 } from "three";
 import {
-  applyCircularKeepOutAvoidance,
   computeWallKeepOutBounce,
   resolveWallKeepOutDeltaV,
   setLevelHazards,
@@ -16,15 +14,12 @@ const REACH = CONFIG.cart.size.z / 2 + 0.3;
 const DT = 1 / 60;
 const NOSE_ON = 4.45;
 
-it("steers banked-surface bots around a cactus using Rapier for the rebound", () => {
+it("leaves the rebound off a cactus on a banked surface to Rapier", () => {
   setLevelHazards({
     sampleDriveSurface: () => ({ y: 0, onCap: true }),
     circularKeepOuts: [{ x: 0, z: 0, radius: 0.56, margin: 2.1, wall: true }],
   });
   try {
-    const heading = new Vector3(-1, 0, 0);
-    applyCircularKeepOutAvoidance(3.0, 0, heading, -8, 0);
-    expect(Math.abs(heading.z)).toBeGreaterThan(0.25);
     expect(computeWallKeepOutBounce(1, 0, -8, 0)).toBeNull();
   } finally {
     setLevelHazards(null);
@@ -36,7 +31,6 @@ function registerPileLevel({ wall = true } = {}) {
     arenaHalf: 38,
     half: 4.25,
     avoidMargin: 2.4,
-    influenceBand: 1.6,
     squareHoles: [{ x: 20, z: 20 }],
     circularKeepOuts: [{ x: 0, z: 0, radius: R, margin: 1.7, solid: true, wall }],
   });
@@ -110,7 +104,6 @@ describe("computeWallKeepOutBounce", () => {
       arenaHalf: 38,
       half: 4.25,
       avoidMargin: 2.4,
-      influenceBand: 1.6,
       squareHoles: [{ x: 20, z: 20 }],
       circularKeepOuts: [
         { x: 0, z: 0, radius: R, margin: 1.7, wall: true },

@@ -2,7 +2,7 @@ import { createRamStudy } from "./ram-study.mjs";
 import { DIRECTIVES } from "../../src/directives/directives.js";
 import { CONFIG } from "../../src/config.js";
 import { stripLifeCargo } from "../../src/physics/spill.js";
-import { setRoundScores } from "../../src/stores/gameStore.js";
+import { gameStore, getRoundState, setRoundScores, setSuddenDeath } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import {
@@ -54,10 +54,13 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
   }
   carts.forEach((c, i) => Object.assign(c, f.delta[i]));
   setRoundScores(f.scores);
+  // Bots chase harder in Sudden Death.
+  if (getRoundState().isSuddenDeath !== !!f.suddenDeath) setSuddenDeath(!!f.suddenDeath);
   const pendingAwards = new Set(awards.get(f));
   return function onSpill(c) {
     f.spillOps?.[c.slotIndex]?.forEach(apply);
-    stripLifeCargo(c);
+    // Newer files list what the spill changed. Checkout Rush keeps the remaining bags.
+    if (!f.spillState) stripLifeCargo(c);
     c.spillBoostUntilMs = f.spills?.[c.slotIndex];
     for (const [slot, patch] of f.spillState?.[c.slotIndex] ?? [])
       Object.assign(bySlot.get(slot), patch);
@@ -75,7 +78,7 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
 
 export function play(run, args, t, api, ai) {
   if (
-    ![1, 2, 3, 4].includes(t.format) ||
+    ![1, 2, 3, 4, 5].includes(t.format) ||
     !t.frames.length ||
     t.variant !== getRapierBuild() ||
     t.version !== RAPIER.version() ||
@@ -89,6 +92,7 @@ export function play(run, args, t, api, ai) {
     slotIndex,
     body: world.getRigidBody(b),
     collider: world.getCollider(c),
+    replayWorld: world,
   }));
   const bySlot = new Map(carts.map((c) => [c.slotIndex, c]));
   const localCart = bySlot.get(t.local);
@@ -102,6 +106,9 @@ export function play(run, args, t, api, ai) {
     connId: String(c.slotIndex),
   }));
   if (ai) setSoloRubberbandActive(!t.multiplayer);
+  // The checkout belts follow the round clock. Older files did not record it.
+  const liveStartedAtMs = gameStore.getState().roundStartedAtMs;
+  if (t.startedAtMs) gameStore.getState().setRoundStartedAtMs(t.startedAtMs);
   const start = performance.now();
   try {
     for (const [index, f] of t.frames.entries()) {
@@ -135,12 +142,15 @@ export function play(run, args, t, api, ai) {
               ...Object.keys(axis),
               ...Object.keys(computed),
             ])) {
-              if (axis[field] !== computed[field])
+              const same = axis[field] === computed[field]
+                || Math.abs(axis[field] - computed[field]) <= (ai.tolerance ?? 0);
+              if (!same)
                 throw Error(
                   `Step ${index + 1} cart ${c.slotIndex} AI ${field} expected ${axis[field]} got ${computed[field]}`,
                 );
             }
-            return computed;
+            // Within the tolerance, drive on with the recorded input so physics stays exact.
+            return ai.tolerance ? axis : computed;
           }
           Object.assign(c, patch);
           return axis;
@@ -155,6 +165,7 @@ export function play(run, args, t, api, ai) {
         remoteInputs: new Map(f.remote),
         dt: t.dt,
         now: f.now,
+        roundNowMs: f.roundNowMs,
         isHost: true,
         callbacks,
       });
@@ -174,6 +185,8 @@ export function play(run, args, t, api, ai) {
     api.elapsedMs = performance.now() - start;
     if (study) globalThis.ramStudyRows = study.compare();
   } finally {
+    gameStore.getState().setRoundStartedAtMs(liveStartedAtMs);
+    setSuddenDeath(false);
     for (const { obj, key, base } of config) obj[key] = base;
     eventQueue.free();
     world.free();

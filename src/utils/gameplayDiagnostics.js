@@ -301,7 +301,6 @@ function registerProbes(deps) {
         target: c.aiTarget ? { x: round2(c.aiTarget.x), z: round2(c.aiTarget.z) } : null,
         paused: typeof c.aiPauseUntilMs === "number" && c.aiPauseUntilMs > now,
         reversing: typeof c.aiReverseUntilMs === "number" && c.aiReverseUntilMs > now,
-        contestingPodium: typeof c.aiContestPodiumUntilMs === "number" && c.aiContestPodiumUntilMs > now,
         personality: c.aiPersonality?.name ?? c.aiPersonality ?? null,
       });
     }

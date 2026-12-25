@@ -66,10 +66,8 @@ export const EDGE_CHASE_BONUS_MAX = 0.22;
  * @property {number} humanWeightClamp
  * @property {number} npcRamCommitMul
  * @property {number} humanBoostCommitMul Scales the solo chance to boost at the player, per opportunity
- * @property {number} stuckWindowMs
  * @property {number} edgeSaveHopMul
  * @property {number} reachOuterNudge
- * @property {number} podiumContestMsMul
  * @property {number} hopAlignmentDotMin
  * @property {number} boostAlignmentAngleDegDelta
  * @property {number} trailChaseMul
@@ -87,10 +85,8 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightClamp: 0.95,
     npcRamCommitMul: 0.65,
     humanBoostCommitMul: 0.35,
-    stuckWindowMs: 1610,
     edgeSaveHopMul: 0.55,
     reachOuterNudge: -0.023,
-    podiumContestMsMul: 1.0,
     hopAlignmentDotMin: 0.35,
     boostAlignmentAngleDegDelta: 0,
     trailChaseMul: 1.0,
@@ -105,10 +101,8 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightClamp: 0.95,
     npcRamCommitMul: 1.18,
     humanBoostCommitMul: 0.6,
-    stuckWindowMs: 1100,
     edgeSaveHopMul: 1.0,
     reachOuterNudge: 0,
-    podiumContestMsMul: 1.0,
     hopAlignmentDotMin: 0.35,
     boostAlignmentAngleDegDelta: 0,
     trailChaseMul: 1.0,
@@ -123,10 +117,8 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightClamp: 0.98,
     npcRamCommitMul: 1.84,
     humanBoostCommitMul: 0.95,
-    stuckWindowMs: 565,
     edgeSaveHopMul: 2.53,
     reachOuterNudge: 0.023,
-    podiumContestMsMul: 1.5,
     hopAlignmentDotMin: 0.22,
     boostAlignmentAngleDegDelta: -12,
     trailChaseMul: 0.78,
@@ -266,29 +258,12 @@ export function getRandomStopChance(isBackrooms, difficulty) {
 }
 
 /**
- * @param {AiDifficulty | string | null | undefined} difficulty
- * @returns {number}
- */
-export function getStuckWindowMs(difficulty) {
-  return getDifficultyMods(difficulty).stuckWindowMs;
-}
-
-/**
  * @param {number} baseReachOuter
  * @param {AiDifficulty | string | null | undefined} difficulty
  * @returns {number}
  */
 export function getReachOuter(baseReachOuter, difficulty) {
   return baseReachOuter + getDifficultyMods(difficulty).reachOuterNudge;
-}
-
-/**
- * @param {number} baseContestMs
- * @param {AiDifficulty | string | null | undefined} difficulty
- * @returns {number}
- */
-export function getPodiumContestMs(baseContestMs, difficulty) {
-  return baseContestMs * getDifficultyMods(difficulty).podiumContestMsMul;
 }
 
 /**
@@ -439,6 +414,14 @@ export function getChaseCommitMs(difficulty) {
   return CHASE_COMMIT_MS[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
 }
 
+/** How long a bot drives clear after a ram before it hunts again. @type {Readonly<Record<AiDifficulty, number>>} */
+const RUN_UP_MS = Object.freeze({ easy: 4000, medium: 3500, hard: 2600 });
+
+/** @param {AiDifficulty | string | null | undefined} difficulty @returns {number} */
+export function getRunUpMs(difficulty) {
+  return RUN_UP_MS[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
+}
+
 /**
  * Blue Light Special plan per difficulty. Milliseconds are [min, max] and rolled per bot,
  * so the ring empties in ones and twos rather than all at once.
@@ -449,9 +432,9 @@ export function getChaseCommitMs(difficulty) {
  */
 const ZONE_PLAY = Object.freeze({
   // * Easy: reaches a new ring late, wanders off for a while and lets rivals stay.
-  easy: Object.freeze({ reactMs: [1800, 3800], holdMs: [6000, 10000], breakMs: [4500, 7500],
+  easy: Object.freeze({ reactMs: [1800, 3800], holdMs: [6000, 10000], breakMs: [7500, 11500],
     previewMs: 0, defendReach: 0.5, ramSpeed: 6 }),
-  medium: Object.freeze({ reactMs: [200, 1000], holdMs: [14000, 22000], breakMs: [2000, 3500],
+  medium: Object.freeze({ reactMs: [200, 1000], holdMs: [14000, 22000], breakMs: [6500, 9500],
     previewMs: 2000, defendReach: 1, ramSpeed: 8 }),
   // * Hard: never leaves the ring by choice and hits intruders at full ram strength.
   hard: Object.freeze({ reactMs: [0, 0], holdMs: [Infinity, Infinity], breakMs: [0, 0],

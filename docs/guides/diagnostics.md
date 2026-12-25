@@ -170,11 +170,11 @@ own source chokepoints (`koReactors` diagnostics reactor / `announcerManager.ann
 into the host physics frame ([`gameLoop.js`](../../src/gameLoop.js), guarded by
 `__ccDiagActive` + `phase==="running"`). It samples every NPC's horizontal speed + position and,
 when one sits with near-zero meaningful movement in the same behavior past a threshold (2.5s —
-deliberately **above** the AI's own 1.1s self-recovery window, so only unrecovered stalls flag),
+deliberately **above** the AI's own 0.7s self-recovery window, so only unrecovered stalls flag),
 emits **one** `recordDiagEvent("ai", "stall_detected", { slot, npcId, personality, state,
 durationMs, x, z, speed, target })`, debounced per episode and re-armed on recovery. It **only
 observes — it never touches AI behavior.** The `state` string is synthesized
-(paused/reversing/contestingPodium/avoiding/seeking) because the AI has no discrete state enum.
+(paused/reversing/avoiding/seeking) because the AI has no discrete state enum.
 The `roundflow` rig logs any stalls it sees as passive evidence; query them anytime with
 `__ccDiag.events().filter(e => e.type === "stall_detected")`.
 

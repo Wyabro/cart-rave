@@ -21,9 +21,13 @@ Use Node with the project dependencies and Chrome. Run from the repository root.
     npm run replay:record -- .diag-captures/rush.ccr classicRecord checkoutRush 780
     npm run replay:record -- .diag-captures/manual.ccr rooftop classic --manual
 
-The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. Use checkoutRush only in local Cart Rave Solo. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
+Add `--fast` to run the match without drawing, about 20 seconds for a full round. Add `--difficulty=easy`, `medium` or `hard` to set the bots.
+
+The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop, slickrockDivide or lastCheckout. Use classic or blueLight. Use checkoutRush only in local Cart Rave Solo. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
 
 Format 4 also stores changes to every cart made inside the spill callback. A Spill Bonus reloads the attacker there. Formats 1 to 3 omit that reload, so later spills can be skipped and carts can differ thousands of steps afterwards. Playback restores a missing award in older Classic files when a spill step is followed by a score gain equal to the bonus with no recorded cargo change. The file is never edited. If a contact differs without an input difference, first compare recorded spills with replayed spills.
+
+Format 5 stores the round clock and contacts the checkout belts read, sudden death, and the arena settings the Node runner needs. The Last Checkout and Sudden Death need a format 5 file. Earlier files still play.
 
 ## C. Play and compare
 
@@ -60,6 +64,8 @@ Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicReco
 
 Checkout Rush recordings from `3f2d6419` onward store the delivery targets each bot read and the cart changes from each objective step. Older recordings lack those reads. Keep the original failed capture and record a new one under a different name. Input playback alone cannot check objective scoring. Use the [delivery tests](../../src/modes/README.md#checkout-rush--cart-rave-solo-test) too.
 
+Bot code lives in `src/bots/`. [bot-hooks.mjs](../../scripts/replay/bot-hooks.mjs) records every random draw, clock read and zone read there. If you move bot code, update it in the same change.
+
 By default the simulation uses recorded NPC controls and their state changes. The AI option runs the NPC brain and charge decision again. It consumes the original random draws, elapsed clock reads and zone observations in order. It checks the controls and the resulting physics. Gameplay still uses its normal random source. The runner captures temporary physics multipliers and external body operations such as respawns. Inspect the simulation transform if any of its source anchors change.
 
 ## E. Check the host
@@ -72,7 +78,14 @@ This starts a local Worker on port 8974 and two Chrome contexts. Use an availabl
 ## F. Regression checks
 
     npm run replay:regression
+    npm run replay:bots
     npm run qa
+
+`replay:bots` runs the bots again in Node on two 20-second hard matches: The Storerooms Classic and Cart Rave Blue Light. It fails if any bot steers, brakes or boosts differently. `replay:regression` and `qa` include it. Node and Chrome round sines differently in the last digits, so this check allows a difference of 1e-9 in the controls and keeps driving with the recorded ones. Night Shift, Sundial, Red Rock and The Last Checkout publish functions with their hazards, so check those in Chrome with `--ai`, which compares exactly.
+
+Recordings made before December 25, 2026 hold bots on rules the game no longer has. They still play back, but `--ai` reports a difference.
+
+If you change how bots play on purpose, record the files it affects again with `--fast --difficulty=hard` and 1200 steps, and write down why.
 
 The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
 
@@ -118,7 +131,7 @@ check and winner selection as the game. It checks that the round stays live
 until expiry and enters the podium phase without a browser or presentation handlers.
 
 Use the browser CLI for full arena recordings. The Node fixture runner does
-not load the level, collider groups, surface motion or NPC decision context.
+not load the level, collider groups or surface motion.
 Keep the direct Classic KO, sudden death and live networking checks.
 
 ## Themed basket comparison

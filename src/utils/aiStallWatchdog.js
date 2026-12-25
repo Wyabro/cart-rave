@@ -7,8 +7,8 @@
  * `recordDiagEvent("ai", "stall_detected", …)`. The point is actionable evidence for future AI
  * tuning — "personality X wedged against the Storerooms wall for 4s" — not a fix.
  *
- * Why the thresholds are what they are: the AI's own recovery logic (simulation.js) already
- * treats speed < 1.4 for > 1100ms as "stuck" and reacts (reverse / re-target). We deliberately
+ * Why the thresholds are what they are: the AI's own recovery logic (bots/driver.js) already
+ * treats speed < 1.4 for > 700ms as "stuck" and reacts (reverse / re-target). We deliberately
  * sit ABOVE that (STALL_DURATION_MS) and also require the cart to have barely moved from where
  * it first went slow, so we only report stalls the AI failed to recover from on its own — the
  * ones worth a human's attention — instead of every normal reposition.
@@ -26,7 +26,7 @@ import { recordDiagEvent } from "./diagnostics.js";
 
 /** Below this horizontal speed (m/s) a cart counts as "not meaningfully moving". Matches the AI's own stuck speed. */
 const STALL_SPEED_THRESHOLD = 1.4;
-/** Sustained slow-and-stationary time before we flag (ms). Above the AI's 1100ms self-recovery window. */
+/** Sustained slow-and-stationary time before we flag (ms). Above the AI's 700ms self-recovery window. */
 const STALL_DURATION_MS = 2500;
 /** If a cart drifts more than this (m) from where it went slow, it's making progress — re-anchor, no stall. */
 const MOVE_EPSILON_M = 0.8;
@@ -52,12 +52,7 @@ let tracks = new WeakMap();
 function describeState(cart, now) {
   if (typeof cart.aiPauseUntilMs === "number" && cart.aiPauseUntilMs > now) return "paused";
   if (typeof cart.aiReverseUntilMs === "number" && cart.aiReverseUntilMs > now) return "reversing";
-  if (typeof cart.aiContestPodiumUntilMs === "number" && cart.aiContestPodiumUntilMs > now) {
-    return "contestingPodium";
-  }
-  if (typeof cart.aiAvoidanceCommitUntilMs === "number" && cart.aiAvoidanceCommitUntilMs > now) {
-    return "avoiding";
-  }
+  if (cart.aiPlanEscaping) return "avoiding";
   return "seeking";
 }
 

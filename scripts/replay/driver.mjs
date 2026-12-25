@@ -1,21 +1,18 @@
 import { play, settings } from "./play.mjs";
 import { getRoundState } from "../../src/stores/gameStore.js";
+import { CONFIG } from "../../src/config.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { state, changes, pose, fingerprint, methods, encode, decode } from "./tape.mjs";
+import { reads, replayBots } from "./reads.mjs";
 import { getZoneWireState } from "../../src/modes/blueLightSpecial.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../../src/levels/levelManager.js";
-import { getAiAxis } from "../../src/simulation.js";
+import { arenaSource } from "../../src/physics/arenaHazards.js";
+import { getAiAxis } from "../../src/bots/brain.js";
 import { getActiveAiDifficulty } from "../../src/aiDifficulty.js";
-import { resolveNpcChargeHold } from "../../src/orchestration/cartOrchestration.js";
-let reading, cursor;
-export function observe(kind, fn) {
-  if (reading) {
-    const pair = reading[cursor++];
-    if (pair?.[0] !== kind) throw Error("Unexpected NPC read " + kind);
-    return pair[1];
-  }
-  const value = fn?.();
+import { resolveNpcChargeHold } from "../../src/bots/boost.js";
+// A dead recorder keeps the game running, so it must never throw into a bot decision.
+reads.record = (kind, value) => {
   if (frame && !api.done)
     guard(() =>
       frame.reads.push([
@@ -23,7 +20,10 @@ export function observe(kind, fn) {
         (kind === "zone" || kind === "delivery") && value ? { ...value } : value,
       ]),
     );
-  return value;
+};
+function hasFunctions(value) {
+  return typeof value === "function"
+    || (!!value && typeof value === "object" && Object.values(value).some(hasFunctions));
 }
 let config;
 const api = (window.replay01 = {});
@@ -56,7 +56,7 @@ function start(args, carts) {
     throw Error("Wrong arena " + getCurrentLevelId());
   config = settings();
   tape = {
-    format: 4,
+    format: 5,
     multiplayer: request.multiplayer,
     level: request.level,
     rules: request.rules,
@@ -64,6 +64,11 @@ function start(args, carts) {
     variant: getRapierBuild(),
     version: RAPIER.version(),
     dt: args.dt,
+    startedAtMs: getRoundState().startedAtMs,
+    // Loading an arena changes these. The Node runner has no arena to load.
+    arena: structuredClone({ record: CONFIG.record, booth: CONFIG.booth, fall: CONFIG.fall, spawnRingRadius: CONFIG.cart.spawnRingRadius }),
+    // Numbers only. An arena that also publishes functions needs the browser runner.
+    ...(hasFunctions(arenaSource.hazards) ? {} : { hazards: arenaSource.hazards }),
     snapshot: Array.from(args.world.takeSnapshot()),
     roster: carts.map((c) => [c.slotIndex, c.body.handle, c.collider.handle]),
     local: args.localCart?.slotIndex,
@@ -133,9 +138,6 @@ function start(args, carts) {
       encode,
     );
 }
-export function draw() {
-  return observe("random", Math.random);
-}
 export function drive(run, args) {
   if (!request) return run(args);
   if (api.done) {
@@ -166,21 +168,7 @@ export function drive(run, args) {
         args,
         playback,
         api,
-        request.ai
-          ? {
-              getAiAxis,
-              resolveNpcChargeHold,
-              begin(f) {
-                reading = f.reads;
-                cursor = 0;
-              },
-              end() {
-                const count = cursor;
-                reading = null;
-                return count;
-              },
-            }
-          : null,
+        request.ai ? replayBots(getAiAxis, resolveNpcChargeHold) : null,
       ),
     );
     if (!api.error) stop("playback");
@@ -202,6 +190,7 @@ export function drive(run, args) {
     }
     frame = {
       now: args.now,
+      roundNowMs: args.roundNowMs,
       modifiers: config.map(({ obj, key, base }) =>
         obj[key] === base ? null : obj[key] / base,
       ),
@@ -210,6 +199,7 @@ export function drive(run, args) {
       spillState: {},
       zone: getZoneWireState(),
       scores: round.scores,
+      suddenDeath: round.isSuddenDeath,
       ops: pending,
       reads: [],
       ai: [],
