@@ -451,6 +451,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const impulseVector = { x: 0, y: 0, z: 0 };
   const supportedLane = new WeakMap();
   const surfaceVelocity = new T.Vector3();
+  const plannedVelocity = new T.Vector3();
   const previousFallPoses = new Map();
   let wasRunning = false;
   let beltDirection = 0;
@@ -626,6 +627,17 @@ export function initLastCheckout(scene, world, config, options = {}) {
     return grounded;
   }
 
+  /** Velocity of the belt at a spot, at any moment of the round. */
+  function floorVelocity(x, z, nowRoundClockMs) {
+    const lane = laneAt(x, z);
+    if (lane === -1 || gameStore.getState().roundPhase !== RoundPhase.RUNNING) return null;
+    const speed = laneSpeed(lane, nowRoundClockMs);
+    return plannedVelocity.set(
+      lane === 1 ? speed : lane === 3 ? -speed : 0, 0,
+      lane === 0 ? speed : lane === 2 ? -speed : 0,
+    );
+  }
+
   function getSurfaceVelocity(cart, position, verticalSpeed, nowRoundClockMs) {
     if (verticalSpeed > 1.5 || gameStore.getState().roundPhase !== RoundPhase.RUNNING) return null;
     const lane = laneAt(position.x, position.z);
@@ -678,7 +690,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       // Pull the sun back along the same axis so the near corner stays in front of the map.
       sun.position.set(-17, 18, 12).multiplyScalar(sun.castShadow ? 3 : 1);
     },
-    pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity}, update,
+    pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity, floorVelocity}, update,
     dispose() {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;

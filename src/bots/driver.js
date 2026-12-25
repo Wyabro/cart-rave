@@ -12,23 +12,24 @@ import * as THREE from "three";
 import { CONFIG } from "../config.js";
 import { arenaSource } from "../physics/arenaHazards.js";
 import { wrapAngleRad, yawFromQuaternion } from "../physics/cartHeading.js";
-import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot } from "../physics/stepState.js";
+import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNowMs } from "../physics/stepState.js";
+import { getRampTravelVelocityY } from "../simulation.js";
 import { clamp } from "../utils.js";
 import { ARRIVE_M, getArenaMap } from "./arenaMap.js";
-import { PREDICT_STEP_S, advanceMotion, copyMotion, createMotion, cruiseSpeed } from "./cartPrediction.js";
+import { PREDICT_STEP_S, advanceMotion, copyMotion, createMotion, cruiseSpeed, followFloor, timeToLand } from "./cartPrediction.js";
 
-/** Arenas on the new driver. The rest keep the edge and obstacle rules in avoidance.js. */
-const TRIAL_ARENAS = new Set(["backrooms"]);
+/** Arenas whose map is checked against the real floor, see scripts/bot-map-check.mjs. */
+const MAPPED_ARENAS = new Set(["classicRecord", "backrooms", "zanzibar", "rooftop", "slickrockDivide", "lastCheckout"]);
 let enabled = true;
 
-/** Switches between the new driver and the old rules. */
+/** Switches between the new driver and the old rules in avoidance.js. */
 export function setNewDriverEnabled(on) {
   enabled = !!on;
 }
 
 /** The loaded arena's map when bots there use the new driver, else `null`. */
 export function getDriverMap() {
-  return enabled && TRIAL_ARENAS.has(arenaSource.levelId ?? "") ? getArenaMap() : null;
+  return enabled && MAPPED_ARENAS.has(arenaSource.levelId ?? "") ? getArenaMap() : null;
 }
 
 const PLAN_MS = 66;
@@ -40,8 +41,11 @@ const GO = 0; // full throttle
 const TIGHT = 1; // brake until the nose points the right way, then go
 const STOP = 2; // brake to a halt
 const BACK = 3; // reverse, for a cart with its nose in trouble
+const SWEEP = 4; // TIGHT for the open floor: a wider turn that keeps the speed up
 const TIGHT_ANGLE = 0.6; // radians off the heading before TIGHT lets go of the brake
 const TIGHT_SPEED = 11;
+const SWEEP_SPEED = 19;
+const EITHER_WAY = 2.5; // radians. Beyond this both ways around take about as long
 
 const ROUTE_MARGIN_M = 1.9; // from a wall, or from the edge of a hole's pull
 export const GOAL_MARGIN_M = 1.6; // the same, for a goal
@@ -50,6 +54,7 @@ const EDGE_M = 1.3; // floor to keep under the middle of the cart. Some decks sl
 const EXPOSED_M = 4; // a shove this close to the outer edge sends a cart over
 const WALL_M = 1.5; // half a cart lengthwise, and the push a wall gives back
 const HIT_M = 2; // centers this close have collided
+const SAME_LEVEL_M = 1.5; // carts further apart in height than this pass each other
 const RIVAL_WITHIN_M = 45; // no two carts close a wider gap within the look ahead
 
 const FALL_COST = 8; // a second closer to a drop costs this many seconds of driving
@@ -61,10 +66,18 @@ const OVERRUN_COST = 1.5;
 const PREY_OVERRUN_COST = 0.3; // a good hit soaks up most of the speed
 const BUMP_COST = 1; // running into a cart that is not worth ramming
 const WALL_COST = 1.2;
+const LAUNCH_COST = 2; // a launcher keeps a cart in the air this long
+const LAUNCHER_REACH_M = 4; // from its middle to its corner
 const GOOD_ENOUGH_S = 0.25;
 const SWERVE_COST = 0.05; // per radian away from the last plan
-const SPEED_COST = 0.4; // what a cart standing still at the end, or a ram without speed, has given up
+const BELT_SWERVE_COST = 0.35; // the same against a belt, where going left and then right gets nowhere
+const SPEED_COST = 0.8; // what a cart standing still at the end, or a ram without speed, has given up
 const TURN_RATE = 2.6; // rad/s at full lock
+
+const LOST_S = 0.12; // no plan saves a cart that runs out of floor this soon
+const TURN_AROUND_S = 1; // from facing the drop at a standstill to driving away from it
+const TREADMILL_COST = 1.5; // still on a belt that wins once the cart turns around
+const CRAB_ANGLE = 0.8; // off straight out, when backing off the side of a belt
 
 const STUCK_M = 1.5; // a cart that stays this close to one spot is not getting anywhere
 const STUCK_SPEED = 1.4;
@@ -75,16 +88,26 @@ const IDLE_ROLL_S = 0.45; // a cart that coasts from full speed covers this many
 
 const _motion = createMotion();
 /** The cart as the plan finds it, with the room it has. */
-const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0 };
-const _way = { x: 0, z: 0 };
+const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0, onLauncher: false, arrived: false };
+const _way = { x: 0, z: 0, up: false };
 let _cruise = 1;
+/** When the last plan tried runs out of floor, in seconds from now. */
+let _fallsAt = Infinity;
 const _aim = new THREE.Vector3();
 
 function pedalForward(pedal, yawError, along) {
   if (pedal === GO) return 1;
-  if (pedal === TIGHT) return Math.abs(yawError) > TIGHT_ANGLE && along > TIGHT_SPEED ? -1 : 1;
+  if (pedal === TIGHT || pedal === SWEEP) {
+    return Math.abs(yawError) > TIGHT_ANGLE && along > (pedal === TIGHT ? TIGHT_SPEED : SWEEP_SPEED) ? -1 : 1;
+  }
   if (pedal === BACK) return -1;
   return along > 1 ? -1 : 0;
+}
+
+/** Radians left to turn. For a cart facing almost the other way, it carries on the way it is turning. */
+function turnLeft(heading, yaw, spin) {
+  const error = wrapAngleRad(heading - yaw);
+  return Math.abs(error) > EITHER_WAY && error * spin < 0 ? error - Math.sign(error) * 2 * Math.PI : error;
 }
 
 function steer(yawError, gain) {
@@ -111,31 +134,50 @@ function overruns(map, m, seconds) {
   return map.floorLeft(m.x + m.vx * seconds, m.z + m.vz * seconds) < EDGE_M;
 }
 
+/** Would a belt here carry a cart too close to the edge while it turns around? */
+function carriedOver(map, x, z, seconds) {
+  const belt = map.floorVelocity?.(x, z, _stepRoundNowMs + seconds * 1000);
+  return !!belt && map.outerFloorLeft(x + belt.x * TURN_AROUND_S, z + belt.z * TURN_AROUND_S) < EDGE_M;
+}
+
 /**
  * Tries one heading and pedal and returns its cost in seconds. Stops early once the cost
  * passes `limit`.
  */
 function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
   const m = copyMotion(_motion, _start);
+  let along = -Math.sin(m.yaw) * m.vx - Math.cos(m.yaw) * m.vz;
+  _fallsAt = Infinity;
   let cost = 0;
   let depth = _start.depth;
   for (let i = 1; i <= LOOK_AHEAD_STEPS; i += 1) {
     const left = (LOOK_AHEAD_STEPS - i) * PREDICT_STEP_S;
-    const yawError = wrapAngleRad(heading - m.yaw);
-    const along = -Math.sin(m.yaw) * m.vx - Math.cos(m.yaw) * m.vz;
-    advanceMotion(m, pedalForward(pedal, yawError, along), steer(yawError, gain), depth > 0);
+    const yawError = turnLeft(heading, m.yaw, m.spin);
+    const belt = map.floorVelocity?.(m.x, m.z, _stepRoundNowMs + i * PREDICT_STEP_S * 1000);
+    along = advanceMotion(m, pedalForward(pedal, yawError, along), steer(yawError, gain), depth > 0, belt);
+    if (map.ramps) {
+      followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
+      y = m.floor + m.y;
+    }
     const t = i * PREDICT_STEP_S;
 
     const outer = map.outerFloorLeft(m.x, m.z);
     const hole = map.holeLeft(m.x, m.z);
-    if (outer < _start.edge || hole < _start.edge) return cost + t + (left + 0.1) * FALL_COST;
+    const toWay = Math.sqrt((way.x - m.x) ** 2 + (way.z - m.z) ** 2);
+    if (outer < _start.edge || hole < _start.edge) {
+      _fallsAt = t;
+      return cost + t + (left + 0.1) * FALL_COST + toWay / _cruise;
+    }
     depth = pullDepth(map, hole);
     cost += (depth * PULL_COST + exposure(outer) * EXPOSED_COST) * PREDICT_STEP_S;
-    const toWay = Math.sqrt((way.x - m.x) ** 2 + (way.z - m.z) ** 2);
     // Even a straight dash from here cannot beat the best plan so far.
     if (cost + t + (toWay - ARRIVE_M) / _cruise > limit) return Infinity;
     if (map.solidLeft(m.x, m.z, y) < _start.wall) {
       return cost + t + left * WALL_COST + toWay / _cruise + turnTo(way, m) + SPEED_COST;
+    }
+    // On the way up to a stage a launcher is the goal. It has to be hit near the middle, not grazed.
+    if (!_start.onLauncher && !(way.up && toWay < LAUNCHER_REACH_M) && map.launches(m.x, m.z, y)) {
+      return cost + t + toWay / _cruise + LAUNCH_COST;
     }
     // A ram ends the move. Look for one before the goal, which is usually where the prey is.
     for (const rival of rivals) {
@@ -147,11 +189,15 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
         return cost + t + Math.max(0, toWay - HIT_M) / _cruise + risk + (rival.prey ? softness * SPEED_COST : BUMP_COST);
       }
     }
-    if (toWay < ARRIVE_M) return cost + t + (overruns(map, m, BRAKE_S) ? OVERRUN_COST : 0);
+    if (toWay < ARRIVE_M && !_start.arrived) {
+      // Nothing slows a cart that is still in the air.
+      const flight = timeToLand(m);
+      return cost + t + (overruns(map, m, BRAKE_S + flight) ? (flight > 0.1 ? FALL_COST / 2 : OVERRUN_COST) : 0);
+    }
   }
   const dx = way.x - m.x;
   const dz = way.z - m.z;
-  const along = -Math.sin(m.yaw) * m.vx - Math.cos(m.yaw) * m.vz;
+  if (carriedOver(map, m.x, m.z, LOOK_AHEAD_STEPS * PREDICT_STEP_S)) cost += TREADMILL_COST;
   return cost + LOOK_AHEAD_STEPS * PREDICT_STEP_S + Math.sqrt(dx * dx + dz * dz) / _cruise + turnTo(way, m)
     + (1 - along / _cruise) * SPEED_COST;
 }
@@ -168,8 +214,10 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   _start.vz = lv.z;
   _start.yaw = yawFromQuaternion(_scratchRot);
   _start.spin = _scratchAngvel.y;
-  _start.y = p.y;
-  _start.vy = lv.y;
+  _start.floor = map.floorY(p.x, p.z, p.y);
+  _start.y = p.y - _start.floor;
+  _start.climb = getRampTravelVelocityY(p, lv);
+  _start.vy = lv.y - _start.climb;
   _start.boost = cart.isChargingBoost ? 0 : Math.max(0, ((cart.ramBoostActiveUntilMs ?? 0) - now) / 1000);
 
   // A cart already closer than it should be is judged on not getting closer still.
@@ -178,8 +226,10 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   _start.depth = pullDepth(map, hole);
   _start.edge = Math.min(EDGE_M, room - 0.1);
   _start.wall = Math.min(WALL_M, map.solidLeft(p.x, p.z, p.y) - 0.05);
+  _start.onLauncher = map.launches(p.x, p.z, p.y);
 
-  const cornered = room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;
+  const treadmill = carriedOver(map, p.x, p.z, 0);
+  const cornered = treadmill || room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;
 
   const rivals = [];
   for (const other of allCarts ?? []) {
@@ -187,24 +237,36 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     const op = other.body.translation();
     const gap = Math.hypot(op.x - p.x, op.z - p.z);
     const prey = isPrey(other);
-    if (Math.abs(op.y - p.y) > 1.5 || gap > RIVAL_WITHIN_M || (prey && gap < HIT_M)) continue;
+    // On a slope, compare how far both are off the floor. A stage is another floor.
+    const height = map.ramps ? op.y - p.y : op.y - map.floorY(op.x, op.z, op.y) - _start.y;
+    if (Math.abs(height) > SAME_LEVEL_M || gap > RIVAL_WITHIN_M || (prey && gap < HIT_M)) continue;
     // Never follow a cart that is already on its way down.
     if (map.floorLeft(op.x, op.z) < 0) continue;
     const ov = other.body.linvel();
     rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.min(HIT_M, gap - 0.1) ** 2 });
   }
 
-  const corner = map.nextCorner(p, goal, ROUTE_MARGIN_M, p.y);
-  _way.x = (corner ?? goal).x;
-  _way.z = (corner ?? goal).z;
+  const climb = map.wayUp(p, goal);
+  const next = climb ?? goal;
+  const corner = climb?.straight ? null : map.nextCorner(p, next, ROUTE_MARGIN_M, p.y);
+  _way.x = (corner ?? next).x;
+  _way.z = (corner ?? next).z;
+  _way.up = climb != null && !corner;
+  // Standing on the spot already. Judge a plan by where it leaves the cart instead.
+  _start.arrived = Math.hypot(_way.x - p.x, _way.z - p.z) < ARRIVE_M;
   const direct = Math.atan2(p.x - _way.x, p.z - _way.z);
+  // A fast cart is harder to hit and hits harder. It slows down for corners, ramps and trouble.
+  const turning = corner || climb || cornered ? TIGHT : SWEEP;
   const lastYaw = cart.aiPlanYaw;
+  const swerveCost = treadmill ? BELT_SWERVE_COST : SWERVE_COST;
   let best = Infinity;
+  let fallsAt = Infinity;
   const consider = (heading, pedal) => {
-    const swerve = Math.abs(wrapAngleRad(heading - lastYaw)) * SWERVE_COST;
+    const swerve = Math.abs(wrapAngleRad(heading - lastYaw)) * swerveCost;
     const cost = swerve + tryPlan(map, p.y, _way, heading, pedal, cart.aiSteerGain, rivals, best - swerve);
     if (cost >= best) return;
     best = cost;
+    fallsAt = _fallsAt;
     cart.aiPlanYaw = heading;
     cart.aiPlanPedal = pedal;
   };
@@ -216,12 +278,18 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     if (best < dash + GOOD_ENOUGH_S) break;
     const heading = direct + offset;
     consider(heading, GO);
-    // Without a turn to make, TIGHT is the same as GO.
-    if (Math.abs(wrapAngleRad(heading - _start.yaw)) > TIGHT_ANGLE) consider(heading, TIGHT);
+    // Without a turn to make, both are the same as GO.
+    if (Math.abs(wrapAngleRad(heading - _start.yaw)) > TIGHT_ANGLE) consider(heading, turning);
     if (Math.abs(offset) < 0.1 || Math.abs(offset) > 1.4) consider(heading, STOP);
     if (cornered && Math.abs(offset) < 1.1) consider(heading, BACK);
   }
-  if (best > FALL_COST * LOOK_AHEAD_STEPS * PREDICT_STEP_S) {
+  if (treadmill) {
+    // Reversing is hardly faster than the belt. At an angle it holds its ground and slides off the side.
+    const drop = map.nearestDrop(p.x, p.z);
+    const out = Math.atan2(-drop.x, -drop.z);
+    for (const offset of [CRAB_ANGLE, -CRAB_ANGLE]) consider(out + offset, BACK);
+  }
+  if (fallsAt < LOST_S) {
     // Going over whatever it does. Drive off with the end that points away from the drop.
     const drop = map.nearestDrop(p.x, p.z);
     const away = Math.atan2(drop.x, drop.z);
@@ -318,7 +386,7 @@ export function drive(map, now, cart, allCarts, isPrey, waiting) {
   cart.aiBoostDirection.x = p.x + _aim.x * 6;
   cart.aiBoostDirection.z = p.z + _aim.z * 6;
 
-  const yawError = wrapAngleRad(cart.aiPlanYaw - yaw);
+  const yawError = turnLeft(cart.aiPlanYaw, yaw, _scratchAngvel.y);
   const wobble = Math.sin(now * 0.0022 + (cart.slotIndex || 0) * 1.7) * 0.1;
   const turn = clamp(steer(yawError, cart.aiSteerGain) + wobble, -1, 1);
   if (now < cart.aiReverseUntilMs) {

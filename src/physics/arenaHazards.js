@@ -171,12 +171,13 @@ export function nearestSquareHole(px, pz) {
 /**
  * True when a cart pose is on a spawn booth deck (height AND spawn-ring XZ).
  * Height alone is not enough: Night Shift high roofs sit above platformY - 0.5.
+ * Red Rock Rim has no booths, and its shoulders rise to that height out at the ring.
  *
  * @param {{ x?: number, y?: number, z?: number } | null | undefined} pos
  * @returns {boolean}
  */
 export function isOnSpawnBooth(pos) {
-  if (!pos || pos.y <= CONFIG.booth.platformY - 0.5) return false;
+  if (!pos || pos.y <= CONFIG.booth.platformY - 0.5 || arenaSource.hazards?.sampleDriveSurface) return false;
   const dist = Math.hypot(pos.x, pos.z);
   const boothInnerR =
     CONFIG.cart.spawnRingRadius - CONFIG.booth.platformDepth / 2 - 0.5;

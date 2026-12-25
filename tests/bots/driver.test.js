@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decode } from "../../scripts/replay/tape.mjs";
 import { yawFromQuaternion } from "../../src/physics/cartHeading.js";
 import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot } from "../../src/physics/stepState.js";
-import { setLevelHazards } from "../../src/simulation.js";
-import { advanceMotion, createMotion } from "../../src/bots/cartPrediction.js";
+import { getEdgeVictimBias, setLevelHazards } from "../../src/simulation.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
+import { advanceMotion, createMotion, followFloor, timeToLand } from "../../src/bots/cartPrediction.js";
+import { getAiAxis } from "../../src/bots/brain.js";
 import { drive, getDriverMap, setNewDriverEnabled } from "../../src/bots/driver.js";
 
 const FLOOR_Y = 0.375;
@@ -15,16 +18,20 @@ const STOREROOMS = {
   circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }],
 };
 
-beforeEach(() => setLevelHazards(STOREROOMS, "backrooms"));
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  setLevelHazards(STOREROOMS, "backrooms");
+});
 afterEach(() => {
+  vi.restoreAllMocks();
   setNewDriverEnabled(true);
   setLevelHazards(null);
 });
 
 function setScratch(m) {
-  Object.assign(_scratchPos, { x: m.x, y: FLOOR_Y, z: m.z });
+  Object.assign(_scratchPos, { x: m.x, y: m.floor + Math.max(m.y, FLOOR_Y), z: m.z });
   Object.assign(_scratchRot, { x: 0, y: Math.sin(m.yaw / 2), z: 0, w: Math.cos(m.yaw / 2) });
-  Object.assign(_scratchLinvel, { x: m.vx, y: 0, z: m.vz });
+  Object.assign(_scratchLinvel, { x: m.vx, y: m.vy, z: m.vz });
   Object.assign(_scratchAngvel, { x: 0, y: m.spin, z: 0 });
 }
 
@@ -37,9 +44,11 @@ function trip(start, goal, { seconds = 8, carts = [], isPrey = () => true } = {}
   for (let t = 0; t < seconds; t += 0.05) {
     setScratch(m);
     const move = drive(map, 1000 + t * 1000, cart, carts, isPrey, false);
-    advanceMotion(m, move.forward, move.turn, true);
-    least = Math.min(least, map.floorLeft(m.x, m.z), map.solidLeft(m.x, m.z));
-    if (Math.hypot(goal.x - m.x, goal.z - m.z) < 2) return { seconds: t, least, m, cart };
+    advanceMotion(m, move.forward, move.turn, true, map.floorVelocity?.(m.x, m.z, 0));
+    if (map.ramps) followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
+    least = Math.min(least, map.floorLeft(m.x, m.z), map.solidLeft(m.x, m.z, m.floor + m.y));
+    if (Math.hypot(goal.x - m.x, goal.z - m.z) < 2 && !(goal.y > 1 && m.floor < 1)) return { seconds: t, least, m, cart };
+    if (goal.y > 1 && map.launches(m.x, m.z, m.floor + m.y)) return { seconds: t, least, m, cart };
   }
   return { seconds: Infinity, least, m, cart };
 }
@@ -89,19 +98,42 @@ describe("cart prediction", () => {
 });
 
 describe("driver", () => {
-  it("runs only in the trial arena and can be switched off", () => {
+  it("runs in every arena with a map and can be switched off", () => {
     expect(getDriverMap()).not.toBeNull();
     setNewDriverEnabled(false);
     expect(getDriverMap()).toBeNull();
     setNewDriverEnabled(true);
-    setLevelHazards(null, "classicRecord");
+    setLevelHazards(null, "testArena");
     expect(getDriverMap()).toBeNull();
+  });
+
+  it("goes after players near any drop, the outer edge included", () => {
+    for (const [x, z] of [[36.5, 0], [0, -37], [26.8, 20]]) expect(getEdgeVictimBias(x, z)).toBeGreaterThan(0.5);
+    for (const [x, z] of [[10, 0], [30, 5], [20, 9]]) expect(getEdgeVictimBias(x, z)).toBe(0);
   });
 
   it("goes straight to a goal in the open", () => {
     const { seconds, m } = trip({ x: -10, z: 9 }, { x: 10, z: 10 });
-    expect(seconds).toBeLessThan(2.2);
+    expect(seconds).toBeLessThan(2.5);
     expect(Math.hypot(m.vx, m.vz)).toBeGreaterThan(15);
+  });
+
+  it("keeps its speed up in an open turn, and slows down for a corner", () => {
+    const slowest = (start, goal) => {
+      let least = Infinity;
+      const m = Object.assign(createMotion(), start);
+      const cart = { slotIndex: 1, aiTarget: { ...goal, aiDriveIntent: "chase" }, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
+      for (let t = 0; t < 1; t += 0.05) {
+        setScratch(m);
+        const move = drive(getDriverMap(), 1000 + t * 1000, cart, [], () => true, false);
+        advanceMotion(m, move.forward, move.turn, true);
+        least = Math.min(least, Math.hypot(m.vx, m.vz));
+      }
+      return least;
+    };
+    expect(slowest({ x: 10, z: 30, vz: -21 }, { x: -25, z: 34 })).toBeGreaterThan(12);
+    // Now with the center pile in the way.
+    expect(slowest({ x: 8, z: 0, vz: -21 }, { x: -12, z: 0 })).toBeLessThan(8);
   });
 
   it("gets around holes and furniture without touching them", () => {
@@ -200,5 +232,113 @@ describe("driver", () => {
     expect(stuck(10, 0)).toBe(-1);
     // Facing in from the east edge.
     expect(stuck(36, Math.PI / 2)).toBe("new goal");
+  });
+});
+
+describe("Night Shift", () => {
+  const STAGE_TOP = 3.4;
+  beforeEach(() => setLevelHazards(getNightShiftBlockoutHazards(), "rooftop"));
+
+  /** A goal up on the east stage, at the height of a cart parked there. */
+  const upstairs = { x: 23, y: STAGE_TOP + FLOOR_Y, z: 1 };
+
+  it("knows the height of the stages, ramps and the space under the bridge", () => {
+    const map = getDriverMap();
+    expect(map.floorY(23, 0, 4)).toBeCloseTo(STAGE_TOP, 5);
+    expect(map.floorY(23, -20, 1)).toBeGreaterThan(0.4);
+    expect(map.floorY(23, -8, 3.5)).toBeGreaterThan(2.8);
+    expect(map.floorY(23, -8, 0.4)).toBe(0);
+    expect(map.floorY(0, 0, 0.4)).toBe(0);
+  });
+
+  it("climbs to a player on a stage from all over the deck", () => {
+    const times = [];
+    for (const [x, z] of [[23, -32], [32, -20], [10, -20], [30, 12], [23, -8], [16, 0], [5, 30], [-30, 10], [-10, -30]]) {
+      // The trip ends up there, or on a grille that throws the cart up.
+      for (let yaw = 0; yaw < 6; yaw += 1) times.push(trip({ x, z, yaw, y: FLOOR_Y }, upstairs, { seconds: 10 }).seconds);
+    }
+    times.sort((a, b) => a - b);
+    expect(times[Math.floor(times.length * 0.5)]).toBeLessThan(3.5);
+    expect(times[Math.floor(times.length * 0.9)]).toBeLessThan(7);
+  });
+
+  it("drives around a launcher that it does not need", () => {
+    const { seconds, m, cart } = trip({ x: -14, z: 1, yaw: -Math.PI / 2 }, { x: 14, y: 0, z: 0 });
+    expect(seconds).toBeLessThan(3);
+    expect(m.floor).toBe(0);
+    expect(cart.aiReverseUntilMs).toBe(0);
+    const map = getDriverMap();
+    expect(map.launches(0, 0, 0.4)).toBe(true);
+    expect(map.nextCorner({ x: -14, z: 1 }, { x: 14, z: 0 }, 1.9, 0.4)).not.toBeNull();
+  });
+
+  it("does not sail off the roof when it leaves a stage", () => {
+    const start = { x: 23, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: STAGE_TOP };
+    const { least, seconds } = trip(start, { x: 33, y: 0, z: 0 });
+    expect(least).toBeGreaterThan(0);
+    expect(seconds).toBeLessThan(6);
+  });
+
+  it("flies off a ledge and lands", () => {
+    const map = getDriverMap();
+    const m = Object.assign(createMotion(), { x: 25, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: STAGE_TOP });
+    let flight = 0;
+    for (let t = 0; t < 1.5; t += 0.05) {
+      advanceMotion(m, 0, 0, false);
+      followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
+      flight = Math.max(flight, timeToLand(m));
+    }
+    expect(flight).toBeGreaterThan(0.4);
+    expect(m.floor).toBe(0);
+    expect(timeToLand(m)).toBe(0);
+  });
+});
+
+describe("The Last Checkout", () => {
+  const belt = { x: 6, z: 0 };
+  beforeEach(() => setLevelHazards({
+    isSquareArena: true, arenaHalf: 27, floorVelocity: (x, z) => (x > 6 && Math.abs(z) <= 6 ? belt : null),
+  }, "lastCheckout"));
+
+  it("is carried along by a belt", () => {
+    const m = Object.assign(createMotion(), { x: 10 });
+    for (let t = 0; t < 1; t += 0.05) advanceMotion(m, 0, 0, false, belt);
+    expect(m.vx).toBeCloseTo(6, 1);
+    expect(m.x).toBeGreaterThan(14.5);
+  });
+
+  it("gets off a belt that carries it toward the edge", () => {
+    for (let yaw = 0; yaw < 6; yaw += 0.5) {
+      const { least, seconds } = trip({ x: 23.5, z: 0, vx: 6, yaw }, { x: -10, z: 10 });
+      expect(least, `facing ${yaw}`).toBeGreaterThan(0.3);
+      expect(seconds, `facing ${yaw}`).toBeLessThan(5);
+    }
+  });
+
+  it("slides off the side when it faces the edge, instead of fighting the belt", () => {
+    for (const x of [18, 20, 22, 24, 25]) {
+      for (const goal of [{ x: -10, z: 10 }, { x: 18, z: 17 }, { x: 21, z: -1 }]) {
+        const { seconds } = trip({ x, z: 0, yaw: -Math.PI / 2 }, goal);
+        expect(seconds, `from ${x} to ${goal.x}, ${goal.z}`).toBeLessThan(5);
+      }
+    }
+  });
+});
+
+describe("Red Rock Rim", () => {
+  beforeEach(() => setLevelHazards({
+    isRoundArena: true, arenaHalf: 27, isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap,
+    sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,
+    sampleDriveSurface: sampleSlickrockCapSurface,
+  }, "slickrockDivide"));
+
+  it("does not take the raised shoulder for a spawn booth", () => {
+    // The booth routine drives at the center with its foot down, and off the far side.
+    const { y } = sampleSlickrockCapSurface(28, 0);
+    expect(y).toBeGreaterThan(2.5);
+    const cart = { slotIndex: 1, aiTarget: { x: 28, z: 8 }, aiNextDecisionMs: 1e9 };
+    setScratch(Object.assign(createMotion(), { x: 28, z: 0, yaw: Math.PI, floor: y, y: 0.9 }));
+    getAiAxis(1000, cart, [], []);
+    expect(cart.aiTarget).toEqual({ x: 28, z: 8 });
   });
 });

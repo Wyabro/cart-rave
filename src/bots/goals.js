@@ -32,7 +32,7 @@ import {
   clampOctagonAiTarget,
   clampSquareArenaAiTarget,
   findBlockingSquareHole,
-  hardEdgeVictimBias,
+  getEdgeVictimBias,
   isWideOpenRoof,
   routeBackroomsChaseTarget,
 } from "./avoidance.js";
@@ -220,7 +220,7 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
 
     // * Hard-only: prefer victims near an edge / void (appear closer → higher chase priority).
     if (isHardTactics(getActiveAiDifficulty())) {
-      const edgeBias = hardEdgeVictimBias(hp.x, hp.z);
+      const edgeBias = getEdgeVictimBias(hp.x, hp.z);
       if (edgeBias > 0) d2 *= 1 - Math.min(0.35, edgeBias);
     }
 
@@ -481,6 +481,13 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   return { x: zone.zoneX, z: zone.zoneZ, aiDriveIntent: "patrol" };
 }
 
+/** The spot nearest to a cart that a bot at height `fromY` can drive to. */
+function spotNear(map, { x, y = 0, z }, fromY) {
+  // Nothing on the deck is in the way of a cart up on a stage.
+  const height = map.ramps ? Math.max(fromY, map.floorY(x, z, y)) : fromY;
+  return { ...map.keepInside(x, z, GOAL_MARGIN_M, height, GOAL_EDGE_M), y };
+}
+
 /**
  * Picks a world-space XZ target for one NPC cart.
  *
@@ -512,7 +519,8 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
       for (let i = 0; i < 6 && Math.hypot(away.x - zoneObjective.zoneX, away.z - zoneObjective.zoneZ) < radiusM + 3; i += 1) {
         away = pickAiPatrolTarget(cautious, slotIndex);
       }
-      return { ...away, aiDriveIntent: "patrol", offZone: true };
+      const map = getDriverMap();
+      return { ...(map ? spotNear(map, away, fromPos.y) : away), aiDriveIntent: "patrol", offZone: true };
     }
     const target = pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
     return { ...target, zoneIndex: zoneObjective.index ?? 0, zoneHold: target.aiDriveIntent === "patrol" };
@@ -583,7 +591,7 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   // * Rim / hole-lip camps raise hunt weight and trim patrol so bots leave mid-arena loops.
   // * SD bonus is halved so bloodhound does not stack into pure pinball.
   if (humanTarget) {
-    const edgeBias = hardEdgeVictimBias(humanTarget.x, humanTarget.z);
+    const edgeBias = getEdgeVictimBias(humanTarget.x, humanTarget.z);
     const edgeMul = getEdgeChaseWeightMul(getActiveAiDifficulty());
     const edged = applyEdgeChaseWeights({
       humanWeight,
@@ -608,7 +616,7 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   if (cart.cupRival && !isSuddenDeath) {
     const goal = rivalGoal(cart, fromPos, allCarts, humanTarget, nowMs, roll, isOnSpawnBooth);
     if (goal) {
-      const target = map ? map.keepInside(goal.x, goal.z, GOAL_MARGIN_M, fromPos.y, GOAL_EDGE_M)
+      const target = map ? spotNear(map, goal, fromPos.y)
         : _levelHazards?.arenaHalf != null
         ? routeBackroomsChaseTarget(fromPos.x, fromPos.z, goal.x, goal.z, cautious)
         : clampAiTargetAwayFromHazards(goal.x, goal.z, cautious, { py: fromPos.y });
@@ -619,9 +627,7 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
 
   if (roll < humanWeight && humanTarget) {
     // The new driver finds its own way around, so it chases the player's real spot.
-    if (map) {
-      return { ...map.keepInside(humanTarget.x, humanTarget.z, GOAL_MARGIN_M, fromPos.y, GOAL_EDGE_M), aiDriveIntent: "chase" };
-    }
+    if (map) return { ...spotNear(map, humanTarget, fromPos.y), aiDriveIntent: "chase" };
     if (_levelHazards?.arenaHalf != null) {
       if (!findBlockingSquareHole(fromPos.x, fromPos.z, humanTarget.x, humanTarget.z, 0.04)) {
         return { ...clampBackroomsAiTarget(humanTarget.x, humanTarget.z, cautious), aiDriveIntent: "chase" };
@@ -665,8 +671,7 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
     };
   }
 
-  if (roll < humanWeight + patrolWeight) {
-    return { ...pickAiPatrolTarget(cautious, slotIndex), aiDriveIntent: "patrol" };
-  }
-  return { ...pickAiRandomWanderTarget(fromPos, cautious, slotIndex), aiDriveIntent: "patrol" };
+  const spot = roll < humanWeight + patrolWeight
+    ? pickAiPatrolTarget(cautious, slotIndex) : pickAiRandomWanderTarget(fromPos, cautious, slotIndex);
+  return { ...(map ? spotNear(map, spot, fromPos.y) : spot), aiDriveIntent: "patrol" };
 }

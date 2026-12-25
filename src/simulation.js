@@ -1876,7 +1876,7 @@ function applyLevelAcLauncher(cart, nowMs) {
  * @param {{x: number, y: number, z: number}} pos
  * @param {{x: number, z: number}} velocity
  */
-function getRampTravelVelocityY(pos, velocity) {
+export function getRampTravelVelocityY(pos, velocity) {
   if (_sampleDriveSurface) {
     const surface = _sampleDriveSurface(pos.x, pos.z);
     const clearance = pos.y - surface.y;

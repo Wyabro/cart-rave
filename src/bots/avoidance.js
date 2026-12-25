@@ -11,6 +11,9 @@ import {
   nearestSquareHole,
   squareHoleKeepOutRadius,
 } from "../physics/arenaHazards.js";
+import { getDriverMap } from "./driver.js";
+
+const NEAR_DROP_M = 4; // carts closer to a drop than this are worth going after
 
 /**
  * Pushes an XZ point out of every square-void avoidance box (Chebyshev metric), nudging it
@@ -1599,7 +1602,7 @@ export function clampAiTargetAwayFromHazards(x, z, cautious, opts = {}) {
  * @param {number} z
  * @returns {number}
  */
-export function hardEdgeVictimBias(x, z) {
+function hardEdgeVictimBias(x, z) {
   if (_levelHazards?.arenaHalf != null) {
     const { cheb } = nearestSquareHole(x, z);
     const keepOut = squareHoleKeepOutRadius(0);
@@ -1639,5 +1642,8 @@ export function hardEdgeVictimBias(x, z) {
  * @returns {number}
  */
 export function getEdgeVictimBias(x, z) {
-  return hardEdgeVictimBias(x, z);
+  const map = getDriverMap();
+  if (!map) return hardEdgeVictimBias(x, z);
+  const room = Math.min(map.outerFloorLeft(x, z), map.holeLeft(x, z) - map.pull);
+  return clamp(1 - room / NEAR_DROP_M, 0, 1);
 }

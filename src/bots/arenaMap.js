@@ -15,10 +15,14 @@ import { arenaSource } from "../physics/arenaHazards.js";
  * @typedef {{ kind: "disc", x: number, z: number, radius: number }} Disc
  * @typedef {{ kind: "box", x: number, z: number, hx: number, hz: number }} Box
  * @typedef {(Disc | Box) & { maxY?: number }} Solid `maxY`: a cart above this height clears it.
+ * @typedef {Box & { maxY: number, liftsTo: { x: number } | null }} Launcher `liftsTo`: the stage it throws carts onto.
  * @typedef {{ kind: "square", half: number, corner: number }
  *   | { kind: "octagon", half: number }
- *   | { kind: "rim", radii: Float64Array, trust: number }} Floor `trust`: share of a rim distance to believe.
+ *   | { kind: "rim", radii: Float64Array, left: Float32Array }} Floor
+ *   `corner`: radius of the corners. `radii`: center to rim, all the way around. `left`: floor
+ *   left at every whole meter, see `rimFloor`.
  * @typedef {{ x: number, z: number }} Point
+ * @typedef {{ x: number, y?: number, z: number }} Goal
  * @typedef {{ dist: number, x: number, z: number }} Drop `x`/`z` point from the cart toward the drop.
  */
 
@@ -26,8 +30,20 @@ import { arenaSource } from "../physics/arenaHazards.js";
 export const ARRIVE_M = 1.6;
 
 const RIM_SAMPLES = 180;
+const RIM_TRUST = 0.95; // share of a rim distance to believe
+const RIM_GRID_M = 40; // half the width of the square that covers an uneven rim
+const RIM_GRID_SIDE = 2 * RIM_GRID_M + 1;
 const CIRCLE_CORNERS = 8;
 const NIGHT_SHIFT_STOP_M = 4;
+const STAGE_BODY_M = 3.2; // a cart this high is up on a Night Shift stage
+const BRIDGE_BODY_M = 1.8; // and one this high is on the bridge that leads there, not below it
+const CLIMB_FROM_M = 1.2; // a goal on lower ground than this needs no climb
+const WHEELS_M = 0.6; // the middle of a cart can hang this far over a ledge
+const RAMP_LINE_UP_M = 9; // before the ramp
+const RAMP_FUNNEL = 0.7; // how much wider that gets for each meter before the banks end
+const RAMP_AIM_M = 8; // steer for the middle of the ramp this far ahead
+const RAMP_ENTRY_M = 3; // up the ramp, where its banks let carts on from the side
+const RAMP_TOP_M = 2.5; // past the crest
 const SUNDIAL_BLADE_RADIUS = 0.3;
 const SUNDIAL_BOLLARD_RING = 0.97; // share of the corner radius
 const SUNDIAL_BOLLARD_RADIUS = 0.55;
@@ -94,14 +110,26 @@ function cornersOf(shape, margin) {
 
 class ArenaMap {
   /**
-   * @param {{ floor: Floor, holes?: (Disc | Box)[], solids?: Solid[], pull?: number }} shape
+   * @param {{ floor: Floor, holes?: (Disc | Box)[], solids?: Solid[], launchers?: Launcher[], pull?: number,
+   *   floorY?: (x: number, z: number, y: number) => number, ramps?: readonly any[] | null,
+   *   floorVelocity?: ((x: number, z: number, roundNowMs: number) => Point | null) | null }} shape
    *   `pull`: width of the band around each hole that drags a cart in. Margins start outside it.
+   *   `launchers`: grilles that throw a cart into the air. The way around them is usually shorter.
+   *   `floorY`: height of the floor under a cart at height `y`, for arenas that are not flat.
+   *   `ramps`: the ways up to Night Shift's stages.
+   *   `floorVelocity`: how fast the floor itself moves, for belts.
    */
-  constructor({ floor, holes = [], solids = [], pull = 0 }) {
+  constructor({ floor, holes = [], solids = [], launchers = [], pull = 0, floorY = () => 0, ramps = null,
+    floorVelocity = null }) {
     this.floor = floor;
     this.holes = holes;
     this.solids = solids;
+    this.launchers = launchers;
+    this.obstacles = [...solids, ...launchers];
     this.pull = pull;
+    this.floorY = floorY;
+    this.ramps = ramps;
+    this.floorVelocity = floorVelocity;
     /** @type {Map<number, { points: Point[], legs: number[][] }>} */
     this.routes = new Map();
   }
@@ -120,15 +148,16 @@ class ArenaMap {
       const az = Math.abs(z);
       return floor.half - Math.max(ax, az, (ax + az) * Math.SQRT1_2);
     }
-    const turn = (Math.atan2(z, x) / (2 * Math.PI) + 1) * RIM_SAMPLES;
-    const at = Math.floor(turn);
-    const from = floor.radii[at % RIM_SAMPLES];
-    const to = floor.radii[(at + 1) % RIM_SAMPLES];
-    const rim = from + (to - from) * (turn - at);
-    // Measure square to the rim, not along the radius.
-    const slope = ((to - from) * RIM_SAMPLES) / (2 * Math.PI * rim);
-    // From deep inside, an uneven rim can be nearer to one side than straight ahead.
-    return ((rim - Math.hypot(x, z)) / Math.hypot(1, slope)) * floor.trust;
+    const gx = x + RIM_GRID_M;
+    const gz = z + RIM_GRID_M;
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    if (ix < 0 || iz < 0 || ix >= 2 * RIM_GRID_M || iz >= 2 * RIM_GRID_M) return rimLeft(floor.radii, x, z);
+    const { left } = floor;
+    const at = iz * RIM_GRID_SIDE + ix;
+    const near = left[at] + (left[at + 1] - left[at]) * (gx - ix);
+    const far = left[at + RIM_GRID_SIDE] + (left[at + RIM_GRID_SIDE + 1] - left[at + RIM_GRID_SIDE]) * (gx - ix);
+    return near + (far - near) * (gz - iz);
   }
 
   /** Meters to the nearest hole. Negative inside one. */
@@ -157,6 +186,41 @@ class ArenaMap {
     return left;
   }
 
+  /** Would a cart here be thrown into the air? */
+  launches(x, z, y = 0) {
+    for (const launcher of this.launchers) {
+      if (y < (launcher.maxY ?? Infinity) && distanceTo(launcher, x, z) < 0) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Where to go first when the goal stands up on a stage: onto its ramp, or into the
+   * launcher that throws carts there. `null` when the goal needs no climb.
+   * @param {{ x: number, y: number, z: number }} from
+   * @param {Goal} to
+   * @returns {(Point & { straight: boolean }) | null} `straight`: already lined up, so nothing is in the way.
+   */
+  wayUp(from, to) {
+    if (!this.ramps || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
+    const ramp = this.ramps.reduce((a, b) => (Math.abs(to.x - b.x) < Math.abs(to.x - a.x) ? b : a));
+    const run = Math.abs(ramp.crestZ - ramp.toeZ);
+    const up = Math.sign(ramp.crestZ - ramp.toeZ);
+    const progress = (from.z - ramp.toeZ) * up;
+    const banks = (run * ramp.sideEntry.endSegment) / (ramp.heights.length - 1);
+    // Past its banks the ramp is a bridge, and a cart may be under it.
+    const under = progress > banks && from.y < BRIDGE_BODY_M;
+    // Before that, a cart off to one side still has room to steer onto it.
+    const lane = ramp.halfWidth + Math.max(0, banks - progress) * RAMP_FUNNEL;
+    if (Math.abs(from.x - ramp.x) < lane && progress > -RAMP_LINE_UP_M && progress < run + 1 && !under) {
+      return { x: ramp.x, z: ramp.toeZ + up * Math.min(progress + RAMP_AIM_M, run + RAMP_TOP_M), straight: true };
+    }
+    const entry = { x: ramp.x, z: ramp.toeZ + up * RAMP_ENTRY_M, straight: false };
+    const lift = this.launchers.find((launcher) => launcher.liftsTo?.x === ramp.x);
+    const gap = (spot) => Math.hypot(spot.x - from.x, spot.z - from.z);
+    return lift && gap(lift) < gap(entry) ? { x: lift.x, z: lift.z, straight: false } : entry;
+  }
+
   /**
    * Where is the nearest drop?
    * @returns {Drop}
@@ -171,7 +235,7 @@ class ArenaMap {
     // Every floor outline is convex, so two safe ends keep the outer edge clear between them.
     if (Math.min(this.outerFloorLeft(from.x, from.z), this.outerFloorLeft(to.x, to.z)) < 0) return false;
     for (const hole of this.holes) if (this.blocks(hole, from, to, margin)) return false;
-    for (const solid of this.solids) {
+    for (const solid of this.obstacles) {
       if (y < (solid.maxY ?? Infinity) && this.blocks(solid, from, to, margin)) return false;
     }
     return true;
@@ -217,7 +281,7 @@ class ArenaMap {
   routeGraph(margin) {
     let graph = this.routes.get(margin);
     if (graph) return graph;
-    const shapes = [...this.holes, ...this.solids];
+    const shapes = [...this.holes, ...this.obstacles];
     // Stand a little outside the margin so a corner never blocks its own way.
     const points = shapes.flatMap((shape) => cornersOf(shape, this.clearance(shape, margin) + 0.1))
       .filter((p) => this.outerFloorLeft(p.x, p.z) >= Math.min(margin, 1)
@@ -259,7 +323,7 @@ class ArenaMap {
     for (let pass = 0; pass < 6; pass += 1) {
       const outer = (px, pz) => this.outerFloorLeft(px, pz);
       let moved = push(edge - outer(p.x, p.z), steepest(outer, p.x, p.z));
-      for (const shape of [...this.holes, ...this.solids]) {
+      for (const shape of [...this.holes, ...this.obstacles]) {
         if (y >= (/** @type {Solid} */ (shape).maxY ?? Infinity)) continue;
         const room = (px, pz) => distanceTo(shape, px, pz);
         moved = push(this.clearance(shape, margin) - room(p.x, p.z), steepest(room, p.x, p.z)) || moved;
@@ -289,6 +353,66 @@ function measureRim(isFloor, angle, limit) {
     else outside = r;
   }
   return inside;
+}
+
+/** Meters of floor left inside an uneven rim. */
+function rimLeft(radii, x, z) {
+  const turn = (Math.atan2(z, x) / (2 * Math.PI) + 1) * RIM_SAMPLES;
+  const at = Math.floor(turn);
+  const from = radii[at % RIM_SAMPLES];
+  const to = radii[(at + 1) % RIM_SAMPLES];
+  const rim = from + (to - from) * (turn - at);
+  // Measure square to the rim, not along the radius.
+  const slope = ((to - from) * RIM_SAMPLES) / (2 * Math.PI * rim);
+  // From deep inside, an uneven rim can be nearer to one side than straight ahead.
+  return ((rim - Math.hypot(x, z)) / Math.hypot(1, slope)) * RIM_TRUST;
+}
+
+/** An uneven rim, with the answer worked out ahead for every whole meter. Finding the angle is slow. */
+function rimFloor(isFloor) {
+  const radii = Float64Array.from({ length: RIM_SAMPLES }, (_, i) => (
+    measureRim(isFloor, (i * 2 * Math.PI) / RIM_SAMPLES, 80)));
+  const left = Float32Array.from({ length: RIM_GRID_SIDE ** 2 }, (_, i) => (
+    rimLeft(radii, (i % RIM_GRID_SIDE) - RIM_GRID_M, Math.floor(i / RIM_GRID_SIDE) - RIM_GRID_M)));
+  return /** @type {Floor} */ ({ kind: "rim", radii, left });
+}
+
+/** @param {number} t 0 to 1 */
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/**
+ * Height of Night Shift's floor under a cart at height `y`: the deck, the ramps with the
+ * banks beside them, and the stages. A cart below a stage's bridge is on the deck.
+ */
+function stageFloorY({ stageRamps, boxKeepOuts }) {
+  const ways = stageRamps.map(({ x, halfWidth, toeZ, crestZ, heights, sideEntry }) => {
+    const last = heights.length - 1;
+    const run = Math.abs(crestZ - toeZ);
+    const stage = boxKeepOuts.find((box) => box.x === x);
+    return {
+      x, halfWidth, toeZ, heights, last, up: Math.sign(crestZ - toeZ), step: run / last, length: run + stage.hz * 2,
+      banks: (run * sideEntry.endSegment) / last, rim: halfWidth + sideEntry.width, bankTop: heights[sideEntry.endSegment],
+    };
+  });
+  return (x, z, y) => {
+    for (const way of ways) {
+      const aside = Math.abs(x - way.x);
+      const along = (z - way.toeZ) * way.up;
+      if (along < 0 || along > way.length + WHEELS_M || aside > way.rim) continue;
+      const row = along / way.step;
+      const at = Math.min(way.last - 1, Math.floor(row));
+      const top = way.heights[at] + (way.heights[at + 1] - way.heights[at]) * Math.min(1, row - at);
+      const past = along - way.banks;
+      if (past > 0 ? aside <= way.halfWidth + WHEELS_M && y > top : aside <= way.halfWidth) return top;
+      if (past > way.banks) return 0;
+      // The banks slope down to the sides, and in a quarter circle behind the last one.
+      const width = Math.sqrt(way.rim ** 2 - Math.max(0, past) ** 2) - way.halfWidth;
+      const out = Math.max(0, aside - way.halfWidth);
+      if (out >= width) return 0;
+      return (past > 0 ? way.bankTop * (1 - smooth(past / way.banks)) : top) * smooth(1 - out / width);
+    }
+    return 0;
+  };
 }
 
 /**
@@ -337,22 +461,35 @@ export function createArenaMap(hazards, record = CONFIG.record) {
         radius: SUNDIAL_BOLLARD_RADIUS, maxY: SUNDIAL_BOLLARD_HEIGHT,
       });
     }
-    return new ArenaMap({ floor: { kind: "octagon", half: hazards.arenaHalf }, solids });
+    return new ArenaMap({
+      floor: { kind: "octagon", half: hazards.arenaHalf }, solids, floorY: hazards.podiumFloorY,
+    });
   }
   if (hazards?.isSquareArena) {
     const half = hazards.arenaHalf;
     // A rounded corner cuts the diagonal short by its radius times (√2 − 1).
     const diagonal = hazards.isOnSurface ? measureRim(hazards.isOnSurface, Math.PI / 4, half * 2) : half * Math.SQRT2;
     const corner = Math.max(0, (half * Math.SQRT2 - diagonal) / (Math.SQRT2 - 1));
-    return new ArenaMap({ floor: { kind: "square", half, corner }, solids });
+    const launchers = (hazards.acLaunchers ?? []).map(({ kind, x, z, halfWidth, maxBodyY, targetX }) => (
+      /** @type {Launcher} */ ({
+        kind: "box", x, z, hx: halfWidth, hz: halfWidth, maxY: maxBodyY,
+        liftsTo: kind === "route" ? { x: targetX } : null,
+      })));
+    const ramps = hazards.stageRamps;
+    return new ArenaMap({
+      floor: { kind: "square", half, corner }, solids, launchers, ramps,
+      floorY: ramps ? stageFloorY(hazards) : undefined, floorVelocity: hazards.floorVelocity,
+    });
   }
-  const isFloor = hazards?.isOnSurface;
-  const radii = Float64Array.from({ length: RIM_SAMPLES }, (_, i) => (
-    isFloor ? measureRim(isFloor, (i * 2 * Math.PI) / RIM_SAMPLES, 80) : hazards?.arenaHalf ?? record.radius));
+  if (hazards?.isOnSurface) {
+    return new ArenaMap({ floor: rimFloor(hazards.isOnSurface), solids, floorY: hazards.sampleFloorY });
+  }
   /** @type {Disc[]} */
   const holes = !hazards && record.centerHole?.enabled !== false
     ? [{ kind: "disc", x: 0, z: 0, radius: record.innerRadius + (record.physics?.holeClearance ?? 0) }] : [];
-  return new ArenaMap({ floor: { kind: "rim", radii, trust: isFloor ? 0.95 : 1 }, holes, solids });
+  // A round floor is a square one that is all corner.
+  const half = hazards?.arenaHalf ?? record.radius;
+  return new ArenaMap({ floor: { kind: "square", half, corner: half }, holes, solids });
 }
 
 let mapFor;

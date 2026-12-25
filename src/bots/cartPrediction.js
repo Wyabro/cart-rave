@@ -30,16 +30,20 @@ const COAST_ACCEL = 26;
 const FLOOR_LOSS = 0.9; // m/s below the speed cap that friction costs
 const LAG = 0.33; // the first of the three ticks still moves at close to the old velocity
 const REST_Y = 0.5; // a body lower than this has its wheels on a flat floor
+const LIFT_OFF_VY = 2; // a floor that falls away faster than this, in m/s, leaves the cart in the air
+const STEEPEST_VY = 12; // a floor that rises faster is a wall, not a slope
 const GRIP_VY = 2; // the controls let go when a cart rises or falls faster than this, in m/s
 
 /**
  * @typedef {{ x: number, z: number, vx: number, vz: number, yaw: number, spin: number,
- *   y: number, vy: number, boost: number }} Motion `boost`: seconds of boost left.
+ *   y: number, vy: number, floor: number, climb: number, boost: number }} Motion
+ *   `floor`: height of the floor, `climb`: how fast it rises under the cart. `y` and `vy`
+ *   count from the floor. `boost`: seconds of boost left.
  */
 
 /** @returns {Motion} */
 export function createMotion() {
-  return { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, spin: 0, y: 0, vy: 0, boost: 0 };
+  return { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, spin: 0, y: 0, vy: 0, floor: 0, climb: 0, boost: 0 };
 }
 
 /** @param {Motion} to @param {Motion} from */
@@ -52,8 +56,31 @@ export function copyMotion(to, from) {
   to.spin = from.spin;
   to.y = from.y;
   to.vy = from.vy;
+  to.floor = from.floor;
+  to.climb = from.climb;
   to.boost = from.boost;
   return to;
+}
+
+/** Seconds until a cart in the air lands. 0 on the floor. */
+export function timeToLand(m) {
+  const height = m.y - REST_Y;
+  if (height <= 0) return 0;
+  const g = -CONFIG.gravity;
+  return (m.vy + Math.sqrt(m.vy * m.vy + 2 * g * height)) / g;
+}
+
+/** Follows a floor that is not flat. A cart leaves it over a ledge or at the top of a bank. */
+export function followFloor(m, floor) {
+  const climb = Math.min(STEEPEST_VY, (floor - m.floor) / PREDICT_STEP_S);
+  const onFloor = m.y <= REST_Y;
+  if (!onFloor) m.y = Math.max(REST_Y, m.y + m.floor - floor);
+  else if (m.climb - climb > LIFT_OFF_VY) {
+    m.vy = m.climb;
+    m.y = REST_Y + m.climb * PREDICT_STEP_S + m.floor - floor;
+  }
+  m.climb = climb;
+  m.floor = floor;
 }
 
 /** Top speed the throttle can hold, friction included. */
@@ -67,10 +94,14 @@ export function cruiseSpeed(boosting) {
  * @param {number} forward
  * @param {number} turn
  * @param {boolean} pulled True inside the band around a hole that drags carts in.
+ * @param {{ x: number, z: number } | null} [belt] Velocity of a moving floor.
+ * @returns {number} Speed along the nose after the step.
  */
-export function advanceMotion(m, forward, turn, pulled) {
+export function advanceMotion(m, forward, turn, pulled, belt = null) {
   const fromX = m.vx;
   const fromZ = m.vz;
+  let fx;
+  let fz;
   m.boost -= PREDICT_STEP_S;
   if (m.y > REST_Y || m.vy > GRIP_VY) {
     m.vy += CONFIG.gravity * PREDICT_STEP_S;
@@ -88,8 +119,13 @@ export function advanceMotion(m, forward, turn, pulled) {
     m.yaw += (steady * TICKS + extra * (keep + keep * keep + keep3)) * TICK_S;
     m.spin = steady + extra * keep3;
 
-    const fx = -Math.sin(m.yaw);
-    const fz = -Math.cos(m.yaw);
+    fx = -Math.sin(m.yaw);
+    fz = -Math.cos(m.yaw);
+    if (belt) {
+      // Tires only know how fast the cart moves over the belt.
+      m.vx -= belt.x;
+      m.vz -= belt.z;
+    }
     let along = m.vx * fx + m.vz * fz;
     const slipKeep = feel.slipKeep + feel.slipAtLock * lock;
     const slip = (m.vz * fx - m.vx * fz) * slipKeep * slipKeep * slipKeep
@@ -106,6 +142,10 @@ export function advanceMotion(m, forward, turn, pulled) {
     }
     m.vx = fx * along - fz * slip;
     m.vz = fz * along + fx * slip;
+    if (belt) {
+      m.vx += belt.x;
+      m.vz += belt.z;
+    }
     if (pulled) {
       const drag = computeSquareHoleSuction(m.x, m.z, m.vx, m.vz);
       if (drag) {
@@ -116,4 +156,7 @@ export function advanceMotion(m, forward, turn, pulled) {
   }
   m.x += (m.vx + (fromX - m.vx) * LAG) * PREDICT_STEP_S;
   m.z += (m.vz + (fromZ - m.vz) * LAG) * PREDICT_STEP_S;
+  fx ??= -Math.sin(m.yaw);
+  fz ??= -Math.cos(m.yaw);
+  return fx * m.vx + fz * m.vz;
 }

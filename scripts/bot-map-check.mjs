@@ -6,7 +6,8 @@
  * It loads the arena in the game and drops a ray on every half meter. Where the ray finds
  * no floor, the map must show a drop. Where something stops a bumper between two neighboring
  * spots, the map must show a solid.
- * Any disagreement further than TOLERANCE_M from the mapped edge fails the check.
+ * Any disagreement further than TOLERANCE_M from the mapped edge fails the check. So does a
+ * floor that the map has at another height, unless a ledge that explains it is as close.
  */
 import { createServer } from "vite";
 import { chromium } from "playwright";
@@ -19,6 +20,7 @@ function compare({ world, map, RAPIER, tolerance }) {
   const CART_TOP_Y = 1.6;
   const HEADROOM_M = 2.2;
   const BUMPER_Y = 0.7;
+  const HEIGHT_TOLERANCE_M = 0.2;
   const REACH_M = 3; // scenery further out than this never carries a cart
   const HALF = 48;
   const STEP = 0.5;
@@ -29,7 +31,7 @@ function compare({ world, map, RAPIER, tolerance }) {
   const at = (i) => -HALF + i * STEP + 0.013;
   const round = (values) => values.map((value) => +value.toFixed(2));
   const heights = new Float64Array(COUNT * COUNT).fill(-Infinity);
-  const report = { floor: 0, drop: 0, walls: 0, floorMisses: [], wallMisses: [], idleSolids: [], worstEdge: 0, worstWall: 0 };
+  const report = { floor: 0, drop: 0, walls: 0, floorMisses: [], wallMisses: [], heightMisses: [], idleSolids: [], worstEdge: 0, worstWall: 0, worstHeight: 0 };
   for (let i = 0; i < COUNT; i += 1) {
     for (let j = 0; j < COUNT; j += 1) {
       const x = at(i);
@@ -54,6 +56,16 @@ function compare({ world, map, RAPIER, tolerance }) {
       if (floor !== left > 0) {
         report.worstEdge = Math.max(report.worstEdge, Math.abs(left));
         if (Math.abs(left) > tolerance) report.floorMisses.push(round([x, z, y, left]));
+      }
+      if (!floor || left <= 0 || map.solidLeft(x, z, y) < tolerance) continue;
+      for (const top of new Set([y, high])) {
+        // The ray started inside something, or landed on top of a solid such as a bollard.
+        if (top > HIGH_Y - 0.01 || map.solidLeft(x, z, top - 0.1) < tolerance) continue;
+        const gaps = [[0, 0], [tolerance, 0], [-tolerance, 0], [0, tolerance], [0, -tolerance]]
+          .map(([dx, dz]) => Math.abs(map.floorY(x + dx, z + dz, top + 0.4) - top));
+        const gap = Math.min(...gaps);
+        report.worstHeight = Math.max(report.worstHeight, gap);
+        if (gap > HEIGHT_TOLERANCE_M) report.heightMisses.push(round([x, z, top, map.floorY(x, z, top + 0.4)]));
       }
     }
   }
@@ -129,13 +141,15 @@ try {
       const result = await (await page.waitForFunction(() => window.mapCheck, null, { timeout: 90000 })).jsonValue();
       await page.close();
       if (result.error) throw Error(result.error);
-      const misses = result.floorMisses.length + result.wallMisses.length + result.idleSolids.length;
+      const misses = result.floorMisses.length + result.wallMisses.length + result.heightMisses.length + result.idleSolids.length;
       console.log(`${misses ? "FAIL" : "ok  "} ${level}: ${result.floor} floor and ${result.drop} drop spots agree within ${result.worstEdge.toFixed(2)} m,`
-        + ` ${result.walls} wall spots within ${(result.worstWall ?? Infinity).toFixed(2)} m`);
+        + ` ${result.walls} wall spots within ${(result.worstWall ?? Infinity).toFixed(2)} m,`
+        + ` heights within ${result.worstHeight.toFixed(2)} m`);
       if (misses) {
         process.exitCode = 1;
         console.log(`  floor (x, z, real height, map) ${JSON.stringify(result.floorMisses.slice(0, 12))} of ${result.floorMisses.length}`);
         console.log(`  walls (x, z, bumper height, floor left) ${JSON.stringify(result.wallMisses.slice(0, 24))} of ${result.wallMisses.length}`);
+        console.log(`  heights (x, z, real, map) ${JSON.stringify(result.heightMisses.slice(0, 24))} of ${result.heightMisses.length}`);
         console.log(`  mapped but not found ${JSON.stringify(result.idleSolids)}`);
       }
     }

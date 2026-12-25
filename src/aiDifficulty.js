@@ -440,7 +440,7 @@ export function getChaseCommitMs(difficulty) {
 }
 
 /** How long a bot drives clear after a ram before it hunts again. @type {Readonly<Record<AiDifficulty, number>>} */
-const RUN_UP_MS = Object.freeze({ easy: 3200, medium: 3000, hard: 2600 });
+const RUN_UP_MS = Object.freeze({ easy: 4000, medium: 3500, hard: 2600 });
 
 /** @param {AiDifficulty | string | null | undefined} difficulty @returns {number} */
 export function getRunUpMs(difficulty) {
