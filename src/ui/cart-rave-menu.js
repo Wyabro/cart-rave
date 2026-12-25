@@ -91,6 +91,9 @@ import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
 import { canPlayCheckout, getActiveRulesetId } from "../modes/ruleset.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.js";
+import { paintStepper, stepValue, wireStepper } from "./menuStepper.js";
+import { getCupScreenModel } from "../progression/shiftCups.js";
+import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 
 (function () {
   'use strict';
@@ -318,7 +321,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const customizeDoneBtn = $("cr-customize-done");
   const customizeBackBtn = $("cr-customize-back");
   const levelRow = $("cr-level-row");
-  const diffRow = $("cr-diff-row");
   const playerCard = $("cr-player-card");
   const nameDisplay = $("cr-name-display");
   const nameText = $("cr-name-text");
@@ -511,58 +513,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     });
   }
 
-  /**
-   * Menu context difficulty chips only (`#cr-diff-row`). Shown for Solo and for
-   * Friends pre-enter (DIFF-FRIENDS-1: `MENU_ITEMS.friends.diff = true`).
-   * Writes `settingsStore.aiDifficulty` only — no netcode import (BUNDLE-1).
-   * The Friends CHECKOUT LINE host row is built and wired in hud.js; it paints
-   * from the room latch and calls `hostSetRoomAiDifficulty`.
-   * @returns {HTMLElement[]}
-   */
-  function allMenuDiffButtons() {
-    if (!diffRow) return [];
-    return /** @type {HTMLElement[]} */ ([...diffRow.querySelectorAll(".cr-diff-btn")]);
-  }
+  // Solo writes settingsStore.aiDifficulty only. A Friends host changes the room's
+  // difficulty in the lobby (hud.js), which starts from this saved choice.
+  const DIFFICULTIES = ["easy", "medium", "hard"];
 
-  function updateDiffButtons() {
-    const current = normalizeDifficulty(
-      settingsStore.getState().aiDifficulty,
-      DEFAULT_SOLO,
-    );
-    allMenuDiffButtons().forEach((btn) => {
-      const id = btn.dataset.difficulty || "";
-      const isActive = id === current;
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
-    });
-  }
-
-  function selectDifficulty(difficulty) {
-    const next = normalizeDifficulty(difficulty, DEFAULT_SOLO);
-    const prev = normalizeDifficulty(
-      settingsStore.getState().aiDifficulty,
-      DEFAULT_SOLO,
-    );
-    if (next === prev) return;
-    settingsStore.getState().setAiDifficulty(next);
-    updateDiffButtons();
-    if (diffRow) {
-      const active = diffRow.querySelector(".cr-diff-btn.active");
-      if (active) animateLevelCardSelect(getMenuPressTarget(active));
-    }
-  }
-
-  function initDiffSelect() {
-    // * Ensure store+localStorage have a normalized value (default DEFAULT_SOLO).
-    settingsStore.getState().setAiDifficulty(
-      normalizeDifficulty(settingsStore.getState().aiDifficulty, DEFAULT_SOLO),
-    );
-    updateDiffButtons();
-    // * Bind only the menu row — lobby chips are created later in hud and must not
-    // * share this store-only handler (room latch is netcode's job).
-    allMenuDiffButtons().forEach((btn) => {
-      btn.addEventListener("click", () => selectDifficulty(btn.dataset.difficulty));
-    });
+  function currentDifficulty() {
+    return normalizeDifficulty(settingsStore.getState().aiDifficulty, DEFAULT_SOLO);
   }
 
   // * HUD-TOAST-Z-1 — the surfaces that can own the bottom-centre strip the toast lands in.
@@ -865,13 +821,14 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // * Focus restoration — remember which control opened an overlay so closing it
   // * returns focus there (keyboard + gamepad users keep their place).
-  let _lastOverlayOpener = null;
+  // * Challenges opens over the locker, so openers stack.
+  /** @type {(HTMLElement | null)[]} */
+  const _overlayOpeners = [];
   function captureOverlayOpener() {
-    _lastOverlayOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    _overlayOpeners.push(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   }
   function restoreOverlayFocus() {
-    const opener = _lastOverlayOpener;
-    _lastOverlayOpener = null;
+    const opener = _overlayOpeners.pop();
     // * Defer so focus lands after the dismiss animation flips the screen hidden.
     if (opener && opener.isConnected) requestAnimationFrame(() => opener.focus());
   }
@@ -1016,10 +973,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   /** @param {{ userDismissed?: boolean }} [opts] */
   function closeHowToScreen(opts) {
     if (!howtoScreen) return;
-    howtoScreen.querySelector("iframe")?.remove();
+    const frame = howtoScreen.querySelector("iframe");
+    if (!frame) return;
+    frame.remove();
     howtoScreen.style.display = "none";
     howtoScreen.setAttribute("aria-hidden", "true");
     if (opts?.userDismissed) restoreOverlayFocus();
+    else _overlayOpeners.pop();
   }
 
   /**
@@ -1140,6 +1100,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function initChallengesScreen() {
+    $("cr-challenges-open")?.addEventListener('click', openChallengesScreen);
     challengesDoneBtn?.addEventListener('click', closeChallengesScreen);
     wireMenuPressFeedback(challengesDoneBtn);
   }
@@ -1667,6 +1628,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   // ─── Name editing ─────────────────────────────────────────────────────────
+  function paintName() {
+    nameText.textContent = state.name;
+    const homeName = $("cr-home-name");
+    if (homeName) homeName.textContent = state.name;
+  }
+
   let nameBeforeEdit = "";
   function startNameEdit() {
     nameBeforeEdit = state.name;
@@ -1684,7 +1651,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     }
     state.name = (nameInput.value || '').trim().slice(0, CONFIG.nameMaxLength) || state.name;
     storageSet(STORAGE_KEYS.username, state.name);
-    nameText.textContent = state.name;
+    paintName();
     nameInput.style.display = 'none';
     nameDisplay.style.display = '';
   }
@@ -1694,7 +1661,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (!nextName) return false;
     state.name = nextName;
     storageSet(STORAGE_KEYS.username, state.name);
-    nameText.textContent = state.name;
+    paintName();
     return true;
   }
 
@@ -1727,7 +1694,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       if (trimmed && trimmed !== state.name) {
         state.name = trimmed;
         storageSet(STORAGE_KEYS.username, state.name);
-        nameText.textContent = state.name;
+        paintName();
       }
     }, NAME_INPUT_DEBOUNCE_MS);
   });
@@ -1748,7 +1715,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   rerollBtn.addEventListener('click', () => {
     state.name = rollHandle();
     storageSet(STORAGE_KEYS.username, state.name);
-    nameText.textContent = state.name;
+    paintName();
     animateRerollSpin(rerollBtn);
   });
 
@@ -1867,16 +1834,20 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   // ─── Button clicks ────────────────────────────────────────────────────────
   document.querySelectorAll('.cr-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (btn.dataset.open) {
+        openMenuPage(btn.dataset.open);
+        return;
+      }
+      if (btn.dataset.action === 'back') {
+        closeMenuPage();
+        return;
+      }
       if (btn.dataset.action === 'customize') {
         openCustomizeScreen();
         return;
       }
       if (btn.dataset.action === 'howto') {
         openHowToScreen();
-        return;
-      }
-      if (btn.dataset.action === 'challenges') {
-        openChallengesScreen();
         return;
       }
       if (btn.dataset.action === 'settings') {
@@ -1906,16 +1877,34 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   });
 
   // ─── Fight Night command-list selection controller ────────────────────────
-  const MENU_ITEMS = {
-    solo:       { kicker: "SOLO · VS BOTS",         desc: "Ram bots off the edge to score. Most points win.", arena: true,  diff: true },
-    // * QUICKPLAY has no arena picker: matchmaking decides the arena, so offering
-    // * the pager here promised a choice the mode does not honour.
-    quickplay:  { kicker: "QUICKPLAY · ONLINE",     desc: "Jump into a public four-cart brawl.",                        arena: false, diff: false },
-    friends:    { kicker: "FRIENDS · PRIVATE ROOM", desc: "Spin up a private room and invite your crew.",               arena: true,  diff: true },
-    customize:  { kicker: "CART DETAILING",         desc: "Try on parts, meet the staff and check your time card.",         arena: false, diff: false },
-    challenges: { kicker: "WEEKLY RESTOCK",         desc: "Weekly goals for bonus points.",                             arena: false, diff: false },
-    howto:      { kicker: "STORE POLICY",           desc: "Learn to drive, body carts, and win before closing.",        arena: false, diff: false },
-    settings:   { kicker: "STORE PREFERENCES",      desc: "Audio, graphics and controls.",                              arena: false, diff: false },
+  // Home lists the six destinations. Solo and Online open in the same column, so
+  // the arena, the cart and the hint bar stay where they are.
+  const MENU_PAGES = { home: "", solo: "SOLO", online: "ONLINE" };
+  let menuPage = "home";
+
+  const SOLO_MODES = [
+    { id: "classic", label: "CLASSIC", desc: "Ram bots off the edge. Most points win." },
+    { id: "blueLightSpecial", url: "blueLight", label: "BLUE LIGHT", key: "zoneTrial" },
+    { id: "checkoutRush", url: "checkoutRush", label: "CHECKOUT RUSH", key: "rushTrial" },
+  ];
+  const VARIATIONS = {
+    zoneTrial: [
+      ["", "STANDARD", "Stay in the blue ring."],
+      ["circuit", "CIRCUIT", "Follow the ring to 6 stops."],
+      ["cross", "CROSSFIRE", "Follow the ring on 5 long runs."],
+    ],
+    rushTrial: [
+      ["", "STANDARD", "Bank bags at green."],
+      ["outer", "OUTSIDE LANE", "Pickups spread wide."],
+      ["blackout", "BLACKOUT", "Only the neon lanes stay lit."],
+      ["gates", "RED GATES", "Avoid the toll."],
+      ["pineapple", "GOLDEN PINEAPPLE", "The pineapple is worth 5 points."],
+      ["melon", "WATERMELON", "A heavy load worth 4 points."],
+      ["eggs", "FRAGILE EGGS", "Deliver them whole for 5 points."],
+      ["mystery", "MYSTERY BAG", "Worth 1 to 6 points."],
+      ["clearance", "CLEARANCE", "Points double for 6 seconds."],
+      ["practice", "PRACTICE", "Your first delivery is protected."],
+    ],
   };
 
   // Device chip glyphs — inline SVG per project convention (the mock's ⌨/🎮 are
@@ -1939,61 +1928,142 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     playUiClick();
   }
 
-  // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
-  const soloRules = $("cr-solo-rules");
-  for (const [id, key] of [["cr-rush-trial", "rushTrial"], ["cr-zone-trial", "zoneTrial"]]) {
-    const selector = /** @type {HTMLSelectElement | null} */ ($(id));
-    if (!selector) continue;
-    selector.value = new URLSearchParams(location.search).get(key) || "";
-    if (selector.selectedIndex < 0) selector.selectedIndex = 0;
-    selector.addEventListener("change", () => {
-      const url = new URL(location.href);
-      if (selector.value) url.searchParams.set(key, selector.value);
-      else url.searchParams.delete(key);
-      history.replaceState(history.state, "", url);
-      updateContextPanel("solo");
-    });
+  // The URL holds the Solo mode and variation, the same as a deep link. Shared rooms
+  // resolve their own rules.
+  function writeUrlParam(key, value) {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", url);
   }
-  const cupButton = $("cr-cup-open");
-  if (cupButton) cupButton.hidden = !canPlayCheckout("classicRecord");
-  soloRules?.querySelectorAll("button[data-rule]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const url = new URL(window.location.href);
-      if (button.dataset.rule === "blueLightSpecial") url.searchParams.set("rules", "blueLight");
-      else if (button.dataset.rule === "checkoutRush") url.searchParams.set("rules", "checkoutRush");
-      else url.searchParams.delete("rules");
-      window.history.replaceState(window.history.state, "", url);
-      updateContextPanel("solo");
-      playUiClick();
-    });
+
+  function soloModes() {
+    return SOLO_MODES.filter((mode) => mode.id !== "checkoutRush" || canPlayCheckout(pagerLevelId()));
+  }
+
+  function soloMode() {
+    const active = getActiveRulesetId("solo", pagerLevelId());
+    return SOLO_MODES.find((mode) => mode.id === active) ?? SOLO_MODES[0];
+  }
+
+  function soloVariation(mode) {
+    const list = VARIATIONS[mode.key] ?? [];
+    const saved = new URLSearchParams(window.location.search).get(mode.key ?? "") ?? "";
+    return { list, current: list.find(([id]) => id === saved) ?? list[0] };
+  }
+
+  wireStepper($("cr-step-mode"), (direction) => {
+    const next = stepValue(soloModes(), soloMode(), direction);
+    writeUrlParam("rules", next.url);
+    syncSetup();
+    playUiClick();
+  });
+  wireStepper($("cr-step-variation"), (direction) => {
+    const mode = soloMode();
+    const { list, current } = soloVariation(mode);
+    if (!current) return;
+    writeUrlParam(mode.key, stepValue(list, current, direction)[0]);
+    syncSetup();
+    playUiClick();
+  });
+  wireStepper($("cr-step-arena"), (direction) => pageArena(direction));
+  wireStepper($("cr-step-bots"), (direction) => {
+    settingsStore.getState().setAiDifficulty(stepValue(DIFFICULTIES, currentDifficulty(), direction));
+    syncSetup();
+    playUiClick();
   });
 
-  function updateContextPanel(cmd) {
-    const meta = MENU_ITEMS[cmd] || { kicker: "", desc: "", arena: false, diff: false };
-    const kickerEl = $("cr-context-kicker");
-    const descEl = $("cr-context-desc");
-    const arenaWrap = $("cr-context-arena");
-    if (kickerEl) kickerEl.textContent = meta.kicker;
-    const rule = cmd === "solo" ? getActiveRulesetId("solo", pagerLevelId()) : "classic";
-    if (soloRules) {
-      soloRules.hidden = cmd !== "solo";
-      if (cmd === "solo") {
-        soloRules.querySelectorAll("button[data-rule]").forEach((button) => {
-          if (button.dataset.rule === "checkoutRush") button.hidden = !canPlayCheckout(pagerLevelId());
-          button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
-        });
-      }
+  function syncSetup() {
+    const mode = soloMode();
+    const modes = soloModes();
+    paintStepper($("cr-step-mode"), { index: modes.indexOf(mode), count: modes.length, text: mode.label });
+    const { list, current } = soloVariation(mode);
+    const variation = $("cr-step-variation");
+    if (variation) variation.hidden = menuPage !== "solo" || !current;
+    if (current) paintStepper(variation, { index: list.indexOf(current), count: list.length, text: current[1] });
+    const difficulty = currentDifficulty();
+    paintStepper($("cr-step-bots"), {
+      index: DIFFICULTIES.indexOf(difficulty), count: DIFFICULTIES.length, text: difficulty.toUpperCase(),
+    });
+    updateContextLine();
+  }
+
+  function campaignLine() {
+    const model = /** @type {ReturnType<typeof getCupScreenModel> & { title?: string, chapter?: number }} */ (getCupScreenModel());
+    const played = model.matches.filter((match) => match.place != null).length;
+    const count = model.matches.length;
+    return {
+      title: (model.title ?? "Produce Problems").toUpperCase(),
+      desc: `Chapter ${model.chapter ?? 1} · ` + (played < count ? `Match ${played + 1} of ${count}` : "All matches played"),
+      progress: [played, count],
+    };
+  }
+
+  /** One line beside the cart about the highlighted command. Most commands need none. */
+  function updateContextLine() {
+    const cmd = cmdButtons[cmdIndex]?.dataset.cmd;
+    /** @type {{ title?: string, desc?: string, progress?: number[] }} */
+    let line = {};
+    if (menuPage === "solo") {
+      const mode = soloMode();
+      line = { title: mode.label, desc: mode.desc ?? soloVariation(mode).current?.[2] };
+    } else if (cmd === "campaign") line = campaignLine();
+    else if (cmd === "quickplay") line = { desc: "Jump into a public four-cart brawl." };
+    else if (cmd === "friends") line = { desc: "Open a private room and share the code." };
+    const title = $("cr-context-title");
+    const desc = $("cr-context-desc");
+    const bar = $("cr-context-progress");
+    if (title) title.textContent = line.title ?? "";
+    if (desc) desc.textContent = line.desc ?? "";
+    if (bar instanceof HTMLProgressElement) {
+      bar.hidden = !line.progress;
+      if (line.progress) [bar.value, bar.max] = line.progress;
     }
-    const zoneOption = $("cr-zone-option");
-    if (zoneOption) zoneOption.hidden = rule !== "blueLightSpecial";
-    const option = $("cr-rush-option");
-    if (option) option.hidden = rule !== "checkoutRush";
-    if (descEl) {
-      descEl.hidden = rule === "checkoutRush" || rule === "blueLightSpecial";
-      descEl.textContent = meta.desc;
+  }
+
+  /** @param {string} page @param {{ focus?: string | null }} [opts] `focus` is a data-cmd. Null leaves focus alone. */
+  function showMenuPage(page, { focus = null } = {}) {
+    menuPage = page in MENU_PAGES ? page : "home";
+    root.dataset.menuPage = menuPage;
+    document.querySelectorAll("#cr-commandlist [data-page]").forEach((el) => {
+      if (!(el instanceof HTMLElement)) return;
+      const unavailable = (el.id === "cr-cup-open" && !canPlayCheckout("classicRecord"))
+        || (el.id === "cr-quit" && !isDesktopRuntime());
+      el.hidden = unavailable || !el.dataset.page?.split(" ").includes(menuPage);
+    });
+    const heading = $("cr-page-title");
+    if (heading) {
+      heading.textContent = MENU_PAGES[menuPage];
+      heading.hidden = menuPage === "home";
     }
-    if (arenaWrap) arenaWrap.hidden = !meta.arena;
-    if (diffRow) diffRow.hidden = !meta.diff;
+    // Quickplay picks its own arena. This row sets up a Friends room there.
+    const arenaLabel = $("cr-step-arena")?.querySelector(".cr-step-lbl");
+    if (arenaLabel) arenaLabel.textContent = menuPage === "online" ? "ROOM ARENA" : "ARENA";
+    cmdButtons = Array.from(document.querySelectorAll("#cr-commandlist .cr-cmd"))
+      .filter((el) => el instanceof HTMLElement && !el.hidden);
+    document.querySelectorAll("#cr-commandlist .is-selected").forEach((el) => el.classList.remove("is-selected"));
+    const index = Math.max(0, cmdButtons.findIndex((el) => el.dataset.cmd === focus));
+    cmdIndex = -1;
+    setMenuSelection(index, { silent: true });
+    syncSetup();
+    updateHintBar();
+    if (focus) cmdButtons[index]?.focus({ preventScroll: true });
+  }
+
+  function openMenuPage(page) {
+    showMenuPage(page, { focus: page === "solo" ? "solo" : "quickplay" });
+    // The page heading takes the logo's place. Free its WebGL context while it is away.
+    setMenuLogo3dSuspended(true);
+  }
+
+  /** @returns {boolean} True if a page was open. */
+  function closeMenuPage() {
+    if (menuPage === "home") return false;
+    // Leaving a locked arena on screen would name one arena and preview another.
+    if (browseLevelId) selectLevel(state.level);
+    showMenuPage("home", { focus: menuPage + "-page" });
+    setMenuLogo3dSuspended(false);
+    return true;
   }
 
   let lastCommandLabel = null;
@@ -2011,7 +2081,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     cmdIndex = next;
     cmdButtons.forEach((b, idx) => b.classList.toggle("is-selected", idx === next));
     if (changed) accentCommand(cmdButtons[next].querySelector(".cr-btn-label"), "focus");
-    updateContextPanel(cmdButtons[next].dataset.cmd);
+    updateContextLine();
     if (changed && !opts.silent) playNavTick();
   }
 
@@ -2062,7 +2132,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function updateArenaPager() {
     if (!levelRow) return;
-    if (cmdButtons[cmdIndex]?.dataset.cmd === "solo") updateContextPanel("solo");
+    syncSetup();
     const btns = Array.from(levelRow.querySelectorAll(".cr-level-btn"));
     if (!btns.length) return;
     const shownId = pagerLevelId();
@@ -2072,15 +2142,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const nameEl = $("cr-arena-name");
     const subEl = $("cr-arena-sub");
     const label = shown.querySelector(".cr-level-btn-label")?.textContent?.trim() || "";
-    const sub = (shown.querySelector(".cr-level-btn-sub")?.textContent?.trim() || "").toUpperCase();
     const idx = btns.indexOf(shown);
     const position = `${idx + 1}/${btns.length}`;
     if (nameEl) nameEl.textContent = label;
+    paintStepper($("cr-step-arena"), { index: idx, count: btns.length, text: `${label}, ${position}` });
     if (!subEl) return;
     const levelId = shown.dataset.level || "";
     subEl.classList.toggle("requires-round", !isLevelUnlocked(levelId));
     if (!isLevelUnlocked(levelId)) {
-      // * Locked: swap the flavour text for the unlock requirement, but keep `· N/M` pinned
+      // * Locked: put the unlock requirement ahead of the count, but keep `· N/M` pinned
       // * at the end so the chrome does not jump between locked and unlocked arenas. Text
       // * comes from getLevelUnlockStatus/unlockConfig — never a literal, because
       // * UNLOCK-ORDER-1 already proved hardcoded arena names go stale.
@@ -2090,7 +2160,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       subEl.replaceChildren(status.hint, count, " · " + position);
       return;
     }
-    subEl.textContent = sub ? `${sub} · ${position}` : position;
+    subEl.textContent = position;
   }
 
   /**
@@ -2126,8 +2196,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const cap = (t) => `<span class="cr-key">${t}</span>`;
     if (keysEl) {
       keysEl.innerHTML = mode === "gamepad"
-        ? `<span class="cr-hint-item">D-PAD&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("Ⓐ")}&nbsp; SELECT</span><span class="cr-hint-item cr-hint-arena">LB / RB&nbsp; ARENA</span><span class="cr-hint-item">${cap("Ⓑ")}&nbsp; BACK</span>`
-        : `<span class="cr-hint-item">WASD / ARROWS&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("↵")}&nbsp; SELECT</span><span class="cr-hint-item">${cap("M")}&nbsp; MUTE</span>`;
+        ? `<span class="cr-hint-item">D-PAD&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("Ⓐ")}&nbsp; SELECT</span><span class="cr-hint-item cr-hint-arena">LB / RB&nbsp; ARENA</span>${menuPage === "home" ? "" : `<span class="cr-hint-item">${cap("Ⓑ")}&nbsp; BACK</span>`}`
+        : `<span class="cr-hint-item">WASD / ARROWS&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("↵")}&nbsp; SELECT</span>${menuPage === "home" ? "" : `<span class="cr-hint-item">${cap("ESC")}&nbsp; BACK</span>`}<span class="cr-hint-item">${cap("M")}&nbsp; MUTE</span>`;
       measureHintBar();
     }
     if (metaEl) {
@@ -2179,21 +2249,21 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function initCommandList() {
-    cmdButtons = Array.from(document.querySelectorAll("#cr-commandlist .cr-cmd"));
-    cmdButtons.forEach((btn, idx) => {
+    document.querySelectorAll("#cr-commandlist .cr-cmd").forEach((btn) => {
+      if (!(btn instanceof HTMLButtonElement)) return;
       const label = btn.querySelector(".cr-btn-label");
+      // Mouse and keyboard share one highlight. Never take focus from a half-typed room code.
       btn.addEventListener("pointerenter", e => {
-        if (e.pointerType === "mouse") accentCommand(label, "focus");
+        if (e.pointerType === "mouse" && !btn.disabled && !(document.activeElement instanceof HTMLInputElement)) {
+          btn.focus({ preventScroll: true });
+        }
       });
       btn.addEventListener("click", () => accentCommand(label, "press"));
-      // Preview a command only on focus. Crossing the list must not replace the active rules.
-      btn.addEventListener("focus", () => setMenuSelection(idx, { silent: true }));
+      btn.addEventListener("focus", () => setMenuSelection(cmdButtons.indexOf(btn), { silent: true }));
     });
-    $("cr-arena-prev")?.addEventListener("click", () => pageArena(-1));
-    $("cr-arena-next")?.addEventListener("click", () => pageArena(1));
+    $("cr-quit")?.addEventListener("click", () => void getDesktopBridge().quit());
+    showMenuPage("home");
     updateArenaPager();
-    setMenuSelection(0, { silent: true });
-    updateHintBar();
     initGamepadTextEntry();
     const useMouse = e => {
       if (e.pointerType !== "mouse" || getInputMode() !== "gamepad") return;
@@ -2351,7 +2421,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   /** @param {boolean} suspended */
   function setMenuLogo3dSuspended(suspended) {
-    const next = Boolean(suspended);
+    // A Solo or Online heading sits where the logo goes.
+    const next = Boolean(suspended) || menuPage !== "home";
     const wasSuspended = menuLogo3dSuspended;
     menuLogo3dSuspended = next;
     if (menuLogo3dSuspended) {
@@ -2646,7 +2717,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     }
 
     t += 90;
-    const cmdRows = Array.from(document.querySelectorAll(".cr-commandlist .cr-cmd")).filter((el) => el instanceof HTMLElement);
+    const cmdRows = Array.from(document.querySelectorAll(".cr-commandlist .cr-cmd:not([hidden])")).filter((el) => el instanceof HTMLElement);
     if (cmdRows.length > 0) {
       // * Opacity only. animateMenuCardEnter writes translateY/scale inline and
       // * wipes the row's skewX(-8deg); the label's skewX(8deg) then slants the
@@ -2661,8 +2732,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     }
 
     t += 40 * cmdRows.length + 20;
-    const plate = $("cr-player-card");
-    if (plate instanceof HTMLElement) animateMenuReveal(plate, { delay: t, duration: 300, y: 12 });
+    const homeName = $("cr-home-name");
+    if (homeName) animateMenuReveal(homeName, { delay: t, duration: 300, y: 12 });
 
     const ctx = $("cr-context");
     if (ctx instanceof HTMLElement) animateMenuReveal(ctx, { delay: t + 40, duration: 300, y: 12 });
@@ -2693,7 +2764,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
 
   initLevelSelect();
-  initDiffSelect();
+  // Keep a normalized difficulty in the store and localStorage.
+  settingsStore.getState().setAiDifficulty(currentDifficulty());
   initCommandList();
   initCustomizeScreen();
   // * MENU-TACTILE-1: Desktop-only Magnetic Button micro-pull + 3D Tilt on arena cards.
@@ -2772,12 +2844,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   });
   // * Global Escape key — closes whichever overlay is open.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !e.defaultPrevented) {
-      closeActiveOverlay();
+    if (e.key === 'Escape' && !e.defaultPrevented && !closeActiveOverlay() && menuVisible()) {
+      closeMenuPage();
     }
   });
   applyPalette();
-  nameText.textContent = state.name;
+  paintName();
 
   /**
    * "2D 14H" / "7H" / "12M" — coarse store-voice countdown for the restock kicker.
@@ -2953,6 +3025,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       wireAllMenuPressFeedback();
       playMenuEntrance();
       startMenuAnimations();
+      showMenuPage("home");
       applyHowToAttract();
       if (inCupMenu) return;
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
@@ -2975,6 +3048,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       updateChallengesBadge();
       wireAllMenuPressFeedback();
       startMenuAnimations();
+      showMenuPage("home");
       applyHowToAttract();
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
       setMenuLogo3dSuspended(false);
@@ -3017,6 +3091,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     setRoomVisible(visible) {
       window.CartRave?.setMenuCartPreviewSuspended?.(visible);
       setMenuLogo3dSuspended(visible);
+      if (!visible) updateContextLine();
     },
     openCustomize(onDone) {
       afterLocker = typeof onDone === "function" ? onDone : null;

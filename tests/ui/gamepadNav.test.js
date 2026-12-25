@@ -51,8 +51,6 @@ const FIXTURE = `
   <nav id="cr-commandlist">
     <button class="cr-cmd" id="play-btn">PLAY</button>
     <button class="cr-cmd" id="customize-btn">CUSTOMIZE</button>
-  </nav>
-  <button id="cr-name-edit" data-gamepad-entry="name" type="button">EDIT NAME</button>
   <div class="cr-join" id="cr-join">
     <input class="cr-join-input" id="cr-join-code" data-gamepad-entry="room" type="text" name="room-code" placeholder="ROOM CODE" />
     <button class="cr-join-go" id="cr-join-go" type="button">GO</button>
@@ -65,6 +63,8 @@ const FIXTURE = `
     <button class="cr-diff-btn" id="cr-diff-easy" type="button">EASY</button>
     <button class="cr-diff-btn" id="cr-diff-hard" type="button">HARD</button>
   </div>
+  </nav>
+  <button id="cr-name-edit" data-gamepad-entry="name" type="button">EDIT NAME</button>
   <div id="hud-note" tabindex="0"></div>
   <input id="cr-name-input" style="display:none" />
 </div>
@@ -359,7 +359,7 @@ describe("held controller menu navigation", () => {
   it("keeps Up on the command list when Solo has focus", () => {
     document.getElementById("play-btn").focus();
     press(BTN.up);
-    expect(document.activeElement.id).toBe("customize-btn");
+    expect(document.activeElement.id).toBe("cr-diff-hard");
   });
 
   it("uses the first direction on the virtual keys and X to delete", () => {
@@ -682,8 +682,8 @@ describe("focus re-yank", () => {
     expect(document.activeElement).toBe(document.getElementById("customize-btn"));
     document.getElementById("hud-note").focus();
     idleFrames(3);
-    press(BTN.down); // reclaim CUSTOMIZE, then move once → visible name pencil
-    expect(document.activeElement).toBe(document.getElementById("cr-name-edit"));
+    press(BTN.down); // reclaim CUSTOMIZE, then move once → room code
+    expect(document.activeElement).toBe(document.getElementById("cr-join-code"));
   });
 
   it("resets stale navIndex when the scope layer changes", () => {
@@ -721,14 +721,17 @@ describe("LB/RB arena paging", () => {
     press(BTN.down);
     press(BTN.down);
     press(BTN.down);
-    press(BTN.down);
     expect(document.activeElement).toBe(document.getElementById("cr-arena-prev"));
   });
 
-  it("D-pad reaches the visible name pencil before match setup", () => {
+  it("walks the menu column in order past a narrow room-code field", () => {
+    const code = document.getElementById("cr-join-code");
+    code.getBoundingClientRect = () => new DOMRect(0, 90, 40, 20);
+    document.getElementById("customize-btn").getBoundingClientRect = () => new DOMRect(0, 40, 400, 40);
+    document.getElementById("cr-arena-prev").getBoundingClientRect = () => new DOMRect(0, 120, 400, 40);
     press(BTN.down);
     press(BTN.down);
-    expect(document.activeElement).toBe(document.getElementById("cr-name-edit"));
+    expect(document.activeElement).toBe(code);
   });
 
   it("held bumper pages one arena only (rising edge)", () => {

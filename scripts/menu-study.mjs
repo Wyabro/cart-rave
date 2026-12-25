@@ -43,7 +43,7 @@ try {
  if(!extension && mode!=="results"){
   await go(style === "locked" ? "&devUnlocks=off" : "");
   await page.waitForFunction(()=>window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"));
-  await page.focus("#cr-solo");
+  await page.focus("[data-cmd=solo-page]");
   if (style === "arena") await page.waitForSelector("#cr-root.cr-root--attract");
   if (+width > 1024) await page.waitForSelector("#cr-menu-cart-holder:not(.cr-cart-preview-loading) canvas");
   if (style === "arena" && +width > 1024) await page.waitForSelector("#cr-title-3d-host canvas");
@@ -52,11 +52,13 @@ try {
   if (style === "arena" && +width > 1024) {
     await page.focus('[data-cmd="customize"]');
     await shot("customize");
-    await page.focus("#cr-solo");
+    await click("[data-cmd=solo-page]");
+    await shot("solo");
     await click("#cr-arena-next");
     await page.waitForTimeout(2600);
     await shot("next");
     await click("#cr-arena-prev");
+    await click('[data-cmd="back"]');
     await page.waitForTimeout(1600);
   }
   await click('[data-cmd="customize"]');

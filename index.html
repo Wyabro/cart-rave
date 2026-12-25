@@ -349,119 +349,70 @@
           <span class="cr-title-3d-host" id="cr-title-3d-host" aria-hidden="true"></span>
         </h1>
 
+        <h2 class="cr-page-title" id="cr-page-title" hidden></h2>
+
+        <!-- One list, three pages. cart-rave-menu.js hides the rows whose data-page is not open. -->
         <nav class="cr-buttons cr-commandlist" id="cr-commandlist" aria-label="Main menu">
-          <button class="cr-btn cr-cmd" id="cr-solo" data-action="solo" data-cmd="solo">
+          <button class="cr-btn cr-cmd" id="cr-cup-open" data-cmd="campaign" data-page="home" aria-haspopup="dialog" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">CAMPAIGN</span></span>
+          </button>
+          <button class="cr-btn cr-cmd" data-cmd="solo-page" data-page="home" data-open="solo" type="button">
             <span class="cr-btn-inner"><span class="cr-btn-label">SOLO</span></span>
-            <span class="cr-cmd-qual">VS BOTS</span>
           </button>
-          <button class="cr-btn cr-cmd" id="cr-quickplay" data-action="quickplay" data-cmd="quickplay">
-            <span class="cr-btn-inner"><span class="cr-btn-label">QUICKPLAY</span></span>
-            <span class="cr-cmd-playing" id="cr-cmd-playing" hidden aria-live="polite"></span>
-            <span class="cr-cmd-qual">ONLINE</span>
+          <button class="cr-btn cr-cmd" data-cmd="online-page" data-page="home" data-open="online" type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">ONLINE</span></span>
           </button>
-          <button class="cr-btn cr-cmd" id="cr-friends" data-action="friends" data-cmd="friends">
-            <span class="cr-btn-inner"><span class="cr-btn-label">FRIENDS</span></span>
-            <span class="cr-cmd-qual">PRIVATE</span>
-          </button>
-          <button class="cr-btn cr-cmd" data-action="customize" data-cmd="customize" type="button">
+          <button class="cr-btn cr-cmd" data-action="customize" data-cmd="customize" data-page="home" type="button">
             <span class="cr-btn-inner"><span class="cr-btn-label">CUSTOMIZE</span></span>
           </button>
-          <button class="cr-btn cr-cmd" data-action="challenges" data-cmd="challenges" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">CHALLENGES</span></span>
-            <span class="cr-cmd-new" id="cr-cmd-new-pill" hidden>NEW</span>
-          </button>
-          <button class="cr-btn cr-cmd" data-action="howto" data-cmd="howto" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">HOW TO PLAY</span></span>
-          </button>
-          <button class="cr-btn cr-cmd" data-action="settings" data-cmd="settings" type="button">
+          <button class="cr-btn cr-cmd" data-action="settings" data-cmd="settings" data-page="home" type="button">
             <span class="cr-btn-inner"><span class="cr-btn-label">SETTINGS</span></span>
           </button>
-        </nav>
-      </div>
-
-      <!-- RIGHT RAIL: identity + room join + cart preview + selected-command context.
-           The flow layout reserves the preview only the space that remains between
-           the controls, so its measured mount gate cannot overlap either panel. -->
-      <div class="cr-right-rail">
-        <div class="cr-plate" id="cr-player-card">
-          <div class="cr-plate-hd">CART NAME</div>
-          <div class="cr-name-row">
-            <div class="cr-name-display" id="cr-name-display" aria-label="Your cart name">
-              <span id="cr-name-text"></span>
-            </div>
-            <input class="cr-name-input" id="cr-name-input" name="username" autocomplete="username" style="display:none" maxlength="12" aria-label="Your cart name" />
-            <button class="cr-plate-btn" id="cr-name-edit" data-gamepad-entry="name" type="button" title="Rename cart" aria-label="Rename cart">✎</button>
-            <button class="cr-reroll cr-plate-btn" id="cr-reroll" title="Re-roll handle" aria-label="Re-roll username">⟲</button>
-          </div>
-          <div class="cr-stats" id="cr-stats-local">
-            <div class="cr-stat"><span class="cr-stat-num" id="stat-wins">0</span><span class="cr-stat-lbl">WINS</span></div>
-            <div class="cr-stat-div"></div>
-            <div class="cr-stat"><span class="cr-stat-num" id="stat-played">0</span><span class="cr-stat-lbl">PLAYED</span></div>
-            <div class="cr-stat-div"></div>
-            <div class="cr-stat"><span class="cr-stat-num" id="stat-pts">0</span><span class="cr-stat-lbl">POINTS</span></div>
-            <div class="cr-stat-div"></div>
-            <div class="cr-stat"><span class="cr-stat-num" id="stat-solo">0</span><span class="cr-stat-lbl">SOLO</span></div>
-          </div>
-        </div>
-
-        <!-- Join by spoken code. Deliberately outside #cr-commandlist: spatial
-             WASD/arrows reach this field; letters type; arrows leave it. -->
-        <div class="cr-join" id="cr-join">
-          <input class="cr-join-input" id="cr-join-code" data-gamepad-entry="room" type="text" name="room-code"
-                 maxlength="16" placeholder="ROOM CODE" aria-label="Room code"
-                 autocomplete="off" autocapitalize="characters" spellcheck="false" />
-          <button class="cr-join-go" id="cr-join-go" type="button">
-            <span class="cr-join-go-label">GO</span>
+          <button class="cr-btn cr-cmd" id="cr-quit" data-cmd="quit" data-page="home" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">QUIT</span></span>
           </button>
-          <p class="cr-join-error" id="cr-join-error" role="alert" hidden>BAD CODE · TRY AGAIN</p>
-        </div>
 
-        <!-- Desktop menu cart holder — CartPreview owns a transparent canvas here
-             (same path as Customize), above the attract dim. -->
-        <div class="cr-menu-cart" id="cr-menu-cart-holder" aria-hidden="true" hidden></div>
+          <button class="cr-btn cr-cmd" id="cr-solo" data-action="solo" data-cmd="solo" data-page="solo" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">PLAY</span></span>
+          </button>
+          <button class="cr-btn cr-cmd" id="cr-quickplay" data-action="quickplay" data-cmd="quickplay" data-page="online" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">QUICKPLAY</span></span>
+            <span class="cr-cmd-playing" id="cr-cmd-playing" hidden aria-live="polite"></span>
+          </button>
+          <button class="cr-btn cr-cmd" id="cr-friends" data-action="friends" data-cmd="friends" data-page="online" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">FRIENDS</span></span>
+          </button>
 
-        <!-- BOTTOM-RIGHT: context panel (driven by the highlighted command) -->
-        <div class="cr-context" id="cr-context">
-          <div class="cr-context-kicker" id="cr-context-kicker">SOLO · VS BOTS</div>
-          <div id="cr-solo-rules" role="group" aria-label="Solo rules">
-            <button type="button" data-rule="classic" aria-pressed="true">Classic</button>
-            <button type="button" data-rule="blueLightSpecial" aria-pressed="false">Blue Light Special</button>
-            <button type="button" data-rule="checkoutRush" aria-pressed="false" hidden>Checkout Rush</button>
-            <button type="button" id="cr-cup-open" aria-haspopup="dialog" hidden>Campaign</button>
-          </div>
-          <label id="cr-zone-option" class="cr-variation" hidden>
-            <select id="cr-zone-trial" aria-label="Blue Light ring route">
-              <option value="">Standard · Stay in the blue ring</option>
-              <option value="circuit">Circuit · 6 stops</option>
-              <option value="cross">Crossfire · 5 long runs</option>
-            </select>
-          </label>
-          <label id="cr-rush-option" class="cr-variation" hidden>
-            <select id="cr-rush-trial" aria-label="Checkout Rush options">
-              <option value="">Standard · Bank bags at green</option>
-              <option value="outer">Outside lane · Wide pickups</option>
-              <option value="blackout">Blackout · Neon lanes</option>
-              <option value="gates">Red gates · Avoid the toll</option>
-              <option value="pineapple">Golden pineapple · 5 points</option>
-              <option value="melon">Heavy watermelon · 4 points</option>
-              <option value="eggs">Fragile eggs · 5 points</option>
-              <option value="mystery">Mystery bag · 1–6 points</option>
-              <option value="clearance">Clearance · Double for 6 seconds</option>
-              <option value="practice">Practice · First delivery protected</option>
-            </select>
-          </label>
-          <div class="cr-context-desc" id="cr-context-desc">Ram bots off the edge to score. Most points win.</div>
-
-          <div class="cr-context-arena" id="cr-context-arena">
-            <button class="cr-arena-page" id="cr-arena-prev" type="button" aria-label="Previous arena">◂</button>
-            <div class="cr-arena-display">
-              <!-- * Pre-JS paint only: updateArenaPager() overwrites both as soon as a level is
-                   * selected. Kept in sync with the FIRST radiogroup entry below so the initial
-                   * frame is not a different arena than the one about to be selected. -->
-              <div class="cr-arena-name" id="cr-arena-name">SUNDIAL STATION</div>
-              <div class="cr-arena-sub" id="cr-arena-sub">OFFSHORE SUNSET SHOWDOWN · 1/6</div>
+          <!-- Left and right change the focused row. LB and RB page the arena from anywhere. -->
+          <div class="cr-setup" id="cr-setup">
+            <div class="cr-step" id="cr-step-mode" role="slider" tabindex="0" aria-label="Mode" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" data-page="solo" hidden>
+              <span class="cr-step-lbl">MODE</span>
+              <button type="button" class="cr-step-arrow" data-step="-1" data-nav-skip="1" tabindex="-1" aria-hidden="true">◂</button>
+              <span class="cr-step-val"></span>
+              <button type="button" class="cr-step-arrow" data-step="1" data-nav-skip="1" tabindex="-1" aria-hidden="true">▸</button>
             </div>
-            <button class="cr-arena-page" id="cr-arena-next" type="button" aria-label="Next arena">▸</button>
+            <div class="cr-step" id="cr-step-variation" role="slider" tabindex="0" aria-label="Variation" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" data-page="solo" hidden>
+              <span class="cr-step-lbl">VARIATION</span>
+              <button type="button" class="cr-step-arrow" data-step="-1" data-nav-skip="1" tabindex="-1" aria-hidden="true">◂</button>
+              <span class="cr-step-val"></span>
+              <button type="button" class="cr-step-arrow" data-step="1" data-nav-skip="1" tabindex="-1" aria-hidden="true">▸</button>
+            </div>
+            <div class="cr-step" id="cr-step-arena" role="slider" tabindex="0" aria-label="Arena" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" data-page="solo online" hidden>
+              <span class="cr-step-lbl">ARENA</span>
+              <button type="button" id="cr-arena-prev" class="cr-step-arrow" data-step="-1" data-nav-skip="1" tabindex="-1" aria-hidden="true">◂</button>
+              <span class="cr-step-val">
+                <!-- Pre-JS paint only. Keep both in step with the FIRST radiogroup entry below. -->
+                <span class="cr-arena-name" id="cr-arena-name">SUNDIAL STATION</span>
+                <span class="cr-arena-sub" id="cr-arena-sub">1/6</span>
+              </span>
+              <button type="button" id="cr-arena-next" class="cr-step-arrow" data-step="1" data-nav-skip="1" tabindex="-1" aria-hidden="true">▸</button>
+            </div>
+            <div class="cr-step" id="cr-step-bots" role="slider" tabindex="0" aria-label="Bots" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" data-page="solo" hidden>
+              <span class="cr-step-lbl">BOTS</span>
+              <button type="button" class="cr-step-arrow" data-step="-1" data-nav-skip="1" tabindex="-1" aria-hidden="true">◂</button>
+              <span class="cr-step-val"></span>
+              <button type="button" class="cr-step-arrow" data-step="1" data-nav-skip="1" tabindex="-1" aria-hidden="true">▸</button>
+            </div>
             <!-- hidden radiogroup: arena data source + existing selectLevel wiring -->
             <!-- * The pager follows DOM order. Sundial, Storerooms, Cart Rave, and Night Shift
                  * form the 4-arena unlock chain (play 1 round on each arena to unlock the next).
@@ -476,11 +427,39 @@
             </div>
           </div>
 
-          <div class="cr-diff-row" id="cr-diff-row" role="radiogroup" aria-label="Choose bot difficulty">
-            <button type="button" class="cr-diff-btn" data-difficulty="easy" data-colorkey="secondary" aria-pressed="false"><span class="cr-diff-btn-inner"><span class="cr-diff-btn-label">EASY</span></span></button>
-            <button type="button" class="cr-diff-btn" data-difficulty="medium" data-colorkey="primary" aria-pressed="false"><span class="cr-diff-btn-inner"><span class="cr-diff-btn-label">MEDIUM</span></span></button>
-            <button type="button" class="cr-diff-btn" data-difficulty="hard" data-colorkey="p2" aria-pressed="false"><span class="cr-diff-btn-inner"><span class="cr-diff-btn-label">HARD</span></span></button>
+          <!-- Join by spoken code. Letters type in the field; arrows leave it. -->
+          <div class="cr-join" id="cr-join" data-page="online" hidden>
+            <input class="cr-join-input" id="cr-join-code" data-gamepad-entry="room" type="text" name="room-code"
+                   maxlength="16" placeholder="ROOM CODE" aria-label="Room code"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button class="cr-join-go" id="cr-join-go" type="button">
+              <span class="cr-join-go-label">JOIN</span>
+            </button>
+            <p class="cr-join-error" id="cr-join-error" role="alert" hidden>BAD CODE · TRY AGAIN</p>
           </div>
+
+          <button class="cr-btn cr-cmd" data-action="howto" data-cmd="howto" data-page="solo" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">HOW TO PLAY</span></span>
+          </button>
+          <button class="cr-btn cr-cmd" data-action="back" data-cmd="back" data-page="solo online" hidden type="button">
+            <span class="cr-btn-inner"><span class="cr-btn-label">BACK</span></span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- RIGHT RAIL: cart name, the 3D cart, and one line about the highlighted command.
+           The cart owns all the space the other two leave. -->
+      <div class="cr-right-rail">
+        <div class="cr-home-name" id="cr-home-name"></div>
+
+        <!-- Desktop menu cart holder. CartPreview owns a transparent canvas here
+             (same path as Customize), above the attract dim. -->
+        <div class="cr-menu-cart" id="cr-menu-cart-holder" aria-hidden="true" hidden></div>
+
+        <div class="cr-context" id="cr-context">
+          <div class="cr-context-title" id="cr-context-title"></div>
+          <div class="cr-context-desc" id="cr-context-desc"></div>
+          <progress class="cr-context-progress" id="cr-context-progress" aria-label="Campaign progress" hidden></progress>
         </div>
       </div>
 
@@ -516,9 +495,29 @@
           <button type="button" data-station="locker"><svg viewBox="0 0 24 24"><path d="M5 2h14v20H5zM9 6h6M9 9h6M9 14v3"/></svg>Locker</button>
           <button type="button" data-station="staff"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM14 10h4m-4 4h4M6 16q3-5 6 0"/><circle cx="9" cy="10" r="2"/></svg>Staff Board</button>
           <button type="button" data-station="card"><svg viewBox="0 0 24 24"><path d="M5 2h14v20H5zM9 7h6m-6 4h6m-6 5 2 2 4-4"/></svg>Time Card</button>
+          <button type="button" id="cr-challenges-open"><svg viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3q0 5 4 6m10-6h4q0 5-4 6m-5 4v4m-4 2h8"/></svg>Challenges<span class="cr-cmd-new" id="cr-cmd-new-pill" hidden>NEW</span></button>
         </nav>
       </header>
       <section class="lk-stage" aria-label="Cart preview">
+        <div class="cr-plate" id="cr-player-card">
+          <div class="cr-name-row">
+            <div class="cr-name-display" id="cr-name-display" aria-label="Your cart name">
+              <span id="cr-name-text"></span>
+            </div>
+            <input class="cr-name-input" id="cr-name-input" name="username" autocomplete="username" style="display:none" maxlength="12" aria-label="Your cart name" />
+            <button class="cr-plate-btn" id="cr-name-edit" data-gamepad-entry="name" type="button" title="Rename cart" aria-label="Rename cart">✎</button>
+            <button class="cr-reroll cr-plate-btn" id="cr-reroll" title="Re-roll handle" aria-label="Re-roll username">⟲</button>
+          </div>
+          <div class="cr-stats" id="cr-stats-local">
+            <div class="cr-stat"><span class="cr-stat-num" id="stat-wins">0</span><span class="cr-stat-lbl">WINS</span></div>
+            <div class="cr-stat-div"></div>
+            <div class="cr-stat"><span class="cr-stat-num" id="stat-played">0</span><span class="cr-stat-lbl">PLAYED</span></div>
+            <div class="cr-stat-div"></div>
+            <div class="cr-stat"><span class="cr-stat-num" id="stat-pts">0</span><span class="cr-stat-lbl">POINTS</span></div>
+            <div class="cr-stat-div"></div>
+            <div class="cr-stat"><span class="cr-stat-num" id="stat-solo">0</span><span class="cr-stat-lbl">SOLO</span></div>
+          </div>
+        </div>
         <div class="lk-lockers" aria-hidden="true">
           <i>126</i><i>127</i><i>128</i><i>129</i><i>130</i>
         </div>

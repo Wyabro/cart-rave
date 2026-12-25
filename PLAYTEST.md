@@ -87,6 +87,12 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-32 · Main menu
+
+- [ ] Open each main menu item with a mouse, a keyboard and a controller. Check that B or Escape returns to the item you came from. Check that the cart stays beside Home, Solo and Online.
+- [ ] In Solo, change mode, variation, arena and bots, then press Play. In Online, type a room code and join. Change arena with LB and RB on both screens.
+- [ ] In Customize, rename the cart, re-roll it and open Challenges. Check that the new name shows on the main menu. Quit the desktop build from the menu.
+
 ### UI-31 · Round finish
 
 1. Check the score popup, combo, Match Point and Sudden Death from the driving camera. Check that the KO receipt clears the touch stick.
