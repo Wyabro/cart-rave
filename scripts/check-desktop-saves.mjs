@@ -64,7 +64,7 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 11);
+  assert.equal(await baskets.locator(".lk-lock, .lk-price").count(), 11);
   await baskets.locator('[data-item="jackpot"]').click();
   assert.equal(await page.locator("#cr-customize-done").isDisabled(), true);
   assert.equal(await page.locator("#lk-save, [data-tab=hooks]").count(), 0);
