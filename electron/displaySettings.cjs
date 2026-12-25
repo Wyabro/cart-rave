@@ -55,9 +55,12 @@ function windowSizes(display) {
     .map(([width, height]) => ({ width, height }));
 }
 
+/** Scaled displays report sizes rounded up, such as 1441 for 1440. Panels have even sizes. */
+const panelPixels = (value, scaleFactor) => Math.floor(Math.round(value * scaleFactor) / 2) * 2;
+
 /** Fullscreen resolutions in the display's own shape, largest first. The first is native. */
 function fullscreenSizes({ size, scaleFactor }) {
-  const native = { width: Math.round(size.width * scaleFactor), height: Math.round(size.height * scaleFactor) };
+  const native = { width: panelPixels(size.width, scaleFactor), height: panelPixels(size.height, scaleFactor) };
   const lower = FULLSCREEN_HEIGHTS
     .filter((height) => height < native.height - 8)
     .reverse()

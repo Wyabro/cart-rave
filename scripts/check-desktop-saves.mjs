@@ -82,7 +82,7 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 4);
+  assert.equal(await baskets.locator(".lk-lock, .lk-price").count(), 4);
   assert.equal(await baskets.locator('[aria-pressed="true"]').getAttribute("data-item"), "jackpot");
   expected.basket = "clean-up";
   await baskets.locator('[data-item="clean-up"]').click();

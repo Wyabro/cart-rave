@@ -38,6 +38,9 @@ describe("desktop display file", () => {
 
   it("lists fullscreen resolutions in the monitor's shape, native first", () => {
     expect(desktop.fullscreenSizes(uhd150)[0]).toEqual({ width: 3840, height: 2160 });
+    // A 3440 x 1440 monitor at 131%.
+    expect(desktop.fullscreenSizes({ size: { width: 2621, height: 1098 }, scaleFactor: 1.3125 })[0])
+      .toEqual({ width: 3440, height: 1440 });
     const deck = desktop.fullscreenSizes({ size: { width: 1280, height: 800 }, scaleFactor: 1 });
     expect(deck).toEqual([{ width: 1280, height: 800 }, { width: 1152, height: 720 }]);
   });
@@ -63,9 +66,14 @@ describe("frame limit", () => {
   };
 
   it("averages the limit on faster monitors", () => {
-    expect(run(60, 144)).toBeGreaterThan(58);
-    expect(run(60, 144)).toBeLessThan(63);
-    expect(run(30, 60)).toBeCloseTo(30, 0);
+    for (const hz of [60, 75, 120, 144, 165, 240, 280, 360]) {
+      for (const limit of [30, 60, 120, 144]) {
+        if (hz <= limit) continue;
+        const label = `${limit} at ${hz} Hz`;
+        expect(run(limit, hz), label).toBeGreaterThan(limit * 0.97);
+        expect(run(limit, hz), label).toBeLessThan(limit * 1.055);
+      }
+    }
   });
 
   it("drops nothing when the monitor is at or just above the limit", () => {

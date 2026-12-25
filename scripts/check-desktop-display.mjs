@@ -17,7 +17,7 @@ await mkdir(shots, { recursive: true });
 async function open(run) {
   const app = await _electron.launch({
     ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
-    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--quality=low"],
+    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low"],
     env,
   });
   try {
@@ -64,8 +64,9 @@ await open(async ({ page, openGraphics, full, size, state, buffer, key }) => {
   await page.selectOption("#cr-resolution", picked.width + "x" + picked.height);
   await page.waitForFunction(() => window.__cartClashDesktop.getDisplay().then(s => s.windowSize.width === Number(document.getElementById("cr-resolution").value.split("x")[0])));
   await page.waitForTimeout(500);
+  // Fractional display scaling rounds the window up by a few pixels.
   const scale = await page.evaluate(() => devicePixelRatio);
-  assert.ok(Math.abs((await size())[0] * scale - picked.width) <= 2, "window " + await size());
+  assert.ok(Math.abs((await size())[0] * scale - picked.width) <= 6, "window " + await size());
   console.log("Window size", picked);
 
   await page.click('[data-fullscreen="true"]');
