@@ -260,9 +260,10 @@ function navigateSpatial(dir, focusables, gamepadIndex = undefined, hapticNow = 
     : (focusables[navIndex] || focusables[0]);
 
   if (!currentEl) return;
-  if (currentEl.closest?.("#cr-commandlist") && dir === "up") {
+  // * The menu is one column. Walk it in order, so a narrow room-code field is not skipped.
+  if (currentEl.closest?.("#cr-commandlist") && (dir === "up" || dir === "down")) {
     const commands = focusables.filter(el => el.closest?.("#cr-commandlist"));
-    const next = (commands.indexOf(currentEl) - 1 + commands.length) % commands.length;
+    const next = (commands.indexOf(currentEl) + (dir === "up" ? -1 : 1) + commands.length) % commands.length;
     setFocus(commands[next], focusables, gamepadIndex, hapticNow);
     return;
   }

@@ -52,7 +52,7 @@ if (process.argv.includes("--early-panels")) {
       assert.ok(await screen.isVisible(), panel);
       await page.keyboard.press("Escape");
       await screen.waitFor({ state: "hidden" });
-      await page.locator("#cr-solo").click({ trial: true });
+      await page.locator("[data-cmd=solo-page]").click({ trial: true });
       console.log("Early panel passed", manifest.bundle, panel);
     }, panel);
   }

@@ -62,10 +62,16 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
   }
   await go("");
   await page.waitForFunction(()=>window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"));
-  await page.focus("#cr-solo");
+  await page.focus("[data-cmd=solo-page]");
   await page.waitForTimeout(1800);
   for (const name of ["settings","challenges","howto"]) {
-    await click('[data-cmd="'+name+'"]');
+    if(name==="challenges") {
+      await click('[data-cmd="customize"]');
+      await click("#cr-challenges-open");
+    } else {
+      if(name==="howto") await click("[data-cmd=solo-page]");
+      await click('[data-cmd="'+name+'"]');
+    }
     await page.waitForSelector("#cr-"+name+"-screen");
     if(name==="settings") {
       await click("#cr-settings-mute-btn");
@@ -83,6 +89,8 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
       }
     } else await shot(name);
     await click("#cr-"+name+"-back");
+    if(name==="challenges") await page.keyboard.press("Escape");
+    if(name==="howto") await click("[data-cmd=back]");
   }
   for(const [target,view] of [["#cr-name-edit","keyboard"],["#cr-join-code","code"]]) {
     await page.dispatchEvent(target,"cartrave:gamepad-activate");
@@ -90,7 +98,6 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
     await shot(view);
     await click('[data-gamepad-keyboard-action="cancel"]');
   }
-  await page.focus("#cr-solo");
   await click("#cr-cup-open");
   await page.waitForSelector("#cr-cup-scene[open]");
   await esc();
