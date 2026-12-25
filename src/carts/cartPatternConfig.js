@@ -33,7 +33,7 @@ export const CART_PATTERNS = {
   dots: { label: "Circuit", description: "Neon traces racing out of a bright chip" },
   waves: { label: "Waves", description: "Rows of curling surf with a bright crest" },
   // Keep the original IDs for saved choices, unlock progress and multiplayer.
-  bolt: { label: "Storm", description: "Lightning and storm clouds edged in rainbow light" },
+  bolt: { label: "Storm", description: "Forked lightning with a rainbow core" },
   honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
   diamond: { label: "Diamond", description: "Brilliant-cut stones that catch a passing light" },
   cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
