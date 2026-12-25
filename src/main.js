@@ -35,6 +35,7 @@ import "./ui/styles/notices.css";
 import "./ui/styles/menuPages.css";
 import * as THREE from "three";
 import {
+  applyBrightness,
   createRendererAsync,
   getActiveRendererBackend,
   createScene,
@@ -97,6 +98,7 @@ import {
   wireMenuAudioControlsOnce,
 } from "./ui/audioControls.js";
 import { registerGraphicsToggleHandlers } from "./ui/graphicsToggles.js";
+import { applySavedDisplay } from "./ui/displaySettings.js";
 import { createCameraFraming } from "./ui/cameraFraming.js";
 import { createMenuStats } from "./ui/menuStats.js";
 import { getRoundClockNowMs, getRoundRemainingMs } from "./roundClock.js";
@@ -1073,7 +1075,12 @@ async function main() {
     },
     applyQualityTier: (tier) => handleQualityTierChange(tier),
     applyMotionBlur: () => syncMotionBlur(composer),
+    applyDisplay: () => {
+      applyBrightness(renderer);
+      updateViewport();
+    },
   });
+  applySavedDisplay();
 
   window.addEventListener("resize", updateViewport);
   enableModeMenuButtons();

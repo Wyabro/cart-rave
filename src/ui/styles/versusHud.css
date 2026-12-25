@@ -32,7 +32,7 @@ html:root {
     --foot:max(var(--margin),env(safe-area-inset-bottom));
     --label-size:clamp(13px,1.04vw,23px);
     --digit-size:clamp(21px,1.8vw,40px);
-    --mini:clamp(11px,.85vw,18px);
+    --mini:clamp(12px,.85vw,18px);
     --hud-pad:var(--margin);
     --col:clamp(214px,17vw,400px);
     --clock:var(--hud-info);
@@ -293,7 +293,7 @@ html:root {
       transform:translateX(-50%); pointer-events:none;
     }
     .hud-boost-value { font-size:calc(.17 * var(--dock)); text-align:center; color:var(--meter) }
-    .hud-boost-label { font-size:clamp(11px,.82vw,22px); letter-spacing:.09em }
+    .hud-boost-label { font-size:clamp(12px,.82vw,22px); letter-spacing:.09em }
     .hud-combo-badge { border:0; border-left:4px solid var(--hud-live); padding-inline:12px; transition:opacity .14s }
     .hud-feed-row { border-radius:22px }
     .hud-status[data-beat] {

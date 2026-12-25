@@ -50,6 +50,11 @@ export const STORAGE_KEYS = {
   /** Ultra motion blur ("on"/"off") and strength (0 to 100). */
   motionBlur: "cartRaveMotionBlur",
   motionBlurStrength: "cartRaveMotionBlurStrength",
+  /** Frames per second cap (0 = follow the monitor), 3D resolution % and brightness %. */
+  frameLimit: "cartRaveFrameLimit",
+  renderScale: "cartRaveRenderScale",
+  brightness: "cartRaveBrightness",
+  showFps: "cartRaveShowFps",
   fightHints: "cartRaveFightHints",
   turnSensitivity: "cartRaveTurnSensitivity",
   slowTurning: "cartRaveSlowTurning",
