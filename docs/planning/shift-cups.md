@@ -185,13 +185,13 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 
 ### Basket collections
 
-**Confirmed access.** Preserve the original eight baskets for players who owned them, including their equipped basket. New players start with Groceries. Every other basket is a feat or costs Clash Points. Show the goal or price beside the preview. Keep these goals separate from the 30 campaign stamps.
+**Confirmed access.** Preserve the original eight baskets for players who owned them, including their equipped basket. New players start with Groceries. Every other basket is a feat or costs Store Credit. Show the goal or price beside the preview. Keep these goals separate from the 30 campaign stamps.
 
-**Feats and prices.** Claw Machine and Jackpot stay feats. The other nine baskets cost [Clash Points](#clash-points). Claw Machine tracks a single round. Jackpot counts 7 wins, 7 knockouts and 7 spills caused across rounds, and stops each reel at 7. The optional 10-stamp campaign basket would be an additional collection.
+**Feats and prices.** Claw Machine and Jackpot stay feats. The other nine baskets cost [Store Credit](#store-credit). Claw Machine tracks a single round. Jackpot counts 7 wins, 7 knockouts and 7 spills caused across rounds, and stops each reel at 7. The optional 10-stamp campaign basket would be an additional collection.
 
-### Clash Points
+### Store Credit
 
-**Approved by Wyatt on December 24, 2026.** Rounds and challenges pay Clash Points. 27 cosmetics cost points. Five stay feats. Campaign stamps, employees and arenas never go on sale. Points are never sold for money. The [unlock table](../../src/unlockConfig.js) holds every price, and the [wallet](../../src/stores/wallet.js) holds every payout.
+**Approved by Wyatt on December 24, 2026.** Wyatt chose the name Store Credit the same day. Rounds and challenges pay Store Credit. 27 cosmetics cost points. Five stay feats. Campaign stamps, employees and arenas never go on sale. Points are never sold for money. The [unlock table](../../src/unlockConfig.js) holds every price, and the [wallet](../../src/stores/wallet.js) holds every payout.
 
 | Pays | Points |
 |---|---|

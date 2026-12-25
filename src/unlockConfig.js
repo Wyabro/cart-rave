@@ -63,7 +63,7 @@ const E = PROGRESSION_EVENTS;
 /**
  * An item is free, a feat, or for sale.
  * - Feat: `event` and `goal`, with an optional second route in `alternate`.
- * - For sale: `price` in Clash Points. `was` lists the retired goals. A profile
+ * - For sale: `price` in Store Credit. `was` lists the retired goals. A profile
  *   from before the shop turns its progress toward them into points once.
  * @typedef {{ free?: boolean, price?: number, title?: string, was?: Array<[string, number]>, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }} CosmeticUnlock
  */
@@ -80,7 +80,7 @@ export const rarityRank = (/** @type {{ free?: boolean, price?: number } | undef
 export const rarityOf = (/** @type {{ free?: boolean, price?: number } | undefined} */ def) => RARITIES[rarityRank(def)];
 
 /** @param {number} price @param {...[string, number]} was @returns {CosmeticUnlock} */
-const sale = (price, ...was) => ({ price, was, hint: `${price.toLocaleString("en-US")} Clash Points` });
+const sale = (price, ...was) => ({ price, was, hint: `${price.toLocaleString("en-US")} Store Credit` });
 
 /** Cubes needs 150 KOs. A profile with KOs from before the shop keeps this goal. */
 export const OLD_CUBES_GOAL = 50;

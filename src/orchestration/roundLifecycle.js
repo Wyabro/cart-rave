@@ -246,7 +246,7 @@ export function createRoundLifecycle(deps) {
   let soloPauseCountdownRemainingMs = null;
   /** @type {Set<string>} */
   let challengesCompleteAtRoundStart = new Set();
-  // Clash Points for the receipt: the round's own pay, and the total before it.
+  // Store Credit for the receipt: the round's own pay, and the total before it.
   let roundPay = 0;
   let earnedAtRoundStart = 0;
   function snapshotChallengesAtRoundStart() {
@@ -880,7 +880,7 @@ function updateResultsOverlay() {
       for (const { label, rewards } of [
         { label: "CHALLENGE COMPLETE", rewards: completedThisMatch },
         { label: "UNLOCKED", rewards: [...roundUnlocks] },
-        { label: "CLASH POINTS", rewards: [
+        { label: "STORE CREDIT", rewards: [
           roundPay && `+${roundPay}`, challengePay > 0 && `+${challengePay} CHALLENGE`,
         ].filter(Boolean) },
       ]) {

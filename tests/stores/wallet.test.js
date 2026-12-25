@@ -17,7 +17,7 @@ const load = async () => {
 const saved = () => [K.walletA, K.walletB].map(key => JSON.parse(localStorage.getItem(key)))
   .filter(Boolean).sort((a, b) => b.revision - a.revision)[0].data;
 
-describe("Clash Points wallet", () => {
+describe("Store Credit wallet", () => {
   it("pays for finishing, winning, KOs and spills, and caps the fight share", async () => {
     const { w } = await load();
     expect(w.payRound({ won: false, kos: 0, spills: 0 })).toBe(40);
