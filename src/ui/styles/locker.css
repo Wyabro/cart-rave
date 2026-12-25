@@ -116,11 +116,18 @@
 #cr-customize-cart-holder {position:absolute;inset:4% 0 6%;z-index:2;cursor:grab;touch-action:none;display:grid;place-items:center}
 #cr-customize-cart-holder:active {cursor:grabbing}
 #cr-customize-cart-holder :is(canvas,svg) {display:block;width:100%;height:100%;position:absolute;inset:0}
+/* Fade the close-up shots out at the canvas edge instead of cutting them off. */
+#cr-customize-cart-holder canvas {
+  mask-image:linear-gradient(to right,transparent,#000 9% 91%,transparent),linear-gradient(#000 84%,transparent);
+  mask-composite:intersect;
+}
 .lk-locked #cr-customize-cart-holder {filter:brightness(0) drop-shadow(0 0 15px var(--cart-ink))}
 #cr-customize-cart-shadow {position:absolute;z-index:1;bottom:13%;left:16%;width:68%;height:15%;opacity:.25}
 .lk-turn {bottom:2%;gap:.34em}
 #cr-customize-screen .lk-turn button {background:#101023cf;color:#dcdef7}
-#cr-customize-screen .lk-turn button:not([data-turn="0"]) {font-size:22px;padding:0;width:44px}
+#cr-customize-screen .lk-turn button:not([data-view-reset]) {padding:0;width:44px;display:grid;place-items:center}
+.lk-turn button {touch-action:manipulation;user-select:none}
+.lk-turn svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .lk-unit {
   display:flex;flex-direction:column;gap:var(--gutter);min-height:0;
   padding:var(--gutter);border:2px solid #494266;border-radius:15px;
@@ -218,7 +225,9 @@
   .lk-front b {font-size:17px}
   .lk-front span {font-size:9px}
   .lk-turn {flex-direction:column;right:4px;left:auto;transform:none;bottom:6%}
-  #cr-customize-screen .lk-turn button[data-turn="0"] {font-size:10px;width:44px;padding:.2em;white-space:normal}
+  #cr-customize-screen .lk-turn button[data-view-reset] {font-size:10px;width:44px;padding:.2em;white-space:normal}
+  /* Pinch zooms here. Five stacked buttons do not fit. */
+  #cr-customize-screen .lk-turn button[data-zoom] {display:none}
   #cr-customize-cart-holder {inset:0}
   .lk-unit {border-radius:8px}
   .lk-unit>header strong {font-size:1.2em}

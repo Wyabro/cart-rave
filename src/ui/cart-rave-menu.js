@@ -756,7 +756,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     if (!customizeCartHolder) return;
     if (cartPreview) {
       cartPreview.resume();
-      cartPreview.resetTurntable();
+      locker?.frame({ snap: true });
       syncCartPreviewLook();
       return;
     }
@@ -774,7 +774,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
         cartPreview = new CartPreview();
         cartPreview.init(holder);
         recordDiagEvent("attract", "customizePreviewMount", { tier: getQualityTier() });
-        cartPreview.resetTurntable();
+        locker?.frame({ snap: true });
         syncCartPreviewLook();
         if (!isCustomizeScreenOpen()) cartPreview.pause();
       })

@@ -525,9 +525,11 @@
         <div id="cr-customize-cart-shadow"></div>
         <div id="cr-customize-cart-holder"></div>
         <div class="lk-turn">
-          <button type="button" data-turn="-1" aria-label="Rotate left">↶</button>
-          <button type="button" data-turn="0" aria-label="Reset view">Reset view</button>
-          <button type="button" data-turn="1" aria-label="Rotate right">↷</button>
+          <button type="button" data-yaw="-1" aria-label="Turn left" title="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M7 1.5v4.8h4.8"/></svg></button>
+          <button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button type="button" data-view-reset aria-label="Reset view">Reset</button>
+          <button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button type="button" data-yaw="1" aria-label="Turn right" title="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M17 1.5v4.8h-4.8"/></svg></button>
         </div>
       </section>
       <section class="lk-unit" aria-label="Locker contents">
@@ -574,7 +576,7 @@
         <button type="button" id="lk-revert">Undo changes</button>
         <div class="cr-screen-hint" data-mode="kb">
           <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
-          <span class="cr-screen-hint-item" data-hint-pad><kbd>LB / RB</kbd> STATION &nbsp; <kbd>RS</kbd> ROTATE &nbsp; <kbd>Ⓑ</kbd> BACK</span>
+          <span class="cr-screen-hint-item" data-hint-pad><kbd>LB / RB</kbd> STATION &nbsp; <kbd>RS</kbd> TURN &nbsp; <kbd>LT / RT</kbd> ZOOM &nbsp; <kbd>Ⓑ</kbd> BACK</span>
         </div>
         <button class="cr-overlay-done" type="button" id="cr-customize-done">Equip</button>
       </footer>
