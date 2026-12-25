@@ -68,6 +68,17 @@ const E = PROGRESSION_EVENTS;
  * @typedef {{ free?: boolean, price?: number, title?: string, was?: Array<[string, number]>, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }} CosmeticUnlock
  */
 
+/** Rarity sets the price. Judge it by how special the item looks on the cart. */
+const COMMON = 200, RARE = 500, EPIC = 1000;
+const RARITIES = ["", "Common", "Rare", "Epic", "Legendary"];
+
+/** Shelf position: free items, then each price, then the feats no points can buy. */
+export const rarityRank = (/** @type {{ free?: boolean, price?: number } | undefined} */ def) =>
+  !def || def.free ? 0 : def.price ? [COMMON, RARE, EPIC].indexOf(def.price) + 1 : 4;
+
+/** @returns {string} Empty for free items. */
+export const rarityOf = (/** @type {{ free?: boolean, price?: number } | undefined} */ def) => RARITIES[rarityRank(def)];
+
 /** @param {number} price @param {...[string, number]} was @returns {CosmeticUnlock} */
 const sale = (price, ...was) => ({ price, was, hint: `${price.toLocaleString("en-US")} Clash Points` });
 
@@ -79,13 +90,13 @@ export const PATTERN_UNLOCKS = {
   classic: { free: true, hint: "Default look" },
   stripes: { free: true, hint: "Default pattern" },
   checker: { free: true, hint: "Default pattern" },
-  chevron: sale(200, [E.ROUND_COMPLETE, 2]),
-  starburst: sale(500, [E.SPILL, 12]),
-  barcode: sale(500, [E.ROUND_SCORED, 8]),
-  honeycomb: sale(500, [E.KO_VOID, 6]),
-  dots: sale(1000, [E.COMBO_T2, 8]),
-  waves: sale(1000, [E.COMBO_T3, 5]),
-  diamond: sale(1000, [E.KO_VOID, 30]),
+  dots: sale(COMMON, [E.COMBO_T2, 8]),
+  waves: sale(COMMON, [E.COMBO_T3, 5]),
+  honeycomb: sale(RARE, [E.KO_VOID, 6]),
+  diamond: sale(RARE, [E.KO_VOID, 30]),
+  chevron: sale(EPIC, [E.ROUND_COMPLETE, 2]),
+  starburst: sale(EPIC, [E.SPILL, 12]),
+  barcode: sale(EPIC, [E.ROUND_SCORED, 8]),
   bolt: { event: E.SUDDEN_DEATH_WIN, goal: 3, alternate: { event: E.ROUND_WIN, goal: 12 }, hint: "3 Sudden Death wins or 12 wins" },
   cubes: { event: E.KO_VOID, goal: 150, hint: "150 KOs" },
 };
@@ -93,36 +104,36 @@ export const PATTERN_UNLOCKS = {
 /** @type {Record<string, CosmeticUnlock>} */
 export const SUNGLASSES_UNLOCKS = {
   silverMirror: { free: true, hint: "Default shades" },
-  sunsetMirror: sale(200, [E.ROUND_COMPLETE, 4]),
-  lagoonMirror: sale(200, [E.SPILL, 8]),
-  roseMirror: sale(200, [E.ROUND_WIN, 2]),
-  pearlMirror: sale(200, [E.ROUND_SCORED, 5]),
-  redMirror: sale(500, [E.SUDDEN_DEATH_WIN, 1], [E.ROUND_WIN, 4]),
-  blueMirror: sale(500, [E.SPILL, 25]),
-  hazardMirror: sale(500, [E.ROUND_WIN, 5]),
-  obsidianMirror: sale(500, [E.ROUND_COMPLETE, 10]),
-  goldMirror: sale(1000, [E.KO_VOID, 20]),
-  purpleMirror: sale(1000, [E.KO_AGGRESSOR, 5], [E.KO_VOID, 35]),
+  blueMirror: sale(COMMON, [E.SPILL, 25]),
+  redMirror: sale(COMMON, [E.SUDDEN_DEATH_WIN, 1], [E.ROUND_WIN, 4]),
+  purpleMirror: sale(COMMON, [E.KO_AGGRESSOR, 5], [E.KO_VOID, 35]),
+  roseMirror: sale(COMMON, [E.ROUND_WIN, 2]),
+  obsidianMirror: sale(RARE, [E.ROUND_COMPLETE, 10]),
+  hazardMirror: sale(RARE, [E.ROUND_WIN, 5]),
+  sunsetMirror: sale(RARE, [E.ROUND_COMPLETE, 4]),
+  lagoonMirror: sale(RARE, [E.SPILL, 8]),
+  goldMirror: sale(EPIC, [E.KO_VOID, 20]),
+  pearlMirror: sale(EPIC, [E.ROUND_SCORED, 5]),
   greenMirror: { event: E.UNTOUCHABLE, goal: 1, hint: "Win without spilling" },
 };
 
 /** Custom hue slider. */
-const CUSTOM_COLOR_UNLOCK = sale(200, [E.ROUND_COMPLETE, 3]);
+const CUSTOM_COLOR_UNLOCK = sale(COMMON, [E.ROUND_COMPLETE, 3]);
 
 /**
  * Feats count independent lifetime totals. Claw Machine uses a single completed round.
  * @type {Record<string, { title?: string, hint: string, price?: number, was?: Array<[string, number]>, goals?: Array<[string, number]> }>}
  */
 export const BASKET_UNLOCKS = {
-  "breakfast-of-champions": sale(200, [E.ROUND_WIN, 1]),
-  "sweet-tooth": sale(200, [E.ROUND_SCORED, 3]),
-  "splash-pack": sale(200, [E.SPILL, 5]),
-  "clean-up": sale(500, [E.SPILL, 10]),
-  "rave-crew": sale(500, [E.COMBO_T2, 3]),
-  "triple-scoop": sale(500, [E.ROUND_WIN, 3]),
-  "desert-loot": sale(1000, [E.KO_VOID, 15]),
-  "rocket-fuel": sale(1000, [E.SPILL, 16]),
-  "night-shift": sale(1000, [E.ROUND_COMPLETE, 20]),
+  "breakfast-of-champions": sale(COMMON, [E.ROUND_WIN, 1]),
+  "night-shift": sale(COMMON, [E.ROUND_COMPLETE, 20]),
+  "clean-up": sale(COMMON, [E.SPILL, 10]),
+  "desert-loot": sale(RARE, [E.KO_VOID, 15]),
+  "sweet-tooth": sale(RARE, [E.ROUND_SCORED, 3]),
+  "splash-pack": sale(RARE, [E.SPILL, 5]),
+  "rave-crew": sale(EPIC, [E.COMBO_T2, 3]),
+  "rocket-fuel": sale(EPIC, [E.SPILL, 16]),
+  "triple-scoop": sale(EPIC, [E.ROUND_WIN, 3]),
   "claw-machine": { title: "Collect Them All", hint: "KO all 3 opponents in one round", goals: [[E.UNIQUE_VICTIMS, 3]] },
   jackpot: { title: "Lucky Sevens", hint: "7 wins, 7 KOs and 7 spills caused", goals: [[E.ROUND_WIN, 7], [E.KO_VOID, 7], [E.SPILL, 7]] },
 };

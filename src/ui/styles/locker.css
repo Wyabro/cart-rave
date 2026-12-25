@@ -153,7 +153,11 @@
 #cr-customize-screen .lk-panel .cr-lk-item:enabled:hover {border-color:var(--ice)}
 .cr-lk-item>:is(svg:not(.lk-lock),img) {width:78%;height:clamp(32px,7.5vh,112px);object-fit:contain;color:var(--accent,#fff)}
 .cr-lk-item .lk-lock {position:absolute;top:6px;right:7px;width:15px;height:17px;color:#f6f0ff;filter:drop-shadow(0 2px 2px #020312)}
-.cr-lk-item .lk-price {position:absolute;top:5px;right:5px;padding:.2em .5em;border-radius:4px;background:var(--tape);color:#181126;font:700 .8em var(--mono)}
+.cr-lk-item .lk-price {position:absolute;top:5px;right:5px;padding:.2em .5em;border-radius:4px;background:var(--rarity,var(--tape));color:#181126;font:700 .8em var(--mono)}
+.cr-lk-item[data-rarity=Common] {--rarity:#c3cbdc}
+.cr-lk-item[data-rarity=Rare] {--rarity:#4fb4ff}
+.cr-lk-item[data-rarity=Epic] {--rarity:#c58bff}
+.cr-lk-item[data-rarity=Legendary] {--rarity:#ffc83d}
 .lk-swatch {
   width:72%;height:clamp(30px,6vh,100px);
   background:linear-gradient(130deg,#fff3 24%,transparent 25%,transparent 29%,#fff4 30% 35%,transparent 36%),var(--paint);

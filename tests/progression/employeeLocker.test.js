@@ -185,3 +185,23 @@ it("restores original finishes when an outfit is removed", async () => {
   grip.geometry.dispose();
   grip.material.dispose();
 });
+
+it("shelves each tab from free to cheapest to rarest, with the feats last", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<link[^>]*>/g, ""), "text/html");
+  const root = html.getElementById("cr-customize-screen");
+  document.body.replaceChildren(root);
+  const { createLocker } = await import("../../src/ui/employeeLocker.js");
+  createLocker(root, { preview: () => null, render() {}, close() {} }).reset();
+  const order = ["", "Common", "Rare", "Epic", "Legendary"];
+  const price = { Common: "200", Rare: "500", Epic: "1,000" };
+  for (const tab of ["sunglasses", "pattern", "basket"]) {
+    root.querySelector(`[data-tab="${tab}"]`).click();
+    const tiles = [...root.querySelectorAll(`[data-section="${tab}"] .cr-lk-item`)];
+    const tiers = tiles.map(tile => order.indexOf(tile.dataset.rarity ?? ""));
+    expect(tiles).toHaveLength(12);
+    expect(tiers).toEqual([...tiers].sort());
+    expect(new Set(tiers).size).toBe(5);
+    for (const tile of tiles) expect(tile.querySelector(".lk-price")?.textContent).toBe(price[tile.dataset.rarity]);
+  }
+});
