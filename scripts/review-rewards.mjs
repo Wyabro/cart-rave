@@ -106,6 +106,7 @@ try {
     await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.querySelector("#cr-boot-splash"));
     await wait(1600);
     await dismiss();
+    await click("[data-cmd=solo-page]");
     await page.focus("#cr-solo");
     await page.evaluate(async () => (await import("/src/ui/updatePrompt.js")).showOutdatedClientPrompt());
     await shot("update");
@@ -119,6 +120,7 @@ try {
       await wait(350);
       await shot("arena");
     }
+    await click("[data-cmd=back]");
     await grant("combo_t2", 3);
     await wait(260);
     await shot("reward");

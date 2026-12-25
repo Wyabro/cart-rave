@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-24T22:20:31.447Z",
-    "commit": "fcb2850d"
+    "at": "2026-12-25T01:19:14.708Z",
+    "commit": "b3dc26bc"
   },
-  "source_digest": "ef3542a6",
+  "source_digest": "9094033d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -131,15 +131,12 @@
         "src/modes/garyRound.js",
         "src/modes/garyVisuals.js",
         "src/modes/ruleset.js",
-        "src/modes/staffRefreshments.js",
-        "src/modes/staffRefreshmentsRound.js",
-        "src/modes/staffRefreshmentsVisuals.js",
         "src/regulation.js",
         "src/roundClock.js",
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 35,
+      "file_count": 32,
       "edges": [
         {
           "to": "physics-simulation",
@@ -673,6 +670,7 @@
         "src/ui/menuLogo3d.js",
         "src/ui/menuLogoGlyphs.js",
         "src/ui/menuStats.js",
+        "src/ui/menuStepper.js",
         "src/ui/modeMotion.js",
         "src/ui/neonConfetti.js",
         "src/ui/nightShiftShots.js",
@@ -701,6 +699,7 @@
         "src/ui/styles/interfaceMotion.css",
         "src/ui/styles/locker.css",
         "src/ui/styles/matchTips.css",
+        "src/ui/styles/menuPages.css",
         "src/ui/styles/notices.css",
         "src/ui/styles/pauseOverlay.css",
         "src/ui/styles/results.css",
@@ -719,7 +718,7 @@
         "src/ui/zeroToleranceShots.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 95,
+      "file_count": 97,
       "edges": [
         {
           "to": "boot-and-orchestration",

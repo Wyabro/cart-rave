@@ -1,9 +1,4 @@
 /* Chapter punch card. The native dialog handles focus trapping and the top layer. */
-#cr-solo-rules #cr-cup-open:not([hidden]) {
-  color: var(--color-cyan);
-  border-color: currentColor;
-  flex: 1.5;
-}
 #cr-cup-screen {
   --cup-pad: clamp(14px, 2.2vw, 2.2rem);
   --cup-gap: clamp(8px, 1.9svh, 1.4rem);
