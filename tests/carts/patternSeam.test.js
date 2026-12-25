@@ -105,11 +105,11 @@ describe("pattern seam — registry coherence", () => {
     expect(CART_PATTERN_IDS.filter((id) => PATTERN_UNLOCKS[id].free)).toEqual([
       "classic", "stripes", "checker",
     ]);
-    expect(PATTERN_UNLOCKS.dots.price).toBe(1000);
-    expect(PATTERN_UNLOCKS.waves.price).toBe(1000);
+    expect(PATTERN_UNLOCKS.dots.price).toBe(200);
+    expect(PATTERN_UNLOCKS.waves.price).toBe(200);
     expect(PATTERN_UNLOCKS.bolt).toMatchObject({ event: "sd_win", goal: 3, alternate: { event: "round_win", goal: 12 } });
     expect(PATTERN_UNLOCKS.honeycomb.price).toBe(500);
-    expect(PATTERN_UNLOCKS.diamond.price).toBe(1000);
+    expect(PATTERN_UNLOCKS.diamond.price).toBe(500);
     expect(PATTERN_UNLOCKS.cubes).toMatchObject({ event: "ko_void", goal: 150 });
   });
 

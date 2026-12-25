@@ -201,13 +201,15 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 | Daily / weekly challenge | 100 or 150 / 400 |
 | First win against each campaign boss | 300 |
 
-| Price | Items |
-|---|---|
-| 200 | Custom paint, Hot Rod, Sunset, Lagoon, Rose, Pearl, Sweet Tooth, Got Milk?, Breakfast of Champions |
-| 500 | Heart Rush, The Last Apple, Orbit, Red, Blue, Hazard, Obsidian, Clean Up, Rave Crew, Alien Abduction |
-| 1,000 | Circuit, Waves, Diamond, Gold, Purple, Desert Loot, Rocket Fuel, Night Shift |
+**Rarity sets the price.** Wyatt asked on December 24, 2026 for each Customize tab to run from cheapest to most expensive by rarity. Free items come first and feats come last as Legendary. Judge rarity by how special an item looks on the cart. Purchases keep the price that was paid.
 
-| Feat | Goal |
+| Rarity | Items |
+|---|---|
+| Common, 200 | Custom paint, Circuit, Waves, Blue, Red, Purple, Rose, Breakfast of Champions, Night Shift, Clean Up |
+| Rare, 500 | Orbit, Diamond, Obsidian, Hazard, Sunset, Lagoon, Desert Loot, Sweet Tooth, Got Milk? |
+| Epic, 1,000 | Hot Rod, Heart Rush, The Last Apple, Gold, Pearl, Rave Crew, Rocket Fuel, Alien Abduction |
+
+| Legendary feat | Goal |
 |---|---|
 | Green glasses | Win without spilling or falling |
 | Storm pattern | 3 Sudden Death wins or 12 wins total |

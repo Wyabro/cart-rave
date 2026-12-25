@@ -25,6 +25,7 @@ import {
   DEV_UNLOCKS_STORAGE_KEY,
   OLD_CUBES_GOAL,
   SHOP,
+  rarityOf,
   resolveDevUnlockParam,
 } from "../unlockConfig.js";
 import { getBalance, hasBought, keepsOldCubes, openWallet } from "./wallet.js";
@@ -505,10 +506,10 @@ export function isLevelUnlocked(levelId) {
 /** A price tag. The meter fills with the balance. */
 function saleStatus(key, unlocked) {
   const { price, hint } = SHOP[key];
-  return { unlocked, price, key, goal: price, progress: Math.min(price, getBalance()), hint };
+  return { unlocked, price, key, goal: price, progress: Math.min(price, getBalance()), hint, rarity: rarityOf(SHOP[key]) };
 }
 
-/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, title?: string, counts?: number[], price?: number, key?: string}} */
+/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, rarity: string, title?: string, counts?: number[], price?: number, key?: string}} */
 export function getBasketUnlockStatus(id) {
   const state = unlockStore.getState();
   const def = BASKET_UNLOCKS[id];
@@ -517,22 +518,22 @@ export function getBasketUnlockStatus(id) {
   return {
     unlocked: isDevUnlockAll() || !!state.baskets[id],
     title: def?.title ?? "Starter basket", hint: def?.hint ?? "Ready for work",
-    counts, goal: def?.goals[0][1] ?? 1, progress: counts[0] ?? 1,
+    counts, goal: def?.goals[0][1] ?? 1, progress: counts[0] ?? 1, rarity: rarityOf(def),
   };
 }
 
-/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, price?: number, key?: string, event?: string, routes?: Array<{progress: number, goal: number}>}} */
+/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, rarity: string, price?: number, key?: string, event?: string, routes?: Array<{progress: number, goal: number}>}} */
 function cosmeticStatus(def, id, unlocked, key) {
   if (def?.price) return saleStatus(key, unlocked);
   if (!def || def.free || isDevUnlockAll()) {
-    return { unlocked, progress: 1, goal: 1, hint: def?.hint ?? "", routes: [] };
+    return { unlocked, progress: 1, goal: 1, hint: def?.hint ?? "", rarity: rarityOf(def), routes: [] };
   }
   const state = unlockStore.getState();
   const choices = routes(def, id).map(({ event, goal }) => ({
     progress: Math.min(goal, state.events[event] || 0), goal, event,
   }));
   const hint = id === "cubes" ? `${choices[0].goal} KOs` : def.hint;
-  return { unlocked, ...choices[0], hint, routes: choices };
+  return { unlocked, ...choices[0], hint, rarity: rarityOf(def), routes: choices };
 }
 
 export function getPatternUnlockStatus(patternId) {

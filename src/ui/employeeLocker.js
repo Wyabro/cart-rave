@@ -16,6 +16,7 @@ import {
   getPatternUnlockStatus, getCustomColorUnlockStatus, getSunglassesUnlockStatus,
   getBasketUnlockStatus, isDevUnlockAll,
 } from "../stores/unlockStore.js";
+import { BASKET_UNLOCKS, PATTERN_UNLOCKS, SUNGLASSES_UNLOCKS, rarityRank } from "../unlockConfig.js";
 import { buy, getBalance } from "../stores/wallet.js";
 import { employeePortrait } from "./employeePortrait.js";
 import "./styles/locker.css";
@@ -26,6 +27,13 @@ const partsOf = look => look.uniform ? look.uniform.split("+") : [];
 const same = (a, b) => ["color", "pattern", "sunglassesStyle", "basketId", "uniform"].every(k => a[k] === b[k])
   && (a.colorMode !== "custom" || a.customHue === b.customHue);
 const prize = id => STAMPS.find(s => s.parts.includes(id));
+/** Free first, then cheapest to rarest. Saved lists keep their own order for other uses. */
+const shelve = (items, unlocks) => [...items].sort((a, b) => rarityRank(unlocks[a.id]) - rarityRank(unlocks[b.id]));
+const SHELF = {
+  patterns: shelve(Object.entries(CART_PATTERNS).map(([id, meta]) => ({ id, ...meta })), PATTERN_UNLOCKS),
+  shades: shelve(SUNGLASSES_STYLES, SUNGLASSES_UNLOCKS),
+  baskets: shelve(BASKET_COLLECTIONS, BASKET_UNLOCKS),
+};
 const lock = '<svg class="lk-lock" viewBox="0 0 18 20" aria-hidden="true"><path d="M4 9V6a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/><rect x="1" y="8" width="16" height="11" rx="2" fill="currentColor"/><path d="M9 12v4" stroke="#1a1432" stroke-width="2"/></svg>';
 const shades = color => `<svg class="lk-icon" viewBox="0 0 72 32" aria-hidden="true">
   <path d="M2 4h29l5 4 5-4h29l-5 19-4 4H45l-5-4-4-11-4 11-5 4H11l-5-4Z" fill="${color}" stroke="#fff8ed" stroke-width="2"/>
@@ -59,13 +67,14 @@ function partIcon(id) {
 }
 
 // All dynamic player text is set via textContent. Only local icon templates use markup.
-function item(parent, id, text, icon, owned, selected, action, price = 0) {
+function item(parent, id, text, icon, owned, selected, action, { price = 0, rarity = "" } = {}) {
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.item = id;
   button.className = "cr-lk-item";
   button.setAttribute("aria-pressed", String(selected));
-  button.setAttribute("aria-label", owned ? text : text + " · " + (price ? price + " Clash Points" : "Locked"));
+  button.setAttribute("aria-label", [text, rarity, !owned && (price ? price + " Clash Points" : "Locked")].filter(Boolean).join(" · "));
+  if (rarity) button.dataset.rarity = rarity;
   button.innerHTML = icon + (owned ? "" : price ? `<b class="lk-price">${price.toLocaleString("en-US")}</b>` : lock);
   const label = document.createElement("span");
   label.textContent = text;
@@ -110,7 +119,7 @@ export function createLocker(root, { preview, render, close }) {
 
   function describe(name, detail = "", status = null) {
     info.textContent = name;
-    goal.textContent = detail;
+    goal.textContent = [status?.rarity, detail].filter(Boolean).join(" · ");
     // An affordable item needs no meter. The Buy button says enough.
     if (status?.price && status.progress >= status.goal) status = null;
     progressText.textContent = status ? progress(status) : "";
@@ -159,7 +168,7 @@ export function createLocker(root, { preview, render, close }) {
       const custom = getCustomColorUnlockStatus();
       const active = draft.colorMode === "custom";
       item(row, "custom", "Custom", '<i class="lk-swatch lk-spectrum"></i>', custom.unlocked, active,
-        () => change({colorMode:"custom"}), custom.price);
+        () => change({colorMode:"custom"}), custom);
       find("#cr-custom-hue-wrap").hidden = !active;
       if (active) {
         hue.value = String(draft.customHue);
@@ -167,30 +176,30 @@ export function createLocker(root, { preview, render, close }) {
         describe("Custom paint", custom.unlocked ? "Choose your own hue." : custom.hint, custom);
       }
     } else if (category === "pattern") {
-      for (const [id, meta] of Object.entries(CART_PATTERNS)) {
+      for (const { id, label, description } of SHELF.patterns) {
         const status = getPatternUnlockStatus(id);
-        item(row, id, meta.label, "", status.unlocked, draft.pattern === id,
-          () => change({pattern:id}), status.price);
-        if (draft.pattern === id) describe(meta.label, status.unlocked ? meta.description : status.hint, status);
+        item(row, id, label, "", status.unlocked, draft.pattern === id,
+          () => change({pattern:id}), status);
+        if (draft.pattern === id) describe(label, status.unlocked ? description : status.hint, status);
       }
     } else if (category === "sunglasses") {
       const frame = gear.find(p => PART_SLOTS[p] === "frames");
       if (frame) describe(PART_NAMES[frame], "Choose a finish to replace these frames.");
-      for (const style of SUNGLASSES_STYLES) {
+      for (const style of SHELF.shades) {
         const status = getSunglassesUnlockStatus(style.id);
         const active = !frame && draft.sunglassesStyle === style.id;
         item(row, style.id, style.label, shades(hex(style.color)), status.unlocked, active,
-          () => change({sunglassesStyle:style.id, uniform:frame ? togglePart(draft.uniform, frame) : draft.uniform}), status.price);
+          () => change({sunglassesStyle:style.id, uniform:frame ? togglePart(draft.uniform, frame) : draft.uniform}), status);
         if (active) describe(style.label + " mirror", status.unlocked ? "Standard frames" : status.hint, status);
       }
     } else if (category === "basket") {
       const cargo = gear.find(p => PART_SLOTS[p] === "cargo");
       if (cargo) describe(PART_NAMES[cargo], "Choose a basket to replace this cargo.");
-      for (const model of BASKET_COLLECTIONS) {
+      for (const model of SHELF.baskets) {
         const status = getBasketUnlockStatus(model.id);
         const active = !cargo && model.id === draft.basketId;
         item(row, model.id, model.label, `<img src="${publicUrl(model.thumbPath)}" alt="" draggable="false">`,
-          status.unlocked, active, () => change({basketId:model.id, uniform:cargo ? togglePart(draft.uniform,cargo) : draft.uniform}), status.price);
+          status.unlocked, active, () => change({basketId:model.id, uniform:cargo ? togglePart(draft.uniform,cargo) : draft.uniform}), status);
         if (active) basketInfo(model);
       }
     } else if (category === "wheels" || category === "grips") {

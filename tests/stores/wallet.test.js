@@ -58,7 +58,7 @@ describe("Clash Points wallet", () => {
     one.payRound({ won: true, kos: 8, spills: 0 });
     one.payRound({ won: false, kos: 0, spills: 0 });
     const { w: two } = await load();
-    expect(one.buy("pattern:chevron")).toBe(true);
+    expect(one.buy("pattern:dots")).toBe(true);
     expect(two.buy("paint:custom")).toBe(false);
     expect(two.getBalance()).toBe(0);
   });
@@ -93,8 +93,8 @@ describe("profiles from before the shop", () => {
       patterns: { honeycomb: true }, sunglasses: {},
     }));
     let { u, w } = await load();
-    // Diamond 15/30, Gold 15/20 and Purple 15/35 of 1,000 each.
-    const worth = Math.round(500 + 750 + 1000 * 15 / 35);
+    // Diamond 15/30 of 500, Gold 15/20 of 1,000 and Purple 15/35 of 200.
+    const worth = Math.round(250 + 750 + 200 * 15 / 35);
     expect(u.convertedPoints).toBe(worth);
     expect(w.getBalance()).toBe(worth);
     expect(u.isPatternUnlocked("honeycomb")).toBe(true);
@@ -124,7 +124,7 @@ describe("profiles from before the shop", () => {
   it("counts partial bot KOs toward Diamond for a legacy profile", async () => {
     localStorage.setItem(K.unlocks, JSON.stringify({ events: { ko_npc: 14 }, patterns: {} }));
     const { u } = await load();
-    expect(u.convertedPoints).toBe(Math.round(1000 * 14 / 15));
+    expect(u.convertedPoints).toBe(Math.round(500 * 14 / 15));
   });
 
   it("never grants a shop item from play, and survives an older game dropping fields", async () => {
@@ -134,7 +134,7 @@ describe("profiles from before the shop", () => {
     }
     const { SHOP } = await import("../../src/unlockConfig.js");
     expect(Object.keys(SHOP)).toHaveLength(27);
-    expect(Object.values(SHOP).reduce((sum, item) => sum + item.price, 0)).toBe(14800);
+    expect(Object.values(SHOP).reduce((sum, item) => sum + item.price, 0)).toBe(14500);
     expect(u.isPatternUnlocked("waves")).toBe(false);
     expect(u.getCustomColorUnlockStatus().unlocked).toBe(false);
     expect(u.isPatternUnlocked("bolt")).toBe(true);

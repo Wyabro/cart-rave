@@ -112,7 +112,7 @@ html:root #cr-customize-screen {
     .lk-swatch { transform:none; border-radius:0; box-shadow:none; background:var(--paint) }
     .cr-screen-hint { color:var(--muted) }
     footer { border-top:1px solid var(--rule); padding-top:1.35vh }
-    .cr-lk-item .lk-lock { color:white; background:#151c23; filter:none }
+    .cr-lk-item .lk-lock { color:var(--rarity,white); background:#151c23; filter:none }
     #cr-customize-pattern-row .cr-lk-item { background:none; border:0; gap:4px; padding:4px; text-transform:none }
     #cr-customize-pattern-row .cr-lk-item[aria-pressed=true] {
       color:var(--ink); outline:3px solid var(--action); outline-offset:-3px;
