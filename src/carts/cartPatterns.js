@@ -23,14 +23,14 @@ import {
   FOIL_LAMBDA_MIN_NM,
   FOIL_LAMBDA_SPAN_NM,
   FOIL_SIGMA,
-  FOIL_PRINTS,
+  FOIL_MOTION,
   getFoilGroove,
   getPatternAccentHexes,
   isFoilPattern,
   isMulticolorPattern,
   normalizePatternId,
 } from "./cartPatternConfig.js";
-import { publicUrl } from "../utils/publicUrl.js";
+import { drawPatternArt } from "./patternArt.js";
 import { CART_WEAR_CACHE_KEY } from "./cartWear.js";
 
 /** @typedef {import("./cartPatternConfig.js").CartPatternId} CartPatternId */
@@ -55,16 +55,16 @@ const MASK_REPEAT = 3;
 // * Tile periods divide PATTERN_MASK_SIZE exactly. That is the seam contract: the generated
 // * geometry reaches the opposite texture edge in the same phase before RepeatWrapping samples it.
 export const PATTERN_MASK_LAYOUTS = Object.freeze({
-  chevron: Object.freeze({ repeat: 1.33, periodX: 128, periodY: 128, cell: 128 }),
-  starburst: Object.freeze({ repeat: 1.35, periodX: 128, periodY: 128, cell: 128 }),
-  barcode: Object.freeze({ repeat: 1.27, periodX: 128, periodY: 128, cell: 128 }),
-  stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
+  stripes: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 128, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
-  dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
-  waves: Object.freeze({ repeat: 1, periodX: 128, periodY: 128, cell: 64 }),
-  bolt: Object.freeze({ repeat: 1.6, periodX: 128, periodY: 128, cell: 128 }),
+  dots: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 128 }),
+  waves: Object.freeze({ repeat: 1.8, periodX: 64, periodY: 64, cell: 32 }),
   honeycomb: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
-  diamond: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
+  diamond: Object.freeze({ repeat: 2.1, periodX: 128, periodY: 128, cell: 64 }),
+  chevron: Object.freeze({ repeat: 1.8, periodX: 128, periodY: 128, cell: 64 }),
+  starburst: Object.freeze({ repeat: 2.1, periodX: 128, periodY: 128, cell: 64 }),
+  barcode: Object.freeze({ repeat: 2.1, periodX: 128, periodY: 128, cell: 64 }),
+  bolt: Object.freeze({ repeat: 1.9, periodX: 128, periodY: 128, cell: 64 }),
   cubes: Object.freeze({ repeat: 1.75, periodX: 128, periodY: 128, cell: 64 }),
 });
 
@@ -126,29 +126,20 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\tfloat foilFront = step( 0.0, dot( foilN, foilWi ) ) * step( 0.0, dot( foilN, foilWo ) );",
   "\t\tfloat foilW = foilDensity * foilFront * uFoilMask * uFoilStrength;",
   "\t\tfloat foilGlint = 0.0;",
-  // Full-color prints catch the traveling reflection on bright metal and
-  // gilding. Preserve shadow detail and skin tones outside the highlight.
-  "\t\tif ( uFoilPrism > 2.5 ) {",
-  "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat + uPatternOffset;",
-  "\t\t\tfloat sweep = fract( dot( tile, vec2( 0.85, 0.38 ) ) + foilQAcross * 0.16 - uFoilPhase );",
-  "\t\t\tfloat metal = smoothstep( 0.12, 0.56, dot( cartPatternSampleEmissive, vec3( 0.36, 0.44, 0.20 ) ) );",
-  "\t\t\tfloat band = abs( 2.0 * sweep - 1.0 );",
-  "\t\t\tfoilGlint = metal * smoothstep( 0.90, 1.0, band );",
-  "\t\t\tfoilLambda = 425.0 + 230.0 * smoothstep( 0.28, 0.95, band );",
-  "\t\t\tfoilW = max( 0.2 * foilW, metal * smoothstep( 0.2, 0.59, band ) * uFoilMask * uFoilStrength );",
-  // Diamond catches a traveling white reflection on its silver facets (blue channel).
-  "\t\t} else if ( uFoilPrism > 1.5 ) {",
+  // Mode 2: a white reflection sweeps across the pale rims (blue channel).
+  "\t\tif ( uFoilPrism > 1.5 && uFoilPrism < 2.5 ) {",
   "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
   "\t\t\tfloat sweep = fract( dot( tile, vec2( 1.0, 0.5 ) ) - uFoilPhase );",
   "\t\t\tfoilGlint = smoothstep( 0.18, 0.82, cartPatternSampleEmissive.b ) * smoothstep( 0.73, 1.0, abs( 2.0 * sweep - 1.0 ) );",
   "\t\t\tfoilW = max( foilW, foilGlint * uFoilMask * uFoilStrength );",
-  // Cubes reserves green for cut edges. Fold the spectrum so it wraps without a seam.
+  // Modes 1 and 3 reserve green for rims. Fold the spectrum so it wraps without a seam.
+  // Mode 1 adds a white flash.
   "\t\t} else if ( uFoilPrism > 0.5 ) {",
   "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
   "\t\t\tfloat sweep = fract( tile.x + tile.y + dot( foilN, vec3( 0.29, 0.0, 0.37 ) ) + foilQAcross * 0.25 - uFoilPhase );",
   "\t\t\tfloat edge = smoothstep( 0.22, 0.85, cartPatternSampleEmissive.g );",
   "\t\t\tfoilLambda = mix( foilLambda, 420.0 + 240.0 * abs( 2.0 * sweep - 1.0 ), edge );",
-  "\t\t\tfoilGlint = edge * smoothstep( 0.86, 1.0, abs( 2.0 * sweep - 1.0 ) );",
+  "\t\t\tfoilGlint = edge * step( uFoilPrism, 2.5 ) * smoothstep( 0.86, 1.0, abs( 2.0 * sweep - 1.0 ) );",
   "\t\t\tfoilW = max( foilW, edge * uFoilMask * uFoilStrength );",
   "\t\t}",
   "\t\tvec3 foilSpectral = vec3(",
@@ -198,12 +189,14 @@ function renderPatternMaskCanvas(patternId) {
   const canvas = document.createElement("canvas");
   // Keep the fine rings and beveled edges sharp in Customize. Generate
   // once per design, at the same UV scale as the 128-unit artwork.
-  const scale = isFoilPattern(patternId) ? 2 : 1;
+  const scale = patternId === "classic" ? 1 : patternId === "honeycomb" || patternId === "cubes" ? 2 : 4;
   canvas.width = size * scale;
   canvas.height = size * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   if (scale > 1) ctx.scale(scale, scale);
+
+  if (drawPatternArt(ctx, patternId, FOIL_MOTION[patternId] % 2 === 1)) return canvas;
 
   const glow = "#ffffff";
   const dark = "#000000";
@@ -233,169 +226,6 @@ function renderPatternMaskCanvas(patternId) {
       satin.addColorStop(0.84, "#757575");
       ctx.fillStyle = satin;
       ctx.fillRect(0, 0, size, size);
-      break;
-    }
-    case "stripes": {
-      // Broad racing bands with a thin pinstripe and staggered cutouts.
-      for (let x = -size; x <= size; x += 64) {
-        ctx.save();
-        ctx.transform(1, 0, 1, 1, x, 0);
-        ctx.fillStyle = dark;
-        ctx.fillRect(0, 0, 24, size);
-        ctx.fillRect(30, 0, 5, size);
-        ctx.fillStyle = "#848484";
-        ctx.fillRect(0, 0, 4, size);
-        ctx.fillStyle = glow;
-        for (let y = 0; y < size; y += 64) {
-          for (let i = 0; i < 3; i++) ctx.fillRect(8, y + i * 8, 16, 4);
-        }
-        ctx.restore();
-      }
-      break;
-    }
-    case "checker": {
-      // Distort a racing flag by one full wave per tile. Both sides of
-      // every cell share the same edge curve, including at the wrap.
-      const cell = PATTERN_MASK_LAYOUTS.checker.cell;
-      const edge = (x, y) => y + (9 + 3 * Math.cos(y * Math.PI / 64)) * Math.sin(x * Math.PI / 64);
-      for (let row = -1; row <= 4; row++) {
-        const y = row * cell;
-        for (let col = 0; col < 4; col++) {
-          const x = col * cell;
-          if ((row + col) % 2) continue;
-          ctx.beginPath();
-          for (let i = 0; i <= cell; i += 2) ctx.lineTo(x + i, edge(x + i, y));
-          for (let i = cell; i >= 0; i -= 2) ctx.lineTo(x + i, edge(x + i, y + cell));
-          ctx.closePath();
-          ctx.fillStyle = dark;
-          ctx.fill();
-        }
-      }
-      break;
-    }
-    case "dots": {
-      // Circuit retains the saved dots ID. Tracks meet at opposite tile edges.
-      const cell = PATTERN_MASK_LAYOUTS.dots.periodX;
-      const traces = new Path2D(
-        "M0 6H18L28 16H46L56 6H64 M0 13H15L26 24H35 M64 13H58L50 21V36L42 44H28" +
-        " M0 52H12L20 44V33L12 25H0 M64 25H57V39L44 52H34 M0 59H18L26 51V36H36" +
-        " M64 59H50L45 64 M38 64V58H29 M38 0V8H32 M45 0L39 6 M8 64V59 M8 0V6",
-      );
-      ctx.fillStyle = "#111111";
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += cell) {
-        for (let x = 0; x < size; x += cell) {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.strokeStyle = glow;
-          ctx.lineWidth = 2.6;
-          ctx.stroke(traces);
-          // Plated pads, dark drill holes and a chip with fine connector pins.
-          for (const [px, py] of [[35, 24], [28, 44], [36, 36], [32, 8], [10, 25], [34, 52], [50, 29]]) {
-            ctx.beginPath();
-            ctx.arc(px, py, 3.2, 0, Math.PI * 2);
-            ctx.fillStyle = glow;
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
-            ctx.fillStyle = dark;
-            ctx.fill();
-          }
-          ctx.fillStyle = "#bcbcbc";
-          for (let p = 0; p < 4; p++) ctx.fillRect(1, 31 + 4 * p, 16, 2);
-          ctx.fillStyle = dark;
-          ctx.fillRect(4, 29, 10, 18);
-          ctx.strokeStyle = "#939393";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(5, 30, 8, 16);
-          ctx.fillStyle = glow;
-          ctx.fillRect(7, 32, 3, 3);
-          ctx.restore();
-        }
-      }
-      break;
-    }
-    case "waves": {
-      // CartFrame's three rows of openings cross the mask near 38, 61 and 82
-      // units from the top of the texture. Place each crest on the plastic between rows.
-      ctx.fillStyle = "#101010";
-      ctx.fillRect(0, 0, size, size);
-      ctx.translate(0, size);
-      ctx.scale(1, -1);
-      const swell = new Path2D("M0 47C21 47 13 5 43 6Q59 5 61 24C34 10 31 50 64 47V88H0Z");
-      const foam = new Path2D(
-        "M0 47C13 46 14 26 23 16Q21 10 29 11Q28 5 36 7Q40 0 46 6Q54 3 55 11Q63 12 61 24" +
-        " Q57 18 54 22Q50 18 46 22Q40 22 41 29Q37 35 45 42C26 31 46 10 54 16C25 2 26 52 0 47Z",
-      );
-      const streak = new Path2D("M0 55C21 52 24 34 30 24Q23 53 9 56Q31 53 33 37Q37 53 64 55C45 60 41 56 34 51Q22 61 0 55Z");
-      const spray = new Path2D("M52 27Q60 33 53 35Q49 34 52 27Z M15 17Q8 12 10 9Q15 6 15 17Z");
-      const pitch = size / 3;
-      // A low swell at the rim keeps full crests clear of the handle.
-      for (let col = 0; col < 3; col++) {
-        ctx.save();
-        ctx.translate(col * pitch, 12);
-        ctx.scale(pitch / 64, 0.35);
-        ctx.fillStyle = "#484848";
-        ctx.fill(streak);
-        ctx.restore();
-      }
-      for (let row = 0; row < 2; row++) {
-        for (let col = -1; col < 3; col++) {
-          ctx.save();
-          ctx.translate(col * pitch + (row ? 17 : 18), row ? 67 : 45);
-          ctx.scale(pitch / 64, 0.52);
-          ctx.fillStyle = row ? "#363636" : "#535353";
-          ctx.fill(swell);
-          ctx.fillStyle = "#a8a8a8";
-          ctx.fill(streak);
-          ctx.fillStyle = row ? glow : "#f3f3f3";
-          ctx.fill(foam);
-          ctx.fill(spray);
-          ctx.beginPath();
-          ctx.arc(60, 37, 2.3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-      break;
-    }
-    case "bolt": {
-      // Storm. One continuous strike crosses each vertical tile boundary.
-      // The short branches share the main channel and taper into fine leaders.
-      ctx.fillStyle = "#0a0a0a";
-      ctx.fillRect(0, 0, size, size);
-      ctx.translate(0, size);
-      ctx.scale(1, -1);
-      const strike = new Path2D(
-        "M58 0L60 7L55 12L58 18L42 28L47 29L39 36L42 43L31 49L44 46L51 49L58 46L53 57" +
-        "L68 66L67 70L78 77L72 81L83 87L71 89L60 98L62 104L52 113L55 119L58 128",
-      );
-      const forks = new Path2D(
-        "M58 18L74 25L79 32L88 33L85 38L104 51L101 58L117 68 M39 36L27 35L24 40L15 41L10 51" +
-        " M53 57L46 64L35 66L38 69L22 79L26 83L17 96 M78 77L86 71L97 73L116 60" +
-        " M60 98L47 102L36 99L25 106L27 108L12 120 M71 89L87 97L90 103L106 110",
-      );
-      const leaders = new Path2D(
-        "M79 32L87 22L94 21L108 12 M104 51L110 48L116 52L125 48 M24 40L22 27L10 19" +
-        " M97 73L109 83L120 84L124 89 M26 83L30 86L29 94L36 99 M35 66L25 64L19 70L7 71" +
-        " M90 103L86 112L92 113L90 122 M47 102L38 112L32 114L29 124",
-      );
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      for (const [width, intensity] of [[20, 31], [12, 52], [7, 95], [4, 185], [2.3, 255]]) {
-        for (const y of [-size, 0, size]) {
-          ctx.save();
-          ctx.translate(0, y);
-          ctx.strokeStyle = `rgb(${intensity},${intensity},${intensity})`;
-          ctx.lineWidth = width * 0.25;
-          ctx.stroke(leaders);
-          ctx.lineWidth = width * 0.56;
-          ctx.stroke(forks);
-          ctx.lineWidth = width;
-          ctx.stroke(strike);
-          ctx.restore();
-        }
-      }
       break;
     }
     case "honeycomb": {
@@ -451,58 +281,6 @@ function renderPatternMaskCanvas(patternId) {
           }
           star(-22, -4, 4, "#0000ff");
           ctx.restore();
-        }
-      }
-      break;
-    }
-    case "diamond": {
-      // Interlaced silver bands with a brilliant-cut stone in each opening.
-      const step = PATTERN_MASK_LAYOUTS.diamond.cell;
-      ctx.fillStyle = "#a05f00";
-      ctx.fillRect(0, 0, size, size);
-      const ribbon = (x, y, direction, reach) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(direction * Math.PI / 4);
-        const w = reach * 2;
-        ctx.fillStyle = "#00ff00";
-        ctx.fillRect(-reach, -4, w, 8);
-        ctx.fillStyle = direction > 0 ? "#960069" : "#005da2";
-        ctx.fillRect(-reach, -2.5, w, 5);
-        ctx.fillStyle = "#0000ff";
-        ctx.fillRect(-reach, -2.5, w, 2);
-        ctx.restore();
-      };
-      for (const direction of [1, -1]) {
-        for (let x = -size; x <= size; x += step) ribbon(x + size / 2, size / 2, direction, size);
-      }
-      for (let y = 0; y <= size; y += step) {
-        for (let x = 0; x <= size; x += step) {
-          ribbon(x, y, 1, 10);
-          for (const offset of [0, step / 2]) {
-            ctx.save();
-            ctx.translate(x + step / 2 - offset, y + offset);
-            // The basket's second UV points up. Keep the wide table at the top.
-            const outline = new Path2D("M-17 4L-10 12H10L17 4L0 -15Z");
-            ctx.strokeStyle = "#00ff00";
-            ctx.lineWidth = 4;
-            ctx.stroke(outline);
-            ctx.fillStyle = "#0000ff";
-            ctx.fill(outline);
-            ctx.fillStyle = "#00837c";
-            ctx.fill(new Path2D("M-17 4H-7L0 -15Z M0 12L7 4L10 12Z"));
-            ctx.fillStyle = "#f0000f";
-            ctx.fill(new Path2D("M-10 12L-7 4L0 12Z M7 4H17L0 -15Z"));
-            ctx.fillStyle = "#0052ad";
-            ctx.fill(new Path2D("M0 4H7L0 -15Z M10 12L17 4H12Z"));
-            ctx.fillStyle = "#5900a6";
-            ctx.fill(new Path2D("M-7 4L0 12L0 4Z M-17 4L-10 12L-12 4Z"));
-            ctx.fillStyle = "#0000ff";
-            ctx.fillRect(-16, 3, 32, 1.5);
-            star(11, 10, 7, "#0000ff");
-            ctx.restore();
-          }
-          star(x, y, 4, "#0000ff");
         }
       }
       break;
@@ -566,36 +344,12 @@ function renderPatternMaskCanvas(patternId) {
   return canvas;
 }
 
-// Load a print only when equipped or when its sample is visible. The texture
-// object is shared. Decode once before the locker caches its offscreen pass.
-const printLoads = new Map();
-
-export function preparePatternSamples() {
-  for (const id of Object.keys(FOIL_PRINTS)) getPatternMaskTexture(id);
-  return Promise.all(printLoads.values());
-}
-
 /** @param {CartPatternId} patternId */
 function getPatternMaskTexture(patternId) {
   const id = normalizePatternId(patternId);
   const cached = maskTextureCache.get(id);
   if (cached) return cached;
 
-  if (FOIL_PRINTS[id]) {
-    if (typeof Image === "undefined") return getFallbackWhiteMaskTexture();
-    const image = new Image();
-    const print = new THREE.Texture();
-    print.colorSpace = THREE.SRGBColorSpace;
-    print.wrapS = print.wrapT = id === "starburst" ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
-    image.src = publicUrl(FOIL_PRINTS[id]);
-    const ready = image.decode().then(() => {
-      print.image = image;
-      print.needsUpdate = true;
-    }).catch(error => console.warn("[cart pattern] Could not load", id, error));
-    printLoads.set(id, ready);
-    maskTextureCache.set(id, print);
-    return print;
-  }
   const canvas = renderPatternMaskCanvas(id);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -635,7 +389,6 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
   const uniforms = {
     uPatternMask: { value: getFallbackWhiteMaskTexture() },
     uPatternRepeat: { value: MASK_REPEAT },
-    uPatternOffset: { value: 0 },
     uPatternStrength: { value: 0 },
     uPatternMulticolor: { value: 0 },
     uPatternTint: { value: new THREE.Color(1, 1, 1) },
@@ -673,7 +426,6 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
 
     shader.uniforms.uPatternMask = uniforms.uPatternMask;
     shader.uniforms.uPatternRepeat = uniforms.uPatternRepeat;
-    shader.uniforms.uPatternOffset = uniforms.uPatternOffset;
     shader.uniforms.uPatternStrength = uniforms.uPatternStrength;
     shader.uniforms.uPatternMulticolor = uniforms.uPatternMulticolor;
     shader.uniforms.uPatternTint = uniforms.uPatternTint;
@@ -732,7 +484,6 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "#include <common>",
           "uniform sampler2D uPatternMask;",
           "uniform float uPatternRepeat;",
-          "uniform float uPatternOffset;",
           "uniform float uPatternStrength;",
           "uniform float uPatternMulticolor;",
           "uniform vec3 uPatternTint;",
@@ -767,10 +518,8 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
         [
           "#include <color_fragment>",
           "\tif ( uPatternStrength > 0.0 ) {",
-          "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
-          "\t\tif ( uPatternMulticolor > 1.5 ) {",
-          "\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, cartPatternSample, uPatternStrength );",
-          "\t\t} else if ( uPatternMulticolor > 0.5 ) {",
+          "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tif ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternWeights = cartPatternSample * uPatternStrength;",
           "\t\t\tfloat cartPatternWeight = min( cartPatternWeights.r + cartPatternWeights.g + cartPatternWeights.b, 1.0 );",
           "\t\t\tvec3 cartPatternAccent = ( cartPatternWeights.r * uPatternAccentA + cartPatternWeights.g * uPatternAccentB + cartPatternWeights.b * uPatternAccentC ) / max( cartPatternWeight, 0.0001 );",
@@ -789,10 +538,8 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "#include <emissivemap_fragment>",
           "\tvec3 cartPatternSampleEmissive = vec3( 1.0 );",
           "\tif ( uPatternStrength > 0.0 ) {",
-          "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
-          "\t\tif ( uPatternMulticolor > 1.5 ) {",
-          "\t\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, cartPatternSampleEmissive * 0.42, uPatternStrength );",
-          "\t\t} else if ( uPatternMulticolor > 0.5 ) {",
+          "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tif ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternEmissiveWeights = cartPatternSampleEmissive * uPatternStrength;",
           "\t\t\tfloat cartPatternEmissiveWeight = min( cartPatternEmissiveWeights.r + cartPatternEmissiveWeights.g + cartPatternEmissiveWeights.b, 1.0 );",
           "\t\t\tvec3 cartPatternAccentEmissive = ( cartPatternEmissiveWeights.r * uPatternAccentEmissiveA + cartPatternEmissiveWeights.g * uPatternAccentEmissiveB + cartPatternEmissiveWeights.b * uPatternAccentEmissiveC ) / max( cartPatternEmissiveWeight, 0.0001 );",
@@ -843,15 +590,10 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
 
   if (enabled || useUv1) {
     uniforms.uPatternMask.value = getPatternMaskTexture(id);
-    // On the rear panel, UV1 runs right to left and top to bottom. Rotate
-    // the printed graphic about the panel center. Flat locker samples use UV0.
-    const orient = useUv1 && FOIL_PRINTS[id];
-    const repeat = repeatForPattern(id);
-    uniforms.uPatternRepeat.value = orient ? -repeat : repeat;
-    uniforms.uPatternOffset.value = orient ? (1 + repeat) / 2 : 0;
+    uniforms.uPatternRepeat.value = repeatForPattern(id);
     uniforms.uPatternStrength.value = PATTERN_OVERLAY_OPACITY;
-    // 0 = grayscale, 1 = three ink weights, 2 = full-color print.
-    uniforms.uPatternMulticolor.value = FOIL_PRINTS[id] ? 2 : isMulticolorPattern(id) ? 1 : 0;
+    // 0 = grayscale, 1 = three ink weights.
+    uniforms.uPatternMulticolor.value = isMulticolorPattern(id) ? 1 : 0;
 
     // * Linear-space neon (setHex already converts sRGB → linear under ColorManagement).
     const inkScale = isFoilPattern(id) ? FOIL_TINT_SCALE : PATTERN_OVERLAY_TINT_SCALE;
@@ -867,7 +609,7 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
       .copy(_patternColor)
       .multiplyScalar(inkScale * emissiveIntensity);
 
-    if (isMulticolorPattern(id) && !FOIL_PRINTS[id]) {
+    if (isMulticolorPattern(id)) {
       const accents = getPatternAccentHexes(id, hex);
       const accentUniforms = [
         uniforms.uPatternAccentA,
@@ -897,12 +639,12 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
   }
 
   const groove = allowFoil && isFoilPattern(id) ? getFoilGroove(id) : null;
-  uniforms.uFoilPrism.value = !groove ? 0 : FOIL_PRINTS[id] ? 3 : id === "diamond" ? 2 : id === "cubes" ? 1 : 0;
+  uniforms.uFoilPrism.value = groove ? FOIL_MOTION[id] ?? 0 : 0;
   if (groove) {
     uniforms.uFoilStrength.value = 1;
     uniforms.uFoilMask.value = 1;
     uniforms.uFoilPitch.value = groove.pitchNm;
-    uniforms.uFoilGain.value = id === "cubes" || FOIL_PRINTS[id] ? 0.9 : FOIL_GAIN;
+    uniforms.uFoilGain.value = FOIL_MOTION[id] % 2 ? 0.9 : FOIL_GAIN;
     const grooveUniforms = [uniforms.uFoilGroove0, uniforms.uFoilGroove1, uniforms.uFoilGroove2];
     for (let i = 0; i < 3; i += 1) {
       const angle = groove.angles[i];

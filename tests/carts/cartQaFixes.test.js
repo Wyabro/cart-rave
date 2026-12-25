@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { buildCart, updateCartVisuals } from "../../src/carts/cart.js";
 import {
+  CART_PATTERN_IDS,
+  FOIL_MOTION,
   makePatternMiniCartSvg,
   patternSvgParts,
 } from "../../src/carts/cartPatternConfig.js";
@@ -38,7 +40,7 @@ import { cartEmissiveIntensityForHex, emissiveRefHexForNeonHex } from "../../src
 
 describe("src/carts QA regression suite", () => {
   it("patternSvgParts renders defs and overlay for all multicolor patterns", () => {
-    for (const id of ["honeycomb", "diamond", "cubes"]) {
+    for (const id of CART_PATTERN_IDS.slice(1)) {
       const { defs, overlay } = patternSvgParts(id, "#ff2bd6", `test-${id}`);
       expect(defs).toContain(`id="test-${id}-tile"`);
       expect(defs).toContain(`id="test-${id}-wire"`);
@@ -127,6 +129,8 @@ describe("src/carts QA regression suite", () => {
       paint("diamond", false);
       expect(u.uFoilPhase.value).toBe(0);
       paint("honeycomb", true);
+      expect(u.uFoilPhase.value).toBe(0.5);
+      paint("waves", true);
       expect(u.uFoilPhase.value).toBe(0);
     } finally {
       settingsStore.setState({ impactFlashesEnabled: flashes });
@@ -151,30 +155,18 @@ describe("src/carts QA regression suite", () => {
       expect(satin.isCanvasTexture).toBe(true);
       expect(u.uPatternRepeat.value).toBe(1);
       expect(u.uPatternStrength.value).toBeGreaterThan(0);
-      for (const id of ["stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes"]) {
+      for (const id of CART_PATTERN_IDS.slice(1)) {
         paint(id);
         const texture = u.uPatternMask.value;
         expect(texture).not.toBe(satin);
         expect(u.uFoilStrength.value).toBe(Number(id !== "stripes" && id !== "checker"));
-        expect(u.uFoilPrism.value).toBe(id === "diamond" ? 2 : Number(id === "cubes"));
+        expect(u.uFoilPrism.value).toBe(FOIL_MOTION[id] ?? 0);
         paint(id, false);
         expect(u.uPatternMask.value).toBe(texture);
         expect(u.uFoilStrength.value).toBe(0);
         expect(u.uFoilPrism.value).toBe(0);
       }
-      for (const id of ["chevron", "starburst", "barcode"]) {
-        paint(id);
-        expect(u.uPatternMulticolor.value).toBe(2);
-        expect(u.uFoilStrength.value).toBe(1);
-        expect(u.uFoilPrism.value).toBe(3);
-        paint(id, false);
-        expect(u.uFoilStrength.value).toBe(0);
-        expect(u.uFoilPrism.value).toBe(0);
-        expect(u.uPatternRepeat.value).toBeLessThan(0);
-        expect(.5 * u.uPatternRepeat.value + u.uPatternOffset.value).toBeCloseTo(.5);
-      }
       paint("cubes");
-      expect(u.uPatternOffset.value).toBe(0);
       expect(u.uPatternRepeat.value).toBeGreaterThan(0);
       paint("classic");
       expect(u.uPatternMulticolor.value).toBe(0);

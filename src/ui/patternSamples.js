@@ -14,6 +14,9 @@ export function renderPatternSamples(renderer, hex) {
   const scene = new THREE.Scene();
   scene.add(new THREE.AmbientLight(0xffffff, Math.PI * .72));
   const geometry = new THREE.PlaneGeometry();
+  // The basket's UVs run right to left and bottom to top. Turn the sample the same way.
+  const uv = geometry.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i));
   const previous = renderer.getRenderTarget();
   const pixels = new Uint8ClampedArray(width * size * 4);
   const materials = [];
