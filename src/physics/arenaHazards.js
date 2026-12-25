@@ -1,0 +1,183 @@
+import { CONFIG } from "../config.js";
+
+/**
+ * Active-level hazard descriptor for NPC AI avoidance. `null` = Classic Record's circular
+ * model (center hole + outer rim), handled entirely by the annulus clamp. When set (e.g. the
+ * Backrooms level), NPCs additionally avoid the listed axis-aligned square voids.
+ *
+ * @type {{
+ *   squareHoles: { x: number, z: number }[],
+ *   half: number,
+ *   holeCenter?: number,
+ *   arenaHalf?: number,
+ *   avoidMargin: number,
+ *   influenceBand: number,
+ *   suctionBand?: number,
+ *   circularKeepOuts?: {
+ *     x: number, z: number, radius: number, margin?: number,
+ *     solid?: boolean, wall?: boolean,
+ *   }[],
+ *   acLaunchers?: readonly any[],
+ * } | null}
+ */
+export let _levelHazards = null;
+
+/** @type {readonly any[] | null} */
+export let _levelAcLaunchers = null;
+
+/** @type {{ arenaHalf?: number, circularKeepOuts?: Array<{ x: number, z: number, radius: number, margin?: number, wall?: boolean }> } | null} */
+export let _roundArenaHazards = null;
+
+/** @type {((cart: any, position: { x: number, y?: number, z: number }, verticalSpeed: number, roundNowMs?: number) => { x: number, z: number } | null) | null} */
+export let _getSurfaceVelocity = null;
+
+/** @type {NonNullable<typeof _levelHazards>["circularKeepOuts"] | null} */
+export let _surfaceKeepOuts = null;
+
+/**
+ * Open-octagon hazard descriptor (e.g. Sundial Station): every edge is a kill zone, plus
+ * optional circular keep-outs (center podium). Kept separate from `_levelHazards` because
+ * the square-void machinery above assumes `squareHoles` exists on every code path.
+ *
+ * @type {{
+ *   arenaHalf?: number,
+ *   circumRadius?: number,
+ *   podiumFloorY?: (x: number, z: number) => number,
+ *   circularKeepOuts?: {
+ *     x: number, z: number, radius: number, margin?: number,
+ *     solid?: boolean, wall?: boolean,
+ *   }[],
+ * } | null}
+ */
+export let _octagonHazards = null;
+
+/**
+ * Open-square arena hazard descriptor (e.g. Night Shift rooftop): all four outer edges
+ * are kill drops, plus optional axis-aligned solid `boxKeepOuts` (raised stage plinths,
+ * ground props, corner spawn supports).
+ *
+ * @type {{
+ *   arenaHalf?: number,
+ *   boxKeepOuts?: readonly {
+ *     x: number, z: number, hx: number, hz: number,
+ *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
+ *   }[],
+ *   acLaunchers?: readonly any[],
+ *   stageRamps?: readonly { x: number, halfWidth: number, crestZ: number, toeZ: number, heights: readonly number[],
+ *     sideEntry?: { width: number, endSegment: number, weights: readonly number[] } }[],
+ * } | null}
+ */
+export let _squareArenaHazards = null;
+
+/** The loaded arena's own descriptor. A new object each time an arena loads. */
+export let arenaSource = { hazards: /** @type {any} */ (null) };
+
+/**
+ * Classifies a level's hazard descriptor. Physics and the bots both read the result.
+ *
+ * @param {any} hazards The descriptor given to `setLevelHazards`, or `null` for Classic Record.
+ * @returns {void}
+ */
+export function setArenaHazards(hazards) {
+  arenaSource = { hazards };
+  _getSurfaceVelocity = hazards?.getSurfaceVelocity ?? null;
+  _surfaceKeepOuts = hazards?.sampleDriveSurface ? hazards.circularKeepOuts ?? null : null;
+  _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;
+  _levelHazards =
+    hazards && Array.isArray(hazards.squareHoles) && hazards.squareHoles.length > 0
+      ? hazards
+      : null;
+  _octagonHazards =
+    hazards && hazards.isOctagon === true && hazards.arenaHalf != null && !_levelHazards
+      ? hazards
+      : null;
+  _squareArenaHazards =
+    hazards && hazards.isSquareArena === true && hazards.arenaHalf != null && !_levelHazards && !_octagonHazards
+      ? hazards
+      : null;
+  // * SLICKROCK-HAZARDS-1: a level can publish a drive surface that is neither a square hole
+  // * field, an octagon nor a square arena — Slickrock's cap is an ellipse. Without this branch
+  // * its `arenaHalf` was never classified at all, so the bot rim keep-out, the boost abort at
+  // * the lip and the wall keep-out bounce all silently did nothing on that level.
+  _roundArenaHazards =
+    hazards && hazards.isRoundArena === true && hazards.arenaHalf != null
+      && !_levelHazards && !_octagonHazards && !_squareArenaHazards
+      ? hazards
+      : null;
+}
+
+/**
+ * True when a position sits on arena high ground (Sundial's center podium or a Night Shift
+ * raised stage at y >= 2.8m). Used at ram time to credit the HIGH GROUND scoring bonus.
+ *
+ * @param {number} x
+ * @param {number} z
+ * @param {number} [y=0]
+ * @returns {boolean}
+ */
+export function isOnPodiumHighGround(x, z, y = 0) {
+  const zones = _octagonHazards?.circularKeepOuts;
+  if (zones && zones.length > 0) {
+    for (let i = 0; i < zones.length; i += 1) {
+      const dx = x - zones[i].x;
+      const dz = z - zones[i].z;
+      const r = zones[i].radius + 0.5;
+      if (dx * dx + dz * dz <= r * r) return true;
+    }
+  }
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (boxes && boxes.length > 0 && y >= 2.8) {
+    for (let i = 0; i < boxes.length; i += 1) {
+      const box = boxes[i];
+      if (!box.isHighRoof) continue;
+      if (Math.abs(x - box.x) <= box.hx + 0.5 && Math.abs(z - box.z) <= box.hz + 0.5) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Chebyshev keep-out radius around each square void (hole half + AI margin).
+ *
+ * @param {number} [extraMargin]
+ * @returns {number}
+ */
+export function squareHoleKeepOutRadius(extraMargin = 0) {
+  return _levelHazards.half + _levelHazards.avoidMargin + extraMargin;
+}
+
+/**
+ * @param {number} px
+ * @param {number} pz
+ * @returns {{ cheb: number, hole: { x: number, z: number } }}
+ */
+export function nearestSquareHole(px, pz) {
+  let bestCheb = Infinity;
+  let bestHole = _levelHazards.squareHoles[0];
+  for (let i = 0; i < _levelHazards.squareHoles.length; i += 1) {
+    const h = _levelHazards.squareHoles[i];
+    const cheb = Math.max(Math.abs(px - h.x), Math.abs(pz - h.z));
+    if (cheb < bestCheb) {
+      bestCheb = cheb;
+      bestHole = h;
+    }
+  }
+  return { cheb: bestCheb, hole: bestHole };
+}
+
+/**
+ * True when a cart pose is on a spawn booth deck (height AND spawn-ring XZ).
+ * Height alone is not enough: Night Shift high roofs sit above platformY - 0.5.
+ *
+ * @param {{ x?: number, y?: number, z?: number } | null | undefined} pos
+ * @returns {boolean}
+ */
+export function isOnSpawnBooth(pos) {
+  if (!pos || pos.y <= CONFIG.booth.platformY - 0.5) return false;
+  const dist = Math.hypot(pos.x, pos.z);
+  const boothInnerR =
+    CONFIG.cart.spawnRingRadius - CONFIG.booth.platformDepth / 2 - 0.5;
+  return dist >= boothInnerR;
+}

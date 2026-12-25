@@ -103,7 +103,7 @@ export const SYSTEMS = [
     members: ["src/simulation.js", "src/entities.js", "src/physics/"],
     notes: [
       "Rapier is host-AUTHORITATIVE, not host-exclusive: the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch). The server never simulates — zero Rapier in party/.",
-      "Bot AI lives INSIDE simulation.js and gameFlow.js — there is no separate bots module.",
+      "Bot AI lives in src/bots/ (BOT-02). simulation.js calls getAiAxis through its callbacks and re-exports the bot functions other files import. arenaHazards.js and stepState.js in src/physics/ hold the state both sides read.",
       "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles. src/physics/deckSide.js sheds carts hanging off Night Shift / Last Checkout sides in both host and predicting guest steps.",
     ],
     edges: [
@@ -115,11 +115,11 @@ export const SYSTEMS = [
     id: "ai-bots",
     name: "AI bots (virtual)",
     responsibility:
-      "Solo NPC support. Only the rubberband assist has its own module; the actual bot decision logic is embedded in simulation.js and gameFlow.js, not extracted.",
-    entry: ["src/utils/soloRubberband.js", "src/aiDifficulty.js"],
-    members: ["src/utils/soloRubberband.js", "src/aiDifficulty.js"],
+      "Bot decisions: goals.js picks a target, brain.js turns it into steering, avoidance.js handles edges and obstacles, boost.js decides boosts, arenaMap.js describes each arena for the new driver.",
+    entry: ["src/bots/brain.js", "src/aiDifficulty.js"],
+    members: ["src/bots/", "src/utils/soloRubberband.js", "src/aiDifficulty.js"],
     notes: [
-      "bot logic lives inside simulation.js and gameFlow.js — there is no bots module; aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
+      "Bots run on the host only, inside the fixed step. Random draws go through rollNpcChance and stay in a fixed order, because replays play them back. aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
       "soloRubberband is solo-gated; it must not leak into multiplayer (verified-healthy item in project-state §5).",
     ],
     edges: [
@@ -477,7 +477,7 @@ export const IMPORTANT_FILES = [
   { path: "src/netcode.js", role: "Client netcode: the module-scope `callbacks` stub object, the MSG.* mirror dispatch, prediction + host maintain." },
   { path: "src/netcode/p2p.js", role: "WebRTC peers/DataChannels, ICE grace, TURN wait — the gameplay plane. hostTransform/clientInput/spill only." },
   { path: "src/netcode/binary.js", role: "Host snapshot encode/decode, bounds-checked. 40Hz binary transforms + JSON kill-feed tail." },
-  { path: "src/simulation.js", role: "Host Rapier physics + the single drainCollisionEvents callback; bot decision logic lives here too." },
+  { path: "src/simulation.js", role: "Host Rapier physics + the single drainCollisionEvents callback; bot decisions live in src/bots/." },
   { path: "src/levels/levelManager.js", role: "Level preview + hot-swap; driven by the LevelManagerDeps typedef contract — read the typedef before touching swaps." },
   { path: "src/levels/index.js", role: "LEVEL_IMPORTERS dynamic id→import() table, a loader NOT a barrel — the only way the four level modules are reached." },
   { path: "src/carts/cartRaveGltf.js", role: "userData state-machine hub (raveGltfPartRole/cartVisual/deathState/followState) — grep the userData key, there are no call edges." },

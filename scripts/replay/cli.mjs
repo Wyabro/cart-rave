@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { generateRoomCode } from "../../shared/roomCodes.js";
 import { writeView } from "./view.mjs";
 import { decode } from "./tape.mjs";
+import { instrumentBots } from "./bot-hooks.mjs";
 const [
   action,
   path = "match.ccr",
@@ -126,27 +127,12 @@ const startServer = () => createServer({
           if (code.split(pair).length !== 2) throw Error("Surface replay hook needs review");
           return code.replace(pair, "(cart.replayWorld ?? world).contactPair(cart.collider,");
         }
+        if (id.includes("/src/bots/"))
+          return instrumentBots(code, id, { checkoutRush: request.rules === "checkoutRush", from: "/scripts/replay/reads.mjs" });
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");
-        const deliveryCall =
-          "_aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name)";
-        if (request.rules === "checkoutRush" && !code.includes(deliveryCall))
-          throw Error("Checkout Rush replay hook needs review");
-        let instrumented = code
-          .replace(
-            "export function runFixedPhysicsStep({",
-            "function fixedStep({",
-          )
-          .replaceAll("Math.random()", "draw()")
-          .replaceAll(
-            "_aiZoneObjective?.()",
-            "observe('zone',_aiZoneObjective)",
-          )
-          .replace(
-            "getRoundClockNowMs() - round.startedAtMs",
-            "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
-          );
+        let instrumented = code.replace("export function runFixedPhysicsStep({", "function fixedStep({");
         // Rapier snapshots omit the JS re-hit cooldown for sustained contact.
         if (request.ramStudy) instrumented += "\nglobalThis.replayContacts = _activeCartContacts;\n";
         if (ramPreview || ramTrials) {
@@ -171,14 +157,8 @@ const startServer = () => createServer({
               .replace(controls, "dvRight *= gripScale(cart); const previewScale = driveScale(cart); " + controls)
               .replace(drive, "accelRate *= previewScale; " + drive);
         }
-        if (request.rules === "checkoutRush") {
-          instrumented = instrumented.replaceAll(
-            deliveryCall,
-            `observe('delivery',()=>${deliveryCall})`,
-          );
-        }
         return (
-          'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n' +
+          'import {drive} from "/scripts/replay/driver.mjs";\n' +
           instrumented +
           "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}"
         );

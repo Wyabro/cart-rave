@@ -142,12 +142,15 @@ export function play(run, args, t, api, ai) {
               ...Object.keys(axis),
               ...Object.keys(computed),
             ])) {
-              if (axis[field] !== computed[field])
+              const same = axis[field] === computed[field]
+                || Math.abs(axis[field] - computed[field]) <= (ai.tolerance ?? 0);
+              if (!same)
                 throw Error(
                   `Step ${index + 1} cart ${c.slotIndex} AI ${field} expected ${axis[field]} got ${computed[field]}`,
                 );
             }
-            return computed;
+            // Within the tolerance, drive on with the recorded input so physics stays exact.
+            return ai.tolerance ? axis : computed;
           }
           Object.assign(c, patch);
           return axis;
