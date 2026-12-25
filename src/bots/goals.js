@@ -10,7 +10,6 @@ import {
   getAiLeadTimeS,
   getChaseCommitMs,
   getEdgeChaseWeightMul,
-  getPodiumContestMs,
   getTrailChaseMul,
   getZonePlay,
   isHardTactics,
@@ -23,7 +22,6 @@ import {
   _levelHazards,
   _octagonHazards,
   _squareArenaHazards,
-  isOnPodiumHighGround,
   isOnSpawnBooth,
 } from "../physics/arenaHazards.js";
 import {
@@ -31,12 +29,11 @@ import {
   clampBackroomsAiTarget,
   clampOctagonAiTarget,
   clampSquareArenaAiTarget,
-  findBlockingSquareHole,
   getEdgeVictimBias,
   isWideOpenRoof,
-  routeBackroomsChaseTarget,
 } from "./avoidance.js";
-import { GOAL_EDGE_M, GOAL_MARGIN_M, getDriverMap } from "./driver.js";
+import { getArenaMap } from "./arenaMap.js";
+import { GOAL_EDGE_M, GOAL_MARGIN_M } from "./driver.js";
 
 /** When true, NPC chase/nitro use solo score rubberband (set from main for solo mode only). */
 let _soloRubberbandActive = false;
@@ -359,10 +356,6 @@ export function ensureAiBehaviorState(cart) {
   if (cart.aiPauseUntilMs == null) cart.aiPauseUntilMs = 0;
   if (cart.aiReverseUntilMs == null) cart.aiReverseUntilMs = 0;
   if (cart.aiSteerGain == null) cart.aiSteerGain = 1.1;
-  if (cart.aiLastProgressMs == null) cart.aiLastProgressMs = 0;
-  if (cart.aiLastDistToTarget == null) cart.aiLastDistToTarget = Infinity;
-  if (cart.aiAvoidanceCommitUntilMs == null) cart.aiAvoidanceCommitUntilMs = 0;
-  if (cart.aiContestPodiumUntilMs == null) cart.aiContestPodiumUntilMs = 0;
   if (!cart.aiPersonalityBase) {
     // * Carts carry their NPC name on `.label` (createCart), never `.name` — the old
     // * `cart.name` was always undefined, so every bot fell back to slotIndex%4
@@ -404,7 +397,7 @@ export function aiZoneCommitted(cart, zone, inside, nowMs) {
   if (nowMs < plan.awayUntilMs) return false;
   if (inside) plan.breakAtMs ??= nowMs + roll(play.holdMs);
   if (plan.breakAtMs != null && nowMs >= plan.breakAtMs) {
-    plan.awayUntilMs = nowMs + roll(getDriverMap() ? play.mapBreakMs : play.breakMs);
+    plan.awayUntilMs = nowMs + roll(play.breakMs);
     plan.breakAtMs = null;
     return false;
   }
@@ -482,7 +475,8 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
 }
 
 /** The spot nearest to a cart that a bot at height `fromY` can drive to. */
-function spotNear(map, { x, y = 0, z }, fromY) {
+function spotNear({ x, y = 0, z }, fromY) {
+  const map = getArenaMap();
   // Nothing on the deck is in the way of a cart up on a stage.
   const height = map.ramps ? Math.max(fromY, map.floorY(x, z, y)) : fromY;
   return { ...map.keepInside(x, z, GOAL_MARGIN_M, height, GOAL_EDGE_M), y };
@@ -519,8 +513,7 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
       for (let i = 0; i < 6 && Math.hypot(away.x - zoneObjective.zoneX, away.z - zoneObjective.zoneZ) < radiusM + 3; i += 1) {
         away = pickAiPatrolTarget(cautious, slotIndex);
       }
-      const map = getDriverMap();
-      return { ...(map ? spotNear(map, away, fromPos.y) : away), aiDriveIntent: "patrol", offZone: true };
+      return { ...spotNear(away, fromPos.y), aiDriveIntent: "patrol", offZone: true };
     }
     const target = pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
     return { ...target, zoneIndex: zoneObjective.index ?? 0, zoneHold: target.aiDriveIntent === "patrol" };
@@ -612,66 +605,20 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   }
 
   // A Cup rival can change the chase point, never the route around a pit.
-  const map = getDriverMap();
   if (cart.cupRival && !isSuddenDeath) {
     const goal = rivalGoal(cart, fromPos, allCarts, humanTarget, nowMs, roll, isOnSpawnBooth);
     if (goal) {
-      const target = map ? spotNear(map, goal, fromPos.y)
-        : _levelHazards?.arenaHalf != null
-        ? routeBackroomsChaseTarget(fromPos.x, fromPos.z, goal.x, goal.z, cautious)
-        : clampAiTargetAwayFromHazards(goal.x, goal.z, cautious, { py: fromPos.y });
-      return { ...target, y: goal.y ?? 0, tactic: goal.tactic, humanSlot: humanTarget?.humanSlot,
+      return { ...spotNear(goal, fromPos.y), tactic: goal.tactic, humanSlot: humanTarget?.humanSlot,
         aiDriveIntent: goal.tactic === "guard" ? "patrol" : "chase" };
     }
   }
 
   if (roll < humanWeight && humanTarget) {
-    // The new driver finds its own way around, so it chases the player's real spot.
-    if (map) return { ...spotNear(map, humanTarget, fromPos.y), aiDriveIntent: "chase" };
-    if (_levelHazards?.arenaHalf != null) {
-      if (!findBlockingSquareHole(fromPos.x, fromPos.z, humanTarget.x, humanTarget.z, 0.04)) {
-        return { ...clampBackroomsAiTarget(humanTarget.x, humanTarget.z, cautious), aiDriveIntent: "chase" };
-      }
-      return {
-        ...routeBackroomsChaseTarget(fromPos.x, fromPos.z, humanTarget.x, humanTarget.z, cautious),
-        aiDriveIntent: "chase",
-      };
-    }
-    // * Sundial high-ground contest: if the human is camping the podium, drive onto it to
-    // * ram them off instead of being repelled by the keep-out. Gated to real campers so bots
-    // * don't loiter on empty high ground. Hard also contests whenever the podium scores
-    // * (human on high ground counts — same allowPodium path).
-    if (_octagonHazards && isOnPodiumHighGround(humanTarget.x, humanTarget.z)) {
-      // * FEEL-2 (2026-07-14): 1500→1650 (~+10%) — bots stay committed to the high-ground
-      // * contest ~10% longer, so they fight harder for the bigger ART-4 podium zone.
-      const contestMs = getPodiumContestMs(1650, getActiveAiDifficulty());
-      cart.aiContestPodiumUntilMs = nowMs + contestMs;
-      return {
-        ...clampOctagonAiTarget(humanTarget.x, humanTarget.z, cautious, { allowPodium: true }),
-        aiDriveIntent: "chase",
-      };
-    }
-    if (_squareArenaHazards) {
-      const targetElevated = (humanTarget.y ?? 0) > 2.4;
-      return {
-        ...clampSquareArenaAiTarget(humanTarget.x, humanTarget.z, cautious, {
-          reachOuter: true,
-          allowHighRoof: targetElevated,
-          py: fromPos.y,
-        }),
-        y: humanTarget.y ?? 0,
-        aiDriveIntent: "chase",
-      };
-    }
-    // * reachOuter: when chasing a human, let the goal reach closer to the arena rim so bots
-    // * follow edge-campers instead of stopping short at the safe-annulus cap.
-    return {
-      ...clampAiTargetAwayFromHazards(humanTarget.x, humanTarget.z, cautious, { reachOuter: true }),
-      aiDriveIntent: "chase",
-    };
+    // The driver finds its own way around, so it chases the player's real spot.
+    return { ...spotNear(humanTarget, fromPos.y), aiDriveIntent: "chase" };
   }
 
   const spot = roll < humanWeight + patrolWeight
     ? pickAiPatrolTarget(cautious, slotIndex) : pickAiRandomWanderTarget(fromPos, cautious, slotIndex);
-  return { ...(map ? spotNear(map, spot, fromPos.y) : spot), aiDriveIntent: "patrol" };
+  return { ...spotNear(spot, fromPos.y), aiDriveIntent: "patrol" };
 }

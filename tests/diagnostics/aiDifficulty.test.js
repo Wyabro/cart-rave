@@ -17,7 +17,6 @@ import {
   NPC_CHANCE_WINDOW_MS,
   rollNpcChance,
   resolveNpcBoostMode,
-  getStuckWindowMs,
   normalizeDifficulty,
   resolveRoomDifficulty,
   setActiveAiDifficulty,
@@ -67,7 +66,6 @@ describe("aiDifficulty", () => {
     expect(out.steerGainMax).toBe(AGGRESSOR.steerGainMax);
     // * npcRamCommitMul 1.18
     expect(out.npcRamCommitChance).toBeCloseTo(AGGRESSOR.npcRamCommitChance * 1.18);
-    expect(getStuckWindowMs("medium")).toBe(1100);
     expect(getRandomStopChance(false, "medium")).toBeCloseTo(0.04);
     expect(getDifficultyMods("medium").npcRamCommitMul).toBe(1.18);
     expect(getDifficultyMods("medium").humanWeightOffset).toBe(0.06);
@@ -79,7 +77,6 @@ describe("aiDifficulty", () => {
     expect(out.decisionIntervalMin).toBeCloseTo(316.8, 8);
     expect(out.decisionIntervalMax).toBeCloseTo(712.8, 8);
     expect(out.npcRamCommitChance).toBeLessThan(AGGRESSOR.npcRamCommitChance);
-    expect(getStuckWindowMs("easy")).toBe(1610);
     expect(getRandomStopChance(false, "easy")).toBeCloseTo(0.0692);
     expect(getDifficultyMods("medium").decisionIntervalMul).toBe(1);
     expect(getDifficultyMods("hard").decisionIntervalMul).toBe(0.48);
@@ -92,7 +89,6 @@ describe("aiDifficulty", () => {
     expect(out.npcRamCommitChance).toBeGreaterThan(CHAOTIC.npcRamCommitChance);
     expect(out.steerGainMax).toBeLessThanOrEqual(HARD_STEER_GAIN_MAX_CAP);
     expect(out.steerGainMin).toBeLessThanOrEqual(out.steerGainMax);
-    expect(getStuckWindowMs("hard")).toBe(565);
     expect(getRandomStopChance(false, "hard")).toBe(0);
     expect(getDifficultyMods("hard").hardTactics).toBe(true);
   });

@@ -11,7 +11,6 @@ import { CONFIG } from "../config.js";
  *   holeCenter?: number,
  *   arenaHalf?: number,
  *   avoidMargin: number,
- *   influenceBand: number,
  *   suctionBand?: number,
  *   circularKeepOuts?: {
  *     x: number, z: number, radius: number, margin?: number,
@@ -30,9 +29,6 @@ export let _roundArenaHazards = null;
 
 /** @type {((cart: any, position: { x: number, y?: number, z: number }, verticalSpeed: number, roundNowMs?: number) => { x: number, z: number } | null) | null} */
 export let _getSurfaceVelocity = null;
-
-/** @type {NonNullable<typeof _levelHazards>["circularKeepOuts"] | null} */
-export let _surfaceKeepOuts = null;
 
 /**
  * Open-octagon hazard descriptor (e.g. Sundial Station): every edge is a kill zone, plus
@@ -82,7 +78,6 @@ export let arenaSource = { hazards: /** @type {any} */ (null), levelId: /** @typ
 export function setArenaHazards(hazards, levelId = null) {
   arenaSource = { hazards, levelId };
   _getSurfaceVelocity = hazards?.getSurfaceVelocity ?? null;
-  _surfaceKeepOuts = hazards?.sampleDriveSurface ? hazards.circularKeepOuts ?? null : null;
   _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;
   _levelHazards =
     hazards && Array.isArray(hazards.squareHoles) && hazards.squareHoles.length > 0

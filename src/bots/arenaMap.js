@@ -487,9 +487,10 @@ export function createArenaMap(hazards, record = CONFIG.record) {
   /** @type {Disc[]} */
   const holes = !hazards && record.centerHole?.enabled !== false
     ? [{ kind: "disc", x: 0, z: 0, radius: record.innerRadius + (record.physics?.holeClearance ?? 0) }] : [];
-  // A round floor is a square one that is all corner.
+  // A round floor is a square one that is all corner. Test Drive fills in the hole and squares off the record.
   const half = hazards?.arenaHalf ?? record.radius;
-  return new ArenaMap({ floor: { kind: "square", half, corner: half }, holes, solids });
+  const corner = hazards || holes.length ? half : 0;
+  return new ArenaMap({ floor: { kind: "square", half, corner }, holes, solids });
 }
 
 let mapFor;

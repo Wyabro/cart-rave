@@ -66,8 +66,6 @@ function makeCart(overrides = {}) {
     aiPauseUntilMs: 0,
     aiReverseUntilMs: 0,
     aiSteerGain: 1.1,
-    aiLastProgressMs: 0,
-    aiLastDistToTarget: Infinity,
     hasSpilled: false,
     tipOverStartMs: null,
     respawnAtMs: null,

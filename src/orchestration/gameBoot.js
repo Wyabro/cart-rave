@@ -20,7 +20,6 @@ import * as HUD from "../hud.js";
 import * as Input from "../input.js";
 import * as Netcode from "../netcode.js";
 import * as Simulation from "../simulation.js";
-import { setNewDriverEnabled } from "../bots/driver.js";
 import * as SfxSynth from "../sfxSynth.js";
 import { createGameContext } from "../gameContext.js";
 import { createLevelOrchestration } from "./levelOrchestration.js";
@@ -540,7 +539,6 @@ export function bootGameSystems(ctx) {
   });
   // * NPCs contest the zone: the host bot AI reads the same scratch view the ring and HUD do.
   Simulation.setAiZoneObjective(() => getBlueLightView());
-  setNewDriverEnabled(getDebugParams().newBotDriver);
 
 
   // * Register all SFX via Howler (pooled, spatial-ready). Opus is the single

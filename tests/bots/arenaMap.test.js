@@ -12,7 +12,7 @@ const HAZARDS = {
   classicRecord: () => null,
   backrooms: () => ({
     squareHoles: [[20, 20], [-20, 20], [20, -20], [-20, -20]].map(([x, z]) => ({ x, z })),
-    half: 4.25, arenaHalf: 38, avoidMargin: 3, influenceBand: 2, suctionBand: 2.6,
+    half: 4.25, arenaHalf: 38, avoidMargin: 3, suctionBand: 2.6,
     circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }],
   }),
   zanzibar: () => ({
@@ -98,6 +98,12 @@ describe("arena shapes", () => {
     expect(map.floorLeft(CONFIG.record.radius - 2, 0)).toBeCloseTo(2, 1);
     expect(map.floorLeft(0, lip + 1)).toBeCloseTo(1, 5);
     expect(map.pathClear(point(-12, 0), point(12, 0.5), 1)).toBe(false);
+  });
+
+  it("squares off Test Drive and fills in its hole", () => {
+    const map = createArenaMap(null, { ...CONFIG.record, centerHole: { enabled: false } });
+    expect(map.floorLeft(24, 24)).toBeCloseTo(CONFIG.record.radius - 24, 5);
+    expect(map.pathClear(point(-12, 0), point(12, 0.5), 1)).toBe(true);
   });
 
   it("goes around the near side of a Storerooms hole", () => {

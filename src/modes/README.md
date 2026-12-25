@@ -19,8 +19,7 @@ hands them the same scratch view the ring and HUD read, via `Simulation.setAiZon
 Bots brake on entry and use short rams near the circle. A scoring bot turns toward the
 announced target in the last two seconds. A bot outside can start the trip early.
 Difficulty sets how well they play the ring (`getZonePlay` in [aiDifficulty.js](../aiDifficulty.js)).
-Easy arrives late, takes breaks and ignores the warning. Medium takes short breaks. Hard stays and rams harder.
-In The Storerooms, blocked approaches use visible corners of the hole safety area.
+Easy arrives late, takes long breaks and ignores the warning. Medium takes shorter breaks. Hard stays and rams harder.
 Run `node scripts/blue-light-matrix.mjs .diag-captures/blue.jsonl` from the repository
 root to test idle Solo and Cup matches 2 and 5 at each difficulty. Use a new path
 for each build. An existing file resumes missing scenarios only.
@@ -78,11 +77,11 @@ All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. The 
 
 | Difficulty | Delay before targeting new stock or a spill | Minimum rival load for an empty bot to attack with boost | Loaded bot releases throttle above |
 |---|---|---|---|
-| Easy | 1.2 s | 3 bags | 11 m/s |
-| Medium | 0.35 s | 1 bag | 16 m/s outside pursuit |
-| Hard | None | 1 bag | Brakes for tight turns |
+| Easy | 1.2 s | 3 bags | 13 m/s |
+| Medium | 0.35 s | 1 bag | 19 m/s outside pursuit |
+| Hard | None | 1 bag | No limit |
 
-The delay affects the next choice of target. A bot that drives over an available bag still picks it up. Hard bots include the return trip when choosing a bag. They turn on pickup or delivery and brake for a tight turn above 13 m/s. A loaded Hard bot accepts an interception only within a three-metre detour. [brain.js](../bots/brain.js) changes the driving inputs. Recovery and cart physics stay the same. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
+The delay affects the next choice of target. A bot that drives over an available bag still picks it up. Hard bots include the return trip when choosing a bag. A loaded Hard bot accepts an interception only within a three-metre detour. The [bot driver](../bots/driver.js) slows down for corners on every difficulty. [brain.js](../bots/brain.js) `LOADED_SPEED` adds the limit for loaded bots. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
 
 On Medium and Hard, empty bots race rivals to bags within reach. One nearby bot can cut across an incoming delivery. It uses observed motion, range and load. It favors the leader, including a bot in the lead. On Hard it takes the inside line when the carrier turns away. It can carry one bag and still boost into its target. Other Hard bots with one bag can attack a cart holding two or more. A bot with two or three bags concentrates on delivery. Other bots can still ram during normal play. The display shows BOT IN PURSUIT after 0.12 s of continuous pursuit. The diagnostic fields `chaser` and `pursued` are slot indices. Both are -1 when there is no assignment.
 

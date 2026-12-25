@@ -39,7 +39,7 @@
     "replay:benchmark": "node scripts/replay/cli.mjs benchmark",
     "replay:compare": "node scripts/replay/compare.mjs",
     "replay:regression": "npm run replay:fixture -- tests/replays/classic.ccr && npm run replay:fixture -- tests/replays/host.ccr --match && npm run replay:bots",
-    "replay:bots": "npm run replay:fixture -- tests/replays/bots-storerooms.ccr --bots && npm run replay:fixture -- tests/replays/bots-storerooms-new-driver.ccr --bots && npm run replay:fixture -- tests/replays/bots-cart-rave-zone.ccr --bots",
+    "replay:bots": "npm run replay:fixture -- tests/replays/bots-storerooms.ccr --bots && npm run replay:fixture -- tests/replays/bots-cart-rave-zone.ccr --bots",
     "replay:fixture": "node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs scripts/replay/regression.mjs",
     "briefing": "node tools/briefing.mjs",
     "briefing:check": "node tools/briefing.mjs --check",

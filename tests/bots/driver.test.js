@@ -9,12 +9,14 @@ import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
 import { advanceMotion, createMotion, followFloor, timeToLand } from "../../src/bots/cartPrediction.js";
 import { getAiAxis } from "../../src/bots/brain.js";
-import { drive, getDriverMap, setNewDriverEnabled } from "../../src/bots/driver.js";
+import { getArenaMap } from "../../src/bots/arenaMap.js";
+import { npcBoostPathIsUnsafe, npcHopIsUnsafe } from "../../src/bots/boost.js";
+import { drive } from "../../src/bots/driver.js";
 
 const FLOOR_Y = 0.375;
 const STOREROOMS = {
   squareHoles: [{ x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 }],
-  half: 4.25, arenaHalf: 38, avoidMargin: 3, influenceBand: 2, suctionBand: 2.6,
+  half: 4.25, arenaHalf: 38, avoidMargin: 3, suctionBand: 2.6,
   circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }],
 };
 
@@ -24,7 +26,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  setNewDriverEnabled(true);
   setLevelHazards(null);
 });
 
@@ -37,7 +38,7 @@ function setScratch(m) {
 
 /** Drives a predicted cart toward a goal and reports the trip. */
 function trip(start, goal, { seconds = 8, carts = [], isPrey = () => true } = {}) {
-  const map = getDriverMap();
+  const map = getArenaMap();
   const m = Object.assign(createMotion(), start);
   const cart = { slotIndex: 1, aiTarget: { ...goal, aiDriveIntent: "chase" }, aiSteerGain: 1.2, aiReverseUntilMs: 0, aiDriveIntent: "chase" };
   let least = Infinity;
@@ -62,17 +63,21 @@ describe("cart prediction", () => {
       f.delta.forEach((change, i) => Object.assign(carts[i], change));
       return carts.map((c) => f.now <= (c.ramBoostActiveUntilMs ?? 0));
     });
+    const controls = (at, slot) => tape.frames[at].ai.find(([s]) => s === slot)?.[1] ?? { forward: 0, turn: 0 };
     for (let n = 10; n < tape.frames.length - 20; n += 5) {
       for (const slot of tape.npcs) {
         const from = tape.frames[n].poses[slot];
         if (from[1] > 0.6 || Math.abs(from[8]) > 1) continue;
+        // One step of the model covers three physics steps. Skip it when the pedal changed in between.
+        const pedal = (at) => Math.sign(controls(at, slot).forward);
+        if (![0, 3, 6, 9, 12, 15].every((k) => pedal(n + k + 1) === pedal(n + k + 2) && pedal(n + k + 1) === pedal(n + k + 3))) continue;
         const m = Object.assign(createMotion(), {
           x: from[0], z: from[2], vx: from[7], vz: from[9], spin: from[11], y: from[1], vy: from[8],
           yaw: yawFromQuaternion({ x: from[3], y: from[4], z: from[5], w: from[6] }),
         });
         for (let k = 0; k < 6; k += 1) {
           const at = n + 1 + k * 3;
-          const [, axis] = tape.frames[at].ai.find(([s]) => s === slot) ?? [slot, { forward: 0, turn: 0 }];
+          const axis = controls(at, slot);
           m.boost = boosting[at][slot] ? 1 : 0;
           advanceMotion(m, axis.forward, axis.turn, true);
         }
@@ -81,9 +86,9 @@ describe("cart prediction", () => {
       }
     }
     errors.sort((a, b) => a - b);
-    expect(errors.length).toBeGreaterThan(200);
+    expect(errors.length).toBeGreaterThan(100);
     // 0.3 s covers about 6 m. Rams and landings are in here too, so only the middle is tight.
-    expect(errors[Math.floor(errors.length * 0.5)]).toBeLessThan(0.7);
+    expect(errors[Math.floor(errors.length * 0.5)]).toBeLessThan(0.5);
     expect(errors[Math.floor(errors.length * 0.8)]).toBeLessThan(1.6);
   });
 
@@ -98,15 +103,6 @@ describe("cart prediction", () => {
 });
 
 describe("driver", () => {
-  it("runs in every arena with a map and can be switched off", () => {
-    expect(getDriverMap()).not.toBeNull();
-    setNewDriverEnabled(false);
-    expect(getDriverMap()).toBeNull();
-    setNewDriverEnabled(true);
-    setLevelHazards(null, "testArena");
-    expect(getDriverMap()).toBeNull();
-  });
-
   it("goes after players near any drop, the outer edge included", () => {
     for (const [x, z] of [[36.5, 0], [0, -37], [26.8, 20]]) expect(getEdgeVictimBias(x, z)).toBeGreaterThan(0.5);
     for (const [x, z] of [[10, 0], [30, 5], [20, 9]]) expect(getEdgeVictimBias(x, z)).toBe(0);
@@ -125,7 +121,7 @@ describe("driver", () => {
       const cart = { slotIndex: 1, aiTarget: { ...goal, aiDriveIntent: "chase" }, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
       for (let t = 0; t < 1; t += 0.05) {
         setScratch(m);
-        const move = drive(getDriverMap(), 1000 + t * 1000, cart, [], () => true, false);
+        const move = drive(getArenaMap(), 1000 + t * 1000, cart, [], () => true, false);
         advanceMotion(m, move.forward, move.turn, true);
         least = Math.min(least, Math.hypot(m.vx, m.vz));
       }
@@ -178,7 +174,7 @@ describe("driver", () => {
   });
 
   it("gets going from a standstill anywhere", () => {
-    const map = getDriverMap();
+    const map = getArenaMap();
     const goal = { x: -33, z: -30 };
     // Beside a corner of the route and nose first against the furniture are the spots that froze carts.
     for (const [x, z] of [[28.4, 12.4], [11.7, 12.6], [12.5, 29.3], [1.8, 4.2], [-3.8, -2.9], [4.2, 2.6]]) {
@@ -203,7 +199,7 @@ describe("driver", () => {
   it("hits its prey and steers clear of other carts", () => {
     const other = { slotIndex: 2, body: { translation: () => ({ x: 0, y: FLOOR_Y, z: 10 }), linvel: () => ({ x: 0, y: 0, z: 0 }) } };
     const miss = (isPrey) => {
-      const map = getDriverMap();
+      const map = getArenaMap();
       const m = Object.assign(createMotion(), { x: -14, z: 10, yaw: -Math.PI / 2, vx: 15 });
       const cart = { slotIndex: 1, aiTarget: { x: 14, z: 10 }, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
       let gap = Infinity;
@@ -224,7 +220,7 @@ describe("driver", () => {
       const cart = { slotIndex: 1, aiTarget: { x: 0, z: 30 }, aiSteerGain: 1.2, aiReverseUntilMs: 0, aiNextDecisionMs: 1e9 };
       for (let now = 1000; now < 4000; now += 50) {
         setScratch({ ...createMotion(), x, z: 0, yaw });
-        const move = drive(getDriverMap(), now, cart, [], () => true, false);
+        const move = drive(getArenaMap(), now, cart, [], () => true, false);
         if (now < cart.aiReverseUntilMs) return move.forward;
       }
       return cart.aiNextDecisionMs < 1e9 ? "new goal" : "nothing";
@@ -232,6 +228,43 @@ describe("driver", () => {
     expect(stuck(10, 0)).toBe(-1);
     // Facing in from the east edge.
     expect(stuck(36, Math.PI / 2)).toBe("new goal");
+  });
+});
+
+describe("boosts and hops", () => {
+  const open = (from, to, y = FLOOR_Y) => !npcBoostPathIsUnsafe({ x: from[0], y, z: from[1] }, { x: to[0], z: to[1] });
+
+  it("needs a runway that stays on the floor, out of the holes and off the furniture", () => {
+    expect(open([10, -10], [10, -5])).toBe(true);
+    expect(open([25, 0], [30, 0])).toBe(false);
+    expect(open([-8, 0], [-4, 0])).toBe(false);
+    expect(open([10, 20], [13, 20])).toBe(false);
+  });
+
+  it("clears the Cart Rave rim and hole", () => {
+    setLevelHazards(null, "classicRecord");
+    expect(open([12, 0], [18, 0])).toBe(false);
+    expect(open([12, 0], [6, 0])).toBe(false);
+    expect(open([12, 0], [12, 6])).toBe(true);
+  });
+
+  it("clears the Sundial rim", () => {
+    setLevelHazards({ isOctagon: true, arenaHalf: 31.7, circumRadius: 34.3 }, "zanzibar");
+    expect(open([10, 5], [4, 5])).toBe(true);
+    expect(open([24, 0], [28, 0])).toBe(false);
+  });
+
+  it("goes around a Night Shift stage on the deck, and across it on top", () => {
+    setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
+    expect(open([-12, 10], [-4, 10])).toBe(true);
+    expect(open([0, 28], [0, 34])).toBe(false);
+    expect(open([-10, 1.5], [-20, 1.5])).toBe(false);
+    expect(open([-10, 1.5], [-20, 1.5], 4.1)).toBe(true);
+  });
+
+  it("does not hop toward a drop", () => {
+    expect(npcHopIsUnsafe({ x: 28, z: 0 }, { x: 20, z: 0 })).toBe(true);
+    expect(npcHopIsUnsafe({ x: 28, z: 0 }, { x: -20, z: 0 })).toBe(false);
   });
 });
 
@@ -243,7 +276,7 @@ describe("Night Shift", () => {
   const upstairs = { x: 23, y: STAGE_TOP + FLOOR_Y, z: 1 };
 
   it("knows the height of the stages, ramps and the space under the bridge", () => {
-    const map = getDriverMap();
+    const map = getArenaMap();
     expect(map.floorY(23, 0, 4)).toBeCloseTo(STAGE_TOP, 5);
     expect(map.floorY(23, -20, 1)).toBeGreaterThan(0.4);
     expect(map.floorY(23, -8, 3.5)).toBeGreaterThan(2.8);
@@ -267,7 +300,7 @@ describe("Night Shift", () => {
     expect(seconds).toBeLessThan(3);
     expect(m.floor).toBe(0);
     expect(cart.aiReverseUntilMs).toBe(0);
-    const map = getDriverMap();
+    const map = getArenaMap();
     expect(map.launches(0, 0, 0.4)).toBe(true);
     expect(map.nextCorner({ x: -14, z: 1 }, { x: 14, z: 0 }, 1.9, 0.4)).not.toBeNull();
   });
@@ -280,7 +313,7 @@ describe("Night Shift", () => {
   });
 
   it("flies off a ledge and lands", () => {
-    const map = getDriverMap();
+    const map = getArenaMap();
     const m = Object.assign(createMotion(), { x: 25, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: STAGE_TOP });
     let flight = 0;
     for (let t = 0; t < 1.5; t += 0.05) {

@@ -9,28 +9,12 @@
  * Every cost is in seconds, so a detour, a turn and a risk can be compared directly.
  */
 import * as THREE from "three";
-import { CONFIG } from "../config.js";
-import { arenaSource } from "../physics/arenaHazards.js";
 import { wrapAngleRad, yawFromQuaternion } from "../physics/cartHeading.js";
 import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNowMs } from "../physics/stepState.js";
 import { getRampTravelVelocityY } from "../simulation.js";
 import { clamp } from "../utils.js";
-import { ARRIVE_M, getArenaMap } from "./arenaMap.js";
+import { ARRIVE_M } from "./arenaMap.js";
 import { PREDICT_STEP_S, advanceMotion, copyMotion, createMotion, cruiseSpeed, followFloor, timeToLand } from "./cartPrediction.js";
-
-/** Arenas whose map is checked against the real floor, see scripts/bot-map-check.mjs. */
-const MAPPED_ARENAS = new Set(["classicRecord", "backrooms", "zanzibar", "rooftop", "slickrockDivide", "lastCheckout"]);
-let enabled = true;
-
-/** Switches between the new driver and the old rules in avoidance.js. */
-export function setNewDriverEnabled(on) {
-  enabled = !!on;
-}
-
-/** The loaded arena's map when bots there use the new driver, else `null`. */
-export function getDriverMap() {
-  return enabled && MAPPED_ARENAS.has(arenaSource.levelId ?? "") ? getArenaMap() : null;
-}
 
 const PLAN_MS = 66;
 const LOOK_AHEAD_STEPS = 18; // 0.9 s
@@ -312,7 +296,7 @@ export function canIdle(map) {
 /**
  * An open spot to drive through after a ram, as straight ahead as the floor allows. It
  * gives the bot a run-up and the other cart a moment to breathe.
- * @param {NonNullable<ReturnType<typeof getDriverMap>>} map
+ * @param {ReturnType<typeof import("./arenaMap.js").getArenaMap>} map
  */
 export function pickRunUp(map) {
   const p = _scratchPos;
@@ -354,7 +338,7 @@ function backOutWhenStuck(map, now, cart, yaw, waiting) {
 /**
  * Drives one cart toward its goal. Call after the goal for this step is settled.
  *
- * @param {NonNullable<ReturnType<typeof getDriverMap>>} map
+ * @param {ReturnType<typeof import("./arenaMap.js").getArenaMap>} map
  * @param {number} now
  * @param {any} cart
  * @param {any[] | null} allCarts

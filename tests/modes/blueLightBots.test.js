@@ -159,11 +159,11 @@ describe("aiZoneCommitted", () => {
     return on / 500;
   }
 
-  it("leaves gaps on Easy, small ones on Medium and none on Hard", () => {
+  it("leaves long gaps on Easy, shorter ones on Medium and none on Hard", () => {
     const easy = played("easy"), medium = played("medium"), hard = played("hard");
     expect(easy).toBeGreaterThan(0.4);
     expect(easy).toBeLessThan(0.7);
-    expect(medium).toBeGreaterThan(0.8);
+    expect(medium).toBeGreaterThan(0.7);
     expect(medium).toBeLessThan(1);
     expect(hard).toBe(1);
   });

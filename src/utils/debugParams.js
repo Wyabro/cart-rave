@@ -34,8 +34,6 @@
  *   ?lighting=0                           — none of the three; add e.g. &probes=1 to keep one
  *   ?motionBlur=0|1|2..100                — Ultra motion blur off, on, or on at that strength.
  *                                           Overrides the saved setting, never reduced motion.
- *   ?bots=old                             — bots on the old edge and obstacle rules (default:
- *                                           the new driver, in the arenas that have it)
  *   ?perfPump                             — existing (utils/perfPump.js)
  *   ?blackmon=1                           — live black-frame flicker monitor (VFX-1, real HW)
  *   ?floor=og|v2                              — Classic vinyl floor (default og = jam matte
@@ -100,7 +98,6 @@
  * @property {boolean|null} nightGrade Tier override (0 original, 1 approved). Night Shift color preview (?nightGrade=1).
  * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
- * @property {boolean} newBotDriver Let bots use the new driver where an arena has it (?bots=old disables).
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)
  */
@@ -327,7 +324,6 @@ function parseDebugParams(search) {
     nightGrade: gradeOverride("nightGrade"),
     directionalShadows: params.get("shadows") !== "0",
     bloomPipe,
-    newBotDriver: params.get("bots") !== "old",
     renderer,
     tonemap,
   };

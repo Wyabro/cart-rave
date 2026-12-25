@@ -30,7 +30,6 @@ import {
   _octagonHazards,
   _roundArenaHazards,
   _squareArenaHazards,
-  _surfaceKeepOuts,
   isOnPodiumHighGround,
   isOnSpawnBooth,
   nearestSquareHole,
@@ -48,36 +47,7 @@ export {
   setSoloRubberbandActive,
 } from "./bots/goals.js";
 export { getAiAxis } from "./bots/brain.js";
-export {
-  aimAcrossBelt,
-  applyBoxKeepOutAvoidance,
-  applyCircularKeepOutAvoidance,
-  beltSafeArenaHalf,
-  boostSegmentExitsBackrooms,
-  boostSegmentExitsClassicDisc,
-  boostSegmentExitsOctagon,
-  boostSegmentExitsSquareArena,
-  boxKeepOutTangentEscape,
-  circularKeepOutTangentEscape,
-  clampBackroomsAiTarget,
-  clampSquareArenaAiTarget,
-  computeBackroomsOuterRimStrength,
-  computeOctagonRimStrength,
-  computeSquareHoleTtePanic,
-  findBlockingSquareHole,
-  findElevationWaypointForTarget,
-  findRouteAcLauncherForTarget,
-  getEdgeVictimBias,
-  isNpcNearHazardEdge,
-  isOverRaisedStage,
-  octagonOutwardAxis,
-  octagonSecondsToEdge,
-  routeAroundAcLauncher,
-  routeAroundBlockingBox,
-  shouldNpcPanicReverseSquareHole,
-  squareArenaSecondsToEdge,
-  squareHolePathCrosses,
-} from "./bots/avoidance.js";
+export { findBlockingSquareHole, getEdgeVictimBias, isNpcNearHazardEdge } from "./bots/avoidance.js";
 
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
@@ -1213,10 +1183,9 @@ export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
   let best = null;
   let bestDepth = 0;
 
-  // * Surface levels (Slickrock) deliberately STEER around their solid props with
-  // * `applyCircularKeepOutAvoidance` instead of bouncing off them — tests/physics/
-  // * wallKeepOutBounce.test.js pins that: a `wall: true` zone published with a
-  // * `sampleDriveSurface` must return null here. Do not add `_surfaceKeepOuts` to this lookup.
+  // * Surface levels (Slickrock) leave their solid props to the colliders instead of bouncing
+  // * carts off them; bots steer around them. tests/physics/wallKeepOutBounce.test.js pins
+  // * that: a `wall: true` zone published with a `sampleDriveSurface` must return null here.
   const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts;
   if (zones?.length) {
     for (let i = 0; i < zones.length; i += 1) {
