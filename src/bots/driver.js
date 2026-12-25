@@ -52,6 +52,8 @@ const BUMP_COST = 1; // running into a cart that is not worth ramming
 const WALL_COST = 1.2;
 const LAUNCH_COST = 2; // a launcher keeps a cart in the air this long
 const LAUNCHER_REACH_M = 4; // from its middle to its corner
+const PEEL_COST = 3; // a spin on a banana peel
+const PEEL_M = 1.5; // a little more than the reach of a peel
 const GOOD_ENOUGH_S = 0.25;
 const SWERVE_COST = 0.05; // per radian away from the last plan
 const BELT_SWERVE_COST = 0.35; // the same against a belt, where going left and then right gets nowhere
@@ -78,6 +80,21 @@ let _cruise = 1;
 /** When the last plan tried runs out of floor, in seconds from now. */
 let _fallsAt = Infinity;
 const _aim = new THREE.Vector3();
+
+/** @type {(() => ReadonlyArray<{ x: number, z: number }> | null) | null} */
+let _aiPeelHazards = null;
+/** The peels to steer around in this plan. */
+let _peels = [];
+
+/**
+ * CH1-W4B Staff Refreshments: active banana peels rivals steer around unless boosting.
+ * Injected by gameBoot so the bots keep no import edge into src/modes/.
+ * @param {(() => ReadonlyArray<{ x: number, z: number }> | null) | null} getter
+ * @returns {void}
+ */
+export function setAiPeelHazards(getter) {
+  _aiPeelHazards = typeof getter === "function" ? getter : null;
+}
 
 function pedalForward(pedal, yawError, along) {
   if (pedal === GO) return 1;
@@ -118,6 +135,10 @@ function overruns(map, m, seconds) {
   return map.floorLeft(m.x + m.vx * seconds, m.z + m.vz * seconds) < EDGE_M;
 }
 
+function onPeel(x, z) {
+  return _peels.some((peel) => Math.hypot(peel.x - x, peel.z - z) < PEEL_M);
+}
+
 /** Would a belt here carry a cart too close to the edge while it turns around? */
 function carriedOver(map, x, z, seconds) {
   const belt = map.floorVelocity?.(x, z, _stepRoundNowMs + seconds * 1000);
@@ -134,6 +155,7 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
   _fallsAt = Infinity;
   let cost = 0;
   let depth = _start.depth;
+  let slipped = false;
   for (let i = 1; i <= LOOK_AHEAD_STEPS; i += 1) {
     const left = (LOOK_AHEAD_STEPS - i) * PREDICT_STEP_S;
     const yawError = turnLeft(heading, m.yaw, m.spin);
@@ -162,6 +184,10 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
     // On the way up to a stage a launcher is the goal. It has to be hit near the middle, not grazed.
     if (!_start.onLauncher && !(way.up && toWay < LAUNCHER_REACH_M) && map.launches(m.x, m.z, y)) {
       return cost + t + toWay / _cruise + LAUNCH_COST;
+    }
+    if (!slipped && _peels.length && onPeel(m.x, m.z)) {
+      slipped = true;
+      cost += PEEL_COST;
     }
     // A ram ends the move. Look for one before the goal, which is usually where the prey is.
     for (const rival of rivals) {
@@ -211,6 +237,10 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   _start.edge = Math.min(EDGE_M, room - 0.1);
   _start.wall = Math.min(WALL_M, map.solidLeft(p.x, p.z, p.y) - 0.05);
   _start.onLauncher = map.launches(p.x, p.z, p.y);
+
+  // A cart that is boosting, or on a peel already, goes straight through.
+  const peels = _start.boost > 0 ? null : _aiPeelHazards?.();
+  _peels = peels?.filter((peel) => Math.hypot(peel.x - p.x, peel.z - p.z) >= PEEL_M) ?? [];
 
   const treadmill = carriedOver(map, p.x, p.z, 0);
   const cornered = treadmill || room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;

@@ -26,6 +26,7 @@ import {
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
 import { getCheckoutRush, onCheckoutRam, stepCheckoutRush } from "../modes/checkoutRound.js";
 import { getBossFight, stepBossFight } from "../modes/bossRound.js";
+import { getStaffRefreshments, stepStaffRefreshments } from "../modes/staffRefreshmentsRound.js";
 import { showCheckoutImpact } from "../modes/checkoutVisuals.js";
 import { resolveCargoSpill } from "../physics/spill.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
@@ -295,6 +296,7 @@ export function createLoopDeps(deps) {
       },
       onHostObjectiveStep(carts, dt) {
         if (getBossFight()) stepBossFight(carts, dt);
+        else if (getStaffRefreshments()) stepStaffRefreshments(carts, dt);
         else stepCheckoutRush(carts, dt);
       },
       getAxis: Input.getAxis,

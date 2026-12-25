@@ -1196,9 +1196,9 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
  * (modes/blueLightSpecial.js) or null when the mode is not scoring this frame.
  *
  * @param {{ zoneLabel: string, index: number, count: number, remainingMs: number, dwellMs: number,
- *   warnRemainingMs: number | null, nextLabel: string | null, personalInside: boolean,
- *   personalProgress01: number, personalRemainingMs: number, zoneX: number, zoneZ: number,
- *   nextX: number, nextZ: number } | null} view
+ *   warnRemainingMs: number | null, nextLabel: string | null, closingShift?: boolean,
+ *   personalInside: boolean, personalProgress01: number, personalRemainingMs: number,
+ *   zoneX: number, zoneZ: number, nextX: number, nextZ: number } | null} view
  * @param {import("three").Camera} [camera]
  * @param {{x:number, z:number}} [cart]
  * @returns {void}
@@ -1243,10 +1243,11 @@ export function setHudZone(view, camera, cart) {
   elements.comboBadge?.classList.remove("active", "tier-1", "tier-2", "tier-3");
 
   // * Copy is fixed for the zone's life — write it only when the zone or warn state changes.
-  const key = `${view.index}|${view.count}|${view.zoneLabel}|${view.nextLabel ?? ""}`;
+  const closing = Boolean(view.closingShift);
+  const key = `${view.index}|${view.count}|${view.zoneLabel}|${view.nextLabel ?? ""}|${closing ? 1 : 0}`;
   if (key !== _hudZoneKey) {
     _hudZoneKey = key;
-    elements.zoneName.textContent = "BLUE LIGHT";
+    elements.zoneName.textContent = closing ? "CLOSING SHIFT · 1.5×" : "BLUE LIGHT";
     elements.zoneSub.textContent = view.nextLabel
       ? `NEXT · ${view.nextLabel}`
       : `ZONE ${view.index + 1}/${view.count} · ${view.zoneLabel}`;

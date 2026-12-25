@@ -46,6 +46,7 @@ const MAX_TICK_MS = 100;
  * @property {() => Array<any> | null | undefined} getAllCarts
  * @property {() => string} getRulesetId Active match ruleset id.
  * @property {() => string | null} [getSoloRoute] Local route test, outside Cups.
+ * @property {() => "staffRefreshments" | null} [getMatchVariant] Cup-only Match 5 variation.
  * @property {() => ReadonlyArray<readonly number[]> | null} [getPatrol] Fixed targets for one Cup match.
  * @property {() => number} [getZoneSeed] Nonzero for a shared objective round.
  * @property {() => { spawnRingRadius: number, spawnAngleOffset: number, innerRadius: number,
@@ -83,6 +84,10 @@ let _runningMs = 0;
 let _lastTickMs = 0;
 /** @type {Array<{ x: number, z: number, label: string }>} */
 let _schedule = [];
+/** Per-zone dwell durations (ms) when a variant uses a non-uniform schedule. */
+let _dwells = [];
+/** Active Cup-only match variant, or null for standard Blue Light Special. */
+let _variant = null;
 let _seed = 0;
 let _latchedRuleset = RULESETS.classic.id;
 /** Scalar snapshot of the arena inputs used to build `_schedule` (zero per-frame allocs). */
@@ -121,6 +126,8 @@ const _occupants = [false, false, false, false];
 /** Scratch HUD view — mutated in place, never re-allocated per frame. */
 const _view = {
   ruleset: "blueLightSpecial",
+  variant: /** @type {"staffRefreshments" | null} */ (null),
+  closingShift: false,
   zoneLabel: "",
   zoneX: 0,
   zoneY: 0,
@@ -159,12 +166,19 @@ function cfg() {
   return CONFIG.modes?.blueLightSpecial;
 }
 
-/** @param {BlueLightCfg} c @returns {number} */
-function dwellMsFor(c) {
+/** @param {BlueLightCfg} c @param {number} [index] @returns {number} */
+function dwellMsFor(c, index = _zoneIndex) {
+  if (_dwells.length > 0 && index >= 0 && index < _dwells.length) {
+    return _dwells[index];
+  }
   const roundDurationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS;
   const count = Math.max(1, c.zoneCount ?? 3);
   return roundDurationMs / (_schedule.length || count);
 }
+
+const STAFF_REFRESHMENTS_DWELL_FRACTIONS = [40 / 150, 40 / 150, 40 / 150, 15 / 150, 15 / 150];
+const STAFF_REFRESHMENTS_CLOSING_INDEX = 3;
+const STAFF_REFRESHMENTS_CLOSING_ACCRUAL_MUL = 1.5;
 
 /**
  * First award threshold for a slot — staggered by staggerMs so two carts in a zone do not
@@ -260,6 +274,8 @@ function startRound(nowMs) {
   _lastTickMs = nowMs;
   _runningMs = 0;
   _schedule = [];
+  _dwells = [];
+  _variant = null;
   _zoneIndex = -1;
   _zoneOpenedMs = 0;
   _warnIndex = -1;
@@ -267,9 +283,12 @@ function startRound(nowMs) {
   _active = false;
   _occupants[0] = _occupants[1] = _occupants[2] = _occupants[3] = false;
   _view.count = 0;
+  _view.variant = null;
+  _view.closingShift = false;
 
   const c = cfg();
   _seed = deps?.getZoneSeed?.() ?? 0;
+  _variant = !_seed ? (deps?.getMatchVariant?.() ?? null) : null;
   const rulesetId = normalizeRulesetId(deps?.getRulesetId?.());
   _latchedRuleset = rulesetId;
   clearLatchedArena();
@@ -307,7 +326,14 @@ function startRound(nowMs) {
   }
 
   const route = _seed ? null : deps?.getSoloRoute?.();
-  const count = route === "circuit" ? 6 : route === "cross" ? 5 : Math.max(1, c.zoneCount ?? 3);
+  const isRefreshments = _variant === "staffRefreshments";
+  const count = isRefreshments
+    ? STAFF_REFRESHMENTS_DWELL_FRACTIONS.length
+    : route === "circuit" ? 6 : route === "cross" ? 5 : Math.max(1, c.zoneCount ?? 3);
+  if (isRefreshments) {
+    const roundDurationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS;
+    _dwells = STAFF_REFRESHMENTS_DWELL_FRACTIONS.map((frac) => roundDurationMs * frac);
+  }
   if (route === "circuit" || route === "cross") {
     candidates.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
   }
@@ -451,7 +477,8 @@ function creditOccupancy(dt, c) {
     // * got nothing"). Driving through the ring still pays; holding it pays fastest. The
     // * accumulator only clears when the zone moves (openZone → resetAccrual).
     if (!inside) continue;
-    _msInside[i] += dt;
+    const closingShift = _variant === "staffRefreshments" && _zoneIndex >= STAFF_REFRESHMENTS_CLOSING_INDEX;
+    _msInside[i] += closingShift ? dt * STAFF_REFRESHMENTS_CLOSING_ACCRUAL_MUL : dt;
     if (_msInside[i] >= _nextAtMs[i]) {
       const points = Math.max(1, Math.round(c.pointsPerAward ?? 1));
       awards.push([i, points]);
@@ -472,10 +499,14 @@ function creditOccupancy(dt, c) {
 function refreshView(c) {
   if (!_active || _zoneIndex < 0 || !_zone) {
     _view.count = 0;
+    _view.variant = null;
+    _view.closingShift = false;
     return;
   }
   const dwellMs = dwellMsFor(c);
   const elapsed = _runningMs - _zoneOpenedMs;
+  _view.variant = _variant;
+  _view.closingShift = _variant === "staffRefreshments" && _zoneIndex >= STAFF_REFRESHMENTS_CLOSING_INDEX;
   _view.zoneLabel = _zone.label;
   _view.zoneX = _zone.x;
   _view.zoneY = _zoneY;
@@ -688,6 +719,8 @@ export function resetBlueLightForTest() {
   _roundActive = false;
   _active = false;
   _schedule = [];
+  _dwells = [];
+  _variant = null;
   _zoneIndex = -1;
   _zone = null;
   _runningMs = 0;
@@ -698,6 +731,8 @@ export function resetBlueLightForTest() {
   _warnIndex = -1;
   _zoneOpenedMs = 0;
   _view.count = 0;
+  _view.variant = null;
+  _view.closingShift = false;
   _occupants[0] = _occupants[1] = _occupants[2] = _occupants[3] = false;
   _msInside[0] = _msInside[1] = _msInside[2] = _msInside[3] = 0;
   _nextAtMs[0] = _nextAtMs[1] = _nextAtMs[2] = _nextAtMs[3] = 0;

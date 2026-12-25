@@ -24,6 +24,7 @@ import { updateCargoLoad } from "./cargoLoad.js";
 import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
 import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
+import { updateStaffRefreshmentsRound } from "./modes/staffRefreshmentsRound.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { getCheckoutRush } from "./modes/checkoutRound.js";
 import { updateCheckoutVisuals } from "./modes/checkoutVisuals.js";
@@ -315,6 +316,14 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.CONFIG.modes.blueLightSpecial.radiusM,
       deps.getFloorY,
       deps.camera?.position,
+    );
+    updateStaffRefreshmentsRound(
+      deps.scene,
+      allCarts,
+      roundState,
+      _blueLightView,
+      dt,
+      _reducedMotionQuery?.matches,
     );
   });
 

@@ -1,0 +1,75 @@
+// staffRefreshmentsRound.js — CH1-W4B lifecycle coordinator for Match 5 ("Staff Refreshments").
+// Mirrors garyRound.js: isolates all Match 5 state/visuals to Solo Cup matchIndex === 4 so
+// Match 2, ordinary Solo/Friends Blue Light Special, and Gary fight remain 100% untouched.
+
+import { getCupMatch } from "../progression/shiftCups.js";
+import { createStaffRefreshments } from "./staffRefreshments.js";
+import { createStaffRefreshmentsVisuals } from "./staffRefreshmentsVisuals.js";
+
+/** @type {ReturnType<typeof createStaffRefreshments> | null} */
+let engine = null;
+/** @type {ReturnType<typeof createStaffRefreshmentsVisuals> | null} */
+let visuals = null;
+let activeAttemptId = null;
+
+/** True only when the active session is Solo Cup Match 5 (Staff Refreshments). */
+export function isStaffRefreshmentsActive(gameMode = "solo") {
+  if (gameMode !== "solo") return false;
+  const cup = getCupMatch();
+  return Boolean(cup && !cup.boss && cup.matchIndex === 4 && cup.levelId === "backrooms" && cup.rules === "blueLightSpecial");
+}
+
+export function getStaffRefreshments() {
+  return engine;
+}
+
+export function getStaffRefreshmentsPeels() {
+  return engine && engine.peels.length > 0 ? engine.peels : null;
+}
+
+export function clearStaffRefreshments() {
+  visuals?.dispose();
+  visuals = null;
+  engine?.clear();
+  engine = null;
+  activeAttemptId = null;
+}
+
+/** Fixed 60 Hz physics step (called from loopDeps onHostObjectiveStep). */
+export function stepStaffRefreshments(carts, dt) {
+  engine?.step(carts, dt);
+}
+
+/**
+ * Per-frame host/visual synchronization (called from frameVisuals after updateBlueLight).
+ * @param {import("three").Scene | null | undefined} scene
+ * @param {Array<any>} carts
+ * @param {{ phase?: string } | null | undefined} round
+ * @param {{ variant?: string | null, index: number, zoneX: number, zoneZ: number, closingShift?: boolean } | null} blueLightView
+ * @param {number} dt
+ * @param {boolean} [reducedMotion]
+ */
+export function updateStaffRefreshmentsRound(scene, carts, round, blueLightView, dt, reducedMotion = false) {
+  const cup = getCupMatch();
+  const want = Boolean(
+    cup
+    && !cup.boss
+    && cup.matchIndex === 4
+    && blueLightView?.variant === "staffRefreshments"
+    && round?.phase === "running",
+  );
+  if (!want) {
+    if (engine || visuals) clearStaffRefreshments();
+    return;
+  }
+  if (!engine || activeAttemptId !== cup.id) {
+    clearStaffRefreshments();
+    engine = createStaffRefreshments(cup.difficulty);
+    activeAttemptId = cup.id;
+  }
+  engine.syncZone(blueLightView);
+  if (scene && !visuals) {
+    visuals = createStaffRefreshmentsVisuals(scene, { reducedMotion });
+  }
+  visuals?.update(engine, carts, dt, reducedMotion);
+}

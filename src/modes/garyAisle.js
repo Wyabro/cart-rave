@@ -23,6 +23,10 @@ function paint(shape, hex) {
 }
 
 // A slatted crate heaped with one kind of fruit, as a single mesh.
+export function createBananaCrateGeometry(seed = 0x9a1) {
+  return crateShape(0, seed);
+}
+
 function crateShape(kind, seed) {
   const rand = makeRng(seed), parts = [];
   for (const { x, y, z, turn, tilt, size, hex } of crateBoards) {

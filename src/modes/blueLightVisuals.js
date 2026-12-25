@@ -233,7 +233,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
 
 /**
  * Per-frame ring update. `view` is the engine's scratch view (blueLightSpecial.js) or null.
- * @param {{ index?: number, personalInside?: boolean, zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
+ * @param {{ index?: number, closingShift?: boolean, personalInside?: boolean, zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
  *   nextX: number, nextY?: number, nextZ: number } | null} view
  * @param {THREE.Scene | null | undefined} scene
  * @param {number} nowMs performance.now()
@@ -261,7 +261,7 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   }
   if (zone?.group.parent === scene && lastZone != null && view.index !== lastZone) {
     zoneSparks(scene, view, radiusM);
-    showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, 0x20efff);
+    showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, view.closingShift ? 0xffc83d : 0x20efff);
   }
   lastZone = view.index;
   zone ??= build(scene, radiusM);
@@ -270,7 +270,11 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   group.visible = true;
   active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
   conformToFloor(active, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
-  active.material.opacity = 0.96 + 0.04 * Math.sin(nowMs * 0.004);
+  const pulseSpeed = view.closingShift ? 0.011 : 0.004;
+  active.material.color.setHex(view.closingShift ? 0xffe07d : 0xffffff);
+  active.material.opacity = view.closingShift
+    ? 0.90 + 0.10 * Math.sin(nowMs * pulseSpeed)
+    : 0.96 + 0.04 * Math.sin(nowMs * pulseSpeed);
   pointer.visible = !view.personalInside;
   reflection.visible = Boolean(eye);
   if (eye) {

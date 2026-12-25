@@ -47,6 +47,7 @@ export {
   setSoloRubberbandActive,
 } from "./bots/goals.js";
 export { getAiAxis } from "./bots/brain.js";
+export { setAiPeelHazards } from "./bots/driver.js";
 export { findBlockingSquareHole, getEdgeVictimBias, isNpcNearHazardEdge } from "./bots/avoidance.js";
 
 const _forward = new THREE.Vector3();

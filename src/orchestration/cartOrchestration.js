@@ -9,6 +9,7 @@ import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
 import { getBlueLightView } from "../modes/blueLightSpecial.js";
 import { bossSpawns, clearBossFight, getBossFight, prepareBoss } from "../modes/bossRound.js";
+import { clearStaffRefreshments } from "../modes/staffRefreshmentsRound.js";
 import { showOffHop } from "../progression/cupRivals.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
@@ -996,6 +997,7 @@ function bootstrapSessionCarts(expectedGen) {
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
   clearBossFight();
+  clearStaffRefreshments();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -1062,6 +1064,7 @@ function destroySessionCarts() {
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
   clearBossFight();
+  clearStaffRefreshments();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];

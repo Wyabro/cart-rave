@@ -111,6 +111,7 @@ import {
 import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState, shiftBlueLightTimersBy } from "../modes/blueLightSpecial.js";
+import { isStaffRefreshmentsActive, getStaffRefreshmentsPeels } from "../modes/staffRefreshmentsRound.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import { chapterOf } from "../progression/cupChapters.js";
@@ -525,6 +526,7 @@ export function bootGameSystems(ctx) {
     getZoneSeed: Netcode.getRoomZoneSeed,
     getSoloRoute: () => Netcode.detectGameMode() === "solo" && !getCupMatch()
       ? new URLSearchParams(location.search).get("zoneTrial") : null,
+    getMatchVariant: () => isStaffRefreshmentsActive(Netcode.detectGameMode()) ? "staffRefreshments" : null,
     getPatrol: () => Netcode.detectGameMode() === "solo" ? getCupMatch()?.patrol ?? null : null,
     getArenaZoneParams: () => ({
       spawnRingRadius: CONFIG.cart.spawnRingRadius,
@@ -540,6 +542,7 @@ export function bootGameSystems(ctx) {
   });
   // * NPCs contest the zone: the host bot AI reads the same scratch view the ring and HUD do.
   Simulation.setAiZoneObjective(() => getBlueLightView());
+  Simulation.setAiPeelHazards(() => getStaffRefreshmentsPeels());
 
 
   // * Register all SFX via Howler (pooled, spatial-ready). Opus is the single
