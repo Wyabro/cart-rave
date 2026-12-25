@@ -48,9 +48,10 @@ const dismiss = async () => {
     await click("#rotate-prompt-dismiss");
   }
 };
-const grant = (event, amount) => page.evaluate(async ([id, n]) => {
-  (await import("/src/stores/unlockStore.js")).unlockStore.getState().recordEvent(id, n);
-}, [event, amount]);
+const grant = (...events) => page.evaluate(async list => {
+  const { unlockStore } = await import("/src/stores/unlockStore.js");
+  for (const [id, n] of list) unlockStore.getState().recordEvent(id, n);
+}, events);
 try {
   if (mode === "friends" || (mode === "all" && +w >= 900)) {
     const { unstable_dev } = await import("wrangler");
@@ -121,7 +122,7 @@ try {
       await shot("arena");
     }
     await click("[data-cmd=back]");
-    await grant("combo_t2", 3);
+    await grant(["sd_win", 3]);
     await wait(260);
     await shot("reward");
     await click("[data-cmd=customize]");
@@ -159,7 +160,7 @@ try {
     await page.waitForFunction(() => window.__ccDiag?.snapshot("round")?.phase === "running", null, { timeout: 65000 });
     await dismiss();
     await wait(1450);
-    await grant("untouchable", 1);
+    await grant(["untouchable", 1]);
     await page.waitForSelector('.hud-toast.active[data-kind="unlock"]');
     await wait(250);
     await shot("unlock");
@@ -172,13 +173,13 @@ try {
     await page.waitForSelector('.hud-toast.active[data-kind="challenge"]', { timeout: 15000 });
     await wait(220);
     await shot("challenge");
-    await grant("ko_void", 20);
+    await grant(["round_win", 12], ["ko_void", 150], ["spill", 7]);
     await page.waitForSelector('.hud-toast.active[data-kind="unlock"]', { timeout: 15000 });
     await wait(300);
     await shot("multi");
     await wait(5200);
     await shot("multi-next");
-    assert.match(await page.locator(".hud-toast").innerText(), /Desert Loot/i);
+    assert.match(await page.locator(".hud-toast").innerText(), /Jackpot/i);
     await wait(5000);
     await page.evaluate(() => {
       window.CartRave.showConnectionToast("joined", "Aisle Ace");

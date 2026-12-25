@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { STORAGE_KEYS } from "../../src/utils/storage.js";
 import { ARENA_BY_ID } from "../../src/progression/../levels/arenaCatalog.js";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
-import { STAFF, STAMPS, PART_NAMES, chapterStamps } from "../../src/progression/staff.js";
+import { STAFF, STAMPS, PART_NAMES, chapterStamps, staffCard } from "../../src/progression/staff.js";
 import { PART_SLOTS, normalizeUniform } from "../../shared/uniform.js";
 import { cupCinematics } from "../../src/ui/cupCinematics.js";
 
@@ -108,6 +108,21 @@ it("saves Earl's phases separately and requires a quiet win from phase 1 for Cle
   expect(model.showAftermath).toBe(true);
   cup.finishCupAftermath();
   expect(cup.getCupScreenModel().showAftermath).toBe(false);
+});
+
+it("pays 300 Clash Points for the first win over Earl, once", async () => {
+  const cup = await clockIn();
+  const { getBalance } = await import("../../src/stores/wallet.js");
+  expect(getBalance()).toBe(300); // Gary's own bonus
+  for (let i = 0; i < 5; i++) play(cup, i);
+  expect(getBalance()).toBe(300);
+  beat(cup);
+  expect(staffCard().earl).toBe(true);
+  expect(getBalance()).toBe(600);
+  expect(cup.getCupScreenModel().message).toContain("+300 Clash Points.");
+  beat(cup);
+  await openTab();
+  expect((await import("../../src/stores/wallet.js")).getBalance()).toBe(600);
 });
 
 it("grants each night stamp once from its own condition", async () => {

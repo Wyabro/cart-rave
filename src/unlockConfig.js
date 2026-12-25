@@ -1,5 +1,5 @@
 /**
- * unlockConfig.js — Permanent unlock goals for cosmetics + levels.
+ * unlockConfig.js — Shop prices and permanent unlock goals for cosmetics + levels.
  * Progress is lifetime (not daily rotation). Events match ChallengeTracker event ids.
  *
  * ## Dev unlock override (AI agents / local testing)
@@ -58,67 +58,82 @@ export function resolveDevUnlockParam(search, isDev) {
   return null;
 }
 
+const E = PROGRESSION_EVENTS;
+
 /**
- * Pattern unlock table. `classic` is always free.
- * @type {Record<string, { free?: boolean, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }>}
+ * An item is free, a feat, or for sale.
+ * - Feat: `event` and `goal`, with an optional second route in `alternate`.
+ * - For sale: `price` in Clash Points. `was` lists the retired goals. A profile
+ *   from before the shop turns its progress toward them into points once.
+ * @typedef {{ free?: boolean, price?: number, title?: string, was?: Array<[string, number]>, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }} CosmeticUnlock
  */
+
+/** @param {number} price @param {...[string, number]} was @returns {CosmeticUnlock} */
+const sale = (price, ...was) => ({ price, was, hint: `${price.toLocaleString("en-US")} Clash Points` });
+
+/** Cubes needs 150 KOs. A profile with KOs from before the shop keeps this goal. */
+export const OLD_CUBES_GOAL = 50;
+
+/** @type {Record<string, CosmeticUnlock>} */
 export const PATTERN_UNLOCKS = {
   classic: { free: true, hint: "Default look" },
   stripes: { free: true, hint: "Default pattern" },
   checker: { free: true, hint: "Default pattern" },
-  // * combo_t2 fires at comboTier 2 = SAVAGE (config.js combos table), not RAMPAGE.
-  chevron: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 2, hint: "Finish 2 rounds" },
-  starburst: { event: PROGRESSION_EVENTS.SPILL, goal: 12, hint: "Cause 12 spills" },
-  barcode: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 8, hint: "Score in 8 rounds" },
-  dots: { event: PROGRESSION_EVENTS.COMBO_T2, goal: 8, hint: "Reach SAVAGE 8 times" },
-  waves: { event: PROGRESSION_EVENTS.COMBO_T3, goal: 5, hint: "Reach CARNAGE 5 times" },
-  bolt: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 3, alternate: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 12 }, hint: "3 Sudden Death wins or 12 wins" },
-  honeycomb: { event: PROGRESSION_EVENTS.KO_VOID, goal: 6, hint: "6 KOs" },
-  diamond: { event: PROGRESSION_EVENTS.KO_VOID, goal: 30, hint: "30 KOs" },
-  cubes: { event: PROGRESSION_EVENTS.KO_VOID, goal: 50, hint: "50 KOs" },
+  chevron: sale(200, [E.ROUND_COMPLETE, 2]),
+  starburst: sale(500, [E.SPILL, 12]),
+  barcode: sale(500, [E.ROUND_SCORED, 8]),
+  honeycomb: sale(500, [E.KO_VOID, 6]),
+  dots: sale(1000, [E.COMBO_T2, 8]),
+  waves: sale(1000, [E.COMBO_T3, 5]),
+  diamond: sale(1000, [E.KO_VOID, 30]),
+  bolt: { event: E.SUDDEN_DEATH_WIN, goal: 3, alternate: { event: E.ROUND_WIN, goal: 12 }, hint: "3 Sudden Death wins or 12 wins" },
+  cubes: { event: E.KO_VOID, goal: 150, hint: "150 KOs" },
 };
 
-/**
- * Sunglasses unlock table. Silver Mirror is free.
- * @type {Record<string, { free?: boolean, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }>}
- */
+/** @type {Record<string, CosmeticUnlock>} */
 export const SUNGLASSES_UNLOCKS = {
   silverMirror: { free: true, hint: "Default shades" },
-  goldMirror: { event: PROGRESSION_EVENTS.KO_VOID, goal: 20, hint: "20 KOs" },
-  blueMirror: { event: PROGRESSION_EVENTS.SPILL, goal: 25, hint: "Cause 25 spills" },
-  redMirror: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 1, alternate: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 4 }, hint: "1 Sudden Death win or 4 wins" },
-  greenMirror: { event: PROGRESSION_EVENTS.UNTOUCHABLE, goal: 1, hint: "Win without spilling" },
-  purpleMirror: { event: PROGRESSION_EVENTS.KO_AGGRESSOR, goal: 5, alternate: { event: PROGRESSION_EVENTS.KO_VOID, goal: 35 }, hint: "5 Aggressor KOs or 35 KOs" },
-  obsidianMirror: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 10, hint: "Finish 10 rounds" },
-  hazardMirror: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 5, hint: "5 round wins" },
-  sunsetMirror: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 4, hint: "Finish 4 rounds" },
-  lagoonMirror: { event: PROGRESSION_EVENTS.SPILL, goal: 8, hint: "Cause 8 spills" },
-  roseMirror: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 2, hint: "Win 2 rounds" },
-  pearlMirror: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 5, hint: "Score in 5 rounds" },
+  sunsetMirror: sale(200, [E.ROUND_COMPLETE, 4]),
+  lagoonMirror: sale(200, [E.SPILL, 8]),
+  roseMirror: sale(200, [E.ROUND_WIN, 2]),
+  pearlMirror: sale(200, [E.ROUND_SCORED, 5]),
+  redMirror: sale(500, [E.SUDDEN_DEATH_WIN, 1], [E.ROUND_WIN, 4]),
+  blueMirror: sale(500, [E.SPILL, 25]),
+  hazardMirror: sale(500, [E.ROUND_WIN, 5]),
+  obsidianMirror: sale(500, [E.ROUND_COMPLETE, 10]),
+  goldMirror: sale(1000, [E.KO_VOID, 20]),
+  purpleMirror: sale(1000, [E.KO_AGGRESSOR, 5], [E.KO_VOID, 35]),
+  greenMirror: { event: E.UNTOUCHABLE, goal: 1, hint: "Win without spilling" },
 };
 
-/** Custom hue slider unlock. */
-export const CUSTOM_COLOR_UNLOCK = {
-  event: PROGRESSION_EVENTS.ROUND_COMPLETE,
-  goal: 3,
-  hint: "Finish 3 rounds",
-};
+/** Custom hue slider. */
+const CUSTOM_COLOR_UNLOCK = sale(200, [E.ROUND_COMPLETE, 3]);
 
-// Independent lifetime counters. Claw Machine uses a single completed round.
-const E = PROGRESSION_EVENTS;
+/**
+ * Feats count independent lifetime totals. Claw Machine uses a single completed round.
+ * @type {Record<string, { title?: string, hint: string, price?: number, was?: Array<[string, number]>, goals?: Array<[string, number]> }>}
+ */
 export const BASKET_UNLOCKS = {
-  "breakfast-of-champions": { title: "Most Important Win of the Day", hint: "Win a round", goals: [[E.ROUND_WIN, 1]] },
-  "clean-up": { title: "Cleanup on Aisle Five", hint: "Cause 10 spills", goals: [[E.SPILL, 10]] },
-  "rave-crew": { title: "Party Starter", hint: "Reach SAVAGE 3 times", goals: [[E.COMBO_T2, 3]] },
-  "desert-loot": { title: "Dust Collector", hint: "Score 15 KOs", goals: [[E.KO_VOID, 15]] },
-  "night-shift": { title: "Working Overtime", hint: "Finish 20 rounds", goals: [[E.ROUND_COMPLETE, 20]] },
+  "breakfast-of-champions": sale(200, [E.ROUND_WIN, 1]),
+  "sweet-tooth": sale(200, [E.ROUND_SCORED, 3]),
+  "splash-pack": sale(200, [E.SPILL, 5]),
+  "clean-up": sale(500, [E.SPILL, 10]),
+  "rave-crew": sale(500, [E.COMBO_T2, 3]),
+  "triple-scoop": sale(500, [E.ROUND_WIN, 3]),
+  "desert-loot": sale(1000, [E.KO_VOID, 15]),
+  "rocket-fuel": sale(1000, [E.SPILL, 16]),
+  "night-shift": sale(1000, [E.ROUND_COMPLETE, 20]),
   "claw-machine": { title: "Collect Them All", hint: "KO all 3 opponents in one round", goals: [[E.UNIQUE_VICTIMS, 3]] },
-  "sweet-tooth": { title: "Sugar Rush", hint: "Score in 3 rounds", goals: [[E.ROUND_SCORED, 3]] },
-  "rocket-fuel": { title: "Lift Off", hint: "Cause 16 spills", goals: [[E.SPILL, 16]] },
-  "splash-pack": { title: "Spilled Milk", hint: "Cause 5 spills", goals: [[E.SPILL, 5]] },
-  "triple-scoop": { title: "Take Me to Your Leader", hint: "Win 3 rounds", goals: [[E.ROUND_WIN, 3]] },
   jackpot: { title: "Lucky Sevens", hint: "7 wins, 7 KOs and 7 spills caused", goals: [[E.ROUND_WIN, 7], [E.KO_VOID, 7], [E.SPILL, 7]] },
 };
+
+/** Everything for sale, by the key a purchase is saved under. Never rename a key. */
+export const SHOP = /** @type {Record<string, { price: number, was: Array<[string, number]>, hint: string }>} */ (Object.fromEntries(/** @type {Array<[string, any]>} */ ([
+  ...Object.entries(PATTERN_UNLOCKS).map(([id, def]) => ["pattern:" + id, def]),
+  ...Object.entries(SUNGLASSES_UNLOCKS).map(([id, def]) => ["shades:" + id, def]),
+  ...Object.entries(BASKET_UNLOCKS).map(([id, def]) => ["basket:" + id, def]),
+  ["paint:custom", CUSTOM_COLOR_UNLOCK],
+]).filter(([, def]) => def.price)));
 
 /**
  * Level gates (menu solo/select). Invites can still load any level at runtime.

@@ -157,4 +157,23 @@ describe("challengeStore active capacity and migration", () => {
       vi.useRealTimers();
     }
   });
+
+  it("pays a finished challenge once and spreads a day across different events", async () => {
+    const { challengeStore, CHALLENGE_POOL } = await loadChallengeStore();
+    const wallet = await import("../../src/stores/wallet.js");
+    const before = wallet.getEarned();
+    challengeStore.setState({
+      dailyChallenges: [{ id: "spill_8", progress: 7, isComplete: false }],
+      weeklyChallenges: [{ id: "spill_50", progress: 49, isComplete: false }],
+    });
+    challengeStore.getState().record("spill");
+    challengeStore.getState().record("spill");
+    expect(wallet.getEarned() - before).toBe(500);
+    for (let i = 0; i < 30; i++) {
+      challengeStore.setState({ lastDailyReset: 1 });
+      challengeStore.getState().checkRotations();
+      const events = challengeStore.getState().dailyChallenges.map(c => CHALLENGE_POOL.find(m => m.id === c.id).event);
+      expect(new Set(events).size).toBe(4);
+    }
+  });
 });

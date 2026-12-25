@@ -17,6 +17,7 @@ import {
   getPatternUnlockStatus, getCustomColorUnlockStatus, getSunglassesUnlockStatus,
   getBasketUnlockStatus, isDevUnlockAll,
 } from "../stores/unlockStore.js";
+import { buy, getBalance } from "../stores/wallet.js";
 import { employeePortrait } from "./employeePortrait.js";
 import "./styles/locker.css";
 
@@ -66,14 +67,14 @@ function partIcon(id) {
 }
 
 // All dynamic player text is set via textContent. Only local icon templates use markup.
-function item(parent, id, text, icon, owned, selected, action) {
+function item(parent, id, text, icon, owned, selected, action, price = 0) {
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.item = id;
   button.className = "cr-lk-item";
   button.setAttribute("aria-pressed", String(selected));
-  button.setAttribute("aria-label", owned ? text : text + " · Locked");
-  button.innerHTML = icon + (owned ? "" : lock);
+  button.setAttribute("aria-label", owned ? text : text + " · " + (price ? price + " Clash Points" : "Locked"));
+  button.innerHTML = icon + (owned ? "" : price ? `<b class="lk-price">${price.toLocaleString("en-US")}</b>` : lock);
   const label = document.createElement("span");
   label.textContent = text;
   button.append(label);
@@ -108,14 +109,19 @@ export function createLocker(root, { preview, render, close }) {
   const goal = find("#lk-goal");
   const progressText = find("#lk-progress");
   const track = find("#lk-meter");
+  const balance = find("#lk-balance");
   let draft, wearing, card, history, focusPart;
   let station = "locker", category = "body", activeStamp = "";
+  // The shop item the footer button buys, and the one waiting for a second press.
+  let offer = null, confirming = "";
   const owns = id => isDevUnlockAll() || card[id];
   const shown = () => wearing ? employeeLook(wearing) : draft;
 
   function describe(name, detail = "", status = null) {
     info.textContent = name;
     goal.textContent = detail;
+    // An affordable item needs no meter. The Buy button says enough.
+    if (status?.price && status.progress >= status.goal) status = null;
     progressText.textContent = status ? progress(status) : "";
     // Keep alternate unlock routes and the Jackpot reels in their own formats.
     track.hidden = !status || status.unlocked || status.routes?.length > 1;
@@ -127,7 +133,7 @@ export function createLocker(root, { preview, render, close }) {
 
   function basketInfo(model) {
     const status = getBasketUnlockStatus(model.id);
-    describe(status.unlocked ? model.label : status.title, status.unlocked ? model.description : status.hint, status);
+    describe(status.unlocked || status.price ? model.label : status.title, status.unlocked ? model.description : status.hint, status);
     if (model.id === "jackpot") {
       track.hidden = true;
       progressText.replaceChildren();
@@ -145,6 +151,7 @@ export function createLocker(root, { preview, render, close }) {
   function change(patch, part = "") {
     draft = normalizeCustomization({ ...draft, ...patch });
     focusPart = part;
+    confirming = "";
     draw();
   }
 
@@ -161,7 +168,7 @@ export function createLocker(root, { preview, render, close }) {
       const custom = getCustomColorUnlockStatus();
       const active = draft.colorMode === "custom";
       item(row, "custom", "Custom", '<i class="lk-swatch lk-spectrum"></i>', custom.unlocked, active,
-        () => change({colorMode:"custom"}));
+        () => change({colorMode:"custom"}), custom.price);
       find("#cr-custom-hue-wrap").hidden = !active;
       if (active) {
         hue.value = String(draft.customHue);
@@ -172,7 +179,7 @@ export function createLocker(root, { preview, render, close }) {
       for (const [id, meta] of Object.entries(CART_PATTERNS)) {
         const status = getPatternUnlockStatus(id);
         item(row, id, meta.label, "", status.unlocked, draft.pattern === id,
-          () => change({pattern:id}));
+          () => change({pattern:id}), status.price);
         if (draft.pattern === id) describe(meta.label, status.unlocked ? meta.description : status.hint, status);
       }
     } else if (category === "sunglasses") {
@@ -182,7 +189,7 @@ export function createLocker(root, { preview, render, close }) {
         const status = getSunglassesUnlockStatus(style.id);
         const active = !frame && draft.sunglassesStyle === style.id;
         item(row, style.id, style.label, shades(hex(style.color)), status.unlocked, active,
-          () => change({sunglassesStyle:style.id, uniform:frame ? togglePart(draft.uniform, frame) : draft.uniform}));
+          () => change({sunglassesStyle:style.id, uniform:frame ? togglePart(draft.uniform, frame) : draft.uniform}), status.price);
         if (active) describe(style.label + " mirror", status.unlocked ? "Standard frames" : status.hint, status);
       }
     } else if (category === "basket") {
@@ -192,7 +199,7 @@ export function createLocker(root, { preview, render, close }) {
         const status = getBasketUnlockStatus(model.id);
         const active = !cargo && model.id === draft.basketId;
         item(row, model.id, model.label, `<img src="${publicUrl(model.thumbPath)}" alt="" draggable="false">`,
-          status.unlocked, active, () => change({basketId:model.id, uniform:cargo ? togglePart(draft.uniform,cargo) : draft.uniform}));
+          status.unlocked, active, () => change({basketId:model.id, uniform:cargo ? togglePart(draft.uniform,cargo) : draft.uniform}), status.price);
         if (active) basketInfo(model);
       }
     } else if (category === "wheels" || category === "grips") {
@@ -229,7 +236,7 @@ export function createLocker(root, { preview, render, close }) {
       }
     }
     count.textContent = category === "parts" ? gear.filter(prize).length + " ON CART" :
-      (row.childElementCount - row.querySelectorAll(".lk-lock").length) + " / " + row.childElementCount;
+      (row.childElementCount - row.querySelectorAll(".lk-lock,.lk-price").length) + " / " + row.childElementCount;
   }
 
   function drawStaff(row) {
@@ -308,6 +315,27 @@ export function createLocker(root, { preview, render, close }) {
     }
   }
 
+  /** Locked picks on My Cart, the open tab first. */
+  function lockedPicks() {
+    const gear = partsOf(draft);
+    const worn = slot => gear.some(p => PART_SLOTS[p] === slot);
+    const picks = [
+      draft.colorMode === "custom" && { tab: "body", name: "Custom paint", ...getCustomColorUnlockStatus() },
+      { tab: "pattern", name: CART_PATTERNS[draft.pattern].label, ...getPatternUnlockStatus(draft.pattern) },
+      !worn("frames") && { tab: "sunglasses", name: SUNGLASSES_STYLES.find(s => s.id === draft.sunglassesStyle).label + " mirror",
+        ...getSunglassesUnlockStatus(draft.sunglassesStyle) },
+      !worn("cargo") && { tab: "basket", name: BASKET_COLLECTIONS.find(b => b.id === draft.basketId).label,
+        ...getBasketUnlockStatus(draft.basketId) },
+    ].filter(pick => pick && !pick.unlocked);
+    return picks.sort((a, b) => Number(b.tab === category) - Number(a.tab === category));
+  }
+
+  /** Sell the open tab's pick. A locked feat on that tab keeps its goal on screen instead. */
+  function nextOffer() {
+    const [first] = lockedPicks();
+    return first?.price && (first.tab === category || !focusPart) ? first : null;
+  }
+
   function draw() {
     if (!draft) return;
     const focused = document.activeElement?.getAttribute("data-item");
@@ -343,14 +371,18 @@ export function createLocker(root, { preview, render, close }) {
       markChoices(row, equipped);
     }
     find("#lk-revert").disabled = !changed;
-    done.disabled = !owned;
-    done.textContent = !owned ? "Locked" : changed ? "Equip" : "Done";
+    offer = owned || isCard || fixed ? null : nextOffer();
+    const short = offer ? offer.price - getBalance() : 0;
+    done.disabled = !owned && (!offer || short > 0);
+    done.textContent = offer ? (short > 0 ? `Need ${short.toLocaleString("en-US")} more`
+      : (confirming === offer.key ? "Confirm " : "Buy · ") + offer.price.toLocaleString("en-US"))
+      : !owned ? "Locked" : changed ? "Equip" : "Done";
+    balance.textContent = getBalance().toLocaleString("en-US") + " Clash Points";
+    balance.hidden = station !== "locker" || isDevUnlockAll();
     if (!owned && !isCard && !fixed && !(category === "parts" && focusPart) && !progressText.textContent) {
-      const missing = [draft.colorMode === "custom" && getCustomColorUnlockStatus(),
-        getPatternUnlockStatus(draft.pattern), getSunglassesUnlockStatus(draft.sunglassesStyle),
-        getBasketUnlockStatus(draft.basketId)].find(s => s && !s.unlocked);
+      const missing = offer ?? lockedPicks()[0];
       const need = partsOf(draft).map(prize).find(s => s && !owns(s.id));
-      if (missing || need) describe("Locked preview", missing?.hint ?? need.hint, missing || null);
+      if (missing || need) describe(missing?.name ?? "Locked preview", missing?.hint ?? need.hint, missing || null);
     }
     render();
     wall.scrollTop = scroll;
@@ -369,13 +401,14 @@ export function createLocker(root, { preview, render, close }) {
     station = wearing ? "staff" : "locker";
     category = "body";
     activeStamp = STAMPS.find(s => !card[s.id])?.id ?? STAMPS[0].id;
-    focusPart = "";
+    focusPart = confirming = "";
     wall.scrollTop = 0;
     draw();
     find(`[data-station="${station}"]`).focus();
   }
 
   function selectTab() {
+    confirming = "";
     wall.scrollTop = 0;
     draw();
     preview()?.resetTurntable();
@@ -409,6 +442,19 @@ export function createLocker(root, { preview, render, close }) {
   };
   done.onclick = () => {
     const look = shown();
+    if (offer) {
+      // Points are gone once spent, so buying takes a second press.
+      const { key } = offer;
+      if (confirming !== key) {
+        confirming = key;
+        return draw();
+      }
+      confirming = "";
+      const bought = buy(key);
+      draw();
+      if (!bought) describe("Could not buy", "Check your save storage.");
+      return;
+    }
     if (!ownsLook(look)) return;
     if (same(look, loadPlayerCustomization())) return close();
     if (!same(look, savePlayerCustomization(look))) return describe("Could not equip", "Check your save storage.");

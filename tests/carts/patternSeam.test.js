@@ -105,12 +105,12 @@ describe("pattern seam — registry coherence", () => {
     expect(CART_PATTERN_IDS.filter((id) => PATTERN_UNLOCKS[id].free)).toEqual([
       "classic", "stripes", "checker",
     ]);
-    expect(PATTERN_UNLOCKS.dots).toMatchObject({ event: "combo_t2", goal: 8 });
-    expect(PATTERN_UNLOCKS.waves).toMatchObject({ event: "combo_t3", goal: 5 });
+    expect(PATTERN_UNLOCKS.dots.price).toBe(1000);
+    expect(PATTERN_UNLOCKS.waves.price).toBe(1000);
     expect(PATTERN_UNLOCKS.bolt).toMatchObject({ event: "sd_win", goal: 3, alternate: { event: "round_win", goal: 12 } });
-    expect(PATTERN_UNLOCKS.honeycomb).toMatchObject({ event: "ko_void", goal: 6 });
-    expect(PATTERN_UNLOCKS.diamond).toMatchObject({ event: "ko_void", goal: 30 });
-    expect(PATTERN_UNLOCKS.cubes).toMatchObject({ event: "ko_void", goal: 50 });
+    expect(PATTERN_UNLOCKS.honeycomb.price).toBe(500);
+    expect(PATTERN_UNLOCKS.diamond.price).toBe(1000);
+    expect(PATTERN_UNLOCKS.cubes).toMatchObject({ event: "ko_void", goal: 150 });
   });
 
   it("6. derives distinct brand-aligned accents only for multicolor patterns", () => {

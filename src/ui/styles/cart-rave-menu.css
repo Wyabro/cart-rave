@@ -2849,6 +2849,12 @@ html, body {
 }
 
 /* Completed = a tilted portal-green rubber stamp. */
+.cr-chal-pay {
+  flex-shrink: 0;
+  font: 700 1.125rem var(--mono);
+  color: var(--color-cyan);
+}
+
 .cr-chal-stamp {
   flex-shrink: 0;
   font-family: var(--mono);
