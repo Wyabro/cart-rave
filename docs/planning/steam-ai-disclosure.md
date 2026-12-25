@@ -1,20 +1,20 @@
 # Cart Clash Steam AI disclosure
 
-Draft for Wyatt’s review. Nothing has been submitted. Source notes are in the [media inventory](store-media.md#wyatts-source-confirmations).
+Wyatt approved the wording below. Nothing has been submitted. Source notes are in the [media inventory](store-media.md#wyatts-source-confirmations).
 
-## Sample public wording
+## Public wording
 
-> We used generative AI during development to create Cart Clash’s artwork, 3D models, and menu and arena music. The developer recorded the English announcer lines. Cart Clash does not use generative AI during gameplay.
+> I used AI to help create Cart Clash. I personally directed, tested and refined the game, and recorded the voices myself.
 
 ## Steamworks Content Survey
 
 Use Valve’s [Content Survey guidance](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) and check the final submission build.
 
-- **Pre-generated content — Yes.** The public wording above covers the player-facing assets. If more detail is requested, the original cart came from Tripo and was rebuilt with Codex. Multiple AI tools contributed to the artwork and other models. Suno generated the menu and arena tracks.
+- **Pre-generated content — Yes.** The original cart came from Tripo and was rebuilt with Codex. Multiple AI tools contributed to the artwork and other models. Suno generated the menu and arena tracks.
 - **Live-generated content — No, assuming the release build retains the current workflow.** No live generative service was identified in the reviewed game code. Bot driving decisions and game rendering do not by themselves indicate live generative AI.
 
 ## Before submission
 
 1. Wyatt recalls using Suno for some effects. If those effects ship, add “We also used generative AI for some sound effects.” Check the individual files before submitting.
-2. If the submitted build still contains the temporary character audio, add “Some character dialogue and narration use prerecorded synthetic voices.” Check the film audio separately. Keep the human announcer credit specific to those lines.
+2. Use “recorded the voices myself” only if Wyatt recorded all voices in the submission build, including the film. If temporary synthetic voices remain, credit Wyatt specifically for the announcer and disclose the synthetic dialogue and narration.
 3. Check the final game and store materials for any other AI-generated content. Revisit the live-generation answer if the runtime changes. Keep private billing and licensing evidence out of public copy.

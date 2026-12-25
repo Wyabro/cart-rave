@@ -59,6 +59,10 @@ Visual passes describe Wyatt’s experience. Exact settings, frame timings, alte
 
 Cart Rave, Solo Classic. Compare equal-speed head-on, one fully charged attacker, a slow target and a side hit. Record who moved farther, lift and ring-outs. Repeat matched contacts on The Storerooms. Friends sound and hit notifications require a separate two-PC pass. Continue with [PLAYTEST.md](../../PLAYTEST.md) afterward. Keep new observations separate from fixes and ask for one decision at a time.
 
+### Item 18 live feedback
+
+Cart Rave Solo Classic, Medium. Wyatt felt the unboosted equal-speed head-on rebound was pretty even. Next check is one fully charged attacker.
+
 ## RAM-CLASH baseline · December 23
 
 Codex self-review on cart-clash 8a14c46f. Both Windows packages remain present. No running CartClash or Electron process found. Local dist points to q_ElKU59. Only audio changed under src since 3749a05a. The later playtest executable and Wyatt's inputs remain unknown.
