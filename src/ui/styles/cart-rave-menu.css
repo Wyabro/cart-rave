@@ -157,23 +157,7 @@ html, body {
 }
 
 #cr-stats-local { position: relative; padding-top: 26px; }
-.cr-stats-global { position: relative; padding-top: 26px; }
-.cr-stats-global .cr-stat-num { font-size: 1.375rem; }
 
-.cr-stats-tag {
-  position: absolute;
-  top: -9px; left: var(--space-2xl);
-  display: inline-flex; align-items: center; gap: var(--space-xs);
-  padding: 2px var(--space-md);
-  background: var(--color-sticker-white);
-  border: none;
-  border-radius: 4px;
-  box-shadow: var(--slab-shadow-sm);
-  font-family: var(--mono);
-  /* MENU-RESTRAINT-1c: was 0.22em. */
-  font-size: 9px; letter-spacing: 0.11em;
-  color: var(--color-ink-deep);
-}
 
 .cr-stat-div { width: 1px; height: 1.75rem; background: var(--border-white-15); }
 
@@ -2094,15 +2078,10 @@ html, body {
   .cr-stat-num { font-size: clamp(15px, 2vw, 22px); }
   .cr-stat-lbl { font-size: clamp(7px, 0.9vw, 8px); letter-spacing: 0.14em; }
 
-  #cr-stats-local, .cr-stats-global {
+  #cr-stats-local {
     padding-top: clamp(18px, 2.2vw, 22px);
   }
 
-  .cr-stats-tag {
-    font-size: clamp(7px, 0.85vw, 8px);
-    top: -8px;
-    left: clamp(8px, 1.2vw, 12px);
-  }
 
   .cr-stat-div { height: clamp(18px, 2.5vw, 24px); }
   /* Title band rules moved to the 3a block's own responsive section — the 3a rule
@@ -2227,8 +2206,7 @@ html, body {
   .cr-stat { gap: 3px; min-height: 36px; justify-content: center; width: 100%; }
   .cr-stat-num { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.1; }
   .cr-stat-lbl { font-size: clamp(7px, 1.9vw, 9px); text-align: center; }
-  #cr-stats-local, .cr-stats-global { padding-top: clamp(14px, 3.2vw, 17px); }
-  .cr-stats-tag { font-size: clamp(6px, 1.7vw, 8px); top: -7px; left: clamp(9px, 2.6vw, 12px); white-space: nowrap; }
+  #cr-stats-local { padding-top: clamp(14px, 3.2vw, 17px); }
 
   /* Player Card Touch Targets */
   .cr-player-card { padding: clamp(14px, 3.8vw, 18px); border-radius: var(--radius-panel); }
@@ -2437,7 +2415,6 @@ html, body {
   .cr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: clamp(12px, 2.6vh, 16px) clamp(6px, 1.6vw, 8px) clamp(8px, 1.8vh, 10px); gap: clamp(6px, 1.4vh, 8px); }
   .cr-stat-num { font-size: clamp(12px, 3.2vh, 16px); }
   .cr-stat-lbl { font-size: clamp(6px, 1.6vh, 8px); }
-  .cr-stats-tag { font-size: clamp(6px, 1.6vh, 8px); top: -7px; }
 
   .cr-center { grid-column: 2; grid-row: 1; gap: clamp(5px, 1dvh, 8px); justify-content: center; min-width: 0; }
   /* `safe center` + overflow-y: if the column is taller than the viewport
@@ -2872,6 +2849,12 @@ html, body {
 }
 
 /* Completed = a tilted portal-green rubber stamp. */
+.cr-chal-pay {
+  flex-shrink: 0;
+  font: 700 1.125rem var(--mono);
+  color: var(--color-cyan);
+}
+
 .cr-chal-stamp {
   flex-shrink: 0;
   font-family: var(--mono);
@@ -3447,17 +3430,6 @@ html, body {
 #cr-friends:not(.is-selected) .cr-btn-label {
   color: var(--color-sticker-white);
 }
-.cr-cmd-qual {
-  transform: skewX(8deg);
-  margin-left: auto;
-  font-family: var(--mono); font-weight: 700; font-size: max(13px, 0.8125rem);
-  letter-spacing: 0.08em; color: var(--color-ink);
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  white-space: nowrap; opacity: 0;
-  transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
 .cr-cmd-new {
   transform: skewX(8deg);
   background: var(--color-magenta); color: var(--color-ink);
@@ -3573,7 +3545,6 @@ html, body {
   color: var(--color-ink);
   transform: skewX(8deg) translateX(4px);
 }
-.cr-cmd.is-selected .cr-cmd-qual { opacity: 1; }
 
 /* Primary selected: hotter wash + always-on rail + crisp transform scale (no layout reflow).
    Keep yellow solid through ~78% so the right-aligned qualifier stays high-contrast ink. */
@@ -3623,16 +3594,10 @@ html, body {
     color: var(--color-sticker-white);
     border-color: var(--border-white-20);
   }
-  .cr-arena-page:hover {
-    color: var(--color-sticker-white);
-    border-color: var(--color-text-secondary);
-  }
-  .cr-context .cr-diff-btn:not(.active):hover,
   .cr-seg-chip:not(.is-active):hover {
     color: var(--color-sticker-white);
     background: rgba(255, 255, 255, 0.08);
   }
-  .cr-context .cr-diff-btn:hover { transform: none; box-shadow: none; }
   .cr-join-go:hover {
     filter: brightness(1.12);
   }
@@ -3683,11 +3648,6 @@ html, body {
   padding: 22px 26px;
 }
 .cr-right-rail > .cr-join { grid-row: 2; }
-.cr-plate-hd {
-  font-family: var(--mono); font-size: max(13px, 0.8125rem);
-  letter-spacing: 0.08em;
-  color: var(--color-muted); white-space: nowrap;
-}
 .cr-plate .cr-name-row {
   display: flex; align-items: center; gap: 10px; margin-top: 10px;
 }
@@ -3765,57 +3725,9 @@ html, body {
   height: 100%;
   pointer-events: none;
 }
-.cr-context-kicker {
-  display: none;
-}
-#cr-solo-rules:not([hidden]) {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-#cr-solo-rules button {
-  flex: 1;
-  border: 1px solid #ffffff40;
-  border-radius: 5px;
-  background: #100d1c;
-  color: white;
-  padding: 5px;
-  font: 800 clamp(12px, 1.05vw, 16px)/1.15 var(--ui);
-  cursor: pointer;
-}
-#cr-solo-rules button + button { flex: 2; }
-#cr-solo-rules small { display: block; font-size: .85em; font-weight: 600; }
-#cr-solo-rules button[aria-pressed="true"] { background: var(--color-cyan); color: #100d1c; }
-#cr-solo-rules button:is(:hover, :focus-visible) { outline: 2px solid white; }
 .cr-context-desc {
   font-size: 0.9375rem; color: var(--color-text-secondary); line-height: 1.5; margin-top: 0;
 }
-.cr-context-arena {
-  display: flex; align-items: center; gap: 16px;
-  margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-white-10);
-}
-.cr-context-arena[hidden], .cr-context .cr-diff-row[hidden] { display: none; }
-/* The radiogroup is the arena DATA MODEL, never a visible control here — the
-   pager reads it and writes back through selectLevel(). The `hidden` attribute
-   alone does NOT hide it: `.cr-level-row { display: grid }` (0,1,0) outranks the
-   UA `[hidden]` rule, so all three arena cards rendered on top of the pager and
-   squeezed the arena name to a clipped stub. Attribute + two classes so no
-   responsive band can bring them back. */
-.cr-context .cr-level-row[hidden] { display: none; }
-.cr-arena-page {
-  width: 34px; height: 34px; flex-shrink: 0;
-  border-radius: 8px; border: 1px solid var(--border-white-20); background: var(--color-ink);
-  color: var(--color-sticker-white); display: grid; place-items: center;
-  font-size: 20px; line-height: 1; cursor: pointer;
-  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.cr-arena-page:focus-visible,
-.cr-context .cr-diff-btn:focus-visible {
-  outline: 2px solid var(--color-cyan);
-  outline-offset: 2px;
-}
-/* .cr-arena-page:hover → (hover: hover) block */
-.cr-arena-display { flex: 1; text-align: center; min-width: 0; }
 .cr-arena-name {
   font-family: var(--ui); font-weight: 700; font-size: 1.625rem;
   letter-spacing: 0.05em; color: var(--color-cyan); white-space: nowrap;
@@ -3826,32 +3738,6 @@ html, body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--color-muted); margin-top: 2px;
-}
-.cr-context .cr-diff-row {
-  display: flex; gap: 0; margin-top: 16px; padding: 3px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--border-white-14);
-  border-radius: 8px;
-}
-/* Connected segmented control: shared track, flat active fill. */
-.cr-context .cr-diff-btn {
-  flex: 1; text-align: center; padding: 8px 10px; cursor: pointer;
-  border-radius: 5px; border: none; background: transparent;
-  font-family: var(--ui); font-weight: 700;
-  color: var(--color-text-secondary);
-  box-shadow: none;
-  transition:
-    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.cr-context .cr-diff-btn .cr-diff-btn-label {
-  color: inherit;
-  font-size: max(13px, 0.8125rem);
-}
-/* .cr-context .cr-diff-btn:hover → (hover: hover) block */
-.cr-context .cr-diff-btn.active {
-  background: rgba(255, 229, 61, 0.92); border-color: transparent; color: var(--color-ink);
-  box-shadow: none;
 }
 
 /* ── Bottom hint bar — device-aware ── */
@@ -3884,11 +3770,8 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .cr-cmd,
   .cr-cmd .cr-btn-label,
-  .cr-cmd-qual,
   .cr-join,
   .cr-join-go,
-  .cr-arena-page,
-  .cr-context .cr-diff-btn,
   .cr-seg-chip { transition: none; }
 }
 
@@ -3968,15 +3851,9 @@ html, body {
    Two-class/ID selectors beat `.cr-hero .cr-tagline { display:block }` etc. */
 @media (max-width: 768px), (max-width: 1024px) and (pointer: coarse) {
   .cr-hero .cr-tagline,
-  .cr-cmd .cr-cmd-qual,
   #cr-player-card #cr-stats-local,
   .cr-context .cr-context-desc {
     display: none;
-  }
-  .cr-context .cr-context-arena {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
   }
 }
 

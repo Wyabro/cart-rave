@@ -32,6 +32,7 @@ import "./ui/styles/cart-rave-menu.css";
 import "./ui/styles/global.css";
 import "./ui/styles/arenaMenus.css";
 import "./ui/styles/notices.css";
+import "./ui/styles/menuPages.css";
 import * as THREE from "three";
 import {
   createRendererAsync,

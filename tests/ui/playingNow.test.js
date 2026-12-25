@@ -41,9 +41,9 @@ describe("applyPlayingNowPill", () => {
 });
 
 describe("QUICKPLAY markup", () => {
-  it("keeps ONLINE and adds a hidden playing pill next to the label", () => {
+  it("adds a hidden playing pill next to the label", () => {
     expect(html).toMatch(
-      /id="cr-quickplay"[\s\S]*cr-btn-label">QUICKPLAY[\s\S]*id="cr-cmd-playing"[\s\S]*cr-cmd-qual">ONLINE/,
+      /id="cr-quickplay"[\s\S]*cr-btn-label">QUICKPLAY<[\s\S]*id="cr-cmd-playing" hidden/,
     );
     expect(html).toContain('aria-live="polite"');
   });

@@ -38,7 +38,7 @@ async function run(mode){
     });
     await p.goto(url,{waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>window.__cartRaveBootstrapped&&!document.querySelector("#cr-boot-splash"));
-    const enter=async()=>{await p.hover("#cr-solo");await p.focus("#cr-solo");await p.click("#cr-cup-open")};
+    const enter=async()=>{await p.click("#cr-cup-open")};
     if(manager||principle||award||road||lift||snacks||dennis){
       const first=manager?mode.startsWith("phase"):mode==="match"||mode==="second"||mode==="retry";
       const wins=manager||dennis?5:(first?0:1)+(snacks?4:lift?3:road?2:award?1:0);

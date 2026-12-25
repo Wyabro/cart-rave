@@ -1,0 +1,102 @@
+/* Main menu pages (Home, Solo, Online) and the name plate in the Employee Locker.
+   Load after arenaMenus.css, which owns the shared type and colors. */
+html:root #cr-root {
+  [hidden] { display:none !important }
+
+  .cr-page-title { font:400 min(6vw,10vh)/1 var(--head); color:var(--ink); margin:0 0 3vh }
+  &:not([data-menu-page=home]) #cr-title { display:none }
+  &:not([data-menu-page=home]) #cr-btn-join-invite { display:none }
+
+  .cr-commandlist {
+    align-items:stretch;
+    .cr-cmd { width:100% }
+    .cr-cmd:is([data-cmd=quit],[data-cmd=back]) {
+      height:clamp(44px,5.9vh,80px);
+      .cr-btn-label { font-size:clamp(15px,min(1.55vw,2.8vh),32px) }
+    }
+    /* One solid button says what starts the match. */
+    #cr-solo {
+      padding:0 1em; margin-bottom:1.6vh; background:var(--action); color:var(--on-action);
+      &::before { content:none }
+      &.is-selected { color:var(--on-action) }
+      .cr-btn-label { transform:none; color:inherit }
+      &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--ink) !important; outline-offset:3px }
+    }
+    [data-cmd=howto] { margin-top:1.2vh }
+    /* These two sit under full-width rows. Line them up with the row labels. */
+    :is([data-cmd=howto],[data-cmd=back]) {
+      padding-left:0;
+      &.is-selected { padding-left:3vw }
+      &.is-selected::before { left:.2vw }
+    }
+  }
+
+  .cr-step {
+    display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,2.3fr) 44px; align-items:center;
+    min-height:clamp(48px,7.4vh,92px); color:var(--ink); cursor:pointer; border-bottom:1px solid var(--rule);
+  }
+  .cr-step-lbl { font:600 clamp(14px,1.15vw,24px) var(--label); color:var(--muted) }
+  .cr-step-val { text-align:center; font:400 clamp(16px,min(1.5vw,2.7vh),32px)/1.15 var(--ui); overflow-wrap:anywhere }
+  .cr-step-arrow {
+    height:44px; padding:0; border:0; background:none; color:var(--accent); font-size:22px; cursor:pointer;
+  }
+  .cr-arena-name { display:block; font:inherit }
+  .cr-arena-sub { display:block; margin-top:.2em; font:600 14px/1.25 var(--label); letter-spacing:0; color:var(--muted) }
+
+  .cr-join {
+    position:relative; inset:auto; display:flex; flex-wrap:wrap; width:100% !important; justify-self:auto; margin:1.2vh 0 0; border:0; border-bottom:1px solid var(--rule);
+    background:none; border-radius:0; box-shadow:none;
+  }
+  .cr-join-input { flex:1; min-width:0; min-height:48px; padding:0; font:400 clamp(16px,1.4vw,28px) var(--ui) }
+  .cr-join-input::placeholder { font:600 clamp(14px,1.15vw,24px) var(--label); letter-spacing:0; color:var(--muted) }
+  .cr-join-go { min-width:72px; font:400 clamp(16px,1.4vw,28px) var(--ui) }
+  .cr-join-error { flex-basis:100%; position:static; margin:0 0 .5em; font-size:14px }
+
+  .cr-home-name { font:400 clamp(18px,1.6vw,34px) var(--ui); color:var(--ink); text-align:right; width:100% }
+  .cr-context { text-align:right }
+  .cr-context-title { font:400 clamp(20px,2.2vw,46px)/1.1 var(--ui); color:var(--ink) }
+  .cr-context-desc { font:500 clamp(16px,1.35vw,28px)/1.35 var(--label); text-align:right; margin:.35em 0 0 }
+  .cr-context-progress {
+    appearance:none; display:block; width:min(240px,100%); height:4px; margin:14px 0 0 auto; border:0; background:#ffffff30;
+    &::-webkit-progress-bar { background:#ffffff30 }
+    &::-webkit-progress-value { background:var(--action) }
+  }
+
+  &:not([data-menu-page=solo],[data-menu-page=online]) .cr-hint-arena { display:none }
+
+  @media(min-width:1025px) {
+    &:not([data-menu-page=home]) .cr-hero { width:36vw }
+    .cr-right-rail { width:46vw; grid-template-rows:auto minmax(0,1fr) auto }
+    .cr-menu-cart { grid-row:2; max-height:none }
+    .cr-context { grid-row:3 }
+  }
+}
+
+html:root #cr-customize-screen {
+  .cr-plate {
+    position:absolute; z-index:4; top:0; left:0; right:1em; width:auto; padding:0;
+    display:flex; align-items:center; justify-content:space-between; gap:1.5em;
+    background:none; border:0; border-radius:0; backdrop-filter:none;
+  }
+  .cr-name-row { margin:0; gap:4px; min-width:0 }
+  .cr-plate .cr-name-display { flex:none; overflow:visible; white-space:nowrap; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
+  .cr-name-input { font:400 clamp(18px,1.7vw,36px) var(--ui); width:9em }
+  .cr-plate #cr-name-edit { margin-left:0 }
+  .cr-plate .cr-plate-btn { width:44px; height:44px; flex:0 0 44px; padding:0; border:0; background:none; color:var(--accent); font-size:20px }
+  .cr-stats { display:flex; gap:1.3em; margin:0; padding:0; border:0; background:none }
+  .cr-stat { display:flex; flex-direction:column; align-items:center; flex:none }
+  .cr-stat-num { font:400 clamp(16px,1.3vw,28px) var(--ui); color:var(--ink) !important }
+  .cr-stat-lbl { font:600 14px var(--label); letter-spacing:0; margin:0; color:var(--muted) }
+  .cr-stat-div { display:none }
+  .lk-panel .lk-front { top:64px }
+  .cr-cmd-new { background:none; color:var(--accent); transform:none; padding:0; font:700 14px var(--label) }
+}
+
+/* Challenges opens over the locker. */
+body:has(#cr-challenges-screen[aria-hidden="false"]) #cr-customize-screen .lk-panel { visibility:hidden }
+
+/* A phone on its side has room for all four Solo rows only at touch size. */
+@media(max-height:430px) {
+  html:root #cr-root .cr-step { min-height:44px }
+  html:root #cr-root .cr-commandlist #cr-solo { margin-bottom:0 }
+}

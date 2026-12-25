@@ -75,7 +75,6 @@ html:root {
   }
 
   /* A destination and its requirement stay together while paging arenas. */
-  #cr-root:not(:has(#cr-context-arena:not([hidden]))) .cr-hint-arena { display:none }
   #cr-root #cr-arena-sub.requires-round {
     white-space:normal; text-transform:none; font:600 clamp(12px,1vw,20px)/1.3 var(--label);
     letter-spacing:0; color:var(--ink); text-wrap:balance;

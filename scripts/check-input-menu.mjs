@@ -16,33 +16,32 @@ async function check(page, platform) {
     window.pulses = [];
     navigator.getGamepads = () => window.pads;
   });
-  const rush = page.locator('[data-rule="checkoutRush"]');
+  const mode = page.locator("#cr-step-mode");
   const settings = page.locator('[data-cmd="settings"]');
   const strength = page.locator("#cr-settings-rumble-strength");
   const test = page.locator("#cr-settings-rumble-test");
   const toggle = page.locator("#cr-settings-rumble-btn");
   const ready = async () => {
     await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout: 45000 });
-    await page.hover("#cr-solo");
-    await page.focus("#cr-solo");
+    await page.click('[data-cmd="solo-page"]');
     for (let i = 0; i < 6 && await page.innerText("#cr-arena-name") !== "CART RAVE"; i++) {
       await page.click("#cr-arena-next");
     }
     assert.equal(await page.innerText("#cr-arena-name"), "CART RAVE");
-    await rush.waitFor();
   };
   try {
     await page.reload();
     await ready();
-    await rush.click();
+    for (let i = 0; i < 3 && !(await mode.innerText()).includes("CHECKOUT RUSH"); i++) await mode.press("ArrowRight");
     await page.reload();
     await ready();
-    assert.equal(await rush.getAttribute("aria-pressed"), "true");
+    assert.ok((await mode.innerText()).includes("CHECKOUT RUSH"));
     await page.click("#cr-arena-next");
-    assert.equal(await rush.isVisible(), false);
+    assert.ok(!(await mode.innerText()).includes("CHECKOUT RUSH"));
     await page.click("#cr-arena-prev");
-    await rush.waitFor();
+    assert.ok((await mode.innerText()).includes("CHECKOUT RUSH"));
     await page.screenshot({ path: `.diag-captures/${platform}-rush.jpg` });
+    await page.click('[data-cmd="back"]');
     await settings.click();
     assert.ok(await test.isDisabled());
     await page.evaluate(() => window.pads.push({
@@ -67,6 +66,7 @@ async function check(page, platform) {
     await toggle.click();
     await page.reload();
     await ready();
+    await page.click('[data-cmd="back"]');
     await settings.click();
     assert.equal(await strength.inputValue(), "95");
     assert.ok(await strength.isDisabled());

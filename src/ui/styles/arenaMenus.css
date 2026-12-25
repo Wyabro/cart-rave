@@ -11,7 +11,7 @@ html:root {
   }
   #cr-root {
     background:var(--paper); color:var(--ink);
-    &::before,.cr-vignette,.cr-title-3d-host,.cr-tagline,.cr-cmd-qual { display:none }
+    &::before,.cr-vignette,.cr-title-3d-host,.cr-tagline { display:none }
     .cr-hero { left:4vw; width:26vw; justify-content:center; padding:0; bottom:6vh }
     #cr-title {
       align-items:flex-start; font:400 min(7.3vw,12vh)/.86 var(--head);
@@ -48,7 +48,7 @@ html:root {
     .cr-name-row { margin:0 }
     #cr-name-text,.cr-stat-num,.cr-name-input,.cr-join-input,.cr-arena-name { color:var(--ink) !important }
     .cr-name-display { font:400 min(2.2vw,4vh) var(--ui); overflow:hidden }
-    .cr-plate-hd,.cr-stat-lbl,.cr-arena-sub,.cr-join-input::placeholder { color:var(--muted); letter-spacing:.06em; font:700 max(11px,.84vw) var(--label) }
+    .cr-stat-lbl,.cr-arena-sub,.cr-join-input::placeholder { color:var(--muted); letter-spacing:.06em; font:700 max(11px,.84vw) var(--label) }
     .cr-stat-num { font:400 min(1.7vw,3vh) var(--ui) }
     .cr-stats { margin:1vh 0; padding:1.6vh 0; border-block:1px solid var(--rule) }
     .cr-stat-div { background:var(--rule) }
@@ -56,18 +56,14 @@ html:root {
     .cr-join-error { color:var(--action) }
     .cr-context { bottom:12vh }
     .cr-context-desc { margin:1.4vh 0; font:500 clamp(13px,1vw,22px)/1.4 Arial,sans-serif }
-    .cr-context-arena { border-top:1px solid var(--rule); padding-top:2vh; gap:6px }
     .cr-arena-name { font:400 clamp(15px,1.35vw,28px) var(--ui); letter-spacing:0 }
-    #cr-solo-rules:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px }
-    #cr-solo-rules button:last-child:nth-child(odd) { grid-column:1/-1 }
     .cr-diff-row { border:none; padding:0; background:none; gap:4px }
-    .cr-plate-btn,.cr-join-go,.cr-arena-page,#cr-solo-rules button,.cr-diff-btn {
+    .cr-plate-btn,.cr-join-go,.cr-diff-btn {
       border:0; border-radius:0; background:var(--field); box-shadow:none;
       color:var(--ink); min-height:44px; font-weight:400; text-shadow:none;
     }
-    .cr-plate-btn,.cr-arena-page { width:44px; flex-basis:44px; font-size:19px }
-    #cr-solo-rules button { font-size:clamp(13px,1.05vw,21px); text-transform:uppercase }
-    #cr-solo-rules button[aria-pressed=true],.cr-diff-btn.active,.cr-join-go { background:var(--action); color:var(--on-action) }
+    .cr-plate-btn { width:44px; flex-basis:44px; font-size:19px }
+    .cr-diff-btn.active,.cr-join-go { background:var(--action); color:var(--on-action) }
     .cr-menu-cart { position:absolute; left:28%; width:41%; height:68%; top:14%; max-height:none; z-index:2 }
     .cr-hintbar { color:var(--muted); background:var(--paper); border-color:var(--rule); padding:1.6vh 4vw; font-weight:bold }
     .cr-hint-device { color:var(--accent) }
@@ -116,7 +112,7 @@ html:root #cr-customize-screen {
     .lk-swatch { transform:none; border-radius:0; box-shadow:none; background:var(--paint) }
     .cr-screen-hint { color:var(--muted) }
     footer { border-top:1px solid var(--rule); padding-top:1.35vh }
-    .cr-lk-item .lk-lock { color:white; background:#151c23; filter:none }
+    .cr-lk-item .lk-lock { color:var(--rarity,white); background:#151c23; filter:none }
     #cr-customize-pattern-row .cr-lk-item { background:none; border:0; gap:4px; padding:4px; text-transform:none }
     #cr-customize-pattern-row .cr-lk-item[aria-pressed=true] {
       color:var(--ink); outline:3px solid var(--action); outline-offset:-3px;
@@ -196,8 +192,6 @@ html:root body.victory-podium #results-overlay {
   }
 }
 html:root #cr-root {
-  #cr-solo-rules:has(> [hidden]) #cr-cup-open { grid-column:1/-1 }
-  #cr-solo-rules button:enabled:hover { outline:2px solid currentColor; outline-offset:-4px }
   .cr-commandlist .cr-cmd.is-selected:is(:focus-visible,.gamepad-focused) { outline-offset:-4px }
 }
 @media(max-width:1024px) {
@@ -281,7 +275,7 @@ html:root #cr-root {
     .cr-hero { grid-area:1 / 1 / 4 / 2 }
     #cr-title { font-size:5vw; flex-direction:row; gap:.2em; margin:0 0 10px }
     .cr-plate,.cr-join,.cr-context { grid-area:auto / 2 }
-    .cr-plate-hd,.cr-stats { display:none }
+    .cr-stats { display:none }
     .cr-name-row { margin:0 }
     .cr-commandlist .cr-cmd { height:44px }
     .cr-diff-row { margin-top:8px }
@@ -335,13 +329,12 @@ html:root {
     .cr-cmd-new { font-size:11px; letter-spacing:.09em; color:var(--accent); margin-left:1.25em }
     .cr-hintbar { border:0; background:none; padding:1.6vh 4vw; letter-spacing:.055em }
     .cr-hint-meta { color:#bab9cc }
-    .cr-plate-hd { display:none }
     .cr-name-display { font-size:clamp(18px,1.6vw,34px); font-weight:400 }
     .cr-name-row { margin-top:0 }
-    .cr-plate-btn,.cr-join-go,.cr-arena-page,.cr-diff-btn,#cr-solo-rules button {
+    .cr-plate-btn,.cr-join-go,.cr-diff-btn {
       color:var(--ink); background:transparent; border:0;
     }
-    .cr-plate-btn,.cr-join-go,.cr-arena-page { color:var(--accent) }
+    .cr-plate-btn,.cr-join-go { color:var(--accent) }
     .cr-join { border:0; border-bottom:1px solid var(--rule) }
     .cr-join-input { padding-left:0 }
     .cr-join-input::placeholder { color:#eaf0f4 }
@@ -349,16 +342,13 @@ html:root {
     .cr-stat { display:flex; align-items:baseline; justify-content:center; gap:.32em }
     .cr-stat-num { font-size:max(14px,1.04vw) }
     .cr-stat-lbl { font:600 max(11px,.74vw) var(--label) }
-    .cr-join-go,.cr-arena-page { font-size:24px }
+    .cr-join-go { font-size:24px }
     .cr-diff-row { margin-top:1vh }
-    .cr-diff-btn.active,#cr-solo-rules button[aria-pressed=true] {
+    .cr-diff-btn.active {
       background:transparent; color:var(--action); box-shadow:inset 0 -3px var(--accent);
     }
-    .cr-context-arena { margin-top:1.4vh; padding-top:1.4vh }
     .cr-arena-name { font-size:clamp(16px,1.7vw,38px) }
     .cr-arena-sub { font-size:max(11px,.8vw); letter-spacing:.035em }
-    #cr-solo-rules { gap:0; margin-bottom:0 }
-    #cr-solo-rules button { font-size:clamp(13px,1vw,22px); border-bottom:1px solid var(--rule); padding-inline:2px }
     .cr-context-desc { font:500 clamp(14px,1.08vw,22px)/1.4 var(--label); text-align:center; margin:1.1vh 0 0 }
   }
   @media(min-width:1025px) {
@@ -369,10 +359,6 @@ html:root {
       }
       .cr-plate,.cr-join,.cr-context { position:static; width:100% }
       .cr-menu-cart { position:relative; inset:auto; width:100%; height:100%; max-height:42vh }
-      #cr-solo-rules:not([hidden]):has(> [hidden]) {
-        grid-template-columns:1fr 1.7fr 1.2fr;
-        #cr-cup-open { grid-column:auto }
-      }
       .cr-join { grid-row:2; width:58%; justify-self:end }
       .cr-context { grid-row:4 }
     }
@@ -1004,7 +990,6 @@ html:root #esc-overlay {
   }
 }
 
-#cr-root :is(#cr-zone-trial,#cr-rush-trial):is(:focus-visible,.gamepad-focused) { outline:3px solid var(--focus); outline-offset:2px }
 @media (max-height:560px) {
   html:root #cr-gamepad-text-entry .cr-gamepad-keyboard-card {
     padding:10px; gap:5px;
@@ -1012,38 +997,3 @@ html:root #esc-overlay {
     .cr-gamepad-keyboard-row { margin-block:2px }
   }
 }
-
-/* Use the help line for the active mode's playtest options. */
-#cr-root .cr-variation:not([hidden]) {
-  display:block;
-  position:relative;
-  color:var(--accent);
-}
-#cr-root .cr-variation::after {
-  content:"";
-  position:absolute;
-  right:4%;
-  top:42%;
-  width:7px;
-  height:7px;
-  border:solid currentColor;
-  border-width:0 2px 2px 0;
-  transform:rotate(45deg);
-  pointer-events:none;
-}
-#cr-root .cr-variation select {
-  appearance:none;
-  color-scheme:dark;
-  display:block;
-  width:100%;
-  min-height:44px;
-  border:0;
-  padding:0 8%;
-  background:transparent;
-  color:var(--ink);
-  text-align:center;
-  font:500 clamp(13px,1.04vw,22px) var(--label);
-  cursor:pointer;
-}
-#cr-root .cr-variation select:is(:hover,:focus-visible) { color:var(--accent) }
-#cr-root .cr-variation option { color:#fff; background:#15182b }

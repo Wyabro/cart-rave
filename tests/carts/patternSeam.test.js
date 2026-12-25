@@ -21,7 +21,7 @@ import {
   CART_PATTERN_IDS,
   CART_PATTERNS,
   FOIL_GROOVES,
-  FOIL_PRINTS,
+  FOIL_MOTION,
   FOIL_PATTERN_IDS,
   FOIL_SIGMA,
   getFoilGroove,
@@ -30,7 +30,7 @@ import {
   isMulticolorPattern,
   sampleFoilLobe,
 } from "../../src/carts/cartPatternConfig.js";
-import { PATTERN_UNLOCKS } from "../../src/unlockConfig.js";
+import { PATTERN_UNLOCKS, rarityOf } from "../../src/unlockConfig.js";
 import { CART_COLORS } from "../../src/config.js";
 import {
   FOIL_EMISSIVE_GLSL,
@@ -105,12 +105,12 @@ describe("pattern seam — registry coherence", () => {
     expect(CART_PATTERN_IDS.filter((id) => PATTERN_UNLOCKS[id].free)).toEqual([
       "classic", "stripes", "checker",
     ]);
-    expect(PATTERN_UNLOCKS.dots).toMatchObject({ event: "combo_t2", goal: 8 });
-    expect(PATTERN_UNLOCKS.waves).toMatchObject({ event: "combo_t3", goal: 5 });
+    expect(PATTERN_UNLOCKS.dots.price).toBe(200);
+    expect(PATTERN_UNLOCKS.waves.price).toBe(200);
     expect(PATTERN_UNLOCKS.bolt).toMatchObject({ event: "sd_win", goal: 3, alternate: { event: "round_win", goal: 12 } });
-    expect(PATTERN_UNLOCKS.honeycomb).toMatchObject({ event: "ko_void", goal: 6 });
-    expect(PATTERN_UNLOCKS.diamond).toMatchObject({ event: "ko_void", goal: 30 });
-    expect(PATTERN_UNLOCKS.cubes).toMatchObject({ event: "ko_void", goal: 50 });
+    expect(PATTERN_UNLOCKS.honeycomb.price).toBe(500);
+    expect(PATTERN_UNLOCKS.diamond.price).toBe(500);
+    expect(PATTERN_UNLOCKS.cubes).toMatchObject({ event: "ko_void", goal: 150 });
   });
 
   it("6. derives distinct brand-aligned accents only for multicolor patterns", () => {
@@ -120,7 +120,8 @@ describe("pattern seam — registry coherence", () => {
     expect(isMulticolorPattern("honeycomb")).toBe(true);
     expect(isMulticolorPattern("diamond")).toBe(true);
     expect(isMulticolorPattern("cubes")).toBe(true);
-    expect(isMulticolorPattern("dots")).toBe(false);
+    expect(isMulticolorPattern("dots")).toBe(true);
+    expect(isMulticolorPattern("classic")).toBe(false);
   });
 
   it("6b. keeps Cubes faces in the custom-red family (not orange/yellow hops)", () => {
@@ -169,14 +170,11 @@ describe("pattern seam — registry coherence", () => {
   });
 
   it("8. keeps the art tiles at the intended scale and phase-aligned at every texture edge", () => {
-    expect(PATTERN_MASK_LAYOUTS.dots.repeat).toBe(1.5);
-    expect(PATTERN_MASK_LAYOUTS.waves).toMatchObject({
-      repeat: 1, periodX: PATTERN_MASK_SIZE, periodY: PATTERN_MASK_SIZE,
-    });
+    expect(PATTERN_MASK_LAYOUTS.dots.repeat).toBe(2);
     expect(PATTERN_MASK_LAYOUTS.honeycomb).toMatchObject({
       repeat: 1.5, periodX: 64, periodY: PATTERN_MASK_SIZE,
     });
-    expect(PATTERN_MASK_LAYOUTS.diamond.repeat).toBe(1.85);
+    expect(PATTERN_MASK_LAYOUTS.diamond.repeat).toBe(2.1);
     expect(PATTERN_MASK_LAYOUTS.cubes.repeat).toBe(1.75);
 
     for (const layout of Object.values(PATTERN_MASK_LAYOUTS)) {
@@ -217,13 +215,13 @@ describe("pattern seam — registry coherence", () => {
     expect(FOIL_GROOVES.cubes.angles.join(",")).not.toBe(FOIL_GROOVES.diamond.angles.join(","));
   });
 
-  it("ships each full-color foil print as a separate WebP", () => {
-    const files = Object.values(FOIL_PRINTS);
-    expect(new Set(files).size).toBe(3);
-    for (const [id, file] of Object.entries(FOIL_PRINTS)) {
-      expect(isFoilPattern(id)).toBe(true);
-      const bytes = readFileSync(new URL("../../public/" + file, import.meta.url));
-      expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+  it("10b. steps the foil up with rarity", () => {
+    // Nothing, still foil, white sweep, rainbow rims, rainbow rims with a white flash.
+    const steps = { "": 0, Common: 1, Rare: 2, Epic: 3, Legendary: 4 };
+    const motion = { undefined: 1, 2: 2, 3: 3, 1: 4 };
+    for (const id of CART_PATTERN_IDS) {
+      const step = isFoilPattern(id) ? motion[FOIL_MOTION[id]] : 0;
+      expect(step, id).toBe(steps[rarityOf(PATTERN_UNLOCKS[id])]);
     }
   });
 

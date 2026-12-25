@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-24T21:52:49.764Z",
-    "commit": "fd4b2521"
+    "at": "2026-12-25T07:06:57.660Z",
+    "commit": "6be9f0b4"
   },
-  "source_digest": "d9647022",
+  "source_digest": "ce5363ad",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -481,9 +481,10 @@
         "src/carts/cartWear.js",
         "src/carts/cupActors.js",
         "src/carts/cupCast.js",
-        "src/carts/customization.js"
+        "src/carts/customization.js",
+        "src/carts/patternArt.js"
       ],
-      "file_count": 11,
+      "file_count": 12,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -671,6 +672,7 @@
         "src/ui/menuLogo3d.js",
         "src/ui/menuLogoGlyphs.js",
         "src/ui/menuStats.js",
+        "src/ui/menuStepper.js",
         "src/ui/modeMotion.js",
         "src/ui/neonConfetti.js",
         "src/ui/nightShiftShots.js",
@@ -700,6 +702,7 @@
         "src/ui/styles/interfaceMotion.css",
         "src/ui/styles/locker.css",
         "src/ui/styles/matchTips.css",
+        "src/ui/styles/menuPages.css",
         "src/ui/styles/notices.css",
         "src/ui/styles/pauseOverlay.css",
         "src/ui/styles/results.css",
@@ -718,7 +721,7 @@
         "src/ui/zeroToleranceShots.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 97,
+      "file_count": 99,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -784,9 +787,10 @@
         "src/stores/gameStore.js",
         "src/stores/settingsStore.js",
         "src/stores/unlockStore.js",
+        "src/stores/wallet.js",
         "src/utils/storage.js"
       ],
-      "file_count": 7,
+      "file_count": 8,
       "edges": [
         {
           "to": "diagnostics-observability",

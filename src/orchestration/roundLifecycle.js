@@ -41,6 +41,7 @@ import {
 import { challengeStore, ChallengeTracker, CHALLENGE_POOL } from "../stores/challengeStore.js";
 import { UnlockTracker } from "../stores/unlockStore.js";
 import { roundUnlocks } from "../ui/rewardNotices.js";
+import { getEarned, payRound } from "../stores/wallet.js";
 import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { localRoundProgressionEvents } from "../progression/roundEvents.js";
 import {
@@ -181,6 +182,10 @@ export function createRoundLifecycle(deps) {
     if (roundEvents.includes(PROGRESSION_EVENTS.ROUND_COMPLETE)) {
       // Store a round best. Three KOs on one opponent never qualify.
       UnlockTracker.recordEvent(PROGRESSION_EVENTS.UNIQUE_VICTIMS, getLocalVictimCount());
+      const { localKos, localSpills } = getMatchStats();
+      roundPay = payRound({
+        won: roundEvents.includes(PROGRESSION_EVENTS.ROUND_WIN), kos: localKos, spills: localSpills,
+      });
       const completedLevelId = getCurrentLevelId();
       if (completedLevelId) UnlockTracker.recordRoundOnLevel(completedLevelId);
     }
@@ -241,8 +246,13 @@ export function createRoundLifecycle(deps) {
   let soloPauseCountdownRemainingMs = null;
   /** @type {Set<string>} */
   let challengesCompleteAtRoundStart = new Set();
+  // Store Credit for the receipt: the round's own pay, and the total before it.
+  let roundPay = 0;
+  let earnedAtRoundStart = 0;
   function snapshotChallengesAtRoundStart() {
     roundUnlocks.clear();
+    roundPay = 0;
+    earnedAtRoundStart = getEarned();
     const chState = challengeStore.getState();
     challengesCompleteAtRoundStart = new Set(
       [...(chState.dailyChallenges || []), ...(chState.weeklyChallenges || [])]
@@ -567,6 +577,7 @@ function updateResultsOverlay() {
       && lastResultsOverlayKey?.s3 === (scores[3] ?? 0)
       && lastResultsOverlayKey?.hist === getMatchHistory().length
       && lastResultsOverlayKey?.unlockCount === roundUnlocks.size
+      && lastResultsOverlayKey?.earned === getEarned()
       && lastResultsOverlayKey?.host === isHost
       && lastResultsOverlayKey?.matches === stats.matches
       && lastResultsOverlayKey?.wins === stats.wins
@@ -586,6 +597,7 @@ function updateResultsOverlay() {
       s3: scores[3] ?? 0,
       hist: getMatchHistory().length,
       unlockCount: roundUnlocks.size,
+      earned: getEarned(),
       host: isHost,
       matches: stats.matches,
       wins: stats.wins,
@@ -864,9 +876,13 @@ function updateResultsOverlay() {
         .filter((c) => c?.isComplete && !challengesCompleteAtRoundStart.has(c.id))
         .map((c) => CHALLENGE_POOL.find((meta) => meta.id === c.id)?.title)
         .filter(Boolean);
+      const challengePay = getEarned() - earnedAtRoundStart - roundPay;
       for (const { label, rewards } of [
         { label: "CHALLENGE COMPLETE", rewards: completedThisMatch },
         { label: "UNLOCKED", rewards: [...roundUnlocks] },
+        { label: "STORE CREDIT", rewards: [
+          roundPay && `+${roundPay}`, challengePay > 0 && `+${challengePay} CHALLENGE`,
+        ].filter(Boolean) },
       ]) {
         if (!rewards.length) continue;
         const challengeLine = document.createElement("div");

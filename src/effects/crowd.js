@@ -232,7 +232,7 @@ function buildBowlSurfaceTextures() {
 
   if (mctx && rctx) {
     // * Neutral light-gray base multiplied by material color so shellMat / moatMat /
-    // * bayMat preserve their exact authored dark purple-charcoal values.
+    // * bayMat preserve their exact authored neutral black-charcoal values.
     mctx.fillStyle = "#d8d4e2";
     mctx.fillRect(0, 0, w, h);
     rctx.fillStyle = "#bcbcbc";
@@ -679,12 +679,13 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     return Math.max(0, r1 * r1 - r0 * r0);
   });
   const deckWeightSum = deckWeights.reduce((sum, w) => sum + w, 0);
-  // * Stage footprint (must match initStage): 24m wide × 10m deep at pit+15.
-  // * Wedge half-angle from half-width + margin so shell cut clears towers/speakers.
+  // * Stage footprint (must match initStage): 24m wide × 10.4m stageBase deep at pit+15.
+  // * Wedge half-angle from half-width + 2.4m margin so the radial cheek wall and its
+  // * thickness clear the rectangular stage corners at every radius (not just mid-stage).
   const STAGE_CENTER_R = pitInnerRadius + 15;
   const STAGE_HALF_WIDTH = 12.0;
-  const STAGE_HALF_DEPTH = 5.0;
-  const stageWedgeHalf = Math.atan2(STAGE_HALF_WIDTH + 1.8, STAGE_CENTER_R);
+  const STAGE_HALF_DEPTH = 5.2;
+  const stageWedgeHalf = Math.atan2(STAGE_HALF_WIDTH + 2.4, STAGE_CENTER_R);
   const crowdTilt = Math.atan(CROWD_RAKE);
   const sinTilt = Math.sin(crowdTilt);
   const tiltQuat = new THREE.Quaternion();
@@ -986,27 +987,28 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     const bowlSurf = buildBowlSurfaceTextures();
     // A little reflected club light between fixtures keeps the panel seams readable.
     const shellMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1630,
+      color: 0x101012,
       map: bowlSurf.map,
       roughnessMap: bowlSurf.roughnessMap,
-      metalness: 0.35,
-      roughness: 0.78,
-      emissive: 0x3b3457,
+      metalness: 0.3,
+      roughness: 0.82,
+      emissive: 0x161618,
       emissiveMap: bowlSurf.map,
-      emissiveIntensity: 0.78,
+      emissiveIntensity: 0.6,
       side: THREE.DoubleSide,
     });
     const moatMat = new THREE.MeshStandardMaterial({
-      color: 0x181428,
+      color: 0x101012,
       map: bowlSurf.map,
       roughnessMap: bowlSurf.roughnessMap,
-      metalness: 0.55,
-      roughness: 0.65,
+      metalness: 0.45,
+      roughness: 0.7,
       side: THREE.DoubleSide,
     });
 
-    // * Muted stadium plastic — warm charcoal + soft violet wash, subtle aisles,
-    // * step-edge nosing, armrest dividers, and deterministic scuff wear.
+    // * Black stadium plastic — neutral charcoal seat blocks, dark matte aisles,
+    // * neutral step-edge nosing, armrest dividers, and deterministic scuff wear.
+    // * No purple tint in fills so stands stay black under club neon (Wyatt item 15).
     const seatRng = makeCrowdRng(0x5ea7b001);
     const seatCanvas = document.createElement("canvas");
     seatCanvas.width = 256;
@@ -1019,43 +1021,43 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     if (sctx && srctx) {
       const seatsAcross = 8;
       const seatW = 256 / seatsAcross;
-      // * Base: lifted purple-gray so seats aren't a black hole under neon.
-      sctx.fillStyle = "#2a2438";
+      // * Base: neutral dark charcoal so seat texture detail reads without purple cast.
+      sctx.fillStyle = "#232326";
       sctx.fillRect(0, 0, 256, 128);
       srctx.fillStyle = "#b8b8b8";
       srctx.fillRect(0, 0, 256, 128);
       for (let i = 0; i < seatsAcross; i += 1) {
         const x = i * seatW;
         if (i % 4 === 3) {
-          // * Concrete aisle steps — darker matte tread with faint safety nosing.
-          sctx.fillStyle = "#1c1828";
+          // * Concrete aisle steps — darker matte tread with faint neutral safety nosing.
+          sctx.fillStyle = "#18181b";
           sctx.fillRect(x, 0, seatW, 128);
           srctx.fillStyle = "#dadada";
           srctx.fillRect(x, 0, seatW, 128);
           for (let st = 16; st < 128; st += 32) {
-            sctx.fillStyle = "rgba(180, 145, 220, 0.16)";
+            sctx.fillStyle = "rgba(210, 210, 215, 0.15)";
             sctx.fillRect(x + 3, st, seatW - 6, 3);
-            sctx.fillStyle = "rgba(8, 6, 14, 0.5)";
+            sctx.fillStyle = "rgba(6, 6, 8, 0.5)";
             sctx.fillRect(x + 2, st + 3, seatW - 4, 2);
           }
           continue;
         }
-        // * Alternate two close tones for seat blocks (cohesive, not rainbow).
+        // * Alternate two close charcoal tones for seat blocks (cohesive, not rainbow).
         const warm = i % 2 === 0;
-        sctx.fillStyle = warm ? "#3d3450" : "#342c48";
+        sctx.fillStyle = warm ? "#2a2a2e" : "#252528";
         sctx.fillRect(x + 2, 44, seatW - 4, 78);
         // * Satin molded plastic seat pan (slightly smoother than concrete aisles).
         srctx.fillStyle = "#929292";
         srctx.fillRect(x + 3, 46, seatW - 6, 74);
-        // * Soft backrest band — hint of club magenta, very low chroma.
-        sctx.fillStyle = warm ? "#4a3a5c" : "#403454";
+        // * Soft backrest band in slightly lighter charcoal.
+        sctx.fillStyle = warm ? "#323237" : "#2c2c31";
         sctx.fillRect(x + 3, 6, seatW - 6, 40);
         srctx.fillStyle = "#868686";
         srctx.fillRect(x + 4, 8, seatW - 8, 36);
         // * Center molded rib highlight + dark armrest edge.
-        sctx.fillStyle = "rgba(215, 195, 240, 0.08)";
+        sctx.fillStyle = "rgba(235, 235, 240, 0.08)";
         sctx.fillRect(x + 6, 12, seatW - 12, 4);
-        sctx.fillStyle = "rgba(12, 8, 20, 0.45)";
+        sctx.fillStyle = "rgba(8, 8, 10, 0.5)";
         sctx.fillRect(x + 1, 8, 3, 112);
         // * Thin frame.
         sctx.strokeStyle = "rgba(0,0,0,0.35)";
@@ -1066,14 +1068,14 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       for (let k = 0; k < 180; k += 1) {
         const sx = Math.floor(seatRng() * 256);
         const sy = Math.floor(seatRng() * 128);
-        sctx.fillStyle = seatRng() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(10,6,18,0.14)";
+        sctx.fillStyle = seatRng() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(6,6,8,0.14)";
         sctx.fillRect(sx, sy, 2 + Math.floor(seatRng() * 3), 2);
         const rv = Math.round(125 + seatRng() * 90);
         srctx.fillStyle = `rgb(${rv},${rv},${rv})`;
         srctx.fillRect(sx, sy, 3, 3);
       }
-      // * Row divider — soft highlight, not a glow stick.
-      sctx.fillStyle = "rgba(180,140,220,0.14)";
+      // * Row divider — soft neutral highlight, not a glow stick.
+      sctx.fillStyle = "rgba(200,200,205,0.12)";
       sctx.fillRect(0, 46, 256, 2);
     }
     const seatTex = new THREE.CanvasTexture(seatCanvas);
@@ -1088,12 +1090,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     const seatMat = new THREE.MeshStandardMaterial({
       map: seatTex,
       roughnessMap: seatRoughTex,
-      color: 0xe8e0f0,
+      color: 0xf0f0f2,
       metalness: 0.12,
-      roughness: 0.68,
-      emissive: 0xe0d5fa,
+      roughness: 0.7,
+      emissive: 0xffffff,
       emissiveMap: seatTex,
-      emissiveIntensity: 0.95,
+      emissiveIntensity: 0.85,
       side: THREE.DoubleSide,
     });
 
@@ -1284,54 +1286,59 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     {
       const bayPhiStart = Math.PI / 2 - stageWedgeHalf;
       const bayPhiLength = stageWedgeHalf * 2;
-      const bayFloorY = -2.98;
+      const bayFloorY = -2.92;
+      const bayApronStartR = decks[0].r0;
+      const lowerTopY = decks[0].y0 + shellSurfaceY + (decks[0].r1 - decks[0].r0) * CROWD_RAKE;
       const stageFrontR = STAGE_CENTER_R - STAGE_HALF_DEPTH;
       const stageBackR = STAGE_CENTER_R + STAGE_HALF_DEPTH;
-      // * Matches initStage: base top = stageY(-3) + 1.5 = -1.5.
-      const stageDeckY = -1.5;
+      // * Matches initStage exactly: stageY(-3) + DECK_TOP_Y(1.55) = -1.45.
+      const stageDeckTopY = -1.45;
+      const stageUnderY = stageDeckTopY - 0.07; // Hidden inside the 0.4m stageBase slab, never coplanar.
       const midDeckR0 = decks[1].r0;
       const midDeckFrontY = decks[1].y0 + shellSurfaceY;
 
-      // * Slightly darker apron so the stage pad reads as intentional architecture.
+      // * Dark neutral apron so the stage pad reads as intentional black architecture.
       const bayMat = new THREE.MeshStandardMaterial({
-        color: 0x10101c,
+        color: 0x101012,
         map: bowlSurf.map,
         roughnessMap: bowlSurf.roughnessMap,
-        metalness: 0.45,
-        roughness: 0.75,
+        metalness: 0.4,
+        roughness: 0.78,
         side: THREE.DoubleSide,
       });
       const bayAccentMat = new THREE.MeshStandardMaterial({
-        color: 0x1a1428,
+        color: 0x161618,
         map: bowlSurf.map,
         roughnessMap: bowlSurf.roughnessMap,
-        metalness: 0.55,
-        roughness: 0.58,
+        metalness: 0.5,
+        roughness: 0.62,
         side: THREE.DoubleSide,
       });
 
-      // * Continuous bay profile (radius, height): pit floor → front riser → stage
-      // * deck → rear steps climbing into the mid-deck back wall.
+      // * Continuous bay floor profile (radius, height): moat outer lip → front apron →
+      // * under-stage bed → rear ramp segments matching the cheek's rear chord breakpoints.
+      // * Never overlaps the moat apron radial span and never rises through stageBase.
       const bayProfile = [
-        new THREE.Vector2(pitInnerRadius, bayFloorY),
-        new THREE.Vector2(Math.max(pitInnerRadius + 0.5, stageFrontR - 2.2), bayFloorY),
-        new THREE.Vector2(stageFrontR - 0.35, stageDeckY),
-        new THREE.Vector2(stageBackR + 0.6, stageDeckY),
-        new THREE.Vector2(stageBackR + 3.5, stageDeckY + (midDeckFrontY - stageDeckY) * 0.28),
-        new THREE.Vector2(midDeckR0 - 0.4, midDeckFrontY),
-        new THREE.Vector2(midDeckR0 + 0.05, midDeckFrontY),
+        new THREE.Vector2(bayApronStartR, decks[0].y0 + shellSurfaceY),
+        new THREE.Vector2(bayApronStartR + 0.6, bayFloorY),
+        new THREE.Vector2(stageFrontR - 0.35, bayFloorY),
+        new THREE.Vector2(stageFrontR, stageUnderY),
+        new THREE.Vector2(stageBackR, stageUnderY),
+        new THREE.Vector2(decks[0].r1, lowerTopY - 0.06),
+        new THREE.Vector2(midDeckR0, midDeckFrontY - 0.06),
+        new THREE.Vector2(midDeckR0 + 0.08, midDeckFrontY - 0.06),
       ];
       const bayDeckGeo = new THREE.LatheGeometry(bayProfile, 48, bayPhiStart, bayPhiLength);
       stadiumGroup.add(new THREE.Mesh(bayDeckGeo, bayMat));
 
-      // * Front lip strip — thin neon-adjacent ledge at stage apron edge (reads as
-      // * the stage joining the moat, not a random box floating over void).
+      // * Front lip ledge — stops 2cm short of stageBase so nothing rises through the stage deck.
+      const lipTopY = stageDeckTopY - 0.02;
       const lipGeo = new THREE.LatheGeometry(
         [
-          new THREE.Vector2(stageFrontR - 0.55, stageDeckY - 0.02),
-          new THREE.Vector2(stageFrontR + 0.15, stageDeckY - 0.02),
-          new THREE.Vector2(stageFrontR + 0.15, stageDeckY + 0.12),
-          new THREE.Vector2(stageFrontR - 0.55, stageDeckY + 0.12),
+          new THREE.Vector2(stageFrontR - 0.55, lipTopY - 0.14),
+          new THREE.Vector2(stageFrontR - 0.02, lipTopY - 0.14),
+          new THREE.Vector2(stageFrontR - 0.02, lipTopY),
+          new THREE.Vector2(stageFrontR - 0.55, lipTopY),
         ],
         32,
         bayPhiStart,
@@ -1339,21 +1346,23 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       );
       stadiumGroup.add(new THREE.Mesh(lipGeo, bayAccentMat));
 
-      // * Cheek walls — section cut of the lower bowl (not full-height rectangles).
-      // * Top edge follows the seating rake so the crowd beyond stays visible; bottom
-      // * sits on the bay floor. A tall box here used to wall off the grandstand.
+      // * Cheek walls — one continuous solid section from the moat curb to the mid-deck
+      // * fascia wall. Top follows the exact lower-bowl seat rake chord (+0.06m overlap,
+      // * which lies at or below every seatPts cushion/backrest point) and stays strictly
+      // * above the bay ramp at every breakpoint so bay floor never pokes through cheek.
+      // * Bottom closes well below the moat/bay floors so no ray can pass into open void.
+      const cheekBottomY = bayFloorY - 0.4;
+      const cheekStartY = decks[0].y0 + shellSurfaceY + 0.04;
       /** @type {{ r: number, y: number }[]} */
       const cheekTopProfile = [
-        { r: pitInnerRadius, y: bayFloorY + 0.35 },
-        { r: decks[0].r0, y: decks[0].y0 + shellSurfaceY },
+        { r: pitInnerRadius, y: bayFloorY + 0.04 },
+        { r: bayApronStartR, y: cheekStartY },
         {
-          r: decks[0].r0 + (decks[0].r1 - decks[0].r0) * 0.45,
-          y: decks[0].y0 + shellSurfaceY + (decks[0].r1 - decks[0].r0) * 0.45 * CROWD_RAKE,
+          r: (bayApronStartR + decks[0].r1) * 0.5,
+          y: (cheekStartY + lowerTopY + 0.06) * 0.5,
         },
-        // * Outer end eases down toward bay floor so the cut reads as a wedge / ramp
-        // * into the stands rather than a vertical slab at the back of the bay.
-        { r: decks[0].r1 * 0.92 + decks[0].r0 * 0.08, y: bayFloorY + 1.1 },
-        { r: decks[0].r1, y: bayFloorY + 0.25 },
+        { r: decks[0].r1, y: lowerTopY + 0.06 },
+        { r: midDeckR0, y: midDeckFrontY },
       ];
       const cheekThickness = 0.55;
 
@@ -1366,13 +1375,13 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       function buildAngledCheekGeometry(phi) {
         const shape = new THREE.Shape();
         const first = cheekTopProfile[0];
-        shape.moveTo(first.r, bayFloorY);
+        shape.moveTo(first.r, cheekBottomY);
         for (let i = 0; i < cheekTopProfile.length; i += 1) {
           shape.lineTo(cheekTopProfile[i].r, cheekTopProfile[i].y);
         }
         const last = cheekTopProfile[cheekTopProfile.length - 1];
-        shape.lineTo(last.r, bayFloorY);
-        shape.lineTo(first.r, bayFloorY);
+        shape.lineTo(last.r, cheekBottomY);
+        shape.lineTo(first.r, cheekBottomY);
 
         const geo = new THREE.ExtrudeGeometry(shape, {
           depth: cheekThickness,
@@ -1406,22 +1415,20 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         stadiumGroup.add(new THREE.Mesh(buildAngledCheekGeometry(phi), shellMat));
       }
 
-      // * Low side wings at stage deck only — bridge platform to cheek without
-      // * raising a wall in front of the crowd.
-      const wingDepth = STAGE_HALF_DEPTH * 2 + 0.8;
-      const wingMidR = STAGE_CENTER_R;
+      // * Stage side curbs — axis-aligned parallel to the rectangular stage sides so they
+      // * cannot swing into the stage corners like radially rotated boxes used to. Top is
+      // * flush with stage deck and inner face clears stageBase by 2cm on each side.
+      const wingLength = stageBackR - stageFrontR;
       for (const sign of [-1, 1]) {
-        const phi = Math.PI / 2 + sign * stageWedgeHalf * 0.92;
         const wing = new THREE.Mesh(
-          new THREE.BoxGeometry(0.4, 0.85, wingDepth),
+          new THREE.BoxGeometry(wingLength, 0.3, 0.4),
           bayAccentMat,
         );
         wing.position.set(
-          wingMidR * Math.sin(phi),
-          stageDeckY - 0.35,
-          wingMidR * Math.cos(phi),
+          STAGE_CENTER_R,
+          stageDeckTopY - 0.15,
+          sign * (STAGE_HALF_WIDTH + 0.22),
         );
-        wing.rotation.y = phi;
         stadiumGroup.add(wing);
       }
 
@@ -1626,7 +1633,8 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       panelCanvas.width = panelCanvas.height = 256;
       const pctx = panelCanvas.getContext("2d");
       if (pctx) {
-        pctx.fillStyle = "#16122a";
+        // * Neutral black fascia backing — neon grid/motif accents stay, purple base does not.
+        pctx.fillStyle = "#141416";
         pctx.fillRect(0, 0, 256, 256);
         pctx.strokeStyle = "rgba(255,43,214,0.22)";
         pctx.lineWidth = 2;
@@ -1668,9 +1676,9 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         map: panelTex,
         metalness: 0.55,
         roughness: 0.45,
-        emissive: 0xb8a9d5,
+        emissive: 0xffffff,
         emissiveMap: panelTex,
-        emissiveIntensity: 1.05,
+        emissiveIntensity: 0.85,
         side: THREE.DoubleSide,
       });
 

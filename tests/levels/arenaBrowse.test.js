@@ -15,6 +15,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
+const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const menu = readFileSync(new URL("../../src/ui/cart-rave-menu.js", import.meta.url), "utf8");
 const levelManager = readFileSync(new URL("../../src/levels/levelManager.js", import.meta.url), "utf8");
 
@@ -77,9 +78,9 @@ describe("MENU-LOCK-HINT-1 — browse cursor", () => {
   });
 
   it("shows the arena picker for Solo and Friends hosts", () => {
-    expect(menu).toMatch(/^\s*solo:.*arena: true/m);
-    expect(menu).toMatch(/^\s*friends:.*arena: true/m);
-    expect(menu).toMatch(/^\s*quickplay:.*arena: false/m);
+    expect(html).toMatch(/id="cr-step-arena"[^>]*data-page="solo online"/);
+    // Quickplay shares the Online page, so the row says whose arena it sets.
+    expect(menu).toContain('menuPage === "online" ? "ROOM ARENA" : "ARENA"');
   });
 
   it("blocks Solo and Friends creation on a locked arena before the menu dispatch", () => {

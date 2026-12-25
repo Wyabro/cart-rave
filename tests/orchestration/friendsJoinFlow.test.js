@@ -63,36 +63,21 @@ describe("the JOIN field", () => {
     expect(indexHtml).toContain('id="cr-join-error"');
   });
 
-  it("sits below the cart-name plate and outside the command list", () => {
-    // * initCommandList builds cmdButtons from `#cr-commandlist .cr-cmd`; a focusable
-    // * text field inside that nav could become a navigation stop. DOM order also
-    // * controls the stacked mobile menu, so the identity -> join order is load-bearing.
-    const commandStart = indexHtml.indexOf('<nav class="cr-buttons');
-    const commandEnd = indexHtml.indexOf("</nav>", commandStart) + "</nav>".length;
-    const railStart = indexHtml.indexOf('<div class="cr-right-rail">');
-    const plate = indexHtml.indexOf('id="cr-player-card"', railStart);
-    const join = indexHtml.indexOf('id="cr-join"', railStart);
-    const cart = indexHtml.indexOf('id="cr-menu-cart-holder"', railStart);
-
-    expect(join).toBeGreaterThan(commandEnd);
-    expect(railStart).toBeLessThan(plate);
-    expect(plate).toBeLessThan(join);
-    expect(join).toBeLessThan(cart);
+  it("sits on the Online page and is not a command", () => {
+    // * initCommandList builds cmdButtons from `#cr-commandlist .cr-cmd`. A text field
+    // * with that class would become a menu command.
+    const friends = indexHtml.indexOf('id="cr-friends"');
+    const join = indexHtml.indexOf('<div class="cr-join" id="cr-join" data-page="online"');
+    const commandEnd = indexHtml.indexOf("</nav>", friends);
+    expect(join).toBeGreaterThan(friends);
+    expect(join).toBeLessThan(commandEnd);
   });
 
-  it("reserves a separate flexible rail row for the cart preview", () => {
-    const railRule = menuCss.match(/\.cr-right-rail\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(railRule).toMatch(/grid-template-rows:\s*auto auto minmax\(0,\s*1fr\) auto/);
-
-    for (const [selector, row] of [
-      [".cr-plate", 1],
-      [".cr-right-rail > .cr-join", 2],
-      [".cr-menu-cart", 3],
-      [".cr-context", 4],
-    ]) {
-      const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      expect(menuCss).toMatch(new RegExp(`${escapedSelector}\\s*\\{[^}]*grid-row:\\s*${row}`));
-    }
+  it("reserves a flexible rail row for the cart preview", () => {
+    const pagesCss = readFileSync(resolve(process.cwd(), "src/ui/styles/menuPages.css"), "utf8");
+    expect(pagesCss).toMatch(/\.cr-right-rail \{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
+    expect(pagesCss).toMatch(/\.cr-menu-cart \{ grid-row:2/);
+    expect(pagesCss).toMatch(/\.cr-context \{ grid-row:3/);
   });
 
   it("uses the CHALLENGES NEW badge material for GO", () => {

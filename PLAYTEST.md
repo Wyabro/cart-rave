@@ -87,6 +87,12 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-32 · Main menu
+
+- [ ] Open each main menu item with a mouse, a keyboard and a controller. Check that B or Escape returns to the item you came from. Check that the cart stays beside Home, Solo and Online.
+- [ ] In Solo, change mode, variation, arena and bots, then press Play. In Online, type a room code and join. Change arena with LB and RB on both screens.
+- [ ] In Customize, rename the cart, re-roll it and open Challenges. Check that the new name shows on the main menu. Quit the desktop build from the menu.
+
 ### UI-31 · Round finish
 
 1. Check the score popup, combo, Match Point and Sudden Death from the driving camera. Check that the KO receipt clears the touch stick.
@@ -335,7 +341,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-33.** Approved on all six arenas. Compare default High and Ultra against `impactParticles=0` under sustained pileups. Check first-hit hitches, rematches and lingering debris after arena changes. Compare default Night Shift steam and dust with `nightParticles=0` on High and Ultra.
 
-**GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Classic, Stripes and Checker stay dry. Repeat in Friends.
+**GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Orbit and Diamond get a white sweep. Storm and Cubes add a white flash. Classic, Stripes and Checker stay dry. Repeat in Friends.
 
 **GFX-LIGHT.** Approved and on by default on High and Ultra. Compare the default with `lighting=0` in all six arenas, first on midrange hardware. Drive toward the lamps, the sun and the deck edge. Check that edges, exits and cart colors stay clear through the haze. Watch the floor reflections in The Storerooms while turning. Use `volumetrics=0`, `reflections=0` or `probes=0` to judge one at a time. Turn Post-FX off on Cart Rave and check that the light cones stay.
 
@@ -465,14 +471,14 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
 
-1. Start with a new profile. Check Groceries and 11 visible basket goals. Make progress in two modes. Open an older profile and check that the original eight baskets and the previous selection remain available.
+1. Start with a new profile. Check Groceries, nine basket prices and two basket goals. Earn points in two modes. Open an older profile and check that the original eight baskets and the previous selection remain available.
 2. Finish ahead of Karen without a knockout. Check her fixed look. Knock her out and finish ahead in a single match. Check her stamp and individual parts. Try a replay that keeps the previous place.
 3. Beat Gary from a checkpoint. Select him before earning either stamp. Earn each stamp in a different fight. Check the parts and the original outfit on My Cart.
 4. Check the staff board and time card. Find the three rival goals and two boss goals. Look for accidental clues about the redacted employee. Check the controls with a physical controller.
 5. Try locked items together. Read each goal beside the cart. Check that the equipped outfit stays intact. Earn all its parts. Equip the look, reload and check My Cart. Change one part and use Back to discard the preview.
-6. Finish three rounds without winning. Check custom paint after round 3. Try a spectator, a quit and a repeated result. Check each [approved cosmetic goal](docs/planning/shift-cups.md#existing-unlocks) just before and at its target. Verify both routes to Red, Storm and Purple. Check the result when both routes qualify at once.
+6. Finish a round and compare the receipt with the [Store Credit payouts](docs/planning/shift-cups.md#store-credit). Finish a challenge and check its bonus. Try a spectator, a quit and a repeated result. Buy an item with two presses, equip it and restart. Check that an item you can't afford says how many points are missing. Check each feat just before and at its target, with both routes to Storm.
 7. Stop two Jackpot reels at 7. Leave the third at 6. Change modes and reload. Complete the last reel. Check a single permanent unlock. For Claw Machine, knock out one opponent three times. Then knock out three different opponents in one round. Only the second case qualifies.
-8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond, a second with 14 bot knockouts and a new one with 29 total knockouts. Check the selected pattern and color after reload.
+8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond and a second with 14 bot knockouts, which turn into points once. Check that the balance does not grow on the next start. Check the selected pattern and color after reload.
 
 **Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Skip the first cut. Confirm the headset and glasses remain available. Repeat the win and check that the film does not play again. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
 

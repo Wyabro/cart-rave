@@ -59,7 +59,7 @@ try {
     if (response.type === MSG.hello) await dialog.locator("#cr-update-prompt-dismiss").click();
     else await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    await page.locator("#cr-solo").click({ trial: true });
+    await page.locator("[data-cmd=solo-page]").click({ trial: true });
     assert.deepEqual(joins, [PROTOCOL_VERSION]);
     console.log("Passed", response.type, manifest.gitSha, manifest.bundle);
   }

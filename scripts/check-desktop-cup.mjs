@@ -31,8 +31,6 @@ try {
   await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout:45000 });
   assert.ok(await page.evaluate(async hash => (await window.__cartClashDesktop.getInfo()).packaged
     && Array.from(document.scripts).some(s => s.src.includes(hash)), build.bundle));
-  await page.hover("#cr-solo");
-  await page.focus("#cr-solo");
   await click("#cr-cup-open");
   await page.waitForSelector(gate + "[open]");
   await page.keyboard.press("Escape");

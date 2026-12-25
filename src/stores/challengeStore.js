@@ -3,21 +3,33 @@ import { createStore } from "zustand/vanilla";
 import { STORAGE_KEYS, storageGetJson, storageSetJson } from "../utils/storage.js";
 import { UnlockTracker } from "./unlockStore.js";
 import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
+import { payChallenge } from "./wallet.js";
 
+const E = PROGRESSION_EVENTS;
+const daily = (id, points, title, description, goal, event) => ({ id, type: "daily", points, title, description, goal, event });
+const weekly = (id, title, description, goal, event) => ({ id, type: "weekly", points: 400, title, description, goal, event });
+
+/** `points` is the Store Credit payout. */
 export const CHALLENGE_POOL = [
-  { id: 'spill_15', type: 'daily', title: 'Spill Master', description: 'Cause 15 opponent spills', goal: 15, event: PROGRESSION_EVENTS.SPILL },
-  { id: 'spill_50', type: 'weekly', title: 'Wrecking Ball', description: 'Cause 50 opponent spills', goal: 50, event: PROGRESSION_EVENTS.SPILL },
-  { id: 'combo_t2_5', type: 'daily', title: 'Double Impact', description: 'Reach SAVAGE 5 times', goal: 5, event: PROGRESSION_EVENTS.COMBO_T2 },
-  { id: 'combo_t3_10', type: 'weekly', title: 'Combo King', description: 'Reach CARNAGE 10 times', goal: 10, event: PROGRESSION_EVENTS.COMBO_T3 },
-  { id: 'ko_void_3', type: 'daily', title: 'Void Sender', description: 'Knock 3 opponents into the void', goal: 3, event: PROGRESSION_EVENTS.KO_VOID },
-  { id: 'round_complete_3', type: 'daily', title: 'Clocked In', description: 'Finish 3 rounds', goal: 3, event: PROGRESSION_EVENTS.ROUND_COMPLETE },
-  { id: 'round_win_1', type: 'daily', title: 'Checkout Champion', description: 'Win 1 round', goal: 1, event: PROGRESSION_EVENTS.ROUND_WIN },
-  { id: 'combo_t3_2', type: 'daily', title: 'Bulk Damage', description: 'Reach CARNAGE 2 times', goal: 2, event: PROGRESSION_EVENTS.COMBO_T3 },
-  { id: 'round_scored_3', type: 'daily', title: 'Ring It Up', description: 'Score in 3 rounds', goal: 3, event: PROGRESSION_EVENTS.ROUND_SCORED },
-  { id: 'ko_npc_20', type: 'weekly', title: 'Bot Buster', description: 'KO 20 NPC carts', goal: 20, event: PROGRESSION_EVENTS.KO_NPC },
-  { id: 'untouchable_1', type: 'weekly', title: 'Untouchable', description: 'Win a round without spilling', goal: 1, event: PROGRESSION_EVENTS.UNTOUCHABLE },
-  { id: 'sd_win_3', type: 'daily', title: 'Clutch Winner', description: 'Win 3 Sudden Death tiebreakers', goal: 3, event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN },
-  { id: 'ko_aggressor_5', type: 'weekly', title: 'Aggressor Hunter', description: 'KO 5 Aggressor NPCs', goal: 5, event: PROGRESSION_EVENTS.KO_AGGRESSOR },
+  daily("spill_8", 100, "Slippery When Wet", "Cause 8 opponent spills", 8, E.SPILL),
+  daily("spill_15", 150, "Spill Master", "Cause 15 opponent spills", 15, E.SPILL),
+  daily("combo_t2_2", 100, "Savage Savings", "Reach SAVAGE 2 times", 2, E.COMBO_T2),
+  daily("combo_t2_5", 150, "Double Impact", "Reach SAVAGE 5 times", 5, E.COMBO_T2),
+  daily("combo_t3_2", 150, "Bulk Damage", "Reach CARNAGE 2 times", 2, E.COMBO_T3),
+  daily("ko_void_3", 100, "Void Sender", "Knock 3 opponents into the void", 3, E.KO_VOID),
+  daily("ko_void_8", 150, "Clearance Sale", "KO 8 opponents", 8, E.KO_VOID),
+  daily("round_complete_3", 100, "Clocked In", "Finish 3 rounds", 3, E.ROUND_COMPLETE),
+  daily("round_complete_6", 150, "Double Shift", "Finish 6 rounds", 6, E.ROUND_COMPLETE),
+  daily("round_win_1", 100, "Checkout Champion", "Win 1 round", 1, E.ROUND_WIN),
+  daily("round_win_2", 150, "Repeat Customer", "Win 2 rounds", 2, E.ROUND_WIN),
+  daily("round_scored_3", 100, "Ring It Up", "Score in 3 rounds", 3, E.ROUND_SCORED),
+  daily("round_scored_5", 150, "Itemized Receipt", "Score in 5 rounds", 5, E.ROUND_SCORED),
+  weekly("spill_50", "Wrecking Ball", "Cause 50 opponent spills", 50, E.SPILL),
+  weekly("combo_t3_10", "Combo King", "Reach CARNAGE 10 times", 10, E.COMBO_T3),
+  weekly("ko_npc_20", "Bot Buster", "KO 20 NPC carts", 20, E.KO_NPC),
+  weekly("untouchable_1", "Untouchable", "Win a round without spilling", 1, E.UNTOUCHABLE),
+  weekly("sd_win_1", "Clutch Winner", "Win a Sudden Death tiebreaker", 1, E.SUDDEN_DEATH_WIN),
+  weekly("ko_aggressor_5", "Aggressor Hunter", "KO 5 Aggressor NPCs", 5, E.KO_AGGRESSOR),
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,8 +68,14 @@ function selectRandomChallenges(type, count, excludedIds = []) {
   if (pool.length < count) {
     throw new Error(`Challenge pool cannot provide ${count} unique ${type} entries`);
   }
-  const shuffled = shuffleArray(pool);
-  return shuffled.slice(0, count).map((item) => makeChallengeState(item));
+  // One goal per event first, so a day never asks for 8 spills and 15 spills.
+  const events = new Set();
+  const fresh = [], repeats = [];
+  for (const item of shuffleArray(pool)) {
+    (events.has(item.event) ? repeats : fresh).push(item);
+    events.add(item.event);
+  }
+  return [...fresh, ...repeats].slice(0, count).map((item) => makeChallengeState(item));
 }
 
 function normalizeChallengeList(list, type, count) {
@@ -173,7 +191,10 @@ export const challengeStore = createStore((set, get) => ({
     const state = get();
     let changed = false;
 
-    const updateList = (list) =>
+    /** @type {Array<[string, number]>} */
+    const payouts = [];
+
+    const updateList = (list, resetAt) =>
       list.map((ch) => {
         const meta = CHALLENGE_POOL.find((item) => item.id === ch.id);
         if (!meta || meta.event !== event || ch.isComplete) return ch;
@@ -183,15 +204,18 @@ export const challengeStore = createStore((set, get) => ({
         const isComplete = newProgress >= meta.goal;
         if (newProgress !== ch.progress || isComplete !== ch.isComplete) {
           changed = true;
+          if (isComplete) payouts.push([`${ch.id}:${resetAt}`, meta.points]);
           return { ...ch, progress: newProgress, isComplete };
         }
         return ch;
       });
 
-    const nextDaily = updateList(state.dailyChallenges);
-    const nextWeekly = updateList(state.weeklyChallenges);
+    const nextDaily = updateList(state.dailyChallenges, state.lastDailyReset);
+    const nextWeekly = updateList(state.weeklyChallenges, state.lastWeeklyReset);
 
     if (changed) {
+      // Pay first. The receipt stops a second payment if this save is lost.
+      for (const [receipt, points] of payouts) payChallenge(receipt, points);
       set({ dailyChallenges: nextDaily, weeklyChallenges: nextWeekly });
       saveState(get());
     }

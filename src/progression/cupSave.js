@@ -12,12 +12,13 @@ const SLOTS = [STORAGE_KEYS.cupSaveA, STORAGE_KEYS.cupSaveB];
  * Read both generations before choosing a write target. Never start a new save
  * over a slot that may contain progress from a newer client.
  * @param {Validate} validate
+ * @param {string[]} slots
  * @returns {{current: {key: string, revision: number, data: object} | null, status: SaveStatus}}
  */
-function readSlots(validate) {
+function readSlots(validate, slots) {
   let current = null;
   let damaged = false;
-  for (const key of SLOTS) {
+  for (const key of slots) {
     const raw = storageRead(key);
     if (raw === undefined) return { current: null, status: "unavailable" };
     if (raw === null) continue;
@@ -38,9 +39,9 @@ function readSlots(validate) {
   return { current, status: damaged ? "recovered" : "ok" };
 }
 
-/** @param {Validate} validate */
-export function loadCupSave(validate) {
-  const { current, status } = readSlots(validate);
+/** @param {Validate} validate @param {string[]} [slots] The points wallet keeps its own pair. */
+export function loadCupSave(validate, slots = SLOTS) {
+  const { current, status } = readSlots(validate, slots);
   return { data: current?.data ?? null, revision: current?.revision ?? 0, status };
 }
 
@@ -50,15 +51,16 @@ export function loadCupSave(validate) {
  * @param {object} data
  * @param {Validate} validate
  * @param {number} [expectedRevision] Reject an older tab after another window advanced.
+ * @param {string[]} [slots]
  * @returns {boolean}
  */
-export function saveCup(data, validate, expectedRevision) {
+export function saveCup(data, validate, expectedRevision, slots = SLOTS) {
   try {
     if (!validate(data)) return false;
-    const { current, status } = readSlots(validate);
+    const { current, status } = readSlots(validate, slots);
     if (status === "unavailable" || status === "newer") return false;
     if (expectedRevision != null && (current?.revision ?? 0) !== expectedRevision) return false;
-    const key = current?.key === SLOTS[0] ? SLOTS[1] : SLOTS[0];
+    const key = current?.key === slots[0] ? slots[1] : slots[0];
     const revision = (current?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision)) return false;
     const raw = JSON.stringify({ version: VERSION, revision, data });
