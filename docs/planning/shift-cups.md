@@ -209,6 +209,8 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 | Rare, 500 | Orbit, Diamond, Obsidian, Hazard, Sunset, Lagoon, Desert Loot, Sweet Tooth, Got Milk? |
 | Epic, 1,000 | Hot Rod, Heart Rush, The Last Apple, Gold, Pearl, Rave Crew, Rocket Fuel, Alien Abduction |
 
+**Pattern set.** Wyatt asked on December 25, 2026 for one cohesive set that gets more intricate with rarity, built around Orbit and Cubes. Every pattern uses three inks made from the chosen paint: a deep ground, the paint itself and a pale rim, with four-point glints. The Last Apple stays gold on any paint. Free patterns are flat print. Common adds still foil, Rare a white sweep, Epic rainbow rims, and Legendary rainbow rims with a white flash. Draw new ones in [patternArt.js](../../src/carts/patternArt.js).
+
 | Legendary feat | Goal |
 |---|---|
 | Green glasses | Win without spilling or falling |

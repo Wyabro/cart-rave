@@ -4,7 +4,6 @@
  */
 
 import { CART_COLORS } from "../config.js";
-import { publicUrl } from "../utils/publicUrl.js";
 
 /** @typedef {typeof CART_PATTERN_IDS[number]} CartPatternId */
 
@@ -15,33 +14,36 @@ export const CART_PATTERN_IDS = [
 
 export const DEFAULT_CART_PATTERN = "classic";
 
-// Save IDs stay stable across art revisions. The same files supply the staff
-// board, locker samples and cart material.
-export const FOIL_PRINTS = Object.freeze({
-  chevron: "brand/patterns/hot-rod.webp",
-  starburst: "brand/patterns/heart-rush.webp",
-  barcode: "brand/patterns/last-apple.webp",
-});
-const MULTICOLOR_PATTERN_IDS = Object.freeze(["honeycomb", "diamond", "cubes", ...Object.keys(FOIL_PRINTS)]);
+const MULTICOLOR_PATTERN_IDS = Object.freeze(CART_PATTERN_IDS.filter((id) => id !== "classic"));
+
+/**
+ * How the foil moves. Each rarity adds to the last: nothing, still foil, a white
+ * sweep, rainbow rims, then rainbow rims with a white flash.
+ * @type {Readonly<Record<string, number>>}
+ */
+export const FOIL_MOTION = Object.freeze({ honeycomb: 2, diamond: 2, chevron: 3, starburst: 3, barcode: 3, bolt: 1, cubes: 1 });
 const MULTICOLOR_PATTERN_SET = new Set(MULTICOLOR_PATTERN_IDS);
 
 /** @type {Record<CartPatternId, { label: string, description: string }>} */
 export const CART_PATTERNS = {
   classic: { label: "Classic", description: "Solid neon with a satin finish" },
-  stripes: { label: "Stripes", description: "Racing stripes with notched edges" },
+  stripes: { label: "Stripes", description: "Racing stripes with a bright pinstripe" },
   checker: { label: "Checker", description: "A waving checkered flag" },
   // * Keep this historical id: existing saved Dots selections now load as Circuit.
-  dots: { label: "Circuit", description: "Printed traces, solder pads and microchips" },
-  waves: { label: "Waves", description: "Breaking waves with curling foam" },
+  dots: { label: "Circuit", description: "Neon traces racing out of a bright chip" },
+  waves: { label: "Waves", description: "Rows of curling surf with a bright crest" },
   // Keep the original IDs for saved choices, unlock progress and multiplayer.
-  bolt: { label: "Storm", description: "Forked lightning with glowing branches" },
+  bolt: { label: "Storm", description: "Lightning and storm clouds edged in rainbow light" },
   honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
-  diamond: { label: "Diamond", description: "A moving glint across brilliant-cut diamonds" },
+  diamond: { label: "Diamond", description: "Brilliant-cut stones that catch a passing light" },
   cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
-  chevron: { label: "Hot Rod", description: "Chrome flames on red metal flake" },
-  starburst: { label: "Heart Rush", description: "Candy hearts with holographic rims" },
-  barcode: { label: "The Last Apple", description: "Two merchants. One golden apple." },
+  chevron: { label: "Hot Rod", description: "Licking flames with rainbow edges" },
+  starburst: { label: "Heart Rush", description: "Cut-gem hearts with rainbow rims" },
+  barcode: { label: "The Last Apple", description: "One golden apple. Everyone wants it." },
 };
+
+/** The Last Apple stays golden on every paint. */
+const GOLD = 0xffc21a;
 
 const CART_COLOR_HEXES = Object.values(CART_COLORS).map(({ hex }) => hex);
 
@@ -171,7 +173,7 @@ export function isMulticolorPattern(patternId) {
 
 /** Earned patterns that carry view-dependent foil. Classic / Stripes / Checker stay dry. */
 export const FOIL_PATTERN_IDS = Object.freeze([
-  "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", ...Object.keys(FOIL_PRINTS),
+  "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode",
 ]);
 const FOIL_PATTERN_SET = new Set(FOIL_PATTERN_IDS);
 
@@ -257,20 +259,22 @@ export function sampleFoilLobe(sample) {
 export function getPatternAccentHexes(patternId, neonHex) {
   const id = normalizePatternId(patternId);
   const base = cleanHex(neonHex);
-  if (!isMulticolorPattern(id) || FOIL_PRINTS[id]) return [base, base, base];
+  if (!isMulticolorPattern(id)) return [base, base, base];
   if (id === "cubes") return cubesFamilyAccents(base);
-
-  if (id === "diamond") {
-    // Dark satin ribbon under a pale, cool ribbon. Keep both near the chosen hue.
-    const [h, s, l] = rgbToHsl(base);
-    return [base, hslToHex(h - 25, s, l * 0.32), hslToHex(h - 32, s, l + (1 - l) * 0.92)];
-  }
 
   // Orbit. Put each planet in a darker shade of its own sky.
   const [h, s, l] = rgbToHsl(base);
   const nearest = nearestCartColorIndex(base);
-  const firstAnchor = CART_COLOR_HEXES[(nearest + 1) % CART_COLOR_HEXES.length];
-  return [base, hslToHex(h - 25, s, l * 0.31), blendHex(firstAnchor, 0xffffff, 0.38)];
+  // Pink rims lift blue and yellow. Their next roster color sinks into the ground.
+  const firstAnchor = nearest === 1 || nearest === 3 ? CART_COLOR_HEXES[0] : CART_COLOR_HEXES[(nearest + 1) % CART_COLOR_HEXES.length];
+  // Shade toward violet from either side of the wheel, the way a night sky does.
+  // Yellow needs a longer step to clear brown.
+  const shift = h > 90 && h < 265 ? 25 : h > 40 && h <= 90 ? -80 : -25;
+  const deep = hslToHex(h + shift, s, l * 0.31);
+  const rim = blendHex(firstAnchor, 0xffffff, 0.38);
+  if (id === "barcode") return [GOLD, blendHex(GOLD, 0xffffff, 0.62), hslToHex(h + shift, s, l * 0.42)];
+  // The rainbow finishes read their rim from the second ink.
+  return FOIL_MOTION[id] % 2 ? [base, rim, deep] : [base, deep, rim];
 }
 
 /** @param {number} hex @returns {string} */
@@ -291,48 +295,6 @@ function getPatternAccentCss(patternId, colorCss) {
 }
 
 /**
- * SVG mask tile for wireframe stroke previews (menu cart + mini chips).
- * @param {CartPatternId} patternId
- * @param {string} patternUid unique id prefix for SVG defs
- * @returns {string}
- */
-function patternMaskTileSvg(patternId, patternUid) {
-  const id = normalizePatternId(patternId);
-  const uid = patternUid || "pat";
-  switch (id) {
-    case "stripes":
-      return `<pattern id="${uid}-tile" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-        <rect width="14" height="14" fill="white"/>
-        <path d="M0 0H5V14H0Z M7 0H8V14H7Z" fill="black"/>
-        <path d="M2 2H5 M2 5H5 M2 8H5" stroke="white"/>
-      </pattern>`;
-    case "checker":
-      return `<pattern id="${uid}-tile" width="20" height="10" patternUnits="userSpaceOnUse">
-        <rect width="20" height="10" fill="white"/>
-        <path d="M0 0Q2.5 3 5 2V7Q2.5 8 0 5Z M5 7Q7.5 6 10 5V10Q7.5 11 5 12Z M5 -3Q7.5 -4 10 -5V0Q7.5 1 5 2Z M10 0Q12.5 -3 15 -2V3Q12.5 2 10 5Z M10 10Q12.5 7 15 8V13H10Z M15 3Q17.5 4 20 5V10Q17.5 9 15 8Z" fill="black"/>
-      </pattern>`;
-    case "dots":
-      return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
-        <rect width="16" height="16" fill="white"/>
-        <path d="M0 4H5L8 7V12H16 M0 12H3L5 14V16 M5 0V1L8 4H16 M12 4V8" fill="none" stroke="black" stroke-width="1.8"/>
-        <circle cx="12" cy="8" r="2.2"/><rect x="1" y="6" width="4" height="4"/>
-      </pattern>`;
-    case "waves":
-      return `<pattern id="${uid}-tile" width="16" height="10" patternUnits="userSpaceOnUse">
-        <rect width="16" height="10" fill="white"/>
-        <path d="M0 8C6 8 5 0 12 0Q16 0 15 5C10 0 8 10 16 8V10H0Z" fill="black"/>
-      </pattern>`;
-    case "bolt":
-      return `<pattern id="${uid}-tile" width="16" height="14" patternUnits="userSpaceOnUse">
-        <rect width="16" height="14" fill="white"/>
-        <path d="M8 0L5 5L10 4L7 8L11 9L8 14 M7 8L3 8L1 12 M10 4L13 3L15 5" stroke="black" stroke-width="1.6" fill="none"/>
-      </pattern>`;
-    default:
-      return "";
-  }
-}
-
-/**
  * SVG tile for multicolor patterns. Its line families mirror the runtime mask.
  * @param {CartPatternId} patternId
  * @param {string} patternUid
@@ -342,12 +304,9 @@ function patternMaskTileSvg(patternId, patternUid) {
 function multicolorTileSvg(patternId, patternUid, colors) {
   const [base, accentA, accentB] = colors;
   const uid = patternUid || "pat";
-  const print = FOIL_PRINTS[patternId];
-  if (print) {
-    return `<pattern id="${uid}-tile" width="24" height="24" patternUnits="userSpaceOnUse">
-      <image href="${publicUrl(print)}" width="24" height="24"/>
-    </pattern>`;
-  }
+  const [deep, rim] = FOIL_MOTION[patternId] % 2 ? [accentB, accentA] : [accentA, accentB];
+  const tile = (art) => `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
+    <rect width="16" height="16" fill="${deep}"/>${art}</pattern>`;
   switch (patternId) {
     case "honeycomb":
       return `<pattern id="${uid}-tile" width="22" height="19" patternUnits="userSpaceOnUse">
@@ -359,14 +318,24 @@ function multicolorTileSvg(patternId, patternUid, colors) {
         </g>
         <path d="M3 0L4 3L6 4L4 5L3 8L2 5L0 4L2 3Z" fill="${accentB}"/>
       </pattern>`;
+    case "stripes":
+      return tile(`<path d="M-4 12L12 -4M4 20L20 4" stroke="${base}" stroke-width="6"/><path d="M0 16L16 0" stroke="${rim}"/>`);
+    case "checker":
+      return tile(`<path d="M0 0Q4 3 8 0V8Q4 11 0 8ZM8 8Q12 5 16 8V16Q12 13 8 16Z" fill="${base}"/>`);
+    case "dots":
+      return tile(`<path d="M0 8H16M8 0V16M0 3L3 0M13 16L16 13" stroke="${base}" stroke-width="1.6"/><path d="M5 5H11V11H5Z" fill="${base}" stroke="${rim}"/>`);
+    case "waves":
+      return tile(`<path d="M0 12C4 12 4 3 10 3Q15 3 14 9C11 5 8 11 16 12V16H0Z" fill="${base}" stroke="${rim}"/>`);
     case "diamond":
-      return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
-        <path d="M0 0L16 16" stroke="${accentA}" stroke-width="3"/>
-        <path d="M0 16L16 0" stroke="${base}" stroke-width="5"/>
-        <path d="M0 16L16 0" stroke="${accentB}" stroke-width="3"/>
-        <path d="M3 0L5 -3H11L13 0L8 5Z M3 16L5 13H11L13 16L8 21Z" fill="${accentA}"/>
-        <path d="M5 0L8 4L10 0Z M5 16L8 13L10 16Z" fill="${accentB}"/>
-      </pattern>`;
+      return tile(`<path d="M5 3H11L14 7L8 14L2 7Z" fill="${base}" stroke="${rim}"/><path d="M2 7H14M8 14L6 7L8 3L10 7Z" fill="none" stroke="${rim}" stroke-width=".7"/>`);
+    case "chevron":
+      return tile(`<path d="M4 16C0 9 8 8 6 0C12 4 9 8 12 7C15 11 12 13 12 16Z" fill="${base}" stroke="${rim}"/>`);
+    case "starburst":
+      return tile(`<path d="M8 14L2 7C1 1 7 1 8 5C9 1 15 1 14 7Z" fill="${base}" stroke="${rim}"/>`);
+    case "barcode":
+      return tile(`<circle cx="8" cy="9" r="5" fill="${base}" stroke="${rim}"/><path d="M8 5Q9 1 12 1Q12 4 8 5Z" fill="${rim}"/>`);
+    case "bolt":
+      return tile(`<path d="M10 0L4 9H8L5 16L13 7H9L12 0Z" fill="${base}" stroke="${rim}"/>`);
     case "cubes":
       return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
         <path d="M8 1L15 5V11L8 15L1 11V5Z" fill="${accentB}" stroke="${accentA}" stroke-width="1.5"/>
@@ -408,31 +377,12 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
     "M158 50 L162 120",
   ];
 
-  if (isMulticolorPattern(id)) {
-    const colors = getPatternAccentCss(id, colorCss);
-    const tile = multicolorTileSvg(id, uid, colors);
-    if (!tile) return { defs: "", overlay: "" };
-    return {
-      defs: `${tile}${basketWireClipSvg(uid, basketPath, gridLines)}`,
-      overlay: `<g clip-path="url(#${uid}-wire)">
-        <rect x="44" y="50" width="156" height="70" fill="${colors[0]}"/>
-        <rect x="44" y="50" width="156" height="70" fill="url(#${uid}-tile)"/>
-      </g>`,
-    };
-  }
-
-  const tile = patternMaskTileSvg(id, uid);
-  if (!tile) return { defs: "", overlay: "" };
-
+  const colors = getPatternAccentCss(id, colorCss);
   return {
-    defs: `${tile}
-    <mask id="${uid}-mask">
-      <rect x="0" y="0" width="220" height="180" fill="white"/>
+    defs: `${multicolorTileSvg(id, uid, colors)}${basketWireClipSvg(uid, basketPath, gridLines)}`,
+    overlay: `<g clip-path="url(#${uid}-wire)">
+      <rect x="44" y="50" width="156" height="70" fill="${colors[0]}"/>
       <rect x="44" y="50" width="156" height="70" fill="url(#${uid}-tile)"/>
-    </mask>`,
-    overlay: `<g mask="url(#${uid}-mask)">
-      <path d="${basketPath}" fill="none" stroke="${colorCss}" stroke-width="7" stroke-linejoin="round"/>
-      ${gridLines.map((d) => `<path d="${d}" stroke="${colorCss}" stroke-width="3" stroke-linecap="round"/>`).join("")}
     </g>`,
   };
 }
@@ -463,32 +413,13 @@ export function makePatternMiniCartSvg(patternId, colorCss) {
     </svg>`;
   }
 
-  if (isMulticolorPattern(id)) {
-    const colors = getPatternAccentCss(id, c);
-    const tile = multicolorTileSvg(id, uid, colors);
-    const clip = `<clipPath id="${uid}-wire"><path d="${basket}" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/>${grid.map((d) => `<path d="${d}" fill="none" stroke="white" stroke-width="1.2" stroke-linecap="round"/>`).join("")}</clipPath>`;
-    return `<svg viewBox="0 0 44 36" width="32" height="26" style="overflow:visible;">
-      <defs>${tile}${clip}</defs>
-      <path d="M2 6 L10 6 L14 20" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>
-      <g clip-path="url(#${uid}-wire)"><rect x="10" y="10" width="30" height="14" fill="${colors[0]}"/><rect x="10" y="10" width="30" height="14" fill="url(#${uid}-tile)"/></g>
-      <circle cx="16" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/><circle cx="34" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/>
-    </svg>`;
-  }
-
-  const tile = patternMaskTileSvg(id, uid);
+  const colors = getPatternAccentCss(id, c);
+  const tile = multicolorTileSvg(id, uid, colors);
+  const clip = `<clipPath id="${uid}-wire"><path d="${basket}" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/>${grid.map((d) => `<path d="${d}" fill="none" stroke="white" stroke-width="1.2" stroke-linecap="round"/>`).join("")}</clipPath>`;
   return `<svg viewBox="0 0 44 36" width="32" height="26" style="overflow:visible;">
-    <defs>${tile}
-      <mask id="${uid}-mask">
-        <rect width="44" height="36" fill="white"/>
-        <rect x="10" y="10" width="30" height="14" fill="url(#${uid}-tile)"/>
-      </mask>
-    </defs>
+    <defs>${tile}${clip}</defs>
     <path d="M2 6 L10 6 L14 20" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>
-    <g mask="url(#${uid}-mask)">
-      <path d="${basket}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>
-      ${grid.map((d) => `<path d="${d}" stroke="${c}" stroke-width="1.2" stroke-linecap="round"/>`).join("")}
-    </g>
-    <circle cx="16" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/>
-    <circle cx="34" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/>
+    <g clip-path="url(#${uid}-wire)"><rect x="10" y="10" width="30" height="14" fill="${colors[0]}"/><rect x="10" y="10" width="30" height="14" fill="url(#${uid}-tile)"/></g>
+    <circle cx="16" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/><circle cx="34" cy="30" r="3.5" fill="none" stroke="${c}" stroke-width="2"/>
   </svg>`;
 }

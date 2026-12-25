@@ -931,15 +931,8 @@ function cartFoil(sample, u, tile) {
       const front = step(0, dot(normal, light)).mul(step(0, dot(normal, view)));
       const coverage = exp(along.mul(along).mul(-0.5)).mul(front).toVar();
       const glint = float(0).toVar();
-      // Full-color prints use the same moving highlight as FOIL_EMISSIVE_GLSL.
-      If(u.uFoilPrism.greaterThan(2.5), () => {
-        const sweep = fract(dot(tile, vec2(0.85, 0.38)).add(abs(dot(q, t)).mul(0.16)).sub(u.uFoilPhase));
-        const metal = smoothstep(0.12, 0.56, dot(sample, vec3(0.36, 0.44, 0.20)));
-        const fold = abs(sweep.mul(2).sub(1));
-        glint.assign(metal.mul(smoothstep(0.90, 1, fold)));
-        wavelength.assign(smoothstep(0.28, 0.95, fold).mul(230).add(425));
-        coverage.assign(max(coverage.mul(0.2), metal.mul(smoothstep(0.2, 0.59, fold))));
-      }).ElseIf(u.uFoilPrism.greaterThan(1.5), () => {
+      // Same three finishes as FOIL_EMISSIVE_GLSL.
+      If(u.uFoilPrism.greaterThan(1.5).and(u.uFoilPrism.lessThan(2.5)), () => {
         const sweep = fract(tile.x.add(tile.y.mul(0.5)).sub(u.uFoilPhase));
         const band = smoothstep(0.73, 1, abs(sweep.mul(2).sub(1)));
         glint.assign(smoothstep(0.18, 0.82, sample.b).mul(band));
@@ -949,7 +942,7 @@ function cartFoil(sample, u, tile) {
         const edge = smoothstep(0.22, 0.85, sample.g);
         const fold = abs(sweep.mul(2).sub(1));
         wavelength.assign(mix(wavelength, fold.mul(240).add(420), edge));
-        glint.assign(edge.mul(smoothstep(0.86, 1, fold)));
+        glint.assign(edge.mul(step(u.uFoilPrism, 2.5)).mul(smoothstep(0.86, 1, fold)));
         coverage.assign(max(coverage, edge));
       });
       const weight = coverage.mul(float(u.uFoilMask)).mul(float(u.uFoilStrength)).mul(float(u.uFoilGain));
@@ -995,28 +988,25 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
   const u = {};
   const keys = Object.keys(patternUniforms).filter((key) => key !== "uPatternMask");
   for (const key of keys) u[key] = uniform(patternUniforms[key].value);
-  const tile = hasPatUv ? uv(useUv1 ? 1 : 0).mul(u.uPatternRepeat).add(u.uPatternOffset) : vec2(0);
+  const tile = hasPatUv ? uv(useUv1 ? 1 : 0).mul(u.uPatternRepeat) : vec2(0);
   const mask = hasPatUv ? texture(maskTex, tile) : null;
   const sample = mask ? mask.rgb : vec3(1);
   const foil = cartFoil(sample, u, tile);
   const weights = sample.mul(u.uPatternStrength);
   const coverage = min(weights.r.add(weights.g).add(weights.b), 1);
   const valley = float(1).sub(sample.r).mul(u.uPatternStrength);
-  const paint = (base, tint, a, b, c, minimum, printScale) => {
+  const paint = (base, tint, a, b, c, minimum) => {
     const mono = mix(base, tint, valley);
     const multi = base.mul(float(1).sub(coverage))
       .add(a.mul(weights.r)).add(b.mul(weights.g)).add(c.mul(weights.b));
-    // Mode 2 stores RGB artwork, not weights for the three accent colors.
-    const printed = select(u.uPatternMulticolor.greaterThan(1.5),
-      mix(base, sample.mul(printScale), u.uPatternStrength),
-      select(u.uPatternMulticolor.greaterThan(0.5), multi, mono));
+    const printed = select(u.uPatternMulticolor.greaterThan(0.5), multi, mono);
     const peak = max(max(printed.r, printed.g), max(printed.b, minimum));
     return mix(printed, foil.rgb.mul(peak), foil.a);
   };
   dstMat.colorNode = paint(baseColor, u.uPatternTint,
-    u.uPatternAccentA, u.uPatternAccentB, u.uPatternAccentC, 0.08, 1);
+    u.uPatternAccentA, u.uPatternAccentB, u.uPatternAccentC, 0.08);
   dstMat.emissiveNode = paint(materialEmissive, u.uPatternEmissive,
-    u.uPatternAccentEmissiveA, u.uPatternAccentEmissiveB, u.uPatternAccentEmissiveC, 0, 0.42);
+    u.uPatternAccentEmissiveA, u.uPatternAccentEmissiveB, u.uPatternAccentEmissiveC, 0);
 
   // * Subtle wear roughness lift if cartWearUniforms exist on the material
   const wearU = srcMat.userData?.cartWearUniforms;
