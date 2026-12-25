@@ -225,35 +225,37 @@ const ART = {
   },
 
   // Legendary. Rainbow rims and a white flash together, on the busiest drawing.
-  bolt({ ctx, ink, fill, line, dot, glint, at, ramp }) {
-    const rim = ink(0, 0, 1), deep = ink(0, 1, 0);
-    // Slanted rain behind everything.
-    for (const [x, y, h] of [[10, 70, 16], [52, 92, 12], [70, 60, 14], [116, 82, 14], [60, 14, 12], [122, 22, 16], [6, 118, 12], [80, 118, 10]]) {
-      at(x, y, () => line(`M0 0L${-h * .45} ${h}`, ink(.5, .5, 0), 1.8));
-    }
-    const bolt = "M8 -44L-20 4H-5L-16 44L22 -9H5L20 -44Z";
-    const strike = () => {
-      for (const [width, neon] of [[17, .22], [11, .5]]) line(bolt, ink(neon, 1 - neon, 0), width);
-      // Side forks run into the same strike.
-      const forks = "M-14 0L-30 9L-27 15L-42 25 M17 -4L33 5L30 12L43 21 M-13 32L-26 41L-24 47";
-      line(forks, ink(.5, .5, 0), 6.5);
-      line(forks, rim, 2.4);
-      line(bolt, deep, 6);
-      fill(bolt, ink(1, 0, 0));
-      fill("M8 -44L-20 4H-5L9 -21L20 -44Z M5 -9H22L-16 44L-7 11Z", ramp(-16, -44, 20, 44, [0, ink(.05, 0, .95)], [.5, ink(.55, 0, .45)], [1, ink(1, 0, 0)]));
-      line(bolt, rim, 2.6);
-    };
+  bolt({ ink, fill, line, dot, glint, at }) {
+    const rim = ink(0, 0, 1);
+    // A dim cloud bank gives the strike some depth.
     const puff = "M-34 11C-44 11 -45 -3 -35 -5C-36 -17 -20 -21 -14 -13C-9 -25 11 -24 13 -11C22 -17 34 -10 31 -2C43 -2 43 11 33 11Z";
-    const cloud = () => {
-      line(puff, deep, 6);
-      fill(puff, ramp(0, -20, 0, 12, [0, ink(.85, 0, .15)], [.45, ink(.75, .25, 0)], [1, ink(.12, .88, 0)]));
-      line(puff, rim, 2.3);
-      line("M-26 3C-26 -5 -16 -7 -12 -1 M-3 -2C-2 -13 13 -12 13 -1 M20 4C20 -2 28 -3 30 2", ink(.4, 0, .6), 1.7);
-    };
-    for (const [x, y] of [[34, 58], [98, 122]]) at(x, y, strike, .86);
-    for (const [x, y] of [[38, 18], [102, 82]]) at(x, y, cloud, .84);
-    for (const [x, y, r] of [[28, 98, 12], [92, 34, 12], [76, 42, 6], [12, 40, 6], [66, 104, 5]]) at(x, y, () => glint(0, 0, r));
-    for (const [x, y] of [[68, 78], [4, 14], [118, 58], [52, 122]]) at(x, y, () => dot(0, 0, 1.6, rim));
+    for (const [x, y, scale] of [[20, 26, .9], [104, 92, 1], [98, 14, .6], [16, 104, .6]]) {
+      at(x, y, () => {
+        fill(puff, ink(.16, .84, 0));
+        line("M-35 -5C-36 -17 -20 -21 -14 -13C-9 -25 11 -24 13 -11C22 -17 34 -10 31 -2", ink(.42, .58, 0), 1.6);
+      }, scale);
+    }
+    // One strike crosses every vertical tile edge. Forks leave it, and fine leaders leave the forks.
+    const strike = "M58 0L60 7L55 12L58 18L42 28L47 29L39 36L42 43L31 49L44 46L51 49L58 46L53 57" +
+      "L68 66L67 70L78 77L72 81L83 87L71 89L60 98L62 104L52 113L55 119L58 128";
+    const forks = "M58 18L74 25L79 32L88 33L85 38L104 51L101 58L117 68 M39 36L27 35L24 40L15 41L10 51" +
+      " M53 57L46 64L35 66L38 69L22 79L26 83L17 96 M78 77L86 71L97 73L116 60" +
+      " M60 98L47 102L36 99L25 106L27 108L12 120 M71 89L87 97L90 103L106 110";
+    const leaders = "M79 32L87 22L94 21L108 12 M104 51L110 48L116 52L125 48 M24 40L22 27L10 19" +
+      " M97 73L109 83L120 84L124 89 M26 83L30 86L29 94L36 99 M35 66L25 64L19 70L7 71" +
+      " M90 103L86 112L92 113L90 122 M47 102L38 112L32 114L29 124";
+    // The glow builds up from the ground color to the paint. Only the hot core carries the rainbow.
+    for (const [width, color] of /** @type {Array<[number, string]>} */ ([
+      [19, ink(.2, .8, 0)], [13, ink(.42, .58, 0)], [8.5, ink(.75, .25, 0)], [6, ink(1, 0, 0)], [3.2, rim],
+    ])) {
+      at(0, 0, () => {
+        line(leaders, color, width * .36);
+        line(forks, color, width * .62);
+        line(strike, color, width);
+      });
+    }
+    for (const [x, y, r] of [[58, 46, 11], [83, 87, 9], [117, 68, 6], [10, 51, 6], [12, 120, 5]]) at(x, y, () => glint(0, 0, r));
+    for (const [x, y] of [[112, 32], [6, 86], [70, 116], [66, 38]]) at(x, y, () => dot(0, 0, 1.5, rim));
   },
 };
 
