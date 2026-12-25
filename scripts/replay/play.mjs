@@ -2,7 +2,7 @@ import { createRamStudy } from "./ram-study.mjs";
 import { DIRECTIVES } from "../../src/directives/directives.js";
 import { CONFIG } from "../../src/config.js";
 import { stripLifeCargo } from "../../src/physics/spill.js";
-import { gameStore, setRoundScores } from "../../src/stores/gameStore.js";
+import { gameStore, getRoundState, setRoundScores, setSuddenDeath } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import {
@@ -54,10 +54,13 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
   }
   carts.forEach((c, i) => Object.assign(c, f.delta[i]));
   setRoundScores(f.scores);
+  // Bots chase harder in Sudden Death.
+  if (getRoundState().isSuddenDeath !== !!f.suddenDeath) setSuddenDeath(!!f.suddenDeath);
   const pendingAwards = new Set(awards.get(f));
   return function onSpill(c) {
     f.spillOps?.[c.slotIndex]?.forEach(apply);
-    stripLifeCargo(c);
+    // Newer files list what the spill changed. Checkout Rush keeps the remaining bags.
+    if (!f.spillState) stripLifeCargo(c);
     c.spillBoostUntilMs = f.spills?.[c.slotIndex];
     for (const [slot, patch] of f.spillState?.[c.slotIndex] ?? [])
       Object.assign(bySlot.get(slot), patch);
@@ -180,6 +183,7 @@ export function play(run, args, t, api, ai) {
     if (study) globalThis.ramStudyRows = study.compare();
   } finally {
     gameStore.getState().setRoundStartedAtMs(liveStartedAtMs);
+    setSuddenDeath(false);
     for (const { obj, key, base } of config) obj[key] = base;
     eventQueue.free();
     world.free();

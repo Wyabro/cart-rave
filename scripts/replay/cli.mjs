@@ -20,6 +20,8 @@ const brakeScales = new Map([["brake25", .75], ["brake50", .5], ["brake75", .25]
 const ramTrials = process.argv.includes("--ram-trials");
 const manual = process.argv.includes("--manual");
 const multiplayer = action === "host";
+const fast = process.argv.includes("--fast");
+const difficulty = process.argv.find(arg => arg.startsWith("--difficulty="))?.slice("--difficulty=".length) ?? "hard";
 const play =
   action === "record" || multiplayer
     ? null
@@ -32,6 +34,7 @@ const request = {
   action,
   multiplayer,
   ai: process.argv.includes("--ai"),
+  difficulty,
   ramStudy: ramTrials || process.argv.includes("--ram-study"),
   ramTrials,
   ramPreview,
@@ -50,6 +53,9 @@ if (
   request.limit > 20000
 )
   throw Error("Invalid step limit");
+
+if (!["easy", "medium", "hard"].includes(difficulty)) throw Error("Invalid difficulty");
+if (fast && (manual || multiplayer || ramPreview)) throw Error("Fast runs drive a local Solo round by themselves");
 
 if (ramPreview !== undefined && (!["minimum", "recovery", "both", "angled", "grip", ...brakeScales.keys()].includes(ramPreview) ||
     request.ramStudy || multiplayer || data?.multiplayer || request.level !== "classicRecord" ||
@@ -96,6 +102,23 @@ const startServer = () => createServer({
             ${poll}`).replace(read, `${read}
             globalThis.replayRaw = { forward: targetForward, turn: targetTurn,
               shift: localNitroHeld, touch: { ...touch, boost: isBoostHeld() } };`);
+        }
+        if (fast && !play && id.endsWith("/src/orchestration/gameBoot.js")) {
+          const step = "const physicsStep = runPhysicsStep(";
+          if (code.split(step).length !== 2) throw Error("Fast recording hook needs review");
+          return 'import { runFastRound } from "/scripts/replay/fast.mjs";\n' + code.replace(step, `
+            if (GameState.getRoundState().phase === "running" && !window.replay01.done) {
+              runFastRound({
+                loopState: gameCtx.loopState,
+                physics: gameCtx.deps.physics,
+                runPhysicsStep,
+                updateFlow: (now, dt) => updateGameFlow(gameCtx.deps.gameFlow, {
+                  ...gameCtx.makePhaseContext(dt), now, dt, roundNowMs: getRoundClockNowMs(),
+                }),
+              });
+              return;
+            }
+            ${step}`);
         }
         if (id.endsWith("/src/levels/lastCheckout.js") || id.endsWith("/src/levels/slickrockDivide.js")) {
           // These callbacks close over the live world. Playback needs the restored one.
@@ -196,6 +219,12 @@ try {
     await page.route("**/replay-input.ccr", (r) =>
       r.fulfill({ body: play, contentType: "application/json" }),
     );
+  if (fast)
+    await page.addInitScript(() => {
+      // Software rendering is most of the wait, and a replay never reads the picture.
+      const calls = ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"];
+      for (const call of calls) WebGL2RenderingContext.prototype[call] = () => {};
+    });
   await page.addInitScript(
     (r) => {
       window.replayRequest = r;
@@ -204,7 +233,7 @@ try {
         cartRaveHowToSeen: "1",
         cartRaveBootSeen: "1",
         cartRaveLevel: r.level,
-        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : "hard",
+        cartRaveAiDifficulty: r.brakeScale !== undefined || ["angled", "grip"].includes(r.ramPreview) ? "medium" : r.difficulty,
         cartRaveQualityTier: "low",
         cartRaveTierMigration: "2",
         cartRaveMuted: "true",

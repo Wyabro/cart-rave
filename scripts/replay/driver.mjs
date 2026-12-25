@@ -212,6 +212,7 @@ export function drive(run, args) {
       spillState: {},
       zone: getZoneWireState(),
       scores: round.scores,
+      suddenDeath: round.isSuddenDeath,
       ops: pending,
       reads: [],
       ai: [],
