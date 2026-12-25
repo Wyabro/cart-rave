@@ -1,6 +1,7 @@
 // Local Solo prototype. A saved attempt can never put a new session into a Cup.
 import { rankPodiumSlots } from "../scoring/podiumOrder.js";
-import { syncStaffCard, STAFF, STAMPS } from "./staff.js";
+import { syncStaffCard, staffCard, STAFF, STAMPS } from "./staff.js";
+import { payBosses } from "../stores/wallet.js";
 import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
 import {
   createCupRun, isValidCupRun, beginCupMatch, abandonCupMatch, finishCupMatch,
@@ -105,6 +106,8 @@ function persist(mergeDifficulty = true) {
       const prizes = fresh.map(id => STAFF[id]?.name ?? STAMPS.find(s => s.id === id)?.title);
       message = [message, "Unlocked " + prizes.join(" · ")].filter(Boolean).join(" ");
     }
+    const bonus = payBosses(staffCard());
+    if (bonus) message = [message, `+${bonus} Clash Points.`].filter(Boolean).join(" ");
     return true;
   }
   const disk = loadCupSave(isCupProfile);
@@ -141,6 +144,7 @@ function loadProfile() {
   if (isCupProfile(data)) {
     profile = data;
     syncStaffCard(data, PRODUCE_PROBLEMS);
+    payBosses(staffCard());
     if (data.run.active) message = "Unfinished match. Starting a match here replaces that attempt.";
     if (data.gary?.active) message = "Fight interrupted. Start from phase 1 for the no-retry stamp.";
     if (status === "recovered") message = "Recovered your last valid save.";

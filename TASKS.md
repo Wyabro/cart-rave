@@ -24,6 +24,8 @@ Prepare hardware and test routes while W3–5 are underway. Repeat affected chec
 
 ### Current work
 
+**POINTS-01 · Review · Claude.** Outcome: Wyatt approved [Clash Points](docs/planning/shift-cups.md#clash-points). Rounds, challenges and first boss wins pay points. 27 cosmetics have prices and five stay feats. Owned files: wallet.js, unlockConfig.js, unlockStore.js, challengeStore.js, cupSave.js, employeeLocker.js, the round receipt and their tests. Invariants: earned items, equipped looks, stamps and arena unlocks stay. No simulation or netcode changes. Wyatt checks prices and pace on a new and an existing profile.
+
 **UI-32 · Review · Claude.** Outcome: Wyatt found the menus too busy and approved a six-item main menu. Solo and Online have their own screens. Quit is on the desktop build. Name, stats and Challenges are in the Locker. The 3D cart stays on every page. Owned files: index.html, cart-rave-menu.js, menuStepper.js, menuPages.css, gamepadNav.js, menu CSS, menu tests and capture scripts. Invariants: button ids, URL rules, saves and netcode unchanged. Proof: see [PLAYTEST.md](PLAYTEST.md#ui-32--main-menu). Self-review and software-rendered Chromium only. Wyatt checks the desktop build. Independent review open.
 
 **HOP-03 · Review · Codex.** Approved +75% and basket motion in local cart-clash at 948ee8f2. [Driving and QA](docs/planning/drift.md#regular-game) passed. Independent review complete. Two-PC relay open.

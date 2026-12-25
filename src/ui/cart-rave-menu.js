@@ -82,6 +82,7 @@ import {
   getLevelUnlockStatus,
   clampLevelIdToUnlocks,
   onUnlockGranted,
+  convertedPoints,
   unlockStore,
 } from "../stores/unlockStore.js";
 import { FREE_LEVEL, LEVEL_UNLOCKS } from "../unlockConfig.js";
@@ -2816,6 +2817,9 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     queueReward(msg);
     refreshUnlockUi();
   });
+  if (convertedPoints) {
+    showUnlockToast(`Your unlock progress is now ${convertedPoints.toLocaleString("en-US")} Clash Points. Spend them in Customize.`, 9000);
+  }
   unlockStore.subscribe(() => {
     // * Progress labels on locked chips (no toast spam).
     refreshUnlockUi();
@@ -2906,6 +2910,12 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
         stamp.className = "cr-chal-stamp";
         stamp.textContent = "REDEEMED";
         header.appendChild(stamp);
+      } else {
+        const pay = document.createElement("span");
+        pay.className = "cr-chal-pay";
+        pay.textContent = `+${meta.points}`;
+        pay.setAttribute("aria-label", `${meta.points} Clash Points`);
+        header.appendChild(pay);
       }
 
       const desc = document.createElement("div");

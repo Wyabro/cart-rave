@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { PROGRESSION_EVENTS } from "../../src/progression/eventIds.js";
 import {
-  CUSTOM_COLOR_UNLOCK,
   PATTERN_UNLOCKS,
+  SHOP,
   SUNGLASSES_UNLOCKS,
 } from "../../src/unlockConfig.js";
 import { CHALLENGE_POOL } from "../../src/stores/challengeStore.js";
@@ -24,7 +24,7 @@ describe("progression event vocabulary", () => {
     const unlockGoals = [
       ...Object.values(PATTERN_UNLOCKS),
       ...Object.values(SUNGLASSES_UNLOCKS),
-      CUSTOM_COLOR_UNLOCK,
+      ...Object.values(SHOP).flatMap((item) => item.was.map(([event]) => ({ event }))),
     ].filter((goal) => goal.event);
 
     for (const goal of unlockGoals) {

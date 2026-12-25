@@ -37,36 +37,23 @@ it("preserves a pre-locker selection and every basket, but never grants them on 
   }
 });
 
-it("grants each basket once, counts three separate reels and never adds Claw Machine rounds", async () => {
+it("grants the two basket feats once, counts three separate reels and never adds Claw Machine rounds", async () => {
   const u = await import("../../src/stores/unlockStore.js");
   const add = u.UnlockTracker.recordEvent;
   const log = [];
   u.onUnlockGranted(msg => log.push(msg));
-  add("round_win", 2);
-  add("spill", 4);
-  expect(u.getBasketUnlockStatus("splash-pack").unlocked).toBe(false);
-  expect(u.getBasketUnlockStatus("triple-scoop").unlocked).toBe(false);
-  add("round_win");
-  add("spill");
-  expect(u.getBasketUnlockStatus("splash-pack").unlocked).toBe(true);
-  expect(u.getBasketUnlockStatus("triple-scoop").unlocked).toBe(true);
-  add("round_win", 9);
+  add("round_win", 12);
   add("ko_void", 15);
-  add("spill");
+  add("spill", 6);
   add("unique_victims", 2);
   add("unique_victims", 2);
   expect(u.getBasketUnlockStatus("jackpot")).toMatchObject({ unlocked: false, counts: [7, 7, 6] });
   expect(u.getBasketUnlockStatus("claw-machine").unlocked).toBe(false);
-  add("spill", 4);
+  add("spill");
   add("unique_victims", 3);
-  add("combo_t2", 3);
-  add("round_complete", 20);
-  add("round_complete");
-  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(10);
-  add("round_scored", 3);
-  add("spill", 6);
-  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(12);
-  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(11);
+  add("spill", 50);
+  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(3);
+  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(2);
 });
 
 it("resets victims at countdown and ignores self, repeats and other attackers", async () => {
@@ -81,31 +68,19 @@ it("resets victims at countdown and ignores self, repeats and other attackers", 
   expect(stats.getLocalVictimCount()).toBe(0);
 });
 
-it("uses both routes, preserves partial Diamond progress and keeps new profiles on 30", async () => {
+it("earns Storm through either route and Green through its own", async () => {
   const u = await import("../../src/stores/unlockStore.js");
   const add = u.UnlockTracker.recordEvent;
-  const pattern = u.isPatternUnlocked, glasses = u.isSunglassesUnlocked;
   for (const [event, count, id, owns] of [
-    ["round_win",4,"redMirror",glasses],["round_win",12,"bolt",pattern],
-    ["sd_win",3,"bolt",pattern],["ko_void",35,"purpleMirror",glasses],
-    ["ko_aggressor",5,"purpleMirror",glasses],["ko_void",30,"diamond",pattern],
-    ["ko_void",6,"honeycomb",pattern],["round_scored",5,"pearlMirror",glasses],
+    ["round_win",12,"bolt",u.isPatternUnlocked], ["sd_win",3,"bolt",u.isPatternUnlocked],
+    ["untouchable",1,"greenMirror",u.isSunglassesUnlocked],
   ]) {
     u.unlockStore.setState(u.normalizeState(null));
-    add(event, count - 1);
+    if (count > 1) add(event, count - 1);
     expect(owns(id)).toBe(false);
     add(event);
     expect(owns(id)).toBe(true);
   }
-  u.unlockStore.setState(u.normalizeState(null));
-  add("sd_win");
-  expect(glasses("redMirror")).toBe(true);
-  add("ko_npc",15);
-  expect(pattern("diamond")).toBe(false);
-  u.unlockStore.setState(u.normalizeState({ events: { ko_npc: 14 }, patterns: { cubes: true } }));
-  add("ko_npc");
-  expect(pattern("diamond")).toBe(true);
-  expect(pattern("cubes")).toBe(true);
 });
 
 it("protects locked items and preserves My Cart through a fixed employee and reload", async () => {
@@ -116,9 +91,10 @@ it("protects locked items and preserves My Cart through a fixed employee and rel
   expect(c.savePlayerCustomization({ basketId:"jackpot" }).basketId).toBe("groceries");
   expect(c.savePlayerCustomization(draft).uniform).toBe("");
   localStorage.setItem(K.staff, JSON.stringify({ complaint:true, clean:true, gary:true }));
-  u.UnlockTracker.recordEvent("round_complete", 2);
+  const w = await import("../../src/stores/wallet.js");
+  w.payChallenge("test", 200);
   expect(c.ownsLook(draft)).toBe(false);
-  u.UnlockTracker.recordEvent("round_complete");
+  expect(w.buy("paint:custom")).toBe(true);
   expect(c.ownsLook(draft)).toBe(true);
   c.savePlayerCustomization(draft);
   c.savePlayerCustomization({ uniform:"gary", basketId:"jackpot", color:"blue" });

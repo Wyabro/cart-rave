@@ -18,14 +18,16 @@ import {
   BASKET_UNLOCKS,
   PATTERN_UNLOCKS,
   SUNGLASSES_UNLOCKS,
-  CUSTOM_COLOR_UNLOCK,
   LEVEL_UNLOCKS,
   FREE_PATTERN,
   FREE_SUNGLASSES,
   FREE_LEVEL,
   DEV_UNLOCKS_STORAGE_KEY,
+  OLD_CUBES_GOAL,
+  SHOP,
   resolveDevUnlockParam,
 } from "../unlockConfig.js";
+import { getBalance, hasBought, keepsOldCubes, openWallet } from "./wallet.js";
 
 // * URL one-shot: ?devUnlocks=off works in any build; ?devUnlocks=all is DEV-only
 // * (SEC-UNLOCK-1 — see resolveDevUnlockParam). A null result leaves storage untouched.
@@ -291,13 +293,12 @@ function humanizeUnlockId(id) {
     .replace(/^./, (c) => c.toUpperCase());
 }
 
-function routes(def, id, state) {
-  const alternate = id === "diamond" && state.legacyDiamond
-    ? { event: PROGRESSION_EVENTS.KO_NPC, goal: 15 } : def.alternate;
-  return alternate ? [def, alternate] : [def];
+function routes(def, id) {
+  const main = id === "cubes" && keepsOldCubes() ? { event: def.event, goal: OLD_CUBES_GOAL } : def;
+  return def.alternate ? [main, def.alternate] : [main];
 }
 
-const qualifies = (def, id, state) => routes(def, id, state)
+const qualifies = (def, id, state) => routes(def, id)
   .some(({ event, goal }) => event && safeCount(state.events[event]) >= goal);
 
 /**
@@ -319,7 +320,7 @@ function evaluateGrants(state) {
   };
 
   for (const [id, def] of Object.entries(PATTERN_UNLOCKS)) {
-    if (def.free || next.patterns[id]) continue;
+    if (def.free || def.price || next.patterns[id]) continue;
     if (qualifies(def, id, next)) {
       next.patterns[id] = true;
       granted.push(`${CART_PATTERNS[id].label} pattern unlocked!`);
@@ -327,7 +328,7 @@ function evaluateGrants(state) {
   }
 
   for (const [id, def] of Object.entries(SUNGLASSES_UNLOCKS)) {
-    if (def.free || next.sunglasses[id]) continue;
+    if (def.free || def.price || next.sunglasses[id]) continue;
     if (qualifies(def, id, next)) {
       next.sunglasses[id] = true;
       granted.push(`${humanizeUnlockId(id)} shades unlocked!`);
@@ -336,18 +337,10 @@ function evaluateGrants(state) {
 
   for (const { id, label } of BASKET_COLLECTIONS) {
     const def = BASKET_UNLOCKS[id];
-    if (!def || next.baskets[id]) continue;
+    if (!def?.goals || next.baskets[id]) continue;
     if (def.goals.every(([event, goal]) => (next.events[event] || 0) >= goal)) {
       next.baskets[id] = true;
       granted.push(`${label} basket unlocked!`);
-    }
-  }
-
-  if (!next.customColor) {
-    const ev = CUSTOM_COLOR_UNLOCK.event;
-    if (safeCount(next.events[ev]) >= CUSTOM_COLOR_UNLOCK.goal) {
-      next.customColor = true;
-      granted.push("Custom color unlocked!");
     }
   }
 
@@ -435,6 +428,36 @@ export const unlockStore = createStore((set, get) => ({
   },
 }));
 
+/** Earned under the old goals, or bought since. @param {UnlockState} state @param {string} key */
+function owns(state, key) {
+  if (hasBought(key)) return true;
+  const [kind, id] = key.split(":");
+  if (kind === "paint") return state.customColor;
+  return !!{ pattern: state.patterns, shades: state.sunglasses, basket: state.baskets }[kind]?.[id];
+}
+
+/**
+ * What a profile's progress toward the retired goals is worth. 15 of 30 KOs for
+ * Diamond pays half its price. Items already owned pay nothing.
+ * @param {UnlockState} state
+ */
+function progressValue(state) {
+  let points = 0;
+  for (const [key, { price, was = [] }] of Object.entries(SHOP)) {
+    if (owns(state, key)) continue;
+    /** @type {Array<[string, number]>} */
+    const goals = key === "pattern:diamond" && state.legacyDiamond ? [...was, [PROGRESSION_EVENTS.KO_NPC, 15]] : was;
+    points += price * Math.max(0, ...goals.map(([event, goal]) => Math.min(1, safeCount(state.events[event]) / goal)));
+  }
+  return Math.round(points);
+}
+
+/** Points this visit's one-time conversion added, for a single menu notice. */
+export const convertedPoints = openWallet(
+  progressValue(unlockStore.getState()),
+  safeCount(unlockStore.getState().events[PROGRESSION_EVENTS.KO_VOID]) > 0,
+);
+
 // Ensure free unlocks + catch-up grants on boot.
 unlockStore.getState().reevaluate();
 
@@ -448,7 +471,7 @@ export function isPatternUnlocked(patternId) {
   if (isDevUnlockAll()) return true;
   const def = PATTERN_UNLOCKS[patternId];
   if (!def || def.free) return true;
-  return Boolean(unlockStore.getState().patterns[patternId]);
+  return owns(unlockStore.getState(), "pattern:" + patternId);
 }
 
 /**
@@ -459,13 +482,13 @@ export function isSunglassesUnlocked(styleId) {
   if (isDevUnlockAll()) return true;
   const def = SUNGLASSES_UNLOCKS[styleId];
   if (!def || def.free) return true;
-  return Boolean(unlockStore.getState().sunglasses[styleId]);
+  return owns(unlockStore.getState(), "shades:" + styleId);
 }
 
 /** @returns {boolean} */
 function isCustomColorUnlocked() {
   if (isDevUnlockAll()) return true;
-  return Boolean(unlockStore.getState().customColor);
+  return owns(unlockStore.getState(), "paint:custom");
 }
 
 /**
@@ -479,9 +502,17 @@ export function isLevelUnlocked(levelId) {
   return Boolean(unlockStore.getState().levels[levelId]);
 }
 
+/** A price tag. The meter fills with the balance. */
+function saleStatus(key, unlocked) {
+  const { price, hint } = SHOP[key];
+  return { unlocked, price, key, goal: price, progress: Math.min(price, getBalance()), hint };
+}
+
+/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, title?: string, counts?: number[], price?: number, key?: string}} */
 export function getBasketUnlockStatus(id) {
   const state = unlockStore.getState();
   const def = BASKET_UNLOCKS[id];
+  if (def?.price) return saleStatus("basket:" + id, isDevUnlockAll() || owns(state, "basket:" + id));
   const counts = def?.goals.map(([event, goal]) => Math.min(goal, state.events[event] || 0)) ?? [];
   return {
     unlocked: isDevUnlockAll() || !!state.baskets[id],
@@ -490,39 +521,30 @@ export function getBasketUnlockStatus(id) {
   };
 }
 
-function cosmeticStatus(def, id, unlocked) {
+/** @returns {{unlocked: boolean, progress: number, goal: number, hint: string, price?: number, key?: string, event?: string, routes?: Array<{progress: number, goal: number}>}} */
+function cosmeticStatus(def, id, unlocked, key) {
+  if (def?.price) return saleStatus(key, unlocked);
   if (!def || def.free || isDevUnlockAll()) {
     return { unlocked, progress: 1, goal: 1, hint: def?.hint ?? "", routes: [] };
   }
   const state = unlockStore.getState();
-  const choices = routes(def, id, state).map(({ event, goal }) => ({
+  const choices = routes(def, id).map(({ event, goal }) => ({
     progress: Math.min(goal, state.events[event] || 0), goal, event,
   }));
-  const hint = id === "diamond" && state.legacyDiamond ? "30 KOs or 15 bot KOs" : def.hint;
+  const hint = id === "cubes" ? `${choices[0].goal} KOs` : def.hint;
   return { unlocked, ...choices[0], hint, routes: choices };
 }
 
 export function getPatternUnlockStatus(patternId) {
-  return cosmeticStatus(PATTERN_UNLOCKS[patternId], patternId, isPatternUnlocked(patternId));
+  return cosmeticStatus(PATTERN_UNLOCKS[patternId], patternId, isPatternUnlocked(patternId), "pattern:" + patternId);
 }
 
 export function getSunglassesUnlockStatus(styleId) {
-  return cosmeticStatus(SUNGLASSES_UNLOCKS[styleId], styleId, isSunglassesUnlocked(styleId));
+  return cosmeticStatus(SUNGLASSES_UNLOCKS[styleId], styleId, isSunglassesUnlocked(styleId), "shades:" + styleId);
 }
 
-/** @returns {{ unlocked: boolean, progress: number, goal: number, hint: string }} */
 export function getCustomColorUnlockStatus() {
-  if (isDevUnlockAll()) {
-    return { unlocked: true, progress: 1, goal: 1, hint: "Dev unlock all" };
-  }
-  const progress = unlockStore.getState().events[CUSTOM_COLOR_UNLOCK.event] || 0;
-  const goal = CUSTOM_COLOR_UNLOCK.goal;
-  return {
-    unlocked: isCustomColorUnlocked(),
-    progress: Math.min(progress, goal),
-    goal,
-    hint: CUSTOM_COLOR_UNLOCK.hint,
-  };
+  return saleStatus("paint:custom", isCustomColorUnlocked());
 }
 
 /**
