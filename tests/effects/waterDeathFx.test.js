@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   setWaterDeathEnvironment,
   getWaterDeathSurfaceY,
@@ -19,7 +19,7 @@ import { CONFIG } from "../../src/config.js";
 
 const waterSrc = readFileSync(new URL("../../src/effects/waterDeathFx.js", import.meta.url), "utf8");
 
-/** Minimal 2D canvas stub so procedural sea-foam & mist texture builders run in Node Vitest. */
+/** Minimal 2D canvas stub so procedural foam and spray texture builders run in Node Vitest. */
 function installCanvasStub() {
   const prevDoc = globalThis.document;
   const noopGrad = { addColorStop() {} };
@@ -126,12 +126,125 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     expect(instArcs.count).toBeGreaterThanOrEqual(26);
     expect(instArcs.instanceColor).toBeTruthy();
     expectFiniteGeometry(instArcs.geometry, "waterStreakGeo");
+    expect(instArcs.material.blending).toBe(THREE.NormalBlending);
+    expect(instArcs.material.vertexColors).toBe(true);
+    const tint = instArcs.geometry.attributes.color;
+    expect(tint.itemSize).toBe(4);
+    expect(tint.getW(0)).toBeLessThan(tint.getW(3)); // tapered tail, opaque head
+    const entry = crownMesh.parent;
+    expect(entry.children.filter(o => o.isSprite)).toHaveLength(5); // spray fans only
+    expect(entry.children.some(o => o.isPoints)).toBe(false);
 
     // * Step through splash lifecycle and verify finite matrices & clean teardown.
     for (let ms = 32; ms <= 1700; ms += 64) {
       updateWaterDeathFx([cart], now0 + ms, 0.032);
     }
     expect(scene.getObjectByName("waterSplashCrown")).toBeUndefined();
+  });
+
+  it("drapes foam over moving swells without changing the trigger plane, then releases the grids", () => {
+    let level = 0.55;
+    const surfaceLift = (x, z) => level + 0.09 * x - 0.04 * z;
+    setWaterDeathEnvironment({ scene, waterY: -6, surfaceLift });
+    spawnWaterDeathBurst(1, 1, 0xffcc66);
+    spawnSecondarySplash({ x: 2, z: -1 });
+    const now = performance.now();
+    const grids = new Set();
+    const released = new Set();
+    for (const ms of [200, 340]) {
+      updateWaterDeathFx([], now + ms, 0.016);
+      expect(getWaterDeathSurfaceY()).toBe(-6);
+      scene.updateMatrixWorld(true);
+      let sheets = 0;
+      scene.traverseVisible(obj => {
+        if (!(obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry)) return;
+        sheets++;
+        expect(obj.material.side).toBe(THREE.FrontSide);
+        const geo = obj.geometry;
+        if (!grids.has(geo)) geo.addEventListener("dispose", () => released.add(geo));
+        grids.add(geo);
+        const pos = geo.attributes.position;
+        for (const i of [0, Math.floor(pos.count / 2), pos.count - 1]) {
+          const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          const clearance = p.y - (-6 + surfaceLift(p.x, p.z));
+          expect(clearance).toBeGreaterThan(0);
+          expect(clearance).toBeLessThan(0.15);
+        }
+      });
+      expect(sheets).toBeGreaterThan(3);
+      level = -0.43;
+    }
+    setWaterDeathEnvironment(null);
+    expect(released.size).toBe(grids.size);
+  });
+
+  it("follows the same gravity arc through skipped frames and fades on re-entry", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      spawnWaterDeathBurst(0, 0, 0x00e5ff);
+      const mesh = scene.getObjectByName("waterDeathSprayArcs");
+      function sample(ms, dt) {
+        updateWaterDeathFx([], 1000 + ms, dt);
+        const m = new THREE.Matrix4();
+        mesh.getMatrixAt(0, m);
+        return m;
+      }
+      const a = sample(100, 0.1);
+      const peakOpacity = mesh.material.opacity;
+      const b = sample(220, 0.016);
+      const c = sample(340, 0.04);
+      expect(sample(340, 0.1).elements).toEqual(c.elements);
+      // Equal intervals cover equal horizontal distances but lose vertical speed.
+      expect(c.elements[12] - b.elements[12]).toBeCloseTo(b.elements[12] - a.elements[12], 5);
+      expect(c.elements[13] - b.elements[13]).toBeLessThan(b.elements[13] - a.elements[13]);
+      sample(500, 0.08);
+      expect(mesh.material.opacity).toBeLessThan(peakOpacity);
+      sample(1100, 0.1);
+      expect(mesh.visible).toBe(false);
+    } finally {
+      clock.mockRestore();
+      random.mockRestore();
+    }
+  });
+
+  it("throws high jets over a broad death crown while keeping reduced-motion bursts compact", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const previous = settingsStore.getState().steadyCamera;
+    try {
+      for (const steadyCamera of [false, true]) {
+        settingsStore.setState({ steadyCamera });
+        spawnWaterDeathBurst(0, 0, 0x00e5ff);
+        updateWaterDeathFx([], 1460, 0.016);
+        const crown = scene.getObjectByName("waterDeathGeyser");
+        const arcs = scene.getObjectByName("waterDeathSprayArcs");
+        const fans = crown.parent.children.filter(child => child.isSprite);
+        const tall = fans.filter(fan => fan.visible && fan.scale.y > 2.5);
+        const m = new THREE.Matrix4();
+        const heights = [];
+        for (let i = 0; i < arcs.count; i++) {
+          arcs.getMatrixAt(i, m);
+          heights.push(m.elements[13]);
+        }
+        if (steadyCamera) {
+          expect(crown.scale.x).toBeLessThan(1.8);
+          expect(tall).toHaveLength(0);
+          expect(Math.max(...heights)).toBeLessThan(1.5);
+        } else {
+          expect(crown.scale.x).toBeGreaterThan(2.6);
+          expect(tall).toHaveLength(3);
+          expect(Math.max(...heights)).toBeGreaterThan(2.2);
+          expect(Math.min(...heights)).toBeLessThan(1.6);
+        }
+        updateWaterDeathFx([], 2500, 0.016);
+        expect(scene.getObjectByName("waterDeathSprayArcs")).toBeUndefined();
+      }
+    } finally {
+      settingsStore.setState({ steadyCamera: previous });
+      random.mockRestore();
+      clock.mockRestore();
+    }
   });
 
   it("spawns Fresnel aerated geyser column and velocity-aligned neon spray arcs on depth burst", () => {
@@ -192,16 +305,22 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
       if (obj instanceof THREE.InstancedMesh) {
         instancedCount += 1;
         expect(obj.instanceColor).toBeTruthy();
+        expect(obj.material.vertexColors).toBe(true);
+        expect(obj.material.blending).toBe(THREE.NormalBlending);
       } else if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
         shaderCount += 1;
       }
     });
     expect(shaderCount).toBe(2); // caustic ripple overlay + aerated water plume/crown
     expect(instancedCount).toBe(1); // velocity-aligned spray arcs
+    expect(warmup.children.filter(obj => obj.isSprite)).toHaveLength(1);
 
     const childCountBefore = scene.children.length;
     installWaterFxProgramWarmup(scene);
     expect(scene.children.length).toBe(childCountBefore);
+    expect(warmup.children.filter(obj => obj.isPoints)).toHaveLength(1);
+    setWaterDeathEnvironment(null);
+    expect(warmup.children.some(obj => obj.isPoints)).toBe(false);
   });
 
   it("guards every GLSL pow() across waterDeathFx.js against negative/zero bases and guards atan(0,0)", () => {
@@ -274,7 +393,7 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     }
     expect(minR * crown.scale.x).toBeGreaterThanOrEqual(0.8);
 
-    // Every sprite in the burst (spray fans, boil, downwind mist) uses NormalBlending.
+    // Only the six directional fans face the camera. Foam lies flat on the water.
     let spriteCount = 0;
     scene.traverse((obj) => {
       if (obj instanceof THREE.Sprite) {
@@ -282,7 +401,7 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
         expect(obj.material.blending).toBe(THREE.NormalBlending);
       }
     });
-    expect(spriteCount).toBeGreaterThan(0);
+    expect(spriteCount).toBe(6);
   });
 
   it("pools up to 6 reusable secondary re-entry splashes and disposes cleanly", () => {
@@ -340,5 +459,138 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     } finally {
       settingsStore.setState({ impactFlashesEnabled: prevFlashes });
     }
+  });
+
+  it("never starves primary depth burst or entry splash at active slot MAX_ACTIVE_EFFECTS - 1", () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const countGeysers = () => {
+      let n = 0;
+      scene.traverse((obj) => {
+        if (obj.name === "waterDeathGeyser") n += 1;
+      });
+      return n;
+    };
+    const fillToFifteen = () => {
+      // One burst (1400 ms) + its ripple overlay (2000 ms); expire the burst at +1500 ms leaving 1 active slot.
+      spawnWaterDeathBurst(0, 0, 0xff2bd6);
+      now += 1500;
+      updateWaterDeathFx([], now, 0.016);
+      expect(countGeysers()).toBe(0);
+      // 7 bursts × 2 effects (primary + ripple) = 14 more -> 15 active effects total (MAX_ACTIVE_EFFECTS - 1).
+      for (let i = 0; i < 7; i += 1) {
+        spawnWaterDeathBurst(i + 1, 0, 0x00e5ff);
+      }
+      expect(countGeysers()).toBe(7);
+    };
+    try {
+      fillToFifteen();
+      // Slot 15 must go to the primary depth burst, not the ripple overlay.
+      spawnWaterDeathBurst(20, 0, 0xffe600);
+      expect(countGeysers()).toBe(8);
+      // Slot 16 is capped.
+      spawnWaterDeathBurst(25, 0, 0xffe600);
+      expect(countGeysers()).toBe(8);
+
+      // Repeat for an entry splash crossing waterY at slot 15.
+      setWaterDeathEnvironment(null);
+      setWaterDeathEnvironment({ scene, waterY: -2.0 });
+      fillToFifteen();
+      const visualOffset = CONFIG.cart.visualOffset;
+      const cartMesh = new THREE.Group();
+      cartMesh.position.set(6, -1.5 + visualOffset, -4);
+      const cart = { mesh: cartMesh };
+      updateWaterDeathFx([cart], now, 0.016);
+      cartMesh.position.y = -2.2 + visualOffset;
+      now += 16;
+      updateWaterDeathFx([cart], now, 0.016);
+      expect(scene.getObjectByName("waterSplashCrown")).toBeInstanceOf(THREE.Mesh);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("resets recycled secondary splash opacities and places ring at waterY + 0.065", () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      for (let i = 0; i < 6; i += 1) {
+        expect(spawnSecondarySplash({ x: i * 2, z: 0 }, 1.0, 0x00e5ff)).toBe(true);
+      }
+      now += 150;
+      updateWaterDeathFx([], now, 0.016);
+
+      const poolGroup = scene.getObjectByName("waterSecondarySplashPool");
+      expect(poolGroup).toBeInstanceOf(THREE.Group);
+      // Verify all 6 slots became visibly opaque before recycling.
+      const opaqueRings = poolGroup.children.filter(
+        (obj) => obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh) && obj.material.opacity > 0,
+      );
+      const opaquePlumes = poolGroup.children.filter(
+        (obj) => obj instanceof THREE.Sprite && obj.material.opacity > 0,
+      );
+      expect(opaqueRings).toHaveLength(6);
+      expect(opaquePlumes).toHaveLength(6);
+
+      // Recycle the oldest slot without stepping yet; opacity must start cleanly at 0 and ring y at waterY + 0.065.
+      now += 10;
+      expect(spawnSecondarySplash({ x: 42, z: -13 }, 1.0, 0xff2bd6)).toBe(true);
+      const recycledRing = poolGroup.children.find(
+        (obj) => obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh)
+          && obj.position.x === 42 && obj.position.z === -13,
+      );
+      const recycledPlume = poolGroup.children.find(
+        (obj) => obj instanceof THREE.Sprite && obj.position.x === 42 && obj.position.z === -13,
+      );
+      expect(recycledRing).toBeInstanceOf(THREE.Mesh);
+      expect(recycledPlume).toBeInstanceOf(THREE.Sprite);
+      expect(recycledRing.position.y).toBeCloseTo(-2.0 + 0.065, 5);
+      expect(recycledRing.material.opacity).toBe(0);
+      expect(recycledPlume.material.opacity).toBe(0);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("guards followSurface m[9], zero-speed droplets, and non-finite neon residual tint", () => {
+    setWaterDeathEnvironment({
+      scene,
+      waterY: -6.0,
+      surfaceLift: (x, z) => 0.45 + 0.05 * x - 0.03 * z,
+    });
+    const now0 = performance.now();
+    spawnWaterDeathBurst(1, 2, Number.NaN);
+
+    const geyser = scene.getObjectByName("waterDeathGeyser");
+    expect(geyser).toBeInstanceOf(THREE.Mesh);
+    const burstGroup = geyser.parent;
+
+    // Force m[9] === 0 across every draped PlaneGeometry sheet in the burst group.
+    burstGroup.scale.y = 0;
+    updateWaterDeathFx([], now0 + 120, 0.016);
+    burstGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry) {
+        expectFiniteGeometry(obj.geometry, "followSurfaceZeroScale");
+      }
+    });
+
+    // Residual heat disc must use the sanitized fallback color (0xff9040) when neonHex is non-finite.
+    const residualMesh = burstGroup.children.find(
+      (obj) => obj instanceof THREE.Mesh
+        && obj.geometry instanceof THREE.PlaneGeometry
+        && obj.position.y === 0.01
+        && obj.material instanceof THREE.MeshBasicMaterial
+        && obj.material.blending === THREE.AdditiveBlending,
+    );
+    expect(residualMesh).toBeInstanceOf(THREE.Mesh);
+    const expectedFallback = new THREE.Color(0xff9040);
+    expect(residualMesh.material.color.r).toBeCloseTo(expectedFallback.r, 5);
+    expect(residualMesh.material.color.g).toBeCloseTo(expectedFallback.g, 5);
+    expect(residualMesh.material.color.b).toBeCloseTo(expectedFallback.b, 5);
+
+    // Zero-speed droplet and near-zero m[9] guards stay present in source.
+    expect(waterSrc).toContain("if (Math.abs(m[9]) < 1e-6) return;");
+    expect(waterSrc).toContain("if (speed > 1e-5) _arcQuat.setFromUnitVectors(_upAxis, _arcDir.divideScalar(speed));");
+    expect(waterSrc).toContain("else _arcQuat.identity();");
   });
 });

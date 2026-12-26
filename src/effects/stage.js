@@ -588,6 +588,50 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   ledFrame.position.set(0, 9.4, -4.22);
   stageGroup.add(ledFrame);
 
+  // A half record set into the backline. The arcs pick up the animated
+  // platters on the video wall. Keep the centre open above the header.
+  for (const side of [-1, 1]) {
+    const x = side * 6.5;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 12.2, 0.54), stageMetalMat);
+    post.position.set(x, DECK_TOP_Y + 6.1, -4.53);
+    stageGroup.add(post);
+    stageGroup.add(makeStageStrut(
+      new THREE.Vector3(x, 13.6, -4.55), new THREE.Vector3(x, 17.4, -0.55),
+      0.23, stageMetalMat,
+    ));
+    for (let j = 0; j < 3; j++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4 - j * 0.85, 0.28), neonMagentaMat);
+      bar.position.set(side * (8.64 + j * 0.5), 7.3, -4.12);
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.1, 0.48), stageFrameMat);
+      spine.position.set(bar.position.x, 7.3, -4.46);
+      stageGroup.add(bar, spine);
+    }
+    for (const y of [5.4, 9.2]) {
+      stageGroup.add(makeStageStrut(
+        new THREE.Vector3(side * 8.1, y, -4.4), new THREE.Vector3(side * 9.8, y, -4.4),
+        0.22, stageMetalMat,
+      ));
+      stageGroup.add(makeStageStrut(
+        new THREE.Vector3(side * 8.2, y, -4.42), new THREE.Vector3(side * 10.45, y, -0.55),
+        0.24, stageMetalMat,
+      ));
+    }
+  }
+  const pressing = new THREE.Mesh(new THREE.CylinderGeometry(7.45, 7.45, 0.38, 48), stageSpeakerMat);
+  pressing.rotation.x = Math.PI / 2;
+  pressing.position.set(0, 13.25, -4.59);
+  stageGroup.add(pressing);
+  /** @type {[number, THREE.Material][]} */
+  const grooves = [
+    [7.32, neonMagentaMat], [6.92, caseTrimMat], [6.48, stageMetalMat],
+    [5.96, neonCyanMat], [5.58, stageMetalMat], [3.1, neonYellowMat],
+  ];
+  for (const [radius, material] of grooves) {
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.105, 5, 32, Math.PI), material);
+    arc.position.set(0, 13.25, -4.34);
+    stageGroup.add(arc);
+  }
+
   // * Thickened glowing neon trim framing the LED screen & stage lip.
   const neonTop = new THREE.Mesh(new THREE.BoxGeometry(22.4, 0.16, 0.16), neonMagentaMat);
   neonTop.position.set(0, 18.52, 0.6);

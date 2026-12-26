@@ -4,31 +4,79 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   patchSundialOceanMaterial,
   buildSundialGullGeometry,
+  sundialWaveLift,
+  SUNDIAL_SWELLS,
 } from "../../src/levels/zanzibarPlatform.js";
 import { setWaterDeathEnvironment } from "../../src/effects/waterDeathFx.js";
 
 const src = readFileSync(new URL("../../src/levels/zanzibarPlatform.js", import.meta.url), "utf8");
+const tslSrc = readFileSync(new URL("../../src/webgpu/redRockSundialTsl.js", import.meta.url), "utf8");
 
 describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)", () => {
   afterEach(() => {
     setWaterDeathEnvironment(null);
   });
 
+  it("keeps the splash height sample on the animated swell near the station and flat at sea", () => {
+    // Crests move when headings change. Check the whole band where carts land.
+    const samples = [];
+    for (let i = 0; i < 180; i++) {
+      const angle = i * Math.PI / 90;
+      for (const r of [36, 42, 48]) {
+        samples.push(sundialWaveLift(Math.cos(angle) * r, Math.sin(angle) * r, 3.85));
+      }
+    }
+    expect(Math.max(...samples)).toBeGreaterThan(0.4);
+    expect(Math.min(...samples)).toBeLessThan(-0.3);
+    expect(Math.abs(sundialWaveLift(80, 120, 3.85))).toBe(0);
+  });
+
+  it("breaks the two repeating crest spacings without adding frame noise", () => {
+    // Offsets along the old 23 m and 38 m diamond lattice. Normalized
+    // similarity was ~0.88 for each offset in the previous field.
+    for (const [dx, dz] of [[-12.14, 19.42], [33.82, 17.76]]) {
+      let overlap = 0, energy = 0;
+      for (let x = -25; x <= 25; x += 5) {
+        for (let z = -25; z <= 25; z += 5) {
+          for (let t = 0; t < 20; t += 2) {
+            const a = sundialWaveLift(x, z, t);
+            const b = sundialWaveLift(x + dx, z + dz, t);
+            overlap += a * b;
+            energy += (a*a + b*b) * 0.5;
+          }
+        }
+      }
+      expect(Math.abs(overlap / energy)).toBeLessThan(0.5);
+    }
+    const at = t => sundialWaveLift(-32, 30, t);
+    for (let t = 0; t < 10; t += 0.1) {
+      expect(at(t)).toBe(at(t));
+      expect(Math.abs(at(t) - at(t + 1 / 60))).toBeLessThan(0.04);
+    }
+  });
+
   it("keeps the WebGPU ocean glint aligned as the sunset drifts", async () => {
     const { createSundialOceanTsl } = await import("../../src/webgpu/redRockSundialTsl.js");
     const sunDir = new THREE.Vector3(1, 0, 0);
     const source = new THREE.MeshPhysicalMaterial();
+    const skyMap = new THREE.Texture();
+    const tuning = { waveScale: 1.12, rippleStrength: 0.94, glintIntensity: 1.08 };
     const { material, oceanUniforms } = createSundialOceanTsl(source, {
-      sunDir, detail: 1, stationRadius: 34.3, foamMap: null,
+      sunDir, detail: 1, stationRadius: 34.3, foamMap: null, skyMap, tuning, swells: SUNDIAL_SWELLS,
       boothLegs: new THREE.Vector3(), sunDistance: 430, sunHeight: 14,
     });
     try {
+      expect(oceanUniforms.uWaveScale.value).toBe(tuning.waveScale);
+      expect(oceanUniforms.uRippleStrength.value).toBe(tuning.rippleStrength);
+      expect(oceanUniforms.uGlintIntensity.value).toBe(tuning.glintIntensity);
+      expect(material.specularIntensity).toBeLessThan(0.1);
       for (const angle of [0.015, -0.015, 0]) {
         sunDir.set(Math.cos(angle), 0, Math.sin(angle));
         expect(oceanUniforms.uOceanSunDir.value.toArray()).toEqual(sunDir.toArray());
       }
     } finally {
       material.dispose();
+      skyMap.dispose();
       source.dispose();
     }
   });
@@ -36,8 +84,10 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
   it("chains patchSundialOceanMaterial cleanly before waterDeathFx impact ripples", () => {
     const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x102029, ior: 1.333 });
     const sunDir = new THREE.Vector3(0.7, 0, 0.7).normalize();
+    const skyMap = new THREE.Texture();
     const oceanUniforms = patchSundialOceanMaterial(waterMat, {
       sunDir,
+      skyMap,
       detail: 1.0,
       stationRadius: 34.3,
     });
@@ -78,6 +128,10 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     // Both uniform sets must be bound.
     expect(fakeShader.uniforms.uOceanTime).toBe(oceanUniforms.uOceanTime);
     expect(fakeShader.uniforms.uOceanSunDir).toBe(oceanUniforms.uOceanSunDir);
+    expect(fakeShader.uniforms.uOceanSunPower).toBe(oceanUniforms.uOceanSunPower);
+    expect(fakeShader.uniforms.uOceanSky.value).toBe(skyMap);
+    expect(fakeShader.fragmentShader).toContain("textureLod( uOceanSky");
+    expect(fakeShader.fragmentShader).not.toContain("cloudBand");
     expect(fakeShader.uniforms.uOceanDetail).toBe(oceanUniforms.uOceanDetail);
     expect(fakeShader.uniforms.uOceanStationRadius).toBe(oceanUniforms.uOceanStationRadius);
     expect(fakeShader.uniforms.uHasOceanDetail).toBe(oceanUniforms.uHasOceanDetail);
@@ -100,8 +154,24 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     for (const call of fakeShader.fragmentShader.match(/\bpow\s*\([^)]+\)/g) || []) {
       expect(call).toMatch(/\bpow\s*\(\s*max\s*\(/);
     }
+    expect(fakeShader.fragmentShader).toContain(
+      "dot( oceanRefl.xz, oceanRefl.xz ) > 1e-10 ? atan( oceanRefl.z, oceanRefl.x ) : 0.0",
+    );
 
     waterMat.dispose();
+    skyMap.dispose();
+  });
+
+  it("guards atan(0, 0) on horizontal length in both WebGL and WebGPU ocean sky reflections", () => {
+    expect(src).toContain(
+      "float reflAz = dot( oceanRefl.xz, oceanRefl.xz ) > 1e-10 ? atan( oceanRefl.z, oceanRefl.x ) : 0.0;",
+    );
+    expect(src).not.toMatch(/atan\s*\([^)]*\+\s*1e-6/);
+
+    expect(tslSrc).toContain(
+      "const reflAz = select(dot(refl.xz, refl.xz).greaterThan(1e-10), atan(refl.z, refl.x), float(0.0));",
+    );
+    expect(tslSrc).not.toMatch(/atan\s*\([^)]*\.add\s*\(\s*1e-6\s*\)/);
   });
 
   it("builds a symmetric V-wing gull silhouette with positive dihedral lift", () => {

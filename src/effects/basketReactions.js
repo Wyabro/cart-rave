@@ -361,6 +361,19 @@ const _fleck = Array.from({ length: FLECKS }, () => ({
 const _color = new THREE.Color();
 const _matrix = new THREE.Matrix4();
 const _scale = new THREE.Vector3();
+/** Where the last frame was seen from: the game camera and any mirrors. */
+const _eyes = Array.from({ length: 4 }, () => new THREE.Vector3());
+let _eyeCount = 0;
+
+/**
+ * Shrinks a fleck to nothing as it nears a camera, so none covers the screen.
+ * @param {THREE.Vector3} at
+ */
+function clearOfCameras(at) {
+  let room = 1;
+  for (let i = 0; i < _eyeCount; i += 1) room = Math.min(room, (at.distanceTo(_eyes[i]) - 1.5) / 2.5);
+  return Math.max(0, room);
+}
 
 /**
  * Adds the empty pool to the scene so the loading screen compiles its material.
@@ -382,6 +395,9 @@ export function prepareBasketFlecks(scene) {
       _flecks.setColorAt(i, _color.set(0xffffff));
     }
     _flecks.count = 0;
+    _flecks.onBeforeRender = (_renderer, _scene, camera) => {
+      if (_eyeCount < _eyes.length) _eyes[_eyeCount++].setFromMatrixPosition(camera.matrixWorld);
+    };
   }
   if (_flecks.parent !== scene) scene.add(_flecks);
 }
@@ -429,7 +445,10 @@ export function spillFlecks(basketId, pos, share) {
 
 /** @param {number} dt */
 export function stepFlecks(dt) {
-  if (!_flecks || _live <= 0) return;
+  if (!_flecks || _live <= 0) {
+    _eyeCount = 0;
+    return;
+  }
   _live -= dt;
   _flecks.count = _live > 0 ? FLECKS : 0;
   if (_live <= 0) {
@@ -445,10 +464,11 @@ export function stepFlecks(dt) {
     } else {
       f.v.y -= 13 * dt;
       f.p.addScaledVector(f.v, dt);
-      const s = f.size * Math.min(1, left * 3);
+      const s = f.size * Math.min(1, left * 3) * clearOfCameras(f.p);
       _matrix.compose(f.p, _quat.setFromAxisAngle(f.axis, f.age * f.spin), _scale.set(s, s * f.flat, s));
     }
     _flecks.setMatrixAt(i, _matrix);
   }
+  _eyeCount = 0;
   _flecks.instanceMatrix.needsUpdate = true;
 }

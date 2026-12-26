@@ -1409,6 +1409,13 @@ function applyGeometryUnstick(cart, dtFixed, nowMs) {
   }
 }
 
+// Only discount motion shared by both carts. Use the full horizontal velocity
+// difference so a hard glancing hit still counts even with little radial motion.
+function coastingDelta(a, b) {
+  if (a.x * b.x + a.z * b.z <= 0) return Infinity;
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 /**
  * * Returns a ramming qualification score for rammer → victim, or 0 if the hit does not qualify.
  *
@@ -1431,6 +1438,7 @@ export function getRammingQualificationScore(rammerState, victimState) {
   _planarDir.multiplyScalar(1 / dirLen);
 
   const vv = victimState.linvel;
+  if (coastingDelta(rv, vv) < CONFIG.ramming.minSpeed) return 0;
   const closingSpeed = Math.max(speed, speed + (-(vv.x * _planarDir.x + vv.z * _planarDir.z)));
 
   const rp = rammerState.pos;
@@ -1496,7 +1504,7 @@ export function resolveCartRamCollision(c1, c2, nowMs = Number.POSITIVE_INFINITY
  * RAM-ARREST-1 — pure math, no side effects. Callers gate impulse, combo,
  * and host-tail eligibility; intensity alone never credits anything.
  */
-function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
+function ramKnockbackForClosing(closingSpeed, victim, isBoosting, relativeSpeed) {
   const victimWeight01 = victim.cargoFullness01 ?? 0;
   const cargoCfg = CONFIG.cargo;
   let cargoRamIncoming = 1;
@@ -1517,11 +1525,19 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
       );
     }
   }
+  const mass = getBodyMass(victim.body);
+  let limit = CONFIG.ramming.maxImpulse;
+  // For carts travelling together, cap the shove by the speed difference
+  // through 2 m/s. Ease back to the original limit by 4 m/s, before nitro.
+  if (relativeSpeed < 4) {
+    const gentle = CONFIG.ramming.strength * relativeSpeed * mass * cargoRamIncoming;
+    limit = THREE.MathUtils.lerp(Math.min(gentle, limit), limit, THREE.MathUtils.smoothstep(relativeSpeed, 2, 4));
+  }
   const impulseMagBase = Math.max(
     0,
     Math.min(
-      CONFIG.ramming.strength * closingSpeed * getBodyMass(victim.body) * cargoRamIncoming,
-      CONFIG.ramming.maxImpulse
+      CONFIG.ramming.strength * closingSpeed * mass * cargoRamIncoming,
+      limit
     )
   );
   const boostMul = CONFIG.ramming.boostImpulseMultiplier ?? 2;
@@ -1612,6 +1628,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   let fxIntensity = 0;
 
   const cfg = CONFIG.ramming;
+  const relativeSpeed = coastingDelta(rammerState.linvel, victimState.linvel);
   const projection = v => v.x * _toVictim.x + v.z * _toVictim.z;
   const incoming = projection(rammerState.linvel);
   const opposing = -projection(victimState.linvel);
@@ -1636,7 +1653,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
       if (_planarDir.dot(_toVictim) >= cfg.alignmentDotMin) {
         const vv = victimState.linvel;
         const closing = Math.max(speed, speed - (vv.x * _planarDir.x + vv.z * _planarDir.z));
-        force = ramKnockbackForClosing(closing, victim, isRammerBoosting).impulseMag;
+        force = ramKnockbackForClosing(closing, victim, isRammerBoosting, relativeSpeed).impulseMag;
       }
     }
     if (direct && incoming >= 8 && incoming + opposing >= 8) {
@@ -1664,7 +1681,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   let presentation = fxIntensity;
   if (clash || !presentation || (direct && speed < cfg.minSpeed)) {
     const closing = getRammingQualificationScore(rammerState, victimState);
-    if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, clashBoosted).fxIntensity;
+    if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, clashBoosted, relativeSpeed).fxIntensity;
   }
   if (presentation > 0) {
     emitRamContact(rammer, victim, rp, vp, presentation, clashBoosted, clash, callbacks, isHost);

@@ -151,6 +151,17 @@ describe("basket spill flavor", () => {
     spillFlecks("jackpot", { x: 0, y: 1, z: 0 }, 1);
     stepFlecks(.02);
     expect(flecks.count).toBeGreaterThan(0);
+    // Flecks right at the camera vanish instead of covering the screen.
+    const camera = new THREE.PerspectiveCamera(), size = new THREE.Matrix4();
+    const biggest = () => Math.max(...Array.from({ length: flecks.count }, (_, k) => {
+      flecks.getMatrixAt(k, size);
+      return size.getMaxScaleOnAxis();
+    }));
+    expect(biggest()).toBeGreaterThan(.05);
+    camera.matrixWorld.setPosition(0, 1.5, 0);
+    flecks.onBeforeRender(null, null, camera);
+    stepFlecks(.001);
+    expect(biggest()).toBeLessThan(.01);
     for (let i = 0; i < 100; i += 1) stepFlecks(.02);
     expect(flecks.count).toBe(0);
   });

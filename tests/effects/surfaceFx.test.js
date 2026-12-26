@@ -1,19 +1,23 @@
 import { afterEach, expect, it } from "vitest";
 import * as THREE from "three";
+import { CONFIG } from "../../src/config.js";
 import { sundialFx } from "../../src/effects/sundialFx.js";
 import {
   clearSurfaceFx, prepareSurfaceFx, sampleSurface, setBeltMotion, stepSurfaceFx,
 } from "../../src/effects/surfaceFx.js";
+import { getQualityTier, setQualityTier } from "../../src/utils/qualityMode.js";
 
 const scene = new THREE.Scene();
 const hubs = [-.8, .8].map(x => new THREE.Vector3(x, .035, 1));
 const cart = { mesh: new THREE.Object3D(), hopAirborne: false, hopAwaitingLand: false };
+const initialQualityTier = getQualityTier();
 function frame(now, x = 0, z = 0, enabled = true) {
   sampleSurface(cart, { x, z }, hubs, cart.hopAirborne ? 0 : 2, now);
   stepSurfaceFx(now, enabled);
 }
 afterEach(() => {
   clearSurfaceFx();
+  setQualityTier(initialQualityTier);
   expect(scene.children).toHaveLength(0);
   cart.mesh.position.set(0, 0, 0);
   cart.hopAirborne = false;
@@ -90,6 +94,59 @@ it("creates uncullable coastal batches before surface warmup", () => {
   }
 });
 
+it("breaks just outside each Sundial face with no continuous water layer", () => {
+  prepareSurfaceFx(scene, "zanzibar")();
+  const camera = new THREE.PerspectiveCamera();
+  const { geometry, material } = scene.getObjectByName("coastalWater");
+  const { position, uv } = geometry.attributes;
+  expect(material.blending).toBe(THREE.NormalBlending);
+  expect(material.depthWrite).toBe(false);
+  for (let wave = 0; wave < 8; wave++) {
+    stepSurfaceFx(wave*1250, true, camera);
+    const tail = geometry.drawRange.count;
+    stepSurfaceFx(wave*1250+300, true, camera);
+    expect(tail).toBeLessThan(geometry.drawRange.count / 3);
+    const angle = wave*5*Math.PI/4;
+    let closest = Infinity;
+    const tiles = new Set();
+    for (let i = 0; i < geometry.drawRange.count/6*4; i+=4) {
+      const x = (position.getX(i)+position.getX(i+3))*.5;
+      const z = (position.getZ(i)+position.getZ(i+3))*.5;
+      closest = Math.min(closest, x*Math.sin(angle)+z*Math.cos(angle));
+      tiles.add(uv.getX(i));
+    }
+    expect(closest).toBeGreaterThan(CONFIG.record.radiusByLevel.zanzibar);
+    expect(tiles.size).toBe(2); // Foam and droplets share one atlas and batch.
+  }
+});
+
+it("aligns Sundial streaks to the ballistic path even when the camera rolls", () => {
+  prepareSurfaceFx(scene, "zanzibar")();
+  const camera = new THREE.PerspectiveCamera();
+  camera.rotation.set(0, Math.PI, .7);
+  const { geometry } = scene.getObjectByName("coastalWater");
+  const { position, uv } = geometry.attributes;
+  function firstDrop(time) {
+    stepSurfaceFx(time, true, camera);
+    let i = 0;
+    while (i < geometry.drawRange.count/6*4 && uv.getX(i) !== 0) i+=4;
+    expect(i).toBeLessThan(geometry.drawRange.count/6*4);
+    const corner = n => new THREE.Vector3().fromBufferAttribute(position, i+n);
+    return {
+      center: corner(0).lerp(corner(3), .5),
+      axis: corner(2).sub(corner(0)).normalize(),
+      width: corner(1).distanceTo(corner(0)),
+    };
+  }
+  const a = firstDrop(450), b = firstDrop(500), c = firstDrop(550);
+  const acceleration = (a.center.y+c.center.y-2*b.center.y)/(.05*.05);
+  expect(acceleration).toBeLessThan(-10);
+  expect(acceleration).toBeGreaterThan(-25);
+  expect(c.width).toBeLessThan(a.width);
+  const velocity = c.center.sub(a.center).setZ(0).normalize();
+  expect(velocity.dot(b.axis)).toBeGreaterThan(.999);
+});
+
 it("limits Sundial sparks to seam landings and clears the coast for reduced motion", () => {
   const camera = new THREE.PerspectiveCamera();
   prepareSurfaceFx(scene, "zanzibar")();
@@ -109,7 +166,7 @@ it("limits Sundial sparks to seam landings and clears the coast for reduced moti
   tick(0, true);
   tick(400);
   expect(tick(480)).toBeLessThanOrEqual(.45);
-  expect(water.drawRange.count).toBeGreaterThan(54*8*6);
+  expect(water.drawRange.count).toBeGreaterThan(0);
   cart.mesh.position.z = 23.5;
   tick(800, true);
   tick(1200);
@@ -127,4 +184,64 @@ it("limits Sundial sparks to seam landings and clears the coast for reduced moti
   expect(scene.getObjectByName("coastalLight").frustumCulled).toBe(false);
   stepSurfaceFx(2600, true, null);
   expect(coast.visible).toBe(false);
+});
+
+it("disables mipmaps on Sundial splashTexture to prevent atlas bleed across u = 0.5", () => {
+  const { root } = sundialFx();
+  try {
+    const water = root.getObjectByName("coastalWater");
+    const map = water.material.map;
+    expect(map.generateMipmaps).toBe(false);
+    expect(map.minFilter).toBe(THREE.LinearFilter);
+  } finally {
+    root.traverse((obj) => {
+      obj.geometry?.dispose();
+      obj.material?.map?.dispose();
+      obj.material?.dispose();
+    });
+  }
+});
+
+it("scales Sundial coastal spray and gold motes cleanly across High, Medium, and Low tiers", () => {
+  const camera = new THREE.PerspectiveCamera();
+  setQualityTier("high");
+  prepareSurfaceFx(scene, "zanzibar")();
+  const water = scene.getObjectByName("coastalWater");
+  const light = scene.getObjectByName("coastalLight");
+  const waterGeo = water.geometry;
+  const lightGeo = light.geometry;
+  const waterMap = water.material.map;
+  const lightMap = light.material.map;
+
+  stepSurfaceFx(300, true, camera);
+  const highWater = waterGeo.drawRange.count;
+  const highLight = lightGeo.drawRange.count;
+  expect(highWater).toBeGreaterThan(0);
+  expect(highLight).toBeGreaterThan(0);
+
+  // Switch to Medium mid-session (~50% density, same buffers).
+  setQualityTier("medium");
+  stepSurfaceFx(300, true, camera);
+  const medWater = waterGeo.drawRange.count;
+  const medLight = lightGeo.drawRange.count;
+  expect(medWater).toBeGreaterThan(highWater * 0.35);
+  expect(medWater).toBeLessThan(highWater * 0.65);
+  expect(medLight).toBeGreaterThan(highLight * 0.35);
+  expect(medLight).toBeLessThan(highLight * 0.65);
+
+  // Switch to Low mid-session (coastal spray & motes skipped -> drawRange 0).
+  setQualityTier("low");
+  stepSurfaceFx(300, true, camera);
+  expect(waterGeo.drawRange.count).toBe(0);
+  expect(lightGeo.drawRange.count).toBe(0);
+
+  // Switch back to High mid-session -> restores full counts with zero buffer/texture reallocations.
+  setQualityTier("high");
+  stepSurfaceFx(300, true, camera);
+  expect(waterGeo.drawRange.count).toBe(highWater);
+  expect(lightGeo.drawRange.count).toBe(highLight);
+  expect(water.geometry).toBe(waterGeo);
+  expect(light.geometry).toBe(lightGeo);
+  expect(water.material.map).toBe(waterMap);
+  expect(light.material.map).toBe(lightMap);
 });

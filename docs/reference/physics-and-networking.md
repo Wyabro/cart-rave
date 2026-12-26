@@ -17,6 +17,12 @@ with `CONFIG.maxSubsteps`. A render frame can contain several physics steps.
 3. [Simulation](../../src/simulation.js) runs `runFixedPhysicsStep`.
    It saves velocities for impacts, applies controls (including `getAiAxis`
    for computer drivers), then handles pending ram impulses and launchers.
+   For carts traveling together, first and sustained contacts use the
+   difference between their pre-step horizontal velocity vectors. Below
+   0.6 m/s the carts make a soft tap with no ram credit or extra shove.
+   Through 2 m/s that difference limits the base impulse. The limit eases
+   back to full strength by 4 m/s, before the nitro multiplier. Stopped
+   targets, opposing traffic and head-on clashes keep the usual rules.
    The host combines pending rams before applying them. If a ram would
    increase horizontal speed above 65 m/s, `ramLaunchScale` reduces the
    added impulse progressively toward a 110 m/s speed limit. It preserves

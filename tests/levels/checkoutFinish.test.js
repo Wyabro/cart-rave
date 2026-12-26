@@ -30,6 +30,41 @@ function build(tier = "high", tsl = null) {
 }
 
 describe("Checkout finish", () => {
+  it.each(["low", "high"])("shares and releases the market window atlas on %s", tier => {
+    const {root, fx} = build(tier);
+    const panes = root.getObjectsByProperty("name","checkout-windows");
+    expect(panes).toHaveLength(1);
+    const windows = panes[0], atlas = windows.material.map;
+    expect(atlas.image.width).toBe(tier === "low" ? 384 : 768);
+    expect(atlas.generateMipmaps).toBe(true);
+    expect(windows.geometry.attributes.position.count).toBeGreaterThan(40*4);
+    for(const uv of windows.geometry.attributes.uv.array) {
+      expect(uv).toBeGreaterThan(0);
+      expect(uv).toBeLessThan(1);
+    }
+    const release = vi.spyOn(atlas, "dispose");
+    const instances = vi.spyOn(windows, "dispose");
+    fx.dispose();
+    expect(release).toHaveBeenCalledOnce();
+    expect(instances).toHaveBeenCalledOnce();
+  });
+  it("keeps loose receipts outside the counter and clear of the register for a complete orbit", () => {
+    const {root, frame, fx} = build();
+    const drift = root.getObjectByName("checkout-drift");
+    const m = new T.Matrix4(), p = new T.Vector3();
+    let margin = Infinity;
+    for(let i=0; i<=360; i++) {
+      frame(i/360 * Math.PI*2/.058 * 1000);
+      for(let j=0; j<drift.count; j++) {
+        drift.getMatrixAt(j,m);
+        p.setFromMatrixPosition(m);
+        margin=Math.min(margin,Math.max(Math.abs(p.x),Math.abs(p.z))-27,
+          Math.max(Math.abs(p.x)-14.8,p.z+33.3));
+      }
+    }
+    fx.dispose();
+    expect(margin).toBeGreaterThan(.6);
+  });
   it("skips submerged scenery only during reflection and restores it on failure", () => {
     let pass;
     const {root, fx} = build("ultra", {

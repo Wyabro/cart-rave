@@ -10,6 +10,7 @@ import { replayBots } from "./reads.mjs";
 import { CONFIG } from "../../src/config.js";
 import { play } from "./play.mjs";
 import { decode } from "./tape.mjs";
+import { observeSpeeds } from "./bot-speed.mjs";
 await initRapier();
 setRoundPhase("running");
 const t = JSON.parse(
@@ -39,9 +40,12 @@ if (checkoutRushBots) {
   }
   setAiDeliveryTarget(() => null);
 }
+const speeds = process.argv.includes("--speeds")
+  ? observeSpeeds(runFixedPhysicsStep, CONFIG.ramming.launchSoftStart)
+  : null;
 try {
   play(
-    runFixedPhysicsStep,
+    speeds?.run ?? runFixedPhysicsStep,
     { dt: CONFIG.fixedTimeStep, callbacks: {} },
     t,
     result,
@@ -57,5 +61,6 @@ if (
 )
   throw Error("The host fixture lost guest input");
 console.log(process.argv[2], result);
+speeds?.report();
 
 if (process.argv.includes("--match")) runMatch();

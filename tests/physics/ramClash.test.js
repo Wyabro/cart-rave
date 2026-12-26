@@ -38,6 +38,57 @@ function hit([a, b], host = true, initial = true, extra = {}) {
   return Object.assign(r.rammer, { _testContact: onRamContact.mock.calls[0][0], _testLocalHit: onLocalHit });
 }
 
+it("uses pre-contact horizontal motion to reject matched speeds in either order", () => {
+  const [rear, front] = pair(22.6, -22.4, 19, -23);
+  front._preStepLinvel.y = 9;
+  expect(resolveCartRamCollision(rear, front)).toBeNull();
+  expect(resolveCartRamCollision(front, rear)).toBeNull();
+});
+
+it("limits the extra shove just above the tap threshold on both first and sustained hits", () => {
+  for (const initial of [true, false]) {
+    for (const boost of [false, true]) {
+      for (const delta of [0.61, 1, 2]) {
+        const [rear, front] = pair(22, delta - 22, 21, -21);
+        front.cargoFullness01 = 3 / 8;
+        if (boost) rear.ramBoostActiveUntilMs = 1100;
+        const attacker = hit([rear, front], true, initial);
+        const impulse = -front.pendingRam.impulse.z;
+        expect(impulse).toBeGreaterThan(0);
+        expect(impulse).toBeLessThanOrEqual(2 * 3.15 * delta * (boost ? 2.55 : 1) + 1e-6);
+        expect(attacker._testContact.intensity).toBeCloseTo(impulse / 200);
+      }
+    }
+  }
+});
+
+it("brings the shove back progressively between 2 and 4 m/s without exceeding a full hit", () => {
+  const impulses = [2, 2.5, 3, 3.5, 4].map(delta => {
+    const [rear, front] = pair(22, delta - 22, 20, -20);
+    front.cargoFullness01 = 3 / 8;
+    hit([rear, front]);
+    return -front.pendingRam.impulse.z;
+  });
+  expect(impulses[1]).toBeGreaterThan(impulses[0]);
+  expect(impulses[2]).toBeGreaterThan(impulses[1]);
+  expect(impulses[2]).toBeLessThan(impulses[4]);
+  expect(impulses[3]).toBeGreaterThanOrEqual(impulses[2]);
+  expect(impulses[3]).toBeLessThanOrEqual(impulses[4]);
+});
+
+it("keeps full ordinary and boosted impacts for committed rear and glancing hits", () => {
+  for (const boost of [false, true]) {
+    for (const [forward, side] of [[0, 0], [18, 0], [22, 12]]) {
+      const [rear, front] = pair(22, -forward, 20, -22);
+      front._preStepLinvel.x = side;
+      front.cargoFullness01 = 3 / 8;
+      if (boost) rear.ramBoostActiveUntilMs = 1100;
+      hit([rear, front]);
+      expect(front.pendingRam.impulse.z).toBeCloseTo(-2 * 3.15 * 20 * (boost ? 2.55 : 1));
+    }
+  }
+});
+
 it("subtracts solver transfer and never adds the full floor to a live shove", () => {
   // Target 19 m/s, already gained 7 m/s, mass 2 kg.
   for (const live of [0, 1]) {
