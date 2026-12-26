@@ -22,7 +22,7 @@ Complete the Chapter 1 test first. Then resume the numbered Steam order. Start t
 
 Prepare hardware now. Repeat affected checks after a build change. No external sessions scheduled. The December 22 comparison build 82dd17c3 / BFRn3dA6 supersedes 48f8d3cf / BB4YfLfh. Neither covers the latest changes.
 
-**CH1-FILM · In progress · Codex.** Outcome | Refine Another Day at Work in 75 seconds with the family photo, arena promotion, decision, new audio and break room transition. Owned files | Opening stage, tape, sound, scene preload and menu entry, related assets, capture scripts, tests and production notes. Invariants | Preserve the player's look, receipt, line IDs, skips, standalone replays, accessibility, saves and gameplay. Proof | Verify first visit, replay, skips, sound, timing and all three cuts, then review with Wyatt.
+**CH1-FILM · Review · Codex + Wyatt.** Outcome | Updated [Another Day at Work](docs/planning/produce-problems-opening.md#revision-3--ch1-film) in 75 seconds with the family photo, arena promotion, decision, new audio and break room transition. Owned files | Opening stage, tape, sound, scene preload and menu entry, related assets, capture scripts, tests and production notes. Invariants | Preserve the player's look, receipt, line IDs, skips, standalone replays, accessibility, saves and gameplay. Proof | Three 1,800-frame review cuts, first visit, reduced-motion shelf replay, skips, pause, context loss, build index-DoNt1bKs.js, typecheck, 4,484 tests and four replay fixtures. Open | Wyatt’s picture and sound review, cold-start stutters and midrange performance.
 
 ### Current work
 
