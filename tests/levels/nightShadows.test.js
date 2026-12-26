@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { arenaShadows } from "../../src/levels/arenaShadows.js";
 import { updateCartContactShadow } from "../../src/contactShadows.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 
 function setup(enabled = undefined, menuPreview = false, arena = "rooftop") {
   const light = new THREE.DirectionalLight();
@@ -40,6 +41,29 @@ describe("Directional shadow defaults", () => {
 });
 
 describe("Night Shift shadows", () => {
+  it("suspends live shadows without changing shader variants and restores contact shadows", () => {
+    const { rig, light, body, blob, renderer } = setup();
+    try {
+      rig.applyQualityTier(QUALITY_KNOBS.high);
+      setSessionQualityTier("high-lite");
+      rig.applyQualityTier(QUALITY_KNOBS["high-lite"]);
+      rig.update();
+      expect(light.castShadow).toBe(true);
+      expect(light.shadow.intensity).toBe(0);
+      expect(light.shadow.autoUpdate || light.shadow.needsUpdate).toBe(false);
+      expect(body.castShadow).toBe(false);
+      expect(blob.userData.directionalShadow).toBeUndefined();
+      setSessionQualityTier("high");
+      rig.applyQualityTier(QUALITY_KNOBS.high);
+      expect(light.shadow.intensity).toBe(1);
+      expect(body.castShadow).toBe(true);
+    } finally {
+      setSessionQualityTier(null);
+      rig.dispose();
+    }
+    expect(renderer.shadowMap.enabled).toBe(false);
+  });
+
   it("keeps the opt-out and menu scenery unchanged", () => {
     for (const { rig, light } of [setup(false), setup(true, true)]) {
       rig.applyQualityTier(QUALITY_KNOBS.high);

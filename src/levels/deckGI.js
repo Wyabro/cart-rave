@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
 
 // Half extents match scripts/bake-arena-lightmaps.mjs. The material gains
 // are tuned per arena against the existing lights and grade.
@@ -100,8 +101,12 @@ export async function installDeckGI(id, scene, level) {
     if (disposed) return;
     const target = active ? map : null;
     for (const material of materials) {
-      if (material.lightMap === target) continue;
+      if (!active && material.lightMap && getSessionQualityTierOverride() === "high-lite") {
+        material.lightMapIntensity = 0;
+        continue;
+      }
       material.lightMapIntensity = spec.gain;
+      if (material.lightMap === target) continue;
       material.lightMap = target;
       material.needsUpdate = true;
     }

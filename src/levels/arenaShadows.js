@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { getDebugParams } from "../utils/debugParams.js";
 import { contactSampler } from "./stageContact.js";
+import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
 
 // Leave the material traversal alone. Skip transparent effects, trim and fork hardware.
 function collect(root) {
@@ -79,23 +80,37 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     }
   }
 
-  function release() {
-    if (!previous) return;
+  function stopMoving() {
     for (const cart of carts.values()) restore(cart);
     carts.clear();
     for (const mesh of casters) mesh.castShadow = false;
+    moving = false;
+  }
+
+  function release() {
+    if (!previous) return;
+    stopMoving();
+    shadow.intensity = previous.intensity;
     light.castShadow = false;
     shadow.dispose();
     shadow.map = shadow.mapPass = null;
-    Object.assign(state, previous);
+    state.enabled = previous.enabled;
+    state.type = previous.type;
     previous = null;
-    moving = false;
   }
 
   function applyQualityTier({ dynamicShadowSize, staticShadowSize }) {
     if (disposed || !state) return;
     const dynamic = !!(enabled && !menuPreview && dynamicShadowSize);
     const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
+    // Removing a shadow light mid-frame recompiles every lit material. Keep
+    // the existing binding idle until the arena unloads or the tier changes.
+    if (!size && previous && getSessionQualityTierOverride() === "high-lite") {
+      stopMoving();
+      shadow.intensity = 0;
+      shadow.autoUpdate = shadow.needsUpdate = false;
+      return;
+    }
     if (!size) return release();
     // Trim unused map borders along with the camera bounds to preserve texels per meter.
     const profile = profiles[arena];
@@ -109,7 +124,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     }
     release();
     if (dynamic) directionalShadow ??= { sampleContact: contactSampler(surfaces), contactScale: 0.25 };
-    previous = { enabled: state.enabled, type: state.type };
+    previous = { enabled: state.enabled, type: state.type, intensity: shadow.intensity };
     state.enabled = true;
     state.type = THREE.PCFShadowMap;
     const { width, bottom, top, near, far, bias, normalBias } = profile;

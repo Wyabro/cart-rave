@@ -4,7 +4,10 @@ import { installDeckGI } from "../../src/levels/deckGI.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
 const quality = vi.hoisted(() => ({ tier: "high" }));
-vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: () => quality.tier }));
+vi.mock("../../src/utils/qualityMode.js", () => ({
+  getQualityTier: () => quality.tier,
+  getSessionQualityTierOverride: () => quality.tier,
+}));
 
 afterEach(() => { quality.tier = "high"; vi.restoreAllMocks(); });
 
@@ -48,6 +51,15 @@ it("projects all rotated Checkout tiles without moving the artwork or belts", as
   level.applyQualityTier(QUALITY_KNOBS.ultra);
   expect(material.lightMap).toBe(map);
   expect(applyQualityTier).toHaveBeenCalledTimes(2);
+  quality.tier = "high-lite";
+  const version = material.version;
+  level.applyQualityTier(QUALITY_KNOBS["high-lite"]);
+  expect(material.lightMap).toBe(map);
+  expect(material.lightMapIntensity).toBe(0);
+  quality.tier = "high";
+  level.applyQualityTier(QUALITY_KNOBS.high);
+  expect(material.lightMapIntensity).toBe(18);
+  expect(material.version).toBe(version);
   level.dispose();
   expect(dispose).toHaveBeenCalledOnce();
   expect(released).toHaveBeenCalledOnce();

@@ -66,6 +66,7 @@ import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { getDebugParams } from "../utils/debugParams.js";
+import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
 import { arenaLighting } from "./lightingTsl.js";
 import { motionBlur, texel } from "./motionBlurTsl.js";
 import { upscale } from "./upscalerTsl.js";
@@ -797,6 +798,12 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         if (Boolean(v) === blurEnabled) return;
         blurEnabled = Boolean(v);
         blur?.state.reset();
+        // The shader already bypasses every blur tap at zero exposure.
+        // Keep the current output graph on the watchdog's Ultra → High step.
+        if (!blurEnabled && blur && getSessionQualityTierOverride() === "high") {
+          blur.uniforms.scale.value = 0;
+          return;
+        }
         selectOutput(fxaaEnabled);
       },
       get state() {
