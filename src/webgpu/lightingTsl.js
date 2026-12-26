@@ -61,9 +61,18 @@ class ArenaProbeNode extends AnalyticLightNode {
     const map = texture3D(this.light.texture);
     const basis = vec4(n, 1);
     const colour = index => dot(node(map.sample(vec3(at.xy, at.z.mul(count.z).add(1 + slab * index).div(3 * slab)))).level(0), basis);
+    // Never remove more than half the fill. Since r188 `irradiance` can already hold
+    // the arena capture here, so add the fill lights up instead of reading it.
+    let fill = node(vec3(0));
+    for (const light of node(builder.lightsNode).getLightNodes(builder)) {
+      if (light.light?.isAmbientLight) fill = fill.add(light.colorNode);
+      else if (light.light?.isHemisphereLight) {
+        fill = fill.add(mix(light.groundColorNode, light.colorNode, dot(n, light.lightDirectionNode).mul(0.5).add(0.5)));
+      }
+    }
     const { irradiance } = builder.context;
     If(inside, () => {
-      irradiance.assign(max(irradiance.add(vec3(colour(0), colour(1), colour(2))), irradiance.mul(0.5)));
+      irradiance.addAssign(max(vec3(colour(0), colour(1), colour(2)), fill.mul(-0.5)));
     });
   }
 }
