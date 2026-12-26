@@ -604,6 +604,13 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
 
       const formations = scene.getObjectByName("slickrock-formations");
       const scarp = scene.getObjectByName("slickrock-canyon-escarpment");
+      // The northern mesa used to cut through both routes before the wrap.
+      for (const z of [-510, -485, -460]) {
+        for (const x of [slickrockRiverX(z), slickrockRoadX(z)]) {
+          ray.set(new THREE.Vector3(x, 60, z), down);
+          expect(ray.intersectObject(formations)[0]?.point.y ?? -Infinity).toBeLessThan(-141.35);
+        }
+      }
       // The lower aprons must stay under the water and road through the gorge.
       for (let z = -220; z <= 220; z += 20) {
         for (const [x, height] of [[slickrockRiverX(z), -141.35], [slickrockRoadX(z), -139.49]]) {
@@ -785,6 +792,13 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(scene.getObjectByName("slickrock-jeep-bodies")?.isInstancedMesh).toBe(true);
       expect(scene.getObjectByName("slickrock-jeep-wheels")?.isInstancedMesh).toBe(true);
       const jeepStart = crawlers.children.map((j) => j.position.clone());
+      for (let ms = 0; ms < 100_000; ms += 500) {
+        level.update(ms);
+        for (const i of [0, 2]) {
+          const distance = crawlers.children[i].position.distanceTo(crawlers.children[i + 1].position);
+          expect(distance).toBeGreaterThan(8);
+        }
+      }
       level.update(30000);
       crawlers.children.forEach((j, i) => {
         expect(j.position.distanceTo(jeepStart[i])).toBeGreaterThan(1);
@@ -832,6 +846,14 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(laSal.material.defines.SLICKROCK_ALPINE_SCREE).toBe(0);
       expect(laSal.material.customProgramCacheKey()).not.toBe(alpineHighKey);
       expect(boulders.count).toBeLessThan(fullBoulders);
+      const crowns = scene.getObjectByName("slickrock-cottonwoods");
+      const trunks = scene.getObjectByName("slickrock-trunks");
+      const roots = Array.from({ length: trunks.count }, (_, i) => instancePosition(trunks, i));
+      expect(crowns.count).toBeGreaterThan(0);
+      for (let i = 0; i < crowns.count; i++) {
+        const crown = instancePosition(crowns, i);
+        expect(roots.some(p => Math.hypot(p.x - crown.x, p.z - crown.z) < 4)).toBe(true);
+      }
       expect(birdBodies.count).toBe(4);
       expect(jeepBodies.visible).toBe(false);
       expect(truck.visible).toBe(false);

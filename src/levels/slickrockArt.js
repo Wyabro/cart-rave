@@ -1,3 +1,4 @@
+import { buildRiverRoad, buildPickupBody } from "./slickrockRoad.js";
 import { buildCanyonRelief } from "./slickrockRelief.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -658,6 +659,7 @@ function createCanyonHighline(start, end) {
   const skin = 0xae7055;
   const colors = [jacket, 0xd66c34, skin, 0xffe3ad, 0x36454c];
   for (let i = 0; i < 2; i++) colors.push(jacket, jacket, skin, trousers, trousers, 0x292730);
+  colors.push(0x243b49, 0xef8033, 0xd8bf82, 0xd8bf82, 0xd07536, 0x343538);
   const suitGeo = new THREE.SphereGeometry(1, 8, 6);
   const suitMat = new THREE.MeshStandardMaterial({ roughness: 0.87 });
   const walker = new THREE.InstancedMesh(suitGeo, suitMat, colors.length);
@@ -767,10 +769,23 @@ function createCanyonHighline(start, end) {
       limb(part + 4, jointB, jointC, 0.09);
       oval(part + 5, jointC.x, footY + 0.067, footZ + 0.042, 0.091, 0.071, 0.154);
     }
+    // A belted day pack, helmet, visor and a short tether to the webbing.
+    oval(17, shoulderX, 1.735 + bob, .185, .14, .057, .066);
+    oval(18, shoulderX, 1.32 + bob, -.22, .20, .25, .12);
+    for (let i = 0; i < signs.length; i++) {
+      const edge = signs[i] * .135;
+      jointA.set(hipX + edge * .8, 1.06 + bob, .14);
+      jointB.set(shoulderX + edge, 1.48 + bob, .105);
+      limb(19 + i, jointA, jointB, .038);
+    }
+    jointA.set(hipX, 1 + bob, -.12);
+    jointB.set(.12, -.14, -.31);
+    limb(21, jointA, jointB, .025);
+    oval(22, .04, 0, -.31, .095, .16, .065);
     walker.instanceMatrix.needsUpdate = true;
   }
 
-  return { webbing, walker, update };
+  return { webbing, walker, update, start, end };
 }
 
 /**
@@ -1381,7 +1396,7 @@ export function dressCanyon(root, ctx) {
         const localX = Math.cos(a) * stretchX;
         const localZ = Math.sin(a) * stretchZ;
         let r = rad * facet + (opts.radiusRelief?.(h, a) ?? 0);
-        let py = h + 0.22 * Math.sin(a * 3 + phase);
+        let py = opts.driveDeck && h === crestHeight ? h : h + 0.22 * Math.sin(a * 3 + phase);
         if (isApron) {
           const dirX = localX * cosRot + localZ * sinRot;
           const dirZ = -localX * sinRot + localZ * cosRot;
@@ -1670,8 +1685,8 @@ export function dressCanyon(root, ctx) {
 
   // The two foreground sandstone benches frame the highline across the west gorge.
   const highline = createCanyonHighline(
-    new THREE.Vector3(-102, -6.76, 37.5),
-    new THREE.Vector3(-92, -6.8, -36.5),
+    new THREE.Vector3(-102, -5.35, 37.5),
+    new THREE.Vector3(-92, -5.35, -36.5),
   );
   root.add(highline.webbing, highline.walker);
   ownedGeometries.push(highline.webbing.geometry, highline.walker.geometry);
@@ -1971,7 +1986,13 @@ export function dressCanyon(root, ctx) {
     const p1 = THREE.MathUtils.smoothstep(Math.sin(a * 2 - 0.3), -0.15, 0.22);
     const p2 = THREE.MathUtils.smoothstep(Math.cos(a * 4 + 0.8), 0.15, 0.42);
     const notch = THREE.MathUtils.smoothstep(Math.sin(a * 5 + 0.3), 0.55, 0.88);
-    const brokenCap = (6 * Math.round(spur) + 2 * cut + joint) * (1 - shoulder) + (a < Math.PI ? 23 : 34) * ravine;
+    // Water cuts back along the recesses in the wall, leaving tall fins
+    // between side canyons. Keep a low saddle behind the arch opening.
+    const breach = smoothstep(spur + 0.32 * rib, 0.12, 0.76);
+    const saddle = 1 - smoothstep(Math.abs(angDelta(a, archAngle)), 0.07, 0.23);
+    const brokenCap = (9 * Math.round(spur) + 3 * cut + 1.8 * joint
+      + 18 * breach + 9 * cut * breach) * (1 - shoulder)
+      + (a < Math.PI ? 23 : 34) * ravine + 18 * saddle;
     const mesaCap = 5 + 9 * p1 + 6 * p2 - 12 * notch;
 
     const riseFrac = THREE.MathUtils.smoothstep(baseY, -142, -14);
@@ -2024,7 +2045,7 @@ export function dressCanyon(root, ctx) {
   const washButte = buildFormation(200, BASIN_Y, 172, [
     [0, 56], [28, 46], [62, 38], [68, 40], [104, 32], [110, 34],
     [142, 28], [150, 29], [158, 26], [160, 23],
-  ], { stretchX: 1.24, stretchZ: 0.8, rotY: -0.4, tint: wingateRed, sides: 10, flute: 0.14 });
+  ], { driveDeck: true, stretchX: 1.24, stretchZ: 0.8, rotY: -0.4, tint: wingateRed, sides: 10, flute: 0.14 });
   washButte.name = "slickrock-distant-wash-butte";
 
   // Continue the last escarpment row into closed ranks of benches and rolling badlands.
@@ -2057,12 +2078,14 @@ export function dressCanyon(root, ctx) {
       return [radius, height, c];
     }
 
-    const mesa = 5.5 * THREE.MathUtils.smoothstep(Math.sin(a * 6 + 0.5), 0.15, 0.48);
+    const mesa = 11 * smoothstep(Math.sin(a * 6 + 0.5), 0.15, 0.48)
+      + 9 * smoothstep(buttress(a + 1.1), 0.26, 0.65);
     const baseY = THREE.MathUtils.lerp(heightsEast[row], heightsWest[row], westFrac);
     const backWall = 0.62 + 0.38 * THREE.MathUtils.smoothstep(Math.abs(Math.sin(a)), 0.68, 0.90);
     const fold = backWall * (13 * buttress(a + 0.39) + 6 * flute(a + 0.39));
     const radius = rimRadii[row] + wave + westFrac * 14 + fold * (1 - THREE.MathUtils.smoothstep(row, 8, 10));
-    const height = baseY + (row >= 7 ? mesa * (1 - 0.55 * westFrac) - fold * 0.7 : 0);
+    const height = baseY + (row >= 7 ? mesa * (1 - 0.55 * westFrac) - fold * 0.7
+      - 24 * (1 - smoothstep(Math.abs(angDelta(a, archAngle)), 0.1, 0.21)) : 0);
     const southeastView = Math.exp(-((angDelta(a, 0.86) / 0.19) ** 2)) * 0.62;
     const westernView = Math.exp(-((angDelta(a, 3.14) / 0.23) ** 2)) * 0.36;
     const lowered = THREE.MathUtils.lerp(height, -55, (southeastView + westernView) * THREE.MathUtils.smoothstep(height, -90, -8));
@@ -2095,6 +2118,7 @@ export function dressCanyon(root, ctx) {
       stretchX: 1.0,
       stretchZ: m.rz / m.rx,
       rotY: m.rot,
+      driveDeck: true,
       // Keep the jeep deck level. Cut the softer bed back below the pale cap.
       tint: wingateRed,
       upperTint: [h * 0.89, h * 0.97, navajoBuff],
@@ -2130,15 +2154,17 @@ export function dressCanyon(root, ctx) {
   farWestHorizon.name = "slickrock-west-canyon-horizon";
 
   // Shorter spurs cut across the foot of the canyon. Keep the arch window,
-  // highline, road and river open. Each site gives x, z, top, width and yaw.
+  // highline, road and river open. The exposed stacks have narrow necks,
+  // broad detached caps or a dipping blade of sandstone along the joint.
   const spurRand = makeRng(12471);
-  for (const [x, z, top, width, yaw] of [
-    [-52, -153, -11, 25, 0.26], [-25, -161, -39, 16, -0.4],
-    [33, -145, -29, 14, 0.40], [165, -51, -17, 20, 1.14],
-    [172, -23, -42, 16, 0.9], [159, 118, -23, 19, 1.46],
-    [42, 156, -6, 19, -0.7], [19, 167, -37, 14, -0.55],
-    [-74, 139, -20, 32, 0.52], [-175, 28, -34, 30, 1.42],
-    [-185, -12, -12, 21, -1.25], [-161, -76, -27, 19, 0.4],
+  const BLADE = 1, STACK = 2;
+  for (const [x, z, top, width, yaw, crownType] of [
+    [-52, -153, 17, 25, 0.26, BLADE], [-25, -161, -10, 16, -0.4, STACK],
+    [33, -145, -21, 14, 0.40], [165, -51, 4, 20, 1.14, STACK],
+    [172, -23, -24, 16, 0.9], [159, 118, -23, 19, 1.46],
+    [42, 156, 9, 19, -0.7, BLADE], [19, 167, -18, 14, -0.55, BLADE],
+    [-74, 139, -20, 32, 0.52], [-175, 28, -28, 30, 1.42, BLADE],
+    [-185, -12, -10, 21, -1.25, STACK], [-161, -76, -14, 19, 0.4, BLADE],
     // Staggered S-curve framing spurs on North/South river-side canyons (strictly outside
     // routeClearance / riverX / roadX) so looking down the canyons reveals layered bends.
     [riverX(-385) - 52, -385, -4, 24, 0.28],
@@ -2151,14 +2177,20 @@ export function dressCanyon(root, ctx) {
     const crown = 0.26 + 0.42 * spurRand();
     const shoulder = h * (0.41 + 0.31 * spurRand());
     const slope = spurRand() * 0.38 - 0.19;
+    const blade = crownType === BLADE;
+    const crownRows = crownType === STACK
+      ? [[h - 29, width * .43], [h - 12, width * .34], [h - 8, width * .48], [h, width * .33]]
+      : blade
+        ? [[h - 24, width * .73], [h - 6, width * .8], [h, width * .62]]
+        : [[h - 11, width * crown], [h - 7, width * (crown + 0.06)], [h, width * crown * 0.89]];
     buildFormation(x, BASIN_Y, z, [
       [0, width * 1.24], [24, width], [shoulder, width * 0.78],
-      [shoulder + 4, width * 0.82], [h - 11, width * crown],
-      [h - 7, width * (crown + 0.06)], [h, width * crown * 0.89],
+      [shoulder + 4, width * 0.82], ...crownRows,
     ], {
       sides: 11, stretchZ: 0.55 + 0.32 * spurRand(), rotY: yaw, phase: spurRand() * 6.28,
       flute: 0.18, tiltX: lean, upperTint: [h - 8, h, navajoBuff],
-      crestRelief: (u, v) => u * slope + v * lean - 2.5 * smoothstep(u, 0, width * 0.28),
+      crestDepth: blade ? 38 : 20,
+      crestRelief: (u, v) => u * slope + v * lean - (blade ? 14 : 2.5) * smoothstep(u, -width * .16, width * .28),
     });
   }
 
@@ -2191,7 +2223,7 @@ export function dressCanyon(root, ctx) {
     [416, 407, 35, 78, 0.42], [525, 365, 21, 48, -0.26],
     [496, 497, 30, 59, 0.73], [297, 555, 16, 65, -0.27],
     [43, 716, 4, 69, 0.27], [-87, 751, 27, 97, -0.3],
-    [30, -721, 22, 76, -0.46], [232, -687, 12, 61, 0.49],
+    [-50, -721, 22, 76, -0.46], [232, -687, 12, 61, 0.49],
     [-596, -123, 32, 81, -0.22], [-680, 68, 20, 88, 0.48],
     [-583, 230, 43, 67, 0.23],
   ].entries()) {
@@ -2416,50 +2448,13 @@ export function dressCanyon(root, ctx) {
   laSalMesh.name = "slickrock-lasal-mountains";
 
   // ===== 7. Graded River Road, Mileposts & Tiny Moving Pickup Truck =====
-  const roadPoints = [];
-  const roadFaces = [];
-  const roadUvs = [];
   const roadY = BASIN_Y + 0.52;
-  const roadSteps = 270;
-  const postMatrices = [];
-  const postMatHelper = new THREE.Object3D();
-
-  for (let i = 0; i <= roadSteps; i++) {
-    const z = THREE.MathUtils.lerp(-routeEndZ, routeEndZ, i / roadSteps);
-    const x = roadX(z);
-    roadPoints.push(x - 2.1, roadY, z, x + 2.1, roadY, z);
-    roadUvs.push(0, i * 0.4, 1, i * 0.4);
-    if (i > 0) {
-      const k = i * 2;
-      roadFaces.push(k - 2, k, k - 1, k - 1, k, k + 1);
-      if (i % 7 === 0) {
-        postMatHelper.position.set(x - 2.45, roadY + 0.35, z);
-        // 0.30 m, not 0.12: the road is ~180 m from the cap at 4.8 px/m, so the authored post
-        // was 0.58 px wide — sub-pixel, and it aliased into a dashed flicker along the strip.
-        postMatHelper.scale.set(0.30, 0.7, 0.30);
-        postMatHelper.rotation.set(0, 0, 0);
-        postMatHelper.updateMatrix();
-        postMatrices.push(postMatHelper.matrix.clone());
-      }
-    }
-  }
-
-  const roadGeo = new THREE.BufferGeometry();
-  roadGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPoints, 3));
-  roadGeo.setAttribute("uv", new THREE.Float32BufferAttribute(roadUvs, 2));
-  roadGeo.setIndex(roadFaces);
-  roadGeo.computeVertexNormals();
-  // The road was the one lit surface in the arena still running on `scene.fog` while the rock
-  // either side used the in-shader aerial, so road and rock parted company with distance; and
-  // it was a flat 0x524c47 with no map even though it carries real UVs. `weather` fixes both —
-  // same haze, and the shared macro map sampled through those UVs at road scale.
-  let asphaltMat = material(0x524c47, 0.92);
+  const { roadGeo, postMatrices } = buildRiverRoad(roadX, routeEndZ, roadY);
+  let asphaltMat = material(0xffffff, 0.92);
+  asphaltMat.vertexColors = true;
   asphaltMat = weather(asphaltMat, { isRoad: true });
   const asphalt = place(roadGeo, asphaltMat, 0, 0, 0);
   asphalt.name = "slickrock-river-road";
-  // The centre dashes are gone: a WebGL `LineSegments` is always one device pixel wide, so at
-  // ~180 m the dashes were sub-pixel aliasing noise rather than road markings. Nothing replaces
-  // them — the strip is 4.2 m of gravel at 4.8 px/m and never had the resolution to show a line.
 
   // Miniature desert pickup truck: merged vertex-colored body (1 draw) + spinning axle pairs (1 draw).
   const truckGroup = new THREE.Group();
@@ -2483,15 +2478,7 @@ export function dressCanyon(root, ctx) {
     geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  // Faded oxide red over dusty cream: the shipped bright red + cream at roughness 0.45 read as
-  // a product-lit toy at 460 ft down the canyon.
-  const bodyGeo = paintVertexColor(new THREE.BoxGeometry(1.45, 0.65, 3.2).translate(0, 0.5, 0), 0xa8452c);
-  const cabGeo = paintVertexColor(new THREE.BoxGeometry(1.32, 0.56, 1.25).translate(0, 1.05, 0.35), 0xdfd6c2);
-  const glassGeo = paintVertexColor(new THREE.BoxGeometry(1.35, 0.34, 1.05).translate(0, 1.0, 0.4), 0x1b2630);
-  const truckMergedGeo = mergeGeometries([bodyGeo, cabGeo, glassGeo], false);
-  bodyGeo.dispose();
-  cabGeo.dispose();
-  glassGeo.dispose();
+  const truckMergedGeo = buildPickupBody(paintVertexColor);
   const axleWheelL = new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8).rotateZ(Math.PI / 2).translate(-0.7, 0, 0);
   const axleWheelR = new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8).rotateZ(Math.PI / 2).translate(0.7, 0, 0);
   const axleGeo = mergeGeometries([axleWheelL, axleWheelR], false);
@@ -2522,6 +2509,12 @@ export function dressCanyon(root, ctx) {
   const juniperFoliage = [];
   const cottonwoodFoliage = [];
   const trunks = [];
+  // Keep each tree together across quality tiers. The three instance
+  // lists contain different numbers of parts and cannot be cut separately.
+  const extraTrunks = [], extraJunipers = [], extraCottonwoods = [];
+  function keepTree(x, z) {
+    return scatterUnit(x, z, 31) < .45;
+  }
   const dummy = new THREE.Object3D();
 
   function stamp(batch, x, y, z, sx, sy, sz, yaw = 0, tilt = 0) {
@@ -2535,19 +2528,23 @@ export function dressCanyon(root, ctx) {
   function addJuniper(x, y, z, s) {
     const yaw = rand() * Math.PI * 2;
     const tilt = (rand() - 0.5) * 0.36;
-    stamp(trunks, x, y + s * 0.5, z, s * 0.20, s * 1.15, s * 0.19, yaw, tilt);
+    const keep = keepTree(x, z);
+    const wind = scatterUnit(x, z, 24);
+    const height = .71 + wind * .53;
+    stamp(keep ? trunks : extraTrunks, x, y + s * 0.42 * height, z, s * .17, s * 1.32 * height, s * .16, yaw, tilt);
     for (let j = 0; j < 6; j++) {
       const a = yaw + j * 2.25;
       // Offset the crown with the trunk lean and break up the circular canopy.
       const spread = Math.cos(a - yaw);
-      const r = s * (j === 0 ? 0.08 : 0.62 + 0.17 * spread);
+      const r = s * (j === 0 ? 0.08 : 0.66 + .29 * spread);
+      const drift = s * (.22 * spread + .38 * wind);
       stamp(
-        juniperFoliage,
-        x + Math.cos(a) * r - s * tilt * Math.cos(yaw),
-        y + s * (j === 0 ? 1.38 : 0.92 + rand() * 0.34 - 0.16 * spread),
+        keep ? juniperFoliage : extraJunipers,
+        x + Math.cos(a) * r + (drift - s * tilt) * Math.cos(yaw),
+        y + s * height * (j === 0 ? 1.56 : 0.96 + rand() * 0.48 - 0.25 * spread),
         z + Math.sin(a) * r + s * tilt * Math.sin(yaw),
         s * (0.78 + rand() * 0.25),
-        s * (0.52 + rand() * 0.2),
+        s * height * (0.57 + rand() * .24),
         s * (0.76 + rand() * 0.22),
         a,
       );
@@ -2556,14 +2553,15 @@ export function dressCanyon(root, ctx) {
 
   function addCottonwood(x, y, z, s) {
     const yaw = rand() * Math.PI * 2;
-    stamp(trunks, x, y + s * 0.9, z, s * 0.24, s * 1.9, s * 0.24, yaw, 0.06);
+    const keep = keepTree(x, z);
+    stamp(keep ? trunks : extraTrunks, x, y + s * .82, z, s * .21, s * 2.20, s * .21, yaw, .12);
     for (let j = 0; j < 7; j++) {
       const a = yaw + j * 2.1;
       const r = s * (j < 2 ? 0.2 : 0.85);
       stamp(
-        cottonwoodFoliage,
+        keep ? cottonwoodFoliage : extraCottonwoods,
         x + Math.cos(a) * r,
-        y + s * (1.85 + (j === 0 ? 0.65 : rand() * 0.45)),
+        y + s * (1.69 + (j === 0 ? 1.13 : rand() * .79 + .24 * Math.cos(a))),
         z + Math.sin(a) * r,
         s * (0.95 + rand() * 0.35),
         s * (0.78 + rand() * 0.25),
@@ -2583,33 +2581,37 @@ export function dressCanyon(root, ctx) {
     return v - Math.floor(v);
   };
 
-  // Plant Utah junipers & angular talus boulders naturally on the upper cliff ledge pockets.
-  for (let i = 0; i < upperLedgeSpots.length; i++) {
-    const spot = upperLedgeSpots[i];
-    const bScale = 0.48 + rand() * 0.85;
-    const yaw = rand() * 6.28;
-    if (scatterUnit(spot.x, spot.z, 11) < 0.55) {
-      stamp(stones, spot.x, spot.y + bScale * 0.18, spot.z, bScale * 1.35, bScale * 0.55, bScale, yaw);
-    }
-    const unit = scatterUnit(spot.x, spot.z, 1);
-    if (unit < 0.34) {
-      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.58 + unit * 1.5);
+  // Sample the exposed shelf on the rendered skin. The planting hints
+  // follow the coarser collision shell, sometimes a metre outside a cut.
+  const ledgeProbe = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 5);
+  const ledgeSage = [];
+  function dressShelf(spots, lower) {
+    for (const spot of spots) {
+      const { angle, x, z } = spot;
+      const pocket = Math.sin(angle * 5 + (lower ? 1.4 : 0)) + .57 * Math.cos(angle * 9);
+      const size = lower ? .72 + rand() * 1.2 : .48 + rand() * .85;
+      const yaw = rand() * 6.28;
+      const unit = scatterUnit(x, z, lower ? 2 : 1);
+      const tree = unit < (lower ? .27 : .34);
+      ledgeProbe.ray.origin.set(x, spot.y + 2.5, z);
+      const ground = ledgeProbe.intersectObject(butteCliff, false)[0]?.point.y;
+      if (ground !== undefined && pocket > -.82) {
+        if (tree && pocket > -.05) {
+          addJuniper(x, ground - .15, z, lower ? .66 + unit * 1.9 : .58 + unit * 1.5);
+          continue;
+        }
+        if (scatterUnit(x, z, lower ? 12 : 11) < .39) {
+          const apron = pocket < 0;
+          stamp(stones, x, ground - size * .07, z, size * (apron ? 1.47 : 1.09),
+            size * (apron ? .44 : .65), size * .82, yaw, .18 * Math.sin(yaw));
+        } else ledgeSage.push({ x, y: ground, z });
+      }
+      // A skipped tree must not move the river groves or convoy.
+      if (tree) for (let k = 0; k < 25; k++) rand();
     }
   }
-
-  // Plant fractured talus slabs on the lower 200-ft rock shelf pockets.
-  for (let i = 0; i < lowerLedgeSpots.length; i++) {
-    const spot = lowerLedgeSpots[i];
-    const bScale = 0.72 + rand() * 1.2;
-    const yaw = rand() * 6.28;
-    if (scatterUnit(spot.x, spot.z, 12) < 0.55) {
-      stamp(stones, spot.x, spot.y + bScale * 0.18, spot.z, bScale * 1.35, bScale * 0.58, bScale * 1.05, yaw);
-    }
-    const unit = scatterUnit(spot.x, spot.z, 2);
-    if (unit < 0.27) {
-      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.66 + unit * 1.9);
-    }
-  }
+  dressShelf(upperLedgeSpots, false);
+  dressShelf(lowerLedgeSpots, true);
 
   // Scatter junipers & boulders across outer landmark benches (keep arch window opening 100% open & west benches sparse).
   const benchClusters = [
@@ -2664,13 +2666,17 @@ export function dressCanyon(root, ctx) {
 
   // Low sage grows in scattered pockets. Keep it in the juniper batch and
   // use a separate seed so the road, river and traffic keep their layouts.
+  const lowTrunks = trunks.length, lowJunipers = juniperFoliage.length, lowCottons = cottonwoodFoliage.length;
+  trunks.push(...extraTrunks);
+  juniperFoliage.push(...extraJunipers);
+  cottonwoodFoliage.push(...extraCottonwoods);
   const firstSage = juniperFoliage.length;
   const scrubRand = makeRng(51709);
   function sage(x, y, z, size) {
     const yaw = scrubRand() * Math.PI * 2;
     stamp(juniperFoliage, x, y + size * 0.18, z, size, size * 0.58, size * 0.76, yaw);
   }
-  for (const spot of [...upperLedgeSpots, ...lowerLedgeSpots]) {
+  for (const spot of ledgeSage) {
     if (scatterUnit(spot.x, spot.z, 1) > 0.62) sage(spot.x, spot.y, spot.z, 0.45 + scrubRand() * 0.55);
   }
   for (let i = 0; i < 140; i++) {
@@ -2728,6 +2734,52 @@ export function dressCanyon(root, ctx) {
         size * 1.25, size * 0.47, size, debrisRng() * 3, debrisRng() * 0.38);
     }
   }
+  // River bars follow the inside of the bends. Use the existing stone
+  // batch and leave a clear channel around the raft and paddle envelope.
+  const bars = [];
+  for (let site = -330; site < 334; site += 19 + debrisRng() * 21) {
+    const side = Math.sin(site * .073 + 1.2) > 0 ? 1 : -1;
+    for (let j = 0; j < 18; j++) {
+      const z = site + (debrisRng() - .5) * 22;
+      const shore = 6.9 + 1.24 * Math.sin(z * .037);
+      const offset = Math.max(6.2, shore + 4.8 * debrisRng() - .5);
+      const x = riverX(z) + side * offset;
+      if (Math.abs(x - roadX(z)) < 5) continue;
+      const scale = j < 3 ? 1.2 + debrisRng() * .85 : .36 + debrisRng() * .73;
+      const ground = sampleBasinHeight(x, z);
+      const y = Math.max(ground, waterY - scale * .23);
+      stamp(j < 3 ? bars : rubble, x, y, z, scale * .82, scale * .66, scale * 1.35,
+        .46 * Math.cos(z * .05) + .54 * debrisRng(), .26 - .48 * debrisRng());
+    }
+  }
+  mainSlabs.push(...bars);
+  // Bake the grove shadows into the channel's vertex colors. Each row
+  // is ordered along Z, so only visit neighboring cross sections. Only
+  // the trees shared across tiers may darken the shared sand geometry.
+  const bank = basin.geometry.attributes;
+  const groundPoint = new THREE.Vector3();
+  const crownSize = new THREE.Vector3();
+  for (let t = 0; t < lowTrunks; t++) {
+    const trunk = trunks[t];
+    groundPoint.setFromMatrixPosition(trunk);
+    if (groundPoint.y > BASIN_Y + 10) continue;
+    const h = crownSize.setFromMatrixScale(trunk).y;
+    const radius = 2.7 + .86 * h;
+    const x = groundPoint.x - sunDirection.x * h;
+    const z = groundPoint.z - sunDirection.z * h;
+    let lo = 0, hi = bank.position.count;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (bank.position.getZ(mid) < z - radius) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < bank.position.count && bank.position.getZ(i) <= z + radius; i++) {
+      const dx = bank.position.getX(i) - x, dz = bank.position.getZ(i) - z;
+      const shade = 1 - smoothstep(dx * dx + dz * dz, 0, radius * radius);
+      if (shade > 0) bank.color.setXYZ(i, bank.color.getX(i) * (1 - .55 * shade),
+        bank.color.getY(i) * (1 - .47 * shade), bank.color.getZ(i) * (1 - .34 * shade));
+    }
+  }
   const oldLowStoneCount = Math.ceil(stones.length * 0.45);
   stones.splice(oldLowStoneCount, 0, ...mainSlabs);
   stones.push(...rubble);
@@ -2748,8 +2800,32 @@ export function dressCanyon(root, ctx) {
     return mesh;
   }
 
-  const talusRed = material(0xa85f44, 0.96);
-  const boulderMesh = makeInstanced(new THREE.DodecahedronGeometry(1, 0), talusRed, stones, "slickrock-talus-boulders");
+  // Angular slabs shear along the same pale bedding planes as the walls.
+  // Pinch the darker foot, then bevel the crown to take a thin sunlit edge.
+  const slab = new THREE.CylinderGeometry(1, 1, 2, 7, 3);
+  const vertices = slab.attributes.position;
+  const bedTint = new THREE.Float32BufferAttribute(new Float32Array(vertices.count * 3), 3);
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
+    const r = (y > .9 ? .73 : y < -.9 ? .78 : 1) * (1 + .16 * x - .18 * z * x);
+    vertices.setXYZ(i, x * r + .14 * y, y * .82 + .15 * x - .13 * z, z * r);
+    c.setHex(y > .9 ? 0xc58461 : y > 0 ? 0xad6a4f : y > -.9 ? 0x8b4836 : 0x5e372f);
+    bedTint.setXYZ(i, c.r, c.g, c.b);
+  }
+  slab.computeVertexNormals();
+  slab.setAttribute("color", bedTint);
+  const talusRed = material(0xffffff, .96);
+  talusRed.vertexColors = true;
+  talusRed.flatShading = true;
+  const boulderMesh = makeInstanced(slab, talusRed, stones, "slickrock-talus-boulders");
+  for (let i = 0; i < stones.length; i++) {
+    const m = stones[i].elements;
+    const wet = m[13] < BASIN_Y - .35;
+    const shelf = m[13] > -70 && Math.hypot(m[12], m[14]) < 42;
+    const tint = wet ? 0x998f89 : shelf ? 0xc39184 : 0xfff7e8;
+    c.setHex(tint).multiplyScalar(.70 + .39 * scatterUnit(m[12], m[14], 21));
+    boulderMesh.setColorAt(i, c);
+  }
   // Mottled foliage with dark interiors and sun-bleached tips. Mipmaps
   // blend the small leaf clusters when viewed from the track.
   const leaves = new Uint8Array(64 * 64 * 4);
@@ -2778,7 +2854,39 @@ export function dressCanyon(root, ctx) {
   }
   const cottonMesh = makeInstanced(new THREE.IcosahedronGeometry(1, 1), cottonMat, cottonwoodFoliage, "slickrock-cottonwoods");
   const trunkMesh = makeInstanced(new THREE.CylinderGeometry(0.65, 1.0, 1.0, 5), material(0x5a4534, 0.95), trunks, "slickrock-trunks");
-  const postMesh = makeInstanced(new THREE.BoxGeometry(1, 1, 1), material(0x8c877c, 0.85), postMatrices, "slickrock-road-posts");
+  // The highline and roadside use the same weathered posts. Retain the
+  // two braced anchors on Low when the less visible road posts disappear.
+  const supports = [];
+  const hardware = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  function beam(from, to, w, hex) {
+    const delta = to.clone().sub(from);
+    dummy.position.lerpVectors(from, to, .5);
+    dummy.scale.set(w, delta.length(), w);
+    dummy.quaternion.setFromUnitVectors(up, delta.normalize());
+    dummy.updateMatrix();
+    supports.push(dummy.matrix.clone());
+    hardware.push(hex);
+  }
+  for (const end of [highline.start, highline.end]) {
+    const back = Math.sign(end.z);
+    const head = end.clone().add(new THREE.Vector3(0, .32, 0));
+    beam(head, end.clone().add(new THREE.Vector3(0, -3.4, 0)), .37, 0x785137);
+    for (const side of [-1, 1]) {
+      const foot = end.clone().add(new THREE.Vector3(side * 1.2, -3.5, 2.6 * back));
+      beam(end, foot, .24, 0x654535);
+    }
+    beam(end.clone().add(new THREE.Vector3(0, -.24, 0)), head, .47, 0xd37a32);
+    beam(head, head.clone().add(new THREE.Vector3(0, .12, 0)), .51, 0xf0c87c);
+    // Two steel collars and a protective sleeve at the loaded end.
+    for (const drop of [.12, .68]) {
+      beam(end.clone().add(new THREE.Vector3(0, -drop, 0)),
+        end.clone().add(new THREE.Vector3(0, -drop - .12, 0)), .49, 0x403c37);
+    }
+  }
+  const postMesh = makeInstanced(new THREE.BoxGeometry(1, 1, 1), material(0xffffff, .85),
+    [...supports, ...postMatrices], "slickrock-road-posts");
+  for (let i = 0; i < postMesh.count; i++) postMesh.setColorAt(i, c.setHex(hardware[i] ?? 0x8f7860));
 
   const fullBoulderCount = stones.length;
   const fullJuniperCount = juniperFoliage.length;
@@ -2809,19 +2917,29 @@ export function dressCanyon(root, ctx) {
       uniform vec3 uSlickrockSun;
       ${AERIAL_PERSPECTIVE}\n`
       + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-        float bank = smoothstep(0.01, 0.18, min(channelUv.x, 1.0 - channelUv.x));
+        float bank = smoothstep(0.07, 0.29, min(channelUv.x, 1.0 - channelUv.x));
         float along = channelUv.y * 1.3 - riverFlow;
-        float wideRipple = sin(along + channelUv.x * 18.0 + sin(channelUv.x * 10.0) * 1.3);
+        // Quiet pools alternate with riffles. Curl the faster threads of
+        // current around the bars and keep foam out of the still reaches.
+        float bar = sin(channelUv.y * 0.93 + sin(channelUv.y * 0.37) * 2.1);
+        float eddy = sin(channelUv.x * 25.0 + bar * 1.8 + sin(along * 0.6) * 0.85);
+        float wideRipple = sin(along * 2.5 + channelUv.x * 11.0 + eddy * 1.35);
         float fineRipple = sin(along * 3.0 - channelUv.x * 54.0 + wideRipple * 0.45);
         float detailFade = 1.0 - smoothstep(0.55, 2.8, fwidth(along * 3.0 - channelUv.x * 54.0));
-        diffuseColor.rgb = mix(vec3(0.11, 0.18, 0.15), vec3(0.20, 0.32, 0.26), bank);
-        diffuseColor.rgb *= 1.0 + (wideRipple * 0.06 + fineRipple * detailFade * 0.025) * bank;`)
+        float rapid = smoothstep(0.30, 0.92, bar + 0.22 * eddy);
+        float chop = sin(channelUv.y * 29.0 - riverFlow * 4.0 + eddy * 4.0 + 2.1 * fineRipple);
+        float chopFade = 1.0 - smoothstep(0.6, 2.6, fwidth(channelUv.y * 29.0));
+        float crest = smoothstep(0.54, 1.28, wideRipple + 0.48 * fineRipple + 0.29 * eddy + 0.68 * chop * chopFade);
+        float froth = rapid * crest * detailFade;
+        vec3 pool = mix(vec3(0.060, 0.135, 0.119), vec3(0.078, 0.25, 0.228), bank);
+        pool *= 1.0 + 0.13 * eddy + 0.09 * wideRipple + 0.05 * fineRipple * detailFade + .085 * chop * chopFade;
+        diffuseColor.rgb = mix(pool, vec3(0.62, 0.78, 0.68), froth * 0.87);`)
       .replace("#include <normal_fragment_maps>", `
         vec3 channelTangent = dFdy(canyonPoint) * dFdx(channelUv.x) - dFdx(canyonPoint) * dFdy(channelUv.x);
         vec3 flowAxis = normalize(channelTangent * sign(channelTangent.z) + vec3(0.0, 0.0, 1e-7));
         vec3 across = vec3(flowAxis.z, 0.0, -flowAxis.x);
         vec3 waterNormal = normalize(vec3(0.0, 1.0, 0.0) + bank * (
-          flowAxis * wideRipple * 0.032 + across * fineRipple * detailFade * 0.023));
+          (flowAxis * wideRipple * 0.043 + across * fineRipple * detailFade * 0.037) * (1.0 + rapid)));
         normal = normalize(mat3(viewMatrix) * waterNormal);`)
       .replace("#include <opaque_fragment>", `
         vec3 viewDir = normalize(cameraPosition - canyonPoint);
@@ -2925,13 +3043,18 @@ export function dressCanyon(root, ctx) {
       const avgR = (site.rx + site.rz) / 2;
       const idx = jeepSpecs.length;
       const rig = buildJeepPose(idx % 2 === 0);
+      // Share one circuit per mesa. The second crawler used to meet
+      // the leader head-on twice per lap. Retain the per-rig seed draws.
+      const phase = rand() * Math.PI * 2;
+      const speed = (2.6 / avgR) * (0.85 + 0.3 * rand());
+      const leader = jeepSpecs[idx - k];
       jeepSpecs.push({
         ...site,
         ...rig,
         paintHex: jeepPaintHexes[idx % jeepPaintHexes.length],
-        dir: (si + k) % 2 === 0 ? 1 : -1,
-        phase: rand() * Math.PI * 2 + k * Math.PI,
-        w: (2.6 / avgR) * (0.85 + 0.3 * rand()),
+        dir: si % 2 === 0 ? 1 : -1,
+        phase: k ? leader.phase + Math.PI : phase,
+        w: k ? leader.w : speed,
       });
     }
   }
@@ -3231,11 +3354,11 @@ export function dressCanyon(root, ctx) {
       const s = jeepSpecs[i];
       jeepXZ(s, t, jp0);
       jeepXZ(s, t + 0.3, jp1);
-      s.group.position.set(jp0.x, s.y + 0.04, jp0.z);
+      s.group.position.set(jp0.x, s.y, jp0.z);
       s.group.rotation.set(
-        0.05 * Math.sin(t * 0.9 + i * 1.7),
+        0.012 * Math.sin(t * 0.9 + i * 1.7),
         Math.atan2(jp1.x - jp0.x, jp1.z - jp0.z),
-        0.07 * Math.sin(t * 1.3 + i * 2.9),
+        0.014 * Math.sin(t * 1.3 + i * 2.9),
       );
       s.group.updateMatrix();
       jeepPaintInst.setMatrixAt(i, s.group.matrix);
@@ -3272,7 +3395,7 @@ export function dressCanyon(root, ctx) {
     const low = knobs?.skyExtras === false;
     const detailed = knobs?.dustMul >= 1 && knobs?.skyExtras !== false;
     heatScale = low ? 0 : (knobs?.dustMul < 1 ? 0.5 : 1);
-    if (detailed && !relief) relief = buildCanyonRelief(root, sunDirection);
+    if (detailed && !relief) relief = buildCanyonRelief(root, sunDirection, jeepSites);
     relief?.select(detailed);
     cartDust.applyQualityTier(knobs);
     const tierChanged = lowTier !== low;
@@ -3289,10 +3412,10 @@ export function dressCanyon(root, ctx) {
     truckGroup.visible = !low;
     boulderMesh.count = low ? lowBoulderCount : fullBoulderCount;
     // Low keeps its original tree budget and omits the extra sage at the tail.
-    juniperMesh.count = low ? Math.ceil(firstSage * 0.45) : fullJuniperCount;
-    cottonMesh.count = low ? Math.ceil(fullCottonCount * 0.45) : fullCottonCount;
-    trunkMesh.count = low ? Math.ceil(fullTrunkCount * 0.45) : fullTrunkCount;
-    postMesh.visible = !low;
+    juniperMesh.count = low ? lowJunipers : fullJuniperCount;
+    cottonMesh.count = low ? lowCottons : fullCottonCount;
+    trunkMesh.count = low ? lowTrunks : fullTrunkCount;
+    postMesh.count = supports.length + (low ? 0 : postMatrices.length);
     skyMat.uniforms.cloudStrength.value = low ? 0.45 : 1.0;
     if (tierChanged) update(lastTime);
   }

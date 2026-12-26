@@ -1,6 +1,6 @@
 import * as T from "three";
 
-export function buildCanyonRelief(root, sun) {
+export function buildCanyonRelief(root, sun, trails = []) {
   function subdivide(source) {
     const geo = new T.BufferGeometry();
     const arrays = Object.entries(source.attributes).map(([name, attr]) =>
@@ -66,7 +66,11 @@ export function buildCanyonRelief(root, sun) {
       const chips=sin(x*2.57-y*.74+z)*cos(z*1.57+y*2.84)+.45*cos(x*4.3+z*3.1-y*1.37);
       const strength=mask*(.68+.32*arch)*(1-.72*span)*(1-.48*abs(normal.y));
       const offset=strength*(.75*shelf-1.52*channel+.53*fluting+.29*chips);
-      p.setXYZ(i,x+normal.x*offset,y+normal.y*offset,z+normal.z*offset);
+      // Retain the color relief on crawler trails. Displacing their flat
+      // triangles would lift the wheels clear of the rock on alternate laps.
+      const deck = y > 0 && trails.some(site => y === site.y
+        && Math.abs(x - site.cx) < site.rx * 3 && Math.abs(z - site.cz) < site.rz * 4);
+      if (!deck) p.setXYZ(i,x+normal.x*offset,y+normal.y*offset,z+normal.z*offset);
       const value=1+mask*(.11*shelf-.32*channel+.09*chips+.08*fluting);
       c.setXYZ(i,c.getX(i)*value,c.getY(i)*value,c.getZ(i)*value);
     }
