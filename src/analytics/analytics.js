@@ -30,6 +30,7 @@
 
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import { readBuildInfo } from "../utils/buildInfo.js";
+import { postReport } from "../utils/postReport.js";
 
 /** Queue bound — overflow beyond this drops the newest event (and counts the drop). */
 const QUEUE_MAX = 64;
@@ -54,19 +55,7 @@ const beaconSink = {
   name: "beacon",
   send(payload) {
     try {
-      const body = JSON.stringify(payload);
-      if (
-        navigator.sendBeacon &&
-        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }))
-      ) {
-        return;
-      }
-      fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        keepalive: true,
-      }).catch(() => {});
+      postReport(ENDPOINT, JSON.stringify(payload));
     } catch {
       /* transport must never throw into gameplay */
     }

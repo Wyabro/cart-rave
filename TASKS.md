@@ -24,6 +24,8 @@ Prepare hardware and test routes while W3–5 are underway. Repeat affected chec
 
 ### Current work
 
+**DESK-01 · Review · Claude.** Outcome: error reports, stats and crash reports leave the desktop app. It asks for the stronger graphics chip, caches compiled code, holds the screen on for two minutes after controller input and no longer loads the website trackers. The privacy page opens on desktop. Owned files: electron/reports.cjs, keepAwake.cjs, main.cjs, preload.cjs, postReport.js, errorReporter.js, analytics.js, glitchPlatform.js, input.js, index.html, privacy page, tests. Invariants: physics, netcode, saves and the browser build's reports unchanged. Proof: `node scripts/check-desktop-reports.mjs` after packing. Wyatt checks a two-GPU laptop and launch time. Independent review open.
+
 **ROOM-ART-1 · Review · Claude.** Break Room forms and paint pass, merged into local `cart-clash` at 0d0aad79. Reshaped the stations and corner furniture, added a water cooler, painted walls, wood, cork and wear, and ran floor and side walls up to the Free Drive camera. The punch clock is a wall time clock with a card rack; each locker has a name and one keepsake; the microwave counts down, sparks, and serves a kickable burrito when its counter is rammed. Drive limits unchanged. Build and 4,214 tests passed. Wyatt reviews the look.
 
 **HOP-03 · Review · Codex.** Approved +75% and basket motion in local cart-clash at 948ee8f2. [Driving and QA](docs/planning/drift.md#regular-game) passed. Independent review complete. Two-PC relay open.
