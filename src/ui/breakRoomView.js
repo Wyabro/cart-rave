@@ -8,7 +8,7 @@ import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { looks } from "./cupLooks.js";
 import { complaintForm } from "../effects/complaintForm.js";
 import { loadSoup } from "../levels/produceProps.js";
-import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "./cartPreviewGltf.js";
+import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf, prefetchPreviewCartGltf } from "./cartPreviewGltf.js";
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { getActiveGamepad } from "../input.js";
@@ -51,7 +51,10 @@ function addCart(scene, cart, look, id, progress) {
 
 export function createBreakRoomView(canvas, progress, actions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler", "cup", "bin", "toolcart", "wetfloor", "tug"] });
+  const room = buildBreakRoom(progress, {
+    stock: ["vending", "coffee", "cooler", "cup", "bin", "toolcart", "wetfloor", "tug"],
+    cartSource: prefetchPreviewCartGltf("rave"),
+  });
   const { scene } = room;
   const camera = new THREE.PerspectiveCamera(46, 1, .12, 60);
   const controls = new Set();

@@ -52,7 +52,12 @@ describe("red cart pusher", () => {
     const unit = harness();
     await unit.ready;
     expect(new Box3().setFromObject(unit.p,true).min.y).toBeCloseTo(0,5);
-    expect(unit.p.getObjectByName("Bumpers")).toBeDefined();
+    for (const name of ["Enamel","Hardware","Bumpers"]) {
+      const {material,geometry} = unit.p.getObjectByName(name);
+      expect(material.userData.cartWear).toBe(true);
+      expect(material.roughnessMap).toBeTruthy();
+      expect(geometry.boundingBox.min.y).toBeGreaterThanOrEqual(-1e-6);
+    }
     unit.roll(1);
     unit.dispose();
   });

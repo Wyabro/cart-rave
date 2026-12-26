@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Box3, BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import { Box3, BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from "three";
 import * as stockProps from "../../src/levels/stockProps.js";
 import { buildBreakRoom } from "../../src/levels/breakRoom.js";
 
@@ -149,6 +149,64 @@ describe("Employee break room", () => {
     expect(hemi.intensity).toBeCloseTo(1.05, 2);
     expect(room.scene.background.getHex()).toBe(0x141528);
     room.dispose();
+  });
+
+  it("borrows the player cart atlas, rolls 36 tires and releases only local copies", async () => {
+    const cart=new Group(), geometry=new BoxGeometry(.3,.3,.1);
+    const material=new MeshStandardMaterial({map:new Texture()});
+    const source=[material,geometry,material.map].map(asset=>vi.spyOn(asset,"dispose"));
+    for(let i=0;i<24;i++){
+      const part=new Mesh(geometry,material);
+      part.name="tripo_part_"+i;
+      part.position.set(i*.01,0,.3);
+      cart.add(part);
+    }
+    const room=buildBreakRoom({}, {cartSource:Promise.resolve(cart)});
+    await room.ready;
+    const train=room.scene.getObjectByName("Cart return");
+    const baskets=train.getObjectByName("Return baskets"), wheels=train.getObjectByName("Return wheels");
+    expect(baskets.count).toBe(9);
+    expect(baskets.material.map).toBe(material.map);
+    expect(baskets.geometry).not.toBe(geometry);
+    expect(wheels.count).toBe(36);
+    const positions=wheels.instanceMatrix.array.slice();
+    room.update(.01,1);
+    expect(wheels.instanceMatrix.array).not.toEqual(positions);
+    room.update(.01,0);
+    expect(wheels.instanceMatrix.array).toEqual(positions);
+    const local=[wheels,wheels.geometry,wheels.material,baskets.geometry,baskets.material]
+      .map(asset=>vi.spyOn(asset,"dispose"));
+    room.dispose();
+    for(const dispose of local)expect(dispose).toHaveBeenCalledOnce();
+    for(const dispose of source)expect(dispose).not.toHaveBeenCalled();
+    expect(cart.children).toHaveLength(24);
+    const still=buildBreakRoom({reducedMotion:true},{cartSource:Promise.resolve(cart)});
+    await still.ready;
+    const paused=still.scene.getObjectByName("Return wheels");
+    const version=paused.instanceMatrix.version;
+    still.update(.25,7);
+    still.update(.25,20);
+    expect(paused.instanceMatrix.version).toBe(version);
+    expect(still.scene.getObjectByName("Cart return").visible).toBe(true);
+    still.dispose();
+    for(const dispose of source)expect(dispose).not.toHaveBeenCalled();
+    material.dispose();geometry.dispose();material.map.dispose();
+  });
+
+  it("keeps the fallback train when loading fails and ignores late arrivals", async () => {
+    const warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+    try{
+      const room=buildBreakRoom({}, {cartSource:Promise.reject(new Error("offline"))});
+      await room.ready;
+      const cart=room.scene.getObjectByName("Cart return");
+      expect(cart.children.some(group=>group.isGroup&&group.visible&&group.children.length>0)).toBe(true);
+      expect(warn).toHaveBeenCalled();
+      room.dispose();
+      const closed=buildBreakRoom({}, {cartSource:Promise.resolve(new Group())});
+      closed.dispose();
+      await closed.ready;
+      expect(meshData(closed.scene)).toHaveLength(0);
+    }finally{warn.mockRestore();}
   });
 
   it("keeps a single motionless cart train and steady tube under reduced motion", () => {

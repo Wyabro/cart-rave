@@ -1,6 +1,7 @@
 import { publicUrl } from "../utils/publicUrl.js";
 import { loadStockProp } from "./stockProps.js";
 import { createRedPusher } from "./redPusher.js";
+import { buildCartReturn, returnShadows } from "./cartReturn.js";
 import { staffParking, burritoGeometry } from "../progression/breakRoomDrive.js";
 import { bananaGeometry, looseBanana } from "./displayBananas.js";
 import { chapterOf } from "../progression/cupChapters.js";
@@ -1848,26 +1849,28 @@ function buildLot(root,kit) {
   // The attendant is deliberately unlabelled until the secret ending.
   const train=group(lot);
   train.name="Cart return";
+  const fallback=new THREE.Group();
   for(let i=0;i<9;i++){
     const x=.68+i*.427;
-    box(train,steel,x,1.264,0,.514,.045,.35);
-    box(train,steel,x,1.679,0,.571,.042,.423);
-    box(train,i%2?yellow:mint,x-.22,1.69,.01,.094,.066,.425);
-    box(train,steel,x,1.433,.18,.509,.04,.034);
+    box(fallback,steel,x,1.264,0,.514,.045,.35);
+    box(fallback,steel,x,1.679,0,.571,.042,.423);
+    box(fallback,i%2?yellow:mint,x-.22,1.69,.01,.094,.066,.425);
+    box(fallback,steel,x,1.433,.18,.509,.04,.034);
     for(const side of [-1,1]){
-      box(train,steel,x+side*.222,1.46,.169,.031,.44,.032).rotation.z=side*-.136;
-      drum(train,ink,x+side*.14,1.112,.17,.099,.064,true);
+      box(fallback,steel,x+side*.222,1.46,.169,.031,.44,.032).rotation.z=side*-.136;
+      drum(fallback,ink,x+side*.14,1.112,.17,.099,.064,true);
     }
   }
-  kit.batch(train);
-  return train;
+  kit.batch(fallback);
+  train.add(fallback);
+  return {train,fallback};
 }
 
 /**
  * @param {{chapter?:number, earlDefeated?:boolean, completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
- * @param {{stock?: string[]}} [options] Load only the props visible in the scene.
+ * @param {{stock?: string[], cartSource?: Promise<THREE.Group>}} [options] Load only the props visible in the scene.
  */
-export function buildBreakRoom(progress={}, {stock=[]}={}) {
+export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x141528);
@@ -1920,7 +1923,7 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
     kit.batch(fixtures);
   }
   const {door,hardware}=staffCorner(set,kit,p);
-  const train=buildLot(set,kit);
+  const {train,fallback}=buildLot(set,kit);
   train.removeFromParent();
   const attendant=new THREE.Group();
   attendant.name="Lunch break";
@@ -1928,7 +1931,27 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
   const scale=.49;
   pusher.p.scale.setScalar(scale);
   pusher.p.position.set(-.102,1,0);
-  const ready=Promise.all([refreshments(),pusher.ready]);
+  let carts;
+  async function loadCartReturn() {
+    if(!cartSource)return;
+    try {
+      const [source,{MeshoptSimplifier}]=await Promise.all([cartSource,import("meshoptimizer/simplifier")]);
+      await MeshoptSimplifier.ready;
+      if(abort.signal.aborted)return;
+      carts=buildCartReturn(source,MeshoptSimplifier);
+      if(carts){
+        assets.add(carts);
+        const shadows=kit.group(train);
+        returnShadows(shadows,kit.art);
+        kit.batch(shadows);
+        train.add(carts.root);
+        fallback.visible=false;
+      }
+    } catch(error) {
+      if(!abort.signal.aborted)console.warn("[Break room] using fallback carts",error);
+    }
+  }
+  const ready=Promise.all([refreshments(),pusher.ready,loadCartReturn()]);
   if(p.secretWin) {
     // A sandwich rests on the tray of the pusher during the quiet postgame visit.
     const tray=kit.group(scene);
@@ -1970,6 +1993,7 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
     const loop=t%29;
     train.position.set(p.reducedMotion ? -.88 : loop*1.18-6.91,0,-6.93);
     train.visible=loop<8.8;
+    if(train.visible)carts?.roll(loop*1.18);
     attendant.position.copy(train.position);
     attendant.visible=train.visible;
     if(lunch) lunch.visible=loop>=14 && loop<24;

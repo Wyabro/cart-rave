@@ -10,6 +10,7 @@ const licenses = {
   gsap: null,
   "lottie-web": "LICENSE.md",
   howler: "LICENSE.md",
+  meshoptimizer: "LICENSE.md",
   nipplejs: null,
   partysocket: "LICENSE.txt",
   "event-target-polyfill": "LICENSE",
