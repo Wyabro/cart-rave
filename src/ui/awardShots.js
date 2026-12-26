@@ -15,7 +15,8 @@ export const awardBeats=[
 export function directAward(steady=false){
   const timeline=gsap.timeline({paused:true});
   for(const b of awardBeats)timeline.addLabel(b.id,b.startSec);
-  const c={sweep:0,push:0,raise:0,read:0,follow:0,focus:0,stroke:0,turn:0,react:0,back:0,shine:0,finish:0};
+  const c={sweep:0,push:0,raise:0,read:0,follow:0,focus:0,stroke:0,turn:0,react:0,back:0,shine:0,finish:0,
+    buff:0,falter:0,startle:0};
   function track(key,...steps){
     let value=c[key];
     for(const [at,duration,next] of steps){
@@ -31,6 +32,12 @@ export function directAward(steady=false){
   track("follow",[4.42,.56,1],[5.49,.64,.3],[6.41,.6,1],[7.12,.62,.1]);
   track("stroke",[4,.92,1],[4.92,.92,0],[5.84,.92,1],[6.76,.92,0]);
   track("turn",[3.84,3.98,Math.PI*6]);
+  if(!steady){
+    // Dennis yields to the pad, settling back a beat after each downstroke.
+    track("buff",[4.12,.86,.032],[4.98,.9,0],[5.96,.86,.032],[6.82,.9,0]);
+    track("falter",[5.29,.41,1],[5.7,.27,.68],[6.1,.31,0]);
+    track("startle",[7.72,.19,1],[7.91,.4,0]);
+  }
   track("react",[7.75,.25,1.13],[8.16,.18,1]);
   track("back",[8.44,1.09,1.93]);
   track("shine",[10.18,1.36,1]);
