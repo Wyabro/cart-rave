@@ -17,49 +17,44 @@
 export const GROCERY_DEFINITIONS = Object.freeze([
   Object.freeze({
     name: "milk",
-    path: "models/groceries/milk.glb",
+    path: "models/baskets/groceries/milk.glb",
     type: "cuboid",
     sizeM: 0.575,
     cargoMul: 1.0,
   }),
   Object.freeze({
     name: "cereal",
-    path: "models/groceries/cereal.glb",
+    path: "models/baskets/groceries/cereal.glb",
     type: "cuboid",
     sizeM: 0.5,
     cargoMul: 1.0,
   }),
   Object.freeze({
     name: "soda",
-    path: "models/groceries/soda.glb",
+    path: "models/baskets/groceries/soda.glb",
     type: "cylinder",
     sizeM: 0.5,
     cargoMul: 1.0,
   }),
   Object.freeze({
     name: "soup",
-    path: "models/groceries/soup.glb",
+    path: "models/baskets/groceries/soup.glb",
     type: "cylinder",
     sizeM: 0.5,
     cargoMul: 1.0,
   }),
   Object.freeze({
     name: "orange",
-    path: "models/groceries/orange.glb",
+    path: "models/baskets/groceries/orange.glb",
     type: "ball",
     sizeM: 0.5,
     cargoMul: 1.0,
   }),
   Object.freeze({
     name: "baguette",
-    path: "models/groceries/baguette.glb",
+    path: "models/baskets/groceries/baguette.glb",
     type: "cuboid",
     sizeM: 2.0,
     cargoMul: 0.26,
   }),
 ]);
-
-/** Grocery names consumed by asset-authoring scripts. */
-export const GROCERY_NAMES = Object.freeze(
-  GROCERY_DEFINITIONS.map((definition) => definition.name),
-);

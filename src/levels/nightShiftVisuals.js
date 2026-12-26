@@ -64,13 +64,17 @@ const MARQUEE_GLYPHS = {
 };
 
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
-function getBuildingBodyColor(building) {
+function buildingHash(building) {
   let hash = 0;
   for (let i = 0; i < building.id.length; i += 1) {
     hash = (hash * 31 + building.id.charCodeAt(i)) >>> 0;
   }
+  return hash;
+}
+
+function getBuildingBodyColor(building) {
   const palette = building.detail === "core" ? SKYLINE_CORE_PALETTE : SKYLINE_EXTENDED_PALETTE;
-  return palette[hash % palette.length];
+  return palette[buildingHash(building) % palette.length];
 }
 
 /**
@@ -96,249 +100,230 @@ function massBox(building, x, y, z, width, height, depth, color) {
   };
 }
 
+// Work in roof-local metres. All roof details are part of the existing metal,
+// cistern and window batches, including when the parcel is turned 90 degrees.
+function roofBox(roof, x, y, z, width, height, depth, color) {
+  const c = Math.cos(roof.yaw);
+  const s = Math.sin(roof.yaw);
+  return {
+    x: roof.x + x * c + z * s,
+    y: roof.y + roof.height / 2 + y,
+    z: roof.z - x * s + z * c,
+    yaw: roof.yaw, width, height, depth, color,
+  };
+}
+
+// A recessed roof with a narrow zinc coping instead of a solid lid. Return the
+// short edges between the long ones so there are no coincident corner faces.
+function addParapet(roof, trim, detailed) {
+  const frame = (overhang, thickness, y, h, color) => {
+    const w = roof.width + 2 * overhang;
+    const d = roof.depth + 2 * overhang;
+    for (const side of [-1, 1]) {
+      trim.push(
+        roofBox(roof, 0, y, side * (d - thickness) / 2, w, h, thickness, color),
+        roofBox(roof, side * (w - thickness) / 2, y, 0, thickness, h, d - 2 * thickness, color),
+      );
+    }
+  };
+  frame(0.11, 0.52, 0.32, 0.64, detailed ? 0x273649 : LANDMARK_CORNICE_COLOR);
+  if (detailed) frame(0.21, 0.72, 0.74, 0.2, 0x708496);
+}
+
+// The upper half of a square section makes a closed glass ridge, including
+// the triangular end walls. The bottom half stays buried inside the shaft.
+function addSkylight(roof, x, z, length, trim, lights, tint) {
+  const slope = 3;
+  const ridge = slope / Math.SQRT2;
+  const pitch = Math.PI / 4;
+  trim.push(
+    roofBox(roof, x, 0.21, z, length + 0.55, 0.42, ridge * 2 + 0.6, 0x1b2735),
+    { ...roofBox(roof, x, 0.36, z, length, slope, slope, 0x304254), pitch },
+    roofBox(roof, x, 0.36 + ridge, z, length + 0.3, 0.18, 0.24, 0x798e9e),
+  );
+  const bays = Math.max(2, Math.round(length / 3));
+  const bayW = (length - 0.4) / bays;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < bays; i++) {
+      const dx = (i - (bays - 1) / 2) * bayW;
+      const pane = roofBox(roof, x + dx, 0.4 + ridge / 2, z + side * (0.04 + ridge / 2),
+        bayW - 0.16, slope - 0.38, 0.12, tint);
+      lights.push({ ...pane, yaw: roof.yaw + (side < 0 ? Math.PI : 0), pitch: -pitch });
+    }
+  }
+}
+
+// Dress flat roofs along their longest axis so a narrow setback never gets
+// the same footprint as a full block. Keep the crane pad and landmarks clear.
+function addServiceRoof(building, roof, trim, tanks, lights) {
+  const seed = buildingHash(building);
+  const long = roof.width >= roof.depth;
+  const w = long ? roof.width : roof.depth;
+  const d = long ? roof.depth : roof.width;
+  const front = roof.yaw + (long ? 0 : Math.PI / 2);
+  const towardArena = Math.sin(front) * roof.x + Math.cos(front) * roof.z < 0;
+  const local = { ...roof, yaw: front + (towardArena ? 0 : Math.PI) };
+  const box = (x, y, z, width, height, depth, color) => {
+    trim.push(roofBox(local, x, y, z, width, height, depth, color));
+  };
+  const side = seed % 2 ? 1 : -1;
+  const near = Math.max(Math.abs(building.blockX), Math.abs(building.blockZ)) <= 132;
+  const compact = w < 16;
+  const x = compact ? 0 : side * w * 0.21;
+  const z = d * (seed % 3 - 1) * 0.13;
+  const width = Math.min(w * 0.38, 9.6);
+  const depth = Math.min(d * 0.42, 6.5);
+
+  if (building.band === "far") {
+    // One or two large forms at skyline scale, with quiet gaps between groups.
+    if (seed % 4 === 0) return;
+    box(x, 1.24, z, width, 2.48, depth, 0x2a394d);
+    if (seed % 3) box(x, 2.74, z, width + 0.45, 0.52, depth + 0.45, 0x56657c);
+    return;
+  }
+
+  // Market halls trade the tall plant room for one or two glazed ridges.
+  const market = seed % 7 === 5 || (seed % 5 === 2 && seed % 3 !== 0);
+  if (near && !compact && market && building.roofY < 0) {
+    const ridges = d > 16 && seed % 2 === 0 ? [-3.1, 3.1] : [0];
+    for (const dz of ridges) {
+      addSkylight(local, side * w * 0.1, dz, w * 0.54, trim, lights, seed % 2 ? 0xdca671 : 0x75b3cc);
+    }
+    const end = -side * w * 0.31;
+    box(end, 0.32, 0, 3.7, 0.64, d * 0.55, 0x15202e);
+    for (const dz of [-0.13, 0.13]) {
+      box(end, 1.18, dz * d, 3.2, 1.08, d * 0.22, 0x475869);
+      box(end, 1.82, dz * d, 3.5, 0.20, d * 0.24, 0x536477);
+      box(end, 1.94, dz * d, 2.82, 0.08, d * 0.18, 0x1d2a38);
+    }
+    return;
+  }
+
+  // Each plant room has a dark plinth, a vented top storey and a projecting
+  // drip edge. Break up its silhouette with either ducts or a boiler flue.
+  const h = 2.55 + (seed % 3) * 0.4;
+  const wall = seed % 3 === 0 ? 0x475269 : 0x364a5c;
+  box(x, 0.19, z, width + 0.84, 0.38, depth + 0.84, 0x162232);
+  box(x, h / 2, z, width, h, depth, wall);
+  box(x, h - 0.68, z, width + 0.12, 0.78, depth + 0.12, 0x121e2e);
+  box(x, h + 0.13, z, width + 0.58, 0.26, depth + 0.58, seed % 3 ? 0x4f6173 : 0x65768a);
+  if (near) {
+    box(x, h + 0.28, z, width - 0.42, 0.06, depth - 0.42, 0x2c3d50);
+    box(x - side * width * 0.26, 0.84, z + depth / 2, 1.26, 1.68, 0.16, 0x172332);
+  }
+  if (near || seed % 2) {
+    lights.push(roofBox(local, x, h - 0.67, z + depth / 2 + 0.09,
+      width * 0.77, 0.62, 0.08, seed % 3 ? 0xffc987 : 0x90d5e4));
+  }
+  if (near && seed % 3 !== 1) {
+    for (const offset of [-0.14, 0.14]) {
+      const dx = x + width * offset;
+      box(dx, h + 0.87, z - 0.19 * depth, 0.74, 1.22, 0.82, 0x354858);
+      box(dx, h + 1.62, z - 0.19 * depth, 1.02, 0.28, 1.04, 0x86919b);
+    }
+  }
+  if (compact) return;
+
+  const cx = -side * w * 0.21;
+  const cz = -z;
+  const size = Math.min(4.6, d * 0.38, w * 0.24);
+  if (near && seed % 5 === 1 && building.roofY < -7 && d >= 12) {
+    // Smaller siblings of the banded sign-tower cistern. The lathe starts
+    // 8.54 m above its origin, so put its bottom on the steel cradle.
+    const scale = size / 11.2;
+    box(cx, 0.14, cz, size + 0.68, 0.28, size + 0.68, 0x0c1726);
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+      box(cx + dx * size * 0.34, 1.25, cz + dz * size * 0.34, 0.5, 2.5, 0.5, 0x778999);
+    }
+    box(cx, 2.66, cz, size, 0.32, size, 0x8997a5);
+    box(cx, 1.25, cz, 0.82, 2.5, 0.82, 0x546876);
+    tanks.push(roofBox(local, cx, 2.82 - 8.54 * scale, cz, scale, scale, scale, 0xabb5c7));
+  } else {
+    const paired = near && d > 17 && seed % 3 !== 0;
+    if (near) box(cx, 0.14, cz, size + 0.64, 0.28, (paired ? 2.22 : 1) * size + 0.64, 0x101b29);
+    if (paired) box(cx, 0.52, cz, 1.04, 0.76, size, 0x556777);
+    for (const dz of paired ? [-size * 0.61, size * 0.61] : [0]) {
+      const ventZ = cz + dz;
+      box(cx, 0.68, ventZ, size, 1.36, size, 0x45566a);
+      box(cx, 1.45, ventZ, size + 0.26, 0.18, size + 0.26, 0x8494a1);
+      box(cx, 1.57, ventZ, size * 0.85, 0.08, size * 0.85, 0x101b29);
+      if (near) for (const rib of [-1, 0, 1]) {
+        box(cx + rib * size * 0.22, 1.68, ventZ, 0.18, 0.14, size * 0.86, 0x68798a);
+      }
+    }
+  }
+  if (near) {
+    // Weatherproof collars on the insulated run between equipment pads.
+    box(0, 0.09, z, Math.abs(x) * 2, 0.18, 1.4, 0x142133);
+    box(0, 0.55, z, Math.abs(x) * 2, 0.82, 1.04, 0x566779);
+    if (z) box(cx, 0.54, 0, 1.04, 0.80, 2 * Math.abs(z), 0x566779);
+    for (const dx of [-1.2, 1.2]) box(dx, 0.55, z, 0.24, 0.98, 1.18, 0x263545);
+  }
+}
+
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
-function compileBuildingMasses(building) {
-  const totalHeight = building.roofY - building.bottomY;
-  const midY = (building.roofY + building.bottomY) / 2;
-  const bodyColor = getBuildingBodyColor(building);
+function compileBuildingMasses(building, craneHost) {
+  const { x, z, width, depth, bottomY, roofY } = building;
+  const totalHeight = roofY - bottomY;
   const shafts = [];
   const trim = [];
+  const tanks = [];
+  const lights = [];
+  const detailed = building.band !== "far";
+  const tier = (base, height, scale) => {
+    const shaft = massBox(building, x, base + height / 2, z, width * scale, height, depth * scale);
+    shafts.push(shaft);
+    // The far ring reads only the shader's perimeter band at this distance.
+    if (detailed) addParapet(shaft, trim, base + height >= roofY - 0.01);
+    return shaft;
+  };
 
   if (building.landmark === "twin-slab") {
     for (const section of getLandmarkSections(building)) {
-      shafts.push(massBox(section, section.x, midY, section.z, section.width, totalHeight, section.depth));
-      trim.push(massBox(section, section.x, section.roofY + 0.45, section.z,
-        section.width * 1.03, 0.9, section.depth * 1.03, LANDMARK_CORNICE_COLOR));
+      const shaft = massBox(section, section.x, bottomY + totalHeight / 2, section.z, section.width, totalHeight, depth);
+      shafts.push(shaft);
+      addParapet(shaft, trim, true);
     }
-    return { shafts, trim };
-  }
-
-  if (building.landmark === "wide-midrise") {
-    shafts.push(massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth));
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + 1.1,
-      building.z,
-      building.width * 1.04,
-      2.2,
-      building.depth * 1.04,
-      LANDMARK_CORNICE_COLOR,
-    ));
-    return { shafts, trim };
-  }
-
-  if (building.landmark === "step-tower") {
+  } else if (building.landmark === "step-tower") {
     const slice = totalHeight / STEP_TOWER_SCALES.length;
-    for (const [index, scale] of STEP_TOWER_SCALES.entries()) {
-      shafts.push(massBox(
-        building,
-        building.x,
-        building.bottomY + slice * (index + 0.5),
-        building.z,
-        building.width * scale,
-        slice,
-        building.depth * scale,
-      ));
-      trim.push(massBox(
-        building,
-        building.x,
-        building.bottomY + slice * (index + 1) + 0.35,
-        building.z,
-        building.width * scale * 1.03,
-        0.7,
-        building.depth * scale * 1.03,
-        LANDMARK_CORNICE_COLOR,
-      ));
-    }
-    return { shafts, trim };
-  }
-
-  if (building.silhouette === "slab") {
-    shafts.push(massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth));
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + 0.45,
-      building.z,
-      building.width * 1.03,
-      0.9,
-      building.depth * 1.03,
-      LANDMARK_CORNICE_COLOR,
-    ));
-    if (building.band !== "far") {
-      const cos = Math.cos(building.yaw);
-      const sin = Math.sin(building.yaw);
-      const mechDx = building.width * 0.14;
-      const mechDz = -building.depth * 0.10;
-      trim.push(massBox(
-        building,
-        building.x + mechDx * cos + mechDz * sin,
-        building.roofY + 1.55,
-        building.z - mechDx * sin + mechDz * cos,
-        Math.min(7.8, building.width * 0.36),
-        2.3,
-        Math.min(6.4, building.depth * 0.32),
-        0x2e3b4e,
-      ));
-      if (building.detail === "core") {
-        const hvacDx = -building.width * 0.20;
-        const hvacDz = building.depth * 0.14;
-        trim.push(massBox(
-          building,
-          building.x + hvacDx * cos + hvacDz * sin,
-          building.roofY + 1.05,
-          building.z - hvacDx * sin + hvacDz * cos,
-          Math.min(5.4, building.width * 0.26),
-          1.3,
-          Math.min(4.6, building.depth * 0.24),
-          0x415064,
-        ));
-      }
-    }
-    return { shafts, trim };
-  }
-
-  const setbackY = building.bottomY + totalHeight * building.setbackRatio;
-  shafts.push(
-    massBox(building, building.x, (setbackY + building.bottomY) / 2, building.z, building.width, setbackY - building.bottomY, building.depth),
-    massBox(
-      building,
-      building.x,
-      (building.roofY + setbackY) / 2,
-      building.z,
-      building.width * building.setbackScale,
-      building.roofY - setbackY,
-      building.depth * building.setbackScale,
-    ),
-  );
-  // Crisp cornice ledge at the setback shoulder.
-  trim.push(massBox(
-    building,
-    building.x,
-    setbackY + 0.4,
-    building.z,
-    building.width * 1.03,
-    0.8,
-    building.depth * 1.03,
-    LANDMARK_CORNICE_COLOR,
-  ));
-
-  if (building.silhouette === "crown") {
-    const crownColor = building.landmark ? LANDMARK_CROWN_COLOR : bodyColor;
-    // Projecting rooftop parapet ledge + windowless architectural crown & spire pinnacle.
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + 0.55,
-      building.z,
-      building.width * building.setbackScale * 1.04,
-      1.1,
-      building.depth * building.setbackScale * 1.04,
-      LANDMARK_CORNICE_COLOR,
-    ));
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + building.crownHeight / 2,
-      building.z,
-      building.width * building.setbackScale * 0.72,
-      building.crownHeight,
-      building.depth * building.setbackScale * 0.72,
-      crownColor,
-    ));
-    if (building.antennaHeight > 0) {
-      trim.push(massBox(
-        building,
-        building.x,
-        building.roofY + building.crownHeight + building.antennaHeight * 0.16,
-        building.z,
-        building.width * building.setbackScale * 0.36,
-        building.antennaHeight * 0.32,
-        building.depth * building.setbackScale * 0.36,
-        LANDMARK_CORNICE_COLOR,
-      ));
-      trim.push(massBox(
-        building,
-        building.x,
-        building.roofY + building.crownHeight + building.antennaHeight / 2,
-        building.z,
-        0.55,
-        building.antennaHeight,
-        0.55,
-        0x7a8ca0,
-      ));
-    }
-  } else if (building.detail === "core") {
-    // Rooftop mechanical penthouse & parapet cap on core setback towers.
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + 0.5,
-      building.z,
-      building.width * building.setbackScale * 1.03,
-      1.0,
-      building.depth * building.setbackScale * 1.03,
-      LANDMARK_CORNICE_COLOR,
-    ));
-    trim.push(massBox(
-      building,
-      building.x,
-      building.roofY + 2.2,
-      building.z,
-      building.width * building.setbackScale * 0.48,
-      2.6,
-      building.depth * building.setbackScale * 0.42,
-      0x344254,
-    ));
-  } else if (
-    building.band === "mid"
-    && !building.landmark
-    && building.roofY > -28
-    && building.roofY < 20
-    && building.width >= 16
-    && building.depth >= 16
-  ) {
-    // Cohesive rooftop HVAC cooling-tower or elevated water-tank clusters on select flat-roof blocks,
-    // strictly centered inside the roof footprint (zero random wall attachments).
-    let hash = 0;
-    for (let i = 0; i < building.id.length; i += 1) {
-      hash = (hash * 31 + building.id.charCodeAt(i)) >>> 0;
-    }
-    const mode = hash % 5;
-    const c = Math.cos(building.yaw);
-    const s = Math.sin(building.yaw);
-    const placeOnRoof = (dx, dz, y, w, h, d, col) => {
-      trim.push(massBox(
-        building,
-        building.x + dx * c + dz * s,
-        building.roofY + y,
-        building.z - dx * s + dz * c,
-        w,
-        h,
-        d,
-        col,
-      ));
-    };
-    if (mode === 0) {
-      // Twin industrial HVAC cooling-tower modules with galvanized intake hoods.
-      for (const side of [-1, 1]) {
-        placeOnRoof(side * 3.1, 0, 1.3, 4.2, 2.6, 5.2, 0x3b495b);
-        placeOnRoof(side * 3.1, 0, 2.85, 3.4, 0.55, 4.4, 0x677788);
-      }
-    } else if (mode === 1) {
-      // Compact urban wooden water tower on four steel legs.
-      for (const lx of [-1.6, 1.6]) {
-        for (const lz of [-1.6, 1.6]) {
-          placeOnRoof(lx, lz, 1.4, 0.45, 2.8, 0.45, 0x596573);
+    STEP_TOWER_SCALES.forEach((scale, index) => tier(bottomY + slice * index, slice, scale));
+  } else {
+    const split = building.silhouette === "slab" ? 0 : totalHeight * building.setbackRatio;
+    if (split) tier(bottomY, split, 1);
+    const roof = tier(bottomY + split, totalHeight - split, split ? building.setbackScale : 1);
+    if (building.silhouette === "crown") {
+      const { crownHeight: h, antennaHeight: mast } = building;
+      const w = roof.width * 0.72;
+      const d = roof.depth * 0.72;
+      trim.push(
+        roofBox(roof, 0, (h - 0.25) / 2, 0, w, h - 0.25, d, building.landmark ? LANDMARK_CROWN_COLOR : roof.color),
+        roofBox(roof, 0, h - 1.05, 0, w + 0.24, 1.24, d + 0.24, 0x152133),
+        roofBox(roof, 0, h - 0.19, 0, w + 0.64, 0.38, d + 0.64, 0x687d92),
+      );
+      if (detailed) {
+        for (const side of [-1, 1]) {
+          trim.push(roofBox(roof, side * w * 0.38, h / 2, 0, 0.56, h - 0.3, d + 0.54, 0x617486));
         }
       }
-      placeOnRoof(0, 0, 2.95, 4.2, 0.35, 4.2, 0x7a8591);
-      placeOnRoof(0, 0, 4.7, 3.8, 3.2, 3.8, 0x50627b);
-      placeOnRoof(0, 0, 6.55, 4.3, 0.5, 4.3, 0x4b5768);
+      if (building.landmark === "crown-mast") {
+        const front = d / 2 + 0.12;
+        trim.push(roofBox(roof, 0, 2.52, front, w * 0.68, 3.0, 0.28, 0x101c2a));
+        for (const y of [1.6, 2.36, 3.12]) {
+          trim.push(roofBox(roof, 0, y, front + 0.2, w * 0.66, 0.26, 0.34, 0x46566c));
+        }
+        lights.push(roofBox(roof, 0, 3.76, front + 0.16, w * 0.65, 0.38, 0.1, 0xffce8f));
+      }
+      if (mast > 0) {
+        trim.push(
+          roofBox(roof, 0, h + mast * 0.16, 0, w * 0.5, mast * 0.32, d * 0.5, LANDMARK_CORNICE_COLOR),
+          roofBox(roof, 0, h + mast * 0.5, 0, 0.55, mast, 0.55, 0x7a8ca0),
+        );
+      }
+    } else if (!building.landmark && building !== craneHost) {
+      addServiceRoof(building, roof, trim, tanks, lights);
     }
   }
-  return { shafts, trim };
+  return { shafts, trim, tanks, lights };
 }
 
 const METRO_VIADUCT_Z = -105;
@@ -374,9 +359,9 @@ function selectTowerCraneHost(plan) {
  * and z = -132 city blocks) plus the distant tower-crane silhouette into skylineTrim instances
  * (0 extra draw calls; automatically gated off on Low).
  *
- * @param {ReturnType<typeof createNightShiftCityPlan>} plan
+ * @param {ReturnType<typeof selectTowerCraneHost>} host
  */
-function compileMetroHorizonTrim(plan) {
+function compileMetroHorizonTrim(host) {
   const viaduct = [];
   const crane = [];
 
@@ -402,7 +387,6 @@ function compileMetroHorizonTrim(plan) {
   }
 
   // 2. Distant lattice construction crane atop one tall East/NE mid-ring tower.
-  const host = selectTowerCraneHost(plan);
   let craneStrobes = [];
   if (host) {
     const baseY = host.roofY;
@@ -455,6 +439,7 @@ function compileLandmarkTrim(building) {
   };
   if (building.landmark === "wide-midrise") {
     // Open steel cradle for the cylindrical cistern installed with the city meshes.
+    crown(0, 0, 1.1, 11, 2.2, 9, 0x314253);
     for (const x of [-4, 4]) for (const z of [-3, 3]) {
       crown(x, z, 5.2, 1.05, 6, 1.05, 0x676071);
     }
@@ -489,7 +474,7 @@ function compileLandmarkTrim(building) {
 
 /**
  * @param {THREE.InstancedMesh} mesh
- * @param {Array<{ x: number, y: number, z: number, yaw?: number, width: number, height: number, depth: number }>} specs
+ * @param {Array<{ x: number, y: number, z: number, yaw?: number, pitch?: number, width: number, height: number, depth: number }>} specs
  */
 function writeBoxInstances(mesh, specs) {
   const position = new THREE.Vector3();
@@ -500,7 +485,7 @@ function writeBoxInstances(mesh, specs) {
 
   for (const [index, spec] of specs.entries()) {
     position.set(spec.x, spec.y, spec.z);
-    euler.set(0, spec.yaw ?? 0, 0);
+    euler.set(spec.pitch ?? 0, spec.yaw ?? 0, 0, "YXZ");
     rotation.setFromEuler(euler);
     scale.set(spec.width, spec.height, spec.depth);
     matrix.compose(position, rotation, scale);
@@ -511,7 +496,7 @@ function writeBoxInstances(mesh, specs) {
 
 /**
  * @param {THREE.InstancedMesh} mesh
- * @param {Array<{ x: number, y: number, z: number, yaw?: number, width: number,
+ * @param {Array<{ x: number, y: number, z: number, yaw?: number, pitch?: number, width: number,
  *   height: number, depth: number, color: number }>} specs
  */
 function writeColoredBoxInstances(mesh, specs) {
@@ -2692,14 +2677,12 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
   // hardware (never inside the telecom mast, water tank, or spires) and aimed upward/outward
   // into open sky so beams never clip through any building or tower silhouette.
   const getBuildingClearTopY = (b) => {
-    // A flat-roof core building carries compileBuildingMasses' parapet cap (top roofY + 1.0) and
-    // mechanical penthouse (roofY + 0.9 .. roofY + 3.5), so the non-landmark clearance has to be
-    // 3.5; at the old 2.8 the cone base (clearTop + 0.6) sat 0.1m inside the penthouse cap.
+    // Allow for the taller service roofs. Crown heights already include the cap.
     const landmarkExtra = b.landmark === "wide-midrise" ? 17.5
       : b.landmark === "step-tower" ? 7.8
         : b.landmark === "twin-slab" ? 5.0
           : b.landmark === "spire" ? 2.5
-            : 3.5;
+            : b.silhouette === "crown" ? 3.5 : 6.7;
     return b.roofY + b.crownHeight + b.antennaHeight + landmarkExtra;
   };
   const beamHeight = 155;
@@ -3021,10 +3004,6 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     { x: TOWER_HALF_SIZE, y: towerMidY, z: 0, width: FACADE_THICKNESS, height: towerHeight, depth: innerSpan },
     { x: -TOWER_HALF_SIZE, y: towerMidY, z: 0, width: FACADE_THICKNESS, height: towerHeight, depth: innerSpan },
   ];
-  const tower = new THREE.InstancedMesh(unitBox, materials.tower, towerSpecs.length);
-  tower.name = "night-shift-tower-shell";
-  writeBoxInstances(tower, towerSpecs);
-
   const beams = [];
   const deckBraceStart = beams.length;
   for (const platform of spawnPlatforms) {
@@ -3058,14 +3037,12 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   }
   const deckBraceCount = beams.length - deckBraceStart;
 
-  // Horizontal spandrel floor plates sit cleanly in the 3.2m gap BETWEEN tower window rows
-  // (windows at y = -8 - r*5.8 with half-height 1.3 -> exact spandrel midpoints at -10.9 - k*11.6).
+  // Line the floor plates up with the 3.6 m curtain wall storeys. Centre
+  // each steel section inside the opaque sill at the bottom of every third row.
   const facadeBandStart = beams.length;
   for (let bandIndex = 0; bandIndex < 8; bandIndex += 1) {
-    const y = -10.9 - bandIndex * 11.6;
-    const bandColor = bandIndex % 4 === 2
-      ? 0x7a4bc7
-      : 0x2d9eb0;
+    const y = TOWER_BOTTOM_Y + (24 - bandIndex * 3) * 3.6 + 0.28;
+    const bandColor = bandIndex % 4 === 2 ? 0x4f526e : 0x425a71;
     beams.push(
       { start: new THREE.Vector3(-35.7, y, 36.45), end: new THREE.Vector3(35.7, y, 36.45), thickness: 0.22, color: bandColor },
       { start: new THREE.Vector3(-35.7, y, -36.45), end: new THREE.Vector3(35.7, y, -36.45), thickness: 0.22, color: bandColor },
@@ -3112,26 +3089,50 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     }
   }
   const rimBraceCount = beams.length - rimBraceStart;
+  // Close the top of the curtain wall under the marquee.
+  for (const side of [-36.48, 36.48]) {
+    beams.push(
+      { start: new THREE.Vector3(-36, -5.8, side), end: new THREE.Vector3(36, -5.8, side), thickness: 0.44, color: 0x293c50 },
+      { start: new THREE.Vector3(side, -5.8, -36), end: new THREE.Vector3(side, -5.8, 36), thickness: 0.44, color: 0x293c50 },
+    );
+  }
+  // Express every fourth mullion in structural steel below the sign fascia.
+  for (const side of [-36.46, 36.46]) {
+    for (const bay of [-8, -4, 0, 4, 8]) {
+      const u = bay * 3.2;
+      beams.push(
+        { start: new THREE.Vector3(u, -95, side), end: new THREE.Vector3(u, -5.7, side), thickness: 0.32, color: 0x344a61 },
+        { start: new THREE.Vector3(side, -95, u), end: new THREE.Vector3(side, -5.7, u), thickness: 0.32, color: 0x344a61 },
+      );
+    }
+  }
   const braces = new THREE.InstancedMesh(unitBox, materials.brace, beams.length);
   braces.name = "night-shift-tower-structure";
   writeBeamInstances(braces, beams);
 
+  const craneHost = selectTowerCraneHost(plan);
+  const coreTanks = [];
+  const extendedTanks = [];
+  const windowBuffers = buildWindowBuffers(plan);
   const coreSpecs = [];
   const extendedSpecs = [];
   const coreTrimSpecs = [];
   const extendedTrimSpecs = [];
   for (const building of plan.buildings) {
-    const { shafts, trim } = compileBuildingMasses(building);
+    const { shafts, trim, tanks, lights } = compileBuildingMasses(building, craneHost);
+    windowBuffers[building.detail].push(...lights);
     if (building.detail === "core") {
       coreSpecs.push(...shafts);
+      coreTanks.push(...tanks);
       coreTrimSpecs.push(...trim);
       if (building.landmark) coreTrimSpecs.push(...compileLandmarkTrim(building));
     } else {
       extendedSpecs.push(...shafts);
+      extendedTanks.push(...tanks);
       extendedTrimSpecs.push(...trim);
     }
   }
-  const metroHorizon = compileMetroHorizonTrim(plan);
+  const metroHorizon = compileMetroHorizonTrim(craneHost);
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
   const attachSkylineFacadeAttrs = (baseGeo, specs) => {
@@ -3151,6 +3152,10 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     g.setAttribute("aNsOrigin", new THREE.InstancedBufferAttribute(origins, 2));
     return g;
   };
+  const towerGeo = attachSkylineFacadeAttrs(unitBox, towerSpecs);
+  const tower = new THREE.InstancedMesh(towerGeo, materials.tower, towerSpecs.length);
+  tower.name = "night-shift-tower-shell";
+  writeColoredBoxInstances(tower, towerSpecs.map(spec => ({ ...spec, color: 0x73859c })));
   const coreSkylineGeo = attachSkylineFacadeAttrs(unitBox, coreSpecs);
   const coreSkyline = new THREE.InstancedMesh(coreSkylineGeo, materials.skylineCore, coreSpecs.length);
   coreSkyline.name = "night-shift-skyline-core";
@@ -3187,11 +3192,13 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   tankSteel.vertexColors = true;
   const tankSpecs = plan.buildings.filter(building => building.landmark === "wide-midrise")
     .map(building => massBox(building, building.x, building.roofY, building.z, 1, 1, 0.79, 0x839db4));
+  tankSpecs.push(...coreTanks);
+  const lowTankCount = tankSpecs.length;
+  tankSpecs.push(...extendedTanks);
   const rooftopTanks = new THREE.InstancedMesh(tankGeometry, tankSteel, tankSpecs.length);
   rooftopTanks.name = "night-shift-rooftop-cisterns";
   writeColoredBoxInstances(rooftopTanks, tankSpecs);
 
-  const windowBuffers = buildWindowBuffers(plan);
   // A shared pane texture keeps framing and interior depth visible across both tiers.
   const paneSize = 64;
   const pixels = new Uint8Array(paneSize * paneSize * 4);
@@ -3219,7 +3226,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     toneMapped: false,
   });
   const allWindowSpecs = [...windowBuffers.core, ...windowBuffers.extended];
-  // Every window's local +Z points away from its wall. Omit the buried -Z
+  // Each pane faces out along local +Z, even on a ridge. Omit the buried -Z
   // face, retaining the four returns visible along the edge of the tower.
   const paneGeometry = new THREE.BoxGeometry();
   paneGeometry.setDrawRange(0, paneGeometry.groups[5].start);
@@ -3245,6 +3252,11 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     mesh.frustumCulled = true;
     root.add(mesh);
   }
+  // Three.js caches the first culling sphere. Include the entire city even
+  // if the first frame uses only the Low prefix of each instance buffer.
+  for (const mesh of [skylineWindows, skylineNeon, skylineTrim, rooftopTanks]) {
+    mesh.computeBoundingSphere();
+  }
   root.add(skylineWindows, skylineNeon);
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
@@ -3257,6 +3269,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   function applyQualityTier(knobs) {
     const fullCity = knobs.skyExtras !== false;
     extendedSkyline.visible = fullCity;
+    rooftopTanks.count = fullCity ? tankSpecs.length : lowTankCount;
     skylineWindows.count = fullCity ? allWindowSpecs.length : windowBuffers.core.length;
     skylineNeon.count = fullCity ? allNeonSpecs.length : neonSignSpecs.core.length;
     skylineNeon.visible = skylineNeon.count > 0;
@@ -3337,6 +3350,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
         skylineNeon,
       );
       unitBox.dispose();
+      if (towerGeo !== unitBox) towerGeo.dispose();
       if (coreSkylineGeo !== unitBox) coreSkylineGeo.dispose();
       if (extendedSkylineGeo !== unitBox) extendedSkylineGeo.dispose();
       tankGeometry.dispose();

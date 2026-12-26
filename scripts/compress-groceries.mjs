@@ -14,7 +14,7 @@
  * distance while cutting ~85% of the bytes.
  *
  * Usage:
- *   npm run compress:groceries              # all registered props
+ *   npm run compress:groceries              # the campaign soup can
  *   npm run compress:groceries -- soda      # one prop
  *   node scripts/compress-groceries.mjs [name…] [--texture-size N]
  */
@@ -24,7 +24,6 @@ import { existsSync, mkdirSync, statSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROCERY_NAMES } from "../src/effects/groceryDefinitions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
@@ -49,7 +48,7 @@ for (let i = 0; i < argv.length; i += 1) {
     requested.push(a);
   }
 }
-const props = requested.length > 0 ? requested : GROCERY_NAMES;
+const props = requested.length > 0 ? requested : ["soup"];
 
 const outDir = path.join(root, "public", "models", "groceries");
 mkdirSync(outDir, { recursive: true });
