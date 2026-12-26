@@ -19,7 +19,7 @@
  *   node scripts/compress-groceries.mjs [name…] [--texture-size N]
  */
 
-import { execSync } from "node:child_process";
+import { program, programReady } from "@gltf-transform/cli";
 import { existsSync, mkdirSync, statSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -55,6 +55,7 @@ mkdirSync(outDir, { recursive: true });
 
 let totalIn = 0;
 let totalOut = 0;
+await programReady;
 for (const name of props) {
   const input = path.join(root, "art", "models", "groceries", `${name}.glb`);
   const output = path.join(outDir, `${name}.glb`);
@@ -66,14 +67,7 @@ for (const name of props) {
     process.exit(1);
   }
 
-  const passes = [
-    {
-      label: `resize (max ${textureSize}px)`,
-      args: ["resize", "$IN", "$OUT", "--width", String(textureSize), "--height", String(textureSize)],
-    },
-    { label: "webp texture compression", args: ["webp", "$IN", "$OUT"] },
-    { label: "draco geometry compression", args: ["draco", "$IN", "$OUT"] },
-  ];
+  const passes = ["resize", "webp", "draco"];
 
   const tmpDir = os.tmpdir();
   /** @type {string[]} */
@@ -88,10 +82,9 @@ for (const name of props) {
         : path.join(tmpDir, `compress-grocery-${name}-${i}-${process.pid}.glb`);
       if (!isLast) tmpFiles.push(dest);
 
-      const cmd = ["npx", "--yes", "@gltf-transform/cli", ...pass.args]
-        .map((tok) => (tok === "$IN" ? `"${current}"` : tok === "$OUT" ? `"${dest}"` : tok))
-        .join(" ");
-      execSync(cmd, { stdio: "pipe", cwd: root, shell: true });
+      await program.exec([pass, current, dest], {
+        silent: true, ...(pass === "resize" ? { width: textureSize, height: textureSize } : {}),
+      });
       current = dest;
     }
   } finally {

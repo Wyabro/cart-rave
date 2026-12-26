@@ -34,8 +34,10 @@ if (!option("build")) await build({
         return 'import {getQualityTier as reviewTier} from "./utils/qualityMode.js";\n'
           + swap(hook, "window.reviewFrame?.({ composer: deps.composer, camera: deps.camera, carts: allCarts, round: roundState, slot: localSlotIndexThisFrame, tier: reviewTier(), now }); " + hook);
       }
-      if (id.endsWith("/src/webgpu/webgpuBackend.js")) return swap("forceWebGL: false,", "forceWebGL: false, trackTimestamp: Boolean(window.reviewTiming),")
-        .replace("  const composer = {", "  window.reviewPasses = { scenePass, temporal, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
+      if (id.endsWith("/src/webgpu/webgpuBackend.js")) {
+        return 'import { sampleGpu } from "../../scripts/motion-blur-timer.mjs";\n'
+          + swap("  const composer = {", "  window.reviewPasses = { sampleGpu, scenePass, temporal, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
+      }
     },
   }],
 });
@@ -58,7 +60,6 @@ function stage({ timing, level }) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
-  window.reviewTiming = timing;
   window.review = { frames: [], running: false, latest: null };
   window.reviewFrame = f => {
     window.review.latest = f;
@@ -222,10 +223,12 @@ try {
 if (timing) console.log(JSON.stringify(report.runs.timing, null, 1));
 process.exit(0);
 
-/** Adds up pass timestamps for each frame. Blur flips every 30 frames, so both settings see the same round. */
+/** Blur flips every 30 frames, so both settings see the same round. */
 async function time(page) {
   return page.evaluate(async () => {
-    const { composer } = window.review.latest, { renderer } = composer;
+    const { composer } = window.review.latest;
+    const { sampleGpu } = window.reviewPasses;
+    if (!sampleGpu) throw Error("Rebuild the motion blur review with Three.js GPUTimer support");
     const blur = composer.motionBlur;
     const start = performance.now();
     const frame = async () => {
@@ -243,6 +246,7 @@ async function time(page) {
       switchWorstFrameMs[on ? "on" : "off"] = worst;
     }
     const stats = list => {
+      if (!list.length) throw Error("No driving frames captured for this setting");
       const s = list.toSorted((a, b) => a - b), at = q => +s[Math.min(s.length - 1, Math.floor(s.length * q))].toFixed(3);
       const slow = s.slice(Math.floor(s.length * 0.99));
       return { frames: s.length, median: at(0.5), p95: at(0.95), p99: at(0.99), worst: +s.at(-1).toFixed(3),
@@ -254,26 +258,34 @@ async function time(page) {
       return round.phase === "running" && camera.userData.cameraMode === "follow"
         && !camera.userData.followState.transition && !carts[slot].respawnAtMs;
     };
-    async function compare(total, read) {
-      const kept = { off: [], on: [] };
+    async function compare(total, gpu = false) {
+      let kept = { off: [], on: [] };
       let last = await frame();
-      for (let i = 0; i < total; i += 1) {
-        const on = Math.floor(i / 30) % 2 === 1;
-        blur.enabled = on;
-        const t = await frame();
-        const value = read ? await read() : t - last;
-        if (i % 30 > 4 && driving() && (!on || blur.state.scale > 0)) kept[on ? "on" : "off"].push(value);
-        last = t;
+      let i = 0;
+      const keep = () => i % 30 > 4 && driving() && (!blur.enabled || blur.state.scale > 0);
+      const finish = gpu && sampleGpu(composer, keep);
+      try {
+        for (; i < total; i += 1) {
+          blur.enabled = Math.floor(i / 30) % 2 === 1;
+          const t = await frame();
+          if (!gpu && keep()) kept[blur.enabled ? "on" : "off"].push(t - last);
+          last = t;
+        }
+      } finally {
+        if (finish) kept = await finish();
       }
       return { off: stats(kept.off), on: stats(kept.on) };
     }
-    const gpu = async () => { await renderer.resolveTimestampsAsync("render"); return renderer.info.render.timestamp; };
     const frameMs = await compare(2100);
-    const gpuMs = await compare(1200, gpu);
+    const gpuMs = await compare(1200, true);
     // Longest allowed blur on every moving pixel, more than a real drive reaches.
     const update = blur.state.update;
     blur.state.update = function (...args) { update.apply(this, args); this.scale *= 20; };
-    const gpuMsLongest = await compare(600, gpu);
-    return { switchWorstFrameMs, frameMs, gpuMs, gpuMsLongest };
+    try {
+      const gpuMsLongest = await compare(600, true);
+      return { gpuTimer: "GPUTimer", switchWorstFrameMs, frameMs, gpuMs, gpuMsLongest };
+    } finally {
+      blur.state.update = update;
+    }
   });
 }

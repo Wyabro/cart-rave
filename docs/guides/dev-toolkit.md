@@ -8,6 +8,24 @@ thing instead of a pile of one-offs. Deep guides:
 [visual-qa.md](./visual-qa.md) (screenshots / black frames) ·
 [observability.md](./observability.md) (bug capture · analytics · living dashboard).
 
+## Local build checks
+
+`npm test` and `npm run qa` include 200 repeatable fast-check sequences for Cup save recovery and reordered multiplayer inputs. Run just these tests with `npx vitest run --project unit tests/progression/cupSave.property.test.js tests/netcode/inputOrder.property.test.js`. When a case fails, fast-check prints a smaller example and a seed and path for replay.
+
+Run these other checks separately. Their reports stay local under `.diag-captures/`.
+
+| Command | What to look for |
+| --- | --- |
+| `npm run review:gpu` | Compare motion blur off and on in Night Shift using Chrome WebGPU. See [GPU timing](../planning/motion-blur.md#checks). |
+| `npm run models:validate` | Check every public GLB, then decode it with glTF Transform. See `model-validation.json` for errors, warnings, unsupported extensions and model statistics. Pass paths after `--` to check specific GLBs. Errors fail the command. |
+| `npm run qa:a11y` | Run `npm run build` first or pass `-- --dist <folder>`. Chrome opens a temporary profile. Review the menu, four Settings tabs, Locker, Baskets and Break Room in `menu-accessibility.json`. Exit 1 means violations or page errors. Exit 2 means the scan could not finish. Review incomplete checks, 3D visuals and navigation by hand. |
+
+### Inspect a production bundle
+
+1. Run `npm run build:analyze`. For a comparison, run `npm run build:analyze -- --baseline` before making changes and the normal analysis command afterward.
+2. Run `npm run preview:analysis` and open the local URL it prints. Choose Rolldown and the current session. Inspect Packages, Chunks or Modules Graph. Use Session Compare for the saved baseline.
+3. Keep `.diag-captures/build-analysis/` local. It includes module sources, uses root-relative panel URLs and omits public game assets. Each analysis replaces its own current or baseline session. Run one at a time. Use `npm run build` and `npm run size:check -- --require-dist` for the release budget.
+
 ## Steam dashboard
 
 ~~~powershell

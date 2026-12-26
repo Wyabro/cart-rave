@@ -1,5 +1,5 @@
 import { readdirSync, unlinkSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import wasm from "vite-plugin-wasm";
@@ -31,9 +31,13 @@ function buildStamp() {
  * Strip those orphan hashed files so deploy carries one decoder copy only.
  */
 function stripOrphanDracoBuildAssets() {
+  let assetsDir;
   return {
     name: "strip-orphan-draco-build-assets",
     enforce: "post",
+    configResolved(config) {
+      assetsDir = resolve(config.root, config.build.outDir, config.build.assetsDir);
+    },
     generateBundle(_options, bundle) {
       for (const fileName of Object.keys(bundle)) {
         // * Bundle keys may be bare (`draco_…`) or under assets/ depending on Vite version.
@@ -41,7 +45,6 @@ function stripOrphanDracoBuildAssets() {
       }
     },
     closeBundle() {
-      const assetsDir = join(process.cwd(), "dist", "assets");
       try {
         for (const name of readdirSync(assetsDir)) {
           if (/^draco_/.test(name)) unlinkSync(join(assetsDir, name));
@@ -63,11 +66,15 @@ function stripOrphanDracoBuildAssets() {
  * dist/ is gitignored, so the manifest never lands in git.
  */
 function writeChunkManifest() {
+  let manifestPath;
   /** @type {{chunks: Record<string, string[]>, moduleToChunk: Record<string, string>} | null} */
   let manifest = null;
   return {
     name: "write-chunk-manifest",
     enforce: "post",
+    configResolved(config) {
+      manifestPath = resolve(config.root, config.build.outDir, ".chunk-manifest.json");
+    },
     /** @param {any} _options @param {Record<string, any>} bundle */
     generateBundle(_options, bundle) {
       /** @type {Record<string, string[]>} */
@@ -89,7 +96,7 @@ function writeChunkManifest() {
       if (!manifest) return;
       try {
         writeFileSync(
-          join(process.cwd(), "dist", ".chunk-manifest.json"),
+          manifestPath,
           `${JSON.stringify(manifest, null, 2)}\n`,
         );
       } catch {

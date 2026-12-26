@@ -27,10 +27,10 @@
  *   --no-webp        Skip WebP texture re-encoding (keeps source PNG/JPEG).
  *   --no-resize      Skip the resize pass entirely.
  *
- * Requires network on first run (npx downloads @gltf-transform/cli).
+ * Uses the project's locked glTF Transform CLI.
  */
 
-import { execSync } from "node:child_process";
+import { program, programReady } from "@gltf-transform/cli";
 import { existsSync, statSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -83,24 +83,24 @@ console.log(`[compress-rave-gltf] Model: ${model}`);
 console.log(`[compress-rave-gltf] Input: ${input} (${inputMb} MB)`);
 
 // ─── Build the discrete pass chain (resize → webp → draco) ───────────────────
-/** @type {Array<{ label: string, args: string[] }>} */
 const passes = [];
 if (doResize) {
   passes.push({
     label: `resize (max ${textureSize}px)`,
-    args: ["resize", "$IN", "$OUT", "--width", String(textureSize), "--height", String(textureSize)],
+    command: "resize", options: { width: textureSize, height: textureSize },
   });
 }
 if (doWebp) {
-  passes.push({ label: "webp texture compression", args: ["webp", "$IN", "$OUT"] });
+  passes.push({ label: "webp texture compression", command: "webp" });
 }
-passes.push({ label: "draco geometry compression", args: ["draco", "$IN", "$OUT"] });
+passes.push({ label: "draco geometry compression", command: "draco" });
 
 // Chain passes through temp files; the final pass writes to `output`.
 const tmpDir = os.tmpdir();
 /** @type {string[]} */
 const tmpFiles = [];
 let current = input;
+await programReady;
 try {
   for (let i = 0; i < passes.length; i += 1) {
     const pass = passes[i];
@@ -110,11 +110,8 @@ try {
       : path.join(tmpDir, `compress-${model}-${i}-${process.pid}.glb`);
     if (!isLast) tmpFiles.push(dest);
 
-    const cmd = ["npx", "--yes", "@gltf-transform/cli", ...pass.args]
-      .map((tok) => (tok === "$IN" ? `"${current}"` : tok === "$OUT" ? `"${dest}"` : tok))
-      .join(" ");
     console.log(`[compress-rave-gltf] Pass ${i + 1}/${passes.length}: ${pass.label}`);
-    execSync(cmd, { stdio: "inherit", cwd: root, shell: true });
+    await program.exec([pass.command, current, dest], pass.options);
     current = dest;
   }
 } finally {

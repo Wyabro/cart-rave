@@ -30,6 +30,8 @@ Tune the look in [`motionBlur.js`](../../src/graphics/motionBlur.js). The shader
 
 ## Results
 
+The tables below use the earlier pass timing method. See [Checks](#checks) for the current r188 measurement.
+
 RTX 4090, headless Chrome, 1080p, Ultra WebGPU on Night Shift, four carts. Off and on alternate every 30 frames in one live round. Only chase-camera driving frames count.
 
 Two runs, first / second.
@@ -68,6 +70,10 @@ Turning blur on during a round compiles its shader once. The worst frame around 
 
 ## Checks
 
+- Run `npm run review:gpu` for a 1080p Ultra drive on Night Shift, or append `-- --arena=zanzibar` for Sundial Station. The report is `.diag-captures/gpu-timing/report.json`.
+- On r188 the review uses `GPUTimer` around the composer draw. It measures elapsed GPU time from the first pass to the last, including gaps. The older tables used summed pass times. Keep those measurements separate. The review tracks the setting at draw time and reads results asynchronously. Missing timestamp support or unusable samples fail the check.
+- `frameMs` measures animation frame intervals during a separate stretch of driving. `gpuMs` measures the ordinary effect and `gpuMsLongest` uses an exaggerated exposure. The off and on groups alternate every 30 frames. A slow frame and a GPU spike in separate samples cannot establish a common cause.
+- TOOLS-26 ran twice at 1080p on Night Shift in Chrome on an RTX 4090. Median GPU time with blur off and at 75% was 4.789 and 4.803 ms in the first run, then 4.397 and 4.438 ms in the second. The first run had a 115.548 ms GPU interval with blur off. Both runs had zero browser errors. The cause of intermittent stalls remains open.
 - Matched clips redraw each finished frame at every strength, so the drives are identical: `node scripts/motion-blur-review.mjs <folder>`. Add `--taa=0` for no temporal anti-aliasing or `--timing` for cost. The drive steers itself and differs between runs.
 - Unit tests cover frame rate, intensity, resets, cart masks, the driving gate and the setting.
 

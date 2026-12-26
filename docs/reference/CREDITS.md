@@ -21,10 +21,16 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`three`](https://www.npmjs.com/package/three/v/0.188.0) | dependencies | `^0.188.0` | `0.188.0` | MIT |
 | [`tweakpane`](https://www.npmjs.com/package/tweakpane/v/4.0.5) | dependencies | `^4.0.5` | `4.0.5` | MIT |
 | [`zustand`](https://www.npmjs.com/package/zustand/v/5.1.0) | dependencies | `^5.1.0` | `5.1.0` | MIT |
+| [`@axe-core/playwright`](https://www.npmjs.com/package/@axe-core/playwright/v/4.14.1) | devDependencies | `4.14.1` | `4.14.1` | MPL-2.0 |
 | [`@cloudflare/vitest-pool-workers`](https://www.npmjs.com/package/@cloudflare/vitest-pool-workers/v/0.21.2) | devDependencies | `^0.21.2` | `0.21.2` | MIT |
 | [`@electron/packager`](https://www.npmjs.com/package/@electron/packager/v/20.3.1) | devDependencies | `^20.3.1` | `20.3.1` | BSD-2-Clause |
+| [`@gltf-transform/cli`](https://www.npmjs.com/package/@gltf-transform/cli/v/4.5.1) | devDependencies | `4.5.1` | `4.5.1` | MIT |
 | [`@types/three`](https://www.npmjs.com/package/@types/three/v/0.188.0) | devDependencies | `^0.188.0` | `0.188.0` | MIT |
+| [`@vitejs/devtools`](https://www.npmjs.com/package/@vitejs/devtools/v/0.9.2) | devDependencies | `0.9.2` | `0.9.2` | MIT |
+| [`@vitejs/devtools-rolldown`](https://www.npmjs.com/package/@vitejs/devtools-rolldown/v/0.9.2) | devDependencies | `0.9.2` | `0.9.2` | MIT |
 | [`electron`](https://www.npmjs.com/package/electron/v/45.7.0) | devDependencies | `^45.7.0` | `45.7.0` | MIT |
+| [`fast-check`](https://www.npmjs.com/package/fast-check/v/5.0.1) | devDependencies | `5.0.1` | `5.0.1` | MIT |
+| [`gltf-validator`](https://www.npmjs.com/package/gltf-validator/v/2.0.0-dev.3.10) | devDependencies | `2.0.0-dev.3.10` | `2.0.0-dev.3.10` | Apache-2.0 |
 | [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
 | [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
 | [`meshoptimizer`](https://www.npmjs.com/package/meshoptimizer/v/1.1.1) | devDependencies | `^1.1.1` | `1.1.1` | MIT |
