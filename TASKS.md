@@ -4,7 +4,7 @@
 
 ## Next
 
-**PERF-31 · Codex.** Outcome | Smooth automatic quality drops, check Cart Rave presentation, first Ultra scale switch and Last Checkout reentry, then measure GPU cost. Owned files | Quality and lighting paths, WebGPU composer, focused tests and performance notes. Invariants | Keep user settings, level teardown, shader output at full quality and Electron compatibility. Proof | Visible High and Ultra before/after runs, pipeline counts, round trips, 1440p and 4K timestamps, build and full QA.
+**PERF-31 · Review · Codex.** Outcome | [Automatic quality, Cart Rave, Ultra scaling and Last Checkout](docs/planning/quality-drops.md). Local fixes for shader rebuilds and the first scale switch. Owned files | Quality, arena lighting, WebGPU composer, warm-up and focused tests. Invariants | Saved settings, full-quality visuals, disposal and desktop support. Proof | 4,651 tests and four replays, build, typecheck, visible drops, round trips, 1440p and 4K GPU timings, drive and packaged Electron checks. Open | Occasional frames above 50 ms, locked Ultra spikes and integration with newer cold-loading changes.
 
 Complete the Chapter 1 test first. Then resume the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
 
