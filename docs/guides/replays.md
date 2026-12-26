@@ -27,7 +27,9 @@ The arguments are path, arena, rules and optional maximum physics steps. Use cla
 
 Format 4 also stores changes to every cart made inside the spill callback. A Spill Bonus reloads the attacker there. Formats 1 to 3 omit that reload, so later spills can be skipped and carts can differ thousands of steps afterwards. Playback restores a missing award in older Classic files when a spill step is followed by a score gain equal to the bonus with no recorded cargo change. The file is never edited. If a contact differs without an input difference, first compare recorded spills with replayed spills.
 
-Format 5 stores the round clock and contacts the checkout belts read, sudden death, and the arena settings the Node runner needs. The Last Checkout and Sudden Death need a format 5 file. Earlier files still play.
+Format 5 stores the round clock and contacts the checkout belts read, sudden death, and the arena settings the Node runner needs. The Last Checkout and Sudden Death need format 5 or later.
+
+Format 6 also records each spill collider's restitution (bounce). The player accepts formats 1–6. Files recorded before format 6 can diverge when themed items bounced differently from the pool default. The reader never guesses missing values.
 
 ## C. Play and compare
 
@@ -112,7 +114,9 @@ Both new recordings used `--fast --difficulty=hard` for 1,200 steps with the BOT
 
 ### REPLAY-663 · Storerooms spill bounce
 
-**The recorder misses the bounce of themed basket items.** [Basket spills](../../src/effects/basketVisuals.js#L1317) set each collider's size and restitution (how much it bounces). The [recorder](../../scripts/replay/driver.mjs#L120) and [player](../../scripts/replay/play.mjs#L34) only handle the size. In this recording, every newly used item kept the pool's 0.34 bounce during playback. The [Night Shift basket](../../src/effects/basketReactions.js#L50) uses 0.74 for the cone and 0.12 for the toolbox and barricade.
+**Fixed for new recordings in format 6.** [Basket spills](../../src/effects/basketVisuals.js#L1317) set each collider's size and restitution. Previously the recorder stored only the size, so every newly used item in this replay kept the pool's 0.34 bounce. The [Night Shift basket](../../src/effects/basketReactions.js#L50) uses 0.74 for the cone and 0.12 for the toolbox and barricade.
+
+The [recorder](../../scripts/replay/driver.mjs#L120) and [player](../../scripts/replay/play.mjs#L34) now share an explicit list of collider operations. They preserve `setHalfExtents` and `setRestitution` in call order in both `spillOps` (at the spill callback) and `ops` (before the next step). The [round-trip test](../../tests/replays/spillBounce.test.js) covers a reused collider resetting to 0.34 and rejects unsupported collider methods.
 
 **Why cart 0 first differed at step 663.** Debris motion changed Rapier's collision search order. At the outer edge the cart met both the slope and the flat floor. In a trace of the failing step, continuous collision detection checked the floor first. With the missing bounces restored, it checked the slope first and then tested the floor over a shorter time interval. The floor hit estimate changed from 0.667914 to 0.668952 of the sweep. The cart traveled 0.194 mm farther along X, matching the recorded 7.677816867828369 m. All six velocity components were identical in both cases.
 
@@ -127,7 +131,9 @@ Both new recordings used `--fast --difficulty=hard` for 1,200 steps with the BOT
 
 **Independent capture.** A fresh 1,800-step Hard Classic run at `faaf9130` used Night Shift and Sweet Tooth baskets. A separate trace logged 32 actual bounce calls, including changes between steps. Standard playback first differed in the physics world at the spill on step 118 and in cart 0 at step 260. Reapplying the logged values reproduced every world checksum and all 30,920 individual item checks, both with recorded controls and with bot decisions recomputed.
 
-**Still open.** Record and replay `setRestitution` alongside `setHalfExtents` in order for both `ops` and `spillOps`. Keep the collider operation list explicit. Older recordings cannot generally identify missing settings. The separate step 5,259 recording predates the per-item bounce changes in `2b1c0a4a`.
+**Verification with the updated player.** The local copy `.diag-captures/replay663/Storerooms-recovered.ccr` adds the 20 verified bounce settings, a format marker and a recovery note. Removing those additions reproduces the original data exactly. Node and Chrome matched all 1,200 steps with bots recomputed. The original file still reproduces the missing-data failure.
+
+A new 1,800-step Storerooms Hard Classic recording used a separate live trace of Night Shift and Sweet Tooth spills. Format 6 captured all 40 bounce changes during spills and four between steps. Node matched all 1,800 world checksums, 33,364 item observations and 5,400 bot decisions. Chrome verified all 1,800 steps with `--ai`. The separate step 5,259 recording predates the per-item bounce changes in `2b1c0a4a` and remains open.
 
 The original failing file is retained locally at `.diag-captures/fall-check26/new-storerooms.ccr` (SHA-256 `c99cf4f9d3bea6262d648c2eb086e4a04c8de97f100422b35d3fb207d3b0ef74`). Run `npm run replay:fixture -- .diag-captures/fall-check26/new-storerooms.ccr` from the main worktree to reproduce it. Local probes and logs are in `.diag-captures/replay663/` and `.diag-captures/r663-agent/`.
 

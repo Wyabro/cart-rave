@@ -2,7 +2,7 @@ import { play, settings } from "./play.mjs";
 import { getRoundState } from "../../src/stores/gameStore.js";
 import { CONFIG } from "../../src/config.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
-import { state, changes, pose, fingerprint, methods, encode, decode } from "./tape.mjs";
+import { state, changes, pose, fingerprint, methods, colliderMethods, encode, decode } from "./tape.mjs";
 import { reads, replayBots } from "./reads.mjs";
 import { getZoneWireState } from "../../src/modes/blueLightSpecial.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
@@ -58,7 +58,7 @@ function start(args, carts) {
     throw Error("Wrong arena " + getCurrentLevelId());
   config = settings();
   tape = {
-    format: 5,
+    format: 6,
     multiplayer: request.multiplayer,
     level: request.level,
     rules: request.rules,
@@ -116,8 +116,10 @@ function start(args, carts) {
     if (cartHandles.has(body.handle) || body.isFixed()) return;
     for (const key of methods)
       if (typeof body[key] === "function") observeProp(body, key, "prop");
-    for (let i = 0; i < body.numColliders(); i++)
-      observeProp(body.collider(i), "setHalfExtents", "shape");
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i);
+      for (const key of colliderMethods) observeProp(collider, key, "shape");
+    }
   });
   const begin = performance.now();
   const timer = setInterval(
