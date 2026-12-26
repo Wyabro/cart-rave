@@ -5,15 +5,13 @@
 // The ocean plane is OPAQUE, so nothing can literally render below it — every
 // "underwater" read is faked just above the surface, which is also how a detonation
 // under water looks from above: a bloom of light through the surface, a foam boil,
-// and bubbles. Three pieces:
+// and bubbles. Two pieces:
 //
-//   1. Entry splash — when a falling cart crosses the waterline: multi-ring soft
-//      foam, a mist sheet, crown droplets, spray sprites, and ballistic secondary
-//      mist. Detected per frame from cart mesh positions (works for local, host,
-//      and net-interpolated remote carts).
+//   1. Entry splash — a cart crossing the waterline kicks up a hollow crown,
+//      breaking spray, foam and ballistic droplets. Detected from client meshes.
 //   2. Depth burst — called by cartShatter when a cart explodes below the waterline:
 //      hot neon bloom through the surface, dual shock rings, geyser spray column,
-//      delayed foam boil sprites, and rising bubble churn. cartShatter also clamps
+//      delayed surface foam, and rising bubble churn. cartShatter also clamps
 //      its own core/ring explosion to the surface so the two read as one event.
 //
 // Lifecycle mirrors cartShatter: shared geometries/textures live at module level;
@@ -64,6 +62,14 @@ function resolveAmbientCausticStrength() {
   return 0.85;
 }
 
+// Local presentation controls. Gravity is in m/s² and only affects the splash.
+const WATER_SPLASH = {
+  scale: 1,
+  opacity: 0.94,
+  gravity: 19.5,
+  streakSeconds: 0.042,
+};
+
 const MAX_ACTIVE_EFFECTS = 16; // hard cap — splash + overlays + burst layers can stack
 const TELEPORT_JUMP_M = 8; // per-frame Y jump larger than this is a respawn, not a fall
 
@@ -72,7 +78,7 @@ const TELEPORT_JUMP_M = 8; // per-frame Y jump larger than this is a respawn, no
 // ---------------------------------------------------------------------------
 
 /**
- * Mulberry32 PRNG so frothy sea-foam & mist textures stay repeatable.
+ * Mulberry32 PRNG so foam and spray textures stay repeatable.
  * @param {number} seed
  * @returns {() => number}
  */
@@ -86,6 +92,12 @@ function createSeededRandom(seed) {
   };
 }
 
+function whitePixel() {
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /**
  * Soft radial disc texture.
  * @param {number} size
@@ -97,12 +109,7 @@ function makeSoftDiscTexture(size, stops) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
-    fallback.needsUpdate = true;
-    return fallback;
-  }
+  if (!ctx) return whitePixel();
   const c = size * 0.5;
   const g = ctx.createRadialGradient(c, c, 0, c, c, c);
   g.addColorStop(0, stops.inner ?? "rgba(255,255,255,1)");
@@ -117,204 +124,76 @@ function makeSoftDiscTexture(size, stops) {
   return tex;
 }
 
-/**
- * Frothy scalloped sea-foam ring with lacy bubble clusters.
- * @param {number} size
- * @returns {THREE.Texture} CanvasTexture, or 1×1 DataTexture if 2d context is unavailable
- */
-function makeSoftRingTexture(size) {
+/** Stamp an aerated foam ring or a patch of broken foam onto the water. */
+function makeFoamTexture(ring) {
   const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
-    fallback.needsUpdate = true;
-    return fallback;
-  }
-  const rand = createSeededRandom(0x50a11a);
-  const c = size * 0.5;
-  ctx.clearRect(0, 0, size, size);
-  const g = ctx.createRadialGradient(c, c, c * 0.36, c, c, c * 0.96);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.26, "rgba(255,255,255,0.18)");
-  g.addColorStop(0.5, "rgba(255,255,255,0.92)");
-  g.addColorStop(0.76, "rgba(255,255,255,0.38)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-
-  // * Scalloped sea-foam puffs along the ring crest so the wave breaks organically.
-  for (let i = 0; i < 36; i += 1) {
-    const a = (i / 36) * Math.PI * 2 + (rand() - 0.5) * 0.14;
-    const r = c * (0.58 + (rand() - 0.5) * 0.18);
-    const pr = c * (0.08 + rand() * 0.1);
-    const px = c + Math.cos(a) * r;
-    const py = c + Math.sin(a) * r;
-    const pg = ctx.createRadialGradient(px, py, 0, px, py, pr);
-    pg.addColorStop(0, `rgba(255,255,255,${0.42 + rand() * 0.3})`);
-    pg.addColorStop(0.6, "rgba(255,255,255,0.18)");
-    pg.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = pg;
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // * Soft center knock-out so the ring reads as lacy foam edge, not a filled disc.
-  const hole = ctx.createRadialGradient(c, c, 0, c, c, c * 0.44);
-  hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.78, "rgba(0,0,0,1)");
-  hole.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.fillStyle = hole;
-  ctx.fillRect(0, 0, size, size);
-  ctx.globalCompositeOperation = "source-over";
-
-  // * Fine aerated bubble flecks on the foam body.
-  ctx.globalCompositeOperation = "source-atop";
-  for (let i = 0; i < 72; i += 1) {
-    const a = rand() * Math.PI * 2;
-    const r = c * (0.48 + rand() * 0.42);
-    const x = c + Math.cos(a) * r;
-    const y = c + Math.sin(a) * r;
-    ctx.fillStyle = `rgba(255,255,255,${0.2 + rand() * 0.45})`;
-    ctx.beginPath();
-    ctx.arc(x, y, 0.7 + rand() * 1.9, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = "source-over";
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Multi-lobe turbulent froth & sunlit sea-mist puff texture (replaces flat radial discs).
- * @param {number} size
- * @param {number} seed
- * @param {number} density 0.5..1.2 lobe opacity multiplier
- * @returns {THREE.Texture}
- */
-function makeFrothyMistTexture(size, seed, density = 1) {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    fallback.needsUpdate = true;
-    return fallback;
-  }
-  const rand = createSeededRandom(seed);
-  const c = size * 0.5;
-  ctx.clearRect(0, 0, size, size);
-
-  const lobes = 15;
-  for (let i = 0; i < lobes; i += 1) {
-    const ring = i < 4 ? 0.12 : 0.28;
-    const ang = (i / lobes) * Math.PI * 2 + (rand() - 0.5) * 0.55;
-    const dist = c * (ring + rand() * 0.22);
-    const lx = c + Math.cos(ang) * dist;
-    const ly = c + Math.sin(ang) * dist;
-    const r = c * (0.22 + rand() * 0.2);
-    // * Subtle sunlit top highlight vs cooler underside for volumetric cloud read.
-    const lift = Math.round(215 + ((c - ly) / c) * 28 + (rand() - 0.5) * 20);
-    const ch = Math.max(175, Math.min(255, lift));
-    const a = (i < 4 ? 0.34 : 0.24) * density;
-    const g = ctx.createRadialGradient(lx, ly, r * 0.08, lx, ly, r);
-    g.addColorStop(0, `rgba(${ch},${ch},${ch},${a})`);
-    g.addColorStop(0.55, `rgba(${ch},${ch},${ch},${a * 0.5})`);
-    g.addColorStop(1, `rgba(${ch},${ch},${ch},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(lx, ly, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // * Crisp foam speckles along upper rim.
-  for (let i = 0; i < 24; i += 1) {
-    const ang = rand() * Math.PI * 2;
-    const dist = c * (0.18 + rand() * 0.45);
-    const sx = c + Math.cos(ang) * dist;
-    const sy = c + Math.sin(ang) * dist;
-    ctx.fillStyle = `rgba(255,255,255,${(0.14 + rand() * 0.24) * density})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 1.0 + rand() * 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.globalCompositeOperation = "destination-in";
-  const mask = ctx.createRadialGradient(c, c, c * 0.32, c, c, c * 0.96);
-  mask.addColorStop(0, "rgba(255,255,255,1)");
-  mask.addColorStop(0.74, "rgba(255,255,255,0.72)");
-  mask.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = mask;
-  ctx.fillRect(0, 0, size, size);
-  ctx.globalCompositeOperation = "source-over";
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Streaked aerated water-plume froth texture for spray wisps.
- * @returns {THREE.Texture} CanvasTexture, or 1×1 DataTexture if 2d context is unavailable
- */
-function makeSprayStreakTexture() {
-  const w = 64;
-  const h = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
-    fallback.needsUpdate = true;
-    return fallback;
-  }
-  const rand = createSeededRandom(0x597a71);
-  ctx.clearRect(0, 0, w, h);
-  const cx = w * 0.5;
-  // * Layered upward aerated ribbons instead of one smooth column.
-  for (let i = 0; i < 11; i += 1) {
-    const rx = cx + (rand() - 0.5) * w * 0.44;
-    const ry = h * (0.28 + rand() * 0.56);
-    const rw = w * (0.12 + rand() * 0.14);
-    const rh = h * (0.26 + rand() * 0.24);
-    ctx.save();
-    ctx.translate(rx, ry);
-    ctx.scale(1, rh / rw);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rw);
-    const a = 0.26 + rand() * 0.24;
-    g.addColorStop(0, `rgba(255,255,255,${a})`);
-    g.addColorStop(0.55, `rgba(255,255,255,${a * 0.42})`);
+  if (!ctx) return whitePixel();
+  const rand = createSeededRandom(ring ? 0x50a11a : 0xf0a35);
+  // A thin, continuous leading edge holds up when viewed from a distance.
+  if (ring) {
+    const g = ctx.createRadialGradient(64, 64, 27, 64, 64, 53);
+    g.addColorStop(0, "rgba(124,175,187,0)");
+    g.addColorStop(0.58, "rgba(176,219,229,0.48)");
+    g.addColorStop(0.72, "rgba(255,249,225,0.92)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, rw, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillRect(0, 0, 128, 128);
   }
-  // * Soft top/bottom fade mask so plume feet melt into waterline & tips break cleanly.
-  ctx.globalCompositeOperation = "destination-in";
-  const vMask = ctx.createLinearGradient(0, 0, 0, h);
-  vMask.addColorStop(0, "rgba(255,255,255,0)");
-  vMask.addColorStop(0.2, "rgba(255,255,255,0.85)");
-  vMask.addColorStop(0.75, "rgba(255,255,255,1)");
-  vMask.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = vMask;
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = "source-over";
-
+  // Cut holes in overlapping foam islands, then pick out individual bubble rims.
+  for (let i = 0; i < 230; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = ring ? 42 + 3.5 * Math.sin(9 * a) + (rand() - 0.5) * 14 : 44 * Math.sqrt(rand());
+    const x = 64 + r * Math.cos(a), y = 64 + r * Math.sin(a);
+    const cutout = i >= 88 && i < 155;
+    const radius = i < 88 ? 3 + rand() * (ring ? 4 : 9) : 0.8 + rand() * (cutout ? 3.8 : 1.9);
+    ctx.globalCompositeOperation = cutout ? "destination-out" : "source-over";
+    ctx.fillStyle = i < 88 ? "rgba(202,229,230,0.46)" : "rgba(255,252,231,0.92)";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+  return tex;
+}
+
+/** A fan of tapered jets with broken tips, anchored at the sprite's bottom. */
+function makeSprayStreakTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 96;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return whitePixel();
+  const rand = createSeededRandom(0x597a71);
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#fff6d7");
+  grad.addColorStop(0.42, "rgba(250,255,255,0.86)");
+  grad.addColorStop(0.8, "rgba(157,207,221,0.47)");
+  grad.addColorStop(1, "rgba(148,196,217,0)");
+  for (let i = 0; i < 9; i++) {
+    const side = (i - 4) / 4;
+    const foot = 48 + side * 14;
+    const tip = 48 + side * 38 + rand() * 6 - 3;
+    const y = 18 + Math.abs(side) * 29 + rand() * 24;
+    const width = 3 + rand() * 5;
+    ctx.fillStyle = grad;
+    for (let row = Math.floor(y); row < 128; row++) {
+      const t = (128 - row) / (128 - y);
+      const x = foot + (tip - foot) * t * t;
+      const half = width * (1 - t) + 1;
+      ctx.fillRect(x - half, row, half * 2, 1);
+    }
+    ctx.fillStyle = "#fff8e5";
+    for (let j = 0; j < 4; j++) {
+      ctx.beginPath();
+      ctx.arc(tip + (rand() - 0.5) * 9, y - j * 4.8, 0.85 + rand() * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -322,7 +201,6 @@ function makeSprayStreakTexture() {
 // * (no document / getContext("2d") === null). Built on first splash/burst or warmup.
 /** @type {{
  *   foamRing: THREE.Texture,
- *   mist: THREE.Texture,
  *   bloom: THREE.Texture,
  *   spray: THREE.Texture,
  *   bubble: THREE.Texture,
@@ -333,7 +211,6 @@ let _tex = null;
 /**
  * @returns {{
  *   foamRing: THREE.Texture,
- *   mist: THREE.Texture,
  *   bloom: THREE.Texture,
  *   spray: THREE.Texture,
  *   bubble: THREE.Texture,
@@ -343,12 +220,9 @@ let _tex = null;
 function getWaterTextures() {
   if (_tex) return _tex;
   if (typeof document === "undefined") {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
-    fallback.needsUpdate = true;
+    const fallback = whitePixel();
     _tex = {
       foamRing: fallback,
-      mist: fallback,
       bloom: fallback,
       spray: fallback,
       bubble: fallback,
@@ -357,8 +231,7 @@ function getWaterTextures() {
     return _tex;
   }
   _tex = {
-    foamRing: makeSoftRingTexture(128),
-    mist: makeFrothyMistTexture(128, 0x4157a, 0.92),
+    foamRing: makeFoamTexture(true),
     bloom: makeSoftDiscTexture(64, {
       inner: "rgba(255,255,255,1)",
       mid: "rgba(255,255,255,0.5)",
@@ -366,11 +239,11 @@ function getWaterTextures() {
     }),
     spray: makeSprayStreakTexture(),
     bubble: makeSoftDiscTexture(32, {
-      inner: "rgba(255,255,255,0.95)",
-      mid: "rgba(255,255,255,0.35)",
-      outer: "rgba(255,255,255,0)",
+      inner: "rgba(122,181,204,0.24)",
+      mid: "rgba(187,229,242,0.49)",
+      outer: "rgba(255,247,223,0.95)",
     }),
-    foamSheet: makeFrothyMistTexture(128, 0xf0a35, 1.1),
+    foamSheet: makeFoamTexture(false),
   };
   return _tex;
 }
@@ -392,50 +265,40 @@ function buildSplashCrownGeometry() {
   return new THREE.LatheGeometry(pts, 28);
 }
 
-/**
- * Sculpted aerated geyser column (curved fountain LatheGeometry with base seated at y=0,
- * wide churning foot narrowing through the waist and flaring into a breaking crest).
- * @returns {THREE.LatheGeometry}
- */
-function buildGeyserColumnGeometry() {
-  const pts = [
-    new THREE.Vector2(0.86, 0.0),
-    new THREE.Vector2(0.64, 0.28),
-    new THREE.Vector2(0.46, 0.68),
-    new THREE.Vector2(0.42, 1.12),
-    new THREE.Vector2(0.54, 1.54),
-    new THREE.Vector2(0.76, 1.9),
-  ];
-  return new THREE.LatheGeometry(pts, 32);
+// The rounded head catches the sun. The tapered tail fades to cool seawater.
+// Shared by both renderers, including the pooled debris splashes.
+function buildWaterStreakGeometry() {
+  const geo = new THREE.LatheGeometry([
+    new THREE.Vector2(0, -0.5),
+    new THREE.Vector2(0.028, -0.12),
+    new THREE.Vector2(0.052, 0.2),
+    new THREE.Vector2(0.04, 0.4),
+    new THREE.Vector2(0, 0.5),
+  ], 6);
+  const colors = new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 4), 4);
+  for (let i = 0; i < colors.count; i++) {
+    const y = geo.attributes.position.getY(i);
+    const head = THREE.MathUtils.smoothstep(y, -0.18, 0.4);
+    colors.setXYZW(i, 0.24 + 1.12 * head, 0.54 + 0.68 * head, 0.68 + 0.34 * head,
+      THREE.MathUtils.smoothstep(y, -0.5, 0.14));
+  }
+  geo.setAttribute("color", colors);
+  return geo;
 }
 
-/**
- * Sleek 4-sided water droplet teardrop aligned along +Y (unit length 1.0)
- * for velocity-aligned instanced spray arcs.
- * @returns {THREE.BufferGeometry}
- */
-function buildWaterStreakGeometry() {
-  const geo = new THREE.BufferGeometry();
-  const w = 0.046;
-  const midY = 0.2;
-  const verts = new Float32Array([
-    0, 0.5, 0, -w, midY, 0, 0, midY, w,
-    0, 0.5, 0, 0, midY, w, w, midY, 0,
-    0, 0.5, 0, w, midY, 0, 0, midY, -w,
-    0, 0.5, 0, 0, midY, -w, -w, midY, 0,
-    0, -0.5, 0, 0, midY, w, -w, midY, 0,
-    0, -0.5, 0, w, midY, 0, 0, midY, w,
-    0, -0.5, 0, 0, midY, -w, w, midY, 0,
-    0, -0.5, 0, -w, midY, 0, 0, midY, -w,
-  ]);
-  geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
-  geo.computeVertexNormals();
-  return geo;
+function makeSprayMaterial() {
+  return new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: WATER_SPLASH.opacity,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
 }
 
 const _planeGeo = new THREE.PlaneGeometry(1, 1);
 const _splashCrownGeo = buildSplashCrownGeometry();
-const _geyserColumnGeo = buildGeyserColumnGeometry();
 const _waterStreakGeo = buildWaterStreakGeometry();
 
 // * Shared scratch math objects for zero-alloc per-frame instanced water-arc updates.
@@ -448,12 +311,11 @@ const _arcCol = new THREE.Color();
 const _upAxis = new THREE.Vector3(0, 1, 0);
 
 const _tmpColor = new THREE.Color();
-const _warmGlow = new THREE.Color(0xff9040); // sunset-water tint mixed into neon blooms
 const _sunsetRim = new THREE.Color(0xffcca0);
 const _foamWhite = new THREE.Color(0xfff6ec);
-const _deepFoam = new THREE.Color(0xd8ecf5);
+const _deepFoam = new THREE.Color(0x70a7b9);
 const _sunlitSpray = new THREE.Color(0xfff0db);
-const _shadowSpray = new THREE.Color(0x6e8aa6);
+const _shadowSpray = new THREE.Color(0x93bacb);
 
 const WATER_PLUME_VERTEX_SHADER = /* glsl */ `
   uniform float uProgress;
@@ -1064,14 +926,7 @@ function ensureSecondaryPool() {
   group.name = "waterSecondarySplashPool";
   const disposables = [];
 
-  const dropMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.9,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
+  const dropMat = makeSprayMaterial();
   const dropMesh = new THREE.InstancedMesh(_waterStreakGeo, dropMat, SECONDARY_TOTAL_DROPS);
   dropMesh.name = "waterSecondarySplashDrops";
   dropMesh.frustumCulled = false;
@@ -1206,7 +1061,7 @@ export function spawnSecondarySplash(pos, scale = 1, neonHex = null) {
   chosen.lifeMs = reduced ? 540 : 680;
   chosen.x = pos.x;
   chosen.z = pos.z;
-  chosen.scale = safeScale * (reduced ? 0.8 : 1);
+  chosen.scale = safeScale * WATER_SPLASH.scale * (reduced ? 0.8 : 1);
   if (Number.isFinite(neonHex)) {
     chosen.tint.setHex(/** @type {number} */ (neonHex));
     chosen.tint.lerp(_foamWhite, 0.72);
@@ -1246,10 +1101,9 @@ export function spawnSecondarySplash(pos, scale = 1, neonHex = null) {
 /**
  * Steps all active pooled secondary splashes (zero per-frame allocations).
  * @param {number} nowMs
- * @param {number} dt
  * @returns {void}
  */
-function updateSecondaryPool(nowMs, dt) {
+function updateSecondaryPool(nowMs) {
   if (!secondaryPool || !env) return;
 
   let anyActive = false;
@@ -1279,7 +1133,7 @@ function updateSecondaryPool(nowMs, dt) {
     dirtyDrops = true;
     const e = easeOutQuart(t);
     slot.ring.scale.setScalar((0.4 + 1.15 * e) * slot.scale);
-    slot.ringMat.opacity = 0.62 * (1 - t) * (1 - t * 0.35);
+    slot.ringMat.opacity = WATER_SPLASH.opacity * 0.62 * (1 - t) * (1 - t * 0.35);
 
     const rise = t < 0.28 ? t / 0.28 : Math.max(0, 1 - (t - 0.28) / 0.72);
     slot.plume.scale.set(
@@ -1287,31 +1141,12 @@ function updateSecondaryPool(nowMs, dt) {
       (0.14 + 0.72 * rise) * slot.scale,
       1,
     );
-    slot.plumeMat.opacity = 0.68 * rise;
+    slot.plumeMat.opacity = WATER_SPLASH.opacity * 0.68 * rise;
 
     const dropFade = Math.max(0, 1 - t * t);
     for (let j = 0; j < SECONDARY_DROPS_PER_SLOT; j += 1) {
       const d = slot.drops[j];
-      d.vy -= 16 * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-      if (d.y < waterY + 0.02) {
-        _arcMat.makeScale(0, 0, 0);
-      } else {
-        const spd = Math.hypot(d.vx, d.vy, d.vz);
-        if (spd > 1e-4) {
-          _arcDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
-          _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
-        } else {
-          _arcQuat.identity();
-        }
-        const len = Math.min(0.55, Math.max(0.1, spd * 0.055)) * (0.45 + 0.55 * dropFade);
-        const w = d.w * (0.45 + 0.55 * dropFade);
-        _arcPos.set(d.x, d.y, d.z);
-        _arcScale.set(w, len, w);
-        _arcMat.compose(_arcPos, _arcQuat, _arcScale);
-      }
+      composeDroplet(d, elapsed * 0.001, waterY + 0.02, dropFade);
       secondaryPool.dropMesh.setMatrixAt(baseInstance + j, _arcMat);
       secondaryPool.dropMesh.setColorAt(baseInstance + j, slot.tint);
     }
@@ -1428,8 +1263,120 @@ function easeOutQuart(t) {
   return 1 - u * u * u * u;
 }
 
+// Use the same drifting sun as the water. Shaded spray retains a blue edge.
+function sunWeight(angle) {
+  const sun = env?.waterMat?.userData?.sundialOceanUniforms?.uOceanSunDir?.value;
+  const alignment = sun ? sun.x * Math.cos(angle) + sun.z * Math.sin(angle)
+    : Math.cos(angle - CONFIG.postFx.sunAzimuthByLevel.zanzibar);
+  return 0.5 + 0.5 * alignment;
+}
+
+// Solve the flight from launch time. Changing frame rate never changes the arc.
+// The drop shortens to a bead at the apex and collapses as it rejoins the sea.
+function composeDroplet(drop, seconds, floor, fade) {
+  const fallSpeed = WATER_SPLASH.gravity * seconds;
+  const y = drop.y + (drop.vy - 0.5 * fallSpeed) * seconds;
+  if (seconds <= 0 || y <= floor) {
+    _arcMat.makeScale(0, 0, 0);
+    return;
+  }
+  _arcDir.set(drop.vx, drop.vy - fallSpeed, drop.vz);
+  const speed = _arcDir.length();
+  _arcQuat.setFromUnitVectors(_upAxis, _arcDir.divideScalar(speed));
+  const size = fade * Math.min(1, seconds * 32, (y - floor) * 5);
+  const width = drop.w * size;
+  const length = Math.max(0.12 * drop.w, speed * WATER_SPLASH.streakSeconds) * size;
+  _arcPos.set(drop.x + drop.vx * seconds, y, drop.z + drop.vz * seconds);
+  _arcScale.set(width, length, width);
+  _arcMat.compose(_arcPos, _arcQuat, _arcScale);
+}
+
+/** One instanced arc batch for either the entry crown or the neon depth burst. */
+function createSprayArcs(count, intensity, reduced, neon = null) {
+  const mat = makeSprayMaterial();
+  const mesh = new THREE.InstancedMesh(_waterStreakGeo, mat, count);
+  mesh.name = neon ? "waterDeathSprayArcs" : "waterSplashArcs";
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const energy = (0.74 + 0.26 * intensity) * (reduced ? 0.75 : 1);
+  let end = 0;
+  const drops = Array.from({ length: count }, (_, i) => {
+    const a = (i + Math.random() * 0.8) * Math.PI * 2 / count;
+    const radius = 0.85 + Math.random() * 0.42;
+    const elevation = 0.55 + Math.random() * 0.76;
+    const speed = energy * (6.8 + Math.random() * 2.8);
+    const horizontal = speed * Math.cos(elevation) * (neon ? 1.12 : 0.9);
+    const vy = speed * Math.sin(elevation);
+    const delay = Math.random() * 0.08;
+    const y = 0.12;
+    const flight = (vy + Math.sqrt(vy * vy + 2 * WATER_SPLASH.gravity * y)) / WATER_SPLASH.gravity;
+    end = Math.max(end, delay + flight);
+    _arcCol.copy(_deepFoam).lerp(_sunlitSpray, sunWeight(a));
+    if (neon) _arcCol.lerp(neon, 0.24);
+    mesh.setColorAt(i, _arcCol);
+    return {
+      x: Math.cos(a) * radius, y, z: Math.sin(a) * radius,
+      vx: Math.cos(a) * horizontal, vy, vz: Math.sin(a) * horizontal,
+      w: (0.62 + Math.random() * 0.74) * energy, delay,
+    };
+  });
+  mesh.visible = false;
+  return {
+    mesh,
+    step(elapsed) {
+      const seconds = elapsed * 0.001;
+      mesh.visible = seconds < end;
+      if (!mesh.visible) return;
+      const fade = THREE.MathUtils.smoothstep(seconds / end, 0.54, 1);
+      for (let i = 0; i < drops.length; i++) {
+        const d = drops[i];
+        composeDroplet(d, seconds - d.delay, 0, 1 - 0.55 * fade);
+        mesh.setMatrixAt(i, _arcMat);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mat.opacity = WATER_SPLASH.opacity * (1 - fade);
+    },
+  };
+}
+
+// Keep foam horizontal on the water, even when the fall camera moves below the rim.
+function createSurfaceFoam(group, count, delay, reduced, disposables) {
+  const patches = [];
+  const map = getWaterTextures().foamSheet;
+  const wind = reduced ? 0.25 : 0.56;
+  for (let i = 0; i < count; i++) {
+    const angle = (i + Math.random()) * Math.PI * 2 / count;
+    const mat = new THREE.MeshBasicMaterial({
+      map, color: _foamWhite, transparent: true, opacity: 0, depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(_planeGeo, mat);
+    mesh.rotation.set(-Math.PI / 2, 0, angle);
+    mesh.visible = false;
+    group.add(mesh);
+    disposables.push(mat);
+    patches.push({
+      mesh, x: Math.cos(angle), z: Math.sin(angle), size: 0.9 + Math.random(),
+      start: delay + Math.random() * 105, life: 750 + Math.random() * 280,
+    });
+  }
+  return (elapsed) => {
+    for (const p of patches) {
+      const age = (elapsed - p.start) / p.life;
+      p.mesh.visible = age > 0 && age < 1;
+      if (!p.mesh.visible) continue;
+      const spread = easeOutCubic(age);
+      const radius = 0.74 + 1.6 * spread;
+      p.mesh.position.set(p.x * radius + SUNDIAL_WIND_X * age * wind, 0.065,
+        p.z * radius + SUNDIAL_WIND_Z * age * wind);
+      const size = p.size * (0.5 + spread);
+      p.mesh.scale.set(size, size * 0.69, 1);
+      p.mesh.material.opacity = 0.78 * WATER_SPLASH.opacity * Math.sin(Math.PI * age);
+    }
+  };
+}
+
 /**
- * Entry splash at (x, waterY, z): multi-ring soft foam + mist sheet + spray crown
+ * Entry splash at (x, waterY, z): multi-ring foam + spray crown
  * + ballistic droplets. Intensity scales size, particle counts, and spray energy.
  *
  * @param {number} x
@@ -1479,6 +1426,7 @@ function spawnSplash(x, z, intensity) {
 
   const group = new THREE.Group();
   group.position.set(x, waterY + 0.04, z);
+  group.scale.setScalar(WATER_SPLASH.scale);
 
   const disposables = [];
 
@@ -1512,7 +1460,7 @@ function spawnSplash(x, z, intensity) {
 
   // --- Soft impact disc (white-blue contact flash under the cart) ---
   const discMat = new THREE.MeshBasicMaterial({
-    map: tex.mist,
+    map: tex.bloom,
     color: 0xe8f4ff,
     transparent: true,
     opacity: 0,
@@ -1538,13 +1486,14 @@ function spawnSplash(x, z, intensity) {
     const r = 0.62 + Math.random() * 0.32;
     const mat = new THREE.SpriteMaterial({
       map: tex.spray,
-      color: i % 2 === 0 ? _sunlitSpray : _shadowSpray,
+      color: _shadowSpray.clone().lerp(_sunlitSpray, sunWeight(a)),
       transparent: true,
       opacity: 0,
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
+    mat.rotation = (Math.random() - 0.5) * 0.42;
     sprite.center.set(0.5, 0); // * Grow upward from the waterline.
     sprite.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r);
     sprite.scale.set(0.4, 0.2, 1);
@@ -1564,110 +1513,10 @@ function spawnSplash(x, z, intensity) {
     disposables.push(mat);
   }
 
-  // --- Soft mist cloud hanging over the impact ---
-  const mistCount = lowQ ? 3 : 6;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startS: number, endS: number, delayMs: number, lifeMs: number }[]} */
-  const mists = [];
-  for (let i = 0; i < mistCount; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const mat = new THREE.SpriteMaterial({
-      map: tex.mist,
-      color: i % 2 === 0 ? 0xffffff : 0xd8ecf8,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    const startS = 0.5 + Math.random() * 0.4;
-    sprite.scale.setScalar(startS);
-    sprite.position.set(Math.cos(a) * 0.2, 0.15, Math.sin(a) * 0.2);
-    group.add(sprite);
-    mists.push({
-      sprite,
-      mat,
-      vx: Math.cos(a) * (0.4 + Math.random() * 0.9),
-      vy: 0.35 + Math.random() * 0.7,
-      vz: Math.sin(a) * (0.4 + Math.random() * 0.9),
-      startS,
-      endS: startS * (2.4 + Math.random() * 1.8 + intensity),
-      delayMs: 40 + Math.random() * 100,
-      lifeMs: 700 + Math.random() * 400,
-    });
-    disposables.push(mat);
-  }
-
-  // --- Velocity-aligned crown droplets (InstancedMesh water streaks with bounce) ---
   const count = lowQ ? 14 + Math.round(intensity * 8) : 26 + Math.round(intensity * 18);
-  const dropMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const dropMesh = new THREE.InstancedMesh(_waterStreakGeo, dropMat, count);
-  dropMesh.frustumCulled = false;
-  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, w: number, warm: number }[]} */
-  const dropItems = [];
-  for (let i = 0; i < count; i += 1) {
-    // * Crown: biased into a ring of launch angles (not pure random sphere).
-    const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-    const elev = 0.55 + Math.random() * 0.85;
-    const vHoriz = 1.2 + Math.random() * (2.8 + intensity * 3.0);
-    const vUp = 4.2 + Math.random() * (5.8 + intensity * 5.2);
-    dropItems.push({
-      x: Math.cos(a) * 0.36,
-      y: 0.12,
-      z: Math.sin(a) * 0.36,
-      vx: Math.cos(a) * vHoriz * Math.cos(elev * 0.35),
-      vy: vUp,
-      vz: Math.sin(a) * vHoriz * Math.cos(elev * 0.35),
-      w: 0.75 + Math.random() * 0.65,
-      warm: Math.random() * 0.4,
-    });
-    _arcMat.makeScale(0.001, 0.001, 0.001);
-    dropMesh.setMatrixAt(i, _arcMat);
-    dropMesh.setColorAt(i, _foamWhite);
-  }
-  dropMesh.instanceMatrix.needsUpdate = true;
-  if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
-  group.add(dropMesh);
-  disposables.push(dropMat, dropMesh);
-
-  // --- Secondary fine mist points (smaller, slower, hang longer) ---
-  const fineCount = lowQ ? 0 : 14 + Math.round(intensity * 10);
-  let fineGeo = null;
-  let fineMat = null;
-  let fineVel = [];
-  if (fineCount > 0) {
-    const finePos = new Float32Array(fineCount * 3);
-    fineVel = [];
-    for (let i = 0; i < fineCount; i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      finePos[i * 3 + 0] = Math.cos(a) * 0.2;
-      finePos[i * 3 + 1] = 0.2 + Math.random() * 0.3;
-      finePos[i * 3 + 2] = Math.sin(a) * 0.2;
-      fineVel.push({
-        x: Math.cos(a) * (0.3 + Math.random() * 1.2),
-        y: 1.2 + Math.random() * 2.5,
-        z: Math.sin(a) * (0.3 + Math.random() * 1.2),
-      });
-    }
-    fineGeo = new THREE.BufferGeometry();
-    fineGeo.setAttribute("position", new THREE.BufferAttribute(finePos, 3));
-    fineMat = new THREE.PointsMaterial({
-      map: tex.mist,
-      color: 0xffffff,
-      size: 0.38,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    });
-    group.add(new THREE.Points(fineGeo, fineMat));
-    disposables.push(fineMat, fineGeo);
-  }
+  const drops = createSprayArcs(count, intensity, reduced);
+  group.add(drops.mesh);
+  disposables.push(drops.mesh.material, drops.mesh);
 
   // --- Sculpted flared 3D splash crown (Fresnel aerated water-sheet shader) ---
   const crownSeed = Math.random() * 60;
@@ -1679,42 +1528,13 @@ function spawnSplash(x, z, intensity) {
   group.add(crownMesh);
   disposables.push(crownMat);
 
-  // --- Surface foam chunks (thicker lingering white patches) ---
-  const chunkCount = lowQ ? 2 : 5;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vz: number, startS: number, endS: number, delayMs: number, lifeMs: number }[]} */
-  const chunks = [];
-  for (let i = 0; i < chunkCount; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const mat = new THREE.SpriteMaterial({
-      map: tex.foamSheet,
-      color: 0xfff8f0,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    const startS = 0.35 + Math.random() * 0.25;
-    sprite.scale.setScalar(startS);
-    sprite.position.set(Math.cos(a) * 0.25, 0.05, Math.sin(a) * 0.25);
-    group.add(sprite);
-    chunks.push({
-      sprite,
-      mat,
-      vx: Math.cos(a) * (0.35 + Math.random() * 0.7),
-      vz: Math.sin(a) * (0.35 + Math.random() * 0.7),
-      startS,
-      endS: startS * (2.2 + Math.random() * 1.4),
-      delayMs: 80 + Math.random() * 120,
-      lifeMs: 850 + Math.random() * 350,
-    });
-    disposables.push(mat);
-  }
+  const foam = createSurfaceFoam(group, lowQ ? 2 : 5, 80, reduced, disposables);
 
   scene.add(group);
   const durationMs = 1150 + intensity * 250;
 
   addEffect({
-    step(now, dt) {
+    step(now) {
       const elapsed = Math.max(0, now - startMs);
       const t = Math.min(1, elapsed / durationMs);
 
@@ -1730,7 +1550,7 @@ function spawnSplash(x, z, intensity) {
         const e = easeOutQuart(lt);
         ring.mesh.scale.setScalar(ring.start + (ring.end - ring.start) * e);
         // * Soft foam: bright early edge, long milky fade.
-        ring.mat.opacity = ring.peak * (1 - lt) * (1 - lt * 0.4);
+        ring.mat.opacity = WATER_SPLASH.opacity * ring.peak * (1 - lt) * (1 - lt * 0.4);
       }
 
       // Contact disc flash (suppressed when impactFlashesEnabled === false).
@@ -1753,7 +1573,7 @@ function spawnSplash(x, z, intensity) {
         }
         p.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
-        const rise = lt < 0.32 ? lt / 0.32 : 1 - (lt - 0.32) / 0.68;
+        const rise = 4 * lt * (1 - lt);
         const h = 0.15 + rise * p.peakH;
         const w = p.peakW * (0.55 + rise * 0.7) * (1 + lt * 0.35);
         p.sprite.scale.set(w, h, 1);
@@ -1762,7 +1582,7 @@ function spawnSplash(x, z, intensity) {
           0.02 + rise * 0.18,
           p.z + p.outVz * lt * 0.65,
         );
-        p.mat.opacity = 0.72 * rise * (1 - lt * 0.35);
+        p.mat.opacity = WATER_SPLASH.opacity * rise * (1 - lt * 0.35);
       }
 
       // Sculpted hollow flared 3D splash crown — caps height at 1.4–1.85 m so center stays open.
@@ -1776,104 +1596,11 @@ function spawnSplash(x, z, intensity) {
         const crownHeight = (0.18 + crownRise * (.88 + intensity * .26)) * (reduced ? 0.8 : 1);
         crownMesh.scale.set(crownRadius, crownHeight, crownRadius);
         crownMat.uniforms.uProgress.value = crownT;
-        crownMat.uniforms.uOpacity.value = 0.88 * crownRise;
+        crownMat.uniforms.uOpacity.value = WATER_SPLASH.opacity * crownRise;
       }
 
-      // Foam chunks (gentle downwind drift).
-      const chunkDrag = Math.exp(-1.5 * dt);
-      const windScale = reduced ? 0.35 : 0.75;
-      for (const c of chunks) {
-        const local = (elapsed - c.delayMs) / c.lifeMs;
-        if (local < 0 || local >= 1) {
-          c.sprite.visible = false;
-          continue;
-        }
-        c.sprite.visible = true;
-        const lt = Math.min(1, Math.max(0, local));
-        c.sprite.position.x += (c.vx + SUNDIAL_WIND_X * windScale) * dt;
-        c.sprite.position.z += (c.vz + SUNDIAL_WIND_Z * windScale) * dt;
-        c.vx *= chunkDrag;
-        c.vz *= chunkDrag;
-        const sc = c.startS + (c.endS - c.startS) * easeOutCubic(lt);
-        c.sprite.scale.setScalar(sc);
-        c.mat.opacity = 0.48 * Math.sin(Math.min(1, lt) * Math.PI) * (1 - lt * 0.3);
-      }
-
-      // Downwind mist sprites.
-      const mistDragXZ = Math.exp(-1.2 * dt);
-      const mistDragY = Math.exp(-0.5 * dt);
-      for (const m of mists) {
-        const local = (elapsed - m.delayMs) / m.lifeMs;
-        if (local < 0 || local >= 1) {
-          m.sprite.visible = false;
-          continue;
-        }
-        m.sprite.visible = true;
-        const lt = Math.min(1, Math.max(0, local));
-        m.sprite.position.x += (m.vx + SUNDIAL_WIND_X * windScale * 1.15) * dt;
-        m.sprite.position.y += m.vy * dt;
-        m.sprite.position.z += (m.vz + SUNDIAL_WIND_Z * windScale * 1.15) * dt;
-        m.vx *= mistDragXZ;
-        m.vy *= mistDragY;
-        m.vz *= mistDragXZ;
-        const sc = m.startS + (m.endS - m.startS) * easeOutCubic(lt);
-        m.sprite.scale.setScalar(sc);
-        m.mat.opacity = 0.38 * Math.sin(Math.min(1, lt) * Math.PI);
-      }
-
-      // Velocity-aligned crown water-spray arcs — stretch along parabolic trajectory with surface bounce.
-      const dropT = Math.min(1, elapsed / 950);
-      if (dropT >= 1) {
-        dropMesh.visible = false;
-      } else {
-        dropMesh.visible = true;
-        const dropFade = Math.max(0, 1 - dropT * dropT);
-        for (let i = 0; i < dropItems.length; i += 1) {
-          const d = dropItems[i];
-          d.vy -= 22 * dt;
-          d.x += d.vx * dt;
-          d.y += d.vy * dt;
-          d.z += d.vz * dt;
-          if (d.y < 0.02 && d.vy < 0) {
-            d.y = 0.02;
-            d.vy *= -0.28;
-            d.vx *= 0.7;
-            d.vz *= 0.7;
-          }
-          const spd = Math.hypot(d.vx, d.vy, d.vz);
-          if (spd > 1e-4) {
-            _arcDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
-            _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
-          } else {
-            _arcQuat.identity();
-          }
-          const len = Math.min(0.95, Math.max(0.14, spd * 0.068)) * (0.45 + 0.55 * dropFade);
-          const w = d.w * (0.45 + 0.55 * dropFade);
-          _arcPos.set(d.x, d.y, d.z);
-          _arcScale.set(w, len, w);
-          _arcMat.compose(_arcPos, _arcQuat, _arcScale);
-          dropMesh.setMatrixAt(i, _arcMat);
-          _arcCol.copy(_foamWhite).lerp(_sunsetRim, d.warm * (0.4 + 0.6 * dropT));
-          dropMesh.setColorAt(i, _arcCol);
-        }
-        dropMesh.instanceMatrix.needsUpdate = true;
-        if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
-        dropMat.opacity = 0.95 * dropFade;
-      }
-
-      // Fine mist points.
-      if (fineGeo && fineMat) {
-        const fp = fineGeo.attributes.position;
-        for (let i = 0; i < fineVel.length; i += 1) {
-          const v = fineVel[i];
-          v.y -= 8 * dt;
-          fp.array[i * 3 + 0] += v.x * dt;
-          fp.array[i * 3 + 1] += v.y * dt;
-          fp.array[i * 3 + 2] += v.z * dt;
-        }
-        fp.needsUpdate = true;
-        fineMat.opacity = 0.5 * Math.max(0, 1 - t);
-      }
+      foam(elapsed);
+      drops.step(elapsed);
 
       return t < 1;
     },
@@ -1886,7 +1613,7 @@ function spawnSplash(x, z, intensity) {
 
 /**
  * Underwater-detonation surface dressing at (x, waterY, z): neon-tinted light bloom,
- * dual shock rings, geyser spray column, delayed foam boil sprites, and rising bubble
+ * dual shock rings, geyser spray column, delayed surface foam, and rising bubble
  * churn. cartShatter calls this alongside its (surface-clamped) core/ring explosion.
  *
  * @param {number} x
@@ -1913,6 +1640,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
 
   const group = new THREE.Group();
   group.position.set(x, waterY + 0.05, z);
+  group.scale.setScalar(WATER_SPLASH.scale);
 
   const tier = getQualityTier();
   const flashesOn = areImpactFlashesEnabled();
@@ -1943,7 +1671,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
 
   // --- Secondary wider residual heat glow ---
   const residualMat = new THREE.MeshBasicMaterial({
-    map: tex.mist,
+    map: tex.bloom,
     color: neonHex,
     transparent: true,
     opacity: 0,
@@ -2011,13 +1739,14 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     const r = 0.85 + Math.random() * 0.35;
     const mat = new THREE.SpriteMaterial({
       map: tex.spray,
-      color: i % 2 === 0 ? sprayTintLit : sprayTintShadow,
+      color: sprayTintShadow.clone().lerp(sprayTintLit, sunWeight(a)),
       transparent: true,
       opacity: 0,
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
+    mat.rotation = (Math.random() - 0.5) * 0.42;
     sprite.center.set(0.5, 0);
     sprite.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r);
     sprite.scale.set(0.5, 0.25, 1);
@@ -2037,7 +1766,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     disposables.push(mat);
   }
 
-  // --- Delayed foam boil (soft ring + drifting boil sprites) ---
+  // --- Delayed foam boil (ring + drifting foam patches) ---
   const boilMat = new THREE.MeshBasicMaterial({
     map: tex.foamRing,
     color: _foamWhite,
@@ -2053,37 +1782,9 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   group.add(boil);
   disposables.push(boilMat);
 
-  const boilSpriteCount = lowQ ? 3 : 7;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vz: number, startS: number, endS: number, delayMs: number, lifeMs: number }[]} */
-  const boilSprites = [];
-  for (let i = 0; i < boilSpriteCount; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const mat = new THREE.SpriteMaterial({
-      map: tex.mist,
-      color: i % 2 === 0 ? _foamWhite : _deepFoam,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    const startS = 0.4 + Math.random() * 0.35;
-    sprite.scale.setScalar(startS);
-    sprite.position.set(Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3);
-    group.add(sprite);
-    boilSprites.push({
-      sprite,
-      mat,
-      vx: Math.cos(a) * (0.5 + Math.random() * 1.4),
-      vz: Math.sin(a) * (0.5 + Math.random() * 1.4),
-      startS,
-      endS: startS * (2.6 + Math.random() * 2),
-      delayMs: 180 + Math.random() * 160,
-      lifeMs: 700 + Math.random() * 350,
-    });
-    disposables.push(mat);
-  }
+  const foam = createSurfaceFoam(group, lowQ ? 3 : 7, 180, reduced, disposables);
 
-  // --- Bubble churn (soft points rising + spreading) ---
+  // --- Bubble churn ---
   const bubbleCount = lowQ ? 12 : 24;
   const bubblePositions = new Float32Array(bubbleCount * 3);
   const bubbleVel = [];
@@ -2110,84 +1811,17 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     sizeAttenuation: true,
     transparent: true,
     opacity: 0,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
   });
   const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
   group.add(bubbles);
   disposables.push(bubbleMat, bubbleGeo);
 
-  // --- Velocity-aligned water-ejected spray arcs (InstancedMesh, thin sunlit + 30% reflected neon rim) ---
   const sprayCount = tier === "low" ? 12 : tier === "medium" ? 20 : tier === "ultra" ? 40 : 28;
-  const sprayMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const sprayMesh = new THREE.InstancedMesh(_waterStreakGeo, sprayMat, sprayCount);
-  sprayMesh.name = "waterDeathSprayArcs";
-  sprayMesh.frustumCulled = false;
-  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, w: number, neonMix: number }[]} */
-  const sprayItems = [];
-  for (let i = 0; i < sprayCount; i += 1) {
-    const a = (i / sprayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-    // * Outward/upward fan angles (25-58 deg) keep the center sightline clear.
-    const elev = 0.44 + Math.random() * 0.58;
-    const speed = (4.4 + Math.random() * 6.8) * (reduced ? 0.78 : 1);
-    sprayItems.push({
-      x: Math.cos(a) * (0.55 + Math.random() * 0.35),
-      y: 0.12,
-      z: Math.sin(a) * (0.55 + Math.random() * 0.35),
-      vx: Math.cos(a) * Math.cos(elev) * speed,
-      vy: Math.sin(elev) * speed + 1.8,
-      vz: Math.sin(a) * Math.cos(elev) * speed,
-      w: 0.72 + Math.random() * 0.55,
-      neonMix: 0.25 + Math.random() * 0.1,
-    });
-    _arcMat.makeScale(0.001, 0.001, 0.001);
-    sprayMesh.setMatrixAt(i, _arcMat);
-    sprayMesh.setColorAt(i, hotFlash);
-  }
-  sprayMesh.instanceMatrix.needsUpdate = true;
-  if (sprayMesh.instanceColor) sprayMesh.instanceColor.needsUpdate = true;
-  group.add(sprayMesh);
-  disposables.push(sprayMat, sprayMesh);
-
-  // --- Downwind mist sheets (NormalBlending so golden-hour silhouettes never fog out) ---
-  const steamCount = lowQ ? 2 : 5;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startS: number, endS: number, delayMs: number, lifeMs: number }[]} */
-  const steams = [];
-  for (let i = 0; i < steamCount; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const mat = new THREE.SpriteMaterial({
-      map: tex.mist,
-      color: i % 2 === 0 ? _sunlitSpray : _shadowSpray,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.NormalBlending,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    const startS = 0.5 + Math.random() * 0.4;
-    sprite.scale.setScalar(startS);
-    sprite.position.set(Math.cos(a) * 0.6, 0.15, Math.sin(a) * 0.6);
-    group.add(sprite);
-    steams.push({
-      sprite,
-      mat,
-      vx: Math.cos(a) * (0.3 + Math.random() * 0.5),
-      vy: 0.45 + Math.random() * 0.65,
-      vz: Math.sin(a) * (0.3 + Math.random() * 0.5),
-      startS,
-      endS: startS * (2.6 + Math.random() * 1.6),
-      delayMs: 180 + Math.random() * 180,
-      lifeMs: 800 + Math.random() * 400,
-    });
-    disposables.push(mat);
-  }
+  const drops = createSprayArcs(sprayCount, 1, reduced, neonCol);
+  group.add(drops.mesh);
+  disposables.push(drops.mesh.material, drops.mesh);
 
   // --- Secondary surface foam ring cascade (white, non-neon) ---
   const foamCascadeSpecs = lowQ
@@ -2275,7 +1909,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         const gH = (0.22 + gRise * 1.10) * (reduced ? 0.8 : 1);
         geyser.scale.set(gRad, gH, gRad);
         geyserMat.uniforms.uProgress.value = gT;
-        geyserMat.uniforms.uOpacity.value = 0.88 * gRise;
+        geyserMat.uniforms.uOpacity.value = WATER_SPLASH.opacity * gRise;
       }
 
       // Outward/upward directional spray fans (NormalBlending).
@@ -2287,62 +1921,23 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         }
         p.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
-        const rise = lt < 0.3 ? lt / 0.3 : 1 - (lt - 0.3) / 0.7;
+        const rise = 4 * lt * (1 - lt);
         p.sprite.scale.set(p.peakW * (0.6 + rise * 0.75), 0.18 + rise * p.peakH, 1);
         p.sprite.position.set(
           p.baseX + p.outVx * lt * 0.7,
           0.03 + rise * 0.22,
           p.baseZ + p.outVz * lt * 0.7,
         );
-        p.mat.opacity = 0.78 * rise;
+        p.mat.opacity = WATER_SPLASH.opacity * rise;
       }
 
       // Foam boil ring (delayed).
       const boilT = Math.min(1, Math.max(0, (elapsed - boilDelayMs) / (durationMs - boilDelayMs)));
-      boilMat.opacity = 0.6 * Math.sin(Math.min(1, boilT) * Math.PI);
+      boilMat.opacity = WATER_SPLASH.opacity * 0.6 * Math.sin(boilT * Math.PI);
       boil.visible = elapsed >= boilDelayMs && boilMat.opacity > 0.001;
       boil.scale.setScalar(1 + boilT * 8.2);
 
-      // Boil sprites.
-      const boilDrag = Math.exp(-1.4 * dt);
-      for (const b of boilSprites) {
-        const local = (elapsed - b.delayMs) / b.lifeMs;
-        if (local < 0 || local >= 1) {
-          b.sprite.visible = false;
-          continue;
-        }
-        b.sprite.visible = true;
-        const lt = Math.min(1, Math.max(0, local));
-        b.sprite.position.x += b.vx * dt;
-        b.sprite.position.z += b.vz * dt;
-        b.sprite.position.y = 0.08 + lt * 0.25;
-        b.vx *= boilDrag;
-        b.vz *= boilDrag;
-        const sc = b.startS + (b.endS - b.startS) * easeOutCubic(lt);
-        b.sprite.scale.setScalar(sc);
-        b.mat.opacity = 0.5 * Math.sin(Math.min(1, lt) * Math.PI);
-      }
-
-      // Downwind mist.
-      const steamDrag = Math.exp(-0.8 * dt);
-      const windScale = reduced ? 0.4 : 0.95;
-      for (const s of steams) {
-        const local = (elapsed - s.delayMs) / s.lifeMs;
-        if (local < 0 || local >= 1) {
-          s.sprite.visible = false;
-          continue;
-        }
-        s.sprite.visible = true;
-        const lt = Math.min(1, Math.max(0, local));
-        s.sprite.position.x += (s.vx + SUNDIAL_WIND_X * windScale) * dt;
-        s.sprite.position.y += s.vy * dt;
-        s.sprite.position.z += (s.vz + SUNDIAL_WIND_Z * windScale) * dt;
-        s.vx *= steamDrag;
-        s.vz *= steamDrag;
-        const sc = s.startS + (s.endS - s.startS) * easeOutCubic(lt);
-        s.sprite.scale.setScalar(sc);
-        s.mat.opacity = 0.36 * Math.sin(Math.min(1, lt) * Math.PI);
-      }
+      foam(elapsed);
 
       // White foam cascade rings.
       for (const f of foamCascades) {
@@ -2355,7 +1950,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
         f.mesh.scale.setScalar(f.start + (f.end - f.start) * e);
-        f.mat.opacity = f.peak * (1 - lt) * (1 - lt * 0.35);
+        f.mat.opacity = WATER_SPLASH.opacity * f.peak * (1 - lt) * (1 - lt * 0.35);
       }
 
       // Bubbles with slight lateral wobble.
@@ -2368,47 +1963,10 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         pos.array[i * 3 + 2] += (v.z + Math.cos(v.wobble * 0.9) * 0.15) * dt;
       }
       pos.needsUpdate = true;
-      bubbleMat.opacity = 0.85 * Math.sin(boilT * Math.PI);
+      bubbleMat.opacity = WATER_SPLASH.opacity * 0.85 * Math.sin(boilT * Math.PI);
+      bubbles.visible = bubbleMat.opacity > 0.001;
 
-      // Velocity-aligned neon/foam spray arcs erupting from the depth charge.
-      const sprayT = Math.min(1, elapsed / 920);
-      if (sprayT >= 1) {
-        sprayMesh.visible = false;
-      } else {
-        sprayMesh.visible = true;
-        const sprayFade = Math.max(0, 1 - sprayT * sprayT);
-        for (let i = 0; i < sprayItems.length; i += 1) {
-          const s = sprayItems[i];
-          s.vy -= 18 * dt;
-          s.x += s.vx * dt;
-          s.y += s.vy * dt;
-          s.z += s.vz * dt;
-          if (s.y < 0.02 && s.vy < 0) {
-            s.y = 0.02;
-            s.vy *= -0.22;
-            s.vx *= 0.65;
-            s.vz *= 0.65;
-          }
-          const spd = Math.hypot(s.vx, s.vy, s.vz);
-          if (spd > 1e-4) {
-            _arcDir.set(s.vx / spd, s.vy / spd, s.vz / spd);
-            _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
-          } else {
-            _arcQuat.identity();
-          }
-          const len = Math.min(1.15, Math.max(0.16, spd * 0.075)) * (0.45 + 0.55 * sprayFade);
-          const w = s.w * (0.42 + 0.58 * sprayFade);
-          _arcPos.set(s.x, s.y, s.z);
-          _arcScale.set(w, len, w);
-          _arcMat.compose(_arcPos, _arcQuat, _arcScale);
-          sprayMesh.setMatrixAt(i, _arcMat);
-          _arcCol.copy(_foamWhite).lerp(hotFlash, s.neonMix * (1 - sprayT * 0.35));
-          sprayMesh.setColorAt(i, _arcCol);
-        }
-        sprayMesh.instanceMatrix.needsUpdate = true;
-        if (sprayMesh.instanceColor) sprayMesh.instanceColor.needsUpdate = true;
-        sprayMat.opacity = 0.98 * sprayFade;
-      }
+      drops.step(elapsed);
 
       return t < 1;
     },
@@ -2436,7 +1994,7 @@ export function updateWaterDeathFx(allCarts, now, dt) {
   // * Drive ocean-plane ripple distortion uniforms & pooled secondary splashes every frame.
   flushDelayedRipples(now);
   updateRippleUniforms(now);
-  updateSecondaryPool(now, safeDt);
+  updateSecondaryPool(now);
 
   const visualOffset = CONFIG.cart.visualOffset;
   for (let i = 0; i < (allCarts?.length ?? 0); i += 1) {
@@ -2503,28 +2061,17 @@ export function installWaterFxProgramWarmup(scene) {
 
   // 2. Aerated water-plume / flared splash-crown ShaderMaterial (single program via uMode).
   group.add(new THREE.Mesh(
-    _geyserColumnGeo,
+    _splashCrownGeo,
     makeWaterPlumeMaterial(_deepFoam, _sunsetRim, 0, 1),
   ));
 
-  // 3. InstancedMesh velocity-aligned water arcs (MeshBasicMaterial + instanceColor, toneMapped: false).
-  const warmArcs = new THREE.InstancedMesh(_waterStreakGeo, new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  }), 1);
+  // 3. Match the live vertex tint, instance color and blending.
+  const warmArcs = new THREE.InstancedMesh(_waterStreakGeo, makeSprayMaterial(), 1);
   warmArcs.setMatrixAt(0, new THREE.Matrix4());
   warmArcs.setColorAt(0, _foamWhite);
   group.add(warmArcs);
 
-  // 4. Frothy mist + directional spray fan sprite + foam ring plane archetypes (NormalBlending).
-  group.add(new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex.mist,
-    transparent: true,
-    depthWrite: false,
-  })));
+  // 4. Directional spray fan and surface foam.
   group.add(new THREE.Sprite(new THREE.SpriteMaterial({
     map: tex.spray,
     transparent: true,
