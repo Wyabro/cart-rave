@@ -90,17 +90,20 @@ function buildCanopy() {
 
 function createJumpers(material, riverX, waterY) {
   const group = new THREE.Group();
-  const suit = 0x273b51;
+  const suit = 0x283747;
   const bodyGeo = mergeParts([
     oval(0, 1.10, 0, 0.24, 0.37, 0.15, suit),
-    oval(0, 1.14, -0.17, 0.19, 0.27, 0.12, 0xd66c36),
+    oval(0, 1.14, -0.17, 0.21, 0.30, 0.14, 0xde6431),
+    oval(0, 1.10, 0, 0.255, 0.09, 0.17, 0xf5b547),
+    oval(0, 1.66, 0.03, 0.165, 0.14, 0.15, 0xffd668),
     oval(0, 1.62, 0.03, 0.15, 0.17, 0.14, 0xe6ae5e),
     box(0, 1.60, 0.16, 0.22, 0.060, 0.08, 0x294354),
     ...[-1, 1].flatMap((side) => [
+      rod([side * 0.15, 1.38, 0.06], [side * 0.10, 1.1, 0.14], 0.045, 0xeac287),
       rod([side * 0.13, 0.87, 0], [side * 0.16, 0.47, 0.12], 0.105, suit),
       rod([side * 0.16, 0.47, 0.12], [side * 0.15, 0.17, -0.06], 0.087, suit),
       oval(side * 0.15, 0.10, 0.02, 0.10, 0.08, 0.18, 0x343137),
-      rod([side * 0.20, 1.32, 0], [side * 0.41, 1.36, 0.1], 0.077, suit),
+      rod([side * 0.20, 1.32, 0], [side * 0.41, 1.36, 0.1], 0.087, 0xe77536),
       rod([side * 0.41, 1.36, 0.10], [side * 0.31, 1.59, 0.13], 0.061, 0xd7a181),
     ]),
   ]);
@@ -144,7 +147,7 @@ function createJumpers(material, riverX, waterY) {
       const dz = flight.touchdownZ - flight.launchZ - 7;
       flyer.position.set(
         THREE.MathUtils.lerp(160.5, 144, fall) + dx * glideX,
-        THREE.MathUtils.lerp(-9.88, -24.2, fall * (0.18 + 0.82 * fall)) + (waterY + 1.42 + 24.2) * descent,
+        THREE.MathUtils.lerp(-9.65, -24.2, fall * fall) + 1.3 * Math.sin(Math.PI * fall) + (waterY + 1.42 + 24.2) * descent,
         flight.launchZ + 7 * fall + dz * glideZ,
       );
       const opened = THREE.MathUtils.smoothstep(elapsed, freefallTime, freefallTime + 0.85);
@@ -204,26 +207,41 @@ function createRafts(material, riverX, waterY, routeEndZ) {
     oval(0, 0.045, 0, 1.11, 0.18, 2.55, 0x565055),
     oval(0, 0.53, -1.45, 0.36, 0.28, 0.43, 0x514d3b),
   ];
-  // * RAFT-SCALE-1 — the rim looks down from ~140 m at rafts 145–350 m away, roughly 8 px per
-  // * metre. At that size the crew were 1–3 px of lap, head, hat and two arms each: only the
-  // * 0.46 × 0.62 m vest block still carries colour, so that is all four paddlers keep.
+  // Keep the four bright vests readable from the rim. Seated paddlers
+  // straddle the tubes and lean inward. Helmets share the shuttle's ochre.
   for (const [side, z, vest] of seats) {
-    parts.push(oval(side * 0.73, 0.98, z, 0.23, 0.31, 0.155, vest));
+    const x = side * .86;
+    parts.push(
+      rod([x, .55, z], [x * .54, .31, z + .46], .14, 0x313943),
+      rod([x * .54, .31, z + .46], [x * .48, .16, z + .69], .11, 0x372e2c),
+      oval(x * .49, .15, z + .72, .12, .09, .19, 0x302a27),
+      oval(x, .61, z, .24, .18, .21, 0x303642),
+      oval(x, .92, z, .27, .33, .20, vest),
+      oval(x, .86, z, .277, .056, .21, 0x354048),
+      oval(x, 1.30, z + .07, .155, .18, .145, 0xab7152),
+      oval(x, 1.41, z + .06, .19, .124, .20, 0xffcf60),
+      rod([x - .15, 1.31, z + .16], [x + .15, 1.31, z + .16], .051, 0x263944),
+    );
   }
-  // * RAFT-SCALE-1 — same arithmetic for the wake: the old 0.23 m wide strips were a 2 px
-  // * smear from the rim. Two ~2 m wide bands trailing the stern are the smallest thing that
-  // * still reads as disturbed water from up there, and they ride the crew geometry, so the
-  // * whole flotilla's foam costs no extra draw call.
+  // Split each wake into trailing foam rather than a solid white tail.
   for (const side of [-1, 1]) {
-    parts.push(oval(side * 1.0, -0.07, -2.9, 1.0, 0.026, 1.5, 0xd2e2d6));
-    parts.push(oval(side * 0.82, -0.08, -4.9, 0.9, 0.024, 1.2, 0xc3d8d0));
+    for (let i = 0; i < 5; i++) {
+      const spray = oval(0, 0, 0, .32 - .037 * i, .044, .97 - .09 * i, i < 2 ? 0xc0dfcd : 0x82a598);
+      parts.push(spray.rotateY(-side * .19).translate(side * (1.27 + i * .28), -.055, -1.65 - i * 1.08));
+    }
   }
   const crews = batch("slickrock-raft-crews", mergeParts(parts), material, flotilla.length);
 
+  // Rotate both arms with the paddle about the outer shoulder. The mirrored
+  // pair uses a half turn about Y, keeping both hands locked to the shaft.
   const paddleGeo = mergeParts([
-    rod([0, -0.85, 0], [0, 0.60, 0], 0.039, 0x4a4745),
-    oval(0, -0.87, 0, 0.15, 0.30, 0.038, 0xf0c45f),
-    box(0, 0.60, 0, 0.20, 0.075, 0.075, 0x3c3b38),
+    rod([.77, -1.20, 0], [-.32, .36, 0], .044, 0x493b34),
+    oval(0, 0, 0, .16, .36, .051, 0xffc857).rotateZ(.61).translate(.70, -1.1, 0),
+    rod([0, 0, 0], [.27, -.20, -.11], .095, 0x403d3a),
+    rod([.27, -.20, -.11], [.19, -.37, 0], .081, 0xba8059),
+    rod([-.39, 0, 0], [-.32, .36, 0], .078, 0xba8059),
+    oval(.21, -.40, 0, .092, .092, .092, 0xbb815e),
+    box(-.32, .36, 0, .22, .09, .085, 0x363031),
   ]);
   const paddles = batch("slickrock-raft-paddles", paddleGeo, material, flotilla.length * seats.length);
   group.add(hulls, crews, paddles);
@@ -233,8 +251,6 @@ function createRafts(material, riverX, waterY, routeEndZ) {
   const raftPose = new THREE.Object3D();
   const paddlePose = new THREE.Object3D();
   const matrix = new THREE.Matrix4();
-  const up = new THREE.Vector3(0, 1, 0);
-  const shaft = new THREE.Vector3();
   const run = routeEndZ - 21;
   function update(t) {
     for (const [index, raft] of flotilla.entries()) {
@@ -251,9 +267,8 @@ function createRafts(material, riverX, waterY, routeEndZ) {
 
       for (const [i, [side, seatZ]] of seats.entries()) {
         const beat = t * 3.0 + i * 0.81 + ripple;
-        shaft.set(-side * 0.78, 0.82 - 0.23 * Math.cos(beat), Math.sin(beat) * 0.66).normalize();
-        paddlePose.position.set(side * 1.08, 0.93 + 0.15 * Math.cos(beat), seatZ + 0.24);
-        paddlePose.quaternion.setFromUnitVectors(up, shaft);
+        paddlePose.position.set(side * 1.05, 1.07, seatZ + .05);
+        paddlePose.rotation.set(.54 * Math.sin(beat), side < 0 ? Math.PI : 0, side * .16 * Math.cos(beat), "XZY");
         paddlePose.updateMatrix();
         paddles.setMatrixAt(index * seats.length + i, matrix.multiplyMatrices(raftPose.matrix, paddlePose.matrix));
       }
