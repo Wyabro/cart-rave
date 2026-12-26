@@ -76,14 +76,17 @@ separate from content authoring.
 - Ordinary SFX: place the Opus file under `public/sounds/`, register it during audio setup,
   and play it through `AudioManager`.
 
-## Add a grocery prop
+## Add or change a basket toy
 
-1. Add the source GLB to `art/models/groceries/<name>.glb`.
-2. Add one `{ name, path, type, sizeM, cargoMul }` entry to
-   `src/effects/groceryDefinitions.js`.
-3. Run `npm run compress:groceries -- <name>`.
-4. Inspect both spill collider fit and basket cargo fit.
+Every basket, Groceries included, is built from code in one style. The
+[basket art guide](../../art/models/baskets/README.md) has the style and effect rules.
 
-The compression script derives valid default names from the same definitions used by the
-runtime pool. Pool capacity derives from definition count; no second name list or total needs
-updating.
+1. Draw the toy in `scripts/baskets/props.mjs` with the shapes and colors in `scripts/baskets/kit.mjs`.
+2. Place it in `scripts/build-baskets.mjs`, then run `npm run build:baskets -- <basket id>`.
+3. For a new grocery, also add one `{ name, path, type, sizeM, cargoMul }` entry to
+   `src/effects/groceryDefinitions.js`. Pool capacity follows the definition count.
+4. Run `npm run bake:basket-icons -- <basket id>` for the Customize picture.
+5. Inspect the fill levels, the spill and the driver's view.
+
+The painted grocery masters in `art/models/groceries/` still dress the campaign scenes. Use
+`npm run compress:groceries -- <name>` for those.

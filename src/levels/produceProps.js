@@ -67,7 +67,7 @@ export function supervisorBadge({cast,group,box,own}){
 export async function loadSoup(own,signal){
   const item=GROCERY_DEFINITIONS.find(item=>item.name==="soup");
   const loader=new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
-  const {scene}=await loader.loadAsync(publicUrl(item.path));
+  const {scene}=await loader.loadAsync(publicUrl("models/groceries/soup.glb"));
   const assets=new Set();
   scene.traverse(o=>{
     if(!o.isMesh)return;

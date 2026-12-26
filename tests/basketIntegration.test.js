@@ -19,6 +19,8 @@ import {
   savePlayerCustomization,
 } from "../src/carts/customization.js";
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { BASKET_UNLOCKS, rarityRank } from "../src/unlockConfig.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   __setBasketCacheForTest,
@@ -32,6 +34,7 @@ import {
   syncThemedBasketOnCart,
   removeThemedBasketFromCart,
   themedBasketVisibleCountForFillLevel,
+  THEMED_SPILL_POOL_SIZE,
   triggerThemedBasketSpill,
   updateBasketVisuals,
 } from "../src/effects/basketVisuals.js";
@@ -75,35 +78,37 @@ describe("BASKET-08 shared basket registry", () => {
     const guest = { isShattering: true, _shatterDeathPos: { x: 29, y: -61, z: 2 } };
     expect(spillViewPosition(guest, guest, rim)).toEqual(guest._shatterDeathPos);
   });
-  it("exposes all twelve approved collections in ART-14 order", () => {
+  it("lists all twelve collections from free to rarest", () => {
     expect(DEFAULT_BASKET_ID).toBe("groceries");
     expect(BASKET_COLLECTION_IDS).toEqual([
       "groceries",
-      "rave-crew",
       "breakfast-of-champions",
-      "desert-loot",
       "night-shift",
       "clean-up",
+      "desert-loot",
+      "sweet-tooth",
+      "splash-pack",
+      "rocket-fuel",
+      "rave-crew",
+      "triple-scoop",
       "claw-machine",
       "jackpot",
-      "sweet-tooth",
-      "rocket-fuel",
-      "splash-pack",
-      "triple-scoop",
     ]);
+    const ranks = BASKET_COLLECTION_IDS.map((id) => id === "groceries" ? 0 : rarityRank(BASKET_UNLOCKS[id]));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(BASKET_COLLECTIONS.map((b) => b.label)).toEqual([
       "Groceries",
-      "Rave Crew",
       "Breakfast of Champions",
-      "Desert Loot",
       "Night Shift",
       "Clean Up",
+      "Desert Loot",
+      "Sweet Tooth",
+      "Got Milk?",
+      "Rocket Fuel",
+      "Rave Crew",
+      "Alien Abduction",
       "Claw Machine",
       "Jackpot",
-      "Sweet Tooth",
-      "Rocket Fuel",
-      "Got Milk?",
-      "Alien Abduction",
     ]);
   });
 
@@ -121,17 +126,15 @@ describe("BASKET-08 shared basket registry", () => {
     expect(normalizeBasketId(42)).toBe("groceries");
   });
 
-  it("distinguishes GroceryPool default from GLB themed baskets and wires Dance/Idle/Knockout clips", () => {
+  it("distinguishes GroceryPool default from GLB themed baskets and wires Dance/Idle clips", () => {
     expect(isGlbBasket("groceries")).toBe(false);
     expect(isGlbBasket("rave-crew")).toBe(true);
     expect(getBasketCollection("rave-crew")).toMatchObject({
       id: "rave-crew",
       modelPath: "models/baskets/rave-crew.glb",
-      layoutPath: null,
+      layoutPath: "models/baskets/rave-crew.json",
       loopClip: "Dance",
-      spillClip: "Knockout",
       loopSpeed: 1,
-      spillDurationMs: 2000,
     });
     for (const id of [
       "breakfast-of-champions",
@@ -151,27 +154,24 @@ describe("BASKET-08 shared basket registry", () => {
         modelPath: `models/baskets/${id}.glb`,
         layoutPath: `models/baskets/${id}.json`,
         loopClip: "Idle",
-        spillClip: "Knockout",
         loopSpeed: 1,
-        spillDurationMs: 2000,
       });
     }
   });
 
-  it("ships all eleven GLBs and ten matched JSON layouts in public/models/baskets/", () => {
+  it("ships all eleven GLBs with matched JSON layouts in public/models/baskets/", () => {
     const glbIds = BASKET_COLLECTION_IDS.filter((id) => id !== "groceries");
     for (const id of glbIds) {
       const glbPath = path.resolve(process.cwd(), "public/models/baskets", `${id}.glb`);
       expect(fs.existsSync(glbPath)).toBe(true);
       expect(fs.statSync(glbPath).size).toBeGreaterThan(10000);
     }
-    for (const id of glbIds.filter((x) => x !== "rave-crew")) {
+    for (const id of glbIds) {
       const jsonPath = path.resolve(process.cwd(), "public/models/baskets", `${id}.json`);
       expect(fs.existsSync(jsonPath)).toBe(true);
       const layout = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
       expect(Array.isArray(layout.stages)).toBe(true);
       expect(layout.stages).toHaveLength(4);
-      expect(Array.isArray(layout.meshLocal)).toBe(true);
       expect(Array.isArray(layout.base)).toBe(true);
       expect(layout.base.length).toBeGreaterThan(0);
     }
@@ -388,17 +388,19 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     __setBasketCacheForTest("rave-crew", makeMockRaveCrewGltf(12));
   });
 
-  it.each(["sweet-tooth", "rocket-fuel", "splash-pack", "triple-scoop"])(
+  it.each(BASKET_COLLECTION_IDS.slice(1))(
     "mounts, animates and spills the shipped %s model at each cargo level", async (id) => {
       const def = getBasketCollection(id);
       const bytes = fs.readFileSync(path.join("public", def.modelPath));
-      const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+      const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
       const layout = JSON.parse(fs.readFileSync(path.join("public", def.layoutPath), "utf8"));
-      expect(animations.map(a => a.name)).toEqual([def.loopClip, def.spillClip]);
-      const props = layout.meshLocal.map(({mesh}) => scene.getObjectByName(mesh));
-      expect(new Set(props.map(p => p.geometry)).size).toBe(12);
-      expect(new Set(props.map(p => p.name)).size).toBe(12);
-      expect(new Set(scene.children[0].children.map(slot => slot.position.y)).size).toBeGreaterThan(5);
+      expect(animations.map(a => a.name)).toEqual([def.loopClip]);
+      const slots = scene.children[0].children.filter(o => o.name !== "Bed" && o.name !== "Break");
+      expect(slots).toHaveLength(12);
+      // The filling stands on the basket floor, .393 up the cart model.
+      const bed = scene.getObjectByName("Bed").geometry;
+      bed.computeBoundingBox();
+      expect(layout.base[0].position[1] + bed.boundingBox.min.y).toBeCloseTo(.393, 1);
       __setBasketCacheForTest(id, { scene, animations, layout });
       try {
         for (const level of [0, 1, 2, 3]) {
@@ -409,10 +411,12 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
           expect(loaded).toHaveLength(4 * level);
           expect(loaded).toEqual(layout.stages[level].items);
           expect(state.baseGroup.visible).toBe(level > 0);
-          const slot = state.root.getObjectByName("Slot0");
-          const y = slot.position.y;
-          state.mixer.update(.5);
-          expect(slot.position.y).not.toBeCloseTo(y, 4);
+          const pose = () => JSON.stringify(slots.map(s => state.root.getObjectByName(s.name).matrix.elements));
+          state.root.traverse(o => o.updateMatrix());
+          const before = pose();
+          state.mixer.update(.4);
+          state.root.traverse(o => o.updateMatrix());
+          expect(pose()).not.toBe(before);
           const arena = new THREE.Scene();
           triggerThemedBasketSpill({
             scene: arena, cart: { mesh }, cartId: "1", basketId: id, fillLevel: level,
@@ -420,11 +424,22 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
           });
           expect(state.wrapper.visible).toBe(false);
           const pieces = arena.children.filter(o => o.userData.isThemedBasketSpillItem);
-          expect(pieces.map(p => p.name)).toEqual(loaded);
+          expect(pieces.length * 4).toBeLessThanOrEqual(THEMED_SPILL_POOL_SIZE);
+          const chunks = { "claw-machine": 15, jackpot: 17 }[id];
+          if (chunks && level > 0) {
+            // The machine flies apart, but the record still counts it once.
+            expect(pieces.map(p => p.name).slice(0, loaded.length - 1)).toEqual(loaded.slice(1));
+            expect(pieces).toHaveLength(loaded.length - 1 + chunks);
+            expect(getBasketSpillHistory().at(-1).items.map(i => i.id)).toEqual(loaded);
+          } else {
+            expect(pieces.map(p => p.name)).toEqual(loaded);
+          }
           for (const piece of pieces) {
             const visible = [];
             piece.traverseVisible(node => { if (node.isMesh) visible.push(node); });
-            expect(visible).toHaveLength(1);
+            expect(visible.length).toBeGreaterThan(0);
+            const kept = { "rocket-fuel": "FxFlame", "triple-scoop": "FxBeam" }[id];
+            expect(visible.some(node => node.name.startsWith("Fx") && node.name !== kept && !node.name.startsWith("FxCoin"))).toBe(false);
             expect(visible[0].geometry.attributes.position.count).toBeGreaterThan(0);
             expect(piece.position.toArray().every(Number.isFinite)).toBe(true);
           }
@@ -554,21 +569,21 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     expect(getBasketSpillHistory().length).toBe(beforeHistory);
   });
 
-  it("BASKET-08: applies exact ART-13 JSON stage Slot membership, offsetY, meshLocal, and batched decorative base", () => {
+  it("BASKET-08: applies exact JSON stage Slot membership, offsetY and batched decorative base", () => {
     const layoutPath = path.resolve(process.cwd(), "public/models/baskets/breakfast-of-champions.json");
     const layout = JSON.parse(fs.readFileSync(layoutPath, "utf8"));
 
-    // Build a real Three.js scene matching the JSON's Slot0..Slot11 + meshLocal mesh names.
+    // Build a real Three.js scene matching the JSON's Slot0..Slot11 and its bed.
     const sceneRoot = new THREE.Group();
     const colGroup = new THREE.Group();
     colGroup.name = "breakfast-of-champions";
     const sharedGeo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
     const sharedMat = new THREE.MeshStandardMaterial({ color: 0xffd873 });
-    for (let i = 0; i < layout.meshLocal.length; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       const slot = new THREE.Group();
       slot.name = `Slot${i}`;
       const mesh = new THREE.Mesh(sharedGeo, sharedMat);
-      mesh.name = layout.meshLocal[i].mesh;
+      mesh.name = i ? `Toy${i}` : layout.base[0].mesh;
       slot.add(mesh);
       colGroup.add(slot);
     }
@@ -583,12 +598,8 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     syncThemedBasketOnCart(cartMesh, "breakfast-of-champions", { visible: true, fillLevel: 1 });
     const state = cartMesh.userData.themedBasketState;
 
-    // Exact non-sequential stage-1 membership (Slot1, Slot3, Slot4, Slot5 — NOT Slot0..Slot3)
     expect(visibleDancerNames(state.root)).toEqual(layout.stages[1].items);
     expect(state.root.position.y).toBeCloseTo(layout.stages[1].offsetY, 5);
-    // meshLocal applied before first display
-    const firstMesh = state.root.getObjectByName(layout.meshLocal[0].mesh);
-    expect(firstMesh?.scale.x).toBeCloseTo(layout.meshLocal[0].scale[0], 5);
     // Batched decorative base attached alongside root (never inside root), visible at level 1
     expect(state.baseGroup).toBeTruthy();
     expect(state.baseGroup.parent).toBe(state.wrapper);
@@ -636,19 +647,10 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     expect(visibleDancerNames(cartMesh.userData.themedBasketState.root)).toEqual(layout.stages[3].items);
     syncPreviewBasketOnCart(cartMesh, "rave-crew");
     expect(cartMesh.userData.themedBasketState.basketId).toBe("rave-crew");
-    expect(cartMesh.userData.themedBasketState.root.position.y).toBeCloseTo(0.145, 5);
-    expect(cartMesh.userData.themedBasketState.baseGroup?.visible).toBe(true);
+    expect(cartMesh.userData.themedBasketState.appliedFillLevel).toBe(3);
   });
 
-  it("BASKET-09: preserves ART-17 night-shift wrench_1 revision and compact mobile portrait CSS", () => {
-    const nightShiftPath = path.resolve(process.cwd(), "public/models/baskets/night-shift.json");
-    const nightShift = JSON.parse(fs.readFileSync(nightShiftPath, "utf8"));
-    expect(nightShift.meshLocal[1].mesh).toBe("wrench_1");
-    expect(nightShift.meshLocal[1].position[1]).toBeCloseTo(-0.0342758, 5);
-    expect(nightShift.meshLocal[1].position[2]).toBeCloseTo(-0.0582766, 5);
-    expect(nightShift.meshLocal[1].quaternion[3]).toBeCloseTo(0.8546604, 5);
-    expect(nightShift.stages.filter((s) => s.items.includes("Slot1")).map((s) => s.level)).toEqual([3]);
-
+  it("BASKET-09: keeps the compact mobile portrait CSS", () => {
     const css = fs.readFileSync(path.resolve(process.cwd(), "src/ui/styles/cart-rave-menu.css"), "utf8");
     expect(css).toContain("@media (orientation: portrait) and (max-width: 768px) and (max-height: 700px)");
     expect(css).toContain("max-height: min(240px, 40dvh)");

@@ -3,13 +3,12 @@
  * (BASKET-01 / BASKET-FILL-01 / BASKET-08-INTEGRATE).
  *
  * Responsibilities:
- *   - Loads & caches GLB-based themed baskets (Rave Crew + six ART-13 collections) and
- *     their matched layout JSON (`stages`, `meshLocal`, `base`) via shared GLTFLoader + Draco.
+ *   - Loads & caches GLB-based themed baskets and their matched layout JSON (`stages`, `base`).
+ *     Both come from scripts/build-baskets.mjs.
  *   - Parents cloned GLB scenes directly under `RaveGltfModel` (native cartrave4 coordinates,
  *     preserving authored offsets and scale).
- *   - Drives progressive fill visibility (`0..3` from `cargoFillLevelFor`):
- *       • ART-13 collections use exact `Slot` name membership + `offsetY` + `showBase` from JSON.
- *       • Rave Crew scales 0 / 4 / 8 / 12 dancers with raised Y offset and matching speaker stage.
+ *   - Drives progressive fill visibility (`0..3` from `cargoFillLevelFor`).
+ *       Exact `Slot` membership + `offsetY` + `showBase` from JSON.
  *   - Attaches batched decorative bases (`InstancedMesh`, sharing cached geometry & material)
  *     to the wrapper alongside the animated root — never counted in spill IDs, hidden at 0
  *     and on spill, and cleanly disposed on rapid selection switches.
@@ -25,8 +24,10 @@
  */
 
 import { getWaterDeathSurfaceY } from "./waterDeathFx.js";
+import { playCrateBreak } from "../sfxSynth.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import {
@@ -39,6 +40,9 @@ import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
 import { scatterLooseItem } from "./spillScatter.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
+import {
+  BASKET_REACTIONS, burstMachine, CHUNK_FEEL, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
+} from "./basketReactions.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 /** @type {GLTFLoader | null} */
@@ -49,12 +53,19 @@ function getLoader() {
   if (!_loader) {
     _loader = new GLTFLoader();
     _loader.setDRACOLoader(getSharedDracoLoader());
+    _loader.setMeshoptDecoder(MeshoptDecoder);
   }
   return _loader;
 }
 
-/** Approved Rave Crew vertical lift in RaveGltfModel space (matches ART-13 pack.js). */
-const RAVE_CREW_OFFSET_Y = 0.145;
+/**
+ * Every basket is painted from one palette, so all of them can share one material.
+ * @type {Map<string, THREE.Material>}
+ */
+const _toyMaterials = new Map();
+
+/** Beams, flames and flying coins belong to the machine. They never spill onto the floor. */
+const LIGHT_PREFIX = "Fx";
 
 /**
  * @typedef {{
@@ -74,7 +85,6 @@ const RAVE_CREW_OFFSET_Y = 0.145;
  * @typedef {{
  *   name?: string,
  *   stages: BasketLayoutStage[],
- *   meshLocal?: BasketMeshTransform[],
  *   base?: BasketMeshTransform[],
  * }} BasketLayoutData
  *
@@ -104,33 +114,18 @@ let _previewGroceriesPromise = null;
 /** @type {Array<{ name: string, geometry: THREE.BufferGeometry, material: THREE.Material, cargoMul: number }> | null} */
 let _previewGroceriesCache = null;
 
-/** Cached shared geometries for the Rave Crew decorative speaker stage. */
-/** @type {{
- *   shellBox: THREE.BoxGeometry,
- *   tintBox: THREE.BoxGeometry,
- *   faceBox: THREE.BoxGeometry,
- *   discs: Map<string, THREE.CylinderGeometry>,
- * } | null} */
-let _raveSpeakerGeos = null;
-
-/** Cached shared materials for the Rave Crew decorative speaker stage. */
-/** @type {{
- *   shell: THREE.Material,
- *   face: THREE.Material,
- *   tints: THREE.Material[],
- *   lamps: THREE.Material[],
- * } | null} */
-let _raveSpeakerMats = null;
-
 /**
  * Physical themed-basket spill tuning — matches GroceryPool's original spill experience
  * (collision-isolated Rapier dynamic bodies, 8.5s active + 1.5s smooth fade, snappy pop-in).
  */
-const THEMED_SPILL_POOL_SIZE = 48;
+/** Four full Jackpots bursting together (28 pieces each) without any vanishing early. */
+export const THEMED_SPILL_POOL_SIZE = 112;
 /** Group 2 membership, collides with everything except group 1 (carts). */
 const THEMED_SPILL_COLLISION_GROUPS = (0x0002 << 16) | 0xFFFE;
 const THEMED_SPILL_FADE_DELAY_MS = 8500;
 const THEMED_SPILL_FADE_DURATION_MS = 1500;
+/** Broken machine chunks clear off before the toys. */
+const CHUNK_FADE_DELAY_MS = 5000;
 const THEMED_SPILL_SPAWN_POP_MS = 420;
 
 /**
@@ -175,6 +170,8 @@ let _spillWorldRef = null;
  *   kinVel: THREE.Vector3,
  *   kinAngVel: THREE.Vector3,
  *   kinFloorY: number,
+ *   gravity?: number,
+ *   bounce?: number,
  * }>}
  */
 let _themedSpillPool = [];
@@ -272,38 +269,6 @@ function getThemedBasketItemNodes(root) {
 }
 
 /**
- * Applies `layout.meshLocal` transforms to named mesh nodes inside `root`.
- * Called before first display and when constructing a detached spill without a live pose,
- * preserving the original node hierarchy for `copyPoseHierarchy`.
- *
- * @param {THREE.Object3D | null | undefined} root
- * @param {BasketLayoutData | null | undefined} layout
- */
-function applyMeshLocalToBasketRoot(root, layout) {
-  if (!root || !Array.isArray(layout?.meshLocal) || layout.meshLocal.length === 0) return;
-  for (let i = 0; i < layout.meshLocal.length; i += 1) {
-    const entry = layout.meshLocal[i];
-    if (!entry?.mesh) continue;
-    const node = root.getObjectByName(entry.mesh);
-    if (!node) continue;
-    if (Array.isArray(entry.position) && entry.position.length >= 3) {
-      node.position.set(entry.position[0], entry.position[1], entry.position[2]);
-    }
-    if (Array.isArray(entry.quaternion) && entry.quaternion.length >= 4) {
-      node.quaternion.set(
-        entry.quaternion[0],
-        entry.quaternion[1],
-        entry.quaternion[2],
-        entry.quaternion[3],
-      );
-    }
-    if (Array.isArray(entry.scale) && entry.scale.length >= 3) {
-      node.scale.set(entry.scale[0], entry.scale[1], entry.scale[2]);
-    }
-  }
-}
-
-/**
  * Resolves the layout stage entry for `fillLevel` (`0..3`).
  *
  * @param {BasketLayoutData | null | undefined} layout
@@ -319,16 +284,15 @@ function resolveLayoutStage(layout, fillLevel) {
 /**
  * Applies `fillLevel` (`0..3`) visibility, stage `offsetY`, and decorative base visibility
  * to a themed basket root. Uses exact `Slot` name membership when JSON `layout.stages`
- * is present; falls back to proportional count for Rave Crew.
+ * is present; falls back to a proportional count without one.
  *
  * @param {THREE.Object3D | null | undefined} root
  * @param {number} fillLevel
  * @param {BasketLayoutData | null | undefined} [layout]
  * @param {THREE.Object3D | null | undefined} [baseGroup]
- * @param {string | null | undefined} [basketId]
  * @returns {THREE.Object3D[]} The visible (loaded) item nodes.
  */
-function applyFillLevelToBasketRoot(root, fillLevel, layout = null, baseGroup = null, basketId = null) {
+function applyFillLevelToBasketRoot(root, fillLevel, layout = null, baseGroup = null) {
   const items = getThemedBasketItemNodes(root);
   const clampedLevel = Math.max(0, Math.min(3, Math.floor(Number(fillLevel) || 0)));
   const stage = resolveLayoutStage(layout, clampedLevel);
@@ -352,10 +316,7 @@ function applyFillLevelToBasketRoot(root, fillLevel, layout = null, baseGroup = 
     return loaded;
   }
 
-  // * Rave Crew / legacy GLB without JSON stages: proportional count + approved Y lift.
-  if (root && basketId === "rave-crew") {
-    root.position.y = RAVE_CREW_OFFSET_Y;
-  }
+  // * No layout (it failed to load): show a proportional count.
   const visibleCount = themedBasketVisibleCountForFillLevel(items.length, clampedLevel);
   for (let i = 0; i < items.length; i += 1) {
     const show = i < visibleCount;
@@ -472,145 +433,6 @@ function createCartLocalAnchorInModelSpace() {
 }
 
 /**
- * Lazily initializes shared geometries and palette-matched materials for the Rave Crew
- * decorative speaker stage (matches ART-13 `pack.js` visual reference).
- *
- * @param {THREE.Object3D} raveScene
- */
-function ensureRaveSpeakerAssets(raveScene) {
-  if (!_raveSpeakerGeos) {
-    const discs = new Map();
-    for (const [r] of [[0.16], [0.16 * 0.82], [0.16 * 0.6], [0.16 * 0.24], [0.095], [0.095 * 0.82], [0.095 * 0.6], [0.095 * 0.24]]) {
-      const key = r.toFixed(4);
-      if (!discs.has(key)) {
-        discs.set(key, new THREE.CylinderGeometry(r, r, 0.013, 16).rotateX(Math.PI / 2));
-      }
-    }
-    _raveSpeakerGeos = {
-      shellBox: new THREE.BoxGeometry(0.411, 0.638, 0.423),
-      tintBox: new THREE.BoxGeometry(0.41, 0.034, 0.421),
-      faceBox: new THREE.BoxGeometry(0.418, 0.015, 0.424),
-      discs,
-    };
-  }
-
-  if (!_raveSpeakerMats) {
-    /** @type {THREE.Material[]} */
-    const mats = [];
-    for (let i = 0; i < 3; i += 1) {
-      const dancer = raveScene?.getObjectByName?.(`Dancer${i}`);
-      dancer?.traverse?.((o) => {
-        if (o instanceof THREE.Mesh && o.material) {
-          const m = Array.isArray(o.material) ? o.material[0] : o.material;
-          if (m) mats.push(m);
-        }
-      });
-    }
-    const baseMat = mats[0]
-      ? mats[0].clone()
-      : new THREE.MeshStandardMaterial({ color: 0x252433, roughness: 0.6, metalness: 0.2 });
-    const shell = /** @type {THREE.MeshStandardMaterial} */ (baseMat);
-    if (shell.color) shell.color.setHex(0x252433);
-    if (shell.emissive) shell.emissive.setHex(0x141321);
-    shell.userData = { ...shell.userData, isSharedMaterial: true };
-
-    const face = /** @type {THREE.MeshStandardMaterial} */ (shell.clone());
-    if (face.color) face.color.setHex(0x464455);
-    if (face.emissive) face.emissive.setHex(0x383649);
-    face.userData = { ...face.userData, isSharedMaterial: true };
-
-    const fallbackHex = [0xff48ca, 0x00f0ff, 0xffe600];
-    const tints = [2, 4, 0].map((idx, c) => {
-      const m = mats[idx] ?? new THREE.MeshStandardMaterial({ color: fallbackHex[c], emissive: fallbackHex[c], emissiveIntensity: 0.35 });
-      m.userData = { ...m.userData, isSharedMaterial: true };
-      return m;
-    });
-    const lamps = [3, 1, 5].map((idx, c) => {
-      const m = mats[idx] ?? new THREE.MeshStandardMaterial({ color: fallbackHex[c], emissive: fallbackHex[c], emissiveIntensity: 0.6 });
-      m.userData = { ...m.userData, isSharedMaterial: true };
-      return m;
-    });
-
-    _raveSpeakerMats = { shell, face, tints, lamps };
-  }
-}
-
-/**
- * Builds the batched Rave Crew speaker stage decorative base (3×4 cabinets + front woofers).
- * Attached alongside the animated root in `wrapper`, hidden at level 0 and on spill.
- *
- * @param {THREE.Object3D} raveScene
- * @returns {THREE.Group}
- */
-function buildRaveSpeakerBaseGroup(raveScene) {
-  ensureRaveSpeakerAssets(raveScene);
-  const geos = /** @type {NonNullable<typeof _raveSpeakerGeos>} */ (_raveSpeakerGeos);
-  const mats = /** @type {NonNullable<typeof _raveSpeakerMats>} */ (_raveSpeakerMats);
-
-  const anchor = createCartLocalAnchorInModelSpace();
-  anchor.name = "themedBasketBase";
-  anchor.userData.isThemedBasket = true;
-  anchor.userData.isThemedBasketBase = true;
-
-  /** @type {Map<string, { geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[] }>} */
-  const buckets = new Map();
-  let bucketSeq = 0;
-  /** @type {WeakMap<THREE.BufferGeometry, number>} */
-  const geoIds = new WeakMap();
-  /** @type {WeakMap<THREE.Material, number>} */
-  const matIds = new WeakMap();
-
-  const pushInst = (geo, mat, x, y, z) => {
-    let gid = geoIds.get(geo);
-    if (gid === undefined) { gid = ++bucketSeq; geoIds.set(geo, gid); }
-    let mid = matIds.get(mat);
-    if (mid === undefined) { mid = ++bucketSeq; matIds.set(mat, mid); }
-    const key = `${gid}:${mid}`;
-    let b = buckets.get(key);
-    if (!b) {
-      b = { geometry: geo, material: mat, matrices: [] };
-      buckets.set(key, b);
-    }
-    b.matrices.push(new THREE.Matrix4().makeTranslation(x, y, z));
-  };
-
-  for (let j = 0; j < 4; j += 1) {
-    for (let i = 0; i < 3; i += 1) {
-      const x = (i - 1) * 0.418;
-      const z = 0.492 - j * 0.427;
-      const tint = mats.tints[i];
-      const lamp = mats.lamps[i];
-      pushInst(geos.shellBox, mats.shell, x, 0.274, z);
-      pushInst(geos.tintBox, tint, x, 0.586, z);
-      pushInst(geos.faceBox, mats.face, x, 0.31, z);
-      if (j === 0) {
-        for (const [y, r] of [[0.135, 0.16], [0.45, 0.095]]) {
-          pushInst(geos.discs.get(r.toFixed(4)), tint, x, y, z + 0.216);
-          pushInst(geos.discs.get((r * 0.82).toFixed(4)), mats.shell, x, y, z + 0.224);
-          pushInst(geos.discs.get((r * 0.6).toFixed(4)), mats.face, x, y, z + 0.232);
-          pushInst(geos.discs.get((r * 0.24).toFixed(4)), lamp, x, y, z + 0.24);
-        }
-      }
-    }
-  }
-
-  for (const b of buckets.values()) {
-    const im = new THREE.InstancedMesh(b.geometry, b.material, b.matrices.length);
-    im.userData.isSharedGeometry = true;
-    im.userData.isSharedMaterial = true;
-    im.userData.isThemedBasket = true;
-    im.userData.isThemedBasketBase = true;
-    for (let i = 0; i < b.matrices.length; i += 1) {
-      im.setMatrixAt(i, b.matrices[i]);
-    }
-    im.instanceMatrix.needsUpdate = true;
-    anchor.add(im);
-  }
-
-  return anchor;
-}
-
-/**
  * Releases per-instance `InstancedMesh` matrix buffers inside a decorative base group
  * without touching shared cached geometries or materials.
  *
@@ -698,7 +520,7 @@ const _scratchQuat = new THREE.Quaternion();
 const _scratchScale = new THREE.Vector3();
 
 /**
- * Fetches the matched ART-13 layout JSON (`stages`, `meshLocal`, `base`) for a collection.
+ * Fetches the matched layout JSON (`stages`, `base`) for a collection.
  *
  * @param {string | null | undefined} layoutPath
  * @returns {Promise<BasketLayoutData | null>}
@@ -740,10 +562,7 @@ function prefetchBasketModel(basketId) {
     }),
   ])
     .then(([gltf, layout]) => {
-      // * Bake meshLocal into the cached source scene and pre-compute batched decorative base.
-      if (layout) {
-        applyMeshLocalToBasketRoot(gltf.scene, layout);
-      }
+      shareToyMaterials(gltf.scene);
       const baseBatches = layout ? buildBaseBatchesFromLayout(gltf.scene, layout) : null;
       const entry = {
         scene: gltf.scene,
@@ -784,6 +603,25 @@ export async function prefetchBasketModels(basketIds) {
   }
   if (unique.size === 0) return;
   await Promise.all(Array.from(unique, (id) => prefetchBasketModel(id)));
+}
+
+/**
+ * Points a freshly loaded basket at the material the first basket brought, and frees its copy.
+ * @param {THREE.Object3D} root
+ */
+function shareToyMaterials(root) {
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || !child.material.name) return;
+    const own = /** @type {THREE.MeshStandardMaterial} */ (child.material);
+    const shared = _toyMaterials.get(own.name);
+    if (!shared) {
+      _toyMaterials.set(own.name, own);
+    } else if (shared !== own) {
+      for (const map of [own.map, own.emissiveMap, own.roughnessMap, own.metalnessMap]) map?.dispose();
+      own.dispose();
+      child.material = shared;
+    }
+  });
 }
 
 /**
@@ -876,7 +714,6 @@ function attachCachedGlbBasket(cartMesh, basketId, cached, fillLevel = null) {
   wrapper.userData.isThemedBasket = true;
 
   const clonedRoot = cached.scene.clone(true);
-  applyMeshLocalToBasketRoot(clonedRoot, cached.layout);
   tagSharedBasketMeshes(clonedRoot);
 
   // * Build batched decorative base alongside the animated root (never inside clonedRoot).
@@ -888,8 +725,6 @@ function attachCachedGlbBasket(cartMesh, basketId, cached, fillLevel = null) {
     const batches = buildBaseBatchesFromLayout(cached.scene, cached.layout);
     cached.baseBatches = batches;
     baseGroup = instantiateBaseGroupFromBatches(batches);
-  } else if (def.id === "rave-crew") {
-    baseGroup = buildRaveSpeakerBaseGroup(cached.scene);
   }
 
   const resolvedLevel = typeof fillLevel === "number" && Number.isFinite(fillLevel)
@@ -897,7 +732,7 @@ function attachCachedGlbBasket(cartMesh, basketId, cached, fillLevel = null) {
     : (typeof cartMesh.userData?.themedBasketFillLevel === "number"
       ? Math.max(0, Math.min(3, Math.floor(cartMesh.userData.themedBasketFillLevel)))
       : 3);
-  applyFillLevelToBasketRoot(clonedRoot, resolvedLevel, cached.layout, baseGroup, def.id);
+  applyFillLevelToBasketRoot(clonedRoot, resolvedLevel, cached.layout, baseGroup);
 
   if (baseGroup) wrapper.add(baseGroup);
   wrapper.add(clonedRoot);
@@ -971,7 +806,6 @@ export function syncThemedBasketOnCart(cartMesh, basketId, opts = {}) {
         explicitFillLevel,
         current.layout,
         current.baseGroup,
-        resolvedId,
       );
       current.appliedFillLevel = explicitFillLevel;
     }
@@ -1026,7 +860,6 @@ export function setThemedBasketFillLevel(cartOrMesh, fillLevel) {
       clamped,
       state.layout,
       state.baseGroup,
-      state.basketId,
     );
     state.appliedFillLevel = clamped;
   }
@@ -1348,14 +1181,25 @@ export function triggerThemedBasketSpill({
   const detachedRoot = cached.scene.clone(true);
   tagSharedBasketMeshes(detachedRoot);
 
-  // * Start from the live mounted pose to avoid a visual jump on detach;
-  // * when constructing a spill without a live pose, apply meshLocal explicitly.
+  // * Start from the live mounted pose to avoid a visual jump on detach.
   const liveState = cartMesh?.userData?.themedBasketState;
   if (liveState?.root && liveState.basketId === resolvedId) {
     copyPoseHierarchy(liveState.root, detachedRoot);
-  } else {
-    applyMeshLocalToBasketRoot(detachedRoot, cached.layout);
   }
+  // * Lights go out in a spill, except the few a toy keeps in the air (a rocket's flame).
+  /** @type {THREE.Object3D[]} */
+  const lights = [];
+  const bursts = BASKET_REACTIONS[resolvedId]?.bursts;
+  for (const toy of getThemedBasketItemNodes(detachedRoot)) {
+    const keep = toyFeel(resolvedId, toy).light;
+    toy.traverse((node) => {
+      if (!node.name.startsWith(LIGHT_PREFIX)) return;
+      if (bursts?.includes(node.name)) return;
+      if (node.name === keep) node.scale.set(1.3, 1.3, 1.3);
+      else lights.push(node);
+    });
+  }
+  for (const node of lights) node.removeFromParent();
 
   // * Spill only the stage's currently loaded items (never the decorative base).
   const loadedNodes = applyFillLevelToBasketRoot(
@@ -1363,8 +1207,9 @@ export function triggerThemedBasketSpill({
     effectiveFillLevel,
     cached.layout,
     null,
-    resolvedId,
   );
+
+  const chunks = burstMachine(resolvedId, getThemedBasketItemNodes(detachedRoot));
 
   poseWrapper.add(detachedRoot);
   poseWrapper.updateMatrixWorld(true);
@@ -1378,12 +1223,17 @@ export function triggerThemedBasketSpill({
 
   /** @type {BasketSpillDiagItem[]} */
   const detachedItems = [];
-  const itemCount = loadedNodes.length;
+  // * A machine leaves as chunks. It still counts as one item for the spill record.
+  const flying = chunks.length ? [...loadedNodes.slice(1), ...chunks] : loadedNodes;
+  if (chunks.length) detachedItems.push({ id: loadedNodes[0].name, collectionId: resolvedId });
+  const itemCount = flying.length;
+  const loft = BASKET_REACTIONS[resolvedId]?.loft ?? 1;
 
   for (let idx = 0; idx < itemCount; idx += 1) {
-    const itemNode = loadedNodes[idx];
+    const itemNode = flying[idx];
+    const isChunk = idx >= loadedNodes.length - 1 && chunks.length > 0;
     const itemId = itemNode.name || `${resolvedId}-${idx}`;
-    detachedItems.push({ id: itemId, collectionId: resolvedId });
+    if (!isChunk) detachedItems.push({ id: itemId, collectionId: resolvedId });
 
     // * Capture exact world-space AABB and transform BEFORE reparenting out of poseWrapper.
     _spillWorldBox.setFromObject(itemNode);
@@ -1435,10 +1285,17 @@ export function triggerThemedBasketSpill({
     const dz = _spillItemCenter.z - originZ;
     const radialAngle = (dx * dx + dz * dz) > 0.0025 ? Math.atan2(dz, dx) : ringAngle;
     const angle = radialAngle + (Math.random() - 0.5) * 0.55;
-    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
+    const toss = spillVelocity(lvX, lvZ, angle);
+    const feel = isChunk ? CHUNK_FEEL : toyFeel(resolvedId, itemNode);
+    const spread = feel.spread ?? 1;
+    // * Chunks blast straight out of the machine, harder than the toys around it.
+    const blast = isChunk ? 2.5 + Math.random() * 3.5 : 0;
+    const velX = toss.x * spread + Math.cos(angle) * blast;
+    const velY = feel.rise ?? toss.y * loft + blast * .5;
+    const velZ = toss.z * spread + Math.sin(angle) * blast;
 
     // * Snappy end-over-end tumble spin matching GroceryPool.
-    const spinMag = 9 + Math.random() * 6;
+    const spinMag = (9 + Math.random() * 6) * (feel.spin ?? 1);
     const angX = (Math.random() - 0.5) * 2 * spinMag;
     const angY = (Math.random() - 0.5) * 2 * spinMag;
     const angZ = (Math.random() - 0.5) * 2 * spinMag;
@@ -1452,16 +1309,21 @@ export function triggerThemedBasketSpill({
     slot.recycleY = Math.min(-45, spawnY - 20);
     slot.spawnTimeMs = now;
     slot.kickUntil = 0;
-    slot.fadeStartMs = now + THEMED_SPILL_FADE_DELAY_MS;
+    slot.fadeStartMs = now + (isChunk ? CHUNK_FADE_DELAY_MS + idx * 40 : THEMED_SPILL_FADE_DELAY_MS);
     slot.baseScale = 1;
     slot.fadePoseCached = false;
     slot.hadInitialSync = false;
+    slot.gravity = feel.gravity ?? 1;
+    slot.bounce = feel.bounce ?? THEMED_SPILL_RESTITUTION;
 
     if (slot.body && slot.collider) {
       try {
         slot.collider.setHalfExtents({ x: hx, y: hy, z: hz });
+        slot.collider.setRestitution(slot.bounce);
+        slot.body.setGravityScale(slot.gravity, true);
+        slot.body.setLinearDamping(feel.damping ?? 0);
       } catch {
-        // Ignore if mock collider omits setHalfExtents.
+        // Ignore if a mock omits these setters.
       }
       slot.body.setTranslation({ x: _spillItemCenter.x, y: spawnY, z: _spillItemCenter.z }, true);
       slot.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -1490,6 +1352,8 @@ export function triggerThemedBasketSpill({
   const fxPos = { x: originX, y: originY, z: originZ };
   const feedbackCount = detachedItems.length > 0 ? detachedItems.length : count;
   playSpillFeedback(fxPos, feedbackCount, impactSpeed);
+  spillFlecks(resolvedId, fxPos, chunks.length ? .5 + effectiveFillLevel / 6 : effectiveFillLevel / 3);
+  if (chunks.length) playCrateBreak(1);
 
   return true;
 }
@@ -1596,14 +1460,14 @@ function updateThemedSpillSlots(slots, safeDt, now, scatter) {
       }
     } else if (safeDt > 0) {
       // * Kinematic fallback for unit tests without Rapier WASM.
-      slot.kinVel.y -= THEMED_SPILL_KINEMATIC_GRAVITY * safeDt;
+      slot.kinVel.y -= THEMED_SPILL_KINEMATIC_GRAVITY * (slot.gravity ?? 1) * safeDt;
       slot.group.position.x += slot.kinVel.x * safeDt;
       slot.group.position.y += slot.kinVel.y * safeDt;
       slot.group.position.z += slot.kinVel.z * safeDt;
       if (slot.group.position.y < slot.kinFloorY) {
         slot.group.position.y = slot.kinFloorY;
         if (slot.kinVel.y < 0) {
-          slot.kinVel.y = -slot.kinVel.y * THEMED_SPILL_RESTITUTION;
+          slot.kinVel.y = -slot.kinVel.y * (slot.bounce ?? THEMED_SPILL_RESTITUTION);
           slot.kinVel.x *= 0.78;
           slot.kinVel.z *= 0.78;
           slot.kinAngVel.multiplyScalar(0.8);
@@ -1643,10 +1507,15 @@ export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
     for (let i = 0; i < allCarts.length; i += 1) {
       const cart = allCarts[i];
       const state = cart?.mesh?.userData?.themedBasketState;
-      if (state?.mixer && state.wrapper?.visible && cart.mesh.visible) {
-        state.mixer.update(safeDt);
+      if (state?.mixer) {
+        const toys = getThemedBasketItemNodes(state.root);
+        if (state.wrapper?.visible && cart.mesh.visible) stepBasket(state, toys, safeDt);
+        else settleBasket(state, toys);
+      } else {
+        stepGroceryBay(cart?.cargoBay, safeDt);
       }
     }
+    stepFlecks(safeDt);
   }
 
   if (_activeThemedSpillCount <= 0) return;
@@ -1662,6 +1531,9 @@ export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
 // ---------------------------------------------------------------------------
 // Customize CartPreview — lightweight Groceries pile + packed foundation (no Rapier)
 // ---------------------------------------------------------------------------
+
+/** Basket floor of the rave cart in cart-local meters. */
+const BASKET_FLOOR_Y = -0.31;
 
 /**
  * Upper cresting arrangement for the 6 Groceries items inside the Customize preview cart
@@ -1792,12 +1664,15 @@ function buildPreviewGroceriesGroup(cartGroup, items) {
   const scl = new THREE.Vector3();
   const euler = new THREE.Euler();
 
-  // * 3-layer decorative grocery foundation filling the lower basket cavity (matches pack.js).
-  for (let layer = 0; layer < 3; layer += 1) {
+  // * Grocery foundation from the basket floor up. The lowest layer rests on the floor, and
+  // * the lower three are only a ring: nothing else shows through the holes.
+  const box = new THREE.Box3();
+  for (let layer = -1; layer < 3; layer += 1) {
     for (let j = 0; j < 5; j += 1) {
       for (let i = 0; i < 4; i += 1) {
-        const k = layer * 20 + j * 4 + i;
-        const itemIdx = (k * 13 + layer * 3) % items.length;
+        if (layer < 2 && i % 3 && j % 4) continue;
+        const k = (layer + 1) * 20 + j * 4 + i;
+        const itemIdx = (k * 13 + (layer + 1) * 3) % items.length;
         const item = items[itemIdx];
         if (!item) continue;
         item.geometry.computeBoundingBox();
@@ -1812,7 +1687,12 @@ function buildPreviewGroceriesGroup(cartGroup, items) {
         euler.set(0.27 * Math.sin(k * 7), k * 0.91, 0.35 * Math.cos(k));
         quat.setFromEuler(euler);
         scl.setScalar(baseScale);
-        pushItem(itemIdx, new THREE.Matrix4().compose(pos, quat, scl));
+        const mat = new THREE.Matrix4().compose(pos, quat, scl);
+        if (layer < 0) {
+          const low = box.copy(item.geometry.boundingBox).applyMatrix4(mat).min.y;
+          mat.setPosition(pos.setY(pos.y + BASKET_FLOOR_Y - low));
+        }
+        pushItem(itemIdx, mat);
       }
     }
   }
