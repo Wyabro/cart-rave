@@ -58,7 +58,7 @@ function plannedAxis(npc) {
   return sampleAxis(npc, 1100);
 }
 
-function sampleAxis(npc, now = 1000) {
+function sampleAxis(npc, now = 1000, carts = [npc], slots = [{ kind: "npc" }]) {
   GameState.setRoundPhase("running");
   let axis;
   runFixedPhysicsStep({
@@ -66,12 +66,114 @@ function sampleAxis(npc, now = 1000) {
     allCarts: [npc], npcs: [npc], localCart: null, remoteInputs: null,
     dt: 1 / 60, now, isHost: true,
     callbacks: { getAiAxis: (t, cart) => {
-      axis = getAiAxis(t, cart, [npc], [{ kind: "npc" }]);
+      axis = getAiAxis(t, cart, carts, slots);
       return axis;
     } },
   });
   return axis;
 }
+
+describe("Chase targets crossing the rim", () => {
+  const slots = [{ kind: "human", connId: "first" }, { kind: "npc" }, { kind: "human", connId: "second" }];
+
+  function chase() {
+    vi.spyOn(Math, "random").mockReturnValue(0.2);
+    const npc = makeFakeNpc();
+    const first = Object.assign(makeFakeNpc({ z: -4 }), { slotIndex: 0 });
+    const second = Object.assign(makeFakeNpc({ z: 7 }), { slotIndex: 2 });
+    npc.aiNextDecisionMs = 0;
+    const step = now => sampleAxis(npc, now, [first, npc, second], slots);
+    return { first, npc, second, step };
+  }
+
+  it("keeps a recoverable player, then changes target and steering on the first tick below the rim", () => {
+    const { first, npc, step } = chase();
+    first.vel.y = -9;
+    step(1000);
+    step(1100);
+    const old = npc.aiTarget;
+    expect(old.aiDriveIntent).toBe("chase");
+    expect(old.z).toBeLessThan(0);
+    expect(npc.aiNextDecisionMs).toBeGreaterThan(1132);
+    first.pos.y = -2;
+    step(1116);
+    expect(npc.aiTarget).toBe(old);
+    first.pos.y = -2.01;
+    step(1132);
+    expect(npc.aiTarget.z).toBeGreaterThan(0);
+    expect(npc.aiTarget.aiDriveIntent).toBe("chase");
+    expect(npc.aiPlanMadeAtMs).toBe(1132);
+  });
+
+  it("patrols when the only opponent falls and can hunt them again after recovery", () => {
+    const { first, npc, second, step } = chase();
+    second.respawnAtMs = 5000;
+    step(1000);
+    first.pos.y = -3;
+    step(1016);
+    expect(npc.aiTarget.aiDriveIntent).toBe("patrol");
+    first.pos.y = 0.6;
+    step(npc.aiNextDecisionMs + 1);
+    expect(npc.aiTarget.aiDriveIntent).toBe("chase");
+  });
+
+  it("forgets a fallen target during a pause and picks a new one on the first tick back", () => {
+    const { first, npc, step } = chase();
+    step(1000);
+    step(1100);
+    expect(npc.aiTarget.targetSlot).toBe(0);
+    npc.aiPauseUntilMs = 1132;
+    first.pos.y = -2.1;
+    expect(step(1116).forward).toBe(0);
+    expect(npc.aiTarget?.targetSlot).toBeUndefined();
+    step(1132);
+    expect(npc.aiTarget.targetSlot).toBe(2);
+    expect(npc.aiPlanMadeAtMs).toBe(1132);
+  });
+
+  it("returns to holding Blue Light when its intruder falls", () => {
+    const { first, npc, second, step } = chase();
+    npc.aiTarget.zoneIndex = 0;
+    first.pos.z = -1;
+    second.respawnAtMs = 5000;
+    setAiZoneObjective(() => ({ count: 3, index: 0, zoneX: 14, zoneZ: 0 }));
+    step(1000);
+    expect(npc.aiTarget.defending).toBe(true);
+    first.pos.y = -2.1;
+    step(1016);
+    expect(npc.aiTarget).toMatchObject({ zoneHold: true, aiDriveIntent: "patrol" });
+  });
+
+  it("rejects a Checkout cutoff while the mode still reports a fallen carrier", () => {
+    const { first, npc, second, step } = chase();
+    second.respawnAtMs = 5000;
+    setAiDeliveryTarget(() => ({ x: 14, z: -6, intercept: true, targetSlot: 0 }));
+    step(1000);
+    step(1100);
+    expect(npc.aiTarget.intercept).toBe(true);
+    first.pos.y = -2.1;
+    step(1116);
+    expect(npc.aiTarget.aiDriveIntent).toBe("patrol");
+    expect(npc.aiTarget.intercept).toBeUndefined();
+    expect(npc.aiPlanMadeAtMs).toBe(1116);
+  });
+
+  it("drops a Cup grudge only when the actual rival falls", () => {
+    const { first, npc, second, step } = chase();
+    Object.assign(npc, { cupRival: "Karen", grudgeSlot: 2, grudgeUntilMs: 4000 });
+    second.pos.y = 0;
+    npc.pos.y = 0;
+    step(1000);
+    const grudge = npc.aiTarget;
+    expect(grudge.tactic).toBe("grudge");
+    first.pos.y = -3;
+    step(1016);
+    expect(npc.aiTarget).toBe(grudge);
+    second.pos.y = -2.1;
+    step(1032);
+    expect(npc.aiTarget.aiDriveIntent).toBe("patrol");
+  });
+});
 
 describe("Checkout Rush pursuit", () => {
   it("refreshes a moving interception quickly and keeps the chaser on the throttle", () => {

@@ -11,6 +11,7 @@ import { getBlueLightView } from "../modes/blueLightSpecial.js";
 import { bossSpawns, clearBossFight, getBossFight, prepareBoss } from "../modes/bossRound.js";
 import { clearStaffRefreshments } from "../modes/staffRefreshmentsRound.js";
 import { showOffHop } from "../progression/cupRivals.js";
+import { botTargetPosition } from "../bots/targets.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
@@ -1436,10 +1437,10 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   let nearestIsHuman = false;
   for (let i = 0; i < allCarts.length; i += 1) {
     const o = allCarts[i];
-    if (o === npc || !o?.body || o.respawnAtMs != null || o.isSuddenDeathSpectator) continue;
+    if (o === npc) continue;
     if (rush && !rush.canRamBoost(npc.slotIndex, i, diff)) continue;
-    const op = o.body.translation();
-    if (op.y < CONFIG.fall.yThreshold) continue;
+    const op = botTargetPosition(o);
+    if (!op) continue;
     if (Simulation.isOnSpawnBooth(op) || Math.abs(op.y - p.y) > NPC_TARGET_MAX_VERTICAL_DELTA_M) continue;
     const d2 = (op.x - p.x) ** 2 + (op.z - p.z) ** 2;
     if (d2 < nearestD2) {
@@ -1548,7 +1549,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     }
   }
 
-  if (!nearHazard && !GameState.getRoundState().isSuddenDeath && showOffHop(npc, allCarts?.[npc.aiTarget?.humanSlot], p, lv, nowMs)
+  if (!nearHazard && !GameState.getRoundState().isSuddenDeath && showOffHop(npc, allCarts?.[npc.aiTarget?.targetSlot], p, lv, nowMs)
     && !Simulation.isNpcNearHazardEdge(p.x + lv.x * .45, p.z + lv.z * .45, edgeProx)) {
     triggerHop(npc, nowMs);
     return;
@@ -1565,9 +1566,9 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
   let threatened = false;
   for (let i = 0; i < allCarts.length; i += 1) {
     const o = allCarts[i];
-    if (o === npc || !o?.body || o.respawnAtMs != null || o.isSuddenDeathSpectator) continue;
-    const op = o.body.translation();
-    if (op.y < fallYThreshold) continue;
+    if (o === npc) continue;
+    const op = botTargetPosition(o);
+    if (!op) continue;
     if (Simulation.isOnSpawnBooth(op) || Math.abs(op.y - p.y) > NPC_TARGET_MAX_VERTICAL_DELTA_M) continue;
     const dx = p.x - op.x;
     const dz = p.z - op.z;

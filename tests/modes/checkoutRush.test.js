@@ -194,7 +194,7 @@ describe("Checkout Rush ownership", () => {
     expect(rush.target(0)).toBe(rush.bags[0]);
     const rival = cart(layout.homes[0], 1);
     rush.step([bot, rival], dt);
-    expect(rush.target(0)).toBe(rival.pos);
+    expect(rush.target(0)).toMatchObject({ x: rival.pos.x, z: rival.pos.z, targetSlot: 1 });
     expect(rush.target(1, "hard", "scavenger")).toBe(rush.bags[1]);
     expect(rush.target(1, "medium", "scavenger")).toBe(layout.checkout);
     expect(rush.target(1, "medium", "aggressor")).toBe(layout.checkout);
@@ -240,8 +240,9 @@ describe("Checkout Rush ownership", () => {
     const rival = cart(layout.homes[0], 1);
     rush.step([bot, rival], dt);
     expect(rush.target(0, "easy", "lurker")).toBe(rush.bags[1]);
-    expect(rush.target(0, "medium", "aggressor")).toBe(rival.pos);
+    expect(rush.target(0, "medium", "aggressor")).toMatchObject({ x: rival.pos.x, z: rival.pos.z, targetSlot: 1 });
     for (const goal of [rush.target(0, "medium", "lurker"), rush.target(0, "hard", "chaotic")]) {
+      expect(goal.targetSlot).toBe(1);
       expect(goal.x).toBeLessThan(rival.pos.x);
       expect(goal.z).toBeLessThan(rival.pos.z);
       expect(Math.hypot(goal.x - rival.pos.x, goal.z - rival.pos.z)).toBeCloseTo(3);
@@ -266,8 +267,8 @@ describe("Checkout Rush ownership", () => {
     const rival = cart({ x: 16, z: -11 }, 1);
     rush.step([bot, rival], dt);
     expect(rush.slots[1].load).toBe(BAG_LIMIT);
-    expect(rush.target(0, "medium", "scavenger")).toBe(rival.pos);
-    expect(rush.target(0, "easy", "scavenger")).not.toBe(rival.pos);
+    expect(rush.target(0, "medium", "scavenger")).toMatchObject({ x: rival.pos.x, z: rival.pos.z, targetSlot: 1 });
+    expect(rush.target(0, "easy", "scavenger").targetSlot).toBeUndefined();
   });
 
   it("delays an easy bot's turn toward a new spill without delaying pickup on contact", () => {
@@ -311,6 +312,7 @@ describe("Checkout Rush ownership", () => {
     expect([rush.pursued, rush.chaser]).toEqual([0, 1]);
     const goal = rush.target(1);
     expect(goal.intercept).toBe(true);
+    expect(goal.targetSlot).toBe(0);
     expect(goal.z).toBeLessThan(0);
     expect(Math.hypot(goal.x - layout.checkout.x, goal.z - layout.checkout.z)).toBeGreaterThan(4);
     expect(rush.target(2).intercept).toBeUndefined();

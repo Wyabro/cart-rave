@@ -51,6 +51,7 @@ import {
   fract,
   fwidth,
   length,
+  log2,
   max,
   min,
   mix,
@@ -305,31 +306,29 @@ function nsHash21(p) {
 }
 
 /**
- * 5. Night Shift 3-style procedural skyscraper facade (Modern Glass, Art-Deco Limestone, Ribbon).
+ * 5. Night Shift facade bays and roofing. Match applySkylineFacadeShader in nightShiftMaterials.
  * @param {THREE.MeshPhysicalMaterial} srcMat
- * @param {{ emissiveGain: number, coolTint: [number, number, number], arena?: boolean }} config
+ * @param {{ emissiveGain: number, coolTint: [number, number, number], facadeMap: THREE.DataTexture, arena?: boolean }} config
  * @returns {any}
  */
-export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, arena = false }) {
+export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, facadeMap, arena = false }) {
   const mat = new MeshPhysicalNodeMaterial();
   copyPbrProps(mat, srcMat);
 
   const uEmissiveGain = uniform(emissiveGain);
   const uCoolTint = uniform(new THREE.Vector3(...coolTint));
 
-  // * Per-instance scale & origin matching WebGL `instanceMatrix` extraction bit-for-bit (NS-02).
+  // Use the original unit box so the instance transform is applied only once.
   const nsScale = attribute("aNsScale", "vec3");
   const nsOrigin = attribute("aNsOrigin", "vec2");
-
-  // InstanceNode already transforms positionLocal and normalLocal. The facade
-  // math needs the original unit box, as in the WebGL vertex shader.
-  const nsAlongAttr = select(
-    abs(normalGeometry.x).greaterThan(0.5),
-    positionGeometry.z.mul(nsScale.z),
-    positionGeometry.x.mul(nsScale.x),
-  );
-  const nsUpAttr = positionGeometry.y.add(0.5).mul(nsScale.y);
-  const vSkylineMeters = varying(vec2(nsAlongAttr, nsUpAttr));
+  const layout = attribute("aNsLayout", "vec4");
+  const wallTint = varying(attribute("aNsWallTint", "vec3"));
+  const across = positionGeometry.xz.add(arena ? 0 : 0.5).mul(layout.xy);
+  const along = select(abs(normalGeometry.x).greaterThan(0.5), across.y, across.x);
+  const grid = varying(vec2(along, positionGeometry.y.add(0.5).mul(nsScale.y).div(layout.z)));
+  const face = dot(normalGeometry.xz, vec2(7, 17)).add(floor(nsScale.x));
+  const salt = dot(floor(nsOrigin.mul(4).add(0.5)), vec2(31, 11)).add(face);
+  const design = varying(vec2(layout.w, mod(salt, 127)));
   const vSkylineCapMeters = varying(vec2(positionGeometry.x.mul(nsScale.x), positionGeometry.z.mul(nsScale.z)));
   const vSkylineFootprint = varying(vec2(nsScale.x, nsScale.z));
   const wallMaskV = varying(float(1.0).sub(smoothstep(0.35, 0.65, abs(normalGeometry.y))));
@@ -348,51 +347,26 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, are
   const damp = nsHash21(floor(roll).add(floor(towerSeed.mul(31.0))));
   const well = smoothstep(0.9, 2.3, minClear);
 
-  // * Shared facade evaluation helper so colorNode, roughnessNode, and emissiveNode stay in lockstep.
-  const evalFacade = () => {
-    const nsStyle = select(towerSeed.lessThan(0.36), float(0.0), select(towerSeed.lessThan(0.70), float(1.0), float(2.0)));
-    const nsFloorH = select(nsStyle.lessThan(0.5), float(3.6), select(nsStyle.lessThan(1.5), float(3.9), float(3.4)));
-    const nsBayW = select(nsStyle.lessThan(0.5), float(3.2), select(nsStyle.lessThan(1.5), float(3.4), float(2.8)));
-
-    const nsGrid = vec2(vSkylineMeters.x.div(nsBayW), vSkylineMeters.y.div(nsFloorH));
-    const nsCell = floor(nsGrid);
-    const nsLocal = fract(nsGrid);
-    const nsFW = max(fwidth(nsGrid), vec2(0.012, 0.012));
-
-    const nsSpandrelH = select(nsStyle.lessThan(0.5), float(0.20), select(nsStyle.lessThan(1.5), float(0.30), float(0.44)));
-    const nsPierW = select(nsStyle.lessThan(0.5), float(0.09), select(nsStyle.lessThan(1.5), float(0.34), float(0.06)));
-    const nsPaneY = smoothstep(nsSpandrelH.sub(nsFW.y), nsSpandrelH.add(nsFW.y), nsLocal.y)
-      .mul(float(1.0).sub(smoothstep(float(0.95).sub(nsFW.y), float(0.95).add(nsFW.y), nsLocal.y)));
-    const halfPier = nsPierW.mul(0.5);
-    const nsPaneX = smoothstep(halfPier.sub(nsFW.x), halfPier.add(nsFW.x), nsLocal.x)
-      .mul(float(1.0).sub(smoothstep(float(1.0).sub(halfPier).sub(nsFW.x), float(1.0).sub(halfPier).add(nsFW.x), nsLocal.x)));
-
-    const nsMullion = select(
-      nsStyle.lessThan(0.5),
-      float(1.0).sub(smoothstep(float(0.025), float(0.025).add(nsFW.x), abs(nsLocal.x.sub(0.5)))),
-      float(0.0),
-    );
-    const nsMechPeriod = select(nsStyle.greaterThan(1.5), float(9.0), float(11.0));
-    const nsIsMech = step(0.5, float(1.0).sub(abs(mod(nsCell.y, nsMechPeriod).sub(4.0))));
-    const nsRoofMargin = smoothstep(1.3, 2.4, vSkylineRoofDist);
-    const nsGlassMask = nsPaneX.mul(nsPaneY).mul(float(1.0).sub(nsMullion)).mul(float(1.0).sub(nsIsMech)).mul(nsRoofMargin).mul(wallMaskV);
-
-    return { nsStyle, nsCell, nsLocal, nsFW, nsSpandrelH, nsIsMech, nsGlassMask };
-  };
+  // Use the continuous grid for the filter footprint, independent of the chosen room.
+  const cell = floor(grid);
+  const style = floor(design.x.add(0.5));
+  const seed = floor(design.y.add(0.5));
+  const suite = nsHash21(vec2(floor(cell.x.div(3)).add(seed), cell.y));
+  const room = nsHash21(cell.add(vec2(seed, 3)));
+  const mech = float(1).sub(step(0.5, abs(mod(cell.y.add(style), 13).sub(7))));
+  const row = select(vSkylineRoofDist.lessThan(1.7), float(7), mix(style, float(6), mech));
+  const variant = fract(room.mul(5).add(suite.mul(2)));
+  const tile = vec2(floor(variant.mul(8)), row);
+  const footprint = fwidth(grid);
+  const mip = clamp(log2(max(float(1), max(footprint.x, footprint.y).mul(48))), 0, 4);
+  const bayUV = tile.add(0.125).add(fract(grid).mul(0.75)).div(8);
+  const bay = texture(facadeMap, bayUV).level(mip);
+  const roomMask = smoothstep(1.7, 2.05, vSkylineRoofDist).mul(float(1).sub(mech)).mul(wallMaskV);
+  const glass = bay.g.mul(roomMask);
 
   mat.colorNode = Fn(() => {
-    const { nsStyle, nsLocal, nsIsMech, nsGlassMask } = evalFacade();
-    const nsWallColor = select(
-      nsStyle.lessThan(0.5),
-      vec3(0.085, 0.115, 0.175),
-      select(nsStyle.lessThan(1.5), vec3(0.19, 0.205, 0.245), vec3(0.14, 0.165, 0.215)),
-    );
-    const nsGlassColor = mix(vec3(0.028, 0.052, 0.095), vec3(0.055, 0.095, 0.165), float(1.0).sub(nsLocal.y));
-    const nsLouver = float(0.75).add(float(0.25).mul(sin(nsLocal.y.mul(28.0))));
-    const nsMechColor = vec3(0.045, 0.06, 0.09).mul(nsLouver);
-    let nsArchAlbedo = mix(nsWallColor, nsMechColor, nsIsMech.mul(wallMaskV));
-    nsArchAlbedo = mix(nsArchAlbedo, nsGlassColor, nsGlassMask);
-
+    const wall = vec3(0.26, 0.275, 0.31).mul(bay.r).mul(suite.mul(0.13).add(0.92));
+    const nsArchAlbedo = mix(wall, vec3(0.021, 0.042, 0.082), glass);
     const joint = abs(fract(roll.add(0.5)).sub(0.5)).mul(rollSize);
     const width = max(float(0.08), max(fwidth(vSkylineCapMeters.x), fwidth(vSkylineCapMeters.y)));
     const seam = float(1.0).sub(smoothstep(float(0.0), width, min(joint.x, joint.y))).mul(min(float(1.0), float(0.13).div(width)));
@@ -400,47 +374,24 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, are
       .mul(mix(float(0.36), float(1.0), well));
     const roofCapColor = mix(vec3(0.044, 0.061, 0.085), membrane, smoothstep(0.85, 1.15, minClear));
 
-    return mix(roofCapColor, nsArchAlbedo, wallMaskV).mul(2.4);
+    return mix(roofCapColor, nsArchAlbedo.mul(wallTint), wallMaskV).mul(2.4);
   })();
 
-  mat.roughnessNode = Fn(() => {
-    const { nsGlassMask } = evalFacade();
-    return mix(float(0.72).sub(damp.mul(well).mul(0.32)), mix(float(0.86), float(0.15), nsGlassMask), wallMaskV);
-  })();
+  mat.roughnessNode = mix(float(0.72).sub(damp.mul(well).mul(0.32)), mix(float(0.86), float(0.15), glass), wallMaskV);
 
   mat.emissiveNode = Fn(() => {
-    const { nsStyle, nsCell, nsLocal, nsFW, nsSpandrelH, nsGlassMask } = evalFacade();
-    const nsSeedOffset = floor(towerSeed.mul(97.0));
-    const nsFloorOcc = nsHash21(vec2(nsCell.y.add(nsSeedOffset), float(7.3)));
-    const nsSuiteOcc = nsHash21(vec2(floor(nsCell.x.div(3.0)).add(nsSeedOffset), nsCell.y.mul(1.37)));
-    const nsBayOcc = nsHash21(vec2(nsCell.x.add(nsSeedOffset.mul(1.7)), nsCell.y.add(3.1)));
-    const nsLit = step(0.31, nsFloorOcc).mul(max(step(0.51, nsSuiteOcc), step(0.78, nsBayOcc)));
-    const nsInteriorShade = mix(
-      float(0.55),
-      float(1.0),
-      float(1.0).sub(nsLocal.y.sub(nsSpandrelH).div(max(float(0.2), float(0.95).sub(nsSpandrelH)))),
-    );
-
-    const nsDetail = float(1.0).sub(smoothstep(0.08, 0.26, max(nsFW.x, nsFW.y)));
-    const nsShade = smoothstep(0.0, 0.09, nsLocal.y.sub(float(0.98).sub(nsBayOcc.mul(0.51))));
-    const nsDivider = float(1.0).sub(smoothstep(0.01, 0.08, abs(nsLocal.x.sub(0.73))));
-    const nsBlinds = float(1.0).sub(nsDetail.mul(nsShade.mul(0.52).add(nsDivider.mul(0.32))));
-
-    const nsTemp = /** @type {any} */ (nsHash21(vec2(nsCell.x.mul(1.3).add(nsSeedOffset), nsCell.y.mul(2.1).add(19.0))));
-    const nsWarm = vec3(1.0, 0.79, 0.44);
-    const nsNeutral = vec3(0.84, 0.91, 1.0);
-    const nsCool = vec3(0.52, 0.78, 1.0);
-    const isDeco = nsStyle.greaterThan(0.5).and(nsStyle.lessThan(1.5));
-    const nsWindowHue = select(
-      isDeco,
-      mix(nsWarm, nsNeutral, step(0.76, nsTemp)),
-      select(nsTemp.lessThan(0.52), nsWarm, select(nsTemp.lessThan(0.82), nsNeutral, nsCool)),
-    );
-    const nsLum = float(0.64).add(nsBayOcc.mul(0.50)).mul(nsInteriorShade).mul(nsBlinds);
-    const nsSky = mix(vec3(0.008, 0.018, 0.046), vec3(0.058, 0.035, 0.085), nsLocal.y);
-    const nsReflection = nsSky.mul(float(1.0).sub(nsLit)).mul(float(0.35).add(nsSuiteOcc.mul(0.65)));
-
-    return nsWindowHue.mul(uCoolTint).mul(nsLit).mul(nsLum).add(nsReflection).mul(nsGlassMask).mul(uEmissiveGain);
+    const occupied = nsHash21(vec2(cell.y.add(seed), 7.3));
+    const lit = step(0.23, occupied).mul(max(step(0.58, suite), step(0.75, room)));
+    const temp = nsHash21(cell.add(vec2(19, seed)));
+    const bias = select(style.equal(0).or(style.equal(2)), float(0.2), select(style.equal(4), float(0), float(-0.22)));
+    const warmth = temp.mul(0.44).add(suite.mul(0.56)).add(bias);
+    const neutral = mix(vec3(1, 0.58, 0.25), vec3(0.95, 0.9, 0.8), smoothstep(0.36, 0.61, warmth));
+    const lamp = mix(neutral, vec3(0.39, 0.76, 1), smoothstep(0.61, 0.85, warmth));
+    const sheen = smoothstep(0.46, 0.98, sin(dot(grid, vec2(0.72, -0.32)).add(seed)));
+    const sky = mix(vec3(0.012, 0.029, 0.072), vec3(0.068, 0.155, 0.23), sheen);
+    const reflection = sky.mul(bay.a).mul(suite.mul(0.58).add(0.42));
+    const interior = lamp.mul(uCoolTint).mul(bay.b).mul(room.mul(0.61).add(0.74));
+    return mix(reflection, interior, lit).mul(roomMask).mul(uEmissiveGain);
   })();
 
   return mat;

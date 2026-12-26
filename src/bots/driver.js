@@ -14,6 +14,7 @@ import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNow
 import { getRampTravelVelocityY } from "../simulation.js";
 import { clamp } from "../utils.js";
 import { ARRIVE_M } from "./arenaMap.js";
+import { botTargetPosition } from "./targets.js";
 import { PREDICT_STEP_S, advanceMotion, copyMotion, createMotion, cruiseSpeed, followFloor, timeToLand } from "./cartPrediction.js";
 
 const PLAN_MS = 66;
@@ -255,8 +256,9 @@ function makePlan(map, now, cart, allCarts, isPrey) {
 
   const rivals = [];
   for (const other of allCarts ?? []) {
-    if (other === cart || !other?.body || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
-    const op = other.body.translation();
+    if (other === cart) continue;
+    const op = botTargetPosition(other);
+    if (!op) continue;
     const gap = Math.hypot(op.x - p.x, op.z - p.z);
     const prey = isPrey(other);
     // On a slope, compare how far both are off the floor. A stage is another floor.
@@ -382,9 +384,10 @@ function backOutWhenStuck(map, now, cart, yaw, waiting) {
  * @param {any[] | null} allCarts
  * @param {(other: any) => boolean} isPrey Whether this bot wants to ram that cart.
  * @param {boolean} waiting True while standing still is the point, such as holding a ring.
+ * @param {boolean} [replan] The previous target just left play.
  * @returns {{ forward: number, turn: number, yawError: number }}
  */
-export function drive(map, now, cart, allCarts, isPrey, waiting) {
+export function drive(map, now, cart, allCarts, isPrey, waiting, replan = false) {
   const p = _scratchPos;
   const lv = _scratchLinvel;
   const goal = cart.aiTarget;
@@ -395,7 +398,7 @@ export function drive(map, now, cart, allCarts, isPrey, waiting) {
     cart.aiPlanYaw = yaw;
     cart.aiPlanPedal = GO;
   }
-  if (now - cart.aiPlanMadeAtMs >= PLAN_MS) makePlan(map, now, cart, allCarts, isPrey);
+  if (replan || now - cart.aiPlanMadeAtMs >= PLAN_MS) makePlan(map, now, cart, allCarts, isPrey);
 
   backOutWhenStuck(map, now, cart, yaw, waiting);
 
