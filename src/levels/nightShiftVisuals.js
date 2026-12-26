@@ -1,6 +1,7 @@
 // nightShiftVisuals.js — deterministic, visual-only architecture for Night Shift.
 
 import * as THREE from "three";
+import { facadeLayout } from "./nightShiftFacades.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { createNightShiftRoads, compileNightShiftViaduct, createNightShiftTraffic } from "./nightShiftTransit.js";
@@ -253,6 +254,70 @@ function addServiceRoof(building, roof, trim, tanks, lights) {
   }
 }
 
+// Align raised piers, projecting sills and balcony rails to the shader's exact bay grid.
+// All pieces sit below the top transoms and share the existing trim instance batch.
+function addWallTrim(shaft, trim, building) {
+  const [columns, rows, pitch, style] = shaft.facade.grid;
+  const height = shaft.height - 1.7;
+  const floors = Math.round(height / pitch);
+  const landmark = Boolean(building.landmark);
+  const distance = Math.hypot(building.x, building.z);
+  const close = distance < 145;
+  if (!landmark && distance > 181) return;
+  for (const alongX of [true, false]) {
+    const span = alongX ? shaft.width : shaft.depth;
+    const face = (alongX ? shaft.depth : shaft.width) / 2;
+    const count = alongX ? columns : rows;
+    const bay = span / count;
+    for (const side of [-1, 1]) {
+      // Skip outward-facing walls that cannot be seen from the arena or a fall.
+      const normal = alongX ? Math.sin(shaft.yaw) * shaft.x + Math.cos(shaft.yaw) * shaft.z
+        : Math.cos(shaft.yaw) * shaft.x - Math.sin(shaft.yaw) * shaft.z;
+      if (side * normal > 58) continue;
+      const add = (x, y, w, h, d, color, gap = -0.03) => {
+        const out = side * (face + gap + d / 2);
+        trim.push(roofBox(shaft, alongX ? x : out, y - shaft.height, alongX ? out : x,
+          alongX ? w : d, h, alongX ? d : w, color));
+      };
+      if (style === 2) {
+        // Continuous silver sunshades wrap the twin office towers.
+        for (let f = 1; f < floors; f += landmark ? 1 : 3) {
+          add(0, (f + 0.16) * pitch, span + (alongX ? 0.86 : 0), 0.22, 0.46, 0x8094a3);
+        }
+      } else if (style === 5) {
+        // One recessed line of doors with small steel balconies per street-facing elevation.
+        if (!close || side * normal >= 0) continue;
+        const center = (Math.floor(count / 3) + 0.5 - count / 2) * bay;
+        for (let f = floors - 1; f >= 1; f -= 2) {
+          if ((f + style) % 13 === 7) continue; // ventilation floor
+          const y = (f + 0.18) * pitch;
+          add(center, y, bay, 0.22, 1.17, 0x8495a7);
+          add(center, y + 0.54, bay, 0.84, 0.12, 0x324255, 1.01);
+          add(center, y + 1, bay, 0.11, 0.16, 0x93acb5, 1);
+          for (const end of [-1, 1]) add(center + end * (bay / 2 - 0.08), y + 0.54, 0.16, 0.95, 1.04, 0x4a5b6f);
+        }
+      } else {
+        const flute = style === 4;
+        const color = flute ? 0xaa9879 : style === 3 ? 0x724f4d : style === 1 ? 0x918878 : 0x465e78;
+        const period = flute ? 1 : style === 0 ? 4 : 3;
+        for (let col = 0; col <= count; col++) {
+          const corner = col === 0 || col === count;
+          if (!corner && (col % period || (!landmark && !close))) continue;
+          const width = flute ? 0.46 : style === 0 ? 0.24 : 0.54;
+          const x = (col - count / 2) * bay - (corner ? Math.sign(col - count / 2) * width * 0.5 : 0);
+          add(x, height / 2, width, height, flute ? 0.56 : 0.32, color);
+          if (flute && landmark) add(x, height / 2, 0.17, height, 0.14, 0xd8c095, 0.51);
+        }
+        if (style === 1 || style === 3 || flute) {
+          for (let f = floors; f >= 1; f -= flute ? floors : 5) {
+            add(0, f * pitch - 0.055, span + (alongX ? 0.98 : 0), 0.32, 0.52, flute ? 0xb7a47f : 0x7f8490);
+          }
+        }
+      }
+    }
+  }
+}
+
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
 function compileBuildingMasses(building, craneHost) {
   const { x, z, width, depth, bottomY, roofY } = building;
@@ -314,6 +379,11 @@ function compileBuildingMasses(building, craneHost) {
     } else if (!building.landmark && building !== craneHost) {
       addServiceRoof(building, roof, trim, tanks, lights);
     }
+  }
+  const hash = buildingHash(building);
+  for (const shaft of shafts) {
+    shaft.facade = facadeLayout(shaft, building, hash);
+    if (detailed) addWallTrim(shaft, trim, building);
   }
   return { shafts, trim, tanks, lights };
 }
@@ -2835,18 +2905,24 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
   const attachSkylineFacadeAttrs = (baseGeo, specs) => {
-    if (options.webgl || !getWebGpuTsl()?.createNightShiftSkylineTsl) return baseGeo;
+    const layouts = new Float32Array(specs.length * 4);
+    const tints = new Float32Array(specs.length * 3);
     const g = baseGeo.clone();
     const scales = new Float32Array(specs.length * 3);
     const origins = new Float32Array(specs.length * 2);
     for (let i = 0; i < specs.length; i += 1) {
       const s = specs[i];
+      const facade = s.facade ?? facadeLayout(s, null, 0);
+      layouts.set(facade.grid, i * 4);
+      tints.set(facade.tint, i * 3);
       scales[i * 3] = s.width;
       scales[i * 3 + 1] = s.height;
       scales[i * 3 + 2] = s.depth;
       origins[i * 2] = s.x;
       origins[i * 2 + 1] = s.z;
     }
+    g.setAttribute("aNsWallTint", new THREE.InstancedBufferAttribute(tints, 3));
+    g.setAttribute("aNsLayout", new THREE.InstancedBufferAttribute(layouts, 4));
     g.setAttribute("aNsScale", new THREE.InstancedBufferAttribute(scales, 3));
     g.setAttribute("aNsOrigin", new THREE.InstancedBufferAttribute(origins, 2));
     return g;
