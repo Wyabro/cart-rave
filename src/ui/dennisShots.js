@@ -24,7 +24,7 @@ export function directDennis(steady=false){
   const beats=dennisBeats(),timeline=gsap.timeline({paused:true});
   for(const beat of beats)timeline.addLabel(beat.id,beat.startSec);
   const c={roll:0,pride:0,page:0,chew:0,lift:0,bite:0,gulp:0,drop:0,shock:0,glasses:0,check:0,
-    nudge:0,push:0,down:0,look:0,side:0,toe:0,brow:0,bend:0,break:0,escape:0,hero:0};
+    nudge:0,push:0,down:0,look:0,side:0,toe:0,brow:0,bend:0,break:0,twist:0,recoil:0,escape:0,hero:0};
   function track(key,...steps){
     let value=0;
     for(const [at,duration,next,ease="sine.inOut"] of steps){
@@ -54,6 +54,12 @@ export function directDennis(steady=false){
   track("brow",[18.91,.08,1],[18.99,.11,0],[19.24,.09,.79],[19.33,.12,0]);
   track("bend",[19.42,1.03,1],[20.46,.19,0]);
   track("break",[20.45,.25,1.14,"power2.out"],[20.7,.21,.93],[20.91,.22,1]);
+  // One clip catches briefly while the other swings free. The basket
+  // unloads on the crack, rocks forward and returns to rest.
+  if(!steady){
+    track("twist",[20.45,.15,.185],[20.6,.23,-.08],[20.83,.24,.052],[21.07,.24,.027]);
+    track("recoil",[20.45,.12,.091],[20.57,.23,-.036],[20.8,.32,0]);
+  }
   track("escape",[21.5,.94,4.9,"power1.in"]);
   track("hero",[22.45,1.55,1]);
   function renderAt(time){

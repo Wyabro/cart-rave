@@ -15,34 +15,58 @@ function printForm(own,side=0){
     g.font="900 "+size+"px Arial, sans-serif";
     g.fillStyle=color;g.fillText(label,x,y);
   }
-  rect(0,0,w,768,"#fff4cf");
-  rect(36,36,w-72,8,green);
-  rect(36,714,w-72,6,green);
+  const paper="#f8edc9",gold="#dca434";
+  rect(0,0,w,768,paper);
+  const header=side>0?ink:green;
+  rect(36,36,w-72,143,header);
+  rect(36,175,w-72,8,gold);
+  rect(36,714,w-72,6,header);
+  g.textAlign="center";
   if(!side){
-    rect(296,61,1136,125,green);
-    text("PRODUCE DEPT.",433,159,103,"#fff7de");
-    text("SHIFT REPORT",607,249,62,ink);
+    text("PRODUCE DEPT.",864,142,95,paper);
+    // Hand-painted leaf emblems on either side of the department name.
+    for(const x of [367,1361])for(const d of [-1,1]){
+      g.fillStyle=d<0?gold:paper;
+      g.beginPath();g.ellipse(x+d*14,108,26,13,d*1.05,0,Math.PI*2);g.fill();
+    }
+    text("SHIFT REPORT",864,254,64,ink);
+    for(const x of [142,1162])rect(x,225,424,5,green);
   }else{
-    text(side<0?"STOCK":"DUTY",side<0?218:194,164,92,green);
+    // Allow for the outside clamp over the paper.
+    text(side<0?"STOCK":"DUTY",w/2-side*26,145,87,paper);
   }
+  g.textAlign="left";
   const labels=side<0?["APPLES","CITRUS","BANANAS","PEARS"]:side?["OPEN","SORT","COUNT","CLOSE"]:["DELIVERIES","DISPLAY","ROLL CALL"];
-  const x=side?70:135,top=side?202:279,step=side?121:132;
+  const x=side?70:135,top=side?205:279,step=side?121:132;
   for(const [i,label] of labels.entries()){
     const y=top+i*step;
+    if(label==="BANANAS")rect(x,y,w-2*x,step,"#f2cb6d");
+    else if(i%2===0)rect(x,y,w-2*x,step,"#dfe4c8");
     rect(x,y,w-2*x,4,"#818875");
-    rect(x+9,y+31,60,60,ink);
-    rect(x+15,y+37,48,48,"#fff4cf");
-    text(label,x+103,y+83,side?51:61,ink);
+    rect(x+17,y+31,60,60,ink);
+    rect(x+23,y+37,48,48,paper);
+    text(label,x+110,y+83,side?53:64,ink);
     if(i<2){
-      g.strokeStyle="#235d97";g.lineWidth=12;
-      g.beginPath();g.moveTo(x+18,y+51);g.lineTo(x+39,y+77);g.lineTo(x+90,y+12);g.stroke();
+      g.strokeStyle="#214d93";g.lineWidth=13;g.lineCap="round";
+      g.beginPath();g.moveTo(x+26,y+50);g.lineTo(x+46,y+79);
+      g.quadraticCurveTo(x+68,y+41+i*11,x+94,y+10+i*7);g.stroke();
     }
   }
   if(!side){
-    g.translate(1120,506);g.rotate(-.156);
-    rect(-14,-88,422,133,red);
-    rect(-3,-77,400,111,"#fff4cf");
-    text("GARY",63,14,91,red);
+    // A crooked rubber stamp across the ledger. Keep its ink weathering
+    // tied to the page rather than animating the noise on each render.
+    for(const x of [66,w-66])for(let y=281;y<687;y+=59){
+      g.fillStyle="#b4a782";g.beginPath();g.arc(x,y,12,0,Math.PI*2);g.fill();
+    }
+    g.translate(1090,508);g.rotate(-.156);
+    g.strokeStyle=red;
+    for(const [inset,width] of [[0,14],[16,4]]){
+      g.lineWidth=width;g.beginPath();
+      g.roundRect(inset,inset-107,431-inset*2,173-inset*2,12);g.stroke();
+    }
+    text("GARY",52,18,111,red);
+    g.fillStyle="#fff4cf99";
+    for(let i=0;i<900;i++)g.fillRect((i*73)%448-9,(i*103)%190-116,2+i%5,2);
   }
   return lettering(c,own);
 }
@@ -81,7 +105,22 @@ export function produceHardware({box,own}){
   return {brass,steel,ink,red,cream,part,pad,disc,pipe,pin,screw};
 }
 
-export function clipboardHalf(kit,half,rail,side){
+// Use the same grain direction on both sides of the split.
+function boardGrain(own){
+  const c=Object.assign(document.createElement("canvas"),{width:512,height:512});
+  const g=c.getContext("2d");
+  g.fillStyle="#8a462c";g.fillRect(0,0,512,512);
+  for(let y=0;y<512;y++){
+    const light=Math.sin(y*37)*.05+.07*Math.sin(y*.14)+.037*Math.sin(y*.54);
+    g.fillStyle=light>0?"#ffbf77":"#2c160a";g.globalAlpha=Math.abs(light);
+    g.fillRect(0,y,512,1);
+  }
+  const map=lettering(c,own);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  return map;
+}
+
+export function clipboardHalf(kit,half,rail,side,wood=boardGrain(kit.own)){
   const {group,own}=kit;
   const {brass,steel,ink,red,cream,part,pad,pipe,pin,screw}=produceHardware(kit);
   const split=[[0,.228],[-.039,.128],[.031,.052],[-.023,-.012],[.052,-.118],[-.01,-.196],[0,-.334]];
@@ -95,7 +134,13 @@ export function clipboardHalf(kit,half,rail,side){
   outline.lineTo(0,-.514);
   outline.quadraticCurveTo(side*.045,-.514,side*.045,-.47);
   outline.closePath();
-  part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0x783922);
+  const board=part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0xffffff);
+  board.material.map=wood;
+  // Small brass corner guard with a recessed screw on each outside edge.
+  const foot=group(half,-side*.044,-.457,.023);
+  pad(foot,0,-.026,0,.138,.026,.022,.006,brass);
+  pad(foot,side*.056,.01,0,.026,.09,.022,.006,brass);
+  screw(foot,side*.055,-.014,.013,.013);
   for(let n=0;n<3;n++)pad(half,-side*.303,-.229+n*.004,.022+n*.004,.466,.503,.004,.002,cream);
   const card=part(half,-side*.303,-.221,.034,new T.PlaneGeometry(.46,.49),0xffffff);
   card.material.map=printForm(own,side);
@@ -141,7 +186,18 @@ export function dennisProps(kit,holder,halves,peel,mic){
   pipe(yoke,[[0,-.118,-.046],[.034,-.211,-.091],[.136,-.251,-.073],
     [.157,-.333,-.048],[.104,-.472,-.008]],.009,ink);
   const shell=pad(head,0,0,0,.216,.326,.176,.077,ink);
-  shell.material.roughness=.28;
+  // Perforated windscreen visible between the protective grille bars.
+  const mesh=Object.assign(document.createElement("canvas"),{width:256,height:256});
+  const c=mesh.getContext("2d");
+  c.fillStyle="#426175";c.fillRect(0,0,256,256);
+  c.fillStyle="#09182b";
+  for(let j=0;j<32;j++)for(let i=0;i<24;i++){
+    c.beginPath();c.arc((i+.35+.32*(j%2))*256/24,j*8+4,3.8,0,Math.PI*2);c.fill();
+  }
+  shell.material.color.setHex(0xffffff);
+  shell.material.map=lettering(mesh,own);
+  shell.material.bumpMap=shell.material.map;shell.material.bumpScale=.00036;
+  shell.material.roughness=.36;
   shell.material.metalness=.36;
   for(const side of [-1,1]){
     pad(head,side*.108,0,0,.018,.212,.034,.009,brass);
@@ -190,12 +246,12 @@ export function dennisProps(kit,holder,halves,peel,mic){
     leaf.geometry.computeBoundingSphere();
     sheet.visible=progress<.998;
   }
-  const rails=[];
+  const rails=[],wood=boardGrain(own);
   for(const [i,half] of halves.entries()){
     const side=i?1:-1;
     const rail=group(holder,side*.57,.18,0);
     rails.push(rail);
-    clipboardHalf(kit,half,rail,side);
+    clipboardHalf(kit,half,rail,side,wood);
   }
   const brow=group(cast.gary.body,.34,.56,-1.131);
   pipe(brow,[[-.195,-.018,0],[-.068,.022,0],[.128,.026,.006],[.185,.001,.01]],.024,ink);
@@ -290,7 +346,7 @@ export function dennisProps(kit,holder,halves,peel,mic){
       const x=side*.57*Math.cos(s.bend*.38);
       half.position.x=rails[i].position.x=x;
       half.rotation.y=side*s.bend*.38;
-      half.rotation.z=side*s.break*.98;
+      half.rotation.z=side*s.break*.98+s.twist;
     }
     eat(s);
   };
