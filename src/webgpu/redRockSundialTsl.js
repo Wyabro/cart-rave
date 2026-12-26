@@ -1187,8 +1187,14 @@ export function createSundialOceanTsl(srcMat, opts) {
   const getOcean = () => (oceanCache ??= evalOcean());
 
   mat.normalNode = Fn(() => {
-    const { worldN } = getOcean();
-    return normalize(mat3(cameraViewMatrix).mul(worldN));
+    const { worldN, vw } = getOcean();
+    // r187 GTAO can pass a horizon cosine just outside [-1, 1] to acos on
+    // edge-on waves. r188 clamps it. Bias only the lighting normal on r187
+    // so the reflection and sun glints below keep the original wave slopes.
+    const lightingN = THREE.REVISION === "187"
+      ? worldN.add(vw.mul(max(float(0.03).sub(dot(worldN, vw)), 0.0)))
+      : worldN;
+    return normalize(mat3(cameraViewMatrix).mul(lightingN));
   })();
 
   // Keep the cart rim light from casting a second sun path across the ocean.
