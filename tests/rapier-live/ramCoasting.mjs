@@ -1,0 +1,76 @@
+// node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs tests/rapier-live/ramCoasting.mjs
+import assert from "node:assert/strict";
+import { CONFIG } from "../../src/config.js";
+import { initRapier, RAPIER } from "../../src/physics/rapierInstance.js";
+import { setRoundPhase } from "../../src/stores/gameStore.js";
+import {
+  applyCartMassPropertiesOverride, clearActiveCartContactsForCart,
+  runFixedPhysicsStep, setLevelHazards,
+} from "../../src/simulation.js";
+
+await initRapier();
+setRoundPhase("running");
+setLevelHazards(null, "classicRecord");
+
+// BOT-03. Coast with a 4 cm gap, no AI and no throttle. Include the next
+// second so a rejected first touch cannot turn into a delayed launch.
+function coast(frontSpeed, boosted) {
+  const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
+  const eventQueue = new RAPIER.EventQueue(true);
+  const c = CONFIG.cart;
+  const hx = c.size.x / 2, hy = c.size.y / 2 - c.collider.hyReduction, hz = c.size.z / 2;
+  const colliderLocalY = c.collider.localYOffset;
+  const carts = [];
+  function addCart(slotIndex, z, speed) {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(10, hy + 0.08 - colliderLocalY, z).setCcdEnabled(true)
+      .setAdditionalSolverIterations(c.rigidBody.additionalSolverIterations)
+      .setLinearDamping(c.linearDamping).setAngularDamping(c.angularDamping));
+    const collider = world.createCollider(RAPIER.ColliderDesc.roundCuboid(hx, hy, hz, 0.08)
+      .setTranslation(0, colliderLocalY, 0).setFriction(c.friction).setRestitution(c.restitution)
+      .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min).setCollisionGroups(0x1fffd)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), body);
+    applyCartMassPropertiesOverride(body, collider, { hx, hy, hz, colliderLocalY });
+    body.setLinvel({ x: 0, y: 0, z: -speed }, true);
+    const cart = { slotIndex, body, collider, cargoFullness01: CONFIG.cargo.baselinePoints / CONFIG.cargo.fullScore };
+    carts.push(cart);
+    return cart;
+  }
+  try {
+    const dt = world.timestep = CONFIG.fixedTimeStep;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 50).setTranslation(0, -1, 0));
+    const rear = addCart(0, 2 * (hz + 0.08) + 0.04, 22.6);
+    const front = addCart(1, 0, frontSpeed);
+    rear.ramBoostActiveUntilMs = boosted ? 3000 : 0;
+    rear.boostChargeMultiplier = boosted ? 0.3 : 0;
+    let peak = 0, taps = 0, hits = 0, speedAtTick10;
+    const callbacks = {
+      getAxis: () => ({ forward: 0, turn: 0 }), resolveCartForConn: () => front,
+      onSoftContact: () => taps++, onCreditedRam: () => hits++, onSpill() {},
+    };
+    const remoteInputs = new Map([["front", {}]]);
+    for (let i = 1; i <= 60; i++) {
+      runFixedPhysicsStep({ world, eventQueue, allCarts: carts, localCart: rear, remoteInputs,
+        dt, now: 2000 + i * dt * 1000, isHost: true, callbacks });
+      const v = front.body.linvel();
+      const speed = Math.hypot(v.x, v.z);
+      peak = Math.max(peak, speed);
+      if (i === 10) speedAtTick10 = speed;
+    }
+    return { peak, taps, hits, speedAtTick10 };
+  } finally {
+    for (const cart of carts) clearActiveCartContactsForCart(cart);
+    eventQueue.free();
+    world.free();
+  }
+}
+
+for (const boosted of [false, true]) {
+  const tap = coast(22.4, boosted);
+  const hit = coast(15, boosted);
+  console.log({ boosted, tap, hit });
+  assert.ok(tap.taps > 0 && tap.hits === 0 && tap.peak < 23);
+  // The audit measured 17.25 m/s with the tick 10 shove omitted.
+  assert.ok(Math.abs(tap.speedAtTick10 - 17.25) < 0.1);
+  assert.ok(hit.hits > 0 && Math.abs(hit.peak - (boosted ? 93.05 : 67.88)) < 0.1);
+}

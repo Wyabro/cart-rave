@@ -2,7 +2,7 @@
 
 December 26, 2026 · Solo host simulation at `de9c6249`
 
-**Ram knockback explains the reported speed range.** Keep normal driving speed and the launch taper. The first change worth testing is a weaker shove when two carts travel together and barely touch. That affects every cart and needs a game-feel decision. This audit changes only replay diagnostics and documentation.
+**Ram knockback explains the reported speed range.** The original audit below predates [RAM-GENTLE](#ram-gentle). The follow-up changes light contacts for every driver and keeps normal driving speed and the launch taper.
 
 ## Where the speed comes from
 
@@ -18,8 +18,8 @@ The original Cart Rave check sampled horizontal body velocity every 100 ms for 2
 The queued impulse measured 494.64 N·s on a 2.52 kg cart. Without the taper the combined velocity would have reached 221.52 m/s. The game applied 38.15% of the impulse. The cart stayed at or above 65 m/s for nine ticks, or 150 ms. The original individual hits cannot be identified retrospectively.
 
 1. [Driving](../../src/simulation.js#L857) accelerates toward a forward target. The [settings](../../src/config.js#L230) start at 23.5 m/s, with separate cargo and boost adjustments. The host processes a bot through the same movement function as a player.
-2. [Ram qualification](../../src/simulation.js#L1423) uses pre-step velocities. For an ordinary shove, [the force calculation](../../src/simulation.js#L1633) uses the attacker's speed after the collision as a minimum. The [base impulse](../../src/simulation.js#L1499) is limited to 200 N·s before a 2.55× nitro multiplier. A single boosted shove can therefore request 510 N·s. Head-on clashes have a separate rebound rule.
-3. The host combines hits and [applies the pending impulse](../../src/simulation.js#L2979) after driving on the next tick. [The taper](../../src/simulation.js#L224) progressively reduces added horizontal speed above 65 m/s toward 110 m/s. The physics solver runs afterward. A global clamp would also erase intended knockback and change knockouts.
+2. [Ram qualification](../../src/simulation.js#L1430) uses pre-step velocities. For an ordinary shove, [the force calculation](../../src/simulation.js#L1655) uses the attacker's speed after the collision as a minimum. The [base impulse](../../src/simulation.js#L1507) is limited to 200 N·s before a 2.55× nitro multiplier. A single boosted shove can therefore request 510 N·s. Head-on clashes have a separate rebound rule.
+3. The host combines hits and [applies the pending impulse](../../src/simulation.js#L3011) after driving on the next tick. [The taper](../../src/simulation.js#L224) progressively reduces added horizontal speed above 65 m/s toward 110 m/s. The physics solver runs afterward. A global clamp would also erase intended knockback and change knockouts.
 
 ## How often it happened
 
@@ -49,7 +49,7 @@ The new driver received more shoves in this sample, with 964 positive ram forces
 
 ## Follow-up in priority order
 
-1. **Check gentle rear contacts.** The [0.6 m/s setting](../../src/config.js#L244) describes relative speed. Qualification tests the attacker's own speed. When the victim travels in the same direction, the shove calculation still uses at least the attacker's post-contact speed. Two single-hit spikes had a pre-step horizontal velocity difference below 0.6 m/s. Night Shift Medium Classic tick 3855 reached 77.86 m/s and the same attacker received KO credit 68 ticks later. Sundial Medium Classic tick 3611 reached 81.73 on sustained contact. This rare case explains some surprising hits. Most launches occurred with larger velocity differences.
+1. **Gentle rear contacts · [fixed in RAM-GENTLE](#ram-gentle).** The [0.6 m/s setting](../../src/config.js#L244) describes relative speed. Qualification originally tested the attacker's own speed. When the victim traveled in the same direction, the shove calculation still used at least the attacker's post-contact speed. Two single-hit spikes had a pre-step horizontal velocity difference below 0.6 m/s. Night Shift Medium Classic tick 3855 reached 77.86 m/s and the same attacker received KO credit 68 ticks later. Sundial Medium Classic tick 3611 reached 81.73 on sustained contact. Most launches occurred with larger velocity differences.
 2. **Stop selecting a player already falling.** In [the Storerooms replay](../../tests/replays/bots-storerooms.ccr), steps 473, 481, 485, 489, 500, 508 and 510 selected the player's height from −2.72 to −14.87 m. [Goal selection](../../src/bots/goals.js#L196) accepts the player until the death threshold, long after [rim entry](../../src/gameFlow.js#L293). The driver still clamps the goal to a safe spot. In Classic, 1,727 of 19,824 newly observed goal objects had a height below −2 m. The scripted player's frequent falls inflate this count. No active bot stayed below 1 m/s for two continuous seconds outside a scoring zone, excluding booths, respawns and heights below −1 m.
 3. **Check the nose direction on automatic boost release.** [Continuing a charge](../../src/bots/boost.js#L68) checks the route toward the target. [The burst](../../src/simulation.js#L574) follows the cart's nose. Two of six full releases failed the straight-ahead safety test. Neither established an unassisted fall. Test at release so a bot can still turn while charging.
 4. **Review Checkout Rush interception.** [The assignment](../../src/modes/checkoutRush.js#L148) can select a bot carrier. [The goal](../../src/bots/goals.js#L498) carries the intercept flag without the carrier slot. [Steering](../../src/bots/brain.js#L97) can then [penalize contact](../../src/bots/driver.js#L200) with the assigned carrier. Compare a human and bot carrier on the same route before changing priorities. The match-level effect remains unmeasured.
@@ -63,7 +63,19 @@ Use the stock Rapier cart dimensions, mass override, baseline cargo and a flat f
 | Normal | 71.60 m/s | 17.25 m/s |
 | Nitro active | 94.45 m/s | 17.25 m/s |
 
-With equal speeds or a widening gap neither cart queued a shove. Test a narrow change to the same-direction shove against this case, direct hits on stopped targets, head-on clashes, sustained pushing, reverse KO credit and spills. Keep the current rules until that comparison is reviewed.
+With equal speeds or a widening gap neither cart queued a shove.
+
+## RAM-GENTLE
+
+The front cart now moves at **17.25 m/s on tick 10** in both cases, matching the control. The carts still collide physically. Below 0.6 m/s of relative motion they play a tap without adding a ram or awarding credit. For carts moving together the shove scales with their horizontal velocity difference through 2 m/s. The cap rises smoothly to its original value by 4 m/s. A fast glancing hit retains its sideways motion in this calculation.
+
+In the controlled sweep all 12 contacts below 0.6 m/s matched the control peak. All 30 at or above 4 m/s retained the same queued impulse and peak speed. With the same 4 cm gap and the front cart starting at 15 m/s, a hard hit still peaked at 67.88 m/s normally and 93.05 m/s with nitro. Side-hit and skid results matched the baseline.
+
+Nine follow-up Solo rounds covered Medium Classic on all six arenas, Hard Blue Light in Cart Rave and The Storerooms, and Medium Checkout Rush in Cart Rave. Across 80,999 ticks, none of the 1,143 contacts that generated a ram impulse had less than 0.6 m/s of relative motion. Of 275 bot spikes, 274 followed at least one hit at or above 4 m/s on the preceding tick. The remaining hit measured 3.63 m/s. The fastest bot reached 99.20 m/s. The 39-round audit above remains a separate baseline.
+
+The [playtest](../../PLAYTEST.md) should focus on the transition. At a 1.2 cm gap, a boosted cart starting 3 m/s faster still launched the target to 91.19 m/s.
+
+Run the [two-cart check](../../tests/rapier-live/ramCoasting.mjs) with `node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs tests/rapier-live/ramCoasting.mjs`.
 
 ## Repeat the checks
 

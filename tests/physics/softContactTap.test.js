@@ -75,6 +75,29 @@ describe("AUDIO-RAM-IMPACT-1 soft contact taps", () => {
     GameState.replaceLastHitBy(new Map());
   });
 
+  it("treats a fast convoy as a soft tap until the trailing cart actually catches up", () => {
+    const rear = makeCart(0, 2, -22.6);
+    const front = makeCart(1, 0, -22.4);
+    rear.ramBoostActiveUntilMs = 3000;
+    rear.boostChargeMultiplier = 0.3;
+    const eq = makeEventQueue();
+    const log = [];
+    const callbacks = makeCallbacks(log);
+    eq.queue(front.collider.handle, rear.collider.handle, true);
+    step([rear, front], eq, 1000, callbacks);
+    step([rear, front], eq, 1600, callbacks);
+    expect(log.map(([kind]) => kind)).toEqual(["soft", "soft"]);
+    expect(front.pendingRam).toBeNull();
+    expect(GameState.getLastHitBy().has(1)).toBe(false);
+    expect(rear.comboTier ?? 0).toBe(0);
+
+    front.vel.z = -12;
+    step([rear, front], eq, 1616, callbacks);
+    expect(front.pendingRam.impulse.z).toBeLessThan(-50);
+    expect(GameState.getLastHitBy().get(1)?.attackerSlotIndex).toBe(0);
+    expect(log.at(-1)[0]).toBe("crash");
+  });
+
   it("a sub-minSpeed touch plays a soft tap instead of silence (no credit, no knockback)", () => {
     const rammer = makeCart(0, 5, -SLOW);
     const victim = makeCart(1, 0, 0);
