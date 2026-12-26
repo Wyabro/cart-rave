@@ -21,18 +21,21 @@ export async function dress(id,actor,look,context,signal){
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
   const rest=visor?.position.clone();
+  const restAngle=visor?.quaternion.clone();
   const up=new T.Vector3(0,1,0);
   const lateral=new T.Vector3(1,0,0);
+  const forward=new T.Vector3();
   if(visor){
     mesh.updateWorldMatrix(true,true);
     const local=new T.Matrix4().copy(visor.parent.matrixWorld).invert().multiply(mesh.matrixWorld);
     const origin=new T.Vector3().setFromMatrixPosition(local);
     lateral.applyMatrix4(local).sub(origin);
     up.applyMatrix4(local).sub(origin);
+    forward.crossVectors(lateral,up).normalize();
   }
   const axis=new T.Vector3(0,1,0);
   /** @param {Record<string,number>} face mouth weights for this frame */
-  actor.apply=(s,face)=>{
+  actor.apply=(s,face,cant=null)=>{
     const kevin=id==="kevin",player=id==="player";
     // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
     const travel=s.travel??(kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
@@ -52,6 +55,10 @@ export async function dress(id,actor,look,context,signal){
       visor.position.copy(rest).addScaledVector(up,(s.adjust??0)
         +.034*face.hop+.014*face.boost-.018*face.charge-.022*face.fall);
       visor.position.addScaledVector(lateral,glance*.24);
+      if(cant!=null&&!context.reducedMotion){
+        visor.quaternion.copy(restAngle);
+        if(cant)visor.rotateOnWorldAxis(forward,cant);
+      }
     }
   };
   actor.dispose=()=>{

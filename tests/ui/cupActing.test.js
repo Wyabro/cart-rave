@@ -1,5 +1,5 @@
 import {it,expect,vi} from "vitest";
-import {FACES,moods,faceAt,bakeWeight,creep} from "../../src/ui/cupActing.js";
+import {FACES,moods,faceAt,visorAt,bakeWeight,creep} from "../../src/ui/cupActing.js";
 import {directDennis} from "../../src/ui/dennisShots.js";
 import {directRefreshments} from "../../src/ui/refreshmentShots.js";
 
@@ -23,6 +23,26 @@ it("keeps every reaction in order and finished before the next one",()=>{
       if(i<track.length-1)expect(at+blend,scene+" "+id+" "+at).toBeLessThanOrEqual(track[i+1][0]);
     });
   }
+});
+
+it("lets the frames follow the face, with Kevin copying the player on the lift",()=>{
+  const at=(id,t)=>visorAt("lift",id,t);
+  const times=[11.67,11.69,11.77,11.83,11.95,12.16];
+  for(const t of times)expect(at("kevin",t+.56)).toBeCloseTo(at("player",t),8);
+  expect(at("player",11.69)).toBe(0);
+  expect(at("player",11.83)).toBeCloseTo(Math.PI/60,8);
+  expect(at("player",11.77)).toBeGreaterThan(0);
+  expect(at("player",12.16)).toBeLessThan(0);
+  expect(at("kevin",11.83)).toBe(0);
+  expect(visorAt("zeroTolerance","kevin",3)).toBe(0);
+});
+
+it("keeps the award smile for the compliment, then lets it fade before the cut",()=>{
+  const player=t=>faceAt("award","player",t);
+  expect(player(3.91).boost).toBeGreaterThan(.5);
+  expect(player(5.45).fall).toBeGreaterThan(0);
+  expect(player(5.45).fall).toBeLessThan(.5);
+  expect(player(5.94).hit).toBeGreaterThan(.8);
 });
 
 it("never overdrives the mouth and repeats after a reverse seek",()=>{
