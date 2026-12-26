@@ -198,6 +198,12 @@ describe("AI-QA-1 regressions", () => {
     cart.aiPlanEscaping = true;
     cart.aiRunUpUntilMs = 9200;
     cart.lastRamTimeMs = 5400;
+    cart._shoveSmokeUntilMs = 6000;
+    cart._boostFxUntil = 6100;
+    cart._bleedUntil = 6200;
+    cart._boostHitLanded = true;
+    cart._boostContactUntil = 6300;
+    cart._hostBoostEnded = true;
 
     resetCartTransientState(cart);
 
@@ -209,6 +215,12 @@ describe("AI-QA-1 regressions", () => {
     expect(cart.aiPlanEscaping).toBe(false);
     expect(cart.aiRunUpUntilMs).toBe(0);
     expect(cart.lastRamTimeMs).toBe(0);
+    expect(cart._shoveSmokeUntilMs).toBe(0);
+    expect(cart._boostFxUntil).toBe(0);
+    expect(cart._bleedUntil).toBe(0);
+    expect(cart._boostHitLanded).toBe(false);
+    expect(cart._boostContactUntil).toBe(0);
+    expect(cart._hostBoostEnded).toBe(false);
   });
 
   it("skips post-ram takeRunUp in Checkout Rush and during Karen's grudge, while keeping it in Classic", () => {

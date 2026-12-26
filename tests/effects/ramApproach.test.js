@@ -1,6 +1,8 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fadeOutSfx, playRamRise } from "../../src/audioManager.js";
 import { missedBoost, ramContactFeedback, clearRamRise, sampleRamApproach, updateRamRise } from "../../src/effects/ramApproach.js";
+import { applySnapshotToCartBody } from "../../src/netcode.js";
 
 vi.mock("../../src/audioManager.js", () => ({
   playRamRise: vi.fn(() => 41),
@@ -80,6 +82,46 @@ describe("Power Surge approach", () => {
     ]) pair(100, opts);
     updateRamRise(-1, 100);
     expect(playRamRise).not.toHaveBeenCalled();
+  });
+
+  it("preserves a frame-1 guest boost hit when a host snapshot latches and extends the boost window", () => {
+    const nowSpy = vi.spyOn(performance, "now").mockReturnValue(1005);
+    try {
+      const cart = {
+        mesh: { visible: true },
+        ramBoostActiveUntilMs: 1500,
+        ramBoostDurationMs: 500,
+        body: {
+          setTranslation: vi.fn(),
+          setRotation: vi.fn(),
+          setLinvel: vi.fn(),
+          setAngvel: vi.fn(),
+        },
+      };
+      // Frame-1 predicted contact happens before missedBoost observes the window.
+      ramContactFeedback(cart, {}, .6, cart, 1000);
+      // Host snapshot latches and extends ramBoostActiveUntilMs past 1500.
+      applySnapshotToCartBody(cart, { p: [0, 1, 0], q: [0, 0, 0, 1], lv: [0, 0, 0], av: [0, 0, 0], b: true });
+      expect(cart.ramBoostActiveUntilMs).toBeGreaterThan(1500);
+      expect(cart._boostContactUntil).toBe(cart.ramBoostActiveUntilMs);
+
+      expect(missedBoost(cart, 1016, true)).toBe(false);
+      expect(cart._boostHitLanded).toBe(true);
+
+      // Host ends the boost — must NOT emit a false missed-boost bleed.
+      nowSpy.mockReturnValue(1800);
+      applySnapshotToCartBody(cart, { p: [0, 1, 0], q: [0, 0, 0, 1], lv: [0, 0, 0], av: [0, 0, 0], b: false });
+      expect(missedBoost(cart, 1800, true)).toBe(false);
+      expect(cart._bleedUntil || 0).toBe(0);
+
+      // A subsequent unhit boost still triggers the missed-boost bleed normally.
+      cart.ramBoostActiveUntilMs = 2600;
+      expect(missedBoost(cart, 2100, true)).toBe(false);
+      expect(missedBoost(cart, 2600, true)).toBe(true);
+      expect(cart._bleedUntil).toBe(2780);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("cancels the rise on a reset and discards previous poses", () => {
