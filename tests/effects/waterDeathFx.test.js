@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   setWaterDeathEnvironment,
   getWaterDeathSurfaceY,
@@ -19,7 +19,7 @@ import { CONFIG } from "../../src/config.js";
 
 const waterSrc = readFileSync(new URL("../../src/effects/waterDeathFx.js", import.meta.url), "utf8");
 
-/** Minimal 2D canvas stub so procedural sea-foam & mist texture builders run in Node Vitest. */
+/** Minimal 2D canvas stub so procedural foam and spray texture builders run in Node Vitest. */
 function installCanvasStub() {
   const prevDoc = globalThis.document;
   const noopGrad = { addColorStop() {} };
@@ -126,12 +126,50 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     expect(instArcs.count).toBeGreaterThanOrEqual(26);
     expect(instArcs.instanceColor).toBeTruthy();
     expectFiniteGeometry(instArcs.geometry, "waterStreakGeo");
+    expect(instArcs.material.blending).toBe(THREE.NormalBlending);
+    expect(instArcs.material.vertexColors).toBe(true);
+    const tint = instArcs.geometry.attributes.color;
+    expect(tint.itemSize).toBe(4);
+    expect(tint.getW(0)).toBeLessThan(tint.getW(3)); // tapered tail, opaque head
+    const entry = crownMesh.parent;
+    expect(entry.children.filter(o => o.isSprite)).toHaveLength(5); // spray fans only
+    expect(entry.children.some(o => o.isPoints)).toBe(false);
 
     // * Step through splash lifecycle and verify finite matrices & clean teardown.
     for (let ms = 32; ms <= 1700; ms += 64) {
       updateWaterDeathFx([cart], now0 + ms, 0.032);
     }
     expect(scene.getObjectByName("waterSplashCrown")).toBeUndefined();
+  });
+
+  it("follows the same gravity arc through skipped frames and fades on re-entry", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      spawnWaterDeathBurst(0, 0, 0x00e5ff);
+      const mesh = scene.getObjectByName("waterDeathSprayArcs");
+      function sample(ms, dt) {
+        updateWaterDeathFx([], 1000 + ms, dt);
+        const m = new THREE.Matrix4();
+        mesh.getMatrixAt(0, m);
+        return m;
+      }
+      const a = sample(100, 0.1);
+      const peakOpacity = mesh.material.opacity;
+      const b = sample(220, 0.016);
+      const c = sample(340, 0.04);
+      expect(sample(340, 0.1).elements).toEqual(c.elements);
+      // Equal intervals cover equal horizontal distances but lose vertical speed.
+      expect(c.elements[12] - b.elements[12]).toBeCloseTo(b.elements[12] - a.elements[12], 5);
+      expect(c.elements[13] - b.elements[13]).toBeLessThan(b.elements[13] - a.elements[13]);
+      sample(500, 0.08);
+      expect(mesh.material.opacity).toBeLessThan(peakOpacity);
+      sample(1100, 0.1);
+      expect(mesh.visible).toBe(false);
+    } finally {
+      clock.mockRestore();
+      random.mockRestore();
+    }
   });
 
   it("spawns Fresnel aerated geyser column and velocity-aligned neon spray arcs on depth burst", () => {
@@ -192,12 +230,15 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
       if (obj instanceof THREE.InstancedMesh) {
         instancedCount += 1;
         expect(obj.instanceColor).toBeTruthy();
+        expect(obj.material.vertexColors).toBe(true);
+        expect(obj.material.blending).toBe(THREE.NormalBlending);
       } else if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
         shaderCount += 1;
       }
     });
     expect(shaderCount).toBe(2); // caustic ripple overlay + aerated water plume/crown
     expect(instancedCount).toBe(1); // velocity-aligned spray arcs
+    expect(warmup.children.filter(obj => obj.isSprite)).toHaveLength(1);
 
     const childCountBefore = scene.children.length;
     installWaterFxProgramWarmup(scene);
@@ -274,7 +315,7 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     }
     expect(minR * crown.scale.x).toBeGreaterThanOrEqual(0.8);
 
-    // Every sprite in the burst (spray fans, boil, downwind mist) uses NormalBlending.
+    // Only the six directional fans face the camera. Foam lies flat on the water.
     let spriteCount = 0;
     scene.traverse((obj) => {
       if (obj instanceof THREE.Sprite) {
@@ -282,7 +323,7 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
         expect(obj.material.blending).toBe(THREE.NormalBlending);
       }
     });
-    expect(spriteCount).toBeGreaterThan(0);
+    expect(spriteCount).toBe(6);
   });
 
   it("pools up to 6 reusable secondary re-entry splashes and disposes cleanly", () => {
