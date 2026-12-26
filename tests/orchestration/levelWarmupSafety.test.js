@@ -209,6 +209,22 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
     }
   });
 
+  it("lets a Cup click cancel the first menu draw after capturing WebGL reflections", async () => {
+    const { api, renderer, composer, composerRender } = makeOrchestration({ menuVisible: true });
+    composer.compilePipelines = undefined;
+    composer.isWebGpuPipeline = false;
+    initMenuAttract({ getMenuVisible: () => false });
+    startMenuAttract();
+    mockCaptureArenaEnvironment.mockImplementationOnce(() => {
+      requestAnimationFrame(() => stopMenuAttract());
+      return true;
+    });
+    await api.warmupActiveSceneShaders({ forPlay: false });
+    expect(renderer.setRenderTarget).toHaveBeenLastCalledWith(null);
+    expect(mockCaptureArenaEnvironment).toHaveBeenCalledOnce();
+    expect(composerRender).not.toHaveBeenCalled();
+  });
+
   it("drops menu work when a cut covers the arena before or during compile", async () => {
     const { api, compileAsync, composerRender } = makeOrchestration({ menuVisible: true });
     initMenuAttract({});

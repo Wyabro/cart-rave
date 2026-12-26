@@ -539,6 +539,7 @@ export function createLevelOrchestration(deps) {
     // * GFX-LOAD: the WebGPU composer can compile a warm-up's pipelines in parallel.
     const compileInParallel = typeof composer?.compilePipelines === "function";
     const captureProbe = () => captureArenaEnvironment(renderer, scene, getCurrentLevelId());
+    let didCapture = false;
     const renderView = () => {
       if (isComposerBypassActive()) renderer.render(scene, camera);
       else composer.render();
@@ -625,11 +626,15 @@ export function createLevelOrchestration(deps) {
         await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
-        if (!compileInParallel && !isStale()) captureProbe();
+        if (!compileInParallel && !isStale()) didCapture = captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT?.dispose();
       }
+      // On a cold menu the reflection capture and the first composer draw
+      // can each block for over a second. Paint after restoring the target.
+      // A Cup click during the break cancels the second draw below.
+      if (backdropOnly && didCapture) await yieldForPaint();
       if (isStale()) return;
       // * WebGPU compiles the probe's own pipelines before it captures. A second
       // * capture after the arena compiles would rebuild materials on the first frame.
