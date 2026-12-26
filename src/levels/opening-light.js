@@ -1,4 +1,5 @@
 import * as T from "three";
+import { footprint } from "../ui/cupOpeningShots.js";
 
 // Direction is from the origin to the key. Point sources use inverse square falloff.
 const plots = {
@@ -49,7 +50,7 @@ export function createLighting(){
     parent.add(mesh);
   }
   return {
-    apply(world,s,renderer,box){
+    apply(world,s,renderer,box,glint=0){
       const set=s.beat.set;
       const plot=plots[set];
       renderer.shadowMap.enabled=true;
@@ -63,6 +64,10 @@ export function createLighting(){
       if(set==="entrance"){
         key.intensity*=.15+.85*s.aperture;
         points[0].intensity*=s.aperture;
+      }
+      if(glint){
+        points[2].position.set(-1.5,1.8+1.85*glint,-1.64-.76*glint);
+        points[2].intensity+=glint*38;
       }
       world.add(hemi,...lights);
       world.traverse(o=>{
@@ -87,8 +92,7 @@ export function createLighting(){
       anchor.scale.setScalar(k);
       parent.add(anchor);
       contact(anchor,0,.009,0,2.42);
-      if(press)contact(parent,-.78,.154-.146*press,1.733,.53);
-
+      if(press)contact(anchor,footprint.frontAxle,.009,footprint.trackHalf,.53);
     },
     dispose(){
       key.shadow.dispose();
