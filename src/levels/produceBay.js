@@ -1,4 +1,4 @@
-import {lettering,stockSoup,supervisorBadge} from "./produceProps.js";
+import {fruitNest,lettering,stockSoup,supervisorBadge} from "./produceProps.js";
 import {buildBoothStagingAtlasTexture,storeCrateGeometry,remapGeometryUvV} from "./storeStaging.js";
 import {displayBananas} from "./displayBananas.js";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -12,7 +12,27 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
   const shutter=group(world,-5.4);
   shutter.visible=!refreshments;
   box(shutter,0,1.9,0,.12,3.8,4,0x526578);
-  if(!missing)box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
+  if(!missing){
+    const mat=box(world,-3.94,.015,0,1,1,1,0xba263e,own(new RoundedBoxGeometry(2.88,.03,2.13,2,.014)));
+    mat.receiveShadow=true;
+    if(pass>=4){
+      // Repeating ribbed pile and a sewn edge on the tiny entrance carpet.
+      const cloth=document.createElement("canvas");
+      cloth.width=cloth.height=128;
+      const pen=cloth.getContext("2d");
+      for(let y=0;y<128;y++)for(let x=0;x<128;x+=2){
+        const v=202+Math.floor(14*Math.sin(161*x+y*7))+23*Math.cos(y*Math.PI/4);
+        pen.fillStyle="rgb("+v+","+v+","+v+")";
+        pen.fillRect(x,y,2,1);
+      }
+      const pile=lettering(cloth,own);
+      pile.wrapS=pile.wrapT=T.RepeatWrapping;
+      pile.repeat.set(6,5);
+      mat.material.map=mat.material.bumpMap=pile;
+      mat.material.bumpScale=.002;
+      for(const z of [-1.04,1.04])box(world,-3.94,.03,z,2.85,.006,.02,0x641a29);
+    }
+  }
   function principleProps(){
     const tray=group(world,2.24,0,0);
     // Recess the backing behind the front and end planks.
@@ -46,8 +66,12 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
       for(let i=0;i<3;i++)box(binder,.094,.113-i*.055,.087,.406,.018,.003,navy);
     }
     function fixtures(board){
+      const nest=fruitNest(own);
       for(let i=-3;i<=3;i++){
         board(spring,0,.997,i*.47,.54,.076,.43);
+        const seat=nest.clone();
+        seat.position.set(0,1.035,i*.47);
+        spring.add(seat);
       }
       for(const z of [-.59,.59]){
         box(spring,-.63,.52,z,.73,.07,.07,navy);
@@ -65,6 +89,8 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
       shutter.position.y=s.door;
       spring.position.x=s.compression;
       fruit[4].rotation.x=-.16*(1-s.settle);
+      // The peel rocks about its seated tip as the tray takes the bump.
+      fruit[4].rotation.z=s.rock??0;
       form.position.y=.51-.51*s.page;
     }
     return {details,fixtures,pose};
@@ -77,16 +103,40 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
   }
   box(world,0,2.8,-5.3,20,5.6,.16,navy);
   box(world,5.6,2.8,0,.16,5.6,12,0x224b52);
-  function sign(parent,x,y,z,w,h,text,bg,fg,angle=0){
+  function sign(parent,x,y,z,w,h,text,bg,fg,angle=0,panel=""){
     const c=document.createElement("canvas");
     c.width=1536;c.height=Math.round(c.width*h/w);
     const g=c.getContext("2d");
     const css=n=>"#"+n.toString(16).padStart(6,"0");
-    g.fillStyle=css(bg);g.fillRect(0,0,c.width,c.height);
-    g.strokeStyle=g.fillStyle=css(fg);g.lineWidth=12;
+    const receiving=panel==="dock",dept=panel==="leaf";
+    const base=dept?"#105347":css(bg);
+    g.fillStyle=base;g.fillRect(0,0,c.width,c.height);
+    g.strokeStyle=g.fillStyle=css(fg);g.lineWidth=10;
     g.strokeRect(20,20,c.width-40,c.height-40);
-    g.font="900 "+c.height*.68+"px Arial";g.textAlign="center";g.textBaseline="middle";
-    g.fillText(text,c.width/2,c.height*.54,c.width-112);
+    g.font="900 "+c.height*.68+"px Arial Black, Arial";g.textAlign="center";g.textBaseline="middle";
+    if(receiving){
+      const [bay,number]=text.split("/").map(part=>part.trim());
+      g.fillStyle="#ffc54d";g.fillRect(1150,20,366,c.height-40);
+      g.fillStyle=base;g.fillText(number,1330,c.height*.54,284);
+      g.fillStyle=css(fg);g.fillText(bay,563,c.height*.54,954);
+      g.fillText("/",1080,c.height*.54,57);
+    }else if(dept){
+      // A two-leaf produce crest in the left end of the enamel panel.
+      g.fillStyle="#ffd064";
+      for(const [px,py,ang] of [[107,99,.82],[174,82,-.83]]){
+        g.beginPath();g.ellipse(px,py,62,28,ang,0,Math.PI*2);g.fill();
+      }
+      g.fillStyle=css(fg);g.fillText(text,864,c.height*.54,1186);
+    }else g.fillText(text,c.width/2,c.height*.54,c.width-112);
+    if(dept||receiving){
+      const glaze=g.createLinearGradient(0,0,0,c.height);
+      glaze.addColorStop(0,"#fffbdf40");glaze.addColorStop(.48,"#ffffff00");glaze.addColorStop(1,"#0a152320");
+      g.fillStyle=glaze;g.fillRect(0,0,c.width,c.height);
+      for(const px of [39,c.width-39])for(const py of [39,c.height-39]){
+        g.beginPath();g.arc(px,py,10,0,Math.PI*2);g.fillStyle="#d9bc85";g.fill();
+        g.fillStyle=css(navy);g.fillRect(px-8,py-2,16,4);
+      }
+    }
     const label=box(parent,x,y,z,w,h,1,0xffffff,own(new T.PlaneGeometry()));
     label.material.map=lettering(c,own);
     label.rotation.y=angle;return label;
@@ -141,8 +191,8 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     }
     box(world,-.49,3.14,-4.49,3.98,.7,.096,navy);
     box(world,-5.26,3.9,0,.274,.56,4.15,navy);
-    sign(world,-.49,3.14,-4.44,3.92,.64,"RECEIVING   /   03",navy,cream);
-    sign(world,-5.12,3.9,0,3.7,.5,"PRODUCE  DEPT.",navy,cream,Math.PI/2);
+    sign(world,-.49,3.14,-4.44,3.92,.64,"RECEIVING   /   03",navy,cream,0,"dock");
+    sign(world,-5.12,3.9,0,3.7,.5,"PRODUCE  DEPT.",navy,cream,Math.PI/2,"leaf");
     for(let i=-5;i<=5;i++){
       box(world,2*i,.001,0,.015,.002,17,0x333d47);
       box(world,0,.001,2*i,18,.002,.015,0x333d47);

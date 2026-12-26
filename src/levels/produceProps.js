@@ -12,6 +12,24 @@ export function lettering(canvas,own){
   return map;
 }
 
+// Each fruit nest sits on the plank with the peel tip in the shallow cup.
+// Leave the empty one in place when Dennis disappears.
+export function fruitNest(own){
+  const nest=new T.Group();
+  function turn(profile,color,metalness,roughness){
+    const section=profile.map(([r,y])=>new T.Vector2(r,y));
+    const material=own(new T.MeshStandardMaterial({color,metalness,roughness}));
+    nest.add(new T.Mesh(own(new T.LatheGeometry(section,48)),material));
+  }
+  turn([[.144,0],[.155,.002],[.158,.006],[.158,.013],[.151,.016],[.139,.016]],
+    0x372725,.08,.75);
+  turn([[.147,.01],[.153,.015],[.152,.023],[.148,.027],[.135,.03],[.132,.025],[.119,.023]],
+    0xe7b355,.5,.27);
+  turn([[.133,.019],[.132,.028],[.126,.036],[.115,.039],[.104,.038],[.095,.033],[.071,.01],[.05,.004],[0,.001]],
+    0x176049,.01,.86);
+  return nest;
+}
+
 export function supervisorBadge({cast,group,box,own}){
   const badge=group(cast.gary.body,.46,-.30,-1.012);
   badge.rotation.y=Math.PI;

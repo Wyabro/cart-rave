@@ -28,7 +28,7 @@ export function directPrinciple(steady=false){
   const timeline=gsap.timeline({paused:true});
   for(const b of principleBeats)timeline.addLabel(b.id,b.startSec);
   const c={door:0,light:0,x:-6.55,follow:0,pull:0,tilt:0,look:0,sip:0,
-    nod:0,ask:0,page:0,down:0,pride:0,eyes:0,player:0,settle:0};
+    nod:0,ask:0,page:0,down:0,pride:0,eyes:0,player:0,settle:0,rock:0};
   function track(key,...keys){
     let value=c[key];
     for(const [at,duration,next] of keys){
@@ -48,9 +48,10 @@ export function directPrinciple(steady=false){
   track("page",[3.24,.83,1]);
   track("tilt",[9.35,2.14,1]);
   track("pride",[9,.86,-.068],[12.36,.58,0],[13,.38,-.044],[13.41,.56,0]);
-  track("eyes",[14.41,.29,.23],[17.3,.48,0]);
+  track("eyes",[14.33,.16,.32],[14.49,.17,.23],[17.3,.48,0]);
   track("player",[13.94,.84,.45]);
-  track("settle",[17.45,.42,1.08],[17.87,.28,1]);
+  track("settle",[17.45,.42,steady?1:1.18],[17.87,.28,1]);
+  if(!steady)track("rock",[17.45,.14,.057],[17.59,.22,-.03],[17.81,.19,.013],[18,.18,0]);
   track("down",[17,.75,.1],[18.33,.55,.05],[19,.7,.126]);
   function renderAt(time){
     const s=samplePrinciple(time);
