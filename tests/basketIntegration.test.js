@@ -394,7 +394,7 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
       const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
       const layout = JSON.parse(fs.readFileSync(path.join("public", def.layoutPath), "utf8"));
       expect(animations.map(a => a.name)).toEqual([def.loopClip]);
-      const slots = scene.children[0].children.filter(o => o.name !== "Bed");
+      const slots = scene.children[0].children.filter(o => o.name !== "Bed" && o.name !== "Break");
       expect(slots).toHaveLength(12);
       __setBasketCacheForTest(id, { scene, animations, layout });
       try {
@@ -419,13 +419,21 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
           });
           expect(state.wrapper.visible).toBe(false);
           const pieces = arena.children.filter(o => o.userData.isThemedBasketSpillItem);
-          expect(pieces.map(p => p.name)).toEqual(loaded);
+          const chunks = { "claw-machine": 15, jackpot: 17 }[id];
+          if (chunks && level > 0) {
+            // The machine flies apart, but the record still counts it once.
+            expect(pieces.map(p => p.name).slice(0, loaded.length - 1)).toEqual(loaded.slice(1));
+            expect(pieces).toHaveLength(loaded.length - 1 + chunks);
+            expect(getBasketSpillHistory().at(-1).items.map(i => i.id)).toEqual(loaded);
+          } else {
+            expect(pieces.map(p => p.name)).toEqual(loaded);
+          }
           for (const piece of pieces) {
             const visible = [];
             piece.traverseVisible(node => { if (node.isMesh) visible.push(node); });
             expect(visible.length).toBeGreaterThan(0);
             const kept = { "rocket-fuel": "FxFlame", "triple-scoop": "FxBeam" }[id];
-            expect(visible.some(node => node.name.startsWith("Fx") && node.name !== kept)).toBe(false);
+            expect(visible.some(node => node.name.startsWith("Fx") && node.name !== kept && !node.name.startsWith("FxCoin"))).toBe(false);
             expect(visible[0].geometry.attributes.position.count).toBeGreaterThan(0);
             expect(piece.position.toArray().every(Number.isFinite)).toBe(true);
           }

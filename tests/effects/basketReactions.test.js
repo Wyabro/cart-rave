@@ -78,6 +78,19 @@ describe("basket hit reactions", () => {
     expect(state.hit.rush).toBe(0);
   });
 
+  it("only bounces on a landing, and never cuts a crash short", () => {
+    const { mesh, state } = cart("jackpot");
+    hitBasket(mesh, 1, 0, 0, true);
+    expect(state.hit).toMatchObject({ soft: true, rush: 0 });
+    hitBasket(mesh, .3, 1, 0);
+    expect(state.hit.soft).toBe(false);
+    expect(state.hit.rush).toBeGreaterThan(0);
+    const crash = state.hit;
+    crash.age = .5;
+    hitBasket(mesh, 1, 0, 0, true);
+    expect(state.hit).toBe(crash);
+  });
+
   it("ignores rubbing and settles a basket hidden mid-hit", () => {
     const { mesh, state, toys } = cart("splash-pack");
     const before = pose(toys);

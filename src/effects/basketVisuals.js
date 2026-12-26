@@ -24,6 +24,7 @@
  */
 
 import { getWaterDeathSurfaceY } from "./waterDeathFx.js";
+import { playCrateBreak } from "../sfxSynth.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -40,7 +41,7 @@ import { raveGltfTuning } from "../stores/cartTuningStore.js";
 import { scatterLooseItem } from "./spillScatter.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import {
-  BASKET_REACTIONS, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
+  BASKET_REACTIONS, burstMachine, CHUNK_FEEL, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
 } from "./basketReactions.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
@@ -117,11 +118,13 @@ let _previewGroceriesCache = null;
  * Physical themed-basket spill tuning — matches GroceryPool's original spill experience
  * (collision-isolated Rapier dynamic bodies, 8.5s active + 1.5s smooth fade, snappy pop-in).
  */
-const THEMED_SPILL_POOL_SIZE = 48;
+const THEMED_SPILL_POOL_SIZE = 80;
 /** Group 2 membership, collides with everything except group 1 (carts). */
 const THEMED_SPILL_COLLISION_GROUPS = (0x0002 << 16) | 0xFFFE;
 const THEMED_SPILL_FADE_DELAY_MS = 8500;
 const THEMED_SPILL_FADE_DURATION_MS = 1500;
+/** Broken machine chunks clear off before the toys. */
+const CHUNK_FADE_DELAY_MS = 5000;
 const THEMED_SPILL_SPAWN_POP_MS = 420;
 
 /**
@@ -1185,10 +1188,12 @@ export function triggerThemedBasketSpill({
   // * Lights go out in a spill, except the few a toy keeps in the air (a rocket's flame).
   /** @type {THREE.Object3D[]} */
   const lights = [];
+  const bursts = BASKET_REACTIONS[resolvedId]?.bursts;
   for (const toy of getThemedBasketItemNodes(detachedRoot)) {
     const keep = toyFeel(resolvedId, toy).light;
     toy.traverse((node) => {
       if (!node.name.startsWith(LIGHT_PREFIX)) return;
+      if (bursts?.includes(node.name)) return;
       if (node.name === keep) node.scale.set(1.3, 1.3, 1.3);
       else lights.push(node);
     });
@@ -1203,6 +1208,8 @@ export function triggerThemedBasketSpill({
     null,
   );
 
+  const chunks = burstMachine(resolvedId, getThemedBasketItemNodes(detachedRoot));
+
   poseWrapper.add(detachedRoot);
   poseWrapper.updateMatrixWorld(true);
 
@@ -1215,13 +1222,17 @@ export function triggerThemedBasketSpill({
 
   /** @type {BasketSpillDiagItem[]} */
   const detachedItems = [];
-  const itemCount = loadedNodes.length;
+  // * A machine leaves as chunks. It still counts as one item for the spill record.
+  const flying = chunks.length ? [...loadedNodes.slice(1), ...chunks] : loadedNodes;
+  if (chunks.length) detachedItems.push({ id: loadedNodes[0].name, collectionId: resolvedId });
+  const itemCount = flying.length;
   const loft = BASKET_REACTIONS[resolvedId]?.loft ?? 1;
 
   for (let idx = 0; idx < itemCount; idx += 1) {
-    const itemNode = loadedNodes[idx];
+    const itemNode = flying[idx];
+    const isChunk = idx >= loadedNodes.length - 1 && chunks.length > 0;
     const itemId = itemNode.name || `${resolvedId}-${idx}`;
-    detachedItems.push({ id: itemId, collectionId: resolvedId });
+    if (!isChunk) detachedItems.push({ id: itemId, collectionId: resolvedId });
 
     // * Capture exact world-space AABB and transform BEFORE reparenting out of poseWrapper.
     _spillWorldBox.setFromObject(itemNode);
@@ -1274,11 +1285,13 @@ export function triggerThemedBasketSpill({
     const radialAngle = (dx * dx + dz * dz) > 0.0025 ? Math.atan2(dz, dx) : ringAngle;
     const angle = radialAngle + (Math.random() - 0.5) * 0.55;
     const toss = spillVelocity(lvX, lvZ, angle);
-    const feel = toyFeel(resolvedId, itemNode);
+    const feel = isChunk ? CHUNK_FEEL : toyFeel(resolvedId, itemNode);
     const spread = feel.spread ?? 1;
-    const velX = toss.x * spread;
-    const velY = feel.rise ?? toss.y * loft;
-    const velZ = toss.z * spread;
+    // * Chunks blast straight out of the machine, harder than the toys around it.
+    const blast = isChunk ? 2.5 + Math.random() * 3.5 : 0;
+    const velX = toss.x * spread + Math.cos(angle) * blast;
+    const velY = feel.rise ?? toss.y * loft + blast * .5;
+    const velZ = toss.z * spread + Math.sin(angle) * blast;
 
     // * Snappy end-over-end tumble spin matching GroceryPool.
     const spinMag = (9 + Math.random() * 6) * (feel.spin ?? 1);
@@ -1295,7 +1308,7 @@ export function triggerThemedBasketSpill({
     slot.recycleY = Math.min(-45, spawnY - 20);
     slot.spawnTimeMs = now;
     slot.kickUntil = 0;
-    slot.fadeStartMs = now + THEMED_SPILL_FADE_DELAY_MS;
+    slot.fadeStartMs = now + (isChunk ? CHUNK_FADE_DELAY_MS + idx * 40 : THEMED_SPILL_FADE_DELAY_MS);
     slot.baseScale = 1;
     slot.fadePoseCached = false;
     slot.hadInitialSync = false;
@@ -1338,7 +1351,8 @@ export function triggerThemedBasketSpill({
   const fxPos = { x: originX, y: originY, z: originZ };
   const feedbackCount = detachedItems.length > 0 ? detachedItems.length : count;
   playSpillFeedback(fxPos, feedbackCount, impactSpeed);
-  spillFlecks(resolvedId, fxPos, effectiveFillLevel / 3);
+  spillFlecks(resolvedId, fxPos, chunks.length ? .5 + effectiveFillLevel / 6 : effectiveFillLevel / 3);
+  if (chunks.length) playCrateBreak(1);
 
   return true;
 }

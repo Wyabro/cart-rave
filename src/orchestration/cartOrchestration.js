@@ -576,7 +576,7 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ
   flexCart(victimCart?.mesh, Math.min(intensity * 1.1, 1.2), fromX, fromZ);
   flexCart(rammerCart?.mesh, intensity * 0.6, fromX, fromZ);
   // Loose cargo keeps going: toward the rammer in the cart that was shoved, forward in the other.
-  hitBasket(victimCart?.mesh, intensity, fromX, fromZ);
+  hitBasket(victimCart?.mesh, intensity, fromX, fromZ, !rammerCart && (!type || type === "floor"));
   hitBasket(rammerCart?.mesh, intensity * 0.8, -fromX, -fromZ);
   const local = localCartForConnId();
   if (!local?.body || (local !== rammerCart && local !== victimCart)) return;

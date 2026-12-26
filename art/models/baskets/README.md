@@ -26,13 +26,13 @@ The game reads them through the [basket definitions](../../../shared/baskets.js)
 | Common | Toys jiggle | Toys lean and hop | Toys bounce, bubbles float |
 | Rare | The star of the basket acts | The star does a stunt | Higher, with flecks |
 | Epic | Lights and one moving showpiece | The showpiece goes off | The rocket launches, the saucer flies away |
-| Legendary | A working machine with a win | The machine runs or pays out | Highest, with the most flecks |
+| Legendary | A working machine with a win | The machine runs or pays out | The machine blows into chunks |
 
-Hits and spills are set in [basketReactions.js](../../../src/effects/basketReactions.js). They are visual only.
+Hits and spills are set in [basketReactions.js](../../../src/effects/basketReactions.js). They are visual only. A machine's chunks come from `chunks` in build-baskets.mjs. A landing just bounces the toys, so the big reactions stay for crashes.
 
 ## Rules for the game
 
-- Twelve slots per basket. The first 4, 8 and 12 show as the cart fills.
+- Twelve slots per basket. The first 4, 8 and 12 show as the cart fills, so put toys that read from both ends in each group.
 - Name lights, beams and flying coins `Fx…`. They vanish when the toy spills unless its `light` setting keeps one.
 - Baskets are only visual. They never change collision, mass or handling.
 - Keep the saved ids: Got Milk? is `splash-pack` and Alien Abduction is `triple-scoop`.

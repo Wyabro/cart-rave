@@ -41,6 +41,7 @@ const DRIFTS = Object.freeze({ gravity: .22, damping: .25, bounce: .6 });
  * @property {boolean} [together] Everyone jumps on the same beat.
  * @property {number[]} [steady] Slots too big to lean far.
  * @property {Record<string, ToyFeel>} [toys] By toy name.
+ * @property {string[]} [bursts] The machine in slot 0 blows apart. These moving parts fly off with its chunks.
  */
 
 /** @type {Record<string, BasketReaction>} */
@@ -84,15 +85,16 @@ export const BASKET_REACTIONS = {
     },
   },
   "claw-machine": {
-    loft: 1.3, flecks: 26, colors: [0xff5a8a, 0xffd833, 0x3ddcff, 0x8d6bff, 0x6fe07a], show: [.15, .72], steady: [0],
+    loft: 1.3, flecks: 48, colors: [0xff5a8a, 0xffd833, 0x3ddcff, 0x8d6bff, 0x6fe07a], show: [.15, .72], steady: [0], bursts: ["Bridge"],
     toys: {
-      Crane: { bounce: .2, spread: .5, spin: .35 }, CapsuleA: SQUISHY, CapsuleB: SQUISHY, Bunny: SQUISHY,
+      CapsuleA: SQUISHY, CapsuleB: SQUISHY, Bunny: SQUISHY,
       Bear: SQUISHY, Frog: SQUISHY, Cat: SQUISHY, Octo: SQUISHY, Penguin: SQUISHY, Unicorn: SQUISHY, Shark: SQUISHY, Star: SQUISHY,
     },
   },
   jackpot: {
-    loft: 1.3, flecks: 40, colors: [0xffc83d, 0xffde73, 0xffb01f], coins: true, show: [.54, .93], steady: [0],
-    toys: { Slots: HEAVY, Bars: HEAVY, RedDie: SQUISHY, WhiteDie: SQUISHY, CoinBig: { spin: 1.6 } },
+    loft: 1.3, flecks: 64, colors: [0xffc83d, 0xffde73, 0xffb01f], coins: true, show: [.54, .93], steady: [0],
+    bursts: ["Reel0", "Reel1", "Reel2", "Lever", "FxCoin0", "FxCoin1", "FxCoin2", "FxCoin3", "FxCoin4", "FxCoin5"],
+    toys: { Bars: HEAVY, RedDie: SQUISHY, WhiteDie: SQUISHY, CoinBig: { spin: 1.6 } },
   },
 };
 
@@ -110,6 +112,7 @@ const FLIP_MIDDLE = .13;
  * @property {number} age
  * @property {boolean} posed Toys are off their rest pose.
  * @property {number} power
+ * @property {boolean} soft A landing: toys bounce, but no stunt, showpiece or flecks.
  * @property {number} dx Direction the toys lean, in the basket's own frame.
  * @property {number} dz
  * @property {number} rush Seconds of the loop still to skip.
@@ -121,9 +124,15 @@ const _axis = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 const _pos = new THREE.Vector3();
+const _box = new THREE.Box3();
 /** Poses to put back before the loop writes the next frame. @type {WeakMap<THREE.Object3D, { p: THREE.Vector3, q: THREE.Quaternion }>} */
 const _rest = new WeakMap();
 const _reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+/** @param {THREE.Object3D} root */
+function getToys(root) {
+  return root.children.length === 1 && root.children[0].children.length > 0 ? root.children[0].children : root.children;
+}
 
 /** @param {THREE.Object3D} toy */
 function restore(toy) {
@@ -166,26 +175,28 @@ function jolt(toy, hit, t, lean, hop) {
  * Starts a basket's reaction to a hit.
  * @param {THREE.Object3D | null | undefined} mesh The cart root.
  * @param {number} intensity
- * @param {number} [x] World direction the toys are thrown. Leave out for landings.
+ * @param {number} [x] World direction the toys are thrown.
  * @param {number} [z]
+ * @param {boolean} [soft] A landing. Keeps the big reactions for real crashes.
  */
-export function hitBasket(mesh, intensity, x = 0, z = 0) {
+export function hitBasket(mesh, intensity, x = 0, z = 0, soft = false) {
   if (!mesh || !(intensity >= MIN_HIT) || _reducedMotion?.matches) return;
   const state = mesh.userData?.themedBasketState;
   const target = state ? state.wrapper : mesh.getObjectByName?.("cargoBay");
   if (!target?.visible) return;
-  const power = Math.min(1, .35 + intensity * .65);
+  const power = Math.min(1, .35 + intensity * .65) * (soft ? .5 : 1);
   const store = state ?? target.userData;
   /** @type {BasketHit | null} */
   const last = store.hit;
   // A pile-up keeps refreshing contacts. Let the stronger or older one win.
-  if (last && last.age < .3 && last.power >= power) return;
+  // A landing never cuts a crash short, and a crash always beats a landing.
+  if (last && (soft ? !last.soft || last.age < .3 : !last.soft && last.age < .3 && last.power >= power)) return;
 
   _dir.set(Number.isFinite(x) ? x : 0, 0, Number.isFinite(z) ? z : 0);
   if (_dir.lengthSq() > 1e-8) {
     _dir.normalize().applyQuaternion((state ? target : mesh).getWorldQuaternion(_quat).invert());
   }
-  const hit = { age: 0, posed: Boolean(last?.posed), power, dx: _dir.x, dz: _dir.z, rush: 0, rushRate: 0 };
+  const hit = { age: 0, posed: Boolean(last?.posed), power, soft, dx: _dir.x, dz: _dir.z, rush: 0, rushRate: 0 };
   store.hit = hit;
   if (!state) {
     if (!last) remember(target);
@@ -193,7 +204,7 @@ export function hitBasket(mesh, intensity, x = 0, z = 0) {
   }
 
   const reaction = BASKET_REACTIONS[state.basketId];
-  if (!reaction) return;
+  if (!reaction || soft) return;
   const clip = state.loopAction?.getClip();
   if (reaction.show && clip) {
     const at = state.loopAction.time / clip.duration;
@@ -204,8 +215,12 @@ export function hitBasket(mesh, intensity, x = 0, z = 0) {
     }
   }
   if (reaction.flecks && power > .55 && state.appliedFillLevel > 0) {
-    target.getWorldPosition(_pos);
-    throwFlecks(reaction, _pos.x, _pos.y + 1.15, _pos.z, Math.round(reaction.flecks * power / 3), .75);
+    // Start at the top of the toys, not the cart's feet.
+    _box.makeEmpty();
+    for (const toy of getToys(state.root)) if (toy.visible) _box.expandByPoint(toy.getWorldPosition(_pos));
+    if (_box.isEmpty()) return;
+    _box.getCenter(_pos);
+    throwFlecks(reaction, _pos.x, _box.max.y + .45, _pos.z, Math.round(reaction.flecks * power / 2), .85, 1.5);
   }
 }
 
@@ -233,11 +248,11 @@ export function stepBasket(state, toys, dt) {
     return;
   }
   const reaction = BASKET_REACTIONS[state.basketId];
-  const stunt = reaction?.stunt;
+  const stunt = hit.soft ? null : reaction?.stunt;
   for (let i = 0; i < toys.length; i += 1) {
     const toy = toys[i];
     remember(toy);
-    if (toy.name === "Bed") continue;
+    if (!toy.visible) continue;
     const steady = reaction?.steady?.includes(i);
     if (stunt?.slot === i) {
       // One clean arc that lands upright.
@@ -251,7 +266,7 @@ export function stepBasket(state, toys, dt) {
         toy.rotateX(turn * stunt.flip);
         toy.position.sub(_axis.set(0, FLIP_MIDDLE, 0).applyQuaternion(toy.quaternion));
       }
-    } else if (reaction?.together && !steady) {
+    } else if (reaction?.together && !steady && !hit.soft) {
       // The whole crowd jumps on the drop, twice.
       const u = Math.min(1, hit.age / .7);
       toy.position.y += .13 * hit.power * Math.abs(Math.sin(u * Math.PI * 2)) * (1 - u * .4);
@@ -298,11 +313,43 @@ export function toyFeel(basketId, slot) {
   return BASKET_REACTIONS[basketId]?.toys?.[slot.children[0]?.name] ?? NORMAL;
 }
 
+/** Chunks bounce like broken plastic and clear off sooner than toys. @type {ToyFeel} */
+export const CHUNK_FEEL = Object.freeze({ bounce: .42 });
+
+/**
+ * Swaps a machine for its broken chunks inside a detached basket.
+ * @param {string} basketId
+ * @param {readonly THREE.Object3D[]} toys
+ * @returns {THREE.Object3D[]} The loose chunks. Empty when this basket has no machine loaded.
+ */
+export function burstMachine(basketId, toys) {
+  const parts = BASKET_REACTIONS[basketId]?.bursts;
+  const machine = toys[0]?.children[0];
+  const chunks = toys.find((toy) => toy.name === "Break");
+  if (!parts || !toys[0].visible || !machine || !chunks) return [];
+  const loose = [];
+  for (const name of parts) {
+    const part = machine.getObjectByName(name);
+    if (!part) continue;
+    // Coins may be mid-flight or waiting at no size. Start them all in the machine.
+    if (name.startsWith("Fx")) {
+      part.position.set((Math.random() - .5) * .2, .1 + Math.random() * .15, 0);
+      part.scale.setScalar(1.3);
+    }
+    loose.push(part);
+  }
+  for (const chunk of [...chunks.children]) {
+    machine.add(chunk);
+    loose.push(chunk);
+  }
+  return loose;
+}
+
 // ---------------------------------------------------------------------------
 // Flecks: one shared pool, one draw call, nothing drawn while idle.
 // ---------------------------------------------------------------------------
 
-const FLECKS = 96;
+const FLECKS = 160;
 const FLECK_SECONDS = 1.5;
 /** @type {THREE.InstancedMesh | null} */
 let _flecks = null;
@@ -346,15 +393,16 @@ export function prepareBasketFlecks(scene) {
  * @param {number} z
  * @param {number} count
  * @param {number} force
+ * @param {number} [size]
  */
-function throwFlecks(reaction, x, y, z, count, force) {
+function throwFlecks(reaction, x, y, z, count, force, size = 1) {
   if (!_flecks || !reaction.colors) return;
   for (let i = 0; i < count; i += 1) {
     const f = _fleck[_next];
     const angle = Math.random() * Math.PI * 2;
     const out = (1.2 + Math.random() * 3) * force;
     f.age = 0;
-    f.size = reaction.coins ? .1 + Math.random() * .04 : .05 + Math.random() * .05;
+    f.size = size * (reaction.coins ? .1 + Math.random() * .04 : .05 + Math.random() * .05);
     f.flat = reaction.coins ? .22 : 1;
     f.spin = 8 + Math.random() * 12;
     f.p.set(x + Math.cos(angle) * .3, y, z + Math.sin(angle) * .3);

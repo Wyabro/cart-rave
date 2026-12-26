@@ -10,7 +10,7 @@
  *   Epic: lights and one moving showpiece. Legendary: a working machine.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { Prop, writeGlb } from "./baskets/kit.mjs";
+import { breakUp, Prop, writeGlb } from "./baskets/kit.mjs";
 import { aliens, breakfast, claw, cleanUp, desert, groceries, jackpot, milk, nightShift, rave, space, sweets } from "./baskets/props.mjs";
 
 const PI = Math.PI, TAU = PI * 2;
@@ -40,7 +40,7 @@ const jiggle = (i, loop, hop = .008, tilt = .045) => {
  */
 const slot = (name, prop, x, y, z, yaw = 0, scale = 1, options = {}) => ({ name, prop, x, y, z, yaw, scale, ...options });
 
-function basket(id, { bed, top, loop, clip = "Idle", hop, prefix = "Slot", slots, lift = .13 }) {
+function basket(id, { bed, top, loop, clip = "Idle", hop, prefix = "Slot", slots, lift = .13, chunks }) {
   const floor = FLOOR + lift;
   const nodes = slots.map((s, i) => ({
     name: prefix + i, at: [CX + s.x, floor + top + s.y, s.z], turn: [s.lean?.[0] ?? 0, FRONT + s.yaw, s.lean?.[1] ?? 0],
@@ -50,6 +50,8 @@ function basket(id, { bed, top, loop, clip = "Idle", hop, prefix = "Slot", slots
   bed.floor = true;
   // The game draws the bed from this hidden node through layout.base.
   nodes.push({ name: "Bed", prop: bed, at: [CX, floor, 0] });
+  // Hidden chunks that replace the machine in slot 0 when it spills.
+  if (chunks) nodes.push({ name: "Break", children: chunks.map((prop, i) => ({ name: "Chunk" + i, prop })) });
   const { glb, triangles } = writeGlb(id, nodes, { loop, clip });
   writeFileSync(new URL(id + ".glb", OUT), glb);
   const names = slots.map((_, i) => prefix + i);
@@ -264,7 +266,15 @@ const BASKETS = {
     const drop = t => .055 + .125 * hump(t, .13, .26, .32, .43) + .05 * hump(t, .62, .68, .74, .82);
     const shut = t => hump(t, .27, .31, .69, .73);
     const held = t => t > .275 && t < .7;
+    // Snapped poles, rails and both signs.
+    const chunks = breakUp(claw.Crane, ([x, y, z]) => {
+      const s = Math.sign(x), side = Math.sign(z);
+      if (Math.abs(z) < .05) return Math.abs(x) < .05 ? "" : (y > .52 ? "sign" : "end") + s;
+      if (Math.abs(x) < .05) return "rail" + side;
+      return "pole" + s + side + (y > .24);
+    });
     basket("claw-machine", {
+      chunks,
       bed: claw.Bed, lift: .07, top: .175, loop: 8, hop: .006, slots: [
         slot("Crane", claw.Crane, 0, .02, 0, -FRONT, 1, {
           move: t => ({ at: [0, .0015 * sin(t, 8), 0] }),
@@ -309,7 +319,10 @@ const BASKETS = {
         return { at: [Math.cos(a) * .27 * u, .75 * u * (1 - u) * 1.25 - .13 * u, Math.sin(a) * .2 * u], turn: [u * 15 + i, a, 0], scale: Math.min(1, u * 9) };
       } };
     };
+    // Crown, roof, base, both walls and the bars between the reels.
+    const chunks = breakUp(jackpot.Slots, ([x, y]) => y > .234 ? "crown" : y > .185 ? "roof" : y < .072 ? "base" : Math.abs(x) > .06 ? "wall" + Math.sign(x) : "bar" + Math.sign(x));
     basket("jackpot", {
+      chunks,
       bed: jackpot.Bed, lift: .1, top: .165, loop: 6, hop: .005, slots: [
         slot("Slots", jackpot.Slots, .0, .01, 0, 0, 1.18, {
           move: t => ({ at: [0, .001 * sin(t, 1) + .012 * won(t) * Math.abs(sin(t, 12)), 0], turn: [0, 0, .025 * won(t) * sin(t, 12)] }),
@@ -322,16 +335,17 @@ const BASKETS = {
             ...Array.from({ length: 6 }, (_, i) => coin(i)),
           ],
         }),
-        slot("LuckyCat", jackpot.LuckyCat, .26, 0, .12, -.25, 1.02, { parts: [{ name: "Paw", prop: jackpot.Paw, at: [.06, .085, .015], turn: [0, 0, -.2], move: t => ({ turn: [.55 * sin(t, 6), 0, 0] }) }] }),
-        slot("Trophy", jackpot.Trophy, -.24, 0, -.12, PI, 1.2),
-        slot("RedDie", jackpot.die("red", "white"), .27, .02, -.12, .4, 1, { lean: [.12, .15] }),
+        // The cat, trophy and cash arrive with the second stage, so each fill shows.
         slot("Bars", jackpot.Bars, .19, .0, -.19, 1.3, .85),
         slot("Chips", jackpot.chips("blue", "aqua", 7), -.25, 0, .15, 0, 1.15),
-        slot("CoinBig", jackpot.CoinBig, .13, .02, .18, -.3, .95, { lean: [-.2, .1] }),
-        slot("Ruby", jackpot.Ruby, -.18, .01, .06, 0, .95, { lean: [.2, .2], move: t => ({ at: [0, .006 * sin(t, 3), 0], turn: [0, TAU * t, 0] }) }),
         slot("Clover", jackpot.Clover, .34, .01, 0, 0, 1),
-        slot("Cherries", jackpot.Cherries, -.12, .01, -.19, 2.6, .95),
+        slot("LuckyCat", jackpot.LuckyCat, .26, 0, .12, -.25, 1.02, { parts: [{ name: "Paw", prop: jackpot.Paw, at: [.06, .085, .015], turn: [0, 0, -.2], move: t => ({ turn: [.55 * sin(t, 6), 0, 0] }) }] }),
+        slot("Trophy", jackpot.Trophy, -.24, 0, -.12, PI, 1.2),
         slot("Cash", jackpot.Cash, -.02, .02, .19, .1, .95),
+        slot("Ruby", jackpot.Ruby, -.18, .01, .06, 0, .95, { lean: [.2, .2], move: t => ({ at: [0, .006 * sin(t, 3), 0], turn: [0, TAU * t, 0] }) }),
+        slot("RedDie", jackpot.die("red", "white"), .27, .02, -.12, .4, 1, { lean: [.12, .15] }),
+        slot("CoinBig", jackpot.CoinBig, .13, .02, .18, -.3, .95, { lean: [-.2, .1] }),
+        slot("Cherries", jackpot.Cherries, -.12, .01, -.19, 2.6, .95),
         slot("WhiteDie", jackpot.die("white", "ink"), -.32, .01, 0, .5, .85, { lean: [.2, -.2] }),
       ],
     });

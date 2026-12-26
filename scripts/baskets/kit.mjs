@@ -253,6 +253,21 @@ export class Prop {
   }
 }
 
+/**
+ * Cut a prop into chunks for a spill. `chunkOf([x, y, z])` names the chunk from each part's middle.
+ * @returns {Prop[]}
+ */
+export function breakUp(prop, chunkOf) {
+  const chunks = new Map(), middle = new THREE.Vector3();
+  for (const part of prop.parts) {
+    part.geo.computeBoundingBox();
+    const key = chunkOf(part.geo.boundingBox.getCenter(middle).toArray());
+    if (!chunks.has(key)) chunks.set(key, new Prop());
+    chunks.get(key).parts.push(part);
+  }
+  return [...chunks.values()];
+}
+
 const pose = (at, turn, scale) => new THREE.Matrix4().compose(
   new THREE.Vector3(...at),
   new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, "YXZ")),
