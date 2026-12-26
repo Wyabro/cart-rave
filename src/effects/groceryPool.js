@@ -216,7 +216,7 @@ let pendingSpills = [];
  * * group). buildPool() re-runs the item build for any still-parented bay so a
  * * cold-boot cart doesn't ride an empty basket until the next KO rebuild
  * * (CARGO-RACE-1 — mirrors the pendingSpills replay).
- * @type {Array<{ group: THREE.Group, hw: number | undefined, hl: number | undefined, rimY: number | undefined }>}
+ * @type {Array<{ group: THREE.Group, hw: number | undefined, hl: number | undefined, rimY: number | undefined, bottomY: number | undefined }>}
  */
 let pendingBays = [];
 
@@ -549,11 +549,11 @@ async function buildPool(scene, world) {
   if (pendingBays.length > 0) {
     const queuedBays = pendingBays.slice();
     pendingBays.length = 0;
-    for (const { group, hw, hl, rimY } of queuedBays) {
+    for (const { group, hw, hl, rimY, bottomY } of queuedBays) {
       // * Parentless = discarded (removeCargoBaysFromMesh) before models arrived.
       if (!group.parent) continue;
       if (group.userData.cargoImSlots?.length) continue;
-      populateCargoBay(group, hw, hl, rimY);
+      populateCargoBay(group, hw, hl, rimY, bottomY);
     }
   }
 
@@ -716,20 +716,21 @@ export function prepareSpareBay(scene) {
  * @param {number} [rimY] Basket rim height in BAY-LOCAL space (bay origin = basket floor).
  *   When provided, the top overflow layer solves against it so a full bay crests the rim
  *   (CARGO-VIS-1). Omitted → legacy item-size stacking only.
+ * @param {number} [bottomY] The basket's real floor in BAY-LOCAL space. The lowest groceries rest on it.
  * @returns {THREE.Group} The cargo bay group. Built empty if models haven't loaded yet —
  *   the bay is then queued and self-heals in place when init() resolves (CARGO-RACE-1).
  */
-export function createCargoBay(hw, hl, rimY) {
+export function createCargoBay(hw, hl, rimY, bottomY) {
   const group = new THREE.Group();
   group.name = "cargoBay";
   if (loadedGeometries.length === 0) {
     // * GLBs still loading (init is fire-and-forget at level swap) — register the empty
     // * bay; buildPool() populates it in place once models land (CARGO-RACE-1).
     if (pendingBays.length >= MAX_PENDING_QUEUE) pendingBays.shift();
-    pendingBays.push({ group, hw, hl, rimY });
+    pendingBays.push({ group, hw, hl, rimY, bottomY });
     return group;
   }
-  populateCargoBay(group, hw, hl, rimY);
+  populateCargoBay(group, hw, hl, rimY, bottomY);
   return group;
 }
 
@@ -740,8 +741,9 @@ export function createCargoBay(hw, hl, rimY) {
  * @param {number} [hw]
  * @param {number} [hl]
  * @param {number} [rimY]
+ * @param {number} [bottomY]
  */
-function populateCargoBay(group, hw, hl, rimY) {
+function populateCargoBay(group, hw, hl, rimY, bottomY = 0) {
   // * Shuffle indices so we get a good random mix of the 6 model types, then cycle
   // * across the fixed GRID (more slots than models → each type repeats a couple times).
   const indices = Array.from(
@@ -952,17 +954,22 @@ function populateCargoBay(group, hw, hl, rimY) {
   /** @type {Map<number, Array<{ mat: THREE.Matrix4, shade: number }>>} */
   const supportBins = new Map();
   const supportDims = new THREE.Vector3();
+  const supportBox = new THREE.Box3();
   const supportSpanX = Math.max(0.22, halfW * 0.78);
   const supportSpanZ = Math.max(0.28, halfL * 0.82);
   const supportMaxY = Number.isFinite(rimY) ? Math.max(0.45, rimY * 0.76) : 0.56;
   const supportStepY = supportMaxY / 3;
   const modelCount = Math.min(loadedGeometries.length, loadedMaterials.length);
   if (modelCount > 0) {
-    for (let layer = 0; layer < 3; layer += 1) {
+    // * A deep basket gets one more layer under the usual three. Only its outer ring is
+    // * built, and the same goes for the next two: nothing else shows through the holes.
+    const lowest = bottomY < -0.1 ? -1 : 0;
+    for (let layer = lowest; layer < 3; layer += 1) {
       for (let j = 0; j < 5; j += 1) {
         for (let i = 0; i < 4; i += 1) {
-          const k = layer * 20 + j * 4 + i;
-          const mIdx = (k * 13 + layer * 3) % modelCount;
+          if (lowest < 0 && layer < 2 && i % 3 && j % 4) continue;
+          const k = (layer - lowest) * 20 + j * 4 + i;
+          const mIdx = (k * 13 + (layer - lowest) * 3) % modelCount;
           const geo = loadedGeometries[mIdx];
           if (!geo.boundingBox) geo.computeBoundingBox();
           geo.boundingBox?.getSize(supportDims);
@@ -979,9 +986,13 @@ function populateCargoBay(group, hw, hl, rimY) {
           );
           _scratchScale.setScalar(s);
           const mat = new THREE.Matrix4().compose(_scratchPosition, _scratchQuat, _scratchScale);
+          if (layer === lowest) {
+            const low = supportBox.copy(geo.boundingBox).applyMatrix4(mat).min.y;
+            mat.setPosition(_scratchPosition.setY(_scratchPosition.y + bottomY - low));
+          }
           let arr = supportBins.get(mIdx);
           if (!arr) { arr = []; supportBins.set(mIdx, arr); }
-          arr.push({ mat, shade: layer === 0 ? 0.76 : layer === 1 ? 0.88 : 1.0 });
+          arr.push({ mat, shade: layer <= 0 ? 0.76 : layer === 1 ? 0.88 : 1.0 });
         }
       }
     }

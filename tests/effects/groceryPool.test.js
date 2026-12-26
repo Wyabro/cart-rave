@@ -234,6 +234,21 @@ describe("groceryPool QA & upgrades", () => {
       return { bay, disposed, ids };
     }
 
+    it("rests the lowest groceries on the basket floor", () => {
+      for (const bottom of [0, -0.25]) {
+        const bay = GroceryPool.createCargoBay(0.55, 0.72, 1, bottom);
+        const matrix = new THREE.Matrix4(), box = new THREE.Box3();
+        let low = Infinity;
+        for (const pile of bay.userData.cargoSupport.children) {
+          for (let i = 0; i < pile.count; i += 1) {
+            pile.getMatrixAt(i, matrix);
+            low = Math.min(low, box.copy(pile.geometry.boundingBox).applyMatrix4(matrix).min.y);
+          }
+        }
+        expect(low).toBeCloseTo(bottom, 1);
+      }
+    });
+
     it("detaches now, keeps the replacement and releases only old instances on the second frame", () => {
       const old = mount();
       const shared = vi.fn();

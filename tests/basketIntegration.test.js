@@ -397,6 +397,10 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
       expect(animations.map(a => a.name)).toEqual([def.loopClip]);
       const slots = scene.children[0].children.filter(o => o.name !== "Bed" && o.name !== "Break");
       expect(slots).toHaveLength(12);
+      // The filling stands on the basket floor, .393 up the cart model.
+      const bed = scene.getObjectByName("Bed").geometry;
+      bed.computeBoundingBox();
+      expect(layout.base[0].position[1] + bed.boundingBox.min.y).toBeCloseTo(.393, 1);
       __setBasketCacheForTest(id, { scene, animations, layout });
       try {
         for (const level of [0, 1, 2, 3]) {

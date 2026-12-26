@@ -6,6 +6,7 @@ Every basket in the game is built from code, so the whole set shares one look. T
 |---|---|
 | [kit.mjs](../../../scripts/baskets/kit.mjs) | Palette, rounded shapes, crease shading and the GLB writer |
 | [props.mjs](../../../scripts/baskets/props.mjs) | Every toy |
+| [piles.mjs](../../../scripts/baskets/piles.mjs) | The small toys piled under each scene |
 | [build-baskets.mjs](../../../scripts/build-baskets.mjs) | Where each toy sits and how it moves. Run `npm run build:baskets` |
 | [bake-basket-icons.mjs](../../../scripts/bake-basket-icons.mjs) | Customize pictures. Run `npm run bake:basket-icons` |
 
@@ -16,7 +17,8 @@ The game reads them through the [basket definitions](../../../shared/baskets.js)
 - Chunky vinyl toys with rounded edges. No thin parts and no flat printed pictures.
 - Use only the kit's palette. Creases darken to plum, never black.
 - Characters share one face: glossy eyes, a small smile and pink cheeks. No people.
-- A themed bed fills the bottom of each cart. One star toy stands tallest.
+- Every basket is full to its floor. Seen from the side, a scene's platform sits in a pile of its own small toys, never on a plain block.
+- One star toy stands tallest.
 
 ## Effects by rarity
 

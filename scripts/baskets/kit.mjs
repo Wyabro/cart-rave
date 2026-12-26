@@ -365,15 +365,18 @@ function pack(prop) {
     const [a, b, c] = indices.slice(i, i + 3);
     if (a === b || b === c || a === c) continue;
     if (buried?.[i] && buried[i + 1] && buried[i + 2]) continue;
-    // Nobody looks up at a bed.
-    if (prop.floor && normal[i * 3 + 1] < -.25 && normal[i * 3 + 4] < -.25 && normal[i * 3 + 7] < -.25) continue;
+    if (prop.hidden) {
+      const corner = (from, k) => new THREE.Vector3().fromArray(from, (i + k) * 3);
+      const middle = corner(position, 0).add(corner(position, 1)).add(corner(position, 2)).divideScalar(3);
+      if ([0, 1, 2].every(k => prop.hidden(middle, corner(normal, k)))) continue;
+    }
     solid.push(a, b, c);
   }
   if (!prop.colorAt) {
     const spots = new Float32Array(rows.length * 3), facing = new Float32Array(rows.length * 3);
     rows.forEach((row, v) => { for (let k = 0; k < 3; k++) { spots[v * 3 + k] = row.readFloatLE(k * 4); facing[v * 3 + k] = row.readInt8(12 + k) / 127; } });
-    const goal = Math.floor(solid.length * (prop.floor ? .3 : .42) / 3) * 3;
-    solid = [...MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(solid), spots, 3, facing, 3, [.25, .25, .25], null, goal, .0035)[0]];
+    const goal = Math.floor(solid.length * (prop.hidden ? .2 : .42) / 3) * 3;
+    solid = [...MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(solid), spots, 3, facing, 3, [.25, .25, .25], null, goal, prop.hidden ? .006 : .0035)[0]];
   }
   // Repack only the corners still in use, in the order that compresses best.
   const order = Uint32Array.from(solid), [remap, unique] = MeshoptEncoder.reorderMesh(order, true, true);

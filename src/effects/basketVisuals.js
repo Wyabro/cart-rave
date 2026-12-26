@@ -1532,6 +1532,9 @@ export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
 // Customize CartPreview — lightweight Groceries pile + packed foundation (no Rapier)
 // ---------------------------------------------------------------------------
 
+/** Basket floor of the rave cart in cart-local meters. */
+const BASKET_FLOOR_Y = -0.31;
+
 /**
  * Upper cresting arrangement for the 6 Groceries items inside the Customize preview cart
  * (sits atop the 3-layer packed foundation, matching ART-13 `review.png` FULL).
@@ -1661,12 +1664,15 @@ function buildPreviewGroceriesGroup(cartGroup, items) {
   const scl = new THREE.Vector3();
   const euler = new THREE.Euler();
 
-  // * 3-layer decorative grocery foundation filling the lower basket cavity (matches pack.js).
-  for (let layer = 0; layer < 3; layer += 1) {
+  // * Grocery foundation from the basket floor up. The lowest layer rests on the floor, and
+  // * the lower three are only a ring: nothing else shows through the holes.
+  const box = new THREE.Box3();
+  for (let layer = -1; layer < 3; layer += 1) {
     for (let j = 0; j < 5; j += 1) {
       for (let i = 0; i < 4; i += 1) {
-        const k = layer * 20 + j * 4 + i;
-        const itemIdx = (k * 13 + layer * 3) % items.length;
+        if (layer < 2 && i % 3 && j % 4) continue;
+        const k = (layer + 1) * 20 + j * 4 + i;
+        const itemIdx = (k * 13 + (layer + 1) * 3) % items.length;
         const item = items[itemIdx];
         if (!item) continue;
         item.geometry.computeBoundingBox();
@@ -1681,7 +1687,12 @@ function buildPreviewGroceriesGroup(cartGroup, items) {
         euler.set(0.27 * Math.sin(k * 7), k * 0.91, 0.35 * Math.cos(k));
         quat.setFromEuler(euler);
         scl.setScalar(baseScale);
-        pushItem(itemIdx, new THREE.Matrix4().compose(pos, quat, scl));
+        const mat = new THREE.Matrix4().compose(pos, quat, scl);
+        if (layer < 0) {
+          const low = box.copy(item.geometry.boundingBox).applyMatrix4(mat).min.y;
+          mat.setPosition(pos.setY(pos.y + BASKET_FLOOR_Y - low));
+        }
+        pushItem(itemIdx, mat);
       }
     }
   }

@@ -11,12 +11,15 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { breakUp, Prop, writeGlb } from "./baskets/kit.mjs";
+import { fillBasket } from "./baskets/piles.mjs";
 import { aliens, breakfast, claw, cleanUp, desert, groceries, jackpot, milk, nightShift, rave, space, sweets } from "./baskets/props.mjs";
 
 const PI = Math.PI, TAU = PI * 2;
 const OUT = new URL("../public/models/baskets/", import.meta.url);
 /** Middle of the cart's basket in model space. Front is +X, the handle is -X, the rim is at 0.93. */
 const CX = .055, FLOOR = .412;
+/** The bottom of the basket. */
+const BOTTOM = .393;
 /** Yaw that turns a prop's face to the front, the handle or a side. */
 const FRONT = PI / 2;
 
@@ -47,9 +50,9 @@ function basket(id, { bed, top, loop, clip = "Idle", hop, prefix = "Slot", slots
     move: s.move ?? jiggle(i, loop, hop),
     children: [{ name: s.name, prop: s.prop, scale: s.scale, children: s.parts }],
   }));
-  bed.floor = true;
+  const filling = fillBasket(id, bed, floor - BOTTOM, top);
   // The game draws the bed from this hidden node through layout.base.
-  nodes.push({ name: "Bed", prop: bed, at: [CX, floor, 0] });
+  nodes.push({ name: "Bed", prop: filling, at: [CX, BOTTOM, 0] });
   // Hidden chunks that replace the machine in slot 0 when it spills.
   if (chunks) nodes.push({ name: "Break", children: chunks.map((prop, i) => ({ name: "Chunk" + i, prop })) });
   const { glb, triangles } = writeGlb(id, nodes, { loop, clip });
@@ -58,7 +61,7 @@ function basket(id, { bed, top, loop, clip = "Idle", hop, prefix = "Slot", slots
   // A lighter cart rides lower in its bed.
   const stages = [0, 4, 8, 12].map((n, level) => ({ level, items: names.slice(0, n), offsetY: [0, -.03, -.015, 0][level], showBase: level > 0 }));
   writeFileSync(new URL(id + ".json", OUT), JSON.stringify({
-    name: id, stages, base: [{ mesh: "Bed", position: [CX, floor, 0], quaternion: [0, 0, 0, 1], scale: [1, 1, 1] }],
+    name: id, stages, base: [{ mesh: "Bed", position: [CX, BOTTOM, 0], quaternion: [0, 0, 0, 1], scale: [1, 1, 1] }],
   }, null, 2) + "\n");
   console.log(id.padEnd(24), String(Math.round(glb.length / 1024)).padStart(5), "KB", String(triangles).padStart(7), "triangles");
 }

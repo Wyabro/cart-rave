@@ -337,7 +337,7 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
 
   // * Recreate cargoBay visual inside the basket and update cart.cargoBay ref.
   const cargoParams = getBasketCargoParams(cart.mesh);
-  const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY);
+  const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY, cargoParams.bottomY);
   if (cargoBay) {
     cargoBay.name = "cargoBay";
     cargoBay.position.set(
@@ -390,14 +390,14 @@ function applyCartPhysicsOverrides(body, collider, { label, hx, hyPhys, hz, coll
  * * session 1c: fallback dims buried the boss pile with no rim crest).
  *
  * @param {THREE.Object3D} mesh
- * @returns {{ floorY: number, hw: number, hl: number, centerX: number, centerZ: number, rimY: number }}
+ * @returns {{ floorY: number, hw: number, hl: number, centerX: number, centerZ: number, rimY: number, bottomY: number }}
  */
 function getBasketCargoParams(mesh) {
   if (!mesh?.userData?.isRaveGltf) {
     // * Procedural cart: basket floor at Y = -0.54, halfWidth = 0.675, halfLength = 1.05
     // * (matches CART_DIMS in cart.js). Slightly inset so pile clears the wire walls.
     // * rimY is BAY-LOCAL (bay group sits at floorY + 0.02): BASKET_RIM_TOP_Y 0.51 − (−0.52).
-    return { floorY: -0.54, hw: 0.55, hl: 0.72, centerX: 0, centerZ: -0.05, rimY: 1.03 };
+    return { floorY: -0.54, hw: 0.55, hl: 0.72, centerX: 0, centerZ: -0.05, rimY: 1.03, bottomY: -0.02 };
   }
 
   // * Rave GLTF: body bounds in cart-mesh local space (handles RaveGltfModel orient + bodyScale).
@@ -425,7 +425,7 @@ function getBasketCargoParams(mesh) {
   if (!found || box.isEmpty()) {
     // * Conservative rave-cart cavity fallback (meters, cart-local). rimY is a bay-local
     // * estimate matching the main path's bodyH * 0.72 proportion for a typical body.
-    return { floorY: -0.12, hw: 0.38, hl: 0.48, centerX: 0, centerZ: 0, rimY: 0.5 };
+    return { floorY: -0.12, hw: 0.38, hl: 0.48, centerX: 0, centerZ: 0, rimY: 0.5, bottomY: 0 };
   }
 
   const outerHw = (box.max.x - box.min.x) * 0.5;
@@ -449,7 +449,11 @@ function getBasketCargoParams(mesh) {
   // * the rim instead of guessing from item sizes.
   const rimY = box.max.y - floorY - 0.02;
 
-  return { floorY, hw, hl, centerX, centerZ, rimY };
+  // * The basket's real floor, also bay-local. floorY is where the visible fill starts,
+  // * well above it, so the pile underneath needs this to reach the bottom.
+  const bottomY = box.min.y + bodyH * 0.116 - floorY - 0.02;
+
+  return { floorY, hw, hl, centerX, centerZ, rimY, bottomY };
 }
 
 /**
@@ -481,7 +485,7 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, bask
   const cargoBaseMass = Number.isFinite(baseMass) && baseMass > 0 ? baseMass : 1;
 
   const cargoParams = getBasketCargoParams(mesh);
-  const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY);
+  const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY, cargoParams.bottomY);
   if (cargoBay) {
     cargoBay.position.set(
       cargoParams.centerX ?? 0,

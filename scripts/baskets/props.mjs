@@ -122,7 +122,7 @@ export const milk = {
   }),
   // A pool of milk with one frozen splash.
   Bed: prop(p => {
-    p.add(box(.71, .2, .5, .03, 3), "white", [0, .1, 0]);
+    p.add(box(.64, .2, .42, .03, 3), "white", [0, .1, 0]);
     const r = dice(41);
     for (let i = 0; i < 20; i++) p.add(ball(.05 + r() * .03, 14, 8), "white", [(r() - .5) * .58, .195, (r() - .5) * .36], [0, 0, 0], [1.3, .34 + r() * .2, 1.1]);
     for (const [cx, cz, s] of [[.27, -.15, 1], [-.27, .15, .85]]) p.at([cx, .2, cz], [0, 0, 0], s, p => {
@@ -247,7 +247,7 @@ export const breakfast = {
   }),
   // Loose cereal rings.
   Bed: prop(p => {
-    p.add(box(.7, .17, .49, .03, 2), "orange", [0, .085, 0]);
+    p.add(box(.64, .17, .42, .03, 2), "orange", [0, .085, 0]);
     const r = dice(19), c = ["orange", "yellow", "hot", "lime", "aqua", "tan"];
     for (let i = 0; i < 95; i++) p.add(ring(.021, .0105, 11, 6), c[i % 6], [(i % 12 - 5.5) * .056 + (r() - .5) * .03, .17 + r() * .022, ((i / 12 | 0) - 3.5) * .056 + (r() - .5) * .03], [r() * 3, r() * 3, 0]);
   }),
@@ -358,7 +358,7 @@ export const nightShift = {
   }),
   // Fresh asphalt with a hazard line.
   Bed: prop(p => {
-    p.add(box(.71, .185, .5, .025, 2), "slate", [0, .0925, 0]);
+    p.add(box(.64, .185, .42, .025, 2), "slate", [0, .0925, 0]);
     const r = dice(5);
     for (let i = 0; i < 90; i++) p.add(ball(.012 + r() * .014, 7, 5), i % 5 ? "slate" : "grey", [(r() - .5) * .66, .183, (r() - .5) * .45], [0, r() * 3, 0], [1, .55, 1]);
     for (let i = -4; i <= 4; i++) p.add(slab([[-.03, -.03], [.004, -.03], [.03, .03], [-.004, .03]], .02, .004), i % 2 ? "ink" : "yellow", [i * .068, .188, 0], [-HALF, 0, 0]);
@@ -438,7 +438,7 @@ export const cleanUp = {
   }),
   // A tub of suds.
   Bed: prop(p => {
-    p.add(box(.7, .18, .49, .03, 2), "sky", [0, .09, 0]);
+    p.add(box(.64, .18, .42, .03, 2), "sky", [0, .09, 0]);
     const r = dice(23);
     for (let i = 0; i < 74; i++) p.add(ball(.034 + r() * .026, 12, 8), i % 7 ? "white" : "sky", [(i % 11 - 5) * .06 + (r() - .5) * .03, .165 + r() * .025, ((i / 11 | 0) - 3) * .064 + (r() - .5) * .03]);
   }),
@@ -555,7 +555,7 @@ export const desert = {
   Mesita: prop(p => { mesa(p, .72); flower(p, [.02, .118, .01], .9, "hot"); }),
   // Dunes.
   Bed: prop(p => {
-    p.add(box(.7, .17, .49, .03, 2), "sand", [0, .085, 0]);
+    p.add(box(.64, .17, .42, .03, 2), "sand", [0, .085, 0]);
     for (const [x, z, a, b, h] of [[-.2, -.1, .17, .13, .05], [.05, .08, .2, .13, .045], [.24, -.1, .14, .14, .055], [-.22, .14, .14, .09, .045], [.25, .13, .12, .1, .04], [.02, -.14, .16, .09, .04]]) p.add(ball(1, 22, 12), "sand", [x, .165, z], [0, .4, 0], [a, h, b]);
     for (let i = 0; i < 5; i++) p.add(tube([[-.3 + i * .13, .185, -.18], [-.27 + i * .13, .199, -.06], [-.3 + i * .13, .199, .06], [-.27 + i * .13, .185, .18]], .0055, 18, 6), "peach");
   }),
@@ -664,7 +664,7 @@ export const sweets = {
   }),
   // Piped frosting with sprinkles.
   Bed: prop(p => {
-    p.add(box(.7, .16, .49, .03, 2), "blush", [0, .08, 0]);
+    p.add(box(.64, .16, .42, .03, 2), "blush", [0, .08, 0]);
     const r = dice(31), c = ["aqua", "yellow", "purple", "lime", "hot"];
     for (let i = 0; i < 48; i++) {
       const x = (i % 8 - 3.5) * .084, z = ((i / 8 | 0) - 2.5) * .078;
@@ -789,7 +789,7 @@ export const space = {
   }),
   // A launch cloud.
   Bed: prop(p => {
-    p.add(box(.7, .15, .49, .03, 2), "slate", [0, .075, 0]);
+    p.add(box(.64, .15, .42, .03, 2), "slate", [0, .075, 0]);
     const r = dice(77);
     for (let i = 0; i < 40; i++) {
       const x = (i % 8 - 3.5) * .083 + (r() - .5) * .03, z = ((i / 8 | 0) - 2) * .092 + (r() - .5) * .03;
@@ -883,7 +883,7 @@ export const rave = {
   }),
   // Dance floor, speaker stacks, booth and lighting truss.
   Bed: prop(p => {
-    p.add(box(.71, .19, .5, .02, 2), "ink", [0, .095, 0]);
+    p.add(box(.64, .19, .42, .02, 2), "ink", [0, .095, 0]);
     const lamps = ["glowPink", "glowBlue", "glowPurple", "glowYellow", "glowGreen"];
     for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) p.add(box(.082, .014, .082, .005, 1), (i + j) % 2 ? "navy" : lamps[(i * 2 + j) % 5], [(i - 2.1) * .089 + .02, .194, (j - 2) * .089]);
     // Booth on the handle side.
@@ -1052,7 +1052,7 @@ export const aliens = {
   }),
   // A field with one crop circle pressed into it.
   Bed: prop(p => {
-    p.add(box(.7, .17, .49, .03, 2), "green", [0, .085, 0]);
+    p.add(box(.64, .17, .42, .03, 2), "green", [0, .085, 0]);
     p.add(drum(.135, .135, .012, .004, 36), "lime", [0, .167, 0]);
     for (const [r, c] of [[.128, "yellow"], [.085, "yellow"], [.03, "yellow"]]) p.add(ring(r, .0065, 40, 6), c, [0, .18, 0], [HALF, 0, 0], [1, 1, .6]);
     const r = dice(61);
@@ -1196,7 +1196,7 @@ export const claw = {
   }),
   // Prize capsules, packed.
   Bed: prop(p => {
-    p.add(box(.7, .13, .49, .03, 2), "purple", [0, .065, 0]);
+    p.add(box(.64, .13, .42, .03, 2), "purple", [0, .065, 0]);
     const c = ["hot", "aqua", "yellow", "lime", "purple", "orange"], r = dice(17);
     const half = up => dome(.041, 12, 5, up);
     for (let i = 0; i < 48; i++) p.at([(i % 8 - 3.5) * .083 + (r() - .5) * .014, .148 + (i % 2) * .012, ((i / 8 | 0) - 2.5) * .077 + (r() - .5) * .014], [r() * 2 - 1, r() * 6, r() * 2 - 1], 1, p => {
@@ -1242,7 +1242,8 @@ export const jackpot = {
   Reel: prop(p => {
     p.add(drum(.066, .066, .069, .005, 32), "white", [-.0345, 0, 0], [0, 0, -HALF]);
     around(8, (a, i) => p.at([0, Math.sin(a) * .0665, Math.cos(a) * .0665], [-a, 0, 0], .92, p => {
-      if (i % 4 === 0) seven(p, [0, 0, 0], 1, "red");
+      // The far side flips, so the driver reads a 7 too.
+      if (i % 4 === 0) seven(p, [0, 0, 0], 1, "red", [0, 0, i ? PI : 0]);
       else if (i % 4 === 1) cherries(p, [0, 0, 0], .82);
       else if (i % 4 === 2) p.add(slab(star(.023, .011), .01, .003), "yellow");
       else p.add(slab([[0, .022], [.018, .004], [0, -.022], [-.018, .004]], .01, .003), "aqua");
@@ -1315,7 +1316,7 @@ export const jackpot = {
   }),
   // A lake of coins.
   Bed: prop(p => {
-    p.add(box(.7, .15, .49, .03, 2), "gold", [0, .075, 0]);
+    p.add(box(.64, .15, .42, .03, 2), "gold", [0, .075, 0]);
     const r = dice(27);
     for (let i = 0; i < 150; i++) p.at([(i % 15 - 7) * .0455 + (r() - .5) * .03, .152 + r() * .024, ((i / 15 | 0) - 4.5) * .046 + (r() - .5) * .03], [(r() - .5) * 1.1, r() * 3, (r() - .5) * 1.1], 1, p => p.add(drum(.032, .032, .0085, .002, 14), i % 4 ? "gold" : "yellow"));
   }),
