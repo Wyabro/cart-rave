@@ -27,7 +27,7 @@ export const openingTimeline = Object.freeze([
   beat("alone",       47, 4, "staff", [-1.54,1.37,-2.19], [1.55,1,1]),
   beat("thanks",      51, 4, "staff", [-1.5,1.07,-.31], [-1.5,1.07,-2.48]),
   beat("offer",       55, 7, "tape", [0,2,7], [0,2,0], "VHS_003", 20),
-  beat("choice",      62, 6, "staff", [5.54,2.72,4.54], [-.55,1.74,.45]),
+  beat("choice",      62, 6, "staff", [-.42,1.94,-1.04], [1.04,1.34,.42]),
   beat("register",    68, 4, "staff", [-2.48,1.17,5.2], [-.32,.87,1]),
   beat("confirmed",   72, 3, "staff", [-1.5,3.14,2.58], [-1.5,3.36,-2.55]),
 ]);
@@ -93,7 +93,8 @@ export function sampleMotion(t) {
     return {...s,...pose,position:[-1.45,0,z],brochure:paper,
       aperture:ease(.36,1.98)-ease(12.02,13.42),
       pitch:.085*pulse(1.25,1.6,2.08,2.6)-.13*pulse(4,4.68,7.9,8.5),
-      steer:-.39*pulse(1,1.44,1.83,2.6)+.46*pulse(3.79,4.3,4.81,5.32),
+      steer:-.39*pulse(1,1.44,1.83,2.6)+.46*pulse(3.79,4.3,4.81,5.32)
+        -.46*pulse(11.23,11.54,11.68,12.06),
       travel:1.44-z, flutter:.36*Math.sin(drift*Math.PI*3)+.52*Math.sin(snag*Math.PI)};
   }
   if (s.beat.set==="tape") {
@@ -109,26 +110,35 @@ export function sampleMotion(t) {
   const leave=pulse(49.08,50.51,51.04,51.53);
   const hope=pulse(51,51.45,53.71,54.28);
   const down=pulse(47.32,48.46,49.29,50.35)+ease(53.8,54.4)-ease(55,56);
-  const check=pulse(64,64.47,65.55,66.05);
-  const buttonLook=ease(67,67.73);
-  const yaw=.726-.99*leave+(Math.PI/2-.726)*ease(65.63,66.34)+.18*pulse(66.28,66.51,66.74,67.3);
-  const drive=.94*ease(68.1,68.92)+.822*ease(70,70.77);
-  const press=ease(70.12,70.35);
+  const check=pulse(63.85,64.4,65.55,66.08);
+  const buttonLook=ease(66.86,67.34);
+  const yaw=.726-.99*leave+(Math.PI/2-.726)*ease(65.71,66.4)+.075*pulse(66.27,66.47,66.65,67.06);
+  // Leave room for the swivel before committing. The leading tread pushes
+  // the cap flush with the floor as it rolls over its edge.
+  const drive=.73*ease(68.1,68.92)+1.032*ease(70,70.77);
   const position=[1.55+.87*leave-drive,0,1-.25*leave];
+  const edge=position[0]+footprint.frontAxle-(-.78+.63);
+  const offset=Math.max(0,Math.min(footprint.radius,edge));
+  const clearance=footprint.radius-Math.sqrt(footprint.radius**2-offset**2);
+  const press=Math.max(0,1-clearance/.15);
   const recheck=pulse(44.8,45.15,45.26,45.54)+pulse(45.58,45.83,46.28,46.63);
-  const reaction=(t>=41.38&&t<42)||(t>=44.65&&t<50.67)||(t>=51.04&&t<51.78)||(t>=53.6&&t<55);
-  const shot=reaction?cut("alone"):t>=50.67&&t<51.04?cut("thanks"):s.beat;
+  const printerFace=(t>=41.38&&t<42)||(t>=44.65&&t<50.67)||(t>=51.04&&t<51.78)||(t>=53.6&&t<55);
+  const shot=printerFace?cut("alone"):t>=50.67&&t<51.04?cut("thanks"):s.beat;
   const paper=[position[0]+.53*Math.cos(yaw)-.26*Math.sin(yaw),.596,
     position[2]-.53*Math.sin(yaw)-.26*Math.cos(yaw)];
   const feed=[35,36.45,37.9,39.35,40.8,42.18,51.78].reduce((v,a)=>v+ease(a,a+.25),0)+.2*pulse(50.69,50.83,51.77,52.03);
   const paperCut=t>=64.36&&t<65.54;
-  return {...s,...pose, eye:paperCut?[3.77,1.36,-.58]:shot.eye,
-    target:paperCut?paper:shot.target, paperCut, reaction, position, yaw, brochure:paper,
-    button:[-.78,.09-.096*press,1.733],press,feed,travel:drive-.91*leave,
-    cassette:1-ease(13.97,14.78)+ease(74.23,74.69),
-    steer:-.6*pulse(48.94,49.18,50.4,51.5)+.55*pulse(65.47,65.81,66.57,67.19),
-    toe:.61*down+.24*pulse(68.89,69.1,69.73,69.99),
-    pitch:.095*pulse(40.96,41.52,42,43)-.151*down-.14*recheck+.148*hope+.19*pulse(61,62.3,63.45,64)
+  const reaction=printerFace||s.beat.id==="choice"&&!paperCut;
+  const resolve=t>=65.54&&t<68, wheel=t>=68.92&&t<70.54;
+  return {...s,...pose, eye:paperCut?[3.77,1.36,-.58]:resolve?[-1.62,1.34,.33]:wheel?[-.42,.47,3.37]:shot.eye,
+    target:paperCut?paper:resolve?[1.15,1.22,.85]:wheel?[-.29,.24,1.74]:shot.target,
+    paperCut, reaction, position, yaw, brochure:paper,
+    button:[-.78,.09-.097*press,1.733],press,feed,travel:drive-.91*leave,
+    cassette:1-ease(13.97,14.78)+ease(73.32,73.78),
+    steer:-.6*pulse(48.94,49.18,50.4,51.5)+.55*pulse(65.47,65.81,66.57,67.19)
+      -.46*pulse(68.94,69.08,69.14,69.34)+.17*pulse(69.26,69.37,69.4,69.53),
+    toe:.61*down+.28*pulse(68.89,69.08,69.24,69.5),
+    pitch:.095*pulse(40.96,41.52,42,43)-.151*down-.14*recheck+.148*hope+.19*pulse(61,62.3,63.85,64.4)
       -.2*check-.12*buttonLook+.09*pulse(68.8,68.98,69,69.25)+.18*ease(70.46,70.95),
     roll:.09*recheck+.082*check-.101*leave+.064*pulse(51.08,51.45,51.5,51.87),
     slump:Math.max(down,pulse(45.76,45.9,51.04,51.35)), lift:.035*hope-.034*down};

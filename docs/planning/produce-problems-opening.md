@@ -1,20 +1,28 @@
 # Produce Problems · Scene 1 · Another Day at Work
 
-**Screenplay draft · 75 seconds.** Wyatt chose a 1990s corporate training VHS with an enthusiastic narrator, cheesy music and awkward transitions. The shots, audio and lines below are proposed for the first cut. This replaces the receiving dock opening in the [older treatment](chapter1-cinematic-treatment.md). The [story reference](shift-cups-story.md#opening) sets the stakes.
+**Another Day at Work · 75 seconds.** Wyatt chose a 1990s corporate training VHS with an enthusiastic narrator, cheesy music and awkward transitions. Revision 3 keeps the same sixteen beats and three lines. This replaces the receiving dock opening in the [older treatment](chapter1-cinematic-treatment.md). The [story reference](shift-cups-story.md#opening) sets the stakes.
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. The 4:3 picture stays clear of the captions and Skip control. Keep the player's name, custom parts and registration outside the tape.
 
-## Revision 2 · Pass 08
+## Revision 3 · CH1-FILM
+
+Hold the first portrait long enough to see the blue cart make space for its green friend. The second shutter catches it leaning into an empty space. The arena insert uses a silent crop from a Red Rock Rim Solo capture. Its impact and stamp land at 56.17 and 56.71 seconds. The trophy returns at 58.21. The receipt gag and the May 1997 clue stay intact.
+
+The live scene catches the trophy in the player's glasses. The surf returns over the travel brochure. A caster trembles, straightens and presses the button. The camera turns from the confirmation screen to the break room as the tape ejects. On first entry, the game prepares *Personal Expression* during the trophy shot. If the player skips before the preload, Scene 2 loads normally. The opening replay returns directly to the shelf.
+
+<a id="revision-2--pass-08"></a>
+
+### Playback and export
 
 The [live stage](../../src/levels/cupOpening.js) uses the current name, paint, pattern, glasses and basket. The [shot list](../../src/ui/cupShots.js) reads the [approved timeline](../../src/ui/cupOpeningShots.js). On a fresh profile, select **Solo → Campaign**. Returning players can select **Cinematics → Another Day at Work** in the break room, even if they skipped the opening. Playback returns to the same list entry without changing campaign progress.
 
 Run these commands at the repository root with Chrome and FFmpeg available.
 
-1. Use `node scripts/render-orientation.mjs` when the tape art changes. This builds the 27-second standard and stable tracks from the same 3D set. The stable track removes tracking motion. Reduced motion uses five stills. The original title card is an input. The tool regenerates the other four. Only the corporate inserts use recorded video.
+1. Use `node scripts/render-orientation.mjs` when the tape art changes. This builds the 27-second standard and stable tracks from the same 3D set. The stable track removes tracking motion. Reduced motion uses six stills. The original title card is an input. The tool regenerates the other five. Only the corporate inserts use recorded video.
 2. Use `node scripts/check-opening-continuity.mjs` to test the actual player in Chrome. The check uses isolated browser profiles, simulated tab visibility and real WebGL context loss.
-3. Use `node scripts/export-opening.mjs` to render the three review files under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-08/`. Each has 1,800 frames at 1280×720. The full mix and reduced-motion cut include captions and a 6 dB review gain. The silent cut omits the captions and audio. The exporter uses Wyatt as the sample name and omits the Skip control.
+3. Use `node scripts/export-opening.mjs` to render the three review files under `.diag-captures/cine-ch1-s1-another-day-at-work/revision-3/pass-08/`. Each has 1,800 frames at 1280×720. The full mix and reduced-motion cut include captions and a 4 dB review gain and peak limiter. The silent cut omits the captions and audio. The exporter uses Wyatt as the sample name and omits the Skip control.
 
-The narrator speaks off screen. Keep the player silent. The cart uses face and visor reactions. Speaking rivals retain amplitude-driven animation. The [mixer](../../src/ui/cupSceneSound.js) uses the existing generated score and three temporary recordings. Replace `VHS_001.opus`, `VHS_002.opus` and `VHS_003.opus` for final voices. Each picture holds for a longer take plus 0.27 seconds. The video and score stay within the current insert. Review longer deliveries and update the export marks if the total changes from 75 seconds.
+The narrator speaks off screen. Keep the player silent. The cart uses face and visor reactions. Speaking rivals retain amplitude-driven animation. The [mixer](../../src/ui/cupSceneSound.js) routes the [new narration, effects and score](produce-problems-audio.md) to separate volume controls. Each picture holds for a longer take plus 0.27 seconds. The video and score stay within the current insert. Review longer deliveries and update the export marks if the total changes from 75 seconds.
 
 Wyatt reviews the full mix, the silent printer gag and the reduced-motion version before sign-off. Independent review and performance checks on a midrange PC remain open.
 
@@ -44,7 +52,7 @@ Run `node scripts/capture-opening.mjs --finish --vhs` for six stills and a silen
 
 The [finish](../../src/levels/opening-finish.js) uses ACES filmic tone mapping. The entrance exposure is 0.528. Fog runs from 7.8 to 29 in #ffb581. The staff room exposure is 0.47. Fog runs from 5.8 to 23 in #75a6c0. The tape exposure is 0.59 with no fog. Keep the printed art in sRGB. The door opening controls the light shaft and 96 dust particles. The door glass and TV reflect the room. Keep the 360 scanlines, grain and tracking inside the 4:3 inserts.
 
-Reduced motion uses five stills with straight cuts. The capture checks each hold at the first and last frame. Disabling impact flashes holds the grain and dust still and removes the tracking band. The forklift and trophy still move in that mode. The location cameras and lighting plots stay at their approved marks.
+Pass 05 used five stills with straight cuts. Revision 3 adds a sixth for the arena. The capture checks each hold at the first and last frame. Disabling impact flashes holds the grain and dust still and removes the tracking band. The forklift and trophy still move in that mode. The location cameras and lighting plots stay at their approved marks.
 
 ## Revision 2 · Pass 04
 
@@ -105,9 +113,9 @@ Run `node scripts/capture-opening.mjs` for six 1280×720 PNGs, `contact-sheet.pn
 | alone | 47–51 | 4 | One cart faces the printer. |
 | thanks | 51–55 | 4 | Seventh line. Return to the face at 53.6. |
 | offer | 55–62 | 7 | VHS_003 · Resume tape at 20. End at 27. |
-| choice | 62–68 | 6 | TV at 62, paper at 64, exit at 66. |
-| register | 68–72 | 4 | Hold until 70.5. Center the wheel on the switch. |
-| confirmed | 72–75 | 3 | Confirmation and title. End on cassette. |
+| choice | 62–68 | 6 | Visor at 62, paper at 64.36, decision at 65.54. |
+| register | 68–72 | 4 | Hold until 70. Press the switch by 70.5. |
+| confirmed | 72–75 | 3 | Confirmation and title. End on the break room door. |
 
 ### Six review frames
 
@@ -126,9 +134,9 @@ The player proxy uses the 0.79-scale cart. Its envelope is 1.722 wide, 1.989 hig
 
 Open Solo → Campaign on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The archived first-cut preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
 
-- [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. An unseen customer pulls the cart away. The sound and cart movement imply the action. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
+- [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. An unseen customer pulls the cart away. The sound and cart movement imply the action. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. Revision 3 puts the reflection in the visor and adds the muffled argument. Scene 2 still has its own replay.
 - [The shot list](../../src/ui/cupShots.js) plays 20 seconds of tape, pauses for the review, then plays the last seven seconds. The game plays narration, music and effects separately. The MP4 in the game has no sound track. Each shot has a clean still for reduced motion or a failed video decode.
-- Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the two tape tracks and four scene cards. Run `node scripts/render-orientation-score.mjs` with FFmpeg to regenerate the score. Replace the three temporary [narrator takes](produce-problems-audio.md) in `public/sounds/cup` before release. Leave 0.27 seconds after each take to keep the picture timing.
+- Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the two tape tracks and five scene cards. See the [audio sheet](produce-problems-audio.md) for mix sources. Leave 0.27 seconds after each take to keep the picture timing.
 - Codex self-review used Chrome at 1280 × 720 and a muted, reduced-motion 844 × 390 window. Check the edit and sound on the target desktop with Wyatt. Independent review remains open.
 
 ## 00:00–00:15 · Front entrance · Sunset
@@ -161,7 +169,7 @@ A drum machine counts in. Bright electric piano, synthetic brass and one very pr
 > **VHS_001 · Narrator**<br>
 > “Here at Cart Clash, our employees aren't just equipment. They're family!”
 
-On “family,” freeze the picture. Add **OUR FAMILY** in pink cursive. A camera shutter clicks.
+The blue cart leans to let its green friend peek through. On “family,” the **OUR FAMILY** sign appears. The shutter clicks.
 
 **00:25–00:31.** Unfreeze. A forklift reverses into frame and carries off the battered back row, riser and all. One cart's wheel keeps spinning. The three remaining carts glance sideways.
 
@@ -170,9 +178,9 @@ On “family,” freeze the picture. Add **OUR FAMILY** in pink cursive. A camer
 
 Keep the same smile in the voice. The reverse beeps stay in time with the music. Let the last beep continue after the forklift leaves.
 
-**00:31–00:35.** The camera zooms in until the remaining three fill the frame. The exact same **OUR FAMILY** graphic appears again. Same shutter click. Same chime. The picture holds slightly too long.
+**00:31–00:35.** The camera zooms in until the remaining three fill the frame. The blue cart leans again, remembers who is missing and frowns. The same **OUR FAMILY** sign and shutter click return. The picture holds slightly too long.
 
-Cut back to the employee area. The same three carts smile on a faded poster beside the television.
+Cut back to the employee area. The second portrait appears on a faded poster beside the television.
 
 ## 00:35–00:55 · Performance review
 
@@ -201,20 +209,20 @@ The paper cutter snaps. Hold on the player's face. No musical sting.
 
 ## 00:55–01:15 · Registration
 
-**00:55–01:02.** The television resumes at full enthusiasm. A star wipe reveals a trophy rotating on a microwave turntable. The little rollers are visible below it. A matching trophy icon lights up on a real registration terminal beside the screen.
+**00:55–01:02.** The television resumes at full enthusiasm. Two loaded carts collide on Red Rock Rim. Freeze the spill. Stamp **TEAM BUILDING!** on the picture. Cut back to the trophy for the offer.
 
 > **VHS_003 · Narrator**<br>
 > “Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!”
 
 Keep **WIN THE CART CLASH CUP · PERMANENT EXEMPTION FROM RECYCLING** legible on the television. Small print at the bottom reads **TRIAL PROGRAM · REVIEW DUE MAY 1997**. Do not draw attention to it. Karen will find the same date in Chapter 5.
 
-**01:02–01:08.** Return to widescreen. The television shows a demonstration cart above the word **REGISTER**. Beside it, the player's reflection appears in the terminal glass. The player looks down at the corner of the brochure sticking out of the lower rack, then at the exit doors.
+**01:02–01:08.** Return to widescreen. The trophy fills the player’s mirrored glasses. They look down at the brochure on the lower rack. The surf returns. Hold on the decision.
 
-**01:08–01:12.** A low shot puts the cart and a large floor button in profile. A front wheel touches the rim. Hold. The player rolls forward deliberately. The button sinks. The old printer clatters.
+**01:08–01:12.** A low shot puts the cart and a large floor button in profile. A front wheel touches the rim. Hold. The player rolls forward deliberately. The switch sinks and lights up. The terminal chimes.
 
 > REGISTRATION CONFIRMED
 
-**01:12–01:15.** Cut to **THE CART CLASH CUP**. The tape runs out. The fanfare bends down in pitch and stops. A cassette ejects. We hear two carts arguing through the break room door.
+**01:12–01:15.** Cut to **THE CART CLASH CUP**. The tape runs out. The fanfare bends down in pitch and stops. A cassette ejects. Turn toward the break room door. We hear two carts arguing behind it.
 
 **[Next scene · Personal Expression](produce-problems-break-room.md).** Open on Karen already halfway through a complaint about Kevin's registered appearance. The player rolls in. Kevin stops listening the instant he sees the paint.
 

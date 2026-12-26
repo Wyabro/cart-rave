@@ -11,7 +11,8 @@ export async function captureCamera(page,dir,options){
     for(let i=0;i<length*24;i++){
       const s=stage.inspect(i/24);
       const pose=JSON.stringify([s.eye,s.target,s.fov]);
-      const cut=[s.beat.id,s.reaction,s.paperCut,s.t>=8.5&&s.t<11,s.t>=50.67&&s.t<51.04].join("/");
+      const cut=[s.beat.id,s.reaction,s.paperCut,s.t>=8.5&&s.t<11,s.t>=50.67&&s.t<51.04,
+        s.t>=68.92&&s.t<70.54,s.t>=73.86].join("/");
       if(locked&&previous?.cut===cut&&previous.pose!==pose)throw Error("Unlocked camera at "+s.t);
       if(s.clearance<min){min=s.clearance;closest=s.t;}
       if(previous?.cut!==cut)shots.push({time:s.t,id:s.beat.id,from:pose});

@@ -11,9 +11,50 @@ import "./styles/cupScene.css";
 
 let active = null;
 
+// A slow voice file must not hold up the game or change a running shot.
+function loadStage(canvas, scene, context, shots, signal) {
+  const lines = shots.filter(s => s.tape != null && s.line).map(s => cupLines[s.line]);
+  const view = createCupSceneView(canvas, scene, { ...context, lines });
+  const audio = new AbortController();
+  const timeout = setTimeout(() => audio.abort(), 2500);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timeout);
+    audio.abort();
+  }, { once: true });
+  const loaded = Promise.all([view.ready, prepareCupVoices(shots, audio.signal)]);
+  loaded.then(() => clearTimeout(timeout), () => clearTimeout(timeout));
+  return { view, loaded };
+}
+
+// Only the first visit shares this signal. A replay always builds its own cast.
+const introductions = new WeakMap();
+function preloadExpression(intro, context, remaining) {
+  const warmUntil = performance.now() + remaining * 1000 - 800;
+  const shots = cupShots("expression", context);
+  const canvas = document.createElement("canvas");
+  const owner = new AbortController();
+  const stage = loadStage(canvas, "expression", context, shots, owner.signal);
+  const next = { canvas, shots, stage, owner, primed: false };
+  introductions.set(intro, next);
+  function discard() {
+    if (!introductions.delete(intro)) return;
+    owner.abort();
+    stage.view.dispose();
+  }
+  intro.addEventListener("abort", discard, { signal: owner.signal });
+  canvas.addEventListener("webglcontextlost", discard, { signal: owner.signal });
+  stage.loaded.then(() => {
+    if (!introductions.has(intro)) return;
+    // Upload textures and draw the shadows once while the tape is still playing.
+    // A slow load must never interrupt the live close-up that follows.
+    if (performance.now() < warmUntil) stage.view.render(shots[0], 0, 0);
+    next.primed = true;
+  }).catch(discard);
+}
+
 /**
  * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"|"enhance"|"binder"|"motionSensor"|"stakeout"|"lockdown"|"arrest"|"codeBrown"|"earlLoss"|"earlVictory"|"paperTrail"} scene
- * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal}} [options]
+ * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal,intro?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
 export function playCupScene(scene, options = {}) {
@@ -27,7 +68,13 @@ export function playCupScene(scene, options = {}) {
     ...options, ...getCupTraits(), reducedMotion, steady: settings.steadyCamera || reducedMotion,
     flashes: settings.impactFlashesEnabled && !reducedMotion,
   };
-  const shots = cupShots(scene, context);
+  const { intro } = options;
+  const next = scene === "expression" && intro ? introductions.get(intro) : null;
+  if (next) {
+    introductions.delete(intro);
+    signal.addEventListener("abort", () => next.owner.abort(), { once: true });
+  }
+  const shots = next?.shots ?? cupShots(scene, context);
   if (!shots.length) return Promise.resolve(undefined);
 
   const dialog = document.createElement("dialog");
@@ -41,7 +88,12 @@ export function playCupScene(scene, options = {}) {
     <div class="cs-title"></div>
     <p role="status" class="cs-words"><b></b><span></span></p>
     <button type="button" autofocus>Skip <small>Esc / A</small> ▶▶</button>`;
-  const canvas = dialog.querySelector("canvas");
+  const canvas = next?.canvas ?? dialog.querySelector("canvas");
+  if (next) {
+    canvas.setAttribute("aria-hidden", "true");
+    dialog.querySelector("canvas").replaceWith(canvas);
+    if (next.primed) dialog.dataset.shot = shots[0].id;
+  }
   const slate = dialog.querySelector(".cs-slate");
   if(shots[0]?.timeline)dialog.dataset.lift="true";
   const title = dialog.querySelector(".cs-title");
@@ -51,9 +103,10 @@ export function playCupScene(scene, options = {}) {
   document.body.append(dialog);
 
   active = new Promise(resolve => {
-    let view, sound;
+    let view = next?.stage.view, sound;
     let raf = 0, elapsed = 0, index = 0;
     let ready = false, entered = false, spoken = false, armed = false;
+    let preload = scene === "opening" && !!intro;
     let prev = performance.now();
     const loadBudget = 14000;
     // Reserve the last second for the first frame after optional shader work.
@@ -94,8 +147,11 @@ export function playCupScene(scene, options = {}) {
             if (!spoken && shots[index].line && dt > .25) elapsed = Math.min(elapsed, shots[index].at);
           }
           if (elapsed >= shots[index].duration) {
+            // Keep the 75-second opening on one clock. Discard excess
+            // time after a stall so the new shot still gets its first frame.
+            const carry = scene === "opening" && dt <= .25;
+            elapsed = carry ? elapsed - shots[index].duration : 0;
             if (++index === shots.length) return finish();
-            elapsed = 0;
             entered = spoken = false;
           }
           const shot = shots[index];
@@ -106,7 +162,14 @@ export function playCupScene(scene, options = {}) {
             title.textContent = shot.title;
             subtitle.textContent = speaker.textContent = "";
           }
-          if (index === shots.length - 1 && shot.duration - elapsed < .24) dialog.dataset.leaving = "";
+          // The video is playing independently here, after the impact freeze.
+          if (preload && shot.id === "offer" && elapsed >= 3.4 && !intro.aborted) {
+            preload = false;
+            try { preloadExpression(intro, context, shot.duration - elapsed); }
+            catch (error) { console.warn("[Shift Cups] Break room preload unavailable", error); }
+          }
+          if (index === shots.length - 1 && shot.duration - elapsed < .24 &&
+              !introductions.get(intro)?.primed) dialog.dataset.leaving = "";
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
@@ -123,8 +186,8 @@ export function playCupScene(scene, options = {}) {
           }
           view.render(shot, elapsed, Math.min(dt, .1));
           if (cut) {
-            prev = Math.max(prev, performance.now());
-            sound?.cue(shot.id, 0, shot);
+            if (scene !== "opening") prev = Math.max(prev, performance.now());
+            sound?.cue(shot.id, elapsed, shot);
           }
           slate.remove();
         }
@@ -162,18 +225,10 @@ export function playCupScene(scene, options = {}) {
     try {
       dialog.showModal();
       raf = requestAnimationFrame(frame);
-      const lines = shots.filter(s=>s.tape!=null && s.line).map(s=>cupLines[s.line]);
-      view = createCupSceneView(canvas, scene, {...context,lines});
-      // A slow voice file must not hold up the game or change a running shot.
-      const audio = new AbortController();
-      const voiceTimeout = setTimeout(() => audio.abort(), 2500);
-      signal.addEventListener("abort", () => {
-        clearTimeout(voiceTimeout);
-        audio.abort();
-      }, { once: true });
-      Promise.all([view.ready, prepareCupVoices(shots, audio.signal)]).then(async () => {
+      const stage = next?.stage ?? loadStage(canvas, scene, context, shots, signal);
+      view = stage.view;
+      stage.loaded.then(async () => {
         if (signal.aborted) return;
-        clearTimeout(voiceTimeout);
         if (view.warm && performance.now() < warmDeadline) {
           await view.warm(shots, signal, warmDeadline);
           if (signal.aborted) return;
@@ -181,6 +236,11 @@ export function playCupScene(scene, options = {}) {
         clearTimeout(loadingTimeout);
         if (!document.hidden) sound = createCupSceneSound();
         ready = true;
+        // Draw before the browser can paint the newly attached canvas empty.
+        if (next?.primed && !document.hidden) {
+          cancelAnimationFrame(raf);
+          frame(performance.now());
+        }
       }).catch(failed);
     } catch (error) { failed(error); }
   }).finally(() => { active = null; });

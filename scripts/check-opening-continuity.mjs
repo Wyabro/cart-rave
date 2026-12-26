@@ -260,7 +260,9 @@ try{
   const modes=process.argv.slice(2).filter(a=>a!=="--zero-tolerance"&&a!=="--late"&&a!=="--manager"&&a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
   const list=modes.length?modes:zeroTolerance?["early","mid","last","loss","resume","full"]:late?["return","early","mid","last","loss","resume","full"]:manager?["phase1","phase2","phase3","cold","defeat1","defeat2","defeat5","defeat10","early","mid","loss","last","resume","full"]:dennis?["match","second","retry","early","mid","loss","last","resume","full"]:principle||award||road||lift||snacks||dennis?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
   const out=[];
-  const batch=manager||principle||award||road||lift||snacks||dennis?3:list.length;
+  // The opening may own both WebGL stages for the door cut. Keep the
+  // six fresh profiles from compiling up to twelve scenes simultaneously.
+  const batch=expression||late||zeroTolerance?list.length:3;
   for(let i=0;i<list.length;i+=batch)out.push(...await Promise.allSettled(list.slice(i,i+batch).map(run)));
   for(const [i,r] of out.entries()){
     if(r.status==="rejected"){console.error(list[i],r.reason);process.exitCode=1;continue}

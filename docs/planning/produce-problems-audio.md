@@ -2,7 +2,11 @@
 
 [Story and sound](shift-cups-production.md) · [Shots and exact subtitles](../../src/ui/cupShots.js) · [Scene sound](../../src/ui/cupSceneSound.js) · [Work order](shift-cups-work.md#camp-05)
 
-**New opening.** The [1990s VHS recording sheet](produce-problems-opening.md#recording-and-playback) covers the three narrator takes. The first cut uses Microsoft Zira Desktop for timing. Replace these temporary takes before release. Keep the filenames and check each line against the fixed picture. The earlier assembly music below belongs to the prototype.
+**Another Day at Work · CH1-FILM.** The [three narrator lines](produce-problems-opening.md#recording-and-playback) now use OpenAI Sound performances. The processed takes run 5.50, 4.53 and 6.38 seconds from 18, 25 and 55 seconds. The score and effects also use original Sound recordings. Keep the score, effects and speech independently adjustable. The brochure motif, reversing beeps and confirmation tones remain in the game mixer.
+
+The game and review export read the committed Opus files. To recut the three background tracks, run `node scripts/render-orientation-score.mjs <master-directory>` with FFmpeg and the local WAVs listed in that script. The session masters are under `.diag-captures/ch1film-main/.diag-captures/source/`. The original narrator take and processing notes are under `.diag-captures/ch1film-vo/.diag-captures/narrator/`. Keep them outside the build. The music edit uses clean instrumental sections. Rebuild the hallway mix when replacing the two temporary Scene 2 lines `BR_KAREN_02` and `BR_KEVIN_01`.
+
+**Recording inventory update.** The December 23 audit below predates this revision. It counted 34 active Windows timing takes, including the three replaced here. That leaves 31 active temporary Chapter 1 character lines. The opening score and narration await Wyatt’s listening review.
 
 **Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate. The local cut uses Microsoft Zira Desktop for BR_KAREN_01, BR_KAREN_02 and BR_KAREN_03. It uses Microsoft David Desktop for BR_KEVIN_01 and BR_KEVIN_02. Replace all five temporary Opus files before release. The refrigerator, straw, pages and suspension use synthesized sound.
 
