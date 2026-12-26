@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { playSfx } from "../../src/audioManager.js";
 import { clearArenaPulse, prepareArenaPulse, stepArenaPulse } from "../../src/effects/koPulse.js";
@@ -7,6 +7,7 @@ import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { prepareBlueLightVisuals, updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
 
 vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn() }));
+beforeEach(() => vi.clearAllMocks());
 
 function mockCanvas() {
   const noop = () => {};
@@ -71,6 +72,37 @@ it("reflects the rim toward the camera without moving the rim or resampling terr
     updateBlueLightVisuals(null, scene, 32, 8);
     expect(group.visible).toBe(false);
   } finally {
+    canvas.mockRestore();
+  }
+});
+
+it("pulses on local scoring entry and rearms only after a sustained exit", () => {
+  const canvas = mockCanvas();
+  const scene = new THREE.Scene();
+  const view = { index: 0, zoneX: 2, zoneY: 1, zoneZ: 4, warnRemainingMs: null };
+  const frame = (t, personalInside, driving = true) => updateBlueLightVisuals(
+    { ...view, personalInside }, scene, t, 8, undefined, undefined, driving);
+  try {
+    frame(0, false);
+    frame(16, true);
+    frame(50, true);
+    frame(60, false);
+    frame(120, true);
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("zoneEntry", undefined, { volume: .66 });
+    frame(150, false);
+    frame(530, true);
+    expect(playSfx).toHaveBeenCalledTimes(2);
+    view.index++;
+    frame(650, true);
+    expect(playSfx).toHaveBeenLastCalledWith("zoneMove", undefined, { volume: .75 });
+    frame(700, false);
+    frame(1130, true, false);
+    frame(1146, true);
+    updateBlueLightVisuals(null, scene, 1200, 8);
+    frame(2200, true);
+    expect(playSfx).toHaveBeenCalledTimes(3);
+  } finally {
+    updateBlueLightVisuals(null, scene, 2300, 8);
     canvas.mockRestore();
   }
 });

@@ -6,6 +6,7 @@ import {
   createHelloGate,
   createHelloBootstrapFlush,
   createGameSessionController,
+  buildNetcodeGameBridge,
 } from "../../src/orchestration/gameSession.js";
 import {
   initBootstrap,
@@ -19,6 +20,27 @@ import {
   shuffledClientNpcNames,
 } from "../../src/orchestration/cartIdentity.js";
 import { CART_COLORS } from "../../src/config.js";
+import * as menuSounds from "../../src/ui/menuSounds.js";
+import { setRoundPhase, resetRoundToLobby } from "../../src/stores/gameStore.js";
+
+it("rings one shop bell per Friends lobby arrival batch, never on departure or during play", () => {
+  const sound = vi.spyOn(menuSounds, "playMenuSound").mockReturnValue(null);
+  const { onPlayerConnectionEvents } = buildNetcodeGameBridge(() => null, {});
+  const joined = { kind: "joined", name: "Kevin" };
+  const left = { kind: "left", name: "Karen" };
+  try {
+    resetRoundToLobby();
+    onPlayerConnectionEvents([left]);
+    expect(sound).not.toHaveBeenCalled();
+    onPlayerConnectionEvents([joined, { ...joined, name: "Wayne" }, left]);
+    setRoundPhase("running");
+    onPlayerConnectionEvents([joined]);
+    expect(sound).toHaveBeenCalledExactlyOnceWith("shopBell");
+  } finally {
+    resetRoundToLobby();
+    sound.mockRestore();
+  }
+});
 
 describe("gameSession + bootstrap Rapier lock lifecycle (ORCH-QA-1)", () => {
   afterEach(() => {

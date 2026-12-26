@@ -114,8 +114,9 @@ export function burritoGeometry() {
  * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean, chapter?: number }} progress
  * @param {any[]} [toys]
  * @param {{ coffeeCup?: THREE.Mesh }} [room] Room-owned model, available after the counter loads.
+ * @param {(key: "coffeeDrop" | "trophyKnock" | "fridge", sprite?: string) => void} [onProp]
  */
-export function createBreakRoomDrive(scene, progress, toys = [], room) {
+export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
   const props = new THREE.Group();
   props.name = "BreakRoomProps";
@@ -184,7 +185,10 @@ export function createBreakRoomDrive(scene, progress, toys = [], room) {
       t.spin = gentle ? 2 : 4.8 + dz * 1.2;
       dropped++;
     }
-    if (dropped) announce(dropped > 1 ? "CLEANUP IN THE HALL OF FAME" : "TROPHY DOWN · STILL YOURS");
+    if (dropped) {
+      onProp?.("trophyKnock");
+      announce(dropped > 1 ? "CLEANUP IN THE HALL OF FAME" : "TROPHY DOWN · STILL YOURS");
+    }
   }
 
   // Two draws even for a full spill. Keep the rolled lip and hollow shell
@@ -241,6 +245,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room) {
 
   function orderCoffee() {
     const batch = [1, 4, 12, 23][Math.min(coffeeOrders++, 3)];
+    onProp?.("coffeeDrop", "cups" + batch);
     for (let i = 0; i < batch; i++) {
       const n = i + 23 * (coffeeOrders - 1);
       const c = cups.length < MAX_CUPS ? addProp(0) : cups.shift();
@@ -280,6 +285,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room) {
     hitSide = side;
     if (side === -1 && Math.abs(state.z + 2.35) < 1.1) {
       fridgeOpen = !fridgeOpen;
+      onProp?.("fridge", fridgeOpen ? "open" : "close");
       announce(fridgeOpen ? "STAFF REFRESHMENTS" : "KEEP REFRIGERATED");
     } else if (side === 1 && Math.abs(state.z - 0.6) <= 2.05) {
       rattleShelf(force);

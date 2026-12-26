@@ -13,6 +13,7 @@ import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/
 import { updateCartVisuals } from "../carts/cart.js";
 import { getActiveGamepad } from "../input.js";
 import { playCheckoutBell } from "../sfxSynth.js";
+import { createBreakRoomSounds } from "./breakRoomSounds.js";
 
 const anchors = { clock: -5.9, schedule: -3.1, locker: 3.1, arcade: 5.9 };
 const deadZone = n => Math.abs(n) > .18 ? n : 0;
@@ -70,7 +71,8 @@ export function createBreakRoomView(canvas, progress, actions) {
   const toys = [];
   const assets = new Set();
   const abort = new AbortController();
-  let drive = createBreakRoomDrive(scene, progress, toys, room);
+  const sounds = createBreakRoomSounds();
+  let drive = createBreakRoomDrive(scene, progress, toys, room, sounds.play);
   let lunches = 0;
 
   function stock(owner, model, index, x, y, z, h, r) {
@@ -139,6 +141,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       gary.hub.position.set(-5, .01, .15);
       gary.hub.scale.setScalar(.285);
       gary.hub.rotation.y = -2.35;
+      sounds.play("miniGary");
     }
   }
   const ready = Promise.all([
@@ -233,7 +236,8 @@ export function createBreakRoomView(canvas, progress, actions) {
     // The microwave dings once for each lunch it gives up.
     if (drive.lunchesServed > lunches) playCheckoutBell();
     lunches = drive.lunchesServed;
-    room.update(dt, elapsed, drive.fridgeOpen, drive.lunchOpen);
+    const passing = room.update(dt, elapsed, drive.fridgeOpen, drive.lunchOpen);
+    if (passing && !canvas.closest("[data-library]")) sounds.play("cartReturn");
 
     const shift = anchors[selected] || 0;
     const lerp = progress.reducedMotion || elapsed < .01 ? 1 : 1 - Math.exp(-dt * 10);
@@ -276,7 +280,8 @@ export function createBreakRoomView(canvas, progress, actions) {
           toy.mesh.rotation.set(0,toy.yaw,0);
           toy.loose=false;
         }
-        drive = createBreakRoomDrive(scene, progress, toys, room);
+        sounds.stopProps();
+        drive = createBreakRoomDrive(scene, progress, toys, room, sounds.play);
         gary?.dispose();
         gary = null;
         loadingGary = false;
@@ -287,6 +292,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
+      sounds.dispose();
       abort.abort();
       for (const rival of staff.values()) rival.dispose();
       for (const toy of toys) toy.mesh.removeFromParent();

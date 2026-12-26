@@ -271,7 +271,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   const localSlotIndexThisFrame = deps.getLocalSlotIndex();
   const netSlotsForFrame = deps.getNetSlots();
   const roundState = deps.getRoundState();
-  updateBillboardMatch(roundState.phase === "running", roundState.isSuddenDeath);
+  const inRunningPhase = roundState.phase === "running";
+  const driver = inRunningPhase && !frameCtx.followSpectator ? allCarts?.[localSlotIndexThisFrame] : null;
+  const driving = !!driver?.mesh?.visible && !driver.isShattering && !driver.respawnAtMs && !driver.isSuddenDeathSpectator;
+  updateBillboardMatch(inRunningPhase, roundState.isSuddenDeath);
 
   // * PERF-CLASSIC-IGPU-1: four ?diag vis buckets. Ordinary play skips the now()
   // * pair. F8 loopRound.vis*MeanMs names which slice owns Classic's extra vis ms.
@@ -323,6 +326,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.CONFIG.modes.blueLightSpecial.radiusM,
       deps.getFloorY,
       deps.camera?.position,
+      driving,
     );
     updateStaffRefreshmentsRound(
       deps.scene,
@@ -343,7 +347,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * stop, local/host meshes blend back to the live physics pose over ~120ms; remote
   // * meshes self-recover through their existing per-frame lerp.
   const hitStop = deps.getHitStop ? deps.getHitStop() : null;
-  const inRunningPhase = roundState.phase === "running";
   const hitStopActive = Boolean(hitStop && inRunningPhase && now < hitStop.until);
   const hitStopBlending = Boolean(
     hitStop && inRunningPhase && !hitStopActive && now < hitStop.blendUntil,
@@ -352,8 +355,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // Sync render meshes from physics (or from net targets for remote non-host carts).
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
-  const driver = inRunningPhase && !frameCtx.followSpectator ? allCarts[localSlotIndexForFrame] : null;
-  const driving = driver?.mesh?.visible && !driver.isShattering && !driver.respawnAtMs && !driver.isSuddenDeathSpectator;
   if (!driving) resetCartSounds();
   let rollSpeed = 0;
   const intro = deps.camera?.userData?.cinematicState?.intro;

@@ -1,9 +1,9 @@
 import { fadeOutSfx, playSfx, registerSfx } from "../audioManager.js";
 
-// Sound Check 07 levels, relative to the player's effects volume.
+// Audition levels, relative to the player's effects volume.
 const gains = {
   dialTick: .56, scanBeep: .74, cardFlip: .67, ratchet: .78,
-  punchIn: .86, playHead: .86, refund: .94, badCredit: .94,
+  punchIn: .86, playHead: .86, refund: .94, badCredit: .94, shopBell: .76,
 };
 
 // The second take swaps stereo channels so it travels back without reversing the hit.

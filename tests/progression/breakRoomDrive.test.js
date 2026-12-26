@@ -7,13 +7,14 @@ function room(extra = {}, stock) {
   const progress = Object.freeze({
     completed: 5, wins: 2, places: Object.freeze([2, 1, 3, 1, 4]), reducedMotion: false, ...extra,
   });
-  const drive = createBreakRoomDrive(scene, progress, [], stock);
+  const onProp = vi.fn();
+  const drive = createBreakRoomDrive(scene, progress, [], stock, onProp);
   const props = scene.getObjectByName("BreakRoomProps").children;
   const advance = (ticks, throttle = 0, steer = 0, boost = false) => {
     for (let i = 0; i < ticks; i++) drive.step(1 / 120, { throttle, steer, boost });
     return { ...drive.step(0, {}) };
   };
-  return { scene, drive, progress, props, advance };
+  return { scene, drive, progress, props, advance, onProp };
 }
 
 describe("break room drive", () => {
@@ -31,12 +32,14 @@ describe("break room drive", () => {
   });
 
   it("opens the fridge from the clear aisle and shuts it on a second hit", () => {
-    const {drive,advance}=room();
+    const {drive,advance,onProp}=room();
     const state=drive.step(0,{});
     for(const open of [true,false]){
       Object.assign(state,{x:-5.4,z:-2.35,yaw:Math.PI/2});
       advance(54,1);
       expect(drive.fridgeOpen).toBe(open);
+      expect(onProp).toHaveBeenCalledExactlyOnceWith("fridge", open ? "open" : "close");
+      onProp.mockClear();
       advance(40,-1);
     }
     drive.dispose();
@@ -117,7 +120,7 @@ describe("break room drive", () => {
   });
 
   it.each([false, true])("tumbles every earned trophy and restores it on reentry, reduced motion %s", reducedMotion => {
-    const { scene, drive, progress, props, advance } = room({ reducedMotion });
+    const { scene, drive, progress, props, advance, onProp } = room({ reducedMotion });
     const original = props.map(t => t.position.clone());
     expect(original).toHaveLength(5);
     expect(original.every(p => p.y > 1.12)).toBe(true);
@@ -125,6 +128,7 @@ describe("break room drive", () => {
     expect(props[0].geometry).not.toBe(props[1].geometry);
     advance(54, 0, 1);
     expect(advance(155, 1).notice).toContain("HALL OF FAME");
+    expect(onProp).toHaveBeenCalledExactlyOnceWith("trophyKnock");
     expect(props.every(t => t.position.x < 7.02 && t.rotation.x > 0)).toBe(true);
     expect(advance(420).notice).toBe("");
     for (const t of props) {
@@ -149,9 +153,10 @@ describe("break room drive", () => {
   });
 
   it("does not grant a trophy by hitting the empty shelf", () => {
-    const { props, advance } = room({ completed: 0, wins: 0, places: [] });
+    const { props, advance, onProp } = room({ completed: 0, wins: 0, places: [] });
     advance(54, 0, 1);
     expect(advance(160, 1).notice).toContain("EMPTY SHELF");
+    expect(onProp).not.toHaveBeenCalled();
     expect(props).toHaveLength(0);
   });
 
@@ -233,7 +238,7 @@ describe("break room drive", () => {
   });
 
   it("requires separate coffee orders, reuses cups and clears them on exit", () => {
-    const { scene, drive, props, advance } = room({ completed: 0 });
+    const { scene, drive, props, advance, onProp } = room({ completed: 0 });
     advance(62, 0, -1);
     expect(advance(155, 1).notice).toContain("COFFEE");
     advance(30, 1);
@@ -245,6 +250,7 @@ describe("break room drive", () => {
       expect(props).toHaveLength(count);
     }
     advance(440);
+    expect(onProp.mock.calls).toEqual([1,4,12,23,23,23].map(n => ["coffeeDrop", "cups" + n]));
     expect(new Set(props.map(cup => cup.geometry)).size).toBe(1);
     expect(props.every(cup => cup.position.y < 0.2 && cup.position.y > 0)).toBe(true);
     drive.dispose();

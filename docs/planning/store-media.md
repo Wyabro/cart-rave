@@ -6,13 +6,13 @@ Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady mode
 
 ## Current media inventory
 
-The [inventory](store-media.sha256) records 383 files in `public` and `src`. The web and Windows builds ship 374. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
+The [inventory](store-media.sha256) records 392 files in `public` and `src`. The web and Windows builds ship 383. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
 
 **TOOLS-28.** Compared with `0bb40415`, 61 files changed, 18 paths were added and five retired. The five SFX-07 clips already had matching entries.
 
 | Group | Reviewed changes |
 |---|---|
-| Menu and Break Room audio | SFX-08 adds eight edited Sound Check 07 effects under `public/sounds/menu/`. Card flip contains both stereo directions. |
+| Menu and Break Room audio | SFX-08 adds eight edited Sound Check 07 effects under `public/sounds/menu/`. Card flip contains both stereo directions. SFX-09 adds six more menu effects and three gameplay effects from Sound Check 08. |
 | Baskets | `1cd72a30` and `9be32ec6` updated 12 cards and 11 GLBs. The [basket loader](../../src/effects/groceryDefinitions.js) now uses five replacement grocery exports and a new soup model in `models/baskets/groceries/`. The [campaign soup](../../src/levels/produceProps.js) remains separate. |
 | Chapter 1 images | `7f9c95e0` and `e6d0fe23` updated the family, offer and portrait images and added `team.webp` for the [opening revision](produce-problems-opening.md#revision-3--ch1-film). |
 | Chapter 1 audio | `9a18231a`, `774d313c`, `8c2ccf83`, `be698f7f` and `5a7e7ae1` replaced 34 dialogue clips and the opening score. They added the opening effects and hallway mix plus nine scene effects tracks. See the [recording sheet](produce-problems-audio.md) and [audio credits](../reference/CREDITS.md). |

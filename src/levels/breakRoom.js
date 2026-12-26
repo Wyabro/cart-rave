@@ -1991,6 +1991,7 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
     door.position.y=p.reducedMotion || !elapsedSeconds ? target : THREE.MathUtils.damp(door.position.y,target,9,dtSeconds);
     const t=p.reducedMotion ? 0 : elapsedSeconds;
     const loop=t%29;
+    const previousX=train.position.x;
     train.position.set(p.reducedMotion ? -.88 : loop*1.18-6.91,0,-6.93);
     train.visible=loop<8.8;
     if(train.visible)carts?.roll(loop*1.18);
@@ -2007,6 +2008,8 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
       // Restrict the occasional brownout to a single overhead fixture.
       tube.intensity=14-6*Math.exp(-Math.pow(((t%13)-6.3)*8,2));
     }
+    // The middle of the four-second pass lines up with the middle cart in the window.
+    return !p.reducedMotion && train.visible && previousX < -5.1 && train.position.x >= -5.1;
   }
   update(0,0);
   function setDriving() {

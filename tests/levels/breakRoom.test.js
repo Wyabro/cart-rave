@@ -214,7 +214,7 @@ describe("Employee break room", () => {
     const cart = room.scene.getObjectByName("Cart return");
     const tube = room.scene.getObjectByName("Old fluorescent");
     const initial = cart.position.clone();
-    room.update(.01, 6.3);
+    expect(room.update(.01, 6.3)).toBe(false);
     expect(tube.intensity).toBe(14);
     room.update(.01, 20);
     expect(cart.position).toEqual(initial);
@@ -225,11 +225,15 @@ describe("Employee break room", () => {
   it("passes the window, then leaves it clear without affecting the lights when flashes are off", () => {
     const room = buildBreakRoom({ flashes: false });
     const train = room.scene.getObjectByName("Cart return");
-    room.update(.016, 6.3);
+    expect(room.update(.016, 1.5)).toBe(false);
+    expect(room.update(.016, 1.6)).toBe(true);
+    expect(room.update(.016, 6.3)).toBe(false);
     expect(Math.abs(train.position.x)).toBeLessThan(1);
     expect(room.scene.getObjectByName("Old fluorescent").intensity).toBe(14);
     room.update(.016, 10);
     expect(train.visible).toBe(false);
+    expect(room.update(.016, 29.1)).toBe(false);
+    expect(room.update(.016, 30.6)).toBe(true);
     room.dispose();
   });
 

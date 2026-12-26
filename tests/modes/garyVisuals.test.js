@@ -34,6 +34,13 @@ it("plays one fruit slap on deflection and keeps Gary's slip and restock cues", 
     display.update(fight);
     expect(play).toHaveBeenCalledExactlyOnceWith("bananaReturn", undefined, { volume: .94 });
     expect(bell).not.toHaveBeenCalled();
+    play.mockClear();
+    fight.cues.push("launch", "repair");
+    display.update(fight);
+    display.update(fight);
+    expect(play.mock.calls).toEqual([
+      ["bananaLaunch", undefined, { volume: .88 }], ["armorRepair", undefined, { volume: .79 }],
+    ]);
     fight.cues.push("slip", "restock");
     display.update(fight);
     expect(play).toHaveBeenLastCalledWith("bananaSlip");

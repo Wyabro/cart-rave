@@ -1,6 +1,7 @@
 // gameSession.js — connect → play → teardown → in-tab menu return
 
 import * as GameState from "../stores/gameStore.js";
+import { playMenuSound } from "../ui/menuSounds.js";
 import { getNetcode } from "../netcode/load.js";
 import { SESSION_KEYS, sessionRemove } from "../utils/storage.js";
 import { trackEvent, trackGlitchEvent } from "../analytics/analytics.js";
@@ -356,6 +357,10 @@ export function buildNetcodeGameBridge(getContext, session, onFirstHello = null)
     onPlayerConnectionEvents: (events) => {
       for (const e of events) {
         window.CartRave?.showConnectionToast?.(e.kind, e.name);
+      }
+      // Netcode already filtered these to other humans in Friends. Ring once per arrival batch.
+      if (GameState.getRoundState().phase === "lobby" && events.some(e => e.kind === "joined")) {
+        playMenuSound("shopBell");
       }
     },
     applyRemoteDirective: (data) => getContext()?.applyRemoteDirective?.(data),

@@ -202,6 +202,8 @@ function build(radius) {
 /** @type {ReturnType<typeof build> | null} */
 let zone = null;
 let lastZone = null;
+/** @type {number | null} */
+let outsideSince = null;
 
 function ensureZone(radiusM) {
   if (zone && Math.abs(zone.radius - radiusM) > 0.01) {
@@ -292,15 +294,28 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
  * @param {number} radiusM
  * @param {(x: number, z: number) => number | null} [getFloorY]
  * @param {THREE.Vector3} [eye] Camera position in world space.
+ * @param {boolean} [driving] Whether the local player controls a live cart.
  * @returns {void}
  */
-export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, eye) {
+export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, eye, driving = true) {
   if (!view || !scene) {
     lastZone = null;
+    outsideSince = null;
     if (zone) zone.group.visible = false;
     return;
   }
   const { group, reflection, active, next, pointer, label } = ensureZone(radiusM);
+  // Use the scoring flag for the local slot. A moving ring can land under a stationary cart.
+  // Require a real exit before replaying a pulse at a chattering boundary.
+  if (!driving) outsideSince = null;
+  else if (group.parent !== scene || view.index !== lastZone) {
+    outsideSince = view.personalInside ? null : -Infinity;
+  } else if (!view.personalInside) {
+    outsideSince ??= nowMs;
+  } else {
+    if (outsideSince != null && nowMs - outsideSince >= 300) playSfx("zoneEntry", undefined, { volume: .66 });
+    outsideSince = null;
+  }
   if (group.parent === scene && lastZone != null && view.index !== lastZone) {
     if (view.index != null && view.index > lastZone) playSfx("zoneMove", undefined, { volume: .75 });
     zoneSparks(scene, view, radiusM);

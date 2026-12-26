@@ -21,7 +21,7 @@ function sound(cue) {
     case "splat": playGrocerySpill(5, 1); playSfx("clang", undefined, {rate: .62, volume: .75}); break;
     case "shrug": playSfx("clang", undefined, {rate: .48, volume: .8}); break;
     case "litter": playSfx("hop", undefined, {rate: 1.35, volume: .35}); break;
-    case "launch": playSfx("hop", undefined, {rate: .86, volume: .6}); break;
+    case "launch": playSfx("bananaLaunch", undefined, {volume: .88}); break;
     case "return": playSfx("bananaReturn", undefined, {volume: .94}); break;
     case "dazed": playCheckoutBell(2); playSfx("clang", undefined, {rate: .8, volume: .6}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.15, volume: .8}); break;
@@ -30,7 +30,7 @@ function sound(cue) {
     case "promote": playGrocerySpill(12, 1); playRamSurge("heavy", 1); break;
     case "recover": playSfx("hop", undefined, {rate: 1.5, volume: .4}); break;
     case "winded": playSfx("ventWhoosh", undefined, {rate: 1.3, volume: .35}); break;
-    case "repair": playSfx("clang", undefined, {rate: 1.4, volume: .4}); break;
+    case "repair": playSfx("armorRepair", undefined, {volume: .79}); break;
     case "restock": playCheckoutBell(1); break;
     case "cold": playSfx("ventWhoosh", undefined, {volume: .7}); break;
     case "hit": case "block": playSfx("clang", undefined, {volume: .55}); break;
