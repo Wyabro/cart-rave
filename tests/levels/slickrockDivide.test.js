@@ -576,13 +576,14 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         if (!obj.isMesh) return;
         const pos = obj.geometry?.getAttribute?.("position");
         if (!pos) return;
+        // One check per mesh: three per vertex added seconds.
+        let broken = 0;
         for (let i = 0; i < pos.count; i++) {
           const y = pos.getY(i);
-          expect(Number.isFinite(pos.getX(i))).toBe(true);
-          expect(Number.isFinite(y)).toBe(true);
-          expect(Number.isFinite(pos.getZ(i))).toBe(true);
+          if (!Number.isFinite(pos.getX(i)) || !Number.isFinite(y) || !Number.isFinite(pos.getZ(i))) broken++;
           if (obj.name === "slickrock-canyon-floor" && y < basinMinY) basinMinY = y;
         }
+        expect(broken, `${obj.name} has vertices that are not finite`).toBe(0);
       });
       expect(basinMinY).toBeLessThanOrEqual(SLICKROCK_BASIN_Y);
 
@@ -945,5 +946,6 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     } finally {
       stub.restore();
     }
-  }, 15_000);
+  // Builds the whole level twice, which a busy CI machine can take over 15 s to do.
+  }, 30_000);
 });

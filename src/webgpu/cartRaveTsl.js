@@ -62,6 +62,7 @@ import {
   smoothstep,
   step,
 } from "three/tsl";
+import { scaleMirror } from "./sceneScale.js";
 import { FOIL_LAMBDA_MIN_NM, FOIL_LAMBDA_SPAN_NM, FOIL_SIGMA } from "../carts/cartPatternConfig.js";
 
 /**
@@ -848,6 +849,7 @@ export function createRecordReflectorTsl(geo, opts) {
   // can reuse the mirror's reduced light key after the full lights are restored.
   const mirrorLighting = new Lighting();
   const reflectorBase = reflection.reflector;
+  scaleMirror(reflectorBase);
   if (typeof reflectorBase?.updateBefore === "function") {
     const baseUpdateBefore = reflectorBase.updateBefore.bind(reflectorBase);
     reflectorBase.updateBefore = function cartFirstReflectorUpdate(frame) {

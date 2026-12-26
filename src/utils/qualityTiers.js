@@ -257,6 +257,13 @@ export function setOutputHeightCap(height) {
   outputHeightCap = height > 0 ? height : 0;
 }
 
+/** Screen pixels per CSS pixel at full scale, within the tier's and the player's limits. */
+function outputPixelRatio(/** @type {number} */ cssH, /** @type {QualityKnobs} */ knobs) {
+  const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+  const ratio = Math.min(dpr, knobs.pixelRatioCap);
+  return outputHeightCap && cssH > 0 ? Math.min(ratio, outputHeightCap / cssH) : ratio;
+}
+
 /**
  * Effective drawing-buffer pixel ratio for the in-game renderer. Caps DPR to the
  * tier, folds in sub-native renderScale (tier × the watchdog session mul), applies the
@@ -283,6 +290,25 @@ export function effectivePixelRatio(cssW, cssH, softwareActive = false, knobs = 
     if (cap < pixelRatio) pixelRatio = cap;
   }
   return pixelRatio;
+}
+
+/**
+ * Splits {@link effectivePixelRatio} for a renderer that can upscale: the output keeps
+ * the screen's resolution and only the scene shrinks. Above full scale both grow together.
+ *
+ * @param {number} cssW
+ * @param {number} cssH
+ * @param {boolean} upscales Whether the scene can be drawn smaller than the output.
+ * @param {boolean} [softwareActive=false]
+ * @param {QualityKnobs} [knobs]
+ * @returns {{ pixelRatio: number, sceneScale: number }}
+ */
+export function renderResolution(cssW, cssH, upscales, softwareActive = false, knobs = getQualityKnobs()) {
+  const drawn = effectivePixelRatio(cssW, cssH, softwareActive, knobs);
+  // Low draws straight to the screen, past the upscaler.
+  if (!upscales || softwareActive || knobs.composerBypass) return { pixelRatio: drawn, sceneScale: 1 };
+  const output = outputPixelRatio(cssH, knobs);
+  return drawn < output ? { pixelRatio: output, sceneScale: drawn / output } : { pixelRatio: drawn, sceneScale: 1 };
 }
 
 /** @returns {boolean} whether another render-scale step-down remains */
