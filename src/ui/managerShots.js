@@ -43,17 +43,24 @@ export function directManager(steady=false){
   track("dolly","refrigeration",[.55,4.71,1]);
   track("examine","inspection",[.1,.59,1],[1.21,.43,.55],[2.14,.84,0]);
   track("mark","checklist",[.42,.38,.4],[.8,.29,1]);
+  track("give","checklist",[.42,.35,-.022],[.8,.31,.038],[1.11,.26,0]);
   track("door","shutter",[0,.81,1,"power2.in"],[.81,.14,.94],[.95,.18,1]);
   track("peek","shutter",[1.06,.48,1]);
   track("dark","closing",[.12,.42,1]);
   track("clock","closing",[.57,.62,1]);
+  track("tick","closing",[.48,.09,1],[1.48,.09,2],[2.48,.09,3]);
   track("advance","manager",[.06,.72,1,"power2.out"]);
+  // Gary appraises the returning player before he squares his wheels.
+  track("appraise","manager",[.35,.36,1],[1.08,.32,0]);
+  track("nod","manager",[1.46,.24,1],[1.7,.46,0]);
+  track("brace","manager",[.18,.38,1],[1.32,.5,0]);
   track("roll","banana",[0,1.45,1,"power1.out"],[1.45,.14,.989],[1.59,.2,1]);
   track("dismay","banana",[1.67,.63,.74],[2.62,.38,1]);
   track("read","banana",[1.47,.34,1],[2.31,.24,.14],[2.56,.31,1],[3.83,.63,0]);
   track("print","classified",[.14,1.47,1,"power1.inOut"]);
   track("lean","classified",[.32,1.41,1],[3.2,.38,0]);
   track("badge","classified",[3.76,.31,1,"power3.in"],[4.07,.13,.91],[4.2,.16,1]);
+  track("swing","classified",[3.77,.25,-.075],[4.02,.1,.031],[4.12,.14,-.014],[4.26,.16,0]);
   track("turn","classified",[4.59,.62,1]);
   track("photo","classified",[6.31,.95,1]);
   track("tug","classified",[6.6,3.32,1,"none"]);
@@ -64,26 +71,32 @@ export function directManager(steady=false){
     const {_gsap,...state}=/** @type {Record<string,number>} */(c);
     const id=b.id,e=t-b.startSec,v=t-22.35;
     let camera=[0,.85,5.3,0,1.26,0,37],focus=null;
-    let pitch=0,yaw=0,z=0,glance=0;
+    let pitch=0,yaw=0,z=0,glance=0,adjust=0,toe=0;
     if(id==="refrigeration"){
       const d=steady?0:c.dolly;
       camera=[-1.72+1.16*d,.61+.21*d,4.77-.97*d,0,1.16+.34*c.rise,0,40-2*d];
       pitch=.055*c.rise;focus=[3.9-.96*d,.88,3];
+      adjust=.044*(c.rise-c.lift);
       if(e>2.76&&e<3.52){camera=[-1.66,2.83,.17,-.77,2.42,-.81,27];focus=[1.38,.29,5];}
     }else if(id==="inspection"){
       camera=[-.53,.68,3.41,-.28,1.21,.8,39];
-      pitch=-.11*c.examine;glance=.37*c.examine;focus=[2,.66,4];
+      pitch=-.11*c.examine;glance=.37*c.examine;adjust=-.048*c.examine;focus=[2,.66,4];
     }else if(id==="checklist"){
       camera=e<1.36?[-1.55,1.45,2.38,-1.24,.97,1.17,34]:[-1.5,1.42,3.51,-.42,1.17,.85,36];
-      glance=.58*(1-c.mark);pitch=-.055*(1-c.mark);
+      glance=.58*(1-c.mark);pitch=-.055*(1-c.mark);adjust=-.04*(1-c.mark);
     }else if(id==="shutter"){
       camera=[0,.28,4.51,0,1.41,1,39];z=-.81+.68*c.peek;
+      adjust=-.058*c.door+.062*c.peek;pitch=-.064*(c.door-c.peek);
     }else if(id==="closing"){
       camera=[.63,1.42,4.75,.76,1.52,-.69,39];yaw=.71*c.clock;pitch=.13*c.clock;glance=-.56*c.clock;
+      adjust=.048*c.clock;
     }else if(id==="manager"){
       z=-.73+.73*c.advance;camera=[1.15,.96,4.46,0,1.23,0,39];
+      glance=-.43*c.appraise;adjust=-.044*c.appraise+.029*c.nod;
+      pitch=-.072*c.nod;toe=steady?0:.31*c.brace;
     }else{
       pitch=-.117*c.read-.072*c.lean;glance=.44*c.read-.55*c.lean-.54*c.turn;
+      adjust=-.038*c.read-.022*c.dismay+.022*c.turn;
       if(v<1.43)camera=[-1.99,.34,3.63,-.73,.32,1.43,31];
       else if(v<2.23){camera=[-.87,.54,1.97,-.735,.156,.968,36];focus=[.82,.24,4];}
       else if(v<5){camera=[-.41,1.39,2.73,0,1.25,.84,37];focus=[1.59,.39,4];}
@@ -97,7 +110,7 @@ export function directManager(steady=false){
     }
     // Gary occupies the left bay. The display insert uses Scene 3's world mark.
     if(v<10||v>=11.14){camera[0]-=2;camera[3]-=2;}
-    return {...state,t,id,elapsed:e,camera,focus,pitch,yaw,z,glance,light:0,sip:0};
+    return {...state,t,id,elapsed:e,camera,focus,pitch,yaw,z,glance,adjust,toe,light:0,sip:0};
   }
   return {renderAt,dispose:()=>timeline.kill()};
 }
