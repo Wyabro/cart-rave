@@ -252,7 +252,7 @@ process.exit(0);
 async function timeScales(page, scale) {
   return page.evaluate(async scale => {
     const { composer } = window.review.latest, { renderer } = composer, full = renderer.getPixelRatio();
-    const { scenePass, timer } = window.reviewPasses, detail = scenePass.contextNode;
+    const { timer } = window.reviewPasses;
     const start = performance.now();
     const frame = async () => {
       timer.begin();
@@ -262,18 +262,16 @@ async function timeScales(page, scale) {
       return (await taken).delta;
     };
     const setups = {
-      full: [full, 1, detail], fullPlainTextures: [full, 1, null],
-      stretched: [full * scale, 1, null], upscaled: [full, scale, detail],
+      full: [full, 1], upscaled: [full, scale], stretched: [full * scale, 1],
     };
     const kept = Object.fromEntries(Object.keys(setups).map(name => [name, []])), switchMs = {};
-    for (let round = 0; round < 5; round += 1) for (const [name, [ratio, drawn, context]] of Object.entries(setups)) {
+    for (let round = 0; round < 9; round += 1) for (const [name, [ratio, drawn]] of Object.entries(setups)) {
       const before = performance.now();
       renderer.setPixelRatio(ratio);
       composer.setSceneScale(drawn);
-      scenePass.contextNode = context;
       await frame();
       if (round < 1) switchMs[name] = Math.round(performance.now() - before);
-      for (let i = 0; i < 110; i += 1) {
+      for (let i = 0; i < 75; i += 1) {
         const ms = await frame(), { round: match, camera, carts, slot } = window.review.latest;
         if (round && i > 20 && match.phase === "running" && camera.userData.cameraMode === "follow" && !carts[slot].respawnAtMs) kept[name].push(ms);
       }

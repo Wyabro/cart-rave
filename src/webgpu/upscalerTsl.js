@@ -9,7 +9,7 @@
 import TAAUNode from "three/examples/jsm/tsl/display/TAAUNode.js";
 import { clipAABB, flickerReduction, sampleCurrentDepth } from "three/examples/jsm/tsl/utils/TAAUtils.js";
 import {
-  context, float, Fn, ivec2, max, min, OnAfterRenderPipeline, OnBeforeRenderPipeline, safeHalfFloat, uv, vec2, vec4,
+  context, exp, float, Fn, ivec2, luminance, max, min, mix, OnAfterRenderPipeline, OnBeforeRenderPipeline, safeHalfFloat, uv, vec2, vec4,
 } from "three/tsl";
 
 const node = (/** @type {any} */ value) => value;
@@ -94,13 +94,16 @@ class SceneUpscaler extends Base {
       // Lanczos2 over the nine closest texels, as in FSR 2. Narrower while there is a history to fill gaps.
       const kernel = node(usable.select(vec2(history.size()).div(drawnSize).min(1.99), vec2(1))).toConst();
       const sum = vec4(0).toVar(), weight = float(0).toVar();
+      const softSum = vec4(0).toVar(), softWeight = float(0).toVar();
       const first = vec4(0).toVar(), second = vec4(0).toVar();
       /** @type {any} */
       let centre, low, high;
       for (const [x, y] of [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
         const texel = node(ivec2(closest).add(ivec2(x, y)));
-        const away = p.sub(vec2(texel).add(0.5).add(this._jitterOffset)).mul(kernel);
+        const offset = node(p.sub(vec2(texel).add(0.5).add(this._jitterOffset))).toConst();
+        const away = offset.mul(kernel);
         const d2 = away.dot(away).toConst();
+        const softW = exp(offset.dot(offset).mul(-2.29)).toConst();
         const taper = d2.mul(0.25).oneMinus().max(0);
         const w = d2.oneMinus().mul(taper.mul(taper).mul(taper)).toConst();
         const color = node(safeHalfFloat(this.beautyNode.load(texel.clamp(ivec2(0), ivec2(drawn).sub(1))))).toConst();
@@ -109,16 +112,24 @@ class SceneUpscaler extends Base {
         high = high ? max(high, color) : color;
         sum.addAssign(color.mul(w));
         weight.addAssign(w);
+        softSum.addAssign(color.mul(softW));
+        softWeight.addAssign(softW);
         first.addAssign(color);
         second.addAssign(color.mul(color));
       }
       const covered = node(weight.greaterThan(1e-5));
-      const current = node(covered.select(sum.div(weight.max(1e-5)).clamp(low, high), centre));
+      const crisp = node(covered.select(sum.div(weight.max(1e-5)).clamp(low, high), centre));
 
       const mean = first.div(9);
       const motion = node(at.sub(last).mul(drawnSize).length().div(this.maxVelocityLength)).saturate();
       const spread = second.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(motion.oneMinus().pow2().mul(0.5).add(0.5));
       const kept = clipAABB(mean, safeHalfFloat(sharpSample(history, last)), mean.sub(spread), mean.add(spread));
+
+      // One frame has gaps, which show as sparkle on spinning tyres and as steps along
+      // a lamp's edge. Blend the neighbours in there instead.
+      const brightness = (/** @type {any} */ color) => node(luminance(color.rgb));
+      const top = brightness(high), glare = top.smoothstep(1, 3).mul(top.sub(brightness(low)).div(top.add(0.02)));
+      const current = mix(crisp, softSum.div(softWeight), max(motion.smoothstep(0.03, 0.1), glare));
 
       const share = node(covered.select(weight.mul(kernel.x).mul(kernel.y), 0)).mul(this.currentFrameWeight);
       return flickerReduction(current, kept, node(usable).select(share.add(motion).saturate(), 1));

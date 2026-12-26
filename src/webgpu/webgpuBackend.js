@@ -69,7 +69,7 @@ import { getDebugParams } from "../utils/debugParams.js";
 import { arenaLighting } from "./lightingTsl.js";
 import { motionBlur, texel } from "./motionBlurTsl.js";
 import { upscale } from "./upscalerTsl.js";
-import { outputTextureDetail, sceneScale, scaleMirror } from "./sceneScale.js";
+import { sceneScale, scaleMirror } from "./sceneScale.js";
 import { supportsArenaLighting } from "../graphics/arenaLighting.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
@@ -487,7 +487,6 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
   scenePass.setMRT(sceneMrt);
   sceneScale.value = 1;
-  if (opts.temporalAA) scenePass.contextNode = outputTextureDetail();
   const beauty = scenePass.getTextureNode("output");
   // Resolve scene motion before bloom, grading, screen effects and HUD.
   // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
