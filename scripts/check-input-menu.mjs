@@ -43,6 +43,7 @@ async function check(page, platform) {
     await page.screenshot({ path: `.diag-captures/${platform}-rush.jpg` });
     await page.click('[data-cmd="back"]');
     await settings.click();
+    await page.click('[data-settings-tab="controls"]');
     assert.ok(await test.isDisabled());
     await page.evaluate(() => window.pads.push({
       id: "DualSense Wireless Controller (simulated)", index: 0, connected: true,
@@ -68,6 +69,7 @@ async function check(page, platform) {
     await ready();
     await page.click('[data-cmd="back"]');
     await settings.click();
+    await page.click('[data-settings-tab="controls"]');
     assert.equal(await strength.inputValue(), "95");
     assert.ok(await strength.isDisabled());
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");

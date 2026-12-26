@@ -587,7 +587,7 @@ html:root {
       border-top:1px solid var(--rule); padding:clamp(7px,1.3vh,18px) 0 0; gap:10px;
     }
     .cr-screen-hint { background:none; border:0; color:var(--muted); padding-block:0 1vh }
-    .cr-screen-hint-item { color:var(--muted); font:700 12px var(--label) }
+    .cr-screen-hint-item { color:var(--muted); font:700 14px var(--label) }
     @media(max-width:700px),(max-height:600px) {
       .cr-screen { padding-top:max(env(safe-area-inset-top),10px); padding-bottom:max(env(safe-area-inset-bottom),8px);
         grid-template-rows:auto minmax(0,1fr) auto; gap:6px }
@@ -605,19 +605,22 @@ html:root {
     --edge:clamp(20px,5.6vw,146px);
     background:linear-gradient(95deg,#090910f7,#090910c9 65%,#0e0d16b5),
       linear-gradient(#07071066,#070710aa 72%,#070710ff);
-    .cr-screen { gap:clamp(12px,2vh,34px); grid-template-rows:auto minmax(0,1fr) auto; padding-block:4dvh }
+    .cr-screen { gap:clamp(12px,2vh,34px); grid-template-rows:auto auto minmax(0,1fr) auto; padding-block:4dvh }
+    .cr-settings-tabs {
+      grid-row:2; display:flex; gap:clamp(4px,1vw,20px); min-width:0; border-bottom:1px solid var(--rule);
+      button {
+        padding:.55em .9em; min-height:44px; color:var(--muted); background:none; border:0; cursor:pointer;
+        border-bottom:4px solid transparent; font:400 var(--text)/1.1 var(--head);
+        &:hover { color:var(--ink) }
+        &[aria-selected=true] { color:var(--ink); border-color:var(--action) }
+      }
+    }
     .cr-screen-title { font-size:clamp(36px,min(5vw,8vh),96px); letter-spacing:-.035em }
     .cr-screen-panels {
-      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-      grid-template-rows:auto auto auto; gap:3vh 6vw; padding:4px; align-self:center;
+      grid-row:3; display:block; padding:4px 1em 4px 4px; align-self:stretch;
     }
-    .cr-screen-card { grid-column:auto; background:none; border-radius:0; box-shadow:none; border:0; padding:0; gap:5px; min-width:0 }
-    .cr-screen-card:has(#cr-settings-gfx-hd) { grid-area:2/1 }
-    .cr-screen-card:has(#cr-settings-ctl-hd) { grid-area:1/2/3/3 }
-    .cr-screen-card:has(#cr-settings-privacy-hd) {
-      grid-area:3/1/4/-1; display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 2vw;
-      border-top:1px solid var(--rule); align-items:center; padding-top:1vh;
-    }
+    [hidden] { display:none !important }
+    .cr-screen-card { max-width:clamp(560px,62vw,1500px); background:none; border-radius:0; box-shadow:none; border:0; padding:0; gap:5px; min-width:0 }
     .cr-screen-card-hd {
       display:flex; align-items:center; justify-content:start; gap:.6em;
       padding:0 0 .42em; border-bottom:1px solid var(--rule); line-height:1.2;
@@ -629,10 +632,8 @@ html:root {
     #cr-settings-audio-hd { --symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 9h4l6-5v16l-6-5H1z'/%3E%3Cpath d='M14 8q4 4 0 8m3-11q7 7 0 14' fill='none' stroke='black' stroke-width='2.2'/%3E%3C/svg%3E") }
     #cr-settings-gfx-hd { --symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='2' y='4' width='20' height='13' rx='1'/%3E%3Cpath d='M12 17v3m-5 0h10'/%3E%3C/svg%3E") }
     #cr-settings-ctl-hd { --symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M7 6h10q3 0 4 4l1 6q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-6q1-4 4-4ZM5 11h5M7.5 8.5v5M14 12h2m1-2h2'/%3E%3C/svg%3E") }
-    #cr-settings-privacy-hd {
-      border:0; padding:0; font-size:var(--small); color:var(--muted);
-      &::before { display:none }
-    }
+    /* The tab already names the panel. The controls card shows the active device here. */
+    :is(#cr-settings-audio-hd,#cr-settings-gfx-hd,#cr-settings-privacy-hd) { display:none }
     .cr-vol-row { min-height:clamp(34px,4.3vh,70px) }
     .cr-vol-track {
       background:linear-gradient(var(--rule) 0 0) center / 100% 8px no-repeat;
@@ -648,17 +649,31 @@ html:root {
       width:auto; min-width:0; font:400 var(--small)/1.25 var(--head); border:none; box-shadow:none;
     }
     .cr-mute-state { color:inherit; font:inherit }
-    #cr-quality-seg { display:flex; flex-wrap:wrap; padding:0; background:none; border:0; gap:3px }
+    .cr-settings-seg { display:flex; flex-wrap:wrap; padding:0; background:none; border:0; gap:3px }
+    .cr-settings-select {
+      min-height:40px; min-width:min(15em,50%); padding:6px 12px; border:0; border-radius:0; cursor:pointer;
+      color:var(--ink); background:var(--field); font:400 var(--small)/1.25 var(--head);
+      option { color:#f4f4f4; background:#15141f }
+      &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--action); outline-offset:2px }
+    }
+    .cr-settings-range {
+      flex-wrap:nowrap;
+      input { flex:0 1 40%; min-width:5rem; min-height:36px; margin-left:auto; accent-color:var(--action);
+        background:linear-gradient(var(--rule) 0 0) center / 100% 5px no-repeat;
+        &::-webkit-slider-thumb { background:var(--action); box-shadow:none }
+        &::-moz-range-thumb { background:var(--action); box-shadow:none } }
+      output { min-width:3.4em; text-align:right; color:var(--accent); font:400 var(--small)/1 var(--head) }
+    }
     .cr-seg-chip { flex:auto; padding-inline:clamp(7px,1.1vw,22px) }
     .cr-seg-chip[aria-checked=true] { color:var(--on-action); background:var(--action) }
-    #cr-gfx-btn,#cr-blur-btn,#cr-settings-mute-btn,#cr-settings-rumble-btn {
+    #cr-gfx-btn,#cr-blur-btn,#cr-show-fps,#cr-settings-mute-btn,#cr-settings-rumble-btn {
       min-width:5.6em; justify-content:center; text-align:center;
       .cr-btn-inner { display:flex; justify-content:center; width:100% }
     }
-    #cr-gfx-btn:not(.cr-btn--gfx-off),#cr-settings-mute-btn.muted,#cr-settings-rumble-btn[aria-pressed=true] {
+    #cr-gfx-btn:not(.cr-btn--gfx-off),#cr-show-fps:not(.cr-btn--gfx-off),#cr-settings-mute-btn.muted,#cr-settings-rumble-btn[aria-pressed=true] {
       color:var(--action); box-shadow:inset 4px 0 var(--action);
     }
-    #cr-control-switch { color:var(--accent); padding:.6em 0; text-align:left; min-height:36px; justify-content:start }
+    :is(#cr-control-switch,#cr-advanced-switch) { color:var(--accent); padding:.6em 0; text-align:left; min-height:36px; justify-content:start }
     #cr-control-options[hidden],#cr-settings-controls[hidden] { display:none }
     #cr-control-options {
       label,button { display:flex; width:100%; justify-content:space-between; align-items:center; gap:.65em;
@@ -683,8 +698,10 @@ html:root {
     .cr-settings-ctl-key kbd { min-width:1.95em; padding:5px 9px; text-align:center }
     .cr-settings-ctl-lbl { font:400 var(--small)/1 var(--head); color:var(--ink) }
     .cr-settings-ctl-badge { margin-left:auto; color:var(--muted); font:700 var(--small)/1.2 var(--label) }
-    .cr-settings-row-lbl small { letter-spacing:.03em }
-    .cr-blur-controls { flex-wrap:nowrap; .cr-settings-row-lbl { letter-spacing:normal } }
+    .cr-settings-row-lbl { letter-spacing:normal }
+    .cr-settings-row-lbl small { letter-spacing:.03em; &:empty { display:none } }
+    .cr-blur-controls { flex-wrap:nowrap }
+    :is(.cr-blur-controls,.cr-rumble-controls) output { font-size:var(--small) }
     #cr-blur-strength { flex-basis:3rem }
     :is(#cr-settings-rumble-strength,#cr-blur-strength) {
       accent-color:var(--action); min-height:36px;
@@ -692,28 +709,25 @@ html:root {
       &::-moz-range-thumb { background:var(--action); box-shadow:none }
     }
     .cr-settings-info-links { justify-content:flex-start; gap:1.8vw }
-    .cr-settings-info-links a { display:flex; align-items:center; padding:0; background:none; color:var(--ink); font-size:clamp(12px,1vw,18px) }
+    .cr-settings-info-links a { display:flex; align-items:center; min-height:44px; padding:0 1em; color:var(--ink); font-size:var(--small) }
     .cr-settings-privacy-note { grid-column:2; margin:0 }
     :is(.cr-settings-footnote,.cr-settings-privacy-note,.cr-settings-ctl-note,small) {
-      color:var(--muted); font:600 clamp(12px,.9vw,16px)/1.45 var(--label); padding:4px 0;
+      color:var(--muted); font:600 clamp(14px,.95vw,18px)/1.45 var(--label); padding:4px 0;
     }
-    .cr-screen-actions { grid-area:3/1/4/-1; align-items:center }
+    .cr-screen-actions { grid-area:4/1/5/-1; align-items:center }
     .cr-screen-actions button { font-size:var(--small); min-height:clamp(44px,6.4vh,80px) }
-    .cr-screen-hint { grid-area:3/1/4/-1; align-self:center; justify-self:start; width:auto; margin:0; border:0; padding:1.3vh 0 0; pointer-events:none }
+    .cr-screen-hint { grid-area:4/1/5/-1; align-self:center; justify-self:start; width:auto; margin:0; border:0; padding:1.3vh 0 0; pointer-events:none }
     @media(max-height:790px),(max-width:1150px) {
       .cr-screen { padding-block:2.6dvh; gap:10px }
-      .cr-screen-panels { gap:2vh 4vw }
       .cr-screen-card { gap:2px }
       .cr-settings-ctl-row { min-height:38px }
       .cr-settings-row { min-height:36px }
-      .cr-settings-row-lbl small { font-size:11px }
       .cr-screen-card-hd { padding-bottom:6px }
       .cr-settings-chip,.cr-seg-chip { min-height:36px }
       .cr-seg-chip { padding-inline:7px }
     }
     @media(min-width:901px) and (max-height:600px) {
       .cr-screen { padding-block:10px; gap:6px }
-      .cr-screen-panels { row-gap:8px }
       .cr-screen-title { font-size:33px }
       .cr-vol-row,.cr-vol-track { min-height:30px; height:30px }
       .cr-screen-card { gap:0 }
@@ -722,9 +736,8 @@ html:root {
       .cr-screen-actions { padding-top:4px }
     }
     @media(max-width:900px) {
-      .cr-screen-panels { display:flex; flex-direction:column; gap:24px; max-height:100% }
-      .cr-screen-card { flex:none }
-      .cr-screen-card:has(#cr-settings-privacy-hd) { display:flex; align-items:stretch; gap:6px }
+      .cr-settings-tabs { overflow-x:auto; button { flex:1; padding-inline:.4em; font-size:var(--small) } }
+      .cr-settings-select { min-height:44px }
       .cr-settings-info-links { gap:4px 1em }
       .cr-settings-chip,.cr-seg-chip,.cr-vol-track { min-height:44px }
       #cr-quality-seg { width:100% }

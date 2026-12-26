@@ -1,8 +1,9 @@
 "use strict";
 
-const { app, BrowserWindow, clipboard, ipcMain, net, powerSaveBlocker, protocol, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, net, powerSaveBlocker, protocol, screen, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const displaySettings = require("./displaySettings.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
 const steamAdapter = require("./steamAdapter.cjs");
@@ -57,6 +58,40 @@ protocol.registerSchemesAsPrivileged([
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+/** @type {ReturnType<typeof displaySettings.normalize>} */
+let display = displaySettings.normalize(null);
+/** A window size picked in fullscreen waits here until the window comes back. */
+let windowSizePending = false;
+
+function saveDisplay(patch) {
+  display = displaySettings.normalize({ ...display, ...patch });
+  displaySettings.save(app.getPath("userData"), display);
+}
+
+function applyWindowSize(win) {
+  windowSizePending = false;
+  if (win.isMaximized()) win.unmaximize();
+  const size = displaySettings.contentSize(display, screen.getDisplayMatching(win.getBounds()));
+  win.setContentSize(size.width, size.height);
+  win.center();
+}
+
+/** Every fullscreen switch goes through here, so F11 and Settings save the same choice. */
+function setFullscreen(win, flag) {
+  saveDisplay({ fullscreen: flag });
+  win.setFullScreen(flag);
+}
+
+function displayState(win) {
+  const target = screen.getDisplayMatching(win.getBounds());
+  return {
+    fullscreen: win.isFullScreen(),
+    windowSize: { width: display.width, height: display.height },
+    windowSizes: displaySettings.windowSizes(target),
+    fullscreenHeight: display.fullscreenHeight,
+    fullscreenSizes: displaySettings.fullscreenSizes(target),
+  };
+}
 
 function parseCliFlags(argv) {
   /** @type {Record<string, string | boolean>} */
@@ -129,15 +164,16 @@ function buildStartUrl(flags) {
 }
 
 function createMainWindow(flags) {
+  display = displaySettings.load(app.getPath("userData"));
   const win = new BrowserWindow({
-    width: 1280,
-    height: 720,
-    minWidth: 960,
-    minHeight: 540,
+    ...displaySettings.contentSize(display, screen.getPrimaryDisplay()),
+    useContentSize: true,
+    minWidth: displaySettings.MIN_WIDTH,
+    minHeight: displaySettings.MIN_HEIGHT,
     title: "Cart Clash",
     backgroundColor: "#050006",
     autoHideMenuBar: true,
-    fullscreen: flags.fullscreen === true,
+    fullscreen: flags.fullscreen === true || display.fullscreen,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -162,7 +198,7 @@ function createMainWindow(flags) {
     const isAltEnter = input.alt && input.key === "Enter";
     if (isF11 || isAltEnter) {
       event.preventDefault();
-      win.setFullScreen(!win.isFullScreen());
+      setFullscreen(win, !win.isFullScreen());
     }
   });
 
@@ -181,7 +217,14 @@ function createMainWindow(flags) {
   win.on("enter-full-screen", () => {
     win.webContents.send("desktop:fullscreen-change", true);
   });
+  win.on("resized", () => {
+    if (win.isFullScreen() || win.isMaximized()) return;
+    const [width, height] = win.getContentSize();
+    const { scaleFactor } = screen.getDisplayMatching(win.getBounds());
+    saveDisplay({ width: Math.round(width * scaleFactor), height: Math.round(height * scaleFactor) });
+  });
   win.on("leave-full-screen", () => {
+    if (windowSizePending) applyWindowSize(win);
     win.webContents.send("desktop:fullscreen-change", false);
   });
   win.on("closed", () => {
@@ -211,13 +254,32 @@ function registerIpcHandlers() {
   ipcMain.handle("desktop:is-fullscreen", () => Boolean(mainWindow?.isFullScreen()));
   ipcMain.handle("desktop:set-fullscreen", (_event, flag) => {
     if (!mainWindow) return false;
-    mainWindow.setFullScreen(Boolean(flag));
+    setFullscreen(mainWindow, Boolean(flag));
     return mainWindow.isFullScreen();
   });
   ipcMain.handle("desktop:toggle-fullscreen", () => {
     if (!mainWindow) return false;
-    mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    setFullscreen(mainWindow, !mainWindow.isFullScreen());
     return mainWindow.isFullScreen();
+  });
+  ipcMain.handle("desktop:get-display", () => (mainWindow ? displayState(mainWindow) : null));
+  ipcMain.handle("desktop:set-window-size", (_event, size) => {
+    if (!mainWindow) return null;
+    const allowed = displayState(mainWindow).windowSizes
+      .some(({ width, height }) => width === size?.width && height === size?.height);
+    if (allowed) {
+      saveDisplay({ width: size.width, height: size.height });
+      if (mainWindow.isFullScreen()) windowSizePending = true;
+      else applyWindowSize(mainWindow);
+    }
+    return displayState(mainWindow);
+  });
+  ipcMain.handle("desktop:set-fullscreen-height", (_event, height) => {
+    if (!mainWindow) return null;
+    const [native, ...lower] = displayState(mainWindow).fullscreenSizes;
+    if (height === native.height) saveDisplay({ fullscreenHeight: 0 });
+    else if (lower.some((size) => size.height === height)) saveDisplay({ fullscreenHeight: height });
+    return displayState(mainWindow);
   });
   ipcMain.handle("desktop:write-clipboard", (_event, text) => {
     try {

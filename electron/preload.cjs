@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
   isFullscreen: () => ipcRenderer.invoke("desktop:is-fullscreen"),
   setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
   toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),
+  getDisplay: () => ipcRenderer.invoke("desktop:get-display"),
+  setWindowSize: (width, height) =>
+    ipcRenderer.invoke("desktop:set-window-size", { width: Number(width), height: Number(height) }),
+  setFullscreenHeight: (height) => ipcRenderer.invoke("desktop:set-fullscreen-height", Number(height)),
   writeClipboardText: (text) => ipcRenderer.invoke("desktop:write-clipboard", String(text ?? "")),
   keepAwake: () => ipcRenderer.send("desktop:keep-awake"),
   quit: () => ipcRenderer.invoke("desktop:quit"),

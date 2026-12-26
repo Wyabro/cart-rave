@@ -75,6 +75,7 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
     await page.waitForSelector("#cr-"+name+"-screen");
     if(name==="settings") {
       await click("#cr-settings-mute-btn");
+      await click('[data-settings-tab="graphics"]');
       const ultra = await page.locator('#cr-quality-seg [data-tier="ultra"]').boundingBox();
       assert.ok(ultra.x + ultra.width <= page.viewportSize().width);
     }

@@ -28,6 +28,17 @@
  */
 
 /**
+ * Sizes are real pixels. `fullscreenHeight` 0 means the display's own resolution.
+ * @typedef {{
+ *   fullscreen: boolean,
+ *   windowSize: { width: number, height: number },
+ *   windowSizes: Array<{ width: number, height: number }>,
+ *   fullscreenHeight: number,
+ *   fullscreenSizes: Array<{ width: number, height: number }>,
+ * }} DisplayState
+ */
+
+/**
  * @typedef {{
  *   runtime: "electron" | "browser",
  *   getInfo: () => Promise<{
@@ -41,6 +52,9 @@
  *   isFullscreen: () => Promise<boolean>,
  *   setFullscreen: (flag: boolean) => Promise<boolean>,
  *   toggleFullscreen: () => Promise<boolean>,
+ *   getDisplay?: () => Promise<DisplayState | null>,
+ *   setWindowSize?: (width: number, height: number) => Promise<DisplayState | null>,
+ *   setFullscreenHeight?: (height: number) => Promise<DisplayState | null>,
  *   writeClipboardText?: (text: string) => Promise<boolean>,
  *   keepAwake?: () => void,
  *   quit: () => Promise<void>,

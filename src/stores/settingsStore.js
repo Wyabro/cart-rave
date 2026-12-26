@@ -20,6 +20,15 @@ function normalizeBlur(value) {
   return Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : MOTION_BLUR_DEFAULT;
 }
 
+/** 0 follows the monitor's refresh rate. */
+const FRAME_LIMITS = [30, 60, 120, 144, 0];
+const normalizeFrameLimit = (value) => FRAME_LIMITS.includes(value) ? value : 0;
+
+/** Render scale and brightness share one range, in percent. */
+function normalizePercent(value) {
+  return Number.isFinite(value) && value >= 50 && value <= 150 ? Math.round(value / 5) * 5 : 100;
+}
+
 function readTurnSensitivity() {
   const saved = storageGet(STORAGE_KEYS.turnSensitivity);
   if (saved == null) return storageGet(STORAGE_KEYS.slowTurning) === "on" ? 65 : 100;
@@ -79,6 +88,10 @@ function loadInitialSettings() {
   const motionBlur = blurTest ? blurTest.enabled : storageGet(STORAGE_KEYS.motionBlur) !== "off";
   const motionBlurStrength = blurTest?.strength
     ?? normalizeBlur(Number(storageGet(STORAGE_KEYS.motionBlurStrength) ?? NaN));
+  const frameLimit = normalizeFrameLimit(Number(storageGet(STORAGE_KEYS.frameLimit) ?? 0));
+  const renderScale = normalizePercent(Number(storageGet(STORAGE_KEYS.renderScale) ?? NaN));
+  const brightness = normalizePercent(Number(storageGet(STORAGE_KEYS.brightness) ?? NaN));
+  const showFps = storageGet(STORAGE_KEYS.showFps) === "on";
   const fightHints = storageGet(STORAGE_KEYS.fightHints) !== "off";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
@@ -121,6 +134,10 @@ function loadInitialSettings() {
     steadyCamera,
     motionBlur,
     motionBlurStrength,
+    frameLimit,
+    renderScale,
+    brightness,
+    showFps,
     fightHints,
     turnSensitivity: readTurnSensitivity(),
     qualityTier,
@@ -168,6 +185,29 @@ export const settingsStore = createStore((set) => ({
     const motionBlurStrength = normalizeBlur(value);
     set({ motionBlurStrength });
     storageSet(STORAGE_KEYS.motionBlurStrength, String(motionBlurStrength));
+  },
+
+  setFrameLimit: (value) => {
+    const frameLimit = normalizeFrameLimit(value);
+    set({ frameLimit });
+    storageSet(STORAGE_KEYS.frameLimit, String(frameLimit));
+  },
+
+  setRenderScale: (value) => {
+    const renderScale = normalizePercent(value);
+    set({ renderScale });
+    storageSet(STORAGE_KEYS.renderScale, String(renderScale));
+  },
+
+  setBrightness: (value) => {
+    const brightness = normalizePercent(value);
+    set({ brightness });
+    storageSet(STORAGE_KEYS.brightness, String(brightness));
+  },
+
+  setShowFps: (enabled) => {
+    set({ showFps: Boolean(enabled) });
+    storageSet(STORAGE_KEYS.showFps, enabled ? "on" : "off");
   },
 
   setFightHints: (enabled) => {

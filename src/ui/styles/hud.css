@@ -1606,17 +1606,22 @@
   }
 }
 
-/* FPS readout — bottom-left on desktop; centered between thumb zones on touch/mobile */
+/* FPS readout — top-right on desktop; centered between thumb zones on touch/mobile */
 .cr-fps-canvas {
   position: fixed;
-  bottom: max(8px, env(safe-area-inset-bottom, 0px));
-  left: max(10px, env(safe-area-inset-left, 0px));
-  z-index: 100;
+  /* Beside the sound button, clear of the scoreboard. */
+  top: 28px;
+  right: 72px;
+  z-index: 20001;
+  width: 90px;
+  height: 24px;
   pointer-events: none;
 }
 
 @media (pointer: coarse), (max-width: 768px) {
   .cr-fps-canvas {
+    top: auto;
+    right: auto;
     left: 50%;
     transform: translateX(-50%);
     bottom: max(6px, env(safe-area-inset-bottom, 0px));

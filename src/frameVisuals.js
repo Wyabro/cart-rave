@@ -40,6 +40,7 @@ import { poseHop } from "./effects/hopMotion.js";
 import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
+import { settingsStore } from "./stores/settingsStore.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
 import { tickBlackFrameMonitor } from "./utils/blackFrameMonitor.js";
 import { frameBudgetAllow } from "./utils/frameBudget.js";
@@ -273,7 +274,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * A step-down must be applied live (composer passes, pixel ratio, arena knobs) —
     // * the tier flip alone only affects per-frame readers.
     if (!deps.isMenuVisible?.()) {
-      if (tickAutoQuality(dt, now, "game")) {
+      if (tickAutoQuality(dt, now, "game", settingsStore.getState().frameLimit)) {
         deps.onAutoQualityStepDown?.();
       }
     }
@@ -722,8 +723,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
   });
 
-  // * FPS meter is a dev-only overlay — production players never see it.
-  const fpsState = import.meta.env.DEV ? deps.fpsState : null;
+  // * FPS meter — always on in dev, a Settings choice for players.
+  const fpsState = import.meta.env.DEV || settingsStore.getState().showFps ? deps.fpsState : null;
+  if (deps.fpsState?.canvas) deps.fpsState.canvas.hidden = !fpsState;
   if (fpsState) {
     fpsState.frames += 1;
   }
@@ -734,15 +736,16 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       fpsState.canvas = document.createElement("canvas");
       fpsState.canvas.id = "cr-fps-canvas";
       fpsState.canvas.className = "cr-fps-canvas";
-      fpsState.canvas.width = 90;
-      fpsState.canvas.height = 24;
+      fpsState.canvas.width = 180;
+      fpsState.canvas.height = 48;
       document.body.appendChild(fpsState.canvas);
       fpsState.ctx = fpsState.canvas.getContext("2d");
+      fpsState.ctx.scale(2, 2);
     }
     fpsState.ctx.clearRect(0, 0, 90, 24);
     if (!deps.isMenuVisible()) {
-      fpsState.ctx.font = "11px 'Space Mono', monospace";
-      fpsState.ctx.fillStyle = "rgba(255,255,255,0.35)";
+      fpsState.ctx.font = "700 14px 'Space Mono', monospace";
+      fpsState.ctx.fillStyle = "rgba(255,255,255,0.8)";
       fpsState.ctx.textAlign = "right";
       fpsState.ctx.fillText(fpsVal + " FPS", 86, 16);
     }

@@ -627,8 +627,15 @@
         <h2 class="cr-screen-title">SETTINGS</h2>
       </header>
 
-      <div class="cr-screen-panels">
-        <section class="cr-screen-card" id="cr-settings-audio" aria-labelledby="cr-settings-audio-hd">
+      <div class="cr-settings-tabs" role="tablist" aria-label="Settings">
+        <button type="button" role="tab" data-settings-tab="audio" aria-controls="cr-settings-audio" aria-selected="true">AUDIO</button>
+        <button type="button" role="tab" data-settings-tab="graphics" aria-controls="cr-settings-gfx" aria-selected="false">GRAPHICS</button>
+        <button type="button" role="tab" data-settings-tab="controls" aria-controls="cr-settings-ctl" aria-selected="false">CONTROLS</button>
+        <button type="button" role="tab" data-settings-tab="support" aria-controls="cr-settings-privacy" aria-selected="false">SUPPORT</button>
+      </div>
+
+      <div class="cr-screen-panels" id="cr-settings-panels">
+        <section class="cr-screen-card" id="cr-settings-audio" role="tabpanel" aria-labelledby="cr-settings-audio-hd">
           <div class="cr-screen-card-hd" id="cr-settings-audio-hd">AUDIO</div>
 
           <div class="cr-vol-row cr-vol-row--music">
@@ -667,12 +674,25 @@
           </div>
         </section>
 
-        <section class="cr-screen-card" aria-labelledby="cr-settings-gfx-hd">
+        <section class="cr-screen-card" id="cr-settings-gfx" role="tabpanel" aria-labelledby="cr-settings-gfx-hd" hidden>
           <div class="cr-screen-card-hd" id="cr-settings-gfx-hd">GRAPHICS</div>
 
+          <div class="cr-settings-row" id="cr-display-row">
+            <span class="cr-settings-row-lbl">DISPLAY MODE</span>
+            <div class="cr-settings-seg" id="cr-display-mode" role="radiogroup" aria-label="Display mode">
+              <button type="button" class="cr-seg-chip" data-fullscreen="false" role="radio" aria-checked="true">WINDOWED</button>
+              <button type="button" class="cr-seg-chip" data-fullscreen="true" role="radio" aria-checked="false">FULLSCREEN</button>
+            </div>
+          </div>
+
+          <div class="cr-settings-row" id="cr-resolution-row" hidden>
+            <label class="cr-settings-row-lbl" for="cr-resolution">RESOLUTION</label>
+            <select class="cr-settings-select" id="cr-resolution"></select>
+          </div>
+
           <div class="cr-settings-row">
-            <span class="cr-settings-row-lbl">QUALITY</span>
-            <div class="cr-quality-seg" id="cr-quality-seg" role="radiogroup" aria-label="Graphics quality">
+            <span class="cr-settings-row-lbl">QUALITY <small id="cr-quality-custom"></small></span>
+            <div class="cr-quality-seg cr-settings-seg" id="cr-quality-seg" role="radiogroup" aria-label="Graphics quality">
               <button type="button" class="cr-seg-chip" data-tier="low" role="radio" aria-checked="false">LOW</button>
               <button type="button" class="cr-seg-chip" data-tier="medium" role="radio" aria-checked="false">MEDIUM</button>
               <button type="button" class="cr-seg-chip" data-tier="high" role="radio" aria-checked="false">HIGH</button>
@@ -680,6 +700,38 @@
             </div>
           </div>
 
+          <div class="cr-settings-row">
+            <label class="cr-settings-row-lbl" for="cr-frame-limit">FRAME LIMIT</label>
+            <select class="cr-settings-select" id="cr-frame-limit">
+              <option value="30">30 FPS</option>
+              <option value="60">60 FPS</option>
+              <option value="120">120 FPS</option>
+              <option value="144">144 FPS</option>
+              <option value="0">MATCH MONITOR</option>
+            </select>
+          </div>
+
+          <div class="cr-settings-row cr-settings-range">
+            <label class="cr-settings-row-lbl" for="cr-render-scale">RENDER SCALE</label>
+            <input type="range" id="cr-render-scale" min="50" max="150" step="5" value="100" />
+            <output for="cr-render-scale" id="cr-render-scale-value">100%</output>
+          </div>
+
+          <div class="cr-settings-row cr-settings-range">
+            <label class="cr-settings-row-lbl" for="cr-brightness">BRIGHTNESS</label>
+            <input type="range" id="cr-brightness" min="50" max="150" step="5" value="100" />
+            <output for="cr-brightness" id="cr-brightness-value">100%</output>
+          </div>
+
+          <div class="cr-settings-row">
+            <span class="cr-settings-row-lbl">SHOW FPS</span>
+            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-show-fps" aria-pressed="false" aria-label="Show FPS">
+              <span class="cr-btn-inner"><span class="cr-btn-label">OFF</span></span>
+            </button>
+          </div>
+
+          <button type="button" id="cr-advanced-switch" aria-controls="cr-advanced" aria-expanded="false">ADVANCED GRAPHICS ▸</button>
+          <div id="cr-advanced" hidden>
           <div class="cr-settings-row">
             <span class="cr-settings-row-lbl">POST-FX</span>
             <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-gfx-btn" data-action="toggle-postfx">
@@ -696,10 +748,12 @@
             </button>
           </div>
 
+          </div>
+
           <p class="cr-settings-footnote">AUTO-QUALITY MAY STEP DOWN DURING HEAVY FRAMES</p>
         </section>
 
-        <section class="cr-screen-card cr-screen-card--wide" aria-labelledby="cr-settings-ctl-hd">
+        <section class="cr-screen-card cr-screen-card--wide" id="cr-settings-ctl" role="tabpanel" aria-labelledby="cr-settings-ctl-hd" hidden>
           <div class="cr-screen-card-hd" id="cr-settings-ctl-hd">CONTROLS</div>
           <button type="button" id="cr-control-switch" aria-controls="cr-control-options" aria-expanded="false">STEERING, CAMERA &amp; PA ▸</button>
           <div class="cr-settings-controls" id="cr-settings-controls"></div>
@@ -727,7 +781,7 @@
           </div>
         </section>
 
-        <section class="cr-screen-card cr-screen-card--wide" aria-labelledby="cr-settings-privacy-hd">
+        <section class="cr-screen-card cr-screen-card--wide" id="cr-settings-privacy" role="tabpanel" aria-labelledby="cr-settings-privacy-hd" hidden>
           <div class="cr-screen-card-hd" id="cr-settings-privacy-hd">PRIVACY &amp; SUPPORT</div>
           <div class="cr-settings-row cr-settings-info-links">
             <a class="cr-btn cr-settings-chip" href="/privacy/">PRIVACY &amp; ANALYTICS</a>
@@ -745,7 +799,7 @@
 
       <div class="cr-screen-hint" data-mode="kb">
         <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
-        <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓑ</kbd> BACK</span>
+        <span class="cr-screen-hint-item" data-hint-pad><kbd>LB</kbd> <kbd>RB</kbd> TABS &nbsp; <kbd>Ⓑ</kbd> BACK</span>
       </div>
     </div>
   </div>
