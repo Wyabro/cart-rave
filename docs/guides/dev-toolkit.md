@@ -17,6 +17,7 @@ Run these other checks separately. Their reports stay local under `.diag-capture
 | Command | What to look for |
 | --- | --- |
 | `npm run review:gpu` | Compare motion blur off and on in Night Shift using Chrome WebGPU. See [GPU timing](../planning/motion-blur.md#checks). |
+| `npm run models:tangents` | After simplifying SimReady assets, bake missing MikkTSpace tangents for normal maps. This rewrites affected GLBs in `public/models/simready/` in place and skips completed models. Check the diff, update the per-use credits and media hashes, then validate the models. |
 | `npm run models:validate` | Check every public GLB, then decode it with glTF Transform. See `model-validation.json` for errors, warnings, unsupported extensions and model statistics. Pass paths after `--` to check specific GLBs. Errors fail the command. |
 | `npm run qa:a11y` | Run `npm run build` first or pass `-- --dist <folder>`. Chrome opens a temporary profile. Review the menu, four Settings tabs, Locker, Baskets and Break Room in `menu-accessibility.json`. Exit 1 means violations or page errors. Exit 2 means the scan could not finish. Review incomplete checks, 3D visuals and navigation by hand. |
 

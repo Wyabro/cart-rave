@@ -111,7 +111,7 @@ export function createCupSceneView(canvas, scene, context) {
   if(scene==="late")return createLate(canvas,context);
   if(scene==="travel"&&context.levelId==="rooftop")return createLift(canvas,context);
   if(scene==="gary"&&!context.retry)return createDennis(canvas,context);
-  if(["gary","refrigeration","loss","victory"].includes(scene))return createManager(canvas,context);
+  if(["gary","refrigeration","loss","victory"].includes(scene))return createManager(canvas,{...context,showPusher:scene==="victory"});
   if(scene==="refreshments")return createRefreshments(canvas,context);
   if(scene==="road")return createRoad(canvas,context);
   if(scene==="award")return createAward(canvas,context);
@@ -160,12 +160,12 @@ export function createCupSceneView(canvas, scene, context) {
   let width = 0, height = 0, finished = false, time = 0;
   const cast = {}, outfits = looks(context.imitation);
   const ids = ["player","wayne","karen","kevin"];
-  const ready = Promise.all(ids.map(async id => {
+  const ready = Promise.all([stage.ready,...ids.map(async id => {
     const look = outfits[id];
     const cart = await loadPreviewCartGltf("rave",look.sunglassesStyle);
     if (finished) return disposePreviewCartGltf(cart);
     cast[id] = makeActor(world,id,cart,look,context,spot);
-  }));
+  })]);
   const target = new T.Vector3();
   function frame(x,y,z,tx,ty,tz) {
     target.set(tx,ty,tz);
@@ -238,6 +238,8 @@ export function createCupSceneView(canvas, scene, context) {
       const drive = sequence ? cue.roll : smooth(t,arrival ? .22 : .63,shot.duration);
       door.position.y = arrival ? smooth(t,0,.77)*4.82 : 4.82;
       const speaker = shot.line.split("_")[0].toLowerCase();
+      p.rotation.y = arrival ? -PI/2 : PI;
+      stage.roll(drive * (arrival ? 3.68 : 2.1));
       if (arrival) {
         p.position.set(-2.19,0,-3.3+drive*3.68);
         player.pose(.16,-3.8+drive*5.7,.15,.83,"idle",3.1);

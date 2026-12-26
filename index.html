@@ -225,7 +225,7 @@
   <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="cr-boot-pending">
-  <aside id="cr-reward" role="status" aria-atomic="true" hidden><small></small><strong></strong></aside>
+  <div id="cr-reward" role="status" aria-atomic="true" hidden><small></small><strong></strong></div>
   <div id="cr-boot-splash" class="cr-load" aria-live="polite" aria-busy="true" aria-label="Loading Cart Clash">
     <div class="cr-studio" aria-hidden="true">
       <div class="cr-eclipse"></div>
@@ -327,7 +327,7 @@
       <button type="button" id="cr-boot-retry">RETRY</button>
     </div>
   </div>
-  <div class="cr-root" id="cr-root">
+  <div class="cr-root" id="cr-root" role="region" aria-label="Start screen">
     <!-- Background: gradient lives on .cr-root::before (cart-rave-menu.css);
          vignette is the only DOM layer. -->
     <div class="cr-vignette"></div>
@@ -344,7 +344,7 @@
       <!-- LEFT: tagline · title lockup · command list (Fight Night 3a) -->
       <div class="cr-hero">
         <div class="cr-tagline">SHOPPING CART BRAWLER</div>
-        <h1 class="cr-title cr-title-stack" id="cr-title">
+        <h1 class="cr-title cr-title-stack" id="cr-title" aria-label="Cart Clash">
           <span class="cr-title-word">CART</span>
           <span class="cr-title-word">CLASH</span>
           <span class="cr-title-3d-host" id="cr-title-3d-host" aria-hidden="true"></span>
@@ -501,8 +501,8 @@
       </header>
       <section class="lk-stage" aria-label="Cart preview">
         <div class="cr-plate" id="cr-player-card">
-          <div class="cr-name-row">
-            <div class="cr-name-display" id="cr-name-display" aria-label="Your cart name">
+          <div class="cr-name-row" role="group" aria-label="Your cart name">
+            <div class="cr-name-display" id="cr-name-display">
               <span id="cr-name-text"></span>
             </div>
             <input class="cr-name-input" id="cr-name-input" name="username" autocomplete="username" style="display:none" maxlength="12" aria-label="Your cart name" />
@@ -550,7 +550,7 @@
         </nav>
         <div class="lk-scroll">
           <div id="cr-customize-section-color" data-section="body">
-            <div class="lk-grid" id="cr-customize-color-row" aria-label="Choose paint"></div>
+            <div class="lk-grid" id="cr-customize-color-row" role="group" aria-label="Choose paint"></div>
             <label class="lk-hue" id="cr-custom-hue-wrap" hidden>HUE
               <input type="range" id="cr-custom-hue-slider" min="0" max="359" value="280" aria-label="Custom cart hue" />
               <span id="cr-custom-hue-val"></span>
@@ -559,7 +559,7 @@
           <div class="lk-grid" data-section="sunglasses" id="cr-customize-sunglasses-row" hidden></div>
           <div class="lk-grid" data-section="pattern" id="cr-customize-pattern-row" hidden></div>
           <div id="cr-customize-section-basket" data-section="basket" hidden>
-            <div class="lk-grid" id="cr-customize-basket-row" aria-label="Choose themed basket collection"></div>
+            <div class="lk-grid" id="cr-customize-basket-row" role="group" aria-label="Choose themed basket collection"></div>
           </div>
           <div class="lk-grid" data-section="wheels" hidden></div>
           <div class="lk-grid" data-section="grips" hidden></div>
@@ -620,11 +620,11 @@
       </div>
     </div>
   </div>
-  <div id="cr-settings-screen" style="display:none;" aria-hidden="true">
+  <div id="cr-settings-screen" style="display:none;" aria-hidden="true" role="dialog" aria-labelledby="cr-settings-title">
     <div class="cr-screen cr-screen--panels cr-settings-panel">
       <header class="cr-screen-hd">
         <span class="cr-screen-kicker">STORE PREFERENCES</span>
-        <h2 class="cr-screen-title">SETTINGS</h2>
+        <h2 class="cr-screen-title" id="cr-settings-title">SETTINGS</h2>
       </header>
 
       <div class="cr-settings-tabs" role="tablist" aria-label="Settings">
@@ -663,8 +663,8 @@
           </div>
 
           <div class="cr-settings-row cr-settings-row--rule">
-            <span class="cr-settings-row-lbl">MUTE ALL</span>
-            <button class="cr-mute-btn cr-settings-chip" id="cr-settings-mute-btn" title="Mute" aria-label="Toggle mute">
+            <span class="cr-settings-row-lbl" id="cr-settings-mute-label">MUTE ALL</span>
+            <button class="cr-mute-btn cr-settings-chip" id="cr-settings-mute-btn" title="Mute" aria-pressed="false" aria-labelledby="cr-settings-mute-label cr-settings-mute-btn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M11 5 6 9H3v6h3l5 4z"/>
                 <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
@@ -724,8 +724,8 @@
           </div>
 
           <div class="cr-settings-row">
-            <span class="cr-settings-row-lbl">SHOW FPS</span>
-            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-show-fps" aria-pressed="false" aria-label="Show FPS">
+            <span class="cr-settings-row-lbl" id="cr-show-fps-label">SHOW FPS</span>
+            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-show-fps" aria-pressed="false" aria-labelledby="cr-show-fps-label cr-show-fps">
               <span class="cr-btn-inner"><span class="cr-btn-label">OFF</span></span>
             </button>
           </div>
@@ -766,8 +766,8 @@
             <button type="button" id="cr-callouts">CALLOUTS</button>
           </div>
           <div class="cr-settings-row cr-settings-row--rule">
-            <span class="cr-settings-row-lbl">VIBRATION <small id="cr-settings-rumble-status" aria-live="polite">CHECKING CONTROLLER</small></span>
-            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip cr-settings-rumble" id="cr-settings-rumble-btn" disabled aria-pressed="false" aria-label="Controller vibration">
+            <span class="cr-settings-row-lbl"><span id="cr-settings-rumble-label">VIBRATION</span> <small id="cr-settings-rumble-status" aria-live="polite">CHECKING CONTROLLER</small></span>
+            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip cr-settings-rumble" id="cr-settings-rumble-btn" disabled aria-pressed="false" aria-labelledby="cr-settings-rumble-label cr-settings-rumble-btn" aria-describedby="cr-settings-rumble-status">
               <span class="cr-btn-inner"><span class="cr-btn-label">OFF</span></span>
             </button>
           </div>
@@ -803,7 +803,7 @@
       </div>
     </div>
   </div>
-  <canvas id="game"></canvas>
+  <main aria-label="Cart Clash gameplay"><canvas id="game"></canvas></main>
   <script>
     (function () {
       var root = document.getElementById("cr-root");

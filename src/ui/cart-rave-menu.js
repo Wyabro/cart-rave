@@ -1282,6 +1282,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     settingsVoiceTrackEl?.setAttribute('aria-valuenow', String(muted ? 0 : voicePct));
     settingsVoiceTrackEl?.setAttribute('data-vol-pct', String(voicePct));
     if (!settingsMuteBtn) return;
+    settingsMuteBtn.setAttribute("aria-pressed", String(muted));
     if (muted) {
       settingsMuteBtn.classList.add('muted');
       settingsMuteBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1319,7 +1320,6 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     settingsRumbleStatus.textContent = [name, message || detail].filter(Boolean).join(" · ");
     settingsRumbleBtn.disabled = false;
     settingsRumbleBtn.setAttribute("aria-pressed", String(enabled));
-    settingsRumbleBtn.setAttribute("aria-label", "Controller vibration");
     settingsRumbleBtn.classList.toggle("cr-btn--gfx-off", !enabled);
     if (settingsRumbleStrength) {
       settingsRumbleStrength.value = String(strength);

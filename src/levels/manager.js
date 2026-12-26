@@ -32,6 +32,7 @@ function build(kit,context){
     box(fruit,0,0,0,.83,.2,.2,0xffdd11);
   }
   return {
+    ready:props?.ready,
     portrait:props?.portrait,
     lighting:props?.lighting,
     poses(s){return {gary:[-2,s.z,Math.PI+s.yaw,s.pitch]};},

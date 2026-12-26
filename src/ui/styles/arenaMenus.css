@@ -603,6 +603,8 @@ html:root {
     --small:clamp(14px,1.06vw,21px);
     --text:clamp(19px,1.58vw,30px);
     --edge:clamp(20px,5.6vw,146px);
+    /* Keep the empty track distinct from both the scene and the cyan fill. */
+    --slider-track:#727084;
     background:linear-gradient(95deg,#090910f7,#090910c9 65%,#0e0d16b5),
       linear-gradient(#07071066,#070710aa 72%,#070710ff);
     .cr-screen { gap:clamp(12px,2vh,34px); grid-template-rows:auto auto minmax(0,1fr) auto; padding-block:4dvh }
@@ -636,7 +638,7 @@ html:root {
     :is(#cr-settings-audio-hd,#cr-settings-gfx-hd,#cr-settings-privacy-hd) { display:none }
     .cr-vol-row { min-height:clamp(34px,4.3vh,70px) }
     .cr-vol-track {
-      background:linear-gradient(var(--rule) 0 0) center / 100% 8px no-repeat;
+      background:linear-gradient(var(--slider-track) 0 0) center / 100% 8px no-repeat;
       &::after { width:10px; height:22px; background:var(--ink); box-shadow:0 0 0 2px var(--paper) }
     }
     /* Volume sync sets each fill color inline. Use one scale across all channels. */
@@ -656,12 +658,16 @@ html:root {
       option { color:#f4f4f4; background:#15141f }
       &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--action); outline-offset:2px }
     }
+    input[type="range"] {
+      accent-color:var(--action);
+      &::-webkit-slider-runnable-track { background:var(--slider-track); height:4px }
+      &::-moz-range-track { background:var(--slider-track); height:4px }
+      &::-webkit-slider-thumb { background:var(--action); box-shadow:0 0 0 2px var(--paper) }
+      &::-moz-range-thumb { background:var(--action); box-shadow:0 0 0 2px var(--paper) }
+    }
     .cr-settings-range {
       flex-wrap:nowrap;
-      input { flex:0 1 40%; min-width:5rem; min-height:36px; margin-left:auto; accent-color:var(--action);
-        background:linear-gradient(var(--rule) 0 0) center / 100% 5px no-repeat;
-        &::-webkit-slider-thumb { background:var(--action); box-shadow:none }
-        &::-moz-range-thumb { background:var(--action); box-shadow:none } }
+      input { flex:0 1 40%; min-width:5rem; min-height:36px; margin-left:auto }
       output { min-width:3.4em; text-align:right; color:var(--accent); font:400 var(--small)/1 var(--head) }
     }
     .cr-seg-chip { flex:auto; padding-inline:clamp(7px,1.1vw,22px) }
@@ -678,12 +684,7 @@ html:root {
     #cr-control-options {
       label,button { display:flex; width:100%; justify-content:space-between; align-items:center; gap:.65em;
         min-height:clamp(36px,5.6vh,74px); font:400 var(--small) var(--head); border-bottom:1px solid var(--rule) }
-      input {
-        flex:1; min-width:0; max-width:45%; height:32px; accent-color:var(--action);
-        background:linear-gradient(var(--rule) 0 0) center / 100% 5px no-repeat;
-        &::-webkit-slider-thumb { background:var(--action); box-shadow:none; margin-top:0 }
-        &::-moz-range-thumb { background:var(--action); box-shadow:none }
-      }
+      input { flex:1; min-width:0; max-width:45%; height:32px }
       output { min-width:3.2em; text-align:right; color:var(--accent) }
       button::after { content:"OFF"; color:var(--muted) }
       button[aria-pressed=true]::after { content:"ON"; color:var(--action) }
@@ -703,11 +704,7 @@ html:root {
     .cr-blur-controls { flex-wrap:nowrap }
     :is(.cr-blur-controls,.cr-rumble-controls) output { font-size:var(--small) }
     #cr-blur-strength { flex-basis:3rem }
-    :is(#cr-settings-rumble-strength,#cr-blur-strength) {
-      accent-color:var(--action); min-height:36px;
-      &::-webkit-slider-thumb { background:var(--action); box-shadow:none }
-      &::-moz-range-thumb { background:var(--action); box-shadow:none }
-    }
+    :is(#cr-settings-rumble-strength,#cr-blur-strength) { min-height:36px }
     .cr-settings-info-links { justify-content:flex-start; gap:1.8vw }
     .cr-settings-info-links a { display:flex; align-items:center; min-height:44px; padding:0 1em; color:var(--ink); font-size:var(--small) }
     .cr-settings-privacy-note { grid-column:2; margin:0 }

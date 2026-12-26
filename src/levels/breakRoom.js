@@ -1,5 +1,6 @@
 import { publicUrl } from "../utils/publicUrl.js";
 import { loadStockProp } from "./stockProps.js";
+import { createRedPusher } from "./redPusher.js";
 import { staffParking, burritoGeometry } from "../progression/breakRoomDrive.js";
 import { bananaGeometry, looseBanana } from "./displayBananas.js";
 import { chapterOf } from "../progression/cupChapters.js";
@@ -1464,7 +1465,7 @@ function buildRefreshments(root,kit,vending,brewer,cups=null) {
   box(coffee,0x356973,0,.55,0,1.864,1.081,1.147,.035);
   box(coffee,cream,0,1.14,0,1.98,.146,1.246,.032);
   if(brewer){
-    // Preserve the cart's cup spawn in front of the worktop.
+    // Face the dispenser toward the aisle and the coffee launch point.
     brewer.rotation.y=-Math.PI/2;
     brewer.scale.set(.94,1.26,.99);
     brewer.position.set(0,1.843,-.05);
@@ -1858,23 +1859,8 @@ function buildLot(root,kit) {
       drum(train,ink,x+side*.14,1.112,.17,.099,.064,true);
     }
   }
-  const attendant=group(train);
-  box(attendant,0xcb3028,0,1.394,0,.918,.589,.469,.096);
-  box(attendant,0x242135,0,1.221,0,.957,.134,.49,.054);
-  box(attendant,0xf3e4ac,.371,1.423,.224,.1,.093,.067,0,"lamp");
-  box(attendant,ink,-.212,1.747,0,.081,.502,.32);
-  box(attendant,0xf77218,-.227,1.884,0,.252,.288,.41,.034);
-  box(attendant,cream,-.227,1.881,0,.261,.042,.421);
-  box(attendant,ink,.124,1.582,.231,.312,.117,.043,.017);
-  for(const x of [.047,.191])box(attendant,cream,x,1.57,.255,.089,.027,.013);
-  for(const x of [-.295,.314]){
-    drum(attendant,ink,x,1.133,.189,.146,.163,true);
-    drum(attendant,steel,x,1.133,.277,.071,.019,true);
-  }
-  attendant.removeFromParent();
-  kit.batch(attendant);
   kit.batch(train);
-  return {train,attendant};
+  return train;
 }
 
 /**
@@ -1897,18 +1883,21 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
   const microwave=buildMicrowave(set,kit,p);
   const abort=new AbortController();
   const assets=new Set(),models=[];
+  let coffeeCup;
   async function refreshments(){
     if(!stock.length){
       buildRefreshments(set,kit);
       waterCooler(set,kit);
       return;
     }
-    const loaded=await Promise.all([...new Set(stock)].map(async kind=>
+    const loaded=await Promise.all([...new Set(stock)].filter(kind=>kind!=="tug").map(async kind=>
       [kind,await loadStockProp(kind,resource=>assets.add(resource),abort.signal)]));
     if(abort.signal.aborted)return;
     const {vending,coffee,cooler,cup,toolcart,bin,wetfloor}=Object.fromEntries(loaded);
     models.push(...loaded.map(([,model])=>model).filter(Boolean));
     if(cup){
+      // Free Drive borrows the same normalized paper shell and PBR maps.
+      coffeeCup=cup.children[0];
       // One draw per material for all five, sharing the loader's geometry and maps.
       for(const part of [...cup.children]){
         const stack=new THREE.InstancedMesh(part.geometry,part.material,5);
@@ -1930,17 +1919,22 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
     serviceProps(fixtures,kit,bin,toolcart,wetfloor);
     kit.batch(fixtures);
   }
-  const ready=refreshments();
   const {door,hardware}=staffCorner(set,kit,p);
-  const {train,attendant}=buildLot(set,kit);
+  const train=buildLot(set,kit);
   train.removeFromParent();
+  const attendant=new THREE.Group();
   attendant.name="Lunch break";
+  const pusher=createRedPusher(attendant,asset=>{assets.add(asset);return asset;},abort.signal,stock.includes("tug"));
+  const scale=.49;
+  pusher.p.scale.setScalar(scale);
+  pusher.p.position.set(-.102,1,0);
+  const ready=Promise.all([refreshments(),pusher.ready]);
   if(p.secretWin) {
     // A sandwich rests on the tray of the pusher during the quiet postgame visit.
     const tray=kit.group(scene);
     tray.name="Lunch tray";
-    kit.box(tray,ink,7.05,.45,3.38,.5,.049,.47,.017);
-    for(let i=0;i<3;i++)kit.box(tray,i===1?0xbae875:cream,7.05,.52+i*.067,3.38,.34,.07,.35,.025);
+    kit.box(tray,ink,0,1.503,-6.93,.39,.036,.36,.017);
+    for(let i=0;i<3;i++)kit.box(tray,i===1?0xbae875:cream,0,1.549+i*.056,-6.93,.28,.056,.28,.018);
     kit.batch(tray);
   }
   kit.batch(set);
@@ -1978,12 +1972,12 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
     train.visible=loop<8.8;
     attendant.position.copy(train.position);
     attendant.visible=train.visible;
-    attendant.rotation.y=0;
     if(lunch) lunch.visible=loop>=14 && loop<24;
+    pusher.roll(lunch?.visible?0:loop*1.18/scale);
     if(lunch?.visible) {
       attendant.visible=true;
-      attendant.position.set(7.15,-1,2.92);
-      attendant.rotation.y=-Math.PI/2;
+      // Park in the window, clear of the trophy shelf and microwave.
+      attendant.position.set(-.095,0,-6.93);
     }
     if(p.flashes && !p.reducedMotion && !p.champion) {
       // Restrict the occasional brownout to a single overhead fixture.
@@ -1995,11 +1989,12 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
     // Free Drive camera stays below the ceiling plane so fluorescents remain visible.
     ceiling.visible=true;
   }
-  return {scene,update,setDriving,ready,dispose() {
+  return {scene,update,setDriving,ready,get coffeeCup(){return coffeeCup;},dispose() {
     if(disposed) return;
     disposed=true;
     abort.abort();
     // The loader owns its textures and closes the underlying image bitmaps.
+    pusher.p.removeFromParent();
     for(const model of models)model.removeFromParent();
     for(const asset of assets)asset.dispose();
     const resources=new Set();

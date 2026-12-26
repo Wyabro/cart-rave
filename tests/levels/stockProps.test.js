@@ -1,5 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import draco from "draco3dgltf";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { loadStockProp, loadStockBatches } from "../../src/levels/stockProps.js";
@@ -108,6 +111,35 @@ describe("SimReady stock", () => {
     }
   });
 
+  it("ships a usable tangent frame on every normal-mapped stock primitive", async () => {
+    // The structural validator cannot inspect attribute values inside Draco.
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+      "draco3d.decoder": await draco.createDecoderModule(),
+    });
+    const folder = new URL("../../public/models/simready/", import.meta.url);
+    const t = new T.Vector3(), n = new T.Vector3();
+    let checked = 0;
+    for (const file of readdirSync(folder).filter(name => name.endsWith(".glb"))) {
+      const doc = await io.readBinary(readFileSync(new URL(file, folder)));
+      for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) {
+        if (!part.getMaterial()?.getNormalTexture()) continue;
+        const tangent = part.getAttribute("TANGENT");
+        expect(tangent?.getType(), file).toBe("VEC4");
+        expect(tangent.getCount(), file).toBe(part.getAttribute("POSITION").getCount());
+        const values = tangent.getArray(), normals = part.getAttribute("NORMAL").getArray();
+        for (let i = 0; i < tangent.getCount(); i++) {
+          t.fromArray(values, 4 * i);
+          n.fromArray(normals, 3 * i);
+          if (!(Math.abs(t.length() - 1) < 0.001 && Math.abs(t.dot(n)) < 0.001 && Math.abs(values[i * 4 + 3]) === 1)) {
+            throw Error(`Invalid tangent in ${file} at vertex ${i}`);
+          }
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it("ships original notices, per-use credits and embedded attribution for each game model", () => {
     const folder = new URL("../../public/models/simready/", import.meta.url);
     const read = name => readFileSync(new URL(name, folder), "utf8");
@@ -129,7 +161,7 @@ describe("SimReady stock", () => {
         "Active Investigation", "Active Investigation (retry)", "Code Brown", "Escorted Out",
         "Asked to Leave", "Exit Footage", "Chapter 2 travel"],
       conveyor: ["The Last Checkout"], crate: [...receiving, "The Storerooms", "The Last Checkout"],
-      cup: ["Staff Refreshments", "Break Room"], desk: ["The Storerooms"],
+      cup: ["Staff Refreshments", "Break Room", "Break Room Free Drive"], desk: ["The Storerooms"],
       duct: ["Night Shift"], elbow: ["Night Shift"], flightcase: ["Cart Rave"],
       handtruck: ["The Last Checkout"], headphones: ["Cart Rave"], hose: ["Freight Elevator"],
       jack: ["The Storerooms"], lifttruck: receiving, monitor: ["Enhance", "The Binder", "Exit Footage"],
@@ -137,7 +169,8 @@ describe("SimReady stock", () => {
       printer: ["Exit Footage"], rack: receiving, riser: ["Night Shift"], rotor: ["Night Shift", "Freight Elevator"],
       scanner: ["The Storerooms", "The Last Checkout"], speaker: ["Cart Rave"], table: receiving,
       terminal: ["The Storerooms", "The Last Checkout"], toolcart: ["Break Room"], trolley: ["Freight Elevator"],
-      tug: ["Stakeout", "Exit Footage"], vending: ["Break Room", "One Minute Late"],
+      tug: ["Stakeout", "Exit Footage", "That Was Organic", "Travel (The Storerooms)", "Travel (Cart Rave)",
+        "Break Room (cart return)", "Break Room (lunch break)"], vending: ["Break Room", "One Minute Late"],
       vent: ["Sundial Station", "Night Shift"], wetfloor: ["Freight Elevator", "Break Room"],
     };
     expect(files.sort()).toEqual(Object.keys(uses).sort().map(name => name + ".glb"));

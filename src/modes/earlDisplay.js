@@ -7,7 +7,7 @@ import { createEarlKit, createNightRig, createSecurityCamera, EARL_PHASES } from
 import { CAMERA_SPOTS, reachOf } from "./earlFight.js";
 import { createWreckage, softPuff } from "./garyDebris.js";
 import { playRamSurge, playSfx } from "../audioManager.js";
-import { playCheckoutBell, playCrateBreak, playRadioSquelch, playSecurityTone } from "../sfxSynth.js";
+import { playCheckoutBell, playRadioSquelch, playSecurityTone } from "../sfxSynth.js";
 import { headingYawFromQuat } from "../physics/cartHeading.js";
 
 const TICK = 1/60, RAYS = 30, RINGS = 5;
@@ -21,7 +21,7 @@ function sound(cue) {
     case "caught": playSfx("clang", undefined, {rate: .6, volume: .8}); break;
     case "winded": playSfx("ventWhoosh", undefined, {rate: 1.3, volume: .35}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.1, volume: .85}); break;
-    case "camera": playCrateBreak(1); playSfx("clang", undefined, {rate: 1.5, volume: .7}); break;
+    case "camera": playSfx("cameraBreak", undefined, {volume: .97}); break;
     case "dazed": playCheckoutBell(2); break;
     case "promote": playRamSurge("heavy", 1); playSecurityTone(true); break;
     case "lost": case "hunch": playRadioSquelch(); break;

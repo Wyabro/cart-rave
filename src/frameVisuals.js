@@ -39,6 +39,7 @@ import { setSfxRate, updateFallAudio, updateWheelRoll } from "./audioManager.js"
 import { poseHop } from "./effects/hopMotion.js";
 import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
 import { resetCartSounds, updateCartSounds } from "./effects/cartSounds.js";
+import { getCurrentLevelId } from "./levels/levelManager.js";
 import { getLastForwardAxis } from "./input.js";
 import { cargoFillLevelFor } from "./physics/spill.js";
 import { getWebGpuUltraFx } from "./scene.js";
@@ -466,7 +467,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     if (driving && c === driver) {
       rollSpeed = wheelFeedback(c, deps.cartLinvelScratch, now, wheelFootprint);
       const load = getCheckoutRush()?.slots[slotIndex]?.load ?? cargoFillLevelFor(c.lifeCargoPoints);
-      updateCartSounds(c, deps.cartLinvelScratch, _visAngvel.y, getLastForwardAxis(), load, wheelFootprint, now);
+      // Rear contact is independent of the optional wet particle effect.
+      const wetWheels = rollSpeed > 0 && getCurrentLevelId() === "rooftop";
+      updateCartSounds(c, deps.cartLinvelScratch, _visAngvel.y, getLastForwardAxis(), load, wheelFootprint, now, wetWheels);
     }
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {

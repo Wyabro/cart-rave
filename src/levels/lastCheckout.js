@@ -11,6 +11,7 @@ import { shedFromDeckSide } from "../physics/deckSide.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
 import { getRoundClockNowMs, getRoundElapsedMs } from "../roundClock.js";
 import { CONFIG } from "../config.js";
+import { playSfx, stopSfx } from "../audioManager.js";
 import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { buildCheckoutArt } from "./lastCheckoutArt.js";
@@ -445,6 +446,8 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   const scanLight = finish.economy ? null : new T.PointLight(0xff5340, 6, 9, 2);
   if (scanLight) root.add(scanLight);
   let warnedDirection = 0;
+  let lastReversalMs = -1;
+  let motorId = null;
   // * One phase solve per distinct round second. `update` asks for it once a frame and
   // * `applySurfaceMotion` asks once per cart per physics step — solving it per cart was an
   // * object literal per cart per step on the hottest path in the level.
@@ -578,6 +581,19 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
     } else if (warnedDirection !== phase.direction) {
       warnedDirection = phase.direction;
       if (warningTime < 0.45) playCheckoutBell();
+    }
+    // Gear slam brakes for one second before the clunk. Use the same clock as
+    // the tread, including Final Sale. Skip stale starts after a stall or late join.
+    if (!running) {
+      if (motorId != null) stopSfx("beltReverse", motorId);
+      motorId = null;
+      lastReversalMs = -1;
+    } else if (!options.menuPreview && phase.remaining <= 1 && phase.remaining > .8) {
+      const reversalMs = Math.round((seconds + phase.remaining) * 1000);
+      if (lastReversalMs !== reversalMs) {
+        lastReversalMs = reversalMs;
+        motorId = playSfx("beltReverse", undefined, { volume: .84 });
+      }
     }
     // Strike at the start of the warning, then spring back as the bell rings.
     const strike = Math.max(0, 1 - warningTime / 0.4);
@@ -714,6 +730,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
     },
     pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity, floorVelocity}, update,
     dispose() {
+      stopSfx("beltReverse", motorId);
       config.record.centerHole = previousHole;
       scene.background = previousBackground;
       scene.remove(root);

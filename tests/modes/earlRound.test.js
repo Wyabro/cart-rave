@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Group, InstancedMesh, Mesh, Scene, Sprite } from "three";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { CONFIG } from "../../src/config.js";
+import * as audio from "../../src/audioManager.js";
+import * as synth from "../../src/sfxSynth.js";
+import { createEarlFight } from "../../src/modes/earlFight.js";
 import { updateGameFlow } from "../../src/gameFlow.js";
 import { clearEarlFight, getEarlFight, prepareEarl, stepEarlFight, updateEarlRound } from "../../src/modes/earlRound.js";
 import { createEarlDisplay } from "../../src/modes/earlDisplay.js";
@@ -311,6 +314,24 @@ describe("Officer Earl host handoff", () => {
     expect(getEarlFight()).toBeNull();
     leaveCupMatch();
     expect(launchBoss()).toMatchObject({ phase: 2, losses: 1 });
+  });
+
+  it("uses one lens crack per broken camera and keeps the separate stun bell", () => {
+    const display = createEarlDisplay(new Scene(), makeCart(0, 0));
+    const fight = createEarlFight(2);
+    const play = vi.spyOn(audio, "playSfx");
+    const crate = vi.spyOn(synth, "playCrateBreak");
+    const bell = vi.spyOn(synth, "playCheckoutBell");
+    try {
+      fight.cues.push("camera", "dazed");
+      display.update(fight);
+      display.update(fight);
+      expect(play).toHaveBeenCalledExactlyOnceWith("cameraBreak", undefined, { volume: .97 });
+      expect(crate).not.toHaveBeenCalled();
+      expect(bell).toHaveBeenCalledExactlyOnceWith(2);
+    } finally {
+      display.dispose();
+    }
   });
 
   it("creates Earl display without Storerooms produce InstancedMesh pools and disposes all GPU resources", () => {

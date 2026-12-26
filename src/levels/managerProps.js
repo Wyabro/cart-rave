@@ -3,7 +3,7 @@ import * as T from "three";
 import {organicBanana,displayBananas} from "./displayBananas.js";
 import {clipboardHalf,produceHardware} from "./dennisProps.js";
 import {createGaryTransporter,createGaryArmor} from "../modes/garyVisuals.js";
-import {createRedPusher} from "./cupDock.js";
+import {createRedPusher} from "./redPusher.js";
 import {awardPortrait} from "./awardPortrait.js";
 
 export function managerProps(kit,objects,context){
@@ -64,10 +64,7 @@ export function managerProps(kit,objects,context){
     screw(pan,side*.412,-.004,.182,.013);
   }
   for(const x of [-.296,.296])pipe(pan,[[x,0,-.06],[x,-.08,-.18],[x,-.12,-.41]],.026,steel);
-  createRedPusher(tug,{
-    box:(p,color,x,y,z,w,h,d,r=.004)=>pad(p,x,y,z,w,h,d,r,color),
-    disk:(p,color,x,y,z,r,d)=>pin(p,x,y,z,r,d,color)
-  });
+  const pusher=context.showPusher===false?null:createRedPusher(tug,own,kit.signal);
   const half=group(board,-.302,.221,0);
   clipboardHalf(kit,half,group(board,-.302,.221,0),-1);
   board.scale.setScalar(1.17);
@@ -206,12 +203,14 @@ export function managerProps(kit,objects,context){
   }
   let lights;
   return {
+    ready:pusher?.ready,
     lighting(value){lights=value;},
     portrait(renderer){
       if(pass>=4)awardPortrait({frame,cast,rig:badge,mount,own,renderer});
       stand.visible=false;
     },
     pose(s,rim){
+      if(tug.visible)pusher?.roll(tug.position.x+2.27);
       const chiller=s.id==="refrigeration"?s.chill:0;
       for(const [i,wisp] of mist.entries()){
         wisp.castShadow=false;wisp.visible=chiller>0&&s.lift<1;
