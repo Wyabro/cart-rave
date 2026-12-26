@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildCart } from "../carts/cart.js";
+import { buildAisles, inAisle } from "./raveAisles.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
@@ -792,7 +793,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         deck.y0 + SHELL_SURFACE_Y + (r - deck.r0) * CROWD_RAKE + SEAT_CUSHION_H;
       x = Math.cos(angle) * r;
       z = Math.sin(angle) * r;
-      if (isInCrowdKeepOut(x, z)) continue;
+      if (inAisle(deckIndex, angle, r) || isInCrowdKeepOut(x, z)) continue;
 
       scale = (0.25 + rng() * 0.2) * variantScaleMul[variant];
       const seat = variantSeat[variant];
@@ -855,6 +856,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   // * Seating shell — modest stepped rows + muted club-plastic seats (readable
   // * grandstand, not a rainbow lathe). Crowd Y is keyed to SHELL_SURFACE_Y + cushion.
   stadiumGroup = new THREE.Group();
+  stadiumGroup.add(buildAisles(decks, CROWD_RAKE, stageWedgeHalf));
   // Three poses share a texture. Bake separate cards into one static mesh so
   // neighbours can vary in height, colour and spacing without extra draws.
   {
@@ -926,12 +928,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       const sin = Math.sin(a);
       const x = r * cos;
       const z = r * sin;
-      if (isInCrowdKeepOut(x, z)) continue;
+      if (inAisle(tier, a, r) || isInCrowdKeepOut(x, z)) continue;
       const y = deck.y0 + (r - deck.r0) * CROWD_RAKE;
       const height = 1.5 + rand() * 0.6;
       const pose = Math.floor(rand() * 3);
       const tint = (column + row * 3 + tier + Math.floor(rand() * 3) * 2) % crowdPalette.length;
-      _crowdColorScratch.setHex(crowdPalette[tint]).multiplyScalar(1.25 + rand() * 1.25);
+      // A few runs of matching glow sticks in each section. Keep the
+      // brightest spectators down front and the upper rows in half-light.
+      const section = Math.floor(a * 8 / Math.PI + 0.5);
+      const fanColor = (column + row * 2) % 5 < 2 ? (section + tier) % crowdPalette.length : tint;
+      _crowdColorScratch.setHex(crowdPalette[fanColor]).multiplyScalar((1.25 + rand() * 1.25) * (1 - 0.21 * tier));
       const base = placed * 4;
       for (let j = 0; j < 4; j++) {
         const side = j % 2;

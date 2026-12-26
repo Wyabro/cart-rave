@@ -97,6 +97,12 @@ function patchStationMaterial(mat,kind,sun){
           float opacity=1.-(1.-blanket)*(1.-depthMix);
           ${kind==="sky"?"opacity=low*.96+.04*high;":""}
           ${kind==="water"?"opacity=smoothstep(95.,395.,range)*(.28+.72*low);":""}
+          // The fog chunk runs after output conversion. Low draws straight
+          // to the display, while HDR targets leave this conversion linear.
+          #ifdef TONE_MAPPING
+            veil=toneMapping(veil);
+          #endif
+          veil=linearToOutputTexel(vec4(veil,1.)).rgb;
           gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,clamp(opacity,0.,1.));
         }
       `);

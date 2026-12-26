@@ -82,6 +82,9 @@ export function check(step, slot, expected, actual) {
       );
   }
 }
+// Themed spill props reuse colliders. Both setters matter even when the
+// next item restores the default bounce. Keep this separate from body ops.
+export const colliderMethods = ["setHalfExtents", "setRestitution"];
 export const methods = [
   "setTranslation",
   "setRotation",
