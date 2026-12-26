@@ -10,6 +10,7 @@ import {
   NIGHT_SHIFT_MAST_BUILDING_ID,
   NIGHT_SHIFT_MOON,
   NIGHT_SHIFT_NEON_COLORS,
+  TOWER_BOTTOM_Y,
 } from "../../src/levels/nightShiftVisuals.js";
 import { buildNeonSignSpecs, buildWindowBuffers } from "../../src/levels/nightShiftCityPlan.js";
 import { readFileSync } from "node:fs";
@@ -165,7 +166,11 @@ describe("Night Shift city architecture", () => {
     const plan = createNightShiftCityPlan();
     const windows = buildWindowBuffers(plan);
     const signs = buildNeonSignSpecs(plan);
-    expect(windows.core).toHaveLength(576);
+    // Only transoms are instanced. The main tower now uses the shared facade shader.
+    expect(windows.core).toHaveLength(184);
+    for (const pane of windows.core) {
+      expect(Math.max(Math.abs(pane.x), Math.abs(pane.z))).toBeGreaterThan(36.5);
+    }
     expect(windows.extended).toHaveLength(576);
     expect(signs.core).toHaveLength(24);
     expect(signs.extended).toHaveLength(16);
@@ -369,9 +374,9 @@ describe("Night Shift city architecture", () => {
     }
     expect(legs).toHaveLength(4);
     const cisterns = root.getObjectByName("night-shift-rooftop-cisterns");
-    const cisternCount = plan.buildings.filter(building => building.landmark === "wide-midrise").length;
+    const lowCisterns = cisterns.count;
     expect(cisterns.geometry.type).toBe("LatheGeometry");
-    expect(cisterns.count).toBe(cisternCount);
+    expect(lowCisterns).toBe(2);
     for (const leg of legs) expect(Math.max(Math.abs(leg.x), Math.abs(leg.z))).toBeGreaterThan(36);
     expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(plan.lowBuildingCount);
     expect(architecture.diagnostics.lowWindowCount).toBeGreaterThan(0);
@@ -382,7 +387,7 @@ describe("Night Shift city architecture", () => {
     expect(streetBounds.max.y).toBeLessThan(-85);
     expect(architecture.diagnostics.deckBraceCount).toBe(12);
     expect(architecture.diagnostics.facadeBandCount).toBe(32);
-    expect(architecture.diagnostics.structuralBeamCount).toBe(76);
+    expect(architecture.diagnostics.structuralBeamCount).toBe(100);
     expect(architecture.diagnostics.rimBraceCount).toBe(24);
     const structure = root.getObjectByName("night-shift-tower-structure");
     const instanceMatrix = new THREE.Matrix4();
@@ -401,6 +406,8 @@ describe("Night Shift city architecture", () => {
 
     architecture.applyQualityTier({ skyExtras: true });
     expect(architecture.extendedSkyline.visible).toBe(true);
+    expect(cisterns.count).toBeGreaterThan(lowCisterns);
+    expect(cisterns.count).toBe(cisterns.instanceMatrix.count);
     expect(architecture.skylineWindows.count).toBe(architecture.diagnostics.fullWindowCount);
     expect(architecture.skylineNeon.count).toBe(architecture.diagnostics.fullNeonSignCount);
     expect(architecture.diagnostics.fullTowerCount).toBe(plan.buildings.length);
@@ -417,7 +424,53 @@ describe("Night Shift city architecture", () => {
     material.dispose();
   });
 
-  it("binds every 4-sided penthouse clerestory window and crown cove neon trim to an orthogonal facade face", () => {
+  it("leaves the inner roofs open and supports every cistern on its own platform", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const plan = createNightShiftCityPlan();
+    const city = createNightShiftCityArchitecture(root, plan, [], createTestMaterials(material));
+    const unit = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
+    const matrix = new THREE.Matrix4();
+    const parts = Array.from({ length: city.skylineTrim.count }, (_, i) => {
+      city.skylineTrim.getMatrixAt(i, matrix);
+      return unit.clone().applyMatrix4(matrix);
+    });
+    const inner = plan.buildings.filter(b => Math.max(Math.abs(b.blockX), Math.abs(b.blockZ)) < 80);
+    for (const b of inner) {
+      const scale = b.silhouette === "slab" ? 1 : b.setbackScale;
+      const rotated = Math.abs(Math.sin(b.yaw)) > 0.5;
+      const w = (rotated ? b.depth : b.width) * scale;
+      const d = (rotated ? b.width : b.depth) * scale;
+      const rim = parts.filter(({ min, max }) =>
+        Math.abs(min.y - b.roofY) < 0.01 && Math.abs(max.y - b.roofY - 0.64) < 0.01 &&
+        Math.min(max.x - min.x, max.z - min.z) < 0.6 &&
+        min.x > b.x - w / 2 - 0.3 && max.x < b.x + w / 2 + 0.3 &&
+        min.z > b.z - d / 2 - 0.3 && max.z < b.z + d / 2 + 0.3);
+      expect(rim, b.id).toHaveLength(4);
+      const centre = new THREE.Vector3(b.x, b.roofY + 0.32, b.z);
+      expect(rim.some(box => box.containsPoint(centre))).toBe(false);
+      const cover = parts.find(box => {
+        if (!box.containsPoint(centre)) return false;
+        const size = box.getSize(new THREE.Vector3());
+        return size.x >= w * 0.95 && size.z >= d * 0.95;
+      });
+      expect(cover, b.id).toBeUndefined();
+    }
+
+    const tanks = root.getObjectByName("night-shift-rooftop-cisterns");
+    tanks.geometry.computeBoundingBox();
+    for (let i = 0; i < tanks.count; i++) {
+      tanks.getMatrixAt(i, matrix);
+      const foot = new THREE.Vector3(0, tanks.geometry.boundingBox.min.y, 0).applyMatrix4(matrix);
+      const supported = parts.some(box => box.containsPoint(foot.clone().setY(foot.y - 0.02)) &&
+        Math.abs(box.max.y - foot.y) < 0.12);
+      expect(supported).toBe(true);
+    }
+    city.dispose();
+    material.dispose();
+  });
+
+  it("mounts transoms and cove lights on facades and seats the new panes on their roof structures", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();
     const plan = createNightShiftCityPlan();
@@ -428,22 +481,47 @@ describe("Night Shift city architecture", () => {
       createTestMaterials(material),
     );
     const extendedBuildings = plan.buildings.filter((building) => building.detail === "extended");
+    const transoms = buildWindowBuffers(plan);
     const detachedWindows = [];
+    const trim = architecture.skylineTrim;
+    architecture.applyQualityTier({ skyExtras: false });
+    const lowTrimCount = trim.count;
+    architecture.applyQualityTier({ skyExtras: true });
+    const inverseBoxes = Array.from({ length: trim.count }, (_, i) => {
+      const box = new THREE.Matrix4();
+      trim.getMatrixAt(i, box);
+      return box.invert();
+    });
+    const back = new THREE.Vector3();
+    const local = new THREE.Vector3();
+    let skylightPanes = 0;
     const point = new THREE.Vector3();
     const windowMatrix = new THREE.Matrix4();
     const windowRotation = new THREE.Quaternion();
     const windowScale = new THREE.Vector3();
-    for (
-      let index = architecture.diagnostics.lowWindowCount;
-      index < architecture.diagnostics.fullWindowCount;
-      index += 1
-    ) {
+    for (let index = 0; index < architecture.diagnostics.fullWindowCount; index++) {
       architecture.skylineWindows.getMatrixAt(index, windowMatrix);
       windowMatrix.decompose(point, windowRotation, windowScale);
-      if (!extendedBuildings.some((building) => touchesFacade(point, building))) {
-        detachedWindows.push(index);
+      const low = index < architecture.diagnostics.lowWindowCount;
+      const localIndex = low ? index : index - architecture.diagnostics.lowWindowCount;
+      if (localIndex < (low ? transoms.core : transoms.extended).length) {
+        if (!low && !extendedBuildings.some(b => touchesFacade(point, b) && Math.abs(b.roofY - point.y - 0.95) < 0.01)) {
+          detachedWindows.push(index);
+        }
+        continue;
       }
+
+      // Check the back centre in the actual host's local coordinates, including
+      // tilted glass. A Low pane must be supported by a Low structure.
+      back.set(0, 0, -0.5).applyMatrix4(windowMatrix);
+      if (point.y - back.y > 0.02) skylightPanes++;
+      if (!inverseBoxes.some((box, i) => {
+        if (low && i >= lowTrimCount) return false;
+        local.copy(back).applyMatrix4(box);
+        return Math.max(Math.abs(local.x), Math.abs(local.y), Math.abs(local.z)) <= 0.501;
+      })) detachedWindows.push(index);
     }
+    expect(skylightPanes).toBeGreaterThan(8);
 
     const detachedNeon = [];
     const matrix = new THREE.Matrix4();
@@ -993,7 +1071,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(architecture.diagnostics.ambientCity.metroPartCount).toBeGreaterThan(80);
     expect(architecture.diagnostics.ambientCity.craneStrobeCount).toBe(2);
 
-    // Every tower horizontal spandrel band clears all 14 tower window rows (y = -8 - r*5.8, halfH = 1.3).
+    // The glass curtain wall has a 3.6 m pitch and a 20% sill. Keep bands inside it.
     const structure = root.getObjectByName("night-shift-tower-structure");
     const bandStart = architecture.diagnostics.deckBraceCount;
     const bandEnd = bandStart + architecture.diagnostics.facadeBandCount;
@@ -1002,10 +1080,9 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     for (let i = bandStart; i < bandEnd; i += 1) {
       structure.getMatrixAt(i, bandMat);
       bandPos.setFromMatrixPosition(bandMat);
-      for (let row = 0; row < 14; row += 1) {
-        const winY = -8 - row * 5.8;
-        expect(Math.abs(bandPos.y - winY)).toBeGreaterThan(1.5);
-      }
+      const sillY = (bandPos.y - TOWER_BOTTOM_Y) % 3.6;
+      expect(sillY - 0.11).toBeGreaterThan(0);
+      expect(sillY + 0.11).toBeLessThan(0.2 * 3.6);
     }
 
     // Low tier gates off extended skyline trim (viaduct + crane + extended rooftop clusters) and traffic.

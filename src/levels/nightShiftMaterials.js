@@ -582,9 +582,9 @@ export function sampleNightShiftSkylineFacade(uMeters, vMeters, buildingSeed = 0
  * deterministic architectural style + office-lighting pattern per tower from `instanceMatrix`.
  *
  * @param {THREE.MeshPhysicalMaterial} material
- * @param {{ cacheKey: string, emissiveGain: number, coolTint: [number, number, number] }} config
+ * @param {{ cacheKey: string, emissiveGain: number, coolTint: [number, number, number], arena?: boolean }} config
  */
-function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }) {
+function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, arena = false }) {
   const previousCompile = material.onBeforeCompile;
   material.customProgramCacheKey = () => cacheKey;
   material.onBeforeCompile = (shader, renderer) => {
@@ -624,7 +624,10 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         vSkylineFootprint = nsScale.xz;
         vSkylineWallMask = 1.0 - smoothstep(0.35, 0.65, abs(objectNormal.y));
         vSkylineSeed = fract(sin(dot(floor(nsOrigin * 0.73 + nsScale.xz * 1.31 + 0.25), vec2(127.1, 311.7))) * 43758.5453);
-        vSkylineRoofDist = (0.5 - position.y) * nsScale.y;`,
+        vSkylineRoofDist = (0.5 - position.y) * nsScale.y;
+        ${arena ? `// One curtain wall style around all four sides. Different occupied bays per face.
+        vSkylineSeed = 0.18 + dot(nsOrigin, vec2(0.004, 0.002));
+        vSkylineRoofDist -= 3.7;` : ""}`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -686,18 +689,24 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         vec2 nsEdgeClear = vSkylineFootprint * 0.5 - abs(vSkylineCapMeters);
         float nsMinClear = min(nsEdgeClear.x, nsEdgeClear.y);
         float nsParapetBand = 1.0 - smoothstep(0.85, 1.15, nsMinClear);
-        float nsCapRoll = 0.88 + 0.12 * step(0.12, fract(vSkylineCapMeters.x / 2.2));
-        float nsCapWell = smoothstep(1.15, 2.2, nsMinClear);
-        vec3 nsCapMembrane = vec3(0.036, 0.048, 0.074) * nsCapRoll * mix(1.0, 0.82, nsCapWell);
-        vec3 nsCapParapet = mix(vec3(0.085, 0.105, 0.145), nsWallColor * 0.82, 0.5);
-        vec3 nsRoofCapColor = mix(nsCapMembrane, nsCapParapet, nsParapetBand);
+        // Stagger membrane joints, darken the drain channel and catch moonlight
+        // on the wet courses. Filter the seams before they shrink below a pixel.
+        vec2 nsRoll = vSkylineCapMeters / vec2(2.2, 7.6);
+        nsRoll.y += 0.5 * mod(floor(nsRoll.x), 2.0);
+        vec2 nsJoint = abs(fract(nsRoll + 0.5) - 0.5) * vec2(2.2, 7.6);
+        float nsWidth = max(0.08, max(fwidth(vSkylineCapMeters.x), fwidth(vSkylineCapMeters.y)));
+        float nsSeam = (1.0 - smoothstep(0.0, nsWidth, min(nsJoint.x, nsJoint.y))) * min(1.0, 0.13 / nsWidth);
+        float nsDamp = nsHash21(floor(nsRoll) + floor(vSkylineSeed * 31.0));
+        float nsWell = smoothstep(0.9, 2.3, nsMinClear);
+        vec3 nsCapMembrane = vec3(0.060, 0.084, 0.118) * (0.82 + 0.35 * nsDamp - 0.4 * nsSeam) * mix(0.36, 1.0, nsWell);
+        vec3 nsRoofCapColor = mix(nsCapMembrane, vec3(0.044, 0.061, 0.085), nsParapetBand);
         nsArchAlbedo = mix(nsRoofCapColor, nsArchAlbedo, vSkylineWallMask);
         diffuseColor.rgb *= nsArchAlbedo * 2.4;`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = mix(0.86, 0.15, nsGlassMask);`,
+        roughnessFactor = mix(0.72 - 0.32 * nsDamp * nsWell, mix(0.86, 0.15, nsGlassMask), vSkylineWallMask);`,
       )
       .replace(
         "#include <emissivemap_fragment>",
@@ -868,67 +877,41 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   // * up, a 120:1 smear of 1.5 m courses into the fascia a player looks along from the lip. The
   // * sides get the tiled roof surface at a 5 m tile instead.
   const fasciaMaps = cloneSurface(roofSource, 72 / 5, 0.6 / 5);
-  const facadeMaps = cloneSurface(facadeSource, 5, 12);
   const mastMaps = cloneSurface(metalSource, 3, 10);
   const antennaMaps = cloneSurface(metalSource, 2, 3);
   const allTextures = [
     ...Object.values(roofSource), ...roofPack.textures,
     ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
-    ...Object.values(highRoofMaps), ...Object.values(deckMaps), ...Object.values(facadeMaps),
+    ...Object.values(highRoofMaps), ...Object.values(deckMaps),
     ...Object.values(mastMaps), ...Object.values(antennaMaps),
     ...Object.values(masonrySource), ...Object.values(utilityMaps), ...Object.values(fasciaMaps),
   ];
 
   const webGpuTsl = webgl ? null : getWebGpuTsl();
-  const skylineCoreRaw = createPhysicalMaterial({
-    color: 0xffffff,
-    emissive: 0xffffff,
-    emissiveIntensity: 1,
-    metalness: 0.28,
-    roughness: 0.85,
-    normalMap: facadeSource.normalMap,
-    normalScale: new THREE.Vector2(0.16, 0.16),
-  });
-  let skylineCore;
-  if (webGpuTsl?.createNightShiftSkylineTsl) {
-    skylineCore = webGpuTsl.createNightShiftSkylineTsl(skylineCoreRaw, {
-      emissiveGain: 0.9,
-      coolTint: [1.0, 0.98, 0.95],
+  // All occupied buildings share glass, blinds and rain wear. Keep a deeper
+  // sign band and quieter interior lights immediately below the playable roof.
+  const facade = (role, emissiveGain, coolTint) => {
+    const extended = role === "extended";
+    const normalStrength = extended ? 0.12 : 0.16;
+    const raw = createPhysicalMaterial({
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 1,
+      metalness: extended ? 0.18 : 0.28,
+      roughness: extended ? 0.9 : 0.85,
+      normalMap: facadeSource.normalMap,
+      normalScale: new THREE.Vector2(normalStrength, normalStrength),
     });
-    skylineCoreRaw.dispose();
-  } else {
-    skylineCore = skylineCoreRaw;
-    applySkylineFacadeShader(skylineCore, {
-      cacheKey: "night-shift-skyline-arch-core-v3",
-      emissiveGain: 0.9,
-      coolTint: [1.0, 0.98, 0.95],
-    });
-  }
-  const skylineExtendedRaw = createPhysicalMaterial({
-    color: 0xffffff,
-    emissive: 0xffffff,
-    emissiveIntensity: 1,
-    metalness: 0.18,
-    roughness: 0.9,
-    normalMap: facadeSource.normalMap,
-    normalScale: new THREE.Vector2(0.12, 0.12),
-  });
-  let skylineExtended;
-  if (webGpuTsl?.createNightShiftSkylineTsl) {
-    skylineExtended = webGpuTsl.createNightShiftSkylineTsl(skylineExtendedRaw, {
-      emissiveGain: 0.56,
-      coolTint: [0.82, 0.88, 1.0],
-    });
-    skylineExtendedRaw.dispose();
-  } else {
-    skylineExtended = skylineExtendedRaw;
-    applySkylineFacadeShader(skylineExtended, {
-      cacheKey: "night-shift-skyline-arch-extended-v3",
-      emissiveGain: 0.56,
-      coolTint: [0.82, 0.88, 1.0],
-    });
-  }
+    const config = { cacheKey: `night-shift-skyline-arch-${role}-v4`, emissiveGain, coolTint, arena: role === "arena" };
+    if (webGpuTsl?.createNightShiftSkylineTsl) {
+      const nodeMaterial = webGpuTsl.createNightShiftSkylineTsl(raw, config);
+      raw.dispose();
+      return nodeMaterial;
+    }
+    applySkylineFacadeShader(raw, config);
+    return raw;
+  };
   const skylineTrim = createPhysicalMaterial({
     color: 0xffffff,
     metalness: 0.26,
@@ -959,10 +942,10 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
       normalScale: new THREE.Vector2(0.3, 0.3),
     }),
     spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xb6c8e0, metalness: 0.14, roughness: 0.80, normalScale: new THREE.Vector2(0.3, 0.3) }),
-    tower: createPhysicalMaterial({ ...facadeMaps, color: 0xc7d7ff, metalness: 0.16, roughness: 1, normalScale: new THREE.Vector2(0.42, 0.42) }),
+    tower: facade("arena", 0.68, [0.96, 0.98, 1.0]),
     brace: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true, toneMapped: false }),
-    skylineCore,
-    skylineExtended,
+    skylineCore: facade("core", 0.9, [1.0, 0.98, 0.95]),
+    skylineExtended: facade("extended", 0.56, [0.82, 0.88, 1.0]),
     skylineTrim,
     mastMetal: createPhysicalMaterial({ ...mastMaps, color: 0xb7cad0, metalness: 0.62, roughness: 0.72, normalScale: new THREE.Vector2(0.26, 0.26) }),
     antennaPaint: createPhysicalMaterial({ ...antennaMaps, color: 0xb4c3cf, metalness: 0.26, roughness: 0.78, normalScale: new THREE.Vector2(0.22, 0.22) }),

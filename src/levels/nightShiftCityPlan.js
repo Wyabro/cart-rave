@@ -317,58 +317,24 @@ export function buildWindowBuffers(plan) {
       brightness * (cool ? 0.86 : 0.85),
       brightness * (cool ? 1.0 : 0.54),
     );
-    // Four storey bands at 3.1m pitch instead of one 0.42m strip: a single band under the cornice
-    // is 1-3px at the 132-398m skyline standoff and reads as one glowing wire per block.
-    for (let row = 0; row < 4; row += 1) {
-      const bandY = building.roofY - 1.35 - row * 3.1;
-      for (const face of getPerimeterFacadeFrames(building, bandY, 0.05)) {
-        // getPerimeterFacadeFrames derives the outward normal from the yaw it returns, so keep only
-        // the two faces whose normal points back at the arena: the far pair is never in view from
-        // the roof and cost the same instance slots.
-        if (Math.sin(face.yaw) * -building.x + Math.cos(face.yaw) * -building.z <= 0) continue;
+    // A single row of transoms in the windowless frieze. The occupied floors
+    // below (including the arena itself) use the same procedural glazing.
+    const bandY = building.roofY - 0.95;
+    for (const face of getPerimeterFacadeFrames(building, bandY, 0.05)) {
+      const nx = Math.sin(face.yaw);
+      const nz = Math.cos(face.yaw);
+      if (nx * -building.x + nz * -building.z <= 0) continue;
+      const pitch = face.faceWidth * 0.22;
+      for (const bay of [-1.5, -0.5, 0.5, 1.5]) {
         specs.push({
-          x: face.x,
+          x: face.x + nz * bay * pitch,
           y: bandY,
-          z: face.z,
+          z: face.z - nx * bay * pitch,
           yaw: face.yaw,
-          width: face.faceWidth * 0.88,
-          height: 0.42,
+          width: pitch * 0.86,
+          height: 0.54,
           depth: 0.10,
           color,
-        });
-      }
-    }
-  }
-
-  // The arena's own tower needs occupied floors below the roof. These four facade grids make
-  // the drop legible from the chase camera instead of reading as one unbroken black slab.
-  const towerFaces = [
-    { axis: "x", fixed: 36.45, yaw: Math.PI / 2 },
-    { axis: "x", fixed: -36.45, yaw: -Math.PI / 2 },
-    { axis: "z", fixed: 36.45, yaw: 0 },
-    { axis: "z", fixed: -36.45, yaw: Math.PI },
-  ];
-  for (const face of towerFaces) {
-    for (let row = 0; row < 14; row += 1) {
-      for (let column = 0; column < 12; column += 1) {
-        if (random() > 0.58) continue;
-        const across = -30 + column * 5.4;
-        const y = -8 - row * 5.8;
-        const brightness = 0.6 + random() * 0.4;
-        const cool = random() < 0.18;
-        core.push({
-          x: face.axis === "x" ? face.fixed : across,
-          y,
-          z: face.axis === "z" ? face.fixed : across,
-          yaw: face.yaw,
-          width: 2.0,
-          height: 2.6,
-          depth: 0.18,
-          color: rgbToHex(
-            brightness * (cool ? 0.6 : 1),
-            brightness * (cool ? 0.82 : 0.8),
-            brightness * (cool ? 1 : 0.38),
-          ),
         });
       }
     }
