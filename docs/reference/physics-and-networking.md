@@ -20,9 +20,11 @@ with `CONFIG.maxSubsteps`. A render frame can contain several physics steps.
    For carts traveling together, first and sustained contacts use the
    difference between their pre-step horizontal velocity vectors. Below
    0.6 m/s the carts make a soft tap with no ram credit or extra shove.
-   Through 2 m/s that difference limits the base impulse. The limit eases
-   back to full strength by 4 m/s, before the nitro multiplier. Stopped
-   targets, opposing traffic and head-on clashes keep the usual rules.
+   Through 2 m/s that difference limits the base impulse. Between 2 and
+   4 m/s nitro eases toward the force available on this hit. The boosted
+   shove stays at least as strong as the ordinary one. At 4 m/s the full
+   multiplier applies. Stopped targets, opposing traffic and head-on
+   clashes keep the usual rules. See the [nitro comparison](../planning/bot-behavior.md#ram-nitro).
    The host combines pending rams before applying them. If a ram would
    increase horizontal speed above 65 m/s, `ramLaunchScale` reduces the
    added impulse progressively toward a 110 m/s speed limit. It preserves

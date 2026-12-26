@@ -76,6 +76,31 @@ it("brings the shove back progressively between 2 and 4 m/s without exceeding a 
   expect(impulses[3]).toBeLessThanOrEqual(impulses[4]);
 });
 
+it("eases nitro into full force on first and sustained hits, with matching impact intensity", () => {
+  // Baseline cargo, 2 kg target, 20 m/s live speed. At 3 m/s the ordinary
+  // impulse is the floor for nitro. At 4 m/s the full multiplier applies.
+  for (const [delta, expected] of [[2, 32.13], [2.5, 61.78846], [3, 109.45], [4, 321.3]]) {
+    for (const initial of [true, false]) {
+      const [rear, front] = pair(22, delta - 22, 20, -20);
+      rear.ramBoostActiveUntilMs = 1100;
+      front.cargoFullness01 = 3 / 8;
+      const { _testContact: contact } = hit([rear, front], true, initial);
+      expect(-front.pendingRam.impulse.z).toBeCloseTo(expected, 4);
+      expect(contact.boosted).toBe(true);
+      expect(contact.intensity).toBeCloseTo(Math.min(expected / 200, 1.35), 5);
+    }
+  }
+});
+
+it("uses the nitro ramp for an arrested impact cue without adding another shove", () => {
+  const [rear, front] = pair(22, -19, 0, -20);
+  rear.ramBoostActiveUntilMs = 1100;
+  front.cargoFullness01 = 3 / 8;
+  const { _testContact: contact } = hit([rear, front]);
+  expect(front.pendingRam).toBeUndefined();
+  expect(contact.intensity).toBeCloseTo(109.45 / 200, 5);
+});
+
 it("keeps full ordinary and boosted impacts for committed rear and glancing hits", () => {
   for (const boost of [false, true]) {
     for (const [forward, side] of [[0, 0], [18, 0], [22, 12]]) {
@@ -83,8 +108,10 @@ it("keeps full ordinary and boosted impacts for committed rear and glancing hits
       front._preStepLinvel.x = side;
       front.cargoFullness01 = 3 / 8;
       if (boost) rear.ramBoostActiveUntilMs = 1100;
-      hit([rear, front]);
-      expect(front.pendingRam.impulse.z).toBeCloseTo(-2 * 3.15 * 20 * (boost ? 2.55 : 1));
+      const { _testContact: contact } = hit([rear, front]);
+      const expected = 2 * 3.15 * 20 * (boost ? 2.55 : 1);
+      expect(front.pendingRam.impulse.z).toBeCloseTo(-expected);
+      expect(contact.intensity).toBeCloseTo(Math.min(expected / 200, 1.35));
     }
   }
 });

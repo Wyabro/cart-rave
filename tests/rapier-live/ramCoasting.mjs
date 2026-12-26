@@ -14,7 +14,7 @@ setLevelHazards(null, "classicRecord");
 
 // BOT-03. Coast with a 4 cm gap, no AI and no throttle. Include the next
 // second so a rejected first touch cannot turn into a delayed launch.
-function coast(frontSpeed, boosted) {
+function coast(frontSpeed, boosted, gap = 0.04) {
   const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
   const eventQueue = new RAPIER.EventQueue(true);
   const c = CONFIG.cart;
@@ -39,7 +39,7 @@ function coast(frontSpeed, boosted) {
   try {
     const dt = world.timestep = CONFIG.fixedTimeStep;
     world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 50).setTranslation(0, -1, 0));
-    const rear = addCart(0, 2 * (hz + 0.08) + 0.04, 22.6);
+    const rear = addCart(0, 2 * (hz + 0.08) + gap, 22.6);
     const front = addCart(1, 0, frontSpeed);
     rear.ramBoostActiveUntilMs = boosted ? 3000 : 0;
     rear.boostChargeMultiplier = boosted ? 0.3 : 0;
@@ -73,4 +73,19 @@ for (const boosted of [false, true]) {
   // The audit measured 17.25 m/s with the tick 10 shove omitted.
   assert.ok(Math.abs(tap.speedAtTick10 - 17.25) < 0.1);
   assert.ok(hit.hits > 0 && Math.abs(hit.peak - (boosted ? 93.05 : 67.88)) < 0.1);
+}
+
+// A 1.2 cm gap puts contact on tick 1 so the pre-step speed difference
+// matches the stated value. Compare the approved ramp and its boundaries.
+for (const [delta, normal, nitro] of [
+  [2, 27.08, 36.75], [2.5, 39.49, 51.45], [3, 64.39, 70.28],
+  [3.5, 76.63, 84.93], [4, 75.93, 95.80],
+]) {
+  for (const boosted of [false, true]) {
+    const hit = coast(22.6 - delta, boosted, 0.012);
+    const expected = boosted ? nitro : normal;
+    assert.equal(hit.hits, 1);
+    assert.ok(Math.abs(hit.peak - expected) < 0.1,
+      `delta=${delta}, boosted=${boosted}: expected ${expected} m/s, got ${hit.peak}`);
+  }
 }

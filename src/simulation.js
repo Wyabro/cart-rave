@@ -1526,21 +1526,24 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting, relativeSpeed)
     }
   }
   const mass = getBodyMass(victim.body);
+  const boostMul = CONFIG.ramming.boostImpulseMultiplier ?? 2;
+  const base = CONFIG.ramming.strength * closingSpeed * mass * cargoRamIncoming;
   let limit = CONFIG.ramming.maxImpulse;
   // For carts travelling together, cap the shove by the speed difference
   // through 2 m/s. Ease back to the original limit by 4 m/s, before nitro.
   if (relativeSpeed < 4) {
     const gentle = CONFIG.ramming.strength * relativeSpeed * mass * cargoRamIncoming;
     limit = THREE.MathUtils.lerp(Math.min(gentle, limit), limit, THREE.MathUtils.smoothstep(relativeSpeed, 2, 4));
+    if (isBoosting && relativeSpeed > 2) {
+      // Ease toward this hit's available impulse. Keep at least the ordinary
+      // shove after nitro, and restore the full multiplier at 4 m/s.
+      const full = Math.min(base, CONFIG.ramming.maxImpulse);
+      const t = (relativeSpeed - 2) / 2;
+      const nitroLimit = THREE.MathUtils.lerp(Math.min(gentle, full), full, t / (4 - 3 * t));
+      limit = Math.min(limit, Math.max(nitroLimit, limit / boostMul));
+    }
   }
-  const impulseMagBase = Math.max(
-    0,
-    Math.min(
-      CONFIG.ramming.strength * closingSpeed * mass * cargoRamIncoming,
-      limit
-    )
-  );
-  const boostMul = CONFIG.ramming.boostImpulseMultiplier ?? 2;
+  const impulseMagBase = Math.max(0, Math.min(base, limit));
   const impulseMag = isBoosting ? impulseMagBase * boostMul : impulseMagBase;
   return { impulseMag, fxIntensity: Math.min(impulseMag / CONFIG.ramming.maxImpulse, 1.35) };
 }

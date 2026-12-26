@@ -73,7 +73,23 @@ In the controlled sweep all 12 contacts below 0.6 m/s matched the control peak. 
 
 Nine follow-up Solo rounds covered Medium Classic on all six arenas, Hard Blue Light in Cart Rave and The Storerooms, and Medium Checkout Rush in Cart Rave. Across 80,999 ticks, none of the 1,143 contacts that generated a ram impulse had less than 0.6 m/s of relative motion. Of 275 bot spikes, 274 followed at least one hit at or above 4 m/s on the preceding tick. The remaining hit measured 3.63 m/s. The fastest bot reached 99.20 m/s. The 39-round audit above remains a separate baseline.
 
-The [playtest](../../PLAYTEST.md) should focus on the transition. At a 1.2 cm gap, a boosted cart starting 3 m/s faster still launched the target to 91.19 m/s.
+## RAM-NITRO
+
+The original transition reached nearly full launch speed halfway through its range. The new [nitro ramp](../../src/simulation.js#L1532) eases toward the available shove between 2 and 4 m/s. It preserves ordinary rams, the existing tap behavior and the full nitro multiplier on hard hits.
+
+The two-cart sweep used neutral inputs, baseline cargo, a 1.2 cm gap and a rear cart at 22.6 m/s. The target's peak speed came one tick after impact. All speeds below are in m/s.
+
+| Closing speed | Ordinary | Nitro before | Nitro now |
+|---:|---:|---:|---:|
+| 2.0 | 27.08 | 36.75 | 36.75 |
+| 2.5 | 39.49 | 68.32 | 51.45 |
+| 3.0 | 64.39 | 91.19 | 70.28 |
+| 3.5 | 76.63 | 96.06 | 84.93 |
+| 4.0 | 75.93 | 95.80 | 95.80 |
+
+With scripted boost and throttle inputs, 172 pairs of runs differed by one tick of throttle timing and made contact on the same tick. The largest difference in target speed fell from 34.57 to 23.44 m/s. In a full-throttle chase with a short boost and a 1 m gap, the target reached 89.08 m/s instead of 97.48. The impact intensity of 1.23 still reaches full camera recoil and crash volume.
+
+All 880 recorded results matched the approved preview. All 167 boosted runs at or above 4 m/s kept their impulse, peak speed, travel distance and impact intensity. These were straight rear hits on a flat floor. The [Solo playtest](../../PLAYTEST.md) covers how the transition and heavy hits feel.
 
 Run the [two-cart check](../../tests/rapier-live/ramCoasting.mjs) with `node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs tests/rapier-live/ramCoasting.mjs`.
 
