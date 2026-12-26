@@ -460,4 +460,137 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
       settingsStore.setState({ impactFlashesEnabled: prevFlashes });
     }
   });
+
+  it("never starves primary depth burst or entry splash at active slot MAX_ACTIVE_EFFECTS - 1", () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const countGeysers = () => {
+      let n = 0;
+      scene.traverse((obj) => {
+        if (obj.name === "waterDeathGeyser") n += 1;
+      });
+      return n;
+    };
+    const fillToFifteen = () => {
+      // One burst (1400 ms) + its ripple overlay (2000 ms); expire the burst at +1500 ms leaving 1 active slot.
+      spawnWaterDeathBurst(0, 0, 0xff2bd6);
+      now += 1500;
+      updateWaterDeathFx([], now, 0.016);
+      expect(countGeysers()).toBe(0);
+      // 7 bursts × 2 effects (primary + ripple) = 14 more -> 15 active effects total (MAX_ACTIVE_EFFECTS - 1).
+      for (let i = 0; i < 7; i += 1) {
+        spawnWaterDeathBurst(i + 1, 0, 0x00e5ff);
+      }
+      expect(countGeysers()).toBe(7);
+    };
+    try {
+      fillToFifteen();
+      // Slot 15 must go to the primary depth burst, not the ripple overlay.
+      spawnWaterDeathBurst(20, 0, 0xffe600);
+      expect(countGeysers()).toBe(8);
+      // Slot 16 is capped.
+      spawnWaterDeathBurst(25, 0, 0xffe600);
+      expect(countGeysers()).toBe(8);
+
+      // Repeat for an entry splash crossing waterY at slot 15.
+      setWaterDeathEnvironment(null);
+      setWaterDeathEnvironment({ scene, waterY: -2.0 });
+      fillToFifteen();
+      const visualOffset = CONFIG.cart.visualOffset;
+      const cartMesh = new THREE.Group();
+      cartMesh.position.set(6, -1.5 + visualOffset, -4);
+      const cart = { mesh: cartMesh };
+      updateWaterDeathFx([cart], now, 0.016);
+      cartMesh.position.y = -2.2 + visualOffset;
+      now += 16;
+      updateWaterDeathFx([cart], now, 0.016);
+      expect(scene.getObjectByName("waterSplashCrown")).toBeInstanceOf(THREE.Mesh);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("resets recycled secondary splash opacities and places ring at waterY + 0.065", () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      for (let i = 0; i < 6; i += 1) {
+        expect(spawnSecondarySplash({ x: i * 2, z: 0 }, 1.0, 0x00e5ff)).toBe(true);
+      }
+      now += 150;
+      updateWaterDeathFx([], now, 0.016);
+
+      const poolGroup = scene.getObjectByName("waterSecondarySplashPool");
+      expect(poolGroup).toBeInstanceOf(THREE.Group);
+      // Verify all 6 slots became visibly opaque before recycling.
+      const opaqueRings = poolGroup.children.filter(
+        (obj) => obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh) && obj.material.opacity > 0,
+      );
+      const opaquePlumes = poolGroup.children.filter(
+        (obj) => obj instanceof THREE.Sprite && obj.material.opacity > 0,
+      );
+      expect(opaqueRings).toHaveLength(6);
+      expect(opaquePlumes).toHaveLength(6);
+
+      // Recycle the oldest slot without stepping yet; opacity must start cleanly at 0 and ring y at waterY + 0.065.
+      now += 10;
+      expect(spawnSecondarySplash({ x: 42, z: -13 }, 1.0, 0xff2bd6)).toBe(true);
+      const recycledRing = poolGroup.children.find(
+        (obj) => obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh)
+          && obj.position.x === 42 && obj.position.z === -13,
+      );
+      const recycledPlume = poolGroup.children.find(
+        (obj) => obj instanceof THREE.Sprite && obj.position.x === 42 && obj.position.z === -13,
+      );
+      expect(recycledRing).toBeInstanceOf(THREE.Mesh);
+      expect(recycledPlume).toBeInstanceOf(THREE.Sprite);
+      expect(recycledRing.position.y).toBeCloseTo(-2.0 + 0.065, 5);
+      expect(recycledRing.material.opacity).toBe(0);
+      expect(recycledPlume.material.opacity).toBe(0);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("guards followSurface m[9], zero-speed droplets, and non-finite neon residual tint", () => {
+    setWaterDeathEnvironment({
+      scene,
+      waterY: -6.0,
+      surfaceLift: (x, z) => 0.45 + 0.05 * x - 0.03 * z,
+    });
+    const now0 = performance.now();
+    spawnWaterDeathBurst(1, 2, Number.NaN);
+
+    const geyser = scene.getObjectByName("waterDeathGeyser");
+    expect(geyser).toBeInstanceOf(THREE.Mesh);
+    const burstGroup = geyser.parent;
+
+    // Force m[9] === 0 across every draped PlaneGeometry sheet in the burst group.
+    burstGroup.scale.y = 0;
+    updateWaterDeathFx([], now0 + 120, 0.016);
+    burstGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry) {
+        expectFiniteGeometry(obj.geometry, "followSurfaceZeroScale");
+      }
+    });
+
+    // Residual heat disc must use the sanitized fallback color (0xff9040) when neonHex is non-finite.
+    const residualMesh = burstGroup.children.find(
+      (obj) => obj instanceof THREE.Mesh
+        && obj.geometry instanceof THREE.PlaneGeometry
+        && obj.position.y === 0.01
+        && obj.material instanceof THREE.MeshBasicMaterial
+        && obj.material.blending === THREE.AdditiveBlending,
+    );
+    expect(residualMesh).toBeInstanceOf(THREE.Mesh);
+    const expectedFallback = new THREE.Color(0xff9040);
+    expect(residualMesh.material.color.r).toBeCloseTo(expectedFallback.r, 5);
+    expect(residualMesh.material.color.g).toBeCloseTo(expectedFallback.g, 5);
+    expect(residualMesh.material.color.b).toBeCloseTo(expectedFallback.b, 5);
+
+    // Zero-speed droplet and near-zero m[9] guards stay present in source.
+    expect(waterSrc).toContain("if (Math.abs(m[9]) < 1e-6) return;");
+    expect(waterSrc).toContain("if (speed > 1e-5) _arcQuat.setFromUnitVectors(_upAxis, _arcDir.divideScalar(speed));");
+    expect(waterSrc).toContain("else _arcQuat.identity();");
+  });
 });

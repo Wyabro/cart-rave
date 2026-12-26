@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CONFIG } from "../config.js";
 import { settingsStore } from "../stores/settingsStore.js";
+import { getQualityTier } from "../utils/qualityMode.js";
 
 // Visual sizes and arc acceleration (m/s²) for the timed breaks at the deck lip.
 const EDGE_SPLASH = { scale: 1, opacity: .92, gravity: 18.5 };
@@ -51,8 +52,8 @@ function splashTexture() {
     pixels[foam+3] = 255*coverage;
   }
   const map = new THREE.DataTexture(pixels, 128, 64);
-  map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
   map.magFilter = THREE.LinearFilter;
   return map;
 }
@@ -192,46 +193,52 @@ export function sundialFx() {
     draw(now, camera, enabled) {
       root.visible = enabled && !!camera;
       if (!root.visible) return;
+      const tier = getQualityTier();
+      const densityStep = tier === "low" ? 0 : tier === "medium" ? 2 : 1;
       const t = now*.001;
       water.begin(camera);
       light.begin(camera);
       const { right, up } = water;
-      for (let i = 0; i < sides.length; i++) {
-        const side = sides[i], nx = side.x, nz = side.z;
-        // Visit all eight edges in a staggered order. Move the break along each edge.
-        const clock = t+((i*3)%8)*interval;
-        const age = clock%(8*interval);
-        if (age>=waveEnd) continue;
-        const center = 6*Math.sin(Math.floor(clock/(8*interval))*2.4+i);
-        for (const p of spray) {
-          const u = age-p.delay;
-          if (u<=0 || u>=p.life) continue;
-          const y = -.25+p.vy*u-.5*EDGE_SPLASH.gravity*u*u;
-          if (y<-.15) continue;
-          const x = center+p.x+p.vx*u, z = p.z+p.vz*u;
-          const wx = nx*z+nz*x, wz = nz*z-nx*x;
-          const distanceSq = (wx-camera.position.x)**2+(y-camera.position.y)**2+(wz-camera.position.z)**2;
-          const age01 = u/p.life;
-          const fade = THREE.MathUtils.smoothstep(distanceSq,.36,6.25)
-            * Math.min(1,(y+.15)*4,u*11,(1-age01)*(p.foam ? 2 : 4));
-          // Project velocity onto the camera plane, so each arc rounds off
-          // at its apex, including when seen end-on or from a banked camera.
-          const vx = nx*p.vz+nz*p.vx, vz = nz*p.vz-nx*p.vx, vy = p.vy-EDGE_SPLASH.gravity*u;
-          const dx = vx*right.x+vy*right.y+vz*right.z, dy = vx*up.x+vy*up.y+vz*up.z;
-          const size = EDGE_SPLASH.scale*p.size*(1-.53*age01*age01);
-          const stretch = p.foam ? 1.45+Math.abs(vy)*.16 : 1+Math.sqrt(dx*dx+dy*dy)*.225;
-          const lit = .45*side.sunlight+.33*p.glint+.22*Math.min(1,Math.max(0,y*.6));
-          water.put(wx,y,wz,size,size*stretch,Math.atan2(-dx,dy),
-            EDGE_SPLASH.opacity*fade*(p.foam ? .69 : 1), .46+lit*1.54,.74+lit*.71,1.03-lit*.09,p.foam);
+      if (densityStep > 0) {
+        for (let i = 0; i < sides.length; i++) {
+          const side = sides[i], nx = side.x, nz = side.z;
+          // Visit all eight edges in a staggered order. Move the break along each edge.
+          const clock = t+((i*3)%8)*interval;
+          const age = clock%(8*interval);
+          if (age>=waveEnd) continue;
+          const center = 6*Math.sin(Math.floor(clock/(8*interval))*2.4+i);
+          for (let j = 0; j < spray.length; j += densityStep) {
+            const p = spray[j];
+            const u = age-p.delay;
+            if (u<=0 || u>=p.life) continue;
+            const y = -.25+p.vy*u-.5*EDGE_SPLASH.gravity*u*u;
+            if (y<-.15) continue;
+            const x = center+p.x+p.vx*u, z = p.z+p.vz*u;
+            const wx = nx*z+nz*x, wz = nz*z-nx*x;
+            const distanceSq = (wx-camera.position.x)**2+(y-camera.position.y)**2+(wz-camera.position.z)**2;
+            const age01 = u/p.life;
+            const fade = THREE.MathUtils.smoothstep(distanceSq,.36,6.25)
+              * Math.min(1,(y+.15)*4,u*11,(1-age01)*(p.foam ? 2 : 4));
+            // Project velocity onto the camera plane, so each arc rounds off
+            // at its apex, including when seen end-on or from a banked camera.
+            const vx = nx*p.vz+nz*p.vx, vz = nz*p.vz-nx*p.vx, vy = p.vy-EDGE_SPLASH.gravity*u;
+            const dx = vx*right.x+vy*right.y+vz*right.z, dy = vx*up.x+vy*up.y+vz*up.z;
+            const size = EDGE_SPLASH.scale*p.size*(1-.53*age01*age01);
+            const stretch = p.foam ? 1.45+Math.abs(vy)*.16 : 1+Math.sqrt(dx*dx+dy*dy)*.225;
+            const lit = .45*side.sunlight+.33*p.glint+.22*Math.min(1,Math.max(0,y*.6));
+            water.put(wx,y,wz,size,size*stretch,Math.atan2(-dx,dy),
+              EDGE_SPLASH.opacity*fade*(p.foam ? .69 : 1), .46+lit*1.54,.74+lit*.71,1.03-lit*.09,p.foam);
+          }
         }
-      }
-      for (const p of gold) {
-        const x = (p.x+t*1.5)%68-34, z = 34-(p.z+t*.3)%68;
-        const y = p.y+.19*Math.sin(t*1.8+p.phase);
-        const distance = Math.hypot(x-camera.position.x,y-camera.position.y,z-camera.position.z);
-        const fade = Math.min(1,(distance-3)/5,(33-Math.hypot(x,z))/4);
-        const alpha = .45*fade*(.27+.73*(.5+.5*Math.cos(p.phase+t*p.rate))**5);
-        light.put(x,y,z,p.size,p.size,0,alpha,3.8,1.94,.52);
+        for (let j = 0; j < gold.length; j += densityStep) {
+          const p = gold[j];
+          const x = (p.x+t*1.5)%68-34, z = 34-(p.z+t*.3)%68;
+          const y = p.y+.19*Math.sin(t*1.8+p.phase);
+          const distance = Math.hypot(x-camera.position.x,y-camera.position.y,z-camera.position.z);
+          const fade = Math.min(1,(distance-3)/5,(33-Math.hypot(x,z))/4);
+          const alpha = .45*fade*(.27+.73*(.5+.5*Math.cos(p.phase+t*p.rate))**5);
+          light.put(x,y,z,p.size,p.size,0,alpha,3.8,1.94,.52);
+        }
       }
       if (now-landed < 600) for (let i = 0; i < sparks.length; i++) {
         const p = sparks[i], u = (now-landed)*.001-p.delay;
