@@ -8,6 +8,7 @@
  */
 
 import * as THREE from "three";
+import { scaleMirror } from "./sceneScale.js";
 import { BatchedRenderer as WebGpuBatch } from "three.quarks/webgpu";
 import {
   MeshBasicNodeMaterial,
@@ -847,6 +848,7 @@ export function createVentBatch() {
 
 export function createNightDeck(geometry, pass, roofMap, banks) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
+  scaleMirror(reflection.reflector);
   const mat = new MeshBasicNodeMaterial({
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false,
   });
@@ -895,6 +897,7 @@ export function createStoreShaft(tint) {
 
 export function createStoreReflection(geometry, pass) {
   const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
+  scaleMirror(reflection.reflector);
   const mat = new MeshBasicNodeMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   });

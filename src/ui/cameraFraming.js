@@ -8,7 +8,7 @@
 import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
 import { updateViewport as updateSceneViewport, isSoftwareRendererActive } from "../scene.js";
-import { effectivePixelRatio } from "../utils/qualityTiers.js";
+import { effectivePixelRatio, renderResolution } from "../utils/qualityTiers.js";
 
 /**
  * @param {{
@@ -73,8 +73,10 @@ export function createCameraFraming({
     lastH = h;
     lastPixelRatio = pixelRatio;
 
-    renderer.setPixelRatio(pixelRatio);
-    composer.setPixelRatio(pixelRatio);
+    const output = renderResolution(w, h, Boolean(composer.upscales), isSoftwareRendererActive());
+    renderer.setPixelRatio(output.pixelRatio);
+    composer.setPixelRatio(output.pixelRatio);
+    composer.setSceneScale?.(output.sceneScale);
     updateSceneViewport(renderer, camera, composer, arcadePass, fxaaPass, bloomPass);
     labelRenderer.setSize(w, h);
     updateCameraFraming();

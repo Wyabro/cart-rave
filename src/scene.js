@@ -16,7 +16,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { CONFIG } from "./config.js";
 import { settingsStore } from "./stores/settingsStore.js";
-import { QUALITY_KNOBS, getQualityKnobs, effectivePixelRatio } from "./utils/qualityTiers.js";
+import { QUALITY_KNOBS, getQualityKnobs, effectivePixelRatio, renderResolution } from "./utils/qualityTiers.js";
 import { setSessionQualityTier, getQualityTier } from "./utils/qualityMode.js";
 import { setAutoQualitySoftwareFloor } from "./utils/autoQuality.js";
 import { classifyGpuRendererString, probeGpu, readRendererString } from "./utils/gpuCaps.js";
@@ -1502,10 +1502,12 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
     // * the watchdog's below-LOW relief valve (run-6); the software long-edge cap folds
     // * in here too so a tier re-apply can't undo the potato floor.
-    const pixelRatio = effectivePixelRatio(
-      window.innerWidth, window.innerHeight, softwareRendererActive, knobs,
+    const upscaler = /** @type {any} */ (composer);
+    const { pixelRatio, sceneScale } = renderResolution(
+      window.innerWidth, window.innerHeight, Boolean(upscaler?.upscales), softwareRendererActive, knobs,
     );
     renderer.setPixelRatio(pixelRatio);
+    upscaler?.setSceneScale?.(sceneScale);
     if (composer) {
       // * EffectComposer caches its own _pixelRatio (from construction / the resize
       // * path's composer.setPixelRatio) — a bare setSize here kept every composer RT
@@ -1669,6 +1671,7 @@ export function createComposer(renderer, scene, camera) {
       bloomEnabled: knobs.postFx,
       arcadeEnabled: knobs.postFx,
       temporalAA: dbg.temporalAA && knobs === QUALITY_KNOBS.ultra,
+      upscaler: dbg.upscaler,
       motionBlur: wantsMotionBlur(),
       fxaaEnabled: aa.fxaa,
       gtaoEnabled,

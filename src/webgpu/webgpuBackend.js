@@ -68,6 +68,8 @@ import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { arenaLighting } from "./lightingTsl.js";
 import { motionBlur, texel } from "./motionBlurTsl.js";
+import { upscale } from "./upscalerTsl.js";
+import { outputTextureDetail, sceneScale, scaleMirror } from "./sceneScale.js";
 import { supportsArenaLighting } from "../graphics/arenaLighting.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
@@ -116,6 +118,7 @@ export const tsl = {
     material.opacityNode = mix(.35, .155, step(6, abs(positionGeometry.x)));
     const mesh = new THREE.Mesh(geometry, material);
     const node = reflection.reflector;
+    scaleMirror(node);
     const update = node.updateBefore.bind(node);
     node.updateBefore = frame => pass(frame.scene, () => update(frame));
     mesh.add(reflection.target);
@@ -438,7 +441,8 @@ export async function createWebGpuRenderer(canvas, opts) {
 
 /**
  * Builds the TSL `RenderPipeline` post-processing stack matching `createComposer()`'s
- * display order (HDR moves bloom before renderOutput): `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`.
+ * display order (HDR moves bloom before renderOutput). Temporal AA, or the upscaler below
+ * full render scale, comes straight after the pass: `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`.
  * Returns a composer-compatible adapter so `main.js` and `scene.js` drive WebGL and WebGPU
  * through the same interface.
  *
@@ -454,6 +458,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  *   bloomEnabled: boolean,
  *   arcadeEnabled: boolean,
  *   temporalAA?: boolean,
+ *   upscaler?: boolean,
  *   motionBlur?: boolean,
  *   fxaaEnabled: boolean,
  *   gtaoEnabled?: boolean,
@@ -481,6 +486,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const sceneMrt = mrt(hasVelocity ? { output, normal: normalMrtNode, velocity } : { output, normal: normalMrtNode });
   sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
   scenePass.setMRT(sceneMrt);
+  sceneScale.value = 1;
+  if (opts.temporalAA) scenePass.contextNode = outputTextureDetail();
   const beauty = scenePass.getTextureNode("output");
   // Resolve scene motion before bloom, grading, screen effects and HUD.
   // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
@@ -531,12 +538,33 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   // Without temporal AA they sit over the shaded arena, before bloom.
   if (lightingNode && !temporal) litSceneColor = lightingNode.over(litSceneColor);
 
+  // Below full render scale, one pass both smooths and enlarges the scene. Shading and
+  // haze go in first, at the drawn size, so edges they touch are rebuilt with the rest.
+  // Built on first use.
+  // `upscaling` follows the render scale setting.
+  let upscaling = false, upscaler = null, upscalerInput = null;
+  const upscalerReach = uniform(96);
+  function upscaledScene() {
+    if (upscaler) return upscaler;
+    const shaded = shade(beauty);
+    upscalerInput = convertToTexture(lightingNode ? lightingNode.over(shaded) : shaded);
+    upscaler = upscale(upscalerInput, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera);
+    upscaler.maxVelocityLength = upscalerReach;
+    return upscaler;
+  }
+
   // Built on first use. Off adds no pass, texture or shader.
   let blurEnabled = false, blur = null, blurInput = null;
+  const blurs = { full: null, upscaled: null };
   function sceneBlur() {
+    const kind = upscaling ? "upscaled" : "full";
+    blur = blurs[kind];
     if (blur) return blur;
     let sample;
-    if (lightingNode && !temporal) {
+    if (upscaling) {
+      const shown = upscaledScene().getTextureNode();
+      sample = at => texel(shown, at);
+    } else if (lightingNode && !temporal) {
       blurInput = convertToTexture(litSceneColor);
       sample = at => texel(blurInput, at);
     } else {
@@ -546,6 +574,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     blur = motionBlur({ camera, sample, depth: scenePass.getTextureNode("depth"),
       velocity: hasVelocity ? scenePass.getTextureNode("velocity") : null });
+    blurs[kind] = blur;
     return blur;
   }
 
@@ -588,9 +617,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   function syncToneMapping() {
     if (renderer.toneMapping === lastToneMapping) return;
     lastToneMapping = renderer.toneMapping;
-    for (const key of ["hdr", "hdr+blur"]) {
-      const graph = graphs.get(key);
-      if (!graph) continue;
+    for (const [key, graph] of graphs) {
+      if (!key.startsWith("hdr")) continue;
       disposeGraph(graph);
       graphs.delete(key);
     }
@@ -603,10 +631,11 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   function selectOutput(enabled) {
     if (temporal) enabled = false;
     lastToneMapping = renderer.toneMapping;
-    const key = (hdr ? "hdr" : "display") + (blurEnabled ? "+blur" : "");
+    const key = (hdr ? "hdr" : "display") + (upscaling ? "+upscaled" : "") + (blurEnabled ? "+blur" : "");
     let graph = graphs.get(key);
+    if (blurEnabled) sceneBlur();
     if (!graph) {
-      const finished = blurEnabled ? sceneBlur().output : litSceneColor;
+      const finished = blurEnabled ? sceneBlur().output : upscaling ? upscaledScene() : litSceneColor;
       const input = hdr ? finished : renderOutput(finished);
       const glow = bloom(input, opts.bloomCfg.strength * opts.bloomStrengthMul, opts.bloomCfg.radius, opts.bloomCfg.threshold);
       if (hdr) glow.smoothWidth.value = opts.bloomCfg.smoothWidth ?? 0.01;
@@ -850,6 +879,27 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     setPixelRatio(pr) {
       renderer.setPixelRatio(pr);
     },
+    /** Whether `setSceneScale` can draw the scene smaller than the output. */
+    upscales: Boolean(temporal) && opts.upscaler !== false,
+    /** @param {number} scale Share of the output's width and height, up to 1. */
+    setSceneScale(scale) {
+      if (!temporal || scale === sceneScale.value) return;
+      sceneScale.value = scale;
+      scenePass.setResolutionScale(scale);
+      if (lightingNode) lightingNode.resolutionScale = scale;
+      if (aoPass) aoPass.resolutionScale = 0.5 * scale;
+      upscalerReach.value = 96 * scale;
+      if (scale < 1) {
+        upscaledScene();
+        upscalerInput.setResolutionScale(scale);
+      }
+      if (upscaling === scale < 1) return;
+      upscaling = scale < 1;
+      // A size change makes the next draw start from a fresh picture.
+      (upscaling ? upscaler : temporal).setSize(1, 1);
+      blur?.state.reset();
+      selectOutput(fxaaEnabled);
+    },
     setSize(w, h) {
       renderer.setSize(w, h);
     },
@@ -859,8 +909,11 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         disposeGraph(graph);
       }
       graphs.clear();
-      blur?.dispose();
+      blurs.full?.dispose();
+      blurs.upscaled?.dispose();
       blurInput?.dispose();
+      upscaler?.dispose();
+      if (upscalerInput !== beauty) upscalerInput?.dispose();
       temporal?.dispose();
       lightingNode?.dispose();
       if (temporalInput !== beauty) temporalInput.dispose();

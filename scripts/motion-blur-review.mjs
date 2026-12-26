@@ -1,6 +1,8 @@
 // Matched motion blur checks on Ultra WebGPU. Local evidence only.
 // node scripts/motion-blur-review.mjs <new folder> [--arena=rooftop] [--seconds=20] [--size=1920x1080]
 //   [--variants=off,30,50,75,100] [--taa=0]     matched videos, one simulated frame at a time
+//   [--scale=60] [--upscaler=0]              render scale. Runs with the same seconds show the same drive
+//   --timing=scale                           GPU cost of full scale, --scale stretched, and --scale upscaled
 //   --timing                                 GPU cost, alternating off and on in one live round
 // Every strength redraws the same finished scene frame, so the clips match exactly.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -14,9 +16,11 @@ if (!dir || dir.startsWith("--")) throw Error("Name a new output folder");
 await mkdir(dir, { recursive: true });
 const level = option("arena", "rooftop");
 const taa = option("taa", "1");
+const scale = option("scale", "100");
+const upscaler = option("upscaler", "1");
 const seconds = Number(option("seconds", "20"));
 const [width, height] = option("size", "1920x1080").split("x").map(Number);
-const timing = args.includes("--timing");
+const timing = args.some(a => a.startsWith("--timing"));
 const variants = option("variants", "off,75").split(",");
 const outDir = option("build", dir + "/build");
 
@@ -35,7 +39,7 @@ if (!option("build")) await build({
           + swap(hook, "window.reviewFrame?.({ composer: deps.composer, camera: deps.camera, carts: allCarts, round: roundState, slot: localSlotIndexThisFrame, tier: reviewTier(), now }); " + hook);
       }
       if (id.endsWith("/src/webgpu/webgpuBackend.js")) return swap("forceWebGL: false,", "forceWebGL: false, trackTimestamp: Boolean(window.reviewTiming),")
-        .replace("  const composer = {", "  window.reviewPasses = { scenePass, temporal, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
+        .replace("  const composer = {", "  window.reviewPasses = { scenePass, temporal, upscaler: () => upscaler, upscalerInput: () => upscalerInput, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
     },
   }],
 });
@@ -45,11 +49,11 @@ const server = await preview({ configFile: false, publicDir: false, logLevel: "e
 const url = server.resolvedUrls.local[0];
 
 // Runs in the page before the game. Holds the clock, frames and random numbers.
-function stage({ timing, level }) {
+function stage({ timing, level, scale }) {
   Object.assign(localStorage, {
     cartRaveUsername: "BlurTest", cartRaveHowToSeen: "1", cartRaveBootSeen: "1", cartRaveDevUnlocks: "all",
     cartRaveLevel: level, cartRaveAiDifficulty: "hard", cartRaveQualityTier: "ultra", cartRaveTierMigration: "2",
-    cartRaveMuted: "true",
+    cartRaveMuted: "true", cartRaveRenderScale: scale,
   });
   let seed = 1;
   const seeded = () => {
@@ -139,9 +143,10 @@ function stage({ timing, level }) {
   }));
   // Redraws the last frame's effects with the scene, its shading and its history held still.
   window.reviewVariant = name => new Promise(resolve => realFrame(() => {
-    const { scenePass, temporal, aoPass, lightingNode, blur } = window.reviewPasses;
-    const { composer } = window.review.latest, held = [scenePass, temporal, aoPass, lightingNode].filter(Boolean);
-    const jitter = temporal?._jitterIndex;
+    const { scenePass, temporal, upscaler, upscalerInput, aoPass, lightingNode, blur } = window.reviewPasses;
+    const smooth = [temporal, upscaler()].filter(Boolean), { composer } = window.review.latest;
+    const held = [scenePass, aoPass, lightingNode, upscalerInput(), ...smooth].filter(Boolean);
+    const jitter = smooth.map(node => node._jitterIndex);
     const draws = held.map(node => node.updateBefore);
     for (const node of held) node.updateBefore = () => {};
     const pass = blur(), before = pass.beforeRender;
@@ -156,12 +161,12 @@ function stage({ timing, level }) {
     composer.renderer._nodes.nodeFrame.update();
     pass.beforeRender = before;
     held.forEach((node, i) => { node.updateBefore = draws[i]; });
-    if (temporal) temporal._jitterIndex = jitter;
+    smooth.forEach((node, i) => { node._jitterIndex = jitter[i]; });
     resolve();
   }));
 }
 
-const report = { level, taa, size: [width, height], runs: {} };
+const report = { level, taa, scale, upscaler, size: [width, height], runs: {} };
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist",
   "--enable-unsafe-webgpu", "--enable-dawn-features=allow_unsafe_apis", "--disable-features=CalculateNativeWinOcclusion"] });
 try {
@@ -172,8 +177,8 @@ try {
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => { if (m.type() === "error" || /GPUValidation|Invalid/.test(m.text())) errors.push(m.text()); });
-    await page.addInitScript(stage, { timing, level });
-    const query = new URLSearchParams({ room: "solo", diag: "1", analytics: "off", level, preset: "ultra", taa,
+    await page.addInitScript(stage, { timing, level, scale: timing ? "100" : scale });
+    const query = new URLSearchParams({ room: "solo", diag: "1", analytics: "off", level, preset: "ultra", taa, upscaler,
       motionBlur: timing ? "75" : "100" });
     await page.goto(url + "?" + query);
     await page.waitForFunction(() => window.review.running, null, { timeout: 60000, polling: 250 }).catch(async e => {
@@ -190,7 +195,7 @@ try {
     if (facts.backend !== "webgpu" || facts.tier !== "ultra") throw Error("Wrong renderer " + JSON.stringify(facts));
     console.log(JSON.stringify(facts));
     if (timing) {
-      report.runs.timing = { facts, ...(await time(page)) };
+      report.runs.timing = { facts, ...(await (option("timing") === "scale" ? timeScales(page, Number(scale) / 100) : time(page))) };
     } else {
       const films = variants.map(variant => spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "image2pipe",
         "-framerate", "60", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "16", "-preset", "fast",
@@ -221,6 +226,43 @@ try {
 }
 if (timing) console.log(JSON.stringify(report.runs.timing, null, 1));
 process.exit(0);
+
+/** GPU time per frame at each scale, in alternating blocks of the same round. */
+async function timeScales(page, scale) {
+  return page.evaluate(async scale => {
+    const { composer } = window.review.latest, { renderer } = composer, full = renderer.getPixelRatio();
+    const { scenePass } = window.reviewPasses, detail = scenePass.contextNode;
+    const start = performance.now();
+    const frame = async () => {
+      await new Promise(requestAnimationFrame);
+      const s = (performance.now() - start) / 1000;
+      window.reviewDrive(s, s % 12 < 6 ? "boost" : "drift");
+      await renderer.resolveTimestampsAsync("render");
+      return renderer.info.render.timestamp;
+    };
+    const setups = {
+      full: [full, 1, detail], fullPlainTextures: [full, 1, null],
+      stretched: [full * scale, 1, null], upscaled: [full, scale, detail],
+    };
+    const kept = Object.fromEntries(Object.keys(setups).map(name => [name, []])), switchMs = {};
+    for (let round = 0; round < 5; round += 1) for (const [name, [ratio, drawn, context]] of Object.entries(setups)) {
+      const before = performance.now();
+      renderer.setPixelRatio(ratio);
+      composer.setSceneScale(drawn);
+      scenePass.contextNode = context;
+      await frame();
+      if (round < 1) switchMs[name] = Math.round(performance.now() - before);
+      for (let i = 0; i < 110; i += 1) {
+        const ms = await frame(), { round: match, camera, carts, slot } = window.review.latest;
+        if (round && i > 20 && match.phase === "running" && camera.userData.cameraMode === "follow" && !carts[slot].respawnAtMs) kept[name].push(ms);
+      }
+    }
+    return { switchMs, gpuMs: Object.fromEntries(Object.entries(kept).map(([name, list]) => {
+      const s = list.toSorted((a, b) => a - b), at = q => +s[Math.floor(s.length * q)]?.toFixed(3);
+      return [name, { frames: s.length, median: at(0.5), p95: at(0.95) }];
+    })) };
+  }, scale);
+}
 
 /** Adds up pass timestamps for each frame. Blur flips every 30 frames, so both settings see the same round. */
 async function time(page) {

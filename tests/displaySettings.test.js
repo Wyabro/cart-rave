@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { settingsStore } from "../src/stores/settingsStore.js";
 import { createFrameLimiter } from "../src/utils/frameLimit.js";
-import { effectivePixelRatio, setOutputHeightCap } from "../src/utils/qualityTiers.js";
+import { effectivePixelRatio, renderResolution, setOutputHeightCap } from "../src/utils/qualityTiers.js";
 import { registerGraphicsToggleHandlers } from "../src/ui/graphicsToggles.js";
 import { showSettingsTab, syncDisplaySettings, wireDisplaySettings } from "../src/ui/displaySettings.js";
 
@@ -92,6 +92,20 @@ describe("render resolution", () => {
     expect(effectivePixelRatio(3840, 2160, false, knobs)).toBe(0.5);
     prefs.setRenderScale(150);
     expect(effectivePixelRatio(3840, 2160, false, knobs)).toBe(0.75);
+  });
+
+  it("shrinks only the scene where Ultra can upscale it", () => {
+    prefs.setRenderScale(60);
+    expect(renderResolution(1920, 1080, true, false, knobs)).toEqual({ pixelRatio: 1, sceneScale: 0.6 });
+    expect(renderResolution(1920, 1080, false, false, knobs)).toEqual({ pixelRatio: 0.6, sceneScale: 1 });
+    // Low draws past the upscaler.
+    expect(renderResolution(1920, 1080, true, false, { ...knobs, composerBypass: true }).sceneScale).toBe(1);
+    prefs.setRenderScale(150);
+    expect(renderResolution(1920, 1080, true, false, knobs)).toEqual({ pixelRatio: 1.5, sceneScale: 1 });
+    setOutputHeightCap(720);
+    prefs.setRenderScale(50);
+    expect(renderResolution(1920, 1080, true, false, knobs).pixelRatio).toBeCloseTo(720 / 1080);
+    expect(renderResolution(1920, 1080, true, false, knobs).sceneScale).toBeCloseTo(0.5);
   });
 
   it("never raises resolution above the quality tier", () => {

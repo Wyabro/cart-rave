@@ -82,6 +82,7 @@
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
+ * @property {boolean} upscaler Let Ultra rebuild detail below full render scale. Off stretches the picture.
  * @property {{enabled: boolean, strength: number | null} | null} motionBlur Test override for the Ultra motion blur setting.
  * @property {boolean} impactParticles Enable detailed collisions on High and Ultra.
  * @property {boolean} arenaAir Enhanced atmospheric motion outside Night Shift.
@@ -311,6 +312,7 @@ function parseDebugParams(search) {
     redRockGrade: gradeOverride("redRockGrade"),
     sundialGrade: gradeOverride("sundialGrade"),
     temporalAA: gradeOverride("taa") ?? (level === "rooftop" ? gradeOverride("nightTAA") : null) ?? true,
+    upscaler: gradeOverride("upscaler") ?? true,
     motionBlur: parseMotionBlur(params.get("motionBlur")),
     impactParticles: gradeOverride("impactParticles") ?? true,
     arenaAir: gradeOverride("arenaAir") ?? true,
