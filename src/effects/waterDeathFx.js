@@ -69,6 +69,10 @@ const WATER_SPLASH = {
   gravity: 19.5,
   streakSeconds: 0.042,
   rippleOpacity: 0.24,
+  // Cart breakup only. Increase the radius and ballistic height independently
+  // of the entry splash, pooled debris, and additive light at the center.
+  deathSpread: 1.45,
+  deathHeight: 1.55,
 };
 
 const MAX_ACTIVE_EFFECTS = 16; // hard cap — splash + overlays + burst layers can stack
@@ -1358,15 +1362,22 @@ function createSprayArcs(count, intensity, reduced, neon = null) {
   mesh.name = neon ? "waterDeathSprayArcs" : "waterSplashArcs";
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const burst = neon && !reduced;
+  const spread = burst ? WATER_SPLASH.deathSpread : 1;
+  // Flight time and peak speed grow with the square root of the target height.
+  const lift = burst ? Math.sqrt(WATER_SPLASH.deathHeight) : 1;
   const energy = (0.74 + 0.26 * intensity) * (reduced ? 0.75 : 1);
   let end = 0;
   const drops = Array.from({ length: count }, (_, i) => {
     const a = (i + Math.random() * 0.8) * Math.PI * 2 / count;
-    const radius = 0.85 + Math.random() * 0.42;
-    const elevation = 0.55 + Math.random() * 0.76;
+    const radius = (0.85 + Math.random() * 0.42) * spread;
+    // A few steep jets clear the crown. Lower drops race ahead of the foam.
+    const elevation = burst
+      ? (i % 3 === 0 ? 1.07 + Math.random() * 0.24 : 0.52 + Math.random() * 0.52)
+      : 0.55 + Math.random() * 0.76;
     const speed = energy * (6.8 + Math.random() * 2.8);
-    const horizontal = speed * Math.cos(elevation) * (neon ? 1.12 : 0.9);
-    const vy = speed * Math.sin(elevation);
+    const horizontal = speed * Math.cos(elevation) * (neon ? 1.12 : 0.9) * spread / lift;
+    const vy = speed * Math.sin(elevation) * lift;
     const delay = Math.random() * 0.08;
     const y = 0.12;
     const flight = (vy + Math.sqrt(vy * vy + 2 * WATER_SPLASH.gravity * y)) / WATER_SPLASH.gravity;
@@ -1377,7 +1388,7 @@ function createSprayArcs(count, intensity, reduced, neon = null) {
     return {
       x: Math.cos(a) * radius, y, z: Math.sin(a) * radius,
       vx: Math.cos(a) * horizontal, vy, vz: Math.sin(a) * horizontal,
-      w: (0.62 + Math.random() * 0.74) * energy, delay,
+      w: (0.62 + Math.random() * 0.74) * energy * lift, delay,
     };
   });
   mesh.visible = false;
@@ -1387,7 +1398,7 @@ function createSprayArcs(count, intensity, reduced, neon = null) {
       const seconds = elapsed * 0.001;
       mesh.visible = seconds < end;
       if (!mesh.visible) return;
-      const fade = THREE.MathUtils.smoothstep(seconds / end, 0.54, 1);
+      const fade = THREE.MathUtils.smoothstep(seconds / end, burst ? 0.44 : 0.54, 1);
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i];
         composeDroplet(d, seconds - d.delay, 0, 1 - 0.55 * fade);
@@ -1400,10 +1411,11 @@ function createSprayArcs(count, intensity, reduced, neon = null) {
 }
 
 // Keep foam horizontal on the water, even when the fall camera moves below the rim.
-function createSurfaceFoam(group, count, delay, reduced, disposables) {
+function createSurfaceFoam(group, count, delay, reduced, disposables, reach = 1) {
   const patches = [];
   const map = getWaterTextures().foamSheet;
   const wind = reduced ? 0.25 : 0.56;
+  const patchScale = Math.sqrt(reach);
   for (let i = 0; i < count; i++) {
     const angle = (i + Math.random()) * Math.PI * 2 / count;
     const mat = new THREE.MeshBasicMaterial({
@@ -1415,7 +1427,7 @@ function createSurfaceFoam(group, count, delay, reduced, disposables) {
     group.add(mesh);
     disposables.push(mat);
     patches.push({
-      mesh, x: Math.cos(angle), z: Math.sin(angle), size: 0.9 + Math.random(),
+      mesh, x: Math.cos(angle), z: Math.sin(angle), size: (0.9 + Math.random()) * patchScale,
       start: delay + Math.random() * 105, life: 750 + Math.random() * 280,
     });
   }
@@ -1425,7 +1437,7 @@ function createSurfaceFoam(group, count, delay, reduced, disposables) {
       p.mesh.visible = age > 0 && age < 1;
       if (!p.mesh.visible) continue;
       const spread = easeOutCubic(age);
-      const radius = 0.74 + 1.6 * spread;
+      const radius = (0.74 + 1.6 * spread) * reach;
       p.mesh.position.set(p.x * radius + SUNDIAL_WIND_X * age * wind, 0.065,
         p.z * radius + SUNDIAL_WIND_Z * age * wind);
       const size = p.size * (0.5 + spread);
@@ -1701,6 +1713,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   const tier = getQualityTier();
   const flashesOn = areImpactFlashesEnabled();
   const reduced = isReducedMotionActive();
+  const spread = reduced ? 1 : WATER_SPLASH.deathSpread;
 
   const neonCol = new THREE.Color(Number.isFinite(neonHex) ? neonHex : 0xff9040);
   // * Reflected cart neon (25-35% tint) blended into sunset-water rim & spray without blowing out bloom.
@@ -1765,8 +1778,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     disposables.push(mat);
   }
 
-  // --- Hollow flared water crown (replaces tall sightline-blocking center geyser;
-  //     capped at 1.4-1.9 m tall with open center void so falling camera sees cart breakup) ---
+  // Keep the hollow sheet below 1.9 m. Detached spray carries the extra height.
   const geyserSeed = Math.random() * 80;
   const geyserBaseCol = _deepFoam.clone().lerp(neonCol, 0.25);
   const geyserRimCol = _sunsetRim.clone().lerp(neonCol, 0.32);
@@ -1785,8 +1797,13 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, delayMs: number, lifeMs: number, peakH: number, peakW: number, baseX: number, baseZ: number, outVx: number, outVz: number }[]} */
   const plumes = [];
   for (let i = 0; i < plumeCount; i += 1) {
-    const a = (i / plumeCount) * Math.PI * 2 + Math.random() * 0.3;
-    const r = 0.85 + Math.random() * 0.35;
+    // Rotate the gaps on each impact. Narrow high fans alternate with wider,
+    // lower fans that overtake the expanding sheet.
+    const offset = Math.random();
+    const a = (reduced ? 0 : geyserSeed) + (i / plumeCount) * Math.PI * 2 + offset * 0.3;
+    const r = (0.85 + Math.random() * 0.35) * spread;
+    const highJet = !reduced && i % 2 === 0;
+    const drift = reduced ? 0.65 : (highJet ? 0.95 : spread);
     const mat = new THREE.SpriteMaterial({
       map: tex.spray,
       color: sprayTintShadow.clone().lerp(sprayTintLit, sunWeight(a)),
@@ -1804,14 +1821,15 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     plumes.push({
       sprite,
       mat,
-      delayMs: 30 + i * 20,
-      lifeMs: 560 + Math.random() * 240,
-      peakH: (1.03 + Math.random() * 0.92) * (reduced ? 0.78 : 1),
-      peakW: 0.55 + Math.random() * 0.69,
+      delayMs: 30 + (reduced ? i * 20 : offset * (highJet ? 40 : 100)),
+      lifeMs: (highJet ? 710 : 560) + Math.random() * 240,
+      peakH: highJet ? (1.55 + Math.random() * 0.68) * WATER_SPLASH.deathHeight
+        : (1.03 + Math.random() * 0.92) * (reduced ? 0.78 : 1),
+      peakW: (0.55 + Math.random() * 0.69) * (highJet ? 0.90 : spread),
       baseX: Math.cos(a) * r,
       baseZ: Math.sin(a) * r,
-      outVx: Math.cos(a) * (1.8 + Math.random() * 1.4) * (reduced ? 0.65 : 1),
-      outVz: Math.sin(a) * (1.8 + Math.random() * 1.4) * (reduced ? 0.65 : 1),
+      outVx: Math.cos(a) * (1.8 + Math.random() * 1.4) * drift,
+      outVz: Math.sin(a) * (1.8 + Math.random() * 1.4) * drift,
     });
     disposables.push(mat);
   }
@@ -1830,7 +1848,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   group.add(boil);
   disposables.push(boilMat);
 
-  const foam = createSurfaceFoam(group, lowQ ? 3 : 7, 180, reduced, disposables);
+  const foam = createSurfaceFoam(group, lowQ ? 3 : 7, 180, reduced, disposables, spread);
 
   // --- Bubble churn ---
   const bubbleCount = lowQ ? 12 : 24;
@@ -1930,11 +1948,11 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         s.mesh.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
-        s.mesh.scale.setScalar(s.start + (s.end - s.start) * e);
+        s.mesh.scale.setScalar((s.start + (s.end - s.start) * e) * spread);
         s.mat.opacity = s.peak * shockScale * (1 - lt) * (1 - lt * 0.3);
       }
 
-      // Hollow flared water crown (1.4-1.9 m tall, open center void for fall camera sightline).
+      // Widen quickly so the camera can see the cart through the center.
       const gLocal = (elapsed - 20) / 760;
       if (gLocal < 0 || gLocal >= 1) {
         geyser.visible = false;
@@ -1942,11 +1960,11 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         geyser.visible = true;
         const gT = Math.min(1, Math.max(0, gLocal));
         const gRise = gT < 0.26 ? easeOutCubic(gT / 0.26) : Math.max(0, 1 - (gT - 0.26) / 0.74);
-        const gRad = 1.05 + easeOutQuart(gT) * (reduced ? 0.66 : 0.94);
-        const gH = (0.22 + gRise * 1.10) * (reduced ? 0.8 : 1);
+        const gRad = (1.05 + easeOutQuart(gT) * (reduced ? 0.66 : 0.94)) * spread;
+        const gH = reduced ? (0.22 + gRise * 1.10) * 0.8 : 0.22 + gRise * 1.25;
         geyser.scale.set(gRad, gH, gRad);
         geyserMat.uniforms.uProgress.value = gT;
-        geyserMat.uniforms.uOpacity.value = WATER_SPLASH.opacity * gRise;
+        geyserMat.uniforms.uOpacity.value = WATER_SPLASH.opacity * gRise * (reduced ? 1 : 0.84);
       }
 
       // Outward/upward directional spray fans (NormalBlending).
@@ -1972,7 +1990,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       const boilT = Math.min(1, Math.max(0, (elapsed - boilDelayMs) / (durationMs - boilDelayMs)));
       boilMat.opacity = WATER_SPLASH.opacity * 0.6 * Math.sin(boilT * Math.PI);
       boil.visible = elapsed >= boilDelayMs && boilMat.opacity > 0.001;
-      boil.scale.setScalar(1 + boilT * 8.2);
+      boil.scale.setScalar((1 + boilT * 8.2) * spread);
 
       foam(elapsed);
 
@@ -1986,7 +2004,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         f.mesh.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
-        f.mesh.scale.setScalar(f.start + (f.end - f.start) * e);
+        f.mesh.scale.setScalar((f.start + (f.end - f.start) * e) * spread);
         f.mat.opacity = WATER_SPLASH.opacity * f.peak * (1 - lt) * (1 - lt * 0.35);
       }
 

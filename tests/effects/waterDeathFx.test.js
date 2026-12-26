@@ -208,6 +208,45 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     }
   });
 
+  it("throws high jets over a broad death crown while keeping reduced-motion bursts compact", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const previous = settingsStore.getState().steadyCamera;
+    try {
+      for (const steadyCamera of [false, true]) {
+        settingsStore.setState({ steadyCamera });
+        spawnWaterDeathBurst(0, 0, 0x00e5ff);
+        updateWaterDeathFx([], 1460, 0.016);
+        const crown = scene.getObjectByName("waterDeathGeyser");
+        const arcs = scene.getObjectByName("waterDeathSprayArcs");
+        const fans = crown.parent.children.filter(child => child.isSprite);
+        const tall = fans.filter(fan => fan.visible && fan.scale.y > 2.5);
+        const m = new THREE.Matrix4();
+        const heights = [];
+        for (let i = 0; i < arcs.count; i++) {
+          arcs.getMatrixAt(i, m);
+          heights.push(m.elements[13]);
+        }
+        if (steadyCamera) {
+          expect(crown.scale.x).toBeLessThan(1.8);
+          expect(tall).toHaveLength(0);
+          expect(Math.max(...heights)).toBeLessThan(1.5);
+        } else {
+          expect(crown.scale.x).toBeGreaterThan(2.6);
+          expect(tall).toHaveLength(3);
+          expect(Math.max(...heights)).toBeGreaterThan(2.2);
+          expect(Math.min(...heights)).toBeLessThan(1.6);
+        }
+        updateWaterDeathFx([], 2500, 0.016);
+        expect(scene.getObjectByName("waterDeathSprayArcs")).toBeUndefined();
+      }
+    } finally {
+      settingsStore.setState({ steadyCamera: previous });
+      random.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
   it("spawns Fresnel aerated geyser column and velocity-aligned neon spray arcs on depth burst", () => {
     const now0 = performance.now();
     spawnWaterDeathBurst(5, -6, 0xff2bd6);
