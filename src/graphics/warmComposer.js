@@ -80,12 +80,22 @@ export function prepareColdBindings(renderer) {
  * @param {THREE.Scene} scene
  * @param {THREE.Camera} camera
  * @param {() => boolean} isStale
+ * @param {boolean} [forPlay]
  */
-export async function compileColdScene(renderer, scene, camera, isStale) {
-  const objects = [];
+export async function compileColdScene(renderer, scene, camera, isStale, forPlay = false) {
+  // On direct play the clearcoat cart shaders take the longest to link.
+  // Start them first so they can finish while the arena is compiling.
+  // Change only the compile list, never the live scene or draw order.
+  const priority = [];
+  const rest = [];
+  const hasCoat = material => material?.clearcoat > 0;
   scene.traverse((object) => {
-    if ("material" in object) objects.push(object);
+    if (!("material" in object)) return;
+    const mat = object.material;
+    if (forPlay && (Array.isArray(mat) ? mat.some(hasCoat) : hasCoat(mat))) priority.push(object);
+    else rest.push(object);
   });
+  const objects = priority.length ? priority.concat(rest) : rest;
   // The first environment capture otherwise uploads every canvas at once.
   // Use only existing compile frames. Anything left is uploaded by Three
   // on first use, so texture preparation never adds a frame to the gate.
@@ -100,37 +110,66 @@ export async function compileColdScene(renderer, scene, camera, isStale) {
       }
     }
   });
-  const uploads = maps.values();
-  const pending = [];
-  const gl = renderer.getContext();
+  // The stage replaces its temporary kit as a unit. If it arrives while
+  // shaders are linking, compile the three new materials against the same
+  // lights before the first reflection. Never wait for a model download.
+  const fallback = scene.getObjectByName("classicStageGearFallback");
+  const stage = fallback?.parent;
   const hasTargetApi = typeof renderer.getRenderTarget === "function"
     && typeof renderer.setRenderTarget === "function";
   const target = hasTargetApi ? renderer.getRenderTarget() : null;
-  let next = 0;
-  while (next < objects.length && !isStale()) {
-    if (hasTargetApi) renderer.setRenderTarget(target);
-    const first = next;
-    const start = renderer.info.programs.length;
-    const batch = new THREE.Group();
-    // WebGLRenderer.compile traverses the target scene for visible lights,
-    // then this group for materials, including hidden warm-up anchors.
-    batch.traverse = (visit) => {
-      do {
-        visit(objects[next++]);
-      } while (next < objects.length && renderer.info.programs.length - start < 2);
-    };
-    pending.push(renderer.compileAsync(batch, camera, scene));
-    // The safe compiler resolves on a driver error, even before traversal.
-    if (next === first) break;
-    for (let i = 0; i < 4; i++) {
-      const texture = uploads.next();
-      if (texture.done) break;
-      renderer.initTexture(texture.value);
+  let gearReady;
+  const onMount = ({ child }) => {
+    if (child.name !== "classicStageGear" || isStale()) return;
+    // A late mount runs outside the batch loop. Use the same shader key,
+    // then return the caller's target as soon as the compile is submitted.
+    const previous = hasTargetApi ? renderer.getRenderTarget() : null;
+    const face = renderer.getActiveCubeFace?.();
+    const mip = renderer.getActiveMipmapLevel?.();
+    try {
+      if (previous !== target) renderer.setRenderTarget(target);
+      gearReady = renderer.compileAsync(child, camera, scene);
+    } finally {
+      if (previous !== target) renderer.setRenderTarget(previous, face, mip);
     }
-    gl.flush();
-    if (next < objects.length) await new Promise(requestAnimationFrame);
+  };
+  const uploads = maps.values();
+  const pending = [];
+  const gl = renderer.getContext();
+  stage?.addEventListener("childadded", onMount);
+  try {
+    let next = 0;
+    while (next < objects.length && !isStale()) {
+      if (hasTargetApi) renderer.setRenderTarget(target);
+      const first = next;
+      const start = renderer.info.programs.length;
+      const batch = new THREE.Group();
+      // WebGLRenderer.compile traverses the target scene for visible lights,
+      // then this group for materials, including hidden warm-up anchors.
+      batch.traverse = (visit) => {
+        do {
+          const object = objects[next++];
+          // The stage disposes the temporary meshes when the kit mounts.
+          if (fallback && object.parent === fallback && !fallback.parent) continue;
+          visit(object);
+        } while (next < objects.length && renderer.info.programs.length - start < 2);
+      };
+      pending.push(renderer.compileAsync(batch, camera, scene));
+      // The safe compiler resolves on a driver error, even before traversal.
+      if (next === first) break;
+      for (let i = 0; i < 4; i++) {
+        const texture = uploads.next();
+        if (texture.done) break;
+        renderer.initTexture(texture.value);
+      }
+      gl.flush();
+      if (next < objects.length) await new Promise(requestAnimationFrame);
+    }
+    if (!isStale()) await Promise.all(pending);
+    if (gearReady && !isStale()) await gearReady;
+  } finally {
+    stage?.removeEventListener("childadded", onMount);
   }
-  if (!isStale()) await Promise.all(pending);
 }
 
 /**

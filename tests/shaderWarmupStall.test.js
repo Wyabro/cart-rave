@@ -42,7 +42,7 @@ describe("PORT-02B-SHADER / PORT-03A warm-up RT, mirror pass & respawn cache par
   it("draws the off-screen Cart Rave stage during warmup (GFX-44)", () => {
     const stage = readFileSync(resolve(process.cwd(), "src/effects/stage.js"), "utf8");
     expect(stage).toContain('stageGroup.name = "classicMainStageGroup"');
-    expect(levelOrchSrc).toMatch(/stage = composer\?\.isWebGpuPipeline && obj\.parent\?\.name === "classicMainStageGroup"/);
+    expect(levelOrchSrc).toMatch(/stage = composer\?\.isWebGpuPipeline && \(obj\.parent\?\.name === "classicMainStageGroup"/);
     expect(levelOrchSrc).toMatch(/if \(obj\.frustumCulled && \([^\n]*\bstage\b/);
   });
 

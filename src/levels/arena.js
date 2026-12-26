@@ -4316,6 +4316,7 @@ export async function initArena(scene, world, config, options = {}) {
    */
   function applyQualityTier(knobs) {
     shadows.applyQualityTier(knobs);
+    shadowRing.visible = !!knobs.dynamicShadowSize;
     if (shadowKey.castShadow && !shadowKey.parent) {
       scene.add(shadowKey);
       recordMesh.add(shadowRing);

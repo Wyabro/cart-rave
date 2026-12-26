@@ -183,6 +183,26 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
     vi.restoreAllMocks();
   });
 
+  it.each(["classicStageGear", "classicStageGearFallback"])("warms off-camera %s only during the hidden Ultra draws", async name => {
+    const { api, scene, composerRender } = makeOrchestration();
+    const stage = new THREE.Group();
+    stage.name = "classicMainStageGroup";
+    const gear = new THREE.Group();
+    gear.name = name;
+    const speaker = new THREE.Mesh();
+    const other = new THREE.Mesh();
+    scene.add(stage, other);
+    stage.add(gear);
+    gear.add(speaker);
+    const draws = [];
+    composerRender.mockImplementation(() => draws.push([speaker.frustumCulled, other.frustumCulled]));
+
+    await api.warmupActiveSceneShaders({ forPlay: true });
+
+    expect(draws).toContainEqual([false, true]);
+    expect(speaker.frustumCulled).toBe(true);
+  });
+
   it("warms Low directly on the canvas for the first view and the flyover", async () => {
     bypass = true;
     const { api, renderer, composer, compileAsync, composerRender } = makeOrchestration();

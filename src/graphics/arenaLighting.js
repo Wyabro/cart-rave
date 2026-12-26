@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
 import { reflectionUniforms } from "./lightingShaders.js";
 import { ProbeField, PROBE_VOLUMES } from "./probeField.js";
 
@@ -216,13 +217,22 @@ async function installProbes(id, scene, level, getCarts) {
   /** @type {ProbeField | null} */
   let field = null;
   let disposed = false;
+  let active = false;
   const setTier = async (/** @type {any} */ knobs) => {
-    if (!supportsArenaLighting(knobs)) {
+    active = supportsArenaLighting(knobs);
+    if (!active) {
+      // Both shaders reject points outside the grid. An inverted range
+      // disables sampling without changing the light list on a live drop.
+      if (field?.light.parent && getSessionQualityTierOverride() === "high-lite") {
+        field.light.boundingBox.min.copy(field.light.boundingBox.max).addScalar(1);
+        return;
+      }
       field?.light.removeFromParent();
       return;
     }
     if (field) {
-      scene.add(field.light);
+      field.light.boundingBox.min.fromArray(volume.min);
+      if (!field.light.parent) scene.add(field.light);
       return;
     }
     // Add the light before its file arrives, so shaders compile once.
@@ -241,7 +251,7 @@ async function installProbes(id, scene, level, getCarts) {
     update?.call(level, now, ...rest);
     // Thirty updates a second is smooth for soft light.
     const clock = performance.now();
-    if (!field?.light.parent || clock < next) return;
+    if (!active || !field?.light.parent || clock < next) return;
     next = clock + 32;
     field.setMovingLights(movingLights(scene, volume, getCarts));
   };
@@ -267,7 +277,7 @@ function findLights() {
   lighting.paintedBeams = [];
   scene?.traverse(node => {
     const light = /** @type {any} */ (node);
-    if (light.isDirectionalLight && light.castShadow) lighting.sun ??= light;
+    if (light.isDirectionalLight && light.castShadow && light.shadow.intensity) lighting.sun ??= light;
     if (!haze?.beam) return;
     if (light.name.startsWith("classicSpotBeam_")) lighting.paintedBeams.push(light);
     if (light.isSpotLight && light.angle < 0.75 && lighting.spots.length < MAX_BEAMS) lighting.spots.push(light);

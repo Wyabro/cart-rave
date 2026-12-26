@@ -446,6 +446,38 @@ it.each([false, true])("rebuilds the cached WebGPU HDR output graph when rendere
   }
 });
 
+it("warms the upscaler once at a small size and restores native output even on a failed draw", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const renderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    getSize: size => size.set(1920, 1080),
+    getDrawingBufferSize: size => size.set(1920, 1080),
+    setSize: vi.fn(),
+  };
+  const { composer } = createWebGpuPipeline(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), {
+    width: 1920, height: 1080, pixelRatio: 1, temporalAA: true,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 1.05 },
+    bloomScale: 0.5, bloomStrengthMul: 1,
+    arcadeCfg: { aberration: 0, scanlineDensity: 0, vignette: 0 },
+  });
+  try {
+    const output = composer.pipeline.outputNode;
+    const render = vi.spyOn(composer, "render").mockImplementation(() => { throw Error("draw failed"); });
+    composer.upscales = false;
+    composer.warmUpscaler();
+    expect(renderer.setSize).not.toHaveBeenCalled();
+    composer.upscales = true;
+    expect(composer.warmUpscaler).toThrow("draw failed");
+    expect(renderer.setSize.mock.calls).toEqual([[128, 72, false], [1920, 1080, false]]);
+    expect(composer.pipeline.outputNode).toBe(output);
+    composer.warmUpscaler();
+    expect(render).toHaveBeenCalledOnce();
+  } finally {
+    composer.dispose();
+  }
+});
+
 it("requests warm-up pipelines together and waits for all of them", async () => {
   const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
   const releases = [];
@@ -587,6 +619,16 @@ it("resets motion blur history on composer setSize and setPixelRatio", async () 
     composer.setPixelRatio(2);
     expect(composer.motionBlur.state.ready).toBe(false);
     expect(composer.motionBlur.state.scale).toBe(0);
+    const { setSessionQualityTier } = await import("../../src/utils/qualityMode.js");
+    const output = composer.pipeline.outputNode;
+    try {
+      setSessionQualityTier("high");
+      composer.motionBlur.enabled = false;
+      expect(composer.motionBlur.enabled).toBe(false);
+      expect(composer.pipeline.outputNode).toBe(output);
+    } finally {
+      setSessionQualityTier(null);
+    }
   } finally {
     composer.dispose();
   }

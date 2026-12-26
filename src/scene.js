@@ -1196,6 +1196,10 @@ function createRenderer(canvas) {
     );
   }
 
+  // Cache this read with the other capability checks. Asking for it after
+  // the lighting bake makes arena setup wait for the queued WebGL work.
+  if (getQualityTier() === "high") renderer.capabilities.getMaxAnisotropy();
+
   {
     // * renderScale < 1 renders the drawing buffer sub-native and lets the browser upscale
     // * (CSS size unchanged) — LOW's last GPU lever after DPR 1 (run-5 Intel UHD host).
@@ -1356,11 +1360,9 @@ function applyComposerMsaa(composer, samples) {
  */
 export function applySceneTextureAnisotropy(renderer, scene, knobs = getQualityKnobs()) {
   if (!renderer || !scene || !(knobs.anisotropy > 0)) return;
-  const maxAniso = typeof renderer.capabilities?.getMaxAnisotropy === "function"
-    ? renderer.capabilities.getMaxAnisotropy()
-    : typeof /** @type {any} */ (renderer).getMaxAnisotropy === "function"
-      ? /** @type {any} */ (renderer).getMaxAnisotropy()
-      : 1;
+  const maxAniso = renderer.capabilities?.getMaxAnisotropy?.()
+    ?? /** @type {any} */ (renderer).getMaxAnisotropy?.()
+    ?? 1;
   const target = Math.min(knobs.anisotropy, maxAniso);
   if (!(target > 1)) return;
   /** @type {Set<THREE.Texture>} */

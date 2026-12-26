@@ -17,18 +17,26 @@ const [NX, NY, NZ] = PROBE_COUNT.toArray();
 const CELLS = NX * NY * NZ;
 const SLAB = NZ + 2;
 
+/** The same bounds are used when a suspended grid is reactivated.
+ * @param {number} half @param {number} neon
+ * @returns {{ min: [number, number, number], max: [number, number, number], gain: number, neon: number, pool: number }}
+ */
+function volume(half, neon, pool = 0, bottom = -0.7, top = 6.3) {
+  return { min: [-half, bottom, -half], max: [half, top, half], gain: 1, neon, pool };
+}
+
 /**
  * World-space volumes. The lowest layer sits on the deck and stays neutral, so
  * the approved floors keep their light.
  * @type {Record<string, { min: [number, number, number], max: [number, number, number], gain: number, neon: number, pool: number }>}
  */
 export const PROBE_VOLUMES = {
-  classicRecord: { min: [-31, -0.7, -31], max: [31, 6.3, 31], gain: 1, neon: 0.5, pool: 1.2 },
-  backrooms: { min: [-40, -0.7, -40], max: [40, 6.3, 40], gain: 1, neon: 0.35, pool: 0 },
-  zanzibar: { min: [-34, -0.7, -34], max: [34, 6.3, 34], gain: 1, neon: 0.35, pool: 0 },
-  rooftop: { min: [-38, -0.7, -38], max: [38, 6.3, 38], gain: 1, neon: 0.5, pool: 0 },
-  slickrockDivide: { min: [-37, -1, -37], max: [37, 9, 37], gain: 1, neon: 0.2, pool: 0 },
-  lastCheckout: { min: [-30, -0.7, -30], max: [30, 6.3, 30], gain: 1, neon: 0.2, pool: 0 },
+  classicRecord: volume(31, 0.5, 1.2),
+  backrooms: volume(40, 0.35),
+  zanzibar: volume(34, 0.35),
+  rooftop: volume(38, 0.5),
+  slickrockDivide: volume(37, 0.2, 0, -1, 9),
+  lastCheckout: volume(30, 0.2),
 };
 
 /** Three's renderers read this as a light probe grid. */

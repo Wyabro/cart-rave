@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCartOrchestration } from "../../src/orchestration/cartOrchestration.js";
 import { createLoopDeps } from "../../src/orchestration/loopDeps.js";
 import * as Netcode from "../../src/netcode.js";
+import * as Entities from "../../src/entities.js";
 import * as AudioManager from "../../src/audioManager.js";
 import * as GameState from "../../src/stores/gameStore.js";
 import * as Input from "../../src/input.js";
@@ -84,6 +85,44 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     orch.destroySessionCarts();
     expect(orch.labelScene.children).toHaveLength(0);
     expect(tag.element.isConnected).toBe(false);
+  });
+
+  it("applies initial slots without a competing compile and still warms live edits", () => {
+    vi.useFakeTimers();
+    try {
+      let carts = null;
+      const compileAsync = vi.fn().mockResolvedValue(undefined);
+      cart.body.setEnabled = vi.fn();
+      vi.spyOn(Entities, "destroyCarts").mockImplementation(() => {});
+      vi.spyOn(Entities, "initCarts").mockReturnValue({ allCarts: [cart] });
+      vi.spyOn(Netcode, "getNetSlots").mockReturnValue([{ kind: "empty" }]);
+      vi.spyOn(Netcode, "getIsHost").mockReturnValue(false);
+      for (const fn of ["setRefs", "setAuthorityMode", "reapplyCachedCartsSnapshot"]) {
+        vi.spyOn(Netcode, fn).mockImplementation(() => {});
+      }
+      const session = createCartOrchestration({
+        getAllCartsRef: () => carts,
+        setAllCartsRef: next => { carts = next; },
+        getWorld: () => ({}),
+        getPendingMidRoundJoinRespawnConnId: () => null,
+        setPendingMidRoundJoinRespawnConnId: vi.fn(),
+        sessionRefs: { clearSessionCallbackRefs: vi.fn(), updateNameLabelsRef: {} },
+        rewireSessionNetcodeRefs: vi.fn(),
+        gameCtx: { registerRuntime: vi.fn() },
+        drainPendingArenaRotation: vi.fn(),
+      });
+      session.setSlotsWarmupCtx({ renderer: { compileAsync }, scene: {}, camera: {} });
+      session.bootstrapSessionCarts();
+      expect(cart.mesh.visible).toBe(false);
+      expect(cart.body.setEnabled).toHaveBeenCalledWith(false);
+      vi.runOnlyPendingTimers();
+      expect(compileAsync).not.toHaveBeenCalled();
+      session.updateCartMaterialsFromSlots(Netcode.getNetSlots());
+      vi.runOnlyPendingTimers();
+      expect(compileAsync).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("cancels queued material compilation on quit and allows it on rejoin", () => {

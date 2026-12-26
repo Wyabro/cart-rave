@@ -226,6 +226,15 @@ it("downloads light probes when a match first reaches High", async () => {
     expect(scene.children).toHaveLength(0);
     level.applyQualityTier(QUALITY_KNOBS.ultra);
     expect(scene.children).toHaveLength(1);
+    const probe = scene.children[0];
+    const bounds = probe.boundingBox.clone();
+    setSessionQualityTier("high-lite");
+    level.applyQualityTier(QUALITY_KNOBS["high-lite"]);
+    expect(probe.parent).toBe(scene);
+    expect(probe.boundingBox.isEmpty()).toBe(true);
+    setSessionQualityTier("high");
+    level.applyQualityTier(QUALITY_KNOBS.high);
+    expect(probe.boundingBox.equals(bounds)).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
     level.dispose();
     level = null;

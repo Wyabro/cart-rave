@@ -71,7 +71,7 @@ import {
 } from "../ui/menuAttract.js";
 import { crossfadeElement } from "../animations.js";
 import { isTouchDevice } from "../utils.js";
-import { getQualityTier } from "../utils/qualityMode.js";
+import { getQualityTier, getSessionQualityTierOverride } from "../utils/qualityMode.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { storageGet } from "../utils/storage.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
@@ -188,7 +188,10 @@ export function createLevelOrchestration(deps) {
     if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
     // A live High/Medium change can change the arena's default bloom mode.
     const bloomLevel = bloomPass?.userData?.bloomLevelId;
-    if (bloomLevel && getDebugParams().bloomPipe === "auto") {
+    // Keep the loaded arena's grade and static capture on an automatic
+    // High-lite step. Switching either would invalidate live shaders.
+    const liveDrop = getSessionQualityTierOverride() === "high-lite";
+    if (!liveDrop && bloomLevel && getDebugParams().bloomPipe === "auto") {
       setBloomPipeline({ composer, bloomPass, outputPass }, "auto", { levelId: bloomLevel });
     }
     // * URL ablation wins over tier/user Post-FX re-enables (visual QA).
@@ -225,7 +228,7 @@ export function createLevelOrchestration(deps) {
     if (typeof levelApplyQualityTier === "function") {
       await levelApplyQualityTier(knobs);
     }
-    syncArenaCapture(renderer, scene, getCurrentLevelId());
+    if (!liveDrop) syncArenaCapture(renderer, scene, getCurrentLevelId());
 
     // * Render-path flip (composer ↔ direct-to-canvas) changes the program cache key
     // * (tone mapping moves in/out of shaders) — every scene program recompiles on the
@@ -544,6 +547,20 @@ export function createLevelOrchestration(deps) {
       if (isComposerBypassActive()) renderer.render(scene, camera);
       else composer.render();
     };
+    // Cart Rave switches the vinyl from transparent to opaque when the
+    // mirror goes away. Compile the solid variant alongside the live one.
+    const warmSolidFloor = forPlay && myLevelId === "classicRecord" && getQualityKnobs().reflector
+      && setReflectorVisible && recordMesh ? () => {
+        try {
+          setReflectorVisible(false);
+          if (compileInParallel) renderView();
+          // WebGL already compiles the hidden floor. Only the vinyl needs
+          // a second program. Avoid traversing all its children again.
+          else renderer.compile(new THREE.Mesh(recordMesh.geometry, recordMesh.material), camera, scene);
+        } finally {
+          setReflectorVisible(true);
+        }
+      } : null;
     /** @param {{ position: THREE.Vector3Like, lookAt: THREE.Vector3Like }} pose @param {() => void} render */
     const renderFrom = (pose, render) => {
       const savedPos = camera.position.clone();
@@ -629,9 +646,10 @@ export function createLevelOrchestration(deps) {
             );
           });
         }
+        if (!compileInParallel) warmSolidFloor?.();
         if (coldHigh && composer?.passes) {
           await Promise.all([
-            compileColdScene(renderer, scene, camera, isStale),
+            compileColdScene(renderer, scene, camera, isStale, forPlay),
             warmComposer(renderer, composer, camera),
           ]);
           if (!isStale()) {
@@ -775,9 +793,10 @@ export function createLevelOrchestration(deps) {
             const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
             // The opening pan reaches the transparent floor arrows just after digit 3.
             const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
-            // The stage sits behind both loading cameras. Its speaker grille needs a
-            // main-pass pipeline that froze Ultra when the stage first came into view.
-            const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
+            // Both loading cameras face away from the stage. Three culls each
+            // mesh independently, including the gear one group below the stage.
+            const stage = composer?.isWebGpuPipeline && (obj.parent?.name === "classicMainStageGroup"
+              || obj.parent?.parent?.name === "classicMainStageGroup");
             const orbit = composer?.isWebGpuPipeline && (obj.parent?.name === "classicSkyStation"
               || (obj.parent?.name === "classicSkyFar" && obj.type === "Sprite"));
             if (obj.frustumCulled && (floorArrow || skyline || stage || orbit || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
@@ -857,6 +876,8 @@ export function createLevelOrchestration(deps) {
           }
           // The draws run before this returns, so the props go away again below
           // before any frame can show them.
+          if (warmSolidFloor) draws.push(warmSolidFloor);
+          if (forPlay && composer?.upscales) draws.push(composer.warmUpscaler);
           compiling = composer.compilePipelines(draws);
         } else {
           mark(`warm.render.default${warmTag}`, renderDefault);
