@@ -14,6 +14,7 @@ import {
   getGlitchTitleToken,
 } from "./glitchConfig.js";
 import { isAnalyticsOptedOut } from "./analytics.js";
+import { isDesktopRuntime } from "../utils/desktopBridge.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 
 const HEARTBEAT_MS = 30_000;
@@ -120,7 +121,7 @@ function enabled() {
   if (!allowInDevForTest && (Boolean(import.meta.env?.DEV) || import.meta.env?.MODE === "test")) {
     return false;
   }
-  if (isAnalyticsOptedOut()) return false;
+  if (isDesktopRuntime() || isAnalyticsOptedOut()) return false;
   return Boolean(getGlitchTitleToken());
 }
 

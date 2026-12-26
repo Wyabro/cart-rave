@@ -27,6 +27,10 @@ describe("privacy choice and optional provider loading", () => {
       "https://api.glitch.fun/js/game-analytics.js",
     ]);
   });
+  it("loads neither provider in the desktop build", () => {
+    new Function("location", loader)({ protocol: "app:", search: "" });
+    expect(document.head.querySelectorAll("script")).toHaveLength(0);
+  });
   it.each(["off", "0", "false"])("does not load either provider for analytics=%s", value => {
     window.history.replaceState({}, "", `/?analytics=${value}`);
     run(loader);
