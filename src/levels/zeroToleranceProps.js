@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { lettering } from "./produceProps.js";
 import { produceHardware } from "./dennisProps.js";
 import { loadStockProp } from "./stockProps.js";
+import { breakRoomRecording, prepareSecurityFrames } from "./securityCamera.js";
 
 function makeCanvas(w, h, draw, own) {
   const c = document.createElement("canvas");
@@ -293,56 +294,16 @@ export function buildEarlRig(kit, actor, pass) {
   monitor.rotation.y = 0.06;
   pad(monitor, 0, 0, 0, 0.76, 0.58, 0.52, 0.038, 0x262f3e);
   pad(monitor, 0, 0, -0.25, 0.66, 0.48, 0.04, 0.018, ink);
-  // Crisp green-phosphor CRT texture readable in the Beat 6 close-up!
-  const crtMap = makeCanvas(1024, 768, (g, W, H) => {
-    g.fillStyle = "#081c14";
-    g.fillRect(0, 0, W, H);
-    // Faint green CCTV scanlines
-    g.fillStyle = "rgba(70, 255, 165, 0.08)";
-    for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
-    // Stylized grainy silhouette of Kevin parked under the break clock
-    g.fillStyle = "#184f36";
-    g.fillRect(90, 175, 844, 410);
-    g.fillStyle = "#2c8a5d";
-    g.fillRect(360, 210, 300, 115); // Break Start clock box
-    g.fillStyle = "#b8ffd4";
-    g.font = "900 44px monospace";
-    g.textAlign = "center";
-    g.fillText("BREAK START 8:00", 510, 255);
-    g.font = "900 66px monospace";
-    g.fillText("08:16", 510, 312);
-    // Grainy cart silhouette below clock
-    g.fillStyle = "#4fe096";
-    g.fillRect(405, 390, 210, 125);
-    g.fillStyle = "#0a2419";
-    for (let cx = 425; cx < 600; cx += 34) g.fillRect(cx, 410, 20, 42);
-    g.fillStyle = "#7bffb8";
-    g.beginPath();
-    g.arc(445, 535, 24, 0, Math.PI * 2);
-    g.arc(575, 535, 24, 0, Math.PI * 2);
-    g.fill();
-    // REC + Timestamp overlay
-    g.fillStyle = "#ff4433";
-    g.beginPath();
-    g.arc(82, 74, 18, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#baffd9";
-    g.textAlign = "left";
-    g.font = "900 46px monospace";
-    g.fillText("REC  CAM-04  BREAK ROOM", 118, 89);
-    g.fillStyle = "#ff5a47";
-    g.fillRect(62, 616, W - 124, 96);
-    g.fillStyle = "#fff6e0";
-    g.textAlign = "center";
-    g.font = "900 54px Arial, sans-serif";
-    g.fillText("UNAUTHORIZED BREAK  +01:00", W / 2, 682, W - 160);
-  }, own);
   const screen = box(monitor, 0, 0.01, -0.276, 0.59, 0.42, 1, 0xffffff, own(new T.PlaneGeometry()));
   screen.rotation.y = Math.PI;
-  screen.material.map = crtMap;
-  screen.material.emissiveMap = crtMap;
-  screen.material.emissive.setHex(0xffffff);
-  screen.material.emissiveIntensity = 0.72;
+  prepareSecurityFrames(kit, atlas => {
+    const crt = makeCanvas(1024, 768, (g, w, h) => breakRoomRecording(g, w, h, atlas, "08:16", true), own);
+    screen.material.map = crt;
+    screen.material.emissiveMap = crt;
+    screen.material.emissive.setHex(0xffffff);
+    screen.material.emissiveIntensity = 0.72;
+    screen.material.needsUpdate = true;
+  });
   // Monitor mounting pedestal extending solidly into Earl's basket floor + coiled cable.
   pad(monitor, 0, -0.52, 0.02, 0.16, 0.52, 0.18, 0.02, steel);
   if (pass > 1) {

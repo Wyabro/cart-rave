@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import * as models from "../../src/carts/cartRaveGltf.js";
+import { CART_COLORS } from "../../src/config.js";
 import { createStaffRefreshmentsVisuals } from "../../src/modes/staffRefreshmentsVisuals.js";
 import { createStaffRefreshments } from "../../src/modes/staffRefreshments.js";
 import { getCupMatch } from "../../src/progression/shiftCups.js";
@@ -15,24 +17,21 @@ vi.mock("../../src/progression/shiftCups.js", () => ({ getCupMatch: vi.fn() }));
 function installCanvasStub() {
   return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
     /** @type {any} */ (new Proxy({}, {
-      get: (_, key) => (key === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}),
+      get: (_, key) => /Gradient$/.test(String(key)) ? () => ({ addColorStop() {} }) : () => {},
       set: () => true,
     })),
   );
 }
 
 describe("Staff Refreshments visuals (Match 5)", () => {
-  /** @type {ReturnType<typeof vi.spyOn>} */
-  let canvasSpy;
-
   beforeEach(() => {
-    canvasSpy = installCanvasStub();
+    installCanvasStub();
   });
 
   afterEach(() => {
     clearStaffRefreshments();
     vi.mocked(getCupMatch).mockReset();
-    canvasSpy.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it("warms the match lights and props without starting scoring or showing them during countdown", () => {
@@ -73,6 +72,56 @@ describe("Staff Refreshments visuals (Match 5)", () => {
     prepareStaffRefreshmentsRound(scene, "solo");
     clearStaffRefreshments();
     expect(scene.children).toHaveLength(0);
+  });
+
+  it("warms the cached green cart with Gary's film outfit, seats each tire and preserves the GLB", () => {
+    const scene = new THREE.Scene();
+    const cart = new THREE.Group(), model = new THREE.Group();
+    cart.add(model);
+    model.scale.setScalar(2);
+    const tire = new THREE.BoxGeometry(.1, .32, .32);
+    const map = new THREE.Texture();
+    const rubber = new THREE.MeshStandardMaterial({ map });
+    const shared = [tire, map].map(asset => vi.spyOn(asset, "dispose"));
+    const material = vi.spyOn(rubber, "dispose");
+    const casters = Array.from({ length: 4 }, (_, i) => {
+      const swivelPivot = new THREE.Group();
+      const rollPivot = new THREE.Mesh(tire, rubber);
+      swivelPivot.position.set(i % 2 ? .4 : -.4, -.5 + i * .0007, i < 2 ? .45 : -.45);
+      swivelPivot.add(rollPivot);
+      model.add(swivelPivot);
+      return { swivelPivot, rollPivot };
+    });
+    cart.userData.cartVisual = { casters };
+    vi.spyOn(models, "isRaveGltfSourceReady").mockReturnValue(true);
+    const create = vi.spyOn(models, "createRaveGltfCartInstance").mockReturnValue(cart);
+    const prepare = vi.spyOn(models, "prepareRaveGltfCart").mockReturnValue({});
+    const visuals = createStaffRefreshmentsVisuals(scene);
+    const finish = visuals.warmProps();
+    expect(create).toHaveBeenCalledWith("goldMirror");
+    expect(prepare).toHaveBeenCalledWith(cart, CART_COLORS.green.hex, "classic");
+    expect(cart.getObjectByName("RegionalProduce")).toBeTruthy();
+    expect(cart.getObjectByName("PerfectTie")).toBeTruthy();
+    expect(cart.getObjectByName("CupEyewear").position.z).toBeCloseTo(-1.265);
+    finish();
+
+    const state = createStaffRefreshments("medium");
+    state.closingShift = true;
+    visuals.update(state, [], 1 / 60);
+    expect(cart.parent.position.y).toBeGreaterThan(0);
+    visuals.update(state, [], 1 / 60, true);
+    scene.updateMatrixWorld(true);
+    const pallet = visuals.root.getObjectByName("SupervisorPalletDais");
+    const top = new THREE.Box3().setFromObject(pallet).max.y;
+    for (const { rollPivot } of casters) {
+      expect(new THREE.Box3().setFromObject(rollPivot).min.y).toBeCloseTo(top, 6);
+    }
+    visuals.dispose();
+    expect(cart.parent).toBeNull();
+    expect(material).toHaveBeenCalledTimes(1);
+    for (const spy of shared) expect(spy).not.toHaveBeenCalled();
+    tire.dispose();
+    map.dispose();
   });
 
   it("preserves module-shared cart geometries & materials on dispose while releasing per-instance resources", () => {

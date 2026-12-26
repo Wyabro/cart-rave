@@ -152,12 +152,32 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       assertFiniteGeometry(layer.mesh);
     }
 
-    // Folded panels need both sides. Keep the full cart layer under 250k triangles.
+    // Textured carts fit in the same draw, with room below the old 250k limit.
     const carts = crowdLayers[0];
     const cartGeo = carts.mesh.geometry;
     expect(carts.mesh.material.side).toBe(THREE.DoubleSide);
     expect(carts.fullCount).toBe(2600);
-    expect(cartGeo.index.count / 3 * carts.fullCount).toBeLessThan(250000);
+    expect(cartGeo.index.count / 3 * carts.fullCount).toBeLessThan(150000);
+    expect(carts.mesh.material.map.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(cartGeo.attributes.uv.count).toBe(cartGeo.attributes.position.count);
+    expect(Array.from(cartGeo.attributes.uv.array).every(n => n >= 0 && n <= 1)).toBe(true);
+    // Sample front seats all the way around the floor. Their visors face
+    // the stage floor, independent of the yaw jitter and the deck incline.
+    const pose = new THREE.Matrix4(), pos = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    let near = 0;
+    for (const layer of crowdLayers.slice(0,3)) {
+      for (let i=0; i<layer.fullCount; i++) {
+        layer.mesh.getMatrixAt(i, pose);
+        pos.setFromMatrixPosition(pose);
+        if (Math.hypot(pos.x,pos.z) >= pitR+11) continue;
+        if (layer !== carts) continue;
+        near++;
+        look.set(0,0,-1).transformDirection(pose);
+        expect(look.dot(pos.normalize())).toBeLessThan(-.75);
+      }
+    }
+    expect(near).toBeGreaterThan(100);
     const point = (i) => new THREE.Vector3().fromBufferAttribute(
       cartGeo.attributes.position, cartGeo.index.getX(i),
     );
@@ -168,7 +188,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
 
     // Compact fans keep the old 12-triangle cost and vertical seat bounds.
     expect(crowdLayers.map(({mesh})=>mesh.geometry.attributes.position.count))
-      .toEqual([122,16,16,16]);
+      .toEqual([112,16,16,16]);
     for (const [index, width, height] of [[1,.98,1.35],[2,.88,1.3]]) {
       const {geometry,material} = crowdLayers[index].mesh;
       expect(material.side).toBe(THREE.DoubleSide);

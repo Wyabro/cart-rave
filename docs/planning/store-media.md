@@ -6,7 +6,9 @@ Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady mode
 
 ## Current media inventory
 
-The [inventory](store-media.sha256) records 392 files in `public` and `src`. The web and Windows builds ship 383. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
+The [inventory](store-media.sha256) records 395 files in `public` and `src`. The web and Windows builds ship 386. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
+
+**SIMREADY-07.** The three new WebP sheets reuse the existing cart and visor. [The equipment guide](simready-equipment.md#break-room-and-films) lists the bake commands for the crowd and security footage.
 
 **TOOLS-28.** Compared with `0bb40415`, 61 files changed, 18 paths were added and five retired. The five SFX-07 clips already had matching entries.
 

@@ -5,11 +5,14 @@ import { produceHardware } from "./dennisProps.js";
 import { lettering } from "./produceProps.js";
 import { plaque } from "./zeroToleranceProps.js";
 import { loadStockProp } from "./stockProps.js";
+import { prefetchPreviewCartGltf } from "../ui/cartPreviewGltf.js";
+import { buildCartReturn } from "./cartReturn.js";
 import { createGaryPeel } from "../modes/garyPeel.js";
 import { createNightRig, createSecurityCamera } from "../modes/earlRig.js";
 import { looseMustache } from "../carts/cupCast.js";
+import { breakRoomRecording, breakRoomStill, prepareSecurityFrames, recording, securityCart } from "./securityCamera.js";
 
-const PHOSPHOR = "#7bffb8", DIM = "#2c8a5d", BACK = "#081c14";
+const DIM = "#2c8a5d", BACK = "#081c14";
 
 // Queue once per model in the current cut, before shadow setup and warmup.
 function stock(kit, kind, place) {
@@ -26,8 +29,8 @@ function sheet(w, h, draw) {
   return c;
 }
 
-/** One cart as the security camera sees it. */
-function filmCart(g, x, y, s, color = PHOSPHOR) {
+// Keep the printed roster's ink stamp separate from the surveillance imagery.
+function filmCart(g, x, y, s, color) {
   g.save();
   g.translate(x, y);
   g.scale(s, s);
@@ -48,61 +51,17 @@ function filmCart(g, x, y, s, color = PHOSPHOR) {
   g.restore();
 }
 
-function overlay(g, W, H, camera, stamp) {
-  g.fillStyle = "rgba(70,255,165,.07)";
-  for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
-  g.fillStyle = "#ff4433";
-  g.beginPath(); g.arc(64, 62, 17, 0, Math.PI*2); g.fill();
-  g.fillStyle = "#c9ffe2";
-  g.font = "900 44px monospace";
-  g.textAlign = "left";
-  g.fillText("REC  " + camera, 98, 77);
-  g.textAlign = "right";
-  g.fillText(stamp, W-54, 77);
-}
-
-/** Kevin on his break. He is parked. That is the whole recording. */
-function breakRoom(g, W, H, clock) {
-  g.fillStyle = BACK;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = "#123f2b";
-  g.fillRect(0, 150, W, 420);
-  g.fillStyle = "#0d2e20";
-  g.fillRect(0, 570, W, H-570);
-  // Lockers, a fridge and the only clock in the building.
-  g.strokeStyle = "#1f6b47";
-  g.lineWidth = 6;
-  for (let i = 0; i < 4; i++) g.strokeRect(70+i*92, 210, 84, 350);
-  g.strokeRect(1010, 190, 190, 372);
-  g.fillStyle = DIM;
-  g.fillRect(500, 170, 300, 122);
-  g.fillStyle = "#d9ffe9";
-  g.textAlign = "center";
-  g.font = "900 92px monospace";
-  g.fillText(clock, 650, 264);
-  filmCart(g, 650, 520, 1.42);
-}
-
 const screens = {};
 function footage(clock) {
-  return (g, W, H) => {
-    breakRoom(g, W, H, clock);
-    overlay(g, W, H, "CAM-04  BREAK ROOM", clock);
-    g.fillStyle = "#ff5a47";
-    g.fillRect(54, H-108, W-108, 72);
-    g.fillStyle = "#fff6e0";
-    g.textAlign = "center";
-    g.font = "900 46px Arial, sans-serif";
-    g.fillText(clock === "8:16" ? "UNAUTHORIZED BREAK  +01:00" : "BREAK IN PROGRESS", W/2, H-56, W-160);
-  };
+  return (g, W, H, atlas) => breakRoomRecording(g, W, H, atlas, clock);
 }
 // Three enhancements. Each one keeps fewer squares than the last.
 function enhanced(cells, zoom) {
-  return (g, W, H) => {
-    const clear = sheet(W, H, (k, w, h) => breakRoom(k, w, h, "8:16"));
+  return (g, W, H, atlas) => {
+    const clear = sheet(W, H, (k, w, h) => breakRoomStill(k, w, h, atlas, "8:16"));
     const small = sheet(cells, Math.round(cells*.62), (k, w, h) => {
       const sw = W/zoom, sh = H/zoom;
-      k.drawImage(clear, 650-sw/2, 450-sh/2, sw, sh, 0, 0, w, h);
+      k.drawImage(clear, W/2-sw/2, 475-sh/2, sw, sh, 0, 0, w, h);
     });
     g.imageSmoothingEnabled = false;
     g.drawImage(small, 0, 0, W, H);
@@ -119,8 +78,8 @@ screens.footage1 = enhanced(84, 2);
 screens.footage2 = enhanced(26, 3);
 screens.footage3 = enhanced(7, 4);
 ["8:00", "8:05", "8:11", "8:16"].forEach((clock, i) => { screens["still"+i] = footage(clock); });
-screens.lunch = (g, W, H) => {
-  enhanced(34, 3)(g, W, H);
+screens.lunch = (g, W, H, atlas) => {
+  enhanced(34, 3)(g, W, H, atlas);
   // Something yellow, just out of focus, beside his front wheel.
   const cell = W/34;
   const blob = [[21,14],[22,14],[23,13],[24,13],[25,12],[22,15],[23,14],[24,14],[25,13],[26,12],[21,15]];
@@ -135,27 +94,31 @@ screens.lunch = (g, W, H) => {
   g.fillText("UNIDENTIFIED PRODUCE", W/2, H-40);
 };
 function corridor(label, count, full) {
-  return (g, W, H) => {
+  return (g, W, H, atlas) => {
     g.fillStyle = BACK;
     g.fillRect(0, 0, W, H);
     g.strokeStyle = "#1f6b47";
     g.lineWidth = 6;
-    for (const k of [0, .28, .5, .66]) g.strokeRect(W*k*.5, 110+H*k*.36, W*(1-k), (H-230)*(1-k*.92));
+    for (const k of [0, .28, .5, .66]) g.strokeRect(W*k*.5, 110+H*k*.31, W*(1-k), (H-230)*(1-k*.92));
     g.fillStyle = "#0b2c1e";
     g.fillRect(W*.36, 340, W*.28, 170);
     g.fillStyle = DIM;
     g.font = "900 40px Arial, sans-serif";
     g.textAlign = "center";
     g.fillText("RECYCLING", W/2, 326);
-    if (full) for (const [x, y, s] of [[640,470,.42],[520,520,.62],[770,545,.7],[600,610,.98]]) filmCart(g, x, y, s);
-    else {
+    if (full) {
+      // Rear views converge on the same door, ordered far to near.
+      for (const [view, x, floor, size] of [[2,682,460,116],[1,541,510,158],[2,805,589,193],[1,458,650,229]]) {
+        securityCart(g, atlas, view, x, floor, size);
+      }
+    } else {
       // The only thing that ever left.
       g.strokeStyle = "#ffd21f";
       g.lineWidth = 12;
       g.lineCap = "round";
       for (const [a, b] of [[-46,18],[-8,30],[38,14]]) { g.beginPath(); g.moveTo(650, 592); g.quadraticCurveTo(650+a*.5, 586, 650+a, 592+b); g.stroke(); }
     }
-    overlay(g, W, H, label, "00:00–06:00");
+    recording(g, W, H, label, "00:00–06:00");
     g.fillStyle = full ? "#123f2b" : "#5a1712";
     g.fillRect(54, H-112, W-108, 78);
     g.fillStyle = full ? "#c9ffe2" : "#ffd5cf";
@@ -232,11 +195,14 @@ function monitor(kit) {
   return {
     // Draw every picture this scene needs before the first frame.
     prepare(keys) {
-      for (const key of keys) {
-        const map = textures[key] = lettering(sheet(1280, 788, screens[key]), own);
-        // Keep the enlarged squares hard-edged.
-        if (key.startsWith("footage") && key !== "footage0") map.magFilter = T.NearestFilter;
-      }
+      prepareSecurityFrames(kit, atlas => {
+        for (const key of keys) {
+          const still = sheet(1280, 788, (g, w, h) => screens[key](g, w, h, atlas));
+          const map = textures[key] = lettering(still, own);
+          // Keep the enlarged squares hard-edged.
+          if (key.startsWith("footage") && key !== "footage0") map.magFilter = T.NearestFilter;
+        }
+      });
     },
     pose(s) {
       const jolt = s.still ? 0 : (s.jolt ?? 0)*Math.sin(s.t*62);
@@ -417,7 +383,7 @@ function spare(kit, cast) {
 /** The recycling tug. It has been in every shot of every store. */
 function tug(kit, cast, id) {
   const { world, group, own } = kit, { pad, pin, disc, part, pipe, steel, ink } = produceHardware(kit);
-  const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.98), paint = 0xd3202c;
+  const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.75), paint = 0xd3202c;
   const wheels = [];
   stock(kit, "tug", model => {
     const tires = model?.children.filter(part => /^Axle[1-4]$/.test(part.name));
@@ -458,26 +424,95 @@ function tug(kit, cast, id) {
     pad(hub, 0, 0, z > 0 ? .105 : -.105, r*.82, .05, .012, .004, ink);
     wheels.push([hub, r]);
   }
-  const cart = group(root, 2.35, 0, 0);
-  pad(root, 1.18, .34, 0, .62, .06, .08, .02, steel);
-  pad(cart, 0, .42, 0, 1.8, .1, .9, .02, ink);
-  for (const x of [-.62, .62]) for (const z of [-.42, .42]) wheel(cart, x, z, .21);
-  // A sheet over something with a handle and four wheels.
-  const cover = own(new T.SphereGeometry(1, 40, 24));
-  const at = cover.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), y = at.getY(i), z = at.getZ(i), n = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
-    const k = 1/(n*.62 + .38), a = Math.atan2(z, x);
-    at.setXYZ(i, x*k*.82, y*k*(.52 + .1*Math.max(0, x)) + (y < 0 ? .035*Math.sin(a*9) : .02*Math.sin(x*7+z*5)), z*k*.44*(1 + .05*Math.sin(a*9)*(y < 0 ? 1 : .2)));
+  function coveredTrailer() {
+    const cart = group(root, 2.35, 0, 0);
+    pad(root, 1.18, .34, 0, .62, .06, .08, .02, steel);
+    pad(cart, 0, .42, 0, 1.8, .1, .9, .02, ink);
+    for (const x of [-.62, .62]) for (const z of [-.42, .42]) wheel(cart, x, z, .21);
+    // A sheet over something with a handle and four wheels.
+    const cover = own(new T.SphereGeometry(1, 40, 24));
+    const at = cover.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), y = at.getY(i), z = at.getZ(i), n = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+      const k = 1/(n*.62 + .38), a = Math.atan2(z, x);
+      at.setXYZ(i, x*k*.82, y*k*(.52 + .1*Math.max(0, x)) + (y < 0 ? .035*Math.sin(a*9) : .02*Math.sin(x*7+z*5)), z*k*.44*(1 + .05*Math.sin(a*9)*(y < 0 ? 1 : .2)));
+    }
+    cover.computeVertexNormals();
+    kit.box(cart, 0, 1.0, 0, 1, 1, 1, 0x5d6b80, cover).material.roughness = .92;
+    pipe(cart, [[.74, 1.35, -.34], [.95, 1.5, -.3], [.95, 1.5, .3], [.74, 1.35, .34]], .035, steel);
+    for (const s of [-1, 1]) plaque(kit, cart, 0, .92, s*.478, 1.02, .28, ["RECYCLING"], "#0f3b26", "#c9ffe2", s < 0 ? Math.PI : 0, .22);
+    disc(cart, .48, .03, .02, steel);
   }
-  cover.computeVertexNormals();
-  kit.box(cart, 0, 1.0, 0, 1, 1, 1, 0x5d6b80, cover).material.roughness = .92;
-  pipe(cart, [[.74, 1.35, -.34], [.95, 1.5, -.3], [.95, 1.5, .3], [.74, 1.35, .34]], .035, steel);
-  for (const s of [-1, 1]) plaque(kit, cart, 0, .92, s*.478, 1.02, .28, ["RECYCLING"], "#0f3b26", "#c9ffe2", s < 0 ? Math.PI : 0, .22);
-  disc(cart, .48, .03, .02, steel);
+
+  // Same twelve empty carts in both cuts of the recycling run. The
+  // handles face the tow bar. Keep the covered trailer for older cart files.
+  let train;
+  async function attachTrain() {
+    const lineup = ["green","blue","pink","yellow","neonOrange","blue",
+      "green","yellow","pink","blue","neonOrange","green"];
+    const first = 1.74, pitch = .84, last = first + pitch*(lineup.length-1);
+    try {
+      const [source, { MeshoptSimplifier }] = await Promise.all([
+        prefetchPreviewCartGltf("rave"), import("meshoptimizer/simplifier"),
+      ]);
+      await MeshoptSimplifier.ready;
+      if (kit.signal.aborted) return;
+      train = buildCartReturn(source, MeshoptSimplifier, { lineup, first, pitch, scale: .9, floor: 0 });
+    } catch (error) {
+      if (kit.signal.aborted) return;
+      console.warn("[Night Shift] using the covered recycling trailer", error);
+    }
+    if (!train) return coveredTrailer();
+    own(train);
+    root.add(train.root);
+    // The hitch connects to a narrow spine just below the baskets.
+    pad(root, 1.19, .34, 0, .86, .09, .12, .02, steel);
+    pin(root, 1.16, .34, 0, .079, .2, ink);
+    pin(root, 1.16, .34, 0, .042, .21, steel);
+    pad(root, (last+1.56)/2, .34, 0, last-1.56, .06, .085, .014, steel);
+    const side = id === "paperTrail" ? -1 : 1;
+    plaque(kit, root, first, .74, side*.294, .68, .18, ["RECYCLING"], "#0f3b26", "#c9ffe2", side < 0 ? Math.PI : 0);
+
+    // One soft contact map for the whole tow. The sun shadow alone leaves
+    // daylight under the tires on the reverse camera in Exit Footage.
+    const map = sheet(1024, 128, (g, w, h) => {
+      g.scale(w/13, h/1.6);
+      g.translate(1.3, .8);
+      const shade = (x, z, a, b, alpha) => {
+        g.save();
+        g.translate(x, z);
+        g.scale(a, b);
+        const fade = g.createRadialGradient(0,0,0,0,0,1);
+        fade.addColorStop(0, "rgba(2,4,13,"+alpha+")");
+        fade.addColorStop(1, "rgba(2,4,13,0)");
+        g.fillStyle = fade;
+        g.fillRect(-1,-1,2,2);
+        g.restore();
+      };
+      shade(0, 0, 1.2, .8, .94);
+      for (let i=0; i<lineup.length; i++) shade(first+i*pitch, 0, .74, .5, .7);
+      const tires = train.root.getObjectByName("Return wheels");
+      const matrix = new T.Matrix4();
+      for (let i=0; i<tires.count; i++) {
+        tires.getMatrixAt(i,matrix);
+        shade(matrix.elements[12], matrix.elements[14], .22, .135, .95);
+      }
+    });
+    const contact = new T.Mesh(own(new T.PlaneGeometry(13, 1.6)), own(new T.MeshBasicMaterial({
+      map: own(new T.CanvasTexture(map)), transparent: true, depthWrite: false,
+    })));
+    contact.position.set(5.2, .019, 0);
+    contact.rotation.x = -Math.PI/2;
+    contact.userData.noShadow = true;
+    root.add(contact);
+  }
+  kit.pending.push(attachTrain());
   return { pose(s) {
-    const k = s.tug ?? 0, x = 9.5 - 15*k;
+    const k = s.tug ?? 0;
+    // Leave time for the last cart to cross the frame on the original cue.
+    const x = !train ? 9.5 - 15*k : id === "paperTrail" ? 6 - 21*k : 6.5 - 23*k;
     root.visible = k > 0 && k < 1.001;
+    if (root.visible) train?.roll(x);
     root.position.x = x;
     for (const [hub, r] of wheels) hub.rotation.z = -x/r;
     glow(beacon, 0xff8a10, s.calm ? 1 : .5 + 1.8*Math.max(0, Math.sin(s.t*7)));

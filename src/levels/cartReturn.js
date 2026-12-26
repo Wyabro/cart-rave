@@ -4,13 +4,13 @@ import { CART_COLORS } from "../../shared/palette.js";
 
 // The unoccupied cartrave4 source faces +X. At this scale the rear wheels
 // meet the push rollers, and adjacent casters clear each other along the row.
-const scale = .6, first = .662, pitch = .522;
-const lineup = ["blue","pink","yellow","green","neonOrange","blue","yellow","pink","green"];
+const windowRow = ["blue","pink","yellow","green","neonOrange","blue","yellow","pink","green"];
+const windowStart = .662, windowPitch = .522;
 
 export function returnShadows(train,art) {
   const spot=(a,z,w,d)=>{art(train,"blob",a,1.003,z,w,d,0x110d21,.88,true).rotation.x=-Math.PI/2;};
-  for(let i=0;i<lineup.length;i++) {
-    const x=first+i*pitch;
+  for(let i=0;i<windowRow.length;i++) {
+    const x=windowStart+i*windowPitch;
     spot(x,0,.76,.54);
     for(const side of [-1,1]) {
       spot(x-.126,side*.205,.24,.137);
@@ -25,7 +25,9 @@ const simplified = new WeakMap();
 
 // Read the shared segmented model before actor rigging. All non-face parts
 // use its single palette atlas. Keep the visor and smile with the live cast.
-export function buildCartReturn(source, reducer) {
+export function buildCartReturn(source, reducer, {
+  lineup=windowRow, first=windowStart, pitch=windowPitch, scale=.6, floor=1,
+}={}) {
   const part = n => source.getObjectByName("tripo_part_"+n);
   const baskets = [0,15,16].map(part);
   const fittings = [5,6,10,12,13,14,17,18,19,20,21,22,23].map(part);
@@ -64,14 +66,14 @@ export function buildCartReturn(source, reducer) {
     mesh.name = name;
     root.add(mesh);
     for (let i=0;i<lineup.length;i++) {
-      mesh.setMatrixAt(i,new T.Matrix4().makeScale(scale,scale,scale).setPosition(first+i*pitch,1,0));
+      mesh.setMatrixAt(i,new T.Matrix4().makeScale(scale,scale,scale).setPosition(first+i*pitch,floor,0));
     }
     return mesh;
   }
   const bodies = batch("Return baskets",baskets,3600,{roughness:.34,metalness:.13});
   lineup.forEach((id,i)=>bodies.setColorAt(i,new T.Color(CART_COLORS[id].hex)));
   batch("Return hardware",fittings,2000,{roughness:.39,metalness:.36});
-  // Instance one real tire at all 36 hubs. Turn the far side outward and
+  // Instance one real tire at all hubs. Turn the far side outward and
   // derive the roll from distance for exact playback on pauses and loop restarts.
   const wheel = part(3).geometry.clone();
   wheel.center();
@@ -95,7 +97,7 @@ export function buildCartReturn(source, reducer) {
       const {x,z} = corner.position;
       mat.makeRotationZ(-distance/r);
       if (z<0) mat.multiply(flip);
-      mat.scale(size).setPosition(first+i*pitch+x*scale,1+r,z*scale);
+      mat.scale(size).setPosition(first+i*pitch+x*scale,floor+r,z*scale);
       wheels.setMatrixAt(slot++,mat);
     }
     wheels.instanceMatrix.needsUpdate = true;
