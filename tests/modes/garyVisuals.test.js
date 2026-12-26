@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import * as audio from "../../src/audioManager.js";
+import * as synth from "../../src/sfxSynth.js";
 import {
   GARY_PHASE_VISUAL_CONFIG,
   computeGaryPitchRad,
@@ -18,6 +20,30 @@ vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(/** @type {a
 })));
 
 const DEG2RAD = Math.PI / 180;
+
+it("plays one fruit slap on deflection and keeps Gary's slip and restock cues", async () => {
+  const { createGaryDisplay } = await import("../../src/modes/garyDisplay.js");
+  const { createGaryFight } = await import("../../src/modes/garyFight.js");
+  const display = createGaryDisplay(new THREE.Scene(), { mesh: new THREE.Group() });
+  const fight = createGaryFight();
+  const play = vi.spyOn(audio, "playSfx");
+  const bell = vi.spyOn(synth, "playCheckoutBell");
+  try {
+    fight.cues.push("return");
+    display.update(fight);
+    display.update(fight);
+    expect(play).toHaveBeenCalledExactlyOnceWith("bananaReturn", undefined, { volume: .94 });
+    expect(bell).not.toHaveBeenCalled();
+    fight.cues.push("slip", "restock");
+    display.update(fight);
+    expect(play).toHaveBeenLastCalledWith("bananaSlip");
+    expect(bell).toHaveBeenCalledExactlyOnceWith(1);
+  } finally {
+    play.mockRestore();
+    bell.mockRestore();
+    display.dispose();
+  }
+});
 
 it("uses the fight state without resizing the boss or retaining attachments", async () => {
   const { createGaryDisplay } = await import("../../src/modes/garyDisplay.js");

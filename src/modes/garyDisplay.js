@@ -22,7 +22,7 @@ function sound(cue) {
     case "shrug": playSfx("clang", undefined, {rate: .48, volume: .8}); break;
     case "litter": playSfx("hop", undefined, {rate: 1.35, volume: .35}); break;
     case "launch": playSfx("hop", undefined, {rate: .86, volume: .6}); break;
-    case "return": playCheckoutBell(); break;
+    case "return": playSfx("bananaReturn", undefined, {volume: .94}); break;
     case "dazed": playCheckoutBell(2); playSfx("clang", undefined, {rate: .8, volume: .6}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.15, volume: .8}); break;
     case "break": playGrocerySpill(12, 1); playCrateBreak(1); playSfx("clang", undefined, {rate: .7, volume: .6}); break;

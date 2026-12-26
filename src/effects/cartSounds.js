@@ -4,13 +4,13 @@ import { headingYawFromQuat } from "../physics/cartHeading.js";
 // The rendered local cart owns these one-shots. Never infer input from a ram,
 // or treat a missing wheel contact on a jump as a trip over the edge.
 let driver, lastTime, lastSpeed, overSince;
-let braking, turning, nextSave, nextBrake, nextRattle;
+let braking, turning, nextSave, nextBrake, nextRattle, nextSpray;
 
 export function resetCartSounds() {
   driver = null;
 }
 
-export function updateCartSounds(cart, velocity, yawRate, throttle, load, wheels, now) {
+export function updateCartSounds(cart, velocity, yawRate, throttle, load, wheels, now, wetWheels = false) {
   if (!cart || !wheels.grounded || cart.hopAirborne || cart.hopAwaitingLand) {
     overSince = null;
     lastSpeed = 0;
@@ -21,7 +21,7 @@ export function updateCartSounds(cart, velocity, yawRate, throttle, load, wheels
     driver = cart;
     overSince = null;
     braking = turning = false;
-    nextSave = nextBrake = nextRattle = 0;
+    nextSave = nextBrake = nextRattle = nextSpray = 0;
     lastSpeed = 0;
   }
   lastTime = now;
@@ -57,12 +57,17 @@ export function updateCartSounds(cart, velocity, yawRate, throttle, load, wheels
   }
   lastSpeed = speed;
 
-  // One shift of the load per hard turn. Let the cans settle between turns.
+  // One onset per hard turn. Give the spray and the load time to settle independently.
   const lateral = Math.abs(yawRate) * speed;
   if (lateral < 7 || speed < 5) turning = false;
   if (!turning && lateral > 16 && speed > 7) {
     turning = true;
-    if (load >= 2 && !hit && !braking && !wheels.overVoid && now >= nextRattle) {
+    if (hit || braking || wheels.overVoid) return;
+    if (wetWheels && now >= nextSpray) {
+      playSfx("wetWheels", undefined, { volume: .76 });
+      nextSpray = now + 1600;
+    }
+    if (load >= 2 && now >= nextRattle) {
       playSfx("groceries", undefined, { volume: load >= 3 ? .762 : .46 });
       nextRattle = now + 2450;
     }
