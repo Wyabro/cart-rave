@@ -50,9 +50,9 @@ The new driver received more shoves in this sample, with 964 positive ram forces
 ## Follow-up in priority order
 
 1. **Gentle rear contacts · [fixed in RAM-GENTLE](#ram-gentle).** The [0.6 m/s setting](../../src/config.js#L244) describes relative speed. Qualification originally tested the attacker's own speed. When the victim traveled in the same direction, the shove calculation still used at least the attacker's post-contact speed. Two single-hit spikes had a pre-step horizontal velocity difference below 0.6 m/s. Night Shift Medium Classic tick 3855 reached 77.86 m/s and the same attacker received KO credit 68 ticks later. Sundial Medium Classic tick 3611 reached 81.73 on sustained contact. Most launches occurred with larger velocity differences.
-2. **Stop selecting a player already falling.** In [the Storerooms replay](../../tests/replays/bots-storerooms.ccr), steps 473, 481, 485, 489, 500, 508 and 510 selected the player's height from −2.72 to −14.87 m. [Goal selection](../../src/bots/goals.js#L196) accepts the player until the death threshold, long after [rim entry](../../src/gameFlow.js#L293). The driver still clamps the goal to a safe spot. In Classic, 1,727 of 19,824 newly observed goal objects had a height below −2 m. The scripted player's frequent falls inflate this count. No active bot stayed below 1 m/s for two continuous seconds outside a scoring zone, excluding booths, respawns and heights below −1 m.
+2. **Falling targets · [fixed in BOT-04](#bot-04).** In the original Storerooms replay (`5442c4cd:tests/replays/bots-storerooms.ccr`), steps 473, 481, 485, 489, 500, 508 and 510 selected the player's height from −2.72 to −14.87 m. Goal selection accepted the player until the death threshold, long after [rim entry](../../src/gameFlow.js#L293). The driver still clamped the goal to a safe spot. In Classic, 1,727 of 19,824 newly observed goal objects had a height below −2 m. The scripted player's frequent falls inflate this count. No active bot stayed below 1 m/s for two continuous seconds outside a scoring zone, excluding booths, respawns and heights below −1 m.
 3. **Check the nose direction on automatic boost release.** [Continuing a charge](../../src/bots/boost.js#L68) checks the route toward the target. [The burst](../../src/simulation.js#L574) follows the cart's nose. Two of six full releases failed the straight-ahead safety test. Neither established an unassisted fall. Test at release so a bot can still turn while charging.
-4. **Review Checkout Rush interception.** [The assignment](../../src/modes/checkoutRush.js#L148) can select a bot carrier. [The goal](../../src/bots/goals.js#L498) carries the intercept flag without the carrier slot. [Steering](../../src/bots/brain.js#L97) can then [penalize contact](../../src/bots/driver.js#L200) with the assigned carrier. Compare a human and bot carrier on the same route before changing priorities. The match-level effect remains unmeasured.
+4. **Review Checkout Rush interception.** [The assignment](../../src/modes/checkoutRush.js#L148) can select a bot carrier. [The goal](../../src/bots/goals.js#L498) now tracks the carrier slot to detect falls. [Steering](../../src/bots/brain.js#L97) can still [penalize contact](../../src/bots/driver.js#L200) with an assigned bot carrier. Compare a human and bot carrier on the same route before changing priorities. The match-level effect remains unmeasured.
 
 ### Controlled contact without bots
 
@@ -93,6 +93,12 @@ All 880 recorded results matched the approved preview. All 167 boosted runs at o
 
 Run the [two-cart check](../../tests/rapier-live/ramCoasting.mjs) with `node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs tests/rapier-live/ramCoasting.mjs`.
 
+## BOT-04
+
+Bots used to follow opponents until the KO plane and could keep a stale heading until the next decision. [Target selection](../../src/bots/targets.js) now uses the same live height as [fall entry](../../src/gameFlow.js#L293). A descending cart is still eligible at or above the threshold (−2 m by default). Below it, bots drop the opponent, cancel a locked charge and [refresh steering](../../src/bots/brain.js#L138) on that tick. A paused bot clears the target and decides when it resumes. Zone defense, Cup rival tactics and projected Checkout Rush interceptions track the actual opponent.
+
+Nine scripted Solo rounds covered Medium Classic on all six arenas, Hard Blue Light on Cart Rave and The Storerooms, and Medium Checkout Rush on Cart Rave. Across 80,996 physics steps and 242,988 bot input checks, no bot retained a target or continued charging at a cart below the threshold. The player was below it for 69,105 of those checks. [Focused tests](../../tests/diagnostics/aiQaRegressions.test.js) cover recovery, retargeting, pauses and stale mode objectives. See the [replay notes](../guides/replays.md#bot-04--falling-targets) for the first changed decisions and an open playback mismatch at step 663.
+
 ## Repeat the checks
 
 Run the [replay diagnostic](../guides/replays.md#d-check-npc-decisions) from the repository root.
@@ -100,6 +106,6 @@ Run the [replay diagnostic](../guides/replays.md#d-check-npc-decisions) from the
     npm run replay:fixture -- tests/replays/bots-storerooms.ccr --bots --speeds
     npm run replay:fixture -- tests/replays/bots-cart-rave-zone.ccr --bots --speeds
 
-Storerooms step 444, slot 3, goes from 16.74 to 97.50 m/s with 454.63 N·s queued. The replay report shows the impulse entering the step, before tapering. It retains the normal AI, pose and state checks. The per-force measurements above came from an isolated browser probe.
+In the BOT-04 Storerooms recording, step 879, slot 2 goes from 21.85 to 75.93 m/s with 152.58 N·s queued. The replay report shows the impulse entering the step, before tapering. It retains the normal AI, pose and state checks. The per-force measurements above came from an isolated browser probe.
 
 Open `.diag-captures/bot-audit-data/index.html` locally to inspect the first tick of each spike. The same folder holds the probe, raw runs, controlled pairs, summaries and verification logs. The comparison used local Solo with the standard Rapier build. Campaign rivals, bosses, remote players, packaged desktop, human balance and rendering performance were outside this test.

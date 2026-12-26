@@ -5,6 +5,7 @@ import { yawFromQuaternion } from "../physics/cartHeading.js";
 import { setForwardRightFromYaw } from "../simulation.js";
 import { getArenaMap } from "./arenaMap.js";
 import { getEdgeVictimBias } from "./avoidance.js";
+import { botTargetPosition } from "./targets.js";
 
 const BOOST_MARGIN_M = 1.5;
 const HOP_CLEAR_S = 0.95; // time in the air, and a moment to brake after landing
@@ -57,10 +58,8 @@ function npcChargeTarget(npc, carts) {
 export const NPC_TARGET_MAX_VERTICAL_DELTA_M = 2.0;
 
 function npcChargeTargetIsLiveOnFloor(target, npcY = null) {
-  if (!target?.body || target.respawnAtMs != null || target.isSuddenDeathSpectator) return false;
-  const tp = target.body.translation();
-  if (tp.y < CONFIG.fall.yThreshold) return false;
-  if (isOnSpawnBooth(tp)) return false;
+  const tp = botTargetPosition(target);
+  if (!tp || isOnSpawnBooth(tp)) return false;
   if (npcY != null && Math.abs(tp.y - npcY) > NPC_TARGET_MAX_VERTICAL_DELTA_M) return false;
   return true;
 }

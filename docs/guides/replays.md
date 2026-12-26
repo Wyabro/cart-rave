@@ -93,13 +93,24 @@ This starts a local Worker on port 8974 and two Chrome contexts. Use an availabl
 
 `replay:bots` runs the bots again in Node on two 20-second hard matches: The Storerooms Classic and Cart Rave Blue Light. It fails if any bot steers, brakes or boosts differently. `replay:regression` and `qa` include it. Node and Chrome round sines differently in the last digits, so this check allows a difference of 1e-9 in the controls and keeps driving with the recorded ones. Night Shift, Sundial, Red Rock and The Last Checkout publish functions with their hazards, so check those in Chrome with `--ai`, which compares exactly.
 
-Recordings made before December 25, 2026 hold bots on rules the game no longer has. They still play back, but `--ai` reports a difference.
+Recordings made before December 25, 2026 hold bots on older rules. Recordings from before BOT-04 can also differ with `--ai` when a player falls. Use recorded controls to check the original physics separately.
 
 If you change how bots play on purpose, record the files it affects again with `--fast --difficulty=hard` and 1200 steps, and write down why.
 
 The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
 
 Scope is fixed-step simulation. The game supplies scoring, mode events, round transitions, frame inputs and other changes between steps. Test these systems separately. Keep the browser, Rapier version and variant matched. The runner rejects incompatible physics versions and timesteps. Cross-platform equality is unproven. Capture allocates per-step data in the developer process. Use normal sessions for frame-rate tests.
+
+### BOT-04 · Falling targets
+
+Both Hard fixtures at `5442c4cd` passed with the original bots. With BOT-04, both still reproduced all 1,200 steps using recorded controls. Rerunning the AI first changed its reads at these steps.
+
+- **The Storerooms Classic, step 471.** Slot 2 dropped the player at Y = −2.165 m with 160 ms left before its next decision. The new recording exercises repeated pit entries. The local scripted player aimed at (20, −20) on steps 43–450 and held off on boosting through step 450. Slots 2 and 3 both dropped the player at step 102.
+- **Cart Rave Blue Light, step 305.** Slot 1 skipped two random aim offsets for a player at Y = −3.481 m and read the zone earlier. The new recording uses the standard scripted player.
+
+Both new recordings used `--fast --difficulty=hard` for 1,200 steps with the BOT-04 edits on top of the recorded Git revision. Each matched all 3,600 bot decisions in Node and passed Chrome `--ai`. The playback checks and tolerances are unchanged.
+
+**Open Storerooms playback issue.** A separate standard-driver recording failed at step 663. Cart 0 X was 7.677816867828369 recorded and 7.6776227951049805 replayed. Chrome and Node reproduced the difference. Node also reproduced it with recorded inputs at `5442c4cd` before BOT-04. The cause is unknown. The original failing file is retained locally at `.diag-captures/fall-check26/new-storerooms.ccr` (SHA-256 `c99cf4f9d3bea6262d648c2eb086e4a04c8de97f100422b35d3fb207d3b0ef74`). Run `npm run replay:fixture -- .diag-captures/fall-check26/new-storerooms.ccr` from the main worktree to reproduce it.
 
 ## REPLAY-01 self-review
 
