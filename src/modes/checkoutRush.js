@@ -56,7 +56,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     receipt: null, steal: null, delivered: false, atGate: false,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
   }));
-  const cutoff = { x: 0, z: 0, intercept: true };
+  const cutoff = { x: 0, z: 0, intercept: true, targetSlot: -1 };
   const state = {
     gates: trial === "gates" ? [{ x: 16, z: -5 }, { x: 5, z: -16 }] : null,
     blackout: trial === "blackout",
@@ -191,6 +191,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
         state.chaser = j;
         cutoff.x = x;
         cutoff.z = z;
+        cutoff.targetSlot = i;
       }
     }
   }
@@ -263,8 +264,9 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     if (hard && pickup) best = Math.min(best, Math.sqrt(distance2(slot.pos, pickup)));
     // A full cart can spill two bags. Even a collector will break off
     // for that chance, but easy bots stick to short chases.
-    let intercept = null;
-    for (const other of slots) {
+    let targetSlot = -1;
+    for (let i = 0; i < slots.length; i++) {
+      const other = slots[i];
       if (!other.load || !other.pos) continue;
       const full = !easy && other.load === BAG_LIMIT;
       const range = easy ? 5 : hunter || hard || full ? 14 : 9;
@@ -272,16 +274,19 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       const cost = distance / (full ? 2.5 : Math.sqrt(other.load)) * (hunter && !easy ? 0.7 : 1);
       if (distance > range || cost >= best) continue;
       best = cost;
-      intercept = other.pos;
+      targetSlot = i;
     }
-    if (intercept && (hard || (!easy && personality === "lurker"))) {
+    const intercept = slots[targetSlot]?.pos;
+    if (!intercept) return pickup ?? checkout;
+    if (hard || (!easy && personality === "lurker")) {
       const lead = Math.min(0.4, 3 / Math.sqrt(distance2(intercept, checkout)));
       return {
         x: intercept.x + (checkout.x - intercept.x) * lead,
         z: intercept.z + (checkout.z - intercept.z) * lead,
+        targetSlot,
       };
     }
-    return intercept ?? pickup ?? checkout;
+    return { x: intercept.x, z: intercept.z, targetSlot };
   }
 
   function step(carts, dt, scores = null, difficulty = "medium") {

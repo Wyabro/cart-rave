@@ -338,6 +338,49 @@ describe("Night Shift city architecture", () => {
     }
   });
 
+  it("fits whole bays to each setback and keeps a shared style on the landmark tiers", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const plan = createNightShiftCityPlan();
+    const city = createNightShiftCityArchitecture(root, plan, [], createTestMaterials(material));
+    const styles = new Set();
+    const step = plan.buildings.find(b => b.landmark === "step-tower");
+    const twins = plan.buildings.find(b => b.landmark === "twin-slab");
+    const stepRows = [];
+    const twinRows = [];
+    for (const name of ["skyline-core", "skyline-extended", "tower-shell"]) {
+      const mesh = root.getObjectByName("night-shift-" + name);
+      const { aNsLayout: layout, aNsOrigin: origin, aNsScale: scale } = mesh.geometry.attributes;
+      expect(layout.count).toBe(mesh.instanceMatrix.count);
+      const tint = mesh.geometry.getAttribute("aNsWallTint");
+      expect(tint.count).toBe(layout.count);
+      expect(tint.array.every(value => Number.isFinite(value) && value > 0)).toBe(true);
+      for (let i = 0; i < layout.count; i++) {
+        const style = layout.getW(i);
+        if (name === "tower-shell") {
+          expect(style).toBe(0);
+          expect(layout.getZ(i)).toBeCloseTo(3.6);
+          expect(layout.getX(i) * 3.2).toBeCloseTo(scale.getX(i));
+          expect(layout.getY(i) * 3.2).toBeCloseTo(scale.getZ(i));
+          continue;
+        }
+        styles.add(style);
+        expect(Number.isInteger(layout.getX(i))).toBe(true);
+        expect(Number.isInteger(layout.getY(i))).toBe(true);
+        const floors = (scale.getY(i) - 1.7) / layout.getZ(i);
+        expect(floors).toBeCloseTo(Math.round(floors), 4);
+        const distance = b => Math.hypot(origin.getX(i) - b.x, origin.getY(i) - b.z);
+        if (distance(step) < 0.01) stepRows.push(style);
+        if (distance(twins) < 15) twinRows.push(style);
+      }
+    }
+    expect(styles).toEqual(new Set([0, 1, 2, 3, 4, 5]));
+    expect(stepRows).toEqual([4, 4, 4]);
+    expect(twinRows).toEqual([2, 2]);
+    city.dispose();
+    material.dispose();
+  });
+
   it("keeps the core city on Low and enables extended depth on Medium and High with reduced draw calls", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();

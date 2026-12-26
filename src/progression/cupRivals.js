@@ -1,3 +1,5 @@
+import { botTargetPosition } from "../bots/targets.js";
+
 // Only Solo campaign carts carry this marker. Keep decisions on the cart so
 // the replay captures the same rival, attacker and deadline as the host.
 // On a first try at Match 1, Kevin stays beside the player and hops more often,
@@ -28,14 +30,15 @@ export function fileComplaint(victim, attacker, now) {
 function suspect(cart, origin, carts, reach, onBooth) {
   let best = null, near = reach;
   for (const other of carts ?? []) {
-    if (!other?.cupRival || other === cart || !other.body || other.respawnAtMs != null
-      || other.isSuddenDeathSpectator || other.fallEntryTimeMs != null) continue;
-    const p = other.body.translation(), gap = Math.hypot(p.x-origin.x, p.z-origin.z);
+    if (!other?.cupRival || other === cart || other.fallEntryTimeMs != null) continue;
+    const p = botTargetPosition(other);
+    if (!p) continue;
+    const gap = Math.hypot(p.x-origin.x, p.z-origin.z);
     const d = Math.max(Math.abs(p.x), Math.abs(p.z)) > 20 ? gap*.5 : gap;
     if (d >= near || Math.abs(p.y-origin.y) > 2.4 || onBooth(p)) continue;
     const v = other.body.linvel(), lead = Math.min(.6, gap/24);
     near = d;
-    best = { x:p.x+v.x*lead, y:p.y, z:p.z+v.z*lead, tactic:"feud" };
+    best = { x:p.x+v.x*lead, y:p.y, z:p.z+v.z*lead, tactic:"feud", targetSlot:other.slotIndex };
   }
   return best;
 }
@@ -44,10 +47,9 @@ function suspect(cart, origin, carts, reach, onBooth) {
 export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
   if (cart.cupRival === "Karen" && now < cart.grudgeUntilMs) {
     const other = carts?.[cart.grudgeSlot];
-    if (!other?.body || other.respawnAtMs != null || other.isSuddenDeathSpectator || other.fallEntryTimeMs != null) return null;
-    const p = other.body.translation();
-    if (onBooth(p) || Math.abs(p.y - origin.y) > 2.4) return null;
-    return { x:p.x, y:p.y, z:p.z, tactic:"grudge" };
+    const p = botTargetPosition(other);
+    if (!p || other.fallEntryTimeMs != null || onBooth(p) || Math.abs(p.y - origin.y) > 2.4) return null;
+    return { x:p.x, y:p.y, z:p.z, tactic:"grudge", targetSlot:cart.grudgeSlot };
   }
   if (cart.suspicious) {
     const player = human ? Math.hypot(human.x-origin.x, human.z-origin.z) : Infinity;
@@ -67,7 +69,7 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
     if (!(speed > 5)) return null;
     const side = dx * v.z - dz * v.x > 0 ? -2.6 : 2.6;
     return { x:human.x + (side*v.z - 2*v.x)/speed, y:human.y,
-      z:human.z - (side*v.x + 2*v.z)/speed, tactic:"shadow" };
+      z:human.z - (side*v.x + 2*v.z)/speed, tactic:"shadow", targetSlot:human.humanSlot };
   }
   if (cart.cupRival === "Wayne" && distance > 8 && roll < .55) {
     // Guard the inside lane of the nearest corner. Break cover at close range.
@@ -82,12 +84,12 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
     const speed = v ? Math.hypot(v.x, v.z) : 0;
     if (speed > 6) {
       const back = distance > 16 ? 6 : 10;
-      return { x:human.x - v.x/speed*back, y:human.y, z:human.z - v.z/speed*back, tactic:"tail" };
+      return { x:human.x - v.x/speed*back, y:human.y, z:human.z - v.z/speed*back, tactic:"tail", targetSlot:human.humanSlot };
     }
     if (distance > 15) {
       const x = Math.sign(human.x || origin.x || 1) * 14;
       const z = Math.sign(human.z || origin.z || 1) * 14;
-      return Math.hypot(x-origin.x, z-origin.z) > 3 ? { x, z, tactic:"hide" } : null;
+      return Math.hypot(x-origin.x, z-origin.z) > 3 ? { x, z, tactic:"hide", targetSlot:human.humanSlot } : null;
     }
   }
   return null;

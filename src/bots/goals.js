@@ -34,6 +34,7 @@ import {
 } from "./avoidance.js";
 import { getArenaMap } from "./arenaMap.js";
 import { GOAL_EDGE_M, GOAL_MARGIN_M } from "./driver.js";
+import { botTargetPosition } from "./targets.js";
 
 /** When true, NPC chase/nitro use solo score rubberband (set from main for solo mode only). */
 let _soloRubberbandActive = false;
@@ -86,7 +87,7 @@ export function setAiZoneObjective(getter) {
   _aiZoneObjective = typeof getter === "function" ? getter : null;
 }
 
-/** @type {((slotIndex:number, difficulty:string, personality?:string) => {x:number,z:number,intercept?:boolean} | null) | null} */
+/** @type {((slotIndex:number, difficulty:string, personality?:string) => {x:number,z:number,intercept?:boolean,targetSlot?:number} | null) | null} */
 export let _aiDeliveryTarget = null;
 
 export function setAiDeliveryTarget(getter) {
@@ -174,7 +175,6 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
   let nearestVel = null;
   // * AI-DAY-1: difficulty-scaled intercept; planar lead clamped so proximity gates still fire.
   const leadTimeS = getAiLeadTimeS(getActiveAiDifficulty());
-  const fallYThreshold = CONFIG.fall.yThreshold;
 
   // * Rubberbanding: fetch current round scores to prioritize match leader
   const roundState = GameState.getRoundState();
@@ -197,10 +197,8 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
     const s = netSlots?.[i];
     if (!s || s.kind !== "human" || !s.connId) continue;
     const cart = allCarts[i];
-    if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
-    const hp = cart.body.translation();
-    if (hp.y < fallYThreshold) continue;
-    if (isOnSpawnBooth(hp)) continue;
+    const hp = botTargetPosition(cart);
+    if (!hp || isOnSpawnBooth(hp)) continue;
     const dx = hp.x - fromPos.x;
     const dz = hp.z - fromPos.z;
     let d2 = dx * dx + dz * dz;
@@ -418,7 +416,7 @@ export function aiZoneCommitted(cart, zone, inside, nowMs) {
  * @param {any[] | null} allCarts
  * @param {AiZone} zone Engine view (scratch object).
  * @param {boolean} cautious
- * @returns {{ x: number, z: number, aiDriveIntent: "chase" | "patrol", defending?: boolean, preview?: boolean }}
+ * @returns {{ x: number, z: number, aiDriveIntent: "chase" | "patrol", defending?: boolean, preview?: boolean, targetSlot?: number }}
  */
 export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
@@ -441,19 +439,18 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   }
 
   const all = allCarts ?? [];
-  const fallY = CONFIG.fall?.yThreshold ?? -10;
   // Keep defensive targets inside the scoring area. Lurkers only engage close intruders.
   const style = cart.aiPersonality?.name;
   const nearZone = radiusM * (style === "aggressor" ? 0.95 : style === "lurker" ? 0.4 : 0.72)
     * play.defendReach;
   let best = null;
+  let targetSlot;
   let bestD2 = Infinity;
   for (let i = 0; i < all.length; i += 1) {
     const other = all[i];
-    if (!other || other === cart || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
-    if (typeof other.body?.translation !== "function") continue;
-    const op = other.body.translation();
-    if (op.y < fallY) continue;
+    if (other === cart) continue;
+    const op = botTargetPosition(other);
+    if (!op) continue;
     const dzx = op.x - zone.zoneX;
     const dzz = op.z - zone.zoneZ;
     if (dzx * dzx + dzz * dzz > nearZone * nearZone) continue;
@@ -461,6 +458,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
     if (d2 < bestD2) {
       bestD2 = d2;
       best = op;
+      targetSlot = i;
     }
   }
   if (best) {
@@ -469,6 +467,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
         : clampAiTargetAwayFromHazards(best.x, best.z, cautious, { reachOuter: true })),
       aiDriveIntent: "chase",
       defending: true,
+      targetSlot,
     };
   }
   return { x: zone.zoneX, z: zone.zoneZ, aiDriveIntent: "patrol" };
@@ -491,12 +490,14 @@ function spotNear({ x, y = 0, z }, fromY) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, humanSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, offZone?:boolean, preview?:boolean, defending?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, targetSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, offZone?:boolean, preview?:boolean, defending?:boolean }}
  */
 export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
   const delivery = _aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name);
-  if (delivery) return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase", intercept: delivery.intercept };
+  if (delivery && (delivery.targetSlot == null || botTargetPosition(allCarts?.[delivery.targetSlot]))) {
+    return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase", intercept: delivery.intercept, targetSlot: delivery.targetSlot };
+  }
   const personality = cart.aiPersonality;
   const cautious = isAiCautiousPhase(allCarts, netSlots);
   const humanTarget = findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex);
@@ -608,14 +609,14 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   if (cart.cupRival && !isSuddenDeath) {
     const goal = rivalGoal(cart, fromPos, allCarts, humanTarget, nowMs, roll, isOnSpawnBooth);
     if (goal) {
-      return { ...spotNear(goal, fromPos.y), tactic: goal.tactic, humanSlot: humanTarget?.humanSlot,
+      return { ...spotNear(goal, fromPos.y), tactic: goal.tactic, targetSlot: goal.targetSlot,
         aiDriveIntent: goal.tactic === "guard" ? "patrol" : "chase" };
     }
   }
 
   if (roll < humanWeight && humanTarget) {
     // The driver finds its own way around, so it chases the player's real spot.
-    return { ...spotNear(humanTarget, fromPos.y), aiDriveIntent: "chase" };
+    return { ...spotNear(humanTarget, fromPos.y), aiDriveIntent: "chase", targetSlot: humanTarget.humanSlot };
   }
 
   const spot = roll < humanWeight + patrolWeight
