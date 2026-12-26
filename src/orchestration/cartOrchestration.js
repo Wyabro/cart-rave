@@ -251,6 +251,9 @@ export function createCartOrchestration(deps) {
   }
 
   // --- Floating name labels above carts ---
+  // These positions are already world-space. Keep CSS2DRenderer's matrix
+  // update and depth ordering confined to the tags, even on large arenas.
+  const labelScene = new THREE.Scene();
   const nameLabels = [];
   let allCarts = [];
 
@@ -954,14 +957,14 @@ function updateNameLabels() {
       const label = makeNameLabel(contentHtml, colorCSS);
       label._labelHtml = contentHtml;
       label._labelColor = colorCSS;
-      scene.add(label);
+      labelScene.add(label);
       nameLabels[i] = label;
     }
   }
   while (nameLabels.length > allCarts.length) {
     const removedLabel = nameLabels.pop();
     if (!removedLabel) continue;
-    scene.remove(removedLabel);
+    labelScene.remove(removedLabel);
     if (removedLabel.element?.parentNode) {
       removedLabel.element.parentNode.removeChild(removedLabel.element);
     }
@@ -981,9 +984,6 @@ function positionNameLabels() {
     if (!label || !label.visible || !cart || !cart.body || !cart.mesh) continue;
     const pos = cart.mesh.position;
     label.position.set(pos.x, pos.y + 3.0, pos.z);
-    const distance = Math.max(0.001, camera.position.distanceTo(label.position));
-    const scale = clamp(18 / distance, 0.65, 1.2);
-    label.element.style.transform = `translate(-50%, 0) scale(${scale})`;
   }
 }
 
@@ -1620,6 +1620,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     scheduleRespawn,
     scheduleStuckRespawn,
     makeNameLabel,
+    labelScene,
     updateNameLabels,
     positionNameLabels,
     bootstrapSessionCarts,

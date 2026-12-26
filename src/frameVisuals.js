@@ -236,6 +236,7 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {(x: number, z: number) => number | null} [getFloorY] Arena height sampler for zone rings.
  * @property {() => void} updateResultsOverlay
  * @property {() => void} positionNameLabels
+ * @property {import("three").Scene} labelScene
  * @property {import("three/examples/jsm/postprocessing/EffectComposer.js").EffectComposer} composer
  * @property {import("three").Scene} scene
  * @property {import("three").PerspectiveCamera} camera
@@ -717,7 +718,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     updateRespawnView(deps.camera, deps.canvas, now, roundState.phase === "running",
       _reducedMotionQuery?.matches, allCarts[localSlotIndexThisFrame]?.respawnAtMs);
     tickBlackFrameMonitor();
-    deps.labelRenderer.render(deps.scene, deps.camera);
+    deps.labelRenderer.render(deps.labelScene, deps.camera);
   } finally {
     restoreEvents?.();
     restoreHop?.();

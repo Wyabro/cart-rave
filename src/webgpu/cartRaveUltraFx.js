@@ -187,6 +187,7 @@ class CartRaveUltraFxController {
     for (let i = 0; i < MAX_UNDERGLOW; i += 1) {
       const { mat, uColor, uOpacity } = createUnderglowMaterial(new THREE.Color(0xff2bd6));
       const mesh = new THREE.Mesh(this.underglowGeo, mat);
+      mesh.name = "cartRaveUnderglow";
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.renderOrder = -1;

@@ -113,6 +113,7 @@ vi.mock("../../src/camera.js", () => ({
 }));
 
 import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
+import { initMenuAttract, startMenuAttract, stopMenuAttract } from "../../src/ui/menuAttract.js";
 
 function makeOrchestration({ menuVisible = false, compilePipelines } = {}) {
   let isMenuVisible = menuVisible;
@@ -152,6 +153,7 @@ function makeOrchestration({ menuVisible = false, compilePipelines } = {}) {
   }));
   return {
     api,
+    scene,
     renderer,
     composer,
     compileAsync,
@@ -175,6 +177,42 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("drops menu work when a cut covers the arena before or during compile", async () => {
+    const { api, compileAsync, composerRender } = makeOrchestration({ menuVisible: true });
+    initMenuAttract({});
+    stopMenuAttract();
+    await api.warmupActiveSceneShaders({ forPlay: false });
+    expect(compileAsync).not.toHaveBeenCalled();
+    startMenuAttract();
+    compileAsync.mockImplementationOnce(async () => stopMenuAttract());
+    await api.warmupActiveSceneShaders({ forPlay: false });
+    expect(compileAsync).toHaveBeenCalledOnce();
+    expect(mockCaptureArenaEnvironment).not.toHaveBeenCalled();
+    expect(composerRender).not.toHaveBeenCalled();
+  });
+
+  it("warms offscreen and hidden opening effects, then restores their exact states", async () => {
+    const { api, scene, composerRender } = makeOrchestration();
+    const glow = new THREE.Mesh();
+    glow.name = "cartRaveUnderglow";
+    glow.visible = false;
+    const sky = new THREE.Group();
+    sky.name = "classicSkyStation";
+    const hull = new THREE.Mesh();
+    sky.add(hull);
+    const steam = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+    steam.userData.warmupInstance = true;
+    steam.count = 0;
+    scene.add(glow, sky, steam);
+    const draws = [];
+    composerRender.mockImplementation(() => {
+      draws.push([glow.visible, hull.frustumCulled, steam.count, steam.scale.x]);
+    });
+    await api.warmupActiveSceneShaders({ forPlay: true });
+    expect(draws).toContainEqual([true, false, 1, 0]);
+    expect(draws.at(-1)).toEqual([false, true, 0, 1]);
   });
 
   it("recaptures the PMREM probe if parallel probe pipeline compilation rejects", async () => {

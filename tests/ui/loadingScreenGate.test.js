@@ -283,6 +283,37 @@ describe("loadingScreen — whenModeEntryHidden gate", () => {
     expect(resolved).toBe(true);
   });
 
+  it("applies nested warm progress to this overlay only and still waits for readiness", async () => {
+    vi.useFakeTimers();
+    try {
+      const finished = vi.fn();
+      const enter = (delay) => withModeEntryLoading(() => withModeEntryLoading(async report => {
+        report(88, "Arena ready…", { warm: true });
+        await new Promise(resolve => setTimeout(resolve, delay));
+      })).then(finished);
+      const fast = enter(10);
+      await vi.advanceTimersByTimeAsync(479);
+      expect(finished).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(finished).toHaveBeenCalledTimes(1);
+      await fast;
+
+      const slow = enter(800);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(finished).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(200);
+      await slow;
+
+      const cold = withModeEntryLoading(() => {}).then(finished);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(finished).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await cold;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stays pending while the overlay is up, then resolves once it dismisses", async () => {
     let gateResolved = false;
     /** @type {Promise<void>} */

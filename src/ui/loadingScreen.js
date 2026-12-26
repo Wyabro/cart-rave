@@ -52,10 +52,9 @@ let bootDismissed = false;
 // * (which would also prematurely flush the NEW session's modeEntryHiddenWaiters,
 // * releasing the solo-countdown gate while loading is still in flight).
 let modeEntryShowGen = 0;
-/** Nested mode-entry tasks share one overlay (level switch + play bootstrap). */
-let modeEntryDepth = 0;
-/** @type {number} */
-let modeEntryShownAt = 0;
+/** The outer menu task and nested play bootstrap share the same visibility floor.
+ * @type {{ shownAt: number, minVisibleMs: number } | null} */
+let activeEntry = null;
 /** @type {number | null} */
 let modeMsgIntervalId = null;
 
@@ -617,22 +616,11 @@ async function ensureMinModeEntryVisible(shownAt, minMs = MIN_MODE_ENTRY_VISIBLE
  */
 export async function withModeEntryLoading(task, opts = {}) {
   const { gameMode, levelId, onShown, backfillBootMarks } = opts;
-  const isOwner = modeEntryDepth === 0;
-  modeEntryDepth += 1;
-  /** @type {{ minVisibleMs: number }} */
-  const loadMeta = {
-    minVisibleMs: typeof opts.minVisibleMs === "number"
-      ? opts.minVisibleMs
-      : MIN_MODE_ENTRY_VISIBLE_MS,
+  const isOwner = activeEntry === null;
+  const loadMeta = activeEntry ?? {
+    shownAt: performance.now(),
+    minVisibleMs: opts.minVisibleMs ?? MIN_MODE_ENTRY_VISIBLE_MS,
   };
-
-  if (isOwner) {
-    modeEntryShownAt = performance.now();
-    showModeEntryLoading({ gameMode, levelId, backfillBootMarks });
-    startModeTicker();
-    onShown?.();
-    await yieldForPaint();
-  }
 
   /**
    * Progress reporter; optional 3rd arg `{ warm: true }` shortens the min-visible floor.
@@ -642,26 +630,34 @@ export async function withModeEntryLoading(task, opts = {}) {
    */
   const report = (pct, label, meta) => {
     reportProgress(pct, label);
-    if (meta?.warm) loadMeta.minVisibleMs = MIN_MODE_ENTRY_WARM_MS;
+    if (meta?.warm) loadMeta.minVisibleMs = Math.min(loadMeta.minVisibleMs, MIN_MODE_ENTRY_WARM_MS);
   };
 
   try {
+    if (isOwner) {
+      activeEntry = loadMeta;
+      showModeEntryLoading({ gameMode, levelId, backfillBootMarks });
+      startModeTicker();
+      onShown?.();
+      await yieldForPaint();
+    }
     await task(report);
   } catch (err) {
     // * Console tags stay [CartRave] until the brand cutover (style guide §7).
     console.error("[CartRave] Mode entry bootstrap failed:", err);
     throw err;
   } finally {
-    modeEntryDepth -= 1;
     if (isOwner) {
+      activeEntry = null;
       // * Before the awaits, and owner-only: the task may have thrown, and a nested
       // * call must never tear down the owner's ticker. Leaving either alive leaks a
       // * timer past the overlay (and past the test that runs it).
       stopModeTicker();
       modeBootPhaseOff?.();
       modeBootPhaseOff = null;
-      await ensureMinModeEntryVisible(modeEntryShownAt, loadMeta.minVisibleMs);
-      await dismissModeEntryLoading();
+      const generation = modeEntryShowGen;
+      await ensureMinModeEntryVisible(loadMeta.shownAt, loadMeta.minVisibleMs);
+      if (generation === modeEntryShowGen) await dismissModeEntryLoading();
     }
   }
 }
@@ -713,7 +709,6 @@ export function showQualityApplyLoading() {
   if (modeKickerEl) modeKickerEl.textContent = "ADJUSTING THE HOUSE LIGHTS";
   if (modeMetaEl) modeMetaEl.textContent = "";
   setProgress(100, "Applying quality settings…");
-  modeEntryShownAt = performance.now();
   modeEntryVisible = true;
   modeEntryShowGen += 1;
 }

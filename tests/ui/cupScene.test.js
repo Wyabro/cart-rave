@@ -57,6 +57,34 @@ it("selects shorter repeats and respects rank, memories and the loss count", () 
   expect(cut("victory", {}).map(s => s.id)).toEqual(["banana","organic","classified"]);
 });
 
+it("keeps the first shot and its sound together while an arena finishes loading", async () => {
+  let loaded = false;
+  const done = playCupScene("award", { isArenaReady: () => loaded });
+  await advance(200);
+  expect(view.render).not.toHaveBeenCalled();
+  expect(sound.cue).not.toHaveBeenCalled();
+  loaded = true;
+  await advance(16);
+  expect(view.render).toHaveBeenCalledOnce();
+  expect(view.render.mock.calls[0][1]).toBe(0);
+  expect(sound.cue).toHaveBeenCalledOnce();
+  key("Escape");
+  await done;
+});
+
+it("bounds the slate wait and accepts a skip even if the arena is still cold", async () => {
+  const waiting = playCupScene("award", { isArenaReady: () => false });
+  await advance(100);
+  key("Escape");
+  await waiting;
+  expect(view.render).not.toHaveBeenCalled();
+  const slow = playCupScene("award", { isArenaReady: () => false });
+  await advance(1300);
+  expect(view.render).toHaveBeenCalledOnce();
+  key("Escape");
+  await slow;
+});
+
 it("starts Match 4 in the elevator and disposes it on immediate skip", async () => {
   const done = playCupScene("travel", { levelId: "rooftop", rank: 1 });
   await advance(16);

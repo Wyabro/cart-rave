@@ -548,7 +548,11 @@ export async function enterPlayMode(opts = {}) {
 
     if (needsFullRebuild) {
       reportProgress(15, "Building arena…");
-      await d.rebuildLevelIfNeeded(levelId, reportProgress);
+      // Solo has a second, mandatory warm with the carts in place. Only that
+      // pass needs the flyover. Keep the arena and effect warm-up here.
+      await d.rebuildLevelIfNeeded(levelId, reportProgress, {
+        skipFlyover: gameMode === "solo" && typeof onArenaReady === "function",
+      });
       reportProgress(88, "Warming physics…");
       await ensureWorldBootstrapped(levelId);
     } else {
@@ -588,6 +592,7 @@ export async function enterPlayMode(opts = {}) {
  * @param {{
  *   getMenuVisible: () => boolean,
  *   getIdleWarmRenderer: () => import("three").WebGLRenderer | null,
+ *   canWarmBackdrop?: () => boolean,
  *   scheduleMenuLevelPreview: () => void,
  *   prefetchLevelChunks: () => Promise<unknown>,
  *   prefetchAnnouncerSfx: () => void,
@@ -604,6 +609,7 @@ export function scheduleIdleWorldWarm(opts) {
   const {
     getMenuVisible,
     getIdleWarmRenderer,
+    canWarmBackdrop = () => true,
     scheduleMenuLevelPreview,
     prefetchLevelChunks,
     prefetchAnnouncerSfx,
@@ -627,14 +633,14 @@ export function scheduleIdleWorldWarm(opts) {
         if (!isWorldBootstrapped()) {
           await ensureWorldBootstrapped(resolveLevelId(storageGet(LEVEL_STORAGE_KEY)));
         }
-        if (idleWorldWarmSuppressed || !isWorldBootstrapped() || !getMenuVisible()) return;
+        if (idleWorldWarmSuppressed || !isWorldBootstrapped() || !getMenuVisible() || !canWarmBackdrop()) return;
         if (import.meta.env.DEV) {
           // eslint-disable-next-line no-console
           console.log("[bootstrap] idle world warm done (menu still open)", selectedId);
         }
         scheduleMenuLevelPreview();
         void prefetchLevelChunks().then(async () => {
-          if (!getMenuVisible() || !getIdleWarmRenderer()) return;
+          if (!getMenuVisible() || !canWarmBackdrop() || !getIdleWarmRenderer()) return;
           try {
             const { warmSunsetEnv } = await import("./levels/zanzibarPlatform.js");
             warmSunsetEnv(getIdleWarmRenderer());
@@ -647,20 +653,24 @@ export function scheduleIdleWorldWarm(opts) {
       });
   };
 
+  // An early campaign click stops the backdrop while the menu stays mounted.
+  // Compiling its five views here can freeze a live shot for several seconds.
+  // Retry only while still in the menu. Explicit play claims its own arena.
+  const canStart = () => {
+    if (!getMenuVisible() || isWorldBootstrapped() || isIdleWorldWarmSuppressed()) return false;
+    if (canWarmBackdrop()) return true;
+    setTimeout(runWarm, IDLE_WARM_DELAY_MS);
+    return false;
+  };
   const runWarm = () => {
-    if (!getMenuVisible()) return;
-    if (isWorldBootstrapped()) return;
-    if (isIdleWorldWarmSuppressed()) return;
+    if (!canStart()) return;
     // * BUNDLE-1 Lever C trigger 1: the game half of boot (initBootstrap included) is
     // * behind a dynamic import now, so ensureWorldBootstrapped() below would throw
     // * "initBootstrap() must run before enterPlayMode()" without this. Guards are
     // * re-checked after the await — a play press can land inside the boot window.
     void ensureGameSystems()
       .then(() => {
-        if (!getMenuVisible()) return;
-        if (isWorldBootstrapped()) return;
-        if (isIdleWorldWarmSuppressed()) return;
-        warmWorld();
+        if (canStart()) warmWorld();
       })
       .catch((err) => {
         console.warn("[bootstrap] idle game-systems warm failed:", err);

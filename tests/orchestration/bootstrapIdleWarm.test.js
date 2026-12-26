@@ -67,6 +67,30 @@ describe("ensureWorldBootstrapped gen-cancel (BOOT-PERF-1)", () => {
     resetWorldBootstrapForTest();
   });
 
+  it("defers idle GPU work under a film and retries when the backdrop returns", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestIdleCallback", run => run());
+    let covered = true;
+    const boot = vi.fn(async () => {});
+    scheduleIdleWorldWarm({
+      getMenuVisible: () => true,
+      canWarmBackdrop: () => !covered,
+      getIdleWarmRenderer: () => null,
+      ensureGameSystems: boot,
+      scheduleMenuLevelPreview: vi.fn(),
+      prefetchLevelChunks: async () => {},
+      prefetchAnnouncerSfx: vi.fn(),
+    });
+    releasePhysics();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(boot).not.toHaveBeenCalled();
+    expect(loaded).toEqual([]);
+    covered = false;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(boot).toHaveBeenCalledOnce();
+    expect(loaded).toHaveLength(1);
+  });
+
   it("keeps the Cup arena when a menu warm completes under a travel scene", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("requestIdleCallback", run => run());

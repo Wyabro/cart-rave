@@ -61,6 +61,7 @@ import { getCurrentLevelId, setLevelSwapping, swapLoadedLevel } from "../levels/
 import { isIdleWorldWarmSuppressed, isWorldBootstrapped } from "../bootstrap.js";
 import {
   getMenuAttractWarmupPoses,
+  isMenuAttractActive,
   setMenuAttractRenderHold,
   setMenuAttractReveal,
 } from "../ui/menuAttract.js";
@@ -492,10 +493,15 @@ export function createLevelOrchestration(deps) {
     const myGen = ++warmupGen;
     const myLevelId = getCurrentLevelId();
     const startedWithMenuHidden = deps.getMenuVisible?.() === false;
+    // A campaign click can also arrive after an idle world load has started.
+    // The capture harness warms before it starts its own backdrop loop.
+    const backdropOnly = !forPlay && !getDebugParams().harness && !getDebugParams().hideHud;
     const isStale = () =>
       myGen !== warmupGen
+      || (backdropOnly && !isMenuAttractActive())
       || getCurrentLevelId() !== myLevelId
       || (forPlay && startedWithMenuHidden && deps.getMenuVisible?.() === true);
+    if (isStale()) return;
     const juiceFresh = opts.juiceFresh === true;
     // * Short budget only when warm AND juice was already live (not first-built here).
     const useWarmBudget = opts.warm === true && !juiceFresh;
@@ -671,7 +677,7 @@ export function createLevelOrchestration(deps) {
       /** @type {THREE.Object3D[]} */
       const warmMeshes = [];
       /** @type {THREE.Object3D[]} */
-      const hiddenBasketParts = [];
+      const hiddenWarmupParts = [];
       const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
       /** @type {Promise<void> | null} */
       let compiling = null;
@@ -714,9 +720,12 @@ export function createLevelOrchestration(deps) {
             // alone still skips their materials until a pickup or spill.
             if (composer?.isWebGpuPipeline && obj.name === "themedBasket") {
               obj.traverse(part => {
-                if (!part.visible) hiddenBasketParts.push(part);
+                if (!part.visible) hiddenWarmupParts.push(part);
               });
             }
+            // Underfloor light pools switch on only after carts land. Include
+            // their main and mirror pipelines in the hidden loading draw.
+            if (obj.name === "cartRaveUnderglow" && !obj.visible) hiddenWarmupParts.push(obj);
             // The first turn brings the marquee and tank steel into view together.
             const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
             // The opening pan reaches the transparent floor arrows just after digit 3.
@@ -724,7 +733,9 @@ export function createLevelOrchestration(deps) {
             // The stage sits behind both loading cameras. Its speaker grille needs a
             // main-pass pipeline that froze Ultra when the stage first came into view.
             const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
-            if (obj.frustumCulled && (floorArrow || skyline || stage || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+            const orbit = composer?.isWebGpuPipeline && (obj.parent?.name === "classicSkyStation"
+              || (obj.parent?.name === "classicSkyFar" && obj.type === "Sprite"));
+            if (obj.frustumCulled && (floorArrow || skyline || stage || orbit || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
               warmMeshes.push(obj);
             }
             // Empty receipt and cardboard pools need the same first draw as cargo.
@@ -782,7 +793,7 @@ export function createLevelOrchestration(deps) {
             group.visible = true;
           }
         }
-        for (const part of hiddenBasketParts) part.visible = true;
+        for (const part of hiddenWarmupParts) part.visible = true;
         for (const mesh of warmMeshes) mesh.frustumCulled = false;
         const renderDefault = () => {
           if (forPlay) withDebrisWarmup(scene, camera, renderView);
@@ -806,7 +817,7 @@ export function createLevelOrchestration(deps) {
           mark(`warm.render.default${warmTag}`, renderDefault);
         }
       } finally {
-        for (const part of hiddenBasketParts) part.visible = false;
+        for (const part of hiddenWarmupParts) part.visible = false;
         finishSilhouettes?.();
         finishStreaks?.();
         finishPulse?.();

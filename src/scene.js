@@ -1100,6 +1100,10 @@ function patchSafeCompileAsync(renderer) {
           // * freeze — and today it lands in longframe.spans as unattributed
           // * "unknown|window" (cap-206's 6.4s stall carried only warm.compile:96).
           mark("warm.compilePoll", () => {
+            // Many arena and cart materials share a program. Query the driver
+            // once per program per tick. Re-read bindings on the next poll so
+            // a swap or disposal between ticks is still respected.
+            const ready = new Map();
             materials.forEach((material) => {
               const materialProperties = /** @type {{ currentProgram?: { isReady?: () => boolean } | null } | undefined} */ (
                 properties.get(material)
@@ -1110,6 +1114,10 @@ function patchSafeCompileAsync(renderer) {
                 materials.delete(material);
                 return;
               }
+              if (ready.has(program)) {
+                if (ready.get(program)) materials.delete(material);
+                return;
+              }
               // * Drop materials whose GL program was deleted mid-poll. This happens when a
               // * menu-preview warm-up is still polling and play entry's disposeLevel() frees
               // * the preview arena's programs (guaranteed on slow GPUs, where the parallel-
@@ -1118,13 +1126,10 @@ function patchSafeCompileAsync(renderer) {
               // * "glGetProgramiv: Program object expected" console spam. isProgram() reports
               // * the freed handle as false WITHOUT emitting a GL error of its own.
               const rawProgram = /** @type {{ program?: WebGLProgram } } */ (program).program;
-              if (rawProgram && typeof gl.isProgram === "function" && !gl.isProgram(rawProgram)) {
-                materials.delete(material);
-                return;
-              }
-              if (program.isReady()) {
-                materials.delete(material);
-              }
+              const deleted = rawProgram && typeof gl.isProgram === "function" && !gl.isProgram(rawProgram);
+              const done = deleted || program.isReady();
+              ready.set(program, done);
+              if (done) materials.delete(material);
             });
           });
         } catch (err) {

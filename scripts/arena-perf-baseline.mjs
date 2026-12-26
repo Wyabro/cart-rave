@@ -121,6 +121,13 @@ function startDistServer(distDir) {
     const server = http.createServer(async (req, res) => {
       try {
         const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
+        // This offline server has no lobby. Model the empty response instead
+        // of generating a spurious console error on every launch.
+        if (reqUrl.pathname === "/api/playing") {
+          res.writeHead(200, { "Content-Type": MIME[".json"] });
+          res.end(JSON.stringify({ n: 0 }));
+          return;
+        }
         let pathname = decodeURIComponent(reqUrl.pathname);
         if (pathname === "/" || pathname === "") pathname = "/index.html";
         const filePath = resolve(distDir, `.${pathname}`);
@@ -250,6 +257,9 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
     );
 
     const page = await context.newPage();
+    // Skip the local-only Eruda developer console during performance runs.
+    await page.route(/^https:\/\/(unpkg\.com\/eruda|cdn\.jsdelivr\.net\/npm\/eruda)/,
+      route => route.fulfill({ status: 204 }));
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
 
@@ -275,7 +285,10 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
     await page.waitForFunction(
       () => {
         const d = /** @type {any} */ (window).__ccDiag;
-        if (!d?.active || d.snapshot?.("round")?.phase !== "running") return false;
+        if (!d?.active || d.snapshot?.("round")?.phase !== "running") {
+          window.__arenaPreviousPollMs = performance.now();
+          return false;
+        }
         // Start on the first observed running frame. Keep the original drive
         // window separate so old steady-state captures stay comparable.
         const entry = window.__arenaEntry = { startMs: performance.now(), frames: [] };
@@ -301,6 +314,7 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       };
       return {
         runningMs,
+        transitionGapMs: window.__arenaPreviousPollMs == null ? null : runningMs - window.__arenaPreviousPollMs,
         playToRunningMs: elapsed("play-entry"),
         readyToRunningMs: elapsed("carts-ready"),
         timeline,

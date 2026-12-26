@@ -74,6 +74,18 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     vi.restoreAllMocks();
   });
 
+  it("positions tags in a separate scene and detaches them on session teardown", () => {
+    orch.getAllCarts().push(cart);
+    orch.updateNameLabels();
+    const [tag] = orch.getNameLabels();
+    expect(tag.parent).toBe(orch.labelScene);
+    expect(orch.labelScene.children).toHaveLength(1);
+    document.body.append(tag.element);
+    orch.destroySessionCarts();
+    expect(orch.labelScene.children).toHaveLength(0);
+    expect(tag.element.isConnected).toBe(false);
+  });
+
   it("cancels queued material compilation on quit and allows it on rejoin", () => {
     vi.useFakeTimers();
     try {

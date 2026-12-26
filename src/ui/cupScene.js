@@ -54,7 +54,7 @@ function preloadExpression(intro, context, remaining) {
 
 /**
  * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"|"enhance"|"binder"|"motionSensor"|"stakeout"|"lockdown"|"arrest"|"codeBrown"|"earlLoss"|"earlVictory"|"paperTrail"} scene
- * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal,intro?:AbortSignal}} [options]
+ * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal,intro?:AbortSignal,isArenaReady?:()=>boolean}} [options]
  * @returns {Promise<void>}
  */
 export function playCupScene(scene, options = {}) {
@@ -106,6 +106,7 @@ export function playCupScene(scene, options = {}) {
     let view = next?.stage.view, sound;
     let raf = 0, elapsed = 0, index = 0;
     let ready = false, entered = false, spoken = false, armed = false;
+    let waitForArenaUntil = 0;
     let preload = scene === "opening" && !!intro;
     let prev = performance.now();
     const loadBudget = 14000;
@@ -139,7 +140,8 @@ export function playCupScene(scene, options = {}) {
         else if (armed) return finish();
         const dt = Math.max(0, (now - prev) / 1000);
         prev = now;
-        if (ready && !document.hidden) {
+        if (ready && !document.hidden && (now >= waitForArenaUntil || options.isArenaReady?.())) {
+          waitForArenaUntil = 0;
           if (entered) {
             elapsed += dt;
             // A cold shader compile can occupy the first frame. Never
@@ -234,6 +236,12 @@ export function playCupScene(scene, options = {}) {
           if (signal.aborted) return;
         }
         clearTimeout(loadingTimeout);
+        // A level swap can still be finishing its first expensive render.
+        // Let that land on the slate instead of freezing the first line.
+        // Never hold a skip or let a slow arena own the scene clock.
+        if (options.isArenaReady && !options.isArenaReady()) {
+          waitForArenaUntil = Math.min(warmDeadline, performance.now() + 1200);
+        }
         if (!document.hidden) sound = createCupSceneSound();
         ready = true;
         // Draw before the browser can paint the newly attached canvas empty.

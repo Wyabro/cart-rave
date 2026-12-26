@@ -370,6 +370,8 @@ export function finishCheckout(root, lanes, tsl = null) {
     color:0xfff1d3,transparent:true,opacity:.42,depthWrite:false
   }),12);
   steam.name="checkout-steam";
+  // The first live puff otherwise compiles both main and mirror pipelines at GO.
+  steam.userData.warmupInstance=true;
   const scraps=pool(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:kraft,side:T.DoubleSide}),10);
   scraps.name="checkout-drift";
   const motes=pool(new T.IcosahedronGeometry(.026),new T.MeshBasicMaterial({

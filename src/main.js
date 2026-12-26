@@ -86,7 +86,7 @@ import {
   isWorldBootstrapInFlight,
   scheduleIdleWorldWarm,
 } from "./bootstrap.js";
-import { initMenuAttract, startMenuAttract } from "./ui/menuAttract.js";
+import { initMenuAttract, isMenuAttractActive, startMenuAttract } from "./ui/menuAttract.js";
 import { createMenuCartShowcase } from "./ui/menuCartShowcase.js";
 import {
   getIsMuted,
@@ -1372,6 +1372,7 @@ async function main() {
   } else {
     scheduleIdleWorldWarm({
       getMenuVisible: () => gameRefs.menuVisible,
+      canWarmBackdrop: isMenuAttractActive,
       getIdleWarmRenderer: () => idleWarmRenderer,
       // * BUNDLE-1 Lever C trigger 1 — the chunk is fetched at the top of the 1800 ms
       // * delay and booted when the warm actually fires. Injected, never imported by

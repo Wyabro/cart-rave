@@ -758,7 +758,7 @@ function disposeCartMeshResources(mesh, materialCache) {
  *
  * @param {{
  *   scene?: THREE.Scene | null,
- *   nameLabels?: Array<{ element?: HTMLElement } | null | undefined> | null,
+ *   nameLabels?: Array<import("three/examples/jsm/renderers/CSS2DRenderer.js").CSS2DObject | null | undefined> | null,
  * }} [options]
  */
 export function destroyCarts(options = {}) {
@@ -797,14 +797,12 @@ export function destroyCarts(options = {}) {
   allCartsRef = null;
 
   const nameLabels = options.nameLabels;
-  if (nameLabels && scene) {
+  if (nameLabels) {
     while (nameLabels.length > 0) {
       const label = nameLabels.pop();
       if (!label) continue;
-      scene.remove(label);
-      if (label.element?.parentNode) {
-        label.element.parentNode.removeChild(label.element);
-      }
+      // CSS2DObject's removed event also detaches its DOM element.
+      label.removeFromParent();
     }
   }
 }

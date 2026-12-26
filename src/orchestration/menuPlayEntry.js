@@ -289,7 +289,7 @@ export function createMenuPlayEntry(deps) {
    * Overlay policy: in the normal case the idle prefetch already resolved the latch and
    * this is a straight pass-through — byte-for-byte the old behavior. On a cold press
    * (inside the first ~1.8 s, a hidden tab, or a suppressed idle warm) the boot is awaited
-   * INSIDE a mode-entry overlay; `withModeEntryLoading` is depth-counted, so the
+   * INSIDE a mode-entry overlay. `withModeEntryLoading` shares its timing so the
    * enterPlayMode() call below nests into the same overlay rather than showing a second
    * one. `backfillBootMarks` is deliberately omitted: a cold press has no world marks to
    * seed the meter with. Failures route to onMenuBootstrapError, which dismisses overlays
@@ -395,20 +395,34 @@ export function createMenuPlayEntry(deps) {
     };
   }
 
+  function pauseMenuForScene() {
+    stopMenuAttract();
+    // The cart and logo own independent animation loops and WebGL contexts.
+    window.CartRave?.setRoomVisible?.(true);
+    AudioManager.stopMenuMusic();
+  }
+
+  function resumeMenuAfterScene() {
+    window.CartRave?.setRoomVisible?.(false);
+    startMenuAttract();
+  }
+
   /** @param {ReturnType<typeof launchCupMatch>} [match] */
   function playSolo(match) {
     const ready = makeSoloArenaReadyHook("Solo");
     // Build the arena behind the scene. Only the existing Solo ready hook
     // can connect and request a countdown, even when the player skips early.
     let scene;
+    let arenaReady = false;
     if (match) {
-      stopMenuAttract();
-      AudioManager.stopMenuMusic();
+      pauseMenuForScene();
       const model = getCupScreenModel();
       const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
       const firstVisit = !match.retry && match.matchIndex != null
         ? chapterOf(match.chapter).scenes[match.matchIndex] : null;
-      scene = showCupScene(match.boss ? chapterOf(match.chapter).intro : firstVisit ?? "travel", { ...match, rank, hold: true });
+      scene = showCupScene(match.boss ? chapterOf(match.chapter).intro : firstVisit ?? "travel", {
+        ...match, rank, hold: true, isArenaReady: () => arenaReady,
+      });
     }
     const url = new URL(window.location.href);
     url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
@@ -417,6 +431,7 @@ export function createMenuPlayEntry(deps) {
       gameMode: "solo",
       ...(match ? { levelId: match.levelId, commitMenuHidden: false } : {}),
       onArenaReady: !match ? ready : async report => {
+        arenaReady = true;
         await scene;
         if (getMenuVisible()) commitMenuHiddenForGame();
         await ready(report);
@@ -425,7 +440,7 @@ export function createMenuPlayEntry(deps) {
       if (match) {
         cancelCupScene();
         if (getMenuVisible()) {
-          startMenuAttract();
+          resumeMenuAfterScene();
           startMenuBed();
         }
       }
@@ -436,8 +451,7 @@ export function createMenuPlayEntry(deps) {
   async function enterCup(outcome = null) {
     if (!getMenuVisible() || playEntryInFlight || cupSceneActive() || !canPlayCheckout("classicRecord")) return;
     if (outcome || getCupScreenModel().showOpening) {
-      stopMenuAttract();
-      AudioManager.stopMenuMusic();
+      pauseMenuForScene();
       if (outcome) {
         await showCupScene(chapterOf(outcome.chapter)[outcome.outcome], outcome);
         if (!getMenuVisible()) return;
@@ -454,7 +468,7 @@ export function createMenuPlayEntry(deps) {
         }
       }
       startMenuBed();
-      if (outcome) startMenuAttract();
+      if (outcome) resumeMenuAfterScene();
     }
     if (!outcome) return openEmployeeRoom();
     openShiftCup(outcome.rewards, outcome.outcome === "victory");
@@ -475,8 +489,7 @@ export function createMenuPlayEntry(deps) {
   // One Minute Late runs straight into Zero Tolerance, which opens Chapter 2.
   // A skip still counts. Both stay in the replay library.
   async function playBetweenShifts(focus) {
-    stopMenuAttract();
-    AudioManager.stopMenuMusic();
+    pauseMenuForScene();
     const { showLate, showNext } = getCupScreenModel();
     if (showLate || showNext) {
       if (showLate) {
@@ -505,8 +518,7 @@ export function createMenuPlayEntry(deps) {
       },
       async replay({ cue, context, id }) {
         if (cupSceneActive() || playEntryInFlight) return;
-        stopMenuAttract();
-        AudioManager.stopMenuMusic();
+        pauseMenuForScene();
         await showCupScene(cue, context);
         if (!getMenuVisible()) return;
         startMenuBed();

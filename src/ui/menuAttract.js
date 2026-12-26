@@ -430,6 +430,9 @@ export function initMenuAttract(dependencies) {
   deps = dependencies;
 }
 
+/** The menu stays mounted under Shift Cups, even when its backdrop is stopped. */
+export const isMenuAttractActive = () => active;
+
 /** Starts the attract loop (idempotent; safe before the world is warm). */
 export function startMenuAttract() {
   if (!deps || active) return;

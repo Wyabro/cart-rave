@@ -176,6 +176,7 @@ export function createLoopDeps(deps) {
       getFloorY: Simulation.sampleZoneFloorY,
       updateResultsOverlay,
       positionNameLabels,
+      labelScene: cart?.labelScene ?? scene,
       composer,
       scene,
       camera,
