@@ -47,10 +47,13 @@ describe("Kevin's lines", () => {
 function cart(x, z) {
   const at = { x, y: .4, z }, v = { x: 0, y: 0, z: 0 };
   let q = { x: 0, y: 0, z: 0, w: 1 };
-  return { at, lastRamTimeMs: 0, body: {
+  const linvels = [];
+  return { at, linvels, lastRamTimeMs: 0, body: {
     translation: () => ({ ...at }), linvel: () => ({ ...v }), rotation: () => q,
-    setLinvel: next => Object.assign(v, next), setRotation: next => { q = next; }, setAngvel() {}, applyImpulse() {},
-    move(dt) { at.x += v.x * dt; at.z += v.z * dt; },
+    setLinvel: next => { linvels.push({ ...next }); Object.assign(v, next); },
+    setRotation: next => { q = next; }, setAngvel() {},
+    applyImpulse(imp) { v.x += imp.x ?? 0; v.y += imp.y ?? 0; v.z += imp.z ?? 0; },
+    move(dt) { at.x += v.x * dt; at.z += v.z * dt; v.y = 0; },
   } };
 }
 
@@ -66,8 +69,9 @@ describe("Kevin's driving", () => {
     const run = seconds => {
       for (let i = 0; i < seconds * 60; i++) {
         now += dt * 1000;
+        const before = kevin.linvels.length;
         const move = driver.update(player, now, dt);
-        if (move) moves.push([move, kevin.at.z]);
+        if (move) moves.push([move, kevin.at.z, kevin.linvels.slice(before)]);
         if (move) fired++;
         kevin.body.move(dt);
         player.body.move(dt);
@@ -108,6 +112,9 @@ describe("Kevin's driving", () => {
       const gap = moves[i][1] - (26 - bar);
       expect(gap).toBeGreaterThan(2);
       expect(gap).toBeLessThan(4);
+      const tickLinvels = moves[i][2];
+      expect(tickLinvels.length).toBeGreaterThan(0);
+      expect(tickLinvels.at(-1).y).toBeGreaterThan(0);
     });
   });
 
