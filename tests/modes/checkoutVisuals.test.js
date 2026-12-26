@@ -107,6 +107,77 @@ it.each([1, 2, 3])("matches the receipt for %i bags and plays each local cue onc
   ]);
 });
 
+it("only warns on a sustained local pursuit and throttles rapid reacquisition", () => {
+  state.slots[0].load = 1;
+  state.pursued = 1;
+  state.time = 1;
+  draw();
+  state.pursued = 0;
+  state.pursuitSince = .91;
+  draw();
+  expect(playSfx).not.toHaveBeenCalled();
+  state.time = 1.04;
+  draw(true);
+  draw();
+  state.pursuitSince = 1.2;
+  state.time = 1.4;
+  draw();
+  state.time = 5;
+  draw();
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("botPursuit", undefined, { volume: .71 });
+  state.pursuitSince = 4.8;
+  draw();
+  expect(playSfx).toHaveBeenCalledTimes(2);
+});
+
+it("clunks only on a paid toll, even if a pickup replaces the message that step", () => {
+  state = createCheckoutRush(cartRaveCheckout(), "gates");
+  const move = p => {
+    state.step([{ body: { translation: () => ({ ...p, y: .6 }) } }], .1);
+    draw();
+    draw();
+  };
+  state.slots[1].tollAt = 0;
+  move(state.gates[0]);
+  expect(playSfx).not.toHaveBeenCalled();
+  move(state.bags[0]);
+  Object.assign(state.bags[1], state.gates[0]);
+  move(state.gates[0]);
+  move(state.gates[0]);
+  expect(playSfx.mock.calls.map(([key]) => key)).toEqual(["basketLight", "gateToll", "basketLight"]);
+  expect(playSfx).toHaveBeenCalledWith("gateToll", undefined, { volume: .78 });
+  move(state.gates[1]);
+  move({ x: 13, z: 2 });
+  move(state.gates[1]);
+  expect(playSfx.mock.calls.filter(([key]) => key === "gateToll")).toHaveLength(2);
+});
+
+it.each(["pickup", "steal"])("adds a single buckle after a final %s", cue => {
+  const steal = cue === "steal" ? { from: 1, value: 3, time: 0, x: 8, z: 8 } : null;
+  Object.assign(state.slots[0], { steal, cue, load: 3, until: 1.35 });
+  draw();
+  state.time = .18;
+  draw();
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith(steal ? "basketSteal" : "basketHeavy");
+  state.time = .19;
+  draw();
+  draw();
+  expect(playSfx).toHaveBeenCalledTimes(2);
+  expect(playSfx).toHaveBeenLastCalledWith("fullBasket", undefined, { volume: .935 });
+});
+
+it("cancels a pending buckle on a restart and rearms the pursuit alert", () => {
+  Object.assign(state.slots[0], { cue: "pickup", load: 3, until: 1.35 });
+  state.pursued = 0;
+  state.time = .2;
+  draw();
+  resetCheckoutVisuals();
+  state.slots[0].until = 0;
+  state.time = .5;
+  draw();
+  expect(playSfx.mock.calls.map(([key]) => key)).toEqual(["basketHeavy", "botPursuit", "botPursuit"]);
+});
+
 it("plays one steal in place of the normal pickup", () => {
   draw();
   Object.assign(state.slots[0], { steal: { from: 1, value: 3, time: 0 }, cue: "steal", until: 1.35 });

@@ -1,5 +1,5 @@
 // audioManager.js — Howler-based audio manager with volume categories, music, and spatial SFX.
-// Replaces the HTMLAudio music system in audio.js. Procedural SFX (audioSetup.js) coexists.
+// Replaces the HTMLAudio music system in audio.js. Procedural stings live in sfxSynth.js.
 
 import { raveMusicFrame } from "./music/raveSync.js";
 import { Howl, Howler } from "howler";

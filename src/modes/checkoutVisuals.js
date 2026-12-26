@@ -3,7 +3,7 @@ import { playSfx } from "../audioManager.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
-import { createCheckoutRush, DROP_SECONDS, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
+import { BAG_LIMIT, createCheckoutRush, DROP_SECONDS, isCheckoutPursued, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
 import { cartRaveCheckout } from "../levels/checkoutLayout.js";
 import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, priceTag, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
@@ -111,6 +111,7 @@ function makeMarkers(scene, state) {
     routeMarks, pineapple, group, stock, halos, floor, sweep, sign, beam, signs, prices, tags, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
+    lastToll: null, lastPursuit: null, nextWarning: 0, latchAt: null,
   };
 }
 
@@ -121,6 +122,8 @@ export function resetCheckoutVisuals() {
   markers.lastReceipt = markers.lastSteal = null;
   markers.lastBank = markers.bankTime = -1;
   markers.lastCue = 0;
+  markers.lastToll = markers.lastPursuit = markers.latchAt = null;
+  markers.nextWarning = 0;
   for (const hit of markers.hits) {
     hit.pending = false;
     hit.start = -1;
@@ -259,6 +262,42 @@ export function prepareCheckoutVisuals(scene, trial) {
   };
 }
 
+function playCheckoutSounds(state, slot, local) {
+  if (!local) return;
+  if (local.tollAt != null && local.tollAt !== markers.lastToll) {
+    markers.lastToll = local.tollAt;
+    playSfx("gateToll", undefined, { volume: .78 });
+  }
+  if (local.receipt && local.receipt !== markers.lastReceipt) {
+    markers.lastReceipt = local.receipt;
+    playSfx("bank" + local.receipt.values.length);
+  }
+  if (local.steal && local.steal !== markers.lastSteal) {
+    markers.lastSteal = local.steal;
+    playSfx("basketSteal");
+  }
+  if (local.until > markers.lastCue) {
+    markers.lastCue = local.until;
+    if (local.cue === "pickup") playSfx(local.load > 1 ? "basketHeavy" : "basketLight");
+    if (local.load === BAG_LIMIT && (local.cue === "pickup" || local.cue === "steal")) {
+      // Keep the pickup or steal attack clear before the buckle clicks.
+      markers.latchAt = state.time + .185;
+    }
+  }
+  if (local.load !== BAG_LIMIT) markers.latchAt = null;
+  if (markers.latchAt != null && state.time >= markers.latchAt) {
+    markers.latchAt = null;
+    playSfx("fullBasket", undefined, { volume: .935 });
+  }
+  if (isCheckoutPursued(state, slot) && state.pursuitSince !== markers.lastPursuit) {
+    markers.lastPursuit = state.pursuitSince;
+    if (state.time >= markers.nextWarning) {
+      markers.nextWarning = state.time + 3;
+      playSfx("botPursuit", undefined, { volume: .71 });
+    }
+  }
+}
+
 export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = null) {
   if (markers && ((!state && markers.group.visible) || markers.group.parent !== scene)) clearCheckoutVisuals();
   if (!state || !scene) return;
@@ -267,18 +306,7 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
   const { stock, halos, goods } = markers;
   attachGoods(markers, state.bags.length);
   const local = state.slots[slot];
-  if (local?.receipt && local.receipt !== markers.lastReceipt) {
-    markers.lastReceipt = local.receipt;
-    playSfx("bank" + local.receipt.values.length);
-  }
-  if (local?.steal && local.steal !== markers.lastSteal) {
-    markers.lastSteal = local.steal;
-    playSfx("basketSteal");
-  }
-  if (local?.until > markers.lastCue) {
-    markers.lastCue = local.until;
-    if (local.cue === "pickup") playSfx(local.load > 1 ? "basketHeavy" : "basketLight");
-  }
+  playCheckoutSounds(state, slot, local);
   const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
   scan(markers, state, reducedMotion, flashes);
   const elapsed = local?.receipt ? state.time - local.receipt.time : Infinity;

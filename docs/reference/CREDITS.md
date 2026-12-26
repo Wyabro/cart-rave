@@ -90,7 +90,7 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 
 | File | Type | Source | License / notes |
 |---|---|---|---|
-| `gameplay/*.opus` | Rolling, jump and landing, grocery spill, banana slip, bag pickups, steal, checkout, edge recovery, flyby, cargo motion, braking, respawn and destruction | OpenAI Sound effects, original project synthesis and existing game effects | Seventeen edited clips. The destruction mix includes layers from the earlier death effects. The cart impacts, charge and boost retain their original recordings. |
+| `gameplay/*.opus` | Rolling, jump and landing, grocery spill, banana slip, bag pickups, steal, checkout, edge recovery, flyby, cargo motion, braking, respawn, destruction, bot pursuit, toll, lead change and full basket | OpenAI Sound effects, original project synthesis and existing game effects | Twenty-one edited clips. The destruction mix includes layers from the earlier death effects. The cart impacts, charge and boost retain their original recordings. |
 | `stamp-*.opus` | Receipt, personal best, ready and chapter cues | Original synthesized stamp impacts and chimes | Rendered audio only. |
 | `unlock.opus` | Reward chime | Original Gold Shades preview cue, rendered with Tone.js | Audio file only. No music or Tone.js runtime. |
 | `menu.opus` | Music | Created with [Suno](https://suno.com/) | Wyatt confirmed Suno Pro. |

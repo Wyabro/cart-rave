@@ -422,7 +422,7 @@ export function bootGameSystems(ctx) {
   });
   if (!refs.leaderHum) refs.leaderHum = audioSystem.leaderHum;
   // * Procedural stings (kill confirm, victory/defeat, sudden death, timer ticks,
-  // * challenge complete) share the leader-chime WebAudio path and volume gates.
+  // * challenge complete) share the listener and SFX volume controls.
   SfxSynth.initSfxSynth(audioListener, { getSfxVolume, getIsMuted });
 
   // * "The Store PA" announcer — voice/sting playback core, then the presentation-only
@@ -586,6 +586,7 @@ export function bootGameSystems(ctx) {
   for (const key of [
     "cartHop", "cartLand", "grocerySpill", "bananaSlip",
     "edgeSave", "groceries", "quickStop", "respawn",
+    "botPursuit", "gateToll", "leadChime", "fullBasket",
     "basketLight", "basketHeavy", "basketSteal", "bank1", "bank2", "bank3",
   ]) AudioManager.registerSfx(key, soundUrl("gameplay/" + key + ".opus"));
   // * ZAN-BOLLARD-PT-1: dedicated edge-clang sample (Wyatt-supplied metal impact,

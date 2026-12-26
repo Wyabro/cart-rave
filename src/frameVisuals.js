@@ -549,7 +549,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
 
     const leaderHum = deps.leaderHum;
     if (!deps.isMenuVisible() && roundState.phase === "running" && leaderSlot >= 0 && allCarts[leaderSlot]) {
-      leaderHum?.setLeader?.(leaderSlot);
+      leaderHum?.setLeader?.(leaderSlot, getCheckoutRush());
       leaderHum?.updatePositionFromCart?.(allCarts[leaderSlot]);
     } else {
       leaderHum?.setLeader?.(null);

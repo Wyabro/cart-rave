@@ -1,82 +1,32 @@
-// audioSetup.js — leader chime initialization (procedural, no WAV dependency)
-
+// The leader glow supplies the sole leading seat, or null during a tie.
 import * as Netcode from "./netcode.js";
+import { playSfx } from "./audioManager.js";
 
-/**
- * Fire-and-forget procedural tone with auto-cleanup.
- *
- * @param {AudioContext} ctx
- * @param {AudioNode} destination
- * @param {OscillatorType} type
- * @param {number} startFreq
- * @param {number} endFreq
- * @param {number} duration
- * @param {number} peakGain
- * @param {number} startTime
- */
-function spawnTone(ctx, destination, type, startFreq, endFreq, duration, peakGain, startTime) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(startFreq, startTime);
-  if (endFreq !== startFreq) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(0.0001, endFreq), startTime + duration);
-  }
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peakGain), startTime + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-  osc.connect(gain);
-  gain.connect(destination);
-  osc.start(startTime);
-  osc.stop(startTime + duration + 0.05);
-  osc.onended = () => {
-    try { osc.disconnect(); } catch {}
-    try { gain.disconnect(); } catch {}
-  };
-}
-
-/**
- * Creates leader-change chime SFX (plays when local player becomes leader).
- *
- * @param {THREE.AudioListener} audioListener
- * @param {() => number} getSfxVolume
- * @param {() => boolean} getIsMuted
- */
 function initLeaderHumSfx(audioListener, getSfxVolume, getIsMuted) {
-  /** @type {null|number} */
+  /** @type {number | null} */
   let currentLeaderSlot = null;
+  let pending = false;
 
-  const playLeadChime = () => {
-    if (getIsMuted() || getSfxVolume() <= 0) return;
-    const ctx = audioListener.context;
-    if (ctx.state !== "running") return;
-    const now = ctx.currentTime;
-    const g = 0.15 * getSfxVolume();
-    spawnTone(ctx, audioListener.gain, "sine", 660, 660, 0.075, g, now);
-    spawnTone(ctx, audioListener.gain, "sine", 880, 880, 0.075, g, now + 0.075);
-  };
-
-  const setLeader = (slotIndex) => {
-    const wants = Number.isFinite(slotIndex) ? slotIndex : null;
-    if (wants === currentLeaderSlot) return;
-
-    const localIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-    const wasLocalLeader = currentLeaderSlot !== null && currentLeaderSlot === localIdx;
-    const isLocalLeader = wants !== null && wants === localIdx;
-
-    currentLeaderSlot = wants;
-    if (!wasLocalLeader && isLocalLeader) {
-      playLeadChime();
+  function setLeader(slotIndex, rush = null) {
+    const leader = Number.isInteger(slotIndex) && slotIndex >= 0 ? slotIndex : null;
+    if (leader !== currentLeaderSlot) {
+      currentLeaderSlot = leader;
+      pending = leader !== null && leader === Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
     }
-  };
+    if (!pending) return;
+    if (getIsMuted() || getSfxVolume() <= 0 || audioListener?.context?.state !== "running") {
+      pending = false;
+      return;
+    }
+    // The register rings first. Use the match clock so a pause holds the cue
+    // and a tie, lost lead or round reset cancels it before playback.
+    const receipt = rush?.slots[leader]?.receipt;
+    if (receipt && rush.time - receipt.time < .49) return;
+    pending = false;
+    playSfx("leadChime");
+  }
 
-  const updatePositionFromCart = (cart) => {
-    void cart;
-  };
-
-  const resyncVolume = () => {};
-
-  return { setLeader, updatePositionFromCart, resyncVolume };
+  return { setLeader, updatePositionFromCart() {}, resyncVolume() {} };
 }
 
 /**

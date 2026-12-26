@@ -15,6 +15,11 @@ export const SPECIAL_LABELS = new Map([
   ["mystery", "MYSTERY BAG"], ["clearance", "CLEARANCE"],
 ]);
 
+// The warning and its sound should both ignore brief target changes.
+export function isCheckoutPursued(state, index) {
+  return state.slots[index]?.load > 0 && state.pursued === index && state.time - state.pursuitSince >= .12;
+}
+
 export function bagPoints(bag, time = 0) {
   if (bag.special === "eggs") return 5;
   if (bag.special === "melon") return 4;
@@ -49,11 +54,11 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   /** @type {Array<{
    *   receipt: {values: number[], points: number, time: number} | null,
    *   steal: {from: number, value: number | string, time: number, x: number, z: number} | null,
-   *   delivered: boolean, atGate?: boolean, load: number, pos: {x: number, y: number, z: number} | null,
+   *   delivered: boolean, atGate?: boolean, tollAt: number | null, load: number, pos: {x: number, y: number, z: number} | null,
    *   vx: number, vz: number, message: string, until: number, cue: string
    * }>} */
   const slots = Array.from({ length: 4 }, () => ({
-    receipt: null, steal: null, delivered: false, atGate: false,
+    receipt: null, steal: null, delivered: false, atGate: false, tollAt: null,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
   }));
   const cutoff = { x: 0, z: 0, intercept: true, targetSlot: -1 };
@@ -316,6 +321,8 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
           if (bag) {
             restock(bag);
             slot.load--;
+            // A pickup later in this same step can replace the HUD message.
+            slot.tollAt = state.time;
             notify(slot, "TOLL • LOST 1", "spill");
           }
         }

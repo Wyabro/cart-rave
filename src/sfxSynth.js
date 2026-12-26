@@ -1,5 +1,4 @@
 // sfxSynth.js — procedural sting synthesizer (match stings, timer ticks, challenge sparkles).
-// Companion to audioSetup.js: same fire-and-forget oscillator idiom, no sample dependencies.
 
 // === Module state (mirrors the leaderHum pattern: init once, play from anywhere) ===
 
@@ -12,7 +11,7 @@ let _getIsMuted = null;
 
 /**
  * Fire-and-forget procedural tone with auto-cleanup.
- * Adapted from audioSetup.js spawnTone with an optional attack time for slow swells.
+ * Accepts an optional attack time for slow swells.
  *
  * @param {AudioContext} ctx
  * @param {AudioNode} destination

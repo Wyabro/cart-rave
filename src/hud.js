@@ -26,7 +26,7 @@ import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
 import { updateFinishMusic } from "./audioManager.js";
-import { SPECIAL_LABELS, bagPoints, BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
+import { SPECIAL_LABELS, bagPoints, BAG_LIMIT, isCheckoutPursued, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1162,8 +1162,7 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
   else if (target?.special) goal = SPECIAL_LABELS.get(target.special);
   else if (target?.former >= 0) goal = target.former === index
     ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
-  // Skip momentary assignments when two carts cross paths.
-  const targeted = load > 0 && rush.pursued === index && rush.time - rush.pursuitSince >= 0.12;
+  const targeted = isCheckoutPursued(rush, index);
   if (rush.gates && !recent) message = "RED TOLL • LOSE 1 BAG";
   const special = rush.special;
   if (special?.owner === index) {
