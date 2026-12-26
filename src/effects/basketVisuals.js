@@ -118,7 +118,8 @@ let _previewGroceriesCache = null;
  * Physical themed-basket spill tuning — matches GroceryPool's original spill experience
  * (collision-isolated Rapier dynamic bodies, 8.5s active + 1.5s smooth fade, snappy pop-in).
  */
-const THEMED_SPILL_POOL_SIZE = 80;
+/** Four full Jackpots bursting together (28 pieces each) without any vanishing early. */
+export const THEMED_SPILL_POOL_SIZE = 112;
 /** Group 2 membership, collides with everything except group 1 (carts). */
 const THEMED_SPILL_COLLISION_GROUPS = (0x0002 << 16) | 0xFFFE;
 const THEMED_SPILL_FADE_DELAY_MS = 8500;

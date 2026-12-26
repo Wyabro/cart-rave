@@ -34,6 +34,7 @@ import {
   syncThemedBasketOnCart,
   removeThemedBasketFromCart,
   themedBasketVisibleCountForFillLevel,
+  THEMED_SPILL_POOL_SIZE,
   triggerThemedBasketSpill,
   updateBasketVisuals,
 } from "../src/effects/basketVisuals.js";
@@ -419,6 +420,7 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
           });
           expect(state.wrapper.visible).toBe(false);
           const pieces = arena.children.filter(o => o.userData.isThemedBasketSpillItem);
+          expect(pieces.length * 4).toBeLessThanOrEqual(THEMED_SPILL_POOL_SIZE);
           const chunks = { "claw-machine": 15, jackpot: 17 }[id];
           if (chunks && level > 0) {
             // The machine flies apart, but the record still counts it once.
