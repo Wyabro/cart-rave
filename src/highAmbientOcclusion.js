@@ -1,6 +1,6 @@
 import { retainSceneDepth } from "./graphics/sceneDepth.js";
 import { RedFormat } from "three";
-import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { GTAOPass } from "./graphics/gtao/GTAOPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { getDebugParams } from "./utils/debugParams.js";
 
@@ -62,7 +62,7 @@ class HighAmbientOcclusion extends ShaderPass {
     this.uniforms.tDepth.value = depth;
     this.ao.gtaoMaterial.uniforms.tDepth.value = depth;
     this.ao.pdMaterial.uniforms.tDepth.value = depth;
-    this.ao.render(renderer, write, read, delta, mask);
+    this.ao.render(renderer, write, read);
     super.render(renderer, write, read, delta, mask);
   }
 
