@@ -897,6 +897,20 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     },
     /** Whether `setSceneScale` can draw the scene smaller than the output. */
     upscales: Boolean(temporal) && opts.upscaler !== false,
+    // Include TAAU's seed and resolve shaders in the parallel play warm-up.
+    // Keep the unused history tiny until the player lowers Render Scale.
+    warmUpscaler() {
+      if (!composer.upscales || upscaler) return;
+      const size = renderer.getSize(new THREE.Vector2());
+      try {
+        renderer.setSize(128, 72, false);
+        composer.setSceneScale(0.6);
+        composer.render();
+      } finally {
+        composer.setSceneScale(1);
+        renderer.setSize(size.x, size.y, false);
+      }
+    },
     /** @param {number} scale Share of the output's width and height, up to 1. */
     setSceneScale(scale) {
       if (!temporal || scale === sceneScale.value) return;

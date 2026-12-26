@@ -870,6 +870,7 @@ export function createLevelOrchestration(deps) {
           // The draws run before this returns, so the props go away again below
           // before any frame can show them.
           if (warmSolidFloor) draws.push(warmSolidFloor);
+          if (forPlay && composer?.upscales) draws.push(composer.warmUpscaler);
           compiling = composer.compilePipelines(draws);
         } else {
           mark(`warm.render.default${warmTag}`, renderDefault);
