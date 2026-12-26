@@ -35,7 +35,7 @@ function build({world,own,group,box,cast,pass,signal}){
     roll.userData.contact=contact;
   }
   const ready=pass===1?null:loadSoup(own,signal).then(can=>{
-    if(signal.aborted)return;
+    if(!can||signal?.aborted)return;
     props.rattle(can.clone());
     const half=new T.Box3().setFromObject(can,true).getSize(new T.Vector3()).y/2;
     can.rotation.x=Math.PI/2;can.position.z=-half;

@@ -6582,6 +6582,7 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
   if (detailedStock) kinds.push("chair", "desk", "couch", "cabinet", "jack", "crate", "terminal", "scanner");
   const stock = !menuPreview && world && typeof document !== "undefined"
     ? await loadStockBatches(resource => stockResources.add(resource), kinds) : {};
+  try {
   const distantStock = detailedStock ? stock : {};
   const floorCells = menuPreview ? FLOOR_GRID_CELLS_PREVIEW : FLOOR_GRID_CELLS_PLAY;
 
@@ -7024,4 +7025,9 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
     applyQualityTier,
     dispose,
   };
+  } catch (error) {
+    for (const resource of stockResources) resource.dispose();
+    stockResources.clear();
+    throw error;
+  }
 }

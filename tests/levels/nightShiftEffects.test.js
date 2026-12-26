@@ -262,3 +262,21 @@ it("reuses the fleck buffer and restores it when the particle trial drops to Med
   expect(pos.array).toEqual(initial);
   effects.dispose();
 });
+
+it("handles update() safely before applyQualityTier() initializes atmosphere (S18)", () => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, fillText: vi.fn(),
+    save() {}, restore() {}, scale: vi.fn(),
+    measureText: () => ({ actualBoundingBoxLeft: 5, actualBoundingBoxRight: 490 }),
+  });
+  const root = new T.Group();
+  const roofMap = new T.DataTexture();
+  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, []);
+  try {
+    expect(() => effects.update(250)).not.toThrow();
+  } finally {
+    effects.dispose();
+    roofMap.dispose();
+  }
+});

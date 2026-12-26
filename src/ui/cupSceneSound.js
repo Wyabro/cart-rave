@@ -103,7 +103,7 @@ export function createCupSceneSound() {
         const start = Math.max(offset, delay);
         const from = origin + start - delay;
         const length = Math.min(picture - start, (buffer?.duration ?? 0) - from);
-        if (!buffer || length <= 0) return;
+        if (!buffer || !(length > 0) || !(from >= 0)) return;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         const at = ctx.currentTime + start - offset;
@@ -304,7 +304,7 @@ export function createCupSceneSound() {
           scrape(3.5,.91,.19,.88);fx(3.58,196,.55,.069,437);
         }
         if(id==="tuesday"){
-          for(const hz of [65,98,131,196,261])note(hz,1.44,.078,0,hz,true);
+          if(offset<1.44)for(const hz of [65,98,131,196,261])note(hz,1.44-offset,.078,0,hz,true);
           fx(0,95,.67,.175,33);
         }
         return;

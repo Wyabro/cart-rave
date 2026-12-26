@@ -218,6 +218,7 @@ export function playCupScene(scene, options = {}) {
         sound?.stop();
         sound = null;
       } else {
+        sound?.stop();
         sound = createCupSceneSound();
         if ((shots[index].timeline || shots[index].zeroTolerance || shots[index].night || shots[index].late || shots[index].manager || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);

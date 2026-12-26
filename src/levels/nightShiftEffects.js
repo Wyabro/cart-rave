@@ -357,7 +357,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
       const dt = Math.min(.05,Math.max(0,t-(previous ?? t)));
       previous = t;
       sign.update(t);
-      atmosphere.update(t,dt);
+      atmosphere?.update(t,dt);
     },
     dispose() {
       releaseDeck();

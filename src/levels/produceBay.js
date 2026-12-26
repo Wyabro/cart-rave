@@ -10,7 +10,7 @@ import {cupPlayerName} from "../progression/cupPlayerName.js";
 // including the side aisle's quarter-turn and each parcel's tint and yaw.
 async function stockCartons(world,own,signal,atlas,slots){
   const model=await loadStockProp("carton",own,signal);
-  if(signal.aborted)return;
+  if(signal?.aborted)return;
   const color=new T.Color(),paper=own(new T.MeshStandardMaterial({map:atlas}));
   function batch(geometry,material,name){
     const cartons=own(new T.InstancedMesh(geometry,material,slots.length));
@@ -37,7 +37,7 @@ async function stockCartons(world,own,signal,atlas,slots){
 // (0.19, 1.19, 2.19, 3.19 m). The uprights alone touch the floor.
 async function stockRacks(world,own,signal,box,racks){
   const rack=await loadStockProp("rack",own,signal);
-  if(signal.aborted)return;
+  if(signal?.aborted)return;
   if(!rack){
     for(const frame of racks){
       box(frame,-1.06,2,0,.087,4,.63,0x477593);
@@ -71,7 +71,7 @@ async function stockRacks(world,own,signal,box,racks){
 
 async function parkLift(world,own,signal,group,box,missing,sideAisle){
   const truck=await loadStockProp("lifttruck",own,signal);
-  if(!truck||signal.aborted)return;
+  if(!truck||signal?.aborted)return;
   // Leave the tow route in front of the rear racks free for the finale.
   // The award portrait and coffee queue use the corner beyond the soup.
   const bay=missing?group(world,-3.85,0,-3.94)
@@ -241,7 +241,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     if(!missing)sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
     const shelf=group(world,1.99,0,-3.31);
     const table=Promise.all(["table","crate"].map(kind=>loadStockProp(kind,own,signal))).then(([model,crate])=>{
-      if(signal.aborted)return;
+      if(signal?.aborted)return;
       if(model){
         model.scale.set(1.69,.92,.67);
         model.rotation.y=Math.PI/2;

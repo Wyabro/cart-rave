@@ -1267,6 +1267,31 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     architecture.dispose();
     material.dispose();
   });
+
+  it("respects prefers-reduced-motion media query for skyline neon music glow when option is omitted (S19)", () => {
+    const prevWindow = globalThis.window;
+    globalThis.window = /** @type {any} */ ({
+      matchMedia: () => ({ matches: true }),
+    });
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const architecture = createNightShiftCityArchitecture(
+      root,
+      createNightShiftCityPlan(),
+      [],
+      createTestMaterials(material),
+    );
+    try {
+      const initial = architecture.skylineNeon.material.color.clone();
+      architecture.update(1000, { low: 1, env: 1 });
+      expect(architecture.skylineNeon.material.color.equals(initial)).toBe(true);
+    } finally {
+      architecture.dispose();
+      material.dispose();
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+  });
 });
 
 describe("Night Shift city sprawl shader", () => {

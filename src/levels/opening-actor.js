@@ -4,8 +4,14 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { bindStageFace } from "../carts/cartFace.js";
 
+const UP = new T.Vector3(0, 1, 0);
+
 export async function cast(look,player,dressed,signal=null) {
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
+  if(signal?.aborted){
+    disposePreviewCartGltf(mesh);
+    return {mesh:null,place(){return null;},dispose(){}};
+  }
   preparePreviewCartGltf(mesh,"rave",look.hex,look.pattern);
   const uniform=dressed && player?look.uniform:"";
   const badge=createCupActor("player",{isRave:true,tag:player,uniform});
@@ -50,7 +56,7 @@ export async function cast(look,player,dressed,signal=null) {
         const pivot=c.swivelPivot;
         const angle=player?s.steer+s.toe*Math.sign(pivot.position.x):glance*.42;
         pivot.quaternion.copy(home);
-        if(c.axle==="front")pivot.rotateOnWorldAxis(new T.Vector3(0,1,0),angle);
+        if(c.axle==="front")pivot.rotateOnWorldAxis(UP,angle);
         if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=player?-s.travel/.316:
           rear&&p[0]===0&&poseTime>26.7?(poseTime-26.7)*10:0;
       }

@@ -42,11 +42,21 @@ export async function createSurfaces(employee,finished=false,forklift=null){
   // Extend the sky beyond the wide shot without moving the sun or clouds.
   if(finished)backdrop.map.repeat.y=9.5/9;
   const approved=key("confirmed",1200,900,c=>title(c,true));
-  const [offer,portrait,orientation]=await Promise.all(["offer","portrait","orientation"].map(async name=>{
-    const map=own(await loader.loadAsync(publicUrl("cinematics/"+name+".webp")));
-    map.colorSpace=T.SRGBColorSpace;
-    return print(map);
-  }));
+  let offer,portrait,orientation,failed=false;
+  try{
+    [offer,portrait,orientation]=await Promise.all(["offer","portrait","orientation"].map(async name=>{
+      const map=await loader.loadAsync(publicUrl("cinematics/"+name+".webp"));
+      if(failed){map.dispose();return null;}
+      own(map);
+      map.colorSpace=T.SRGBColorSpace;
+      return print(map);
+    }));
+  }catch(error){
+    failed=true;
+    for(const a of assets)a.dispose();
+    assets.clear();
+    throw error;
+  }
   const paints={};
   for(const kind of ["tile","steel","paint"]){
     const map=texture(768,768,c=>surface(c,kind));

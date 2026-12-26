@@ -6462,6 +6462,7 @@ export async function initZanzibarPlatform(scene, world, config, options = {}) {
   const stock = world && typeof document !== "undefined" && !options.menuPreview
     && ["high", "ultra"].includes(getQualityTier())
     ? await loadStockBatches(own, ["panel", "vent"]) : {};
+  try {
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6720,6 +6721,11 @@ export async function initZanzibarPlatform(scene, world, config, options = {}) {
     },
     dispose,
   };
+  } catch (error) {
+    for (const asset of hardware) asset.dispose();
+    hardware.length = 0;
+    throw error;
+  }
 }
 
 /**

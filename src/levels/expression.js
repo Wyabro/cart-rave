@@ -182,5 +182,5 @@ export function createExpression(canvas,context={},pass=8){
     return {...s,clearance,fog:world.fog?.toJSON(),kevinPaint:outfits.kevin.hex,paint:outfits.player.hex,lights:[key,...lights].map(l=>[l.position.toArray(),l.intensity,l.color.getHex()]),actors,aspect:camera.aspect,fov:camera.fov,beats};
   }
   return {ready,renderAt,render(shot,t){renderAt(shot.startSec+Math.min(t,shot.duration,beats.find(b=>b.id===shot.id).duration-.00001),shot,t);},
-    dispose(){controller.abort();for(const actor of Object.values(cast))actor.dispose?.();motion.dispose();for(const item of resources)item.dispose();renderer.dispose();}};
+    dispose(){controller.abort();for(const actor of Object.values(cast))actor.dispose?.();motion.dispose();for(const item of resources)item.dispose();renderer.dispose();if(pass>=8)renderer.forceContextLoss?.();}};
 }

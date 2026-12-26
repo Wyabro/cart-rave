@@ -176,3 +176,19 @@ it("discards recordings still loading at skip and fades playing effects on stop"
   mix = null;
   expect(source.stop).toHaveBeenLastCalledWith(10.07);
 });
+
+it("guards invalid segment bounds and trims or skips dennis tuesday chord on resume (N10)", () => {
+  const ctx = Howler.ctx;
+  mix.cue("bad", 0, { foley: { duration: 10 }, duration: 2, startSec: undefined });
+  mix.cue("neg", 0, { foley: { duration: 10 }, duration: 2, startSec: -5 });
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+
+  mix.cue("tuesday", 0.44, { dennis: true, foley: { duration: 30 }, startSec: 10, duration: 3 });
+  const oscs = outputs(ctx.createOscillator);
+  expect(oscs).toHaveLength(5);
+  expect(oscs[0].stop).toHaveBeenCalledWith(expect.closeTo(10 + 1 + 0.01, 5));
+
+  ctx.createOscillator.mockClear();
+  mix.cue("tuesday", 1.5, { dennis: true, foley: { duration: 30 }, startSec: 10, duration: 3 });
+  expect(ctx.createOscillator).not.toHaveBeenCalled();
+});

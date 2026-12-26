@@ -111,6 +111,26 @@ describe("SimReady stock", () => {
     }
   });
 
+  it("forwards an AbortSignal from loadStockBatches to each prop load", async () => {
+    const { scene, map } = fixture();
+    const load = vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValueOnce({ scene });
+    const controller = new AbortController();
+    const own = vi.fn();
+    try {
+      const pending = loadStockBatches(own, ["carton"], controller.signal);
+      controller.abort();
+      const stock = await pending;
+      expect(stock.carton).toBeNull();
+      expect(own).not.toHaveBeenCalled();
+      expect(map.image.close).toHaveBeenCalledOnce();
+      const skipped = await loadStockBatches(own, ["pallet"], controller.signal);
+      expect(skipped.pallet).toBeNull();
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it("ships a usable tangent frame on every normal-mapped stock primitive", async () => {
     // The structural validator cannot inspect attribute values inside Draco.
     const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({

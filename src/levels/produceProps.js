@@ -3,7 +3,6 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {getSharedDracoLoader} from "../loaders/sharedDracoLoader.js";
 import {publicUrl} from "../utils/publicUrl.js";
-import {GROCERY_DEFINITIONS} from "../effects/groceryDefinitions.js";
 
 export function lettering(canvas,own){
   const map=own(new T.CanvasTexture(canvas));
@@ -83,31 +82,55 @@ export function supervisorBadge({cast,group,box,own}){
 
 // The cinematic owns one GLB. All shelf copies share its geometry and finish.
 export async function loadSoup(own,signal){
-  const item=GROCERY_DEFINITIONS.find(item=>item.name==="soup");
-  const loader=new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
-  const {scene}=await loader.loadAsync(publicUrl("models/groceries/soup.glb"));
+  if(signal?.aborted)return null;
   const assets=new Set();
-  scene.traverse(o=>{
-    if(!o.isMesh)return;
-    assets.add(o.geometry);
-    assets.add(o.material);
-    for(const value of Object.values(o.material))if(value?.isTexture)assets.add(value);
-  });
-  for(const resource of assets)signal.aborted?resource.dispose():own(resource);
-  if(signal.aborted)return;
-  const bounds=new T.Box3().setFromObject(scene,true);
-  const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
-  const scale=Math.min(.34/size.y,.265/Math.max(size.x,size.z));
-  scene.scale.setScalar(scale);
-  scene.position.set(-center.x,-bounds.min.y,-center.z).multiplyScalar(scale);
-  const can=new T.Group();
-  can.add(scene);
-  return can;
+  const images=new Set();
+  function dispose(){
+    for(const resource of assets)resource.dispose();
+    for(const image of images)image.close?.();
+    assets.clear();
+    images.clear();
+  }
+  try{
+    const loader=new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+    const {scene}=await loader.loadAsync(publicUrl("models/groceries/soup.glb"));
+    scene.traverse(o=>{
+      if(!o.isMesh)return;
+      if(o.geometry)assets.add(o.geometry);
+      for(const mat of [].concat(o.material)){
+        if(!mat)continue;
+        assets.add(mat);
+        for(const value of Object.values(mat)){
+          if(!value?.isTexture)continue;
+          assets.add(value);
+          if(value.image)images.add(value.image);
+        }
+      }
+    });
+    if(signal?.aborted){
+      dispose();
+      return null;
+    }
+    const bounds=new T.Box3().setFromObject(scene,true);
+    const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+    const scale=Math.min(.34/size.y,.265/Math.max(size.x,size.z));
+    if(!Number.isFinite(scale)||scale<=0)throw new Error("Invalid soup model dimensions");
+    scene.scale.setScalar(scale);
+    scene.position.set(-center.x,-bounds.min.y,-center.z).multiplyScalar(scale);
+    const can=new T.Group();
+    can.add(scene);
+    own({dispose});
+    return can;
+  }catch(error){
+    dispose();
+    if(!signal?.aborted)console.warn("Using fallback for soup",error);
+    return null;
+  }
 }
 
 export async function stockSoup(shelf,own,signal){
   const can=await loadSoup(own,signal);
-  if(signal.aborted)return;
+  if(!can||signal?.aborted)return;
   for(let i=0;i<5;i++){
     const copy=can.clone();
     copy.position.set(0,.92,.29*i-.58);

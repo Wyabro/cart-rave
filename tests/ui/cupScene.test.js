@@ -383,3 +383,22 @@ it("ignores the retired standalone identity cutscene cue without opening a dialo
   expect(dialog()).toBeNull();
   expect(createCupSceneView).not.toHaveBeenCalled();
 });
+
+it("stops an existing sound mix before creating a replacement on visible visibilitychange (N12)", async () => {
+  const first = { voice: vi.fn(), cue: vi.fn(), stop: vi.fn() };
+  const second = { voice: vi.fn(), cue: vi.fn(), stop: vi.fn() };
+  createCupSceneSound.mockReset().mockReturnValueOnce(first).mockReturnValueOnce(second);
+  const done = playCupScene("award");
+  await advance(0);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(first.stop).toHaveBeenCalledOnce();
+    expect(createCupSceneSound).toHaveBeenCalledTimes(2);
+    key("Escape");
+    await done;
+    expect(second.stop).toHaveBeenCalledOnce();
+  } finally {
+    hidden.mockRestore();
+  }
+});

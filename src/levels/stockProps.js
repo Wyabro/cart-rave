@@ -5,10 +5,10 @@ import { publicUrl } from "../utils/publicUrl.js";
 
 // Collect room-space and booth-local placements before creating GPU buffers.
 // Draw once per material, irrespective of shelf count.
-export async function loadStockBatches(own, kinds = ["carton", "pallet"]) {
+export async function loadStockBatches(own, kinds = ["carton", "pallet"], signal) {
   const batches = [];
   async function batch(kind) {
-    const model = await loadStockProp(kind, own);
+    const model = await loadStockProp(kind, own, signal);
     if (!model) return null;
     const slots = [];
     batches.push({ model, slots });

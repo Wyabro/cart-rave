@@ -14,7 +14,7 @@ export function createPrinciple(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass);
 }
 
-export function createBayScene(canvas,context,pass,scene=null){
+export function createBayScene(canvas,context,pass=8,scene=null){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.04,50);
   const abort=new AbortController(),resources=new Set();
@@ -212,6 +212,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     // The exporter can reuse this canvas for a second stage after an additive glass pass.
     renderer.resetState();
     renderer.dispose();
+    if(pass>=8)renderer.forceContextLoss?.();
   }};
 }
 

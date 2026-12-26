@@ -201,6 +201,6 @@ export function createLate(canvas,context={},pass=8){
   }
   return {ready,warm,renderAt,gl:renderer.getContext(),render(shot,t){renderAt(shot.startSec+t);},dispose(){
     abort.abort();actor.dispose?.();motion.dispose();drive.dispose();room.dispose();
-    for(const a of resources)a.dispose();renderer.dispose();
+    for(const a of resources)a.dispose();renderer.dispose();if(pass>=8)renderer.forceContextLoss?.();
   }};
 }

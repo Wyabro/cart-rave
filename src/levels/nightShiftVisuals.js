@@ -2835,6 +2835,10 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
  * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
 export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, materials, options = {}, equipment = null) {
+  const reducedMotion = options.reducedMotion ?? (
+    typeof window !== "undefined"
+      && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
   // Keep tower facade shells strictly below the 0.6m main roof slab (-0.62) and inset east/west
@@ -3168,7 +3172,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     applyQualityTier,
     update(timeMs, music = null) {
       // Only the sign tubes respond. Keep roof lighting and warning beacons independent.
-      const glow = music && !options.reducedMotion ? 0.96 + 0.09 * music.low + 0.14 * music.env : 1;
+      const glow = music && !reducedMotion ? 0.96 + 0.09 * music.low + 0.14 * music.env : 1;
       neonMaterial.color.copy(signBase).multiplyScalar(glow);
       telecomMast.update(timeMs);
       ambientCity.update(timeMs);
