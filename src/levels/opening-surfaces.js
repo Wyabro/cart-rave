@@ -284,19 +284,6 @@ export async function createSurfaces(employee,finished=false){
       pic(lift,label("CR-97","#24214f","#ffdc52",320),.38,.964,.624,.84,.244);
     }
     for(const x of [-1.88,0,1.88])proxy(r,[x,0,.96],Math.PI,.94);
-    if(s.photo){
-      const tilt=.067, w=3.12, h=.495;
-      const drop=(w*Math.sin(tilt)+h*Math.cos(tilt))/2;
-      // Keep both smiles and floor clear. Each support meets the tilted board.
-      const y=drop+.045;
-      for(const x of [-1.22,1.22]){
-        const post=y+x*Math.tan(tilt)-h/(2*Math.cos(tilt))+.035;
-        box(r,coal,x,post/2,2.203,.046,post,.04);
-        box(r,steel,x,.012,2.203,.24,.024,.16);
-      }
-      box(r,coal,0,y,2.197,w+.012,h+.012,.06).rotation.z=tilt;
-      pic(r,label("OUR FAMILY","#d52671","#fff4cd"),0,y,2.23,w,h).rotation.z=tilt;
-    }
   }
   return {
     screen:offer.map,

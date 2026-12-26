@@ -2,7 +2,7 @@ import * as T from "three";
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../ui/cartPreviewGltf.js";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
-import { updateCartFace } from "../carts/cartFace.js";
+import { bindStageFace } from "../carts/cartFace.js";
 
 export async function cast(look,player,dressed,signal=null) {
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
@@ -30,7 +30,8 @@ export async function cast(look,player,dressed,signal=null) {
     base.attach(c.swivelPivot);
     return { c, home:c.swivelPivot.quaternion.clone() };
   });
-  const face={mesh,fallEntryTimeMs:null};
+  mesh.updateMatrixWorld(true);
+  const pose=bindStageFace(mesh);
   return {
     mesh,
     place(parent,p,yaw,k,s,rear) {
@@ -42,7 +43,7 @@ export async function cast(look,player,dressed,signal=null) {
       const late=!player && rear && p[0]===0;
       base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(poseTime-20.3)/.72))):0);
       base.scale.setScalar(k);
-      suspension.position.y=.62+(player?s.lift||0:0);
+      suspension.position.y=.62+((player?s.lift:s.photoLift)??0);
       suspension.rotation.set(player?s.pitch:rear?-.14*s.wobble: .12*s.settle,0,
         player?s.roll:(s.photoLean||0)+(rear?s.wobble*p[0]*.088+(late ? .21*s.late:0):0));
       for(const {c,home} of wheels){
@@ -53,10 +54,7 @@ export async function cast(look,player,dressed,signal=null) {
         if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=player?-s.travel/.316:
           rear&&p[0]===0&&poseTime>26.7?(poseTime-26.7)*10:0;
       }
-      face.fallEntryTimeMs=(player?s.slump>.24:s.photoFrown??rear)?1:null;
-      updateCartFace(face,0,false);
-      updateCartFace(face,1,true);
-      updateCartFace(face,501,true);
+      pose?.(s.face??{fall:s.slump},s.tilt);
       return base;
     },
     dispose(){

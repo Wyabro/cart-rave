@@ -1,8 +1,14 @@
 # Produce Problems · Scene 1 · Another Day at Work
 
-**Another Day at Work · 75 seconds.** Wyatt chose a 1990s corporate training VHS with an enthusiastic narrator, cheesy music and awkward transitions. Revision 3 keeps the same sixteen beats and three lines. This replaces the receiving dock opening in the [older treatment](chapter1-cinematic-treatment.md). The [story reference](shift-cups-story.md#opening) sets the stakes.
+**Another Day at Work · 75 seconds.** Wyatt chose a 1990s corporate training VHS with an enthusiastic narrator, cheesy music and awkward transitions. Revision 4 keeps the same sixteen beats and three lines. This replaces the receiving dock opening in the [older treatment](chapter1-cinematic-treatment.md). The [story reference](shift-cups-story.md#opening) sets the stakes.
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. The 4:3 picture stays clear of the captions and Skip control. Keep the player's name, custom parts and registration outside the tape.
+
+## Revision 4 · CH1-FILM
+
+The [OUR FAMILY ribbon](../../scripts/cine/family-ribbon.js) settles just below the carts at both shutters. Composite it before the tape grain. The blue cart leans over, loses its smile and sinks on its springs. Use the same artwork in the two stills, the wall poster and the paused CRT.
+
+At the printer the player's smile falters on the second read, returns at the paper feed and drops again at the thank-you line. The glasses move first and the basket follows. The [floor switch](../../src/levels/opening-switch.js) has a textured tread, sliding sleeve and steel bezel. Keep the amber light until the registration cue at 70.5 seconds, then turn the ring and cap teal. The cut and mix are unchanged.
 
 ## Revision 3 · CH1-FILM
 
@@ -20,7 +26,7 @@ Run these commands at the repository root with Chrome and FFmpeg available.
 
 1. Use `node scripts/render-orientation.mjs` when the tape art changes. This builds the 27-second standard and stable tracks from the same 3D set. The stable track removes tracking motion. Reduced motion uses six stills. The original title card is an input. The tool regenerates the other five. Only the corporate inserts use recorded video.
 2. Use `node scripts/check-opening-continuity.mjs` to test the actual player in Chrome. The check uses isolated browser profiles, simulated tab visibility and real WebGL context loss.
-3. Use `node scripts/export-opening.mjs` to render the three review files under `.diag-captures/cine-ch1-s1-another-day-at-work/revision-3/pass-08/`. Each has 1,800 frames at 1280×720. The full mix and reduced-motion cut include captions and a 4 dB review gain and peak limiter. The silent cut omits the captions and audio. The exporter uses Wyatt as the sample name and omits the Skip control.
+3. Use `node scripts/export-opening.mjs` to render the three review files under `.diag-captures/cine-ch1-s1-another-day-at-work/revision-4/pass-08/`. Each has 1,800 frames at 1280×720. The full mix and reduced-motion cut include captions and a 4 dB review gain and peak limiter. The silent cut omits the captions and audio. The exporter uses Wyatt as the sample name and omits the Skip control.
 
 The narrator speaks off screen. Keep the player silent. The cart uses face and visor reactions. Speaking rivals retain amplitude-driven animation. The [mixer](../../src/ui/cupSceneSound.js) routes the [new narration, effects and score](produce-problems-audio.md) to separate volume controls. Each picture holds for a longer take plus 0.27 seconds. The video and score stay within the current insert. Review longer deliveries and update the export marks if the total changes from 75 seconds.
 

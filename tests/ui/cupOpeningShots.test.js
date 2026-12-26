@@ -80,6 +80,22 @@ it("lets the printer interrupt the departure and delays the final line until the
   expect(sampleMotion(54.5).slump).toBe(1);
 });
 
+it("lets the smile falter twice, with a recovery and a delayed suspension dip", () => {
+  const fall=t=>sampleMotion(t).slump;
+  expect(fall(45.18)).toBe(0);
+  expect(fall(45.67)).toBeCloseTo(.5);
+  expect(fall(45.84)).toBeLessThan(fall(45.67));
+  expect(fall(46.68)).toBe(1);
+  expect(sampleMotion(46.77).lift).toBeLessThan(sampleMotion(46.35).lift);
+  expect(fall(51.48)).toBe(0);
+  expect(fall(54.06)).toBeCloseTo(.48);
+  expect(fall(54.5)).toBe(1);
+  // Follow the live cart back from its last frame before the 55 s tape cut.
+  for(let i=55*24-1;i>45*24;i--){
+    expect(Math.abs(fall(i/24)-fall((i-1)/24))).toBeLessThan(.15);
+  }
+});
+
 it("stops short of the rim and holds before pushing the switch", () => {
   expect(sampleMotion(68.92).position).toEqual(sampleMotion(70).position);
   expect(sampleMotion(70).press).toBe(0);

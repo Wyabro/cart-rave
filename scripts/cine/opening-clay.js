@@ -11,17 +11,27 @@ import { createFinish } from "../../src/levels/opening-finish.js";
 import { frameOpening } from "../../src/levels/opening-camera.js";
 import { gsap } from "gsap";
 import { addTeamBuilding } from "./team-building.js";
+import { familyRibbon } from "./family-ribbon.js";
 
 // The center cart makes room twice, but its friend only peeks out once.
 // Keep the camera on the empty space and hold both poses for the shutter.
 function photoActing(){
-  const pose={lean:0,peek:0};
+  const pose={lean:0,peek:0,friend:1,slump:0,tilt:0,lift:0};
   const timeline=gsap.timeline({paused:true,defaults:{ease:"sine.inOut"}});
   for(const beat of openingTimeline)timeline.addLabel(beat.id,beat.startSec);
   timeline.to(pose,{lean:1,duration:.53},"family+=3.97")
     .to(pose,{peek:1,duration:.43},"family+=4.32")
     .to(pose,{lean:0,peek:0,duration:.46},"transfer")
-    .to(pose,{lean:1,duration:.53},"portrait+=.19");
+    .to(pose,{friend:0,duration:.4},"family+=4.3")
+    .to(pose,{friend:1,duration:.47},"transfer+=.33")
+    .to(pose,{lean:1,duration:.53},"portrait+=.19")
+    // The glasses lead as he looks for his friend. His mouth goes level,
+    // then the basket drops on its springs just as the shutter clicks.
+    .to(pose,{tilt:.55,duration:.22},"portrait+=.23")
+    .to(pose,{slump:.46,duration:.32},"portrait+=.4")
+    .to(pose,{slump:1,tilt:-.48,duration:.32},"portrait+=.77")
+    .to(pose,{lift:-.092,lean:1.1,duration:.22},"portrait+=.92")
+    .to(pose,{lift:-.046,tilt:-.12,lean:1,duration:.28},"portrait+=1.14");
   return {
     mark(s){
       const t=s.stillTime??s.t;
@@ -29,8 +39,8 @@ function photoActing(){
       s.eye=[0,1.45,9.3];
       s.target=[0,1.78,0];
       s.fov=34;
-      s.lean=pose.lean;
-      s.peek=pose.peek;
+      const {lean,peek,friend,slump,tilt,lift}=pose;
+      s.photoPose={lean,peek,friend,slump,tilt,lift};
     },
     dispose(){timeline.kill();},
   };
@@ -46,7 +56,7 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       actors.push(await cast(outfit,i===0,dressed));
     }
     const surfaces=dressed?await createSurfaces(cupPlayerName(),!!options):null;
-    const finish=options?createFinish(height,options):null;
+    const finish=options?createFinish(height,options,familyRibbon):null;
     if(finish)await addTeamBuilding(finish,width,height);
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});
     const lighting=lit?createLighting():null;
@@ -78,12 +88,12 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       place(parent,p,yaw,k,rear){
         lighting?.ground(parent,p,k,state.press);
         const actor=actors[index++];
-        if(state.lean===undefined)return actor.place(parent,p,yaw,k,state,rear);
-        const t=state.stillTime??state.t;
-        const photoLean=rear ? (p[0]===0?-.32:p[0]<0?-.05:0)*state.peek
-          : (p[0]===0?.335:p[0]>0?.04:0)*state.lean;
-        const photoFrown=rear ? p[0]!==0||t<22.44||t>=25.52 : p[0]===0&&t>=31.91;
-        return actor.place(parent,p,yaw,k,{...state,photoLean,photoFrown},rear);
+        if(!state.photoPose)return actor.place(parent,p,yaw,k,state,rear);
+        const {lean,peek,friend,slump,tilt,lift}=state.photoPose;
+        const center=p[0]===0;
+        const photoLean=rear ? (center?-.32:p[0]<0?-.05:0)*peek : (center?.335:p[0]>0?.04:0)*lean;
+        const reaction=rear?{slump:center?friend:1}:center?{slump,tilt,photoLift:lift}:{};
+        return actor.place(parent,p,yaw,k,{...state,photoLean,...reaction},rear);
       },
       light:lighting?.apply,
       dispose(){photo.dispose();finish?.dispose();surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},

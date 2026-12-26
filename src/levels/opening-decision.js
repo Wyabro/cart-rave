@@ -1,6 +1,5 @@
 import { gsap } from "gsap";
 import { Vector4 } from "three";
-import { bindStageFace } from "../carts/cartFace.js";
 import { faceAt } from "../ui/cupActing.js";
 import { openingTimeline } from "../ui/cupOpeningShots.js";
 
@@ -48,8 +47,6 @@ function reflectScreen(mesh,screen){
 }
 
 export function createOpeningDecision(mesh,screen,reduced){
-  mesh.updateMatrixWorld(true);
-  const pose=bindStageFace(mesh);
   const reflection=reflectScreen(mesh,screen);
   const controls={tilt:0,glint:0,sweep:0};
   const timeline=gsap.timeline({paused:true,defaults:{ease:"sine.inOut"}});
@@ -65,8 +62,10 @@ export function createOpeningDecision(mesh,screen,reduced){
       timeline.totalTime(s.t,true);
       reflection.x=controls.glint;
       reflection.y=reduced?0:controls.sweep;
-      if(s.t>=62)pose?.(faceAt(expressions,"player",s.t),controls.tilt);
-      else pose?.(s.slump>.24?{fall:1}:{});
+      if(s.t>=62){
+        s.face=faceAt(expressions,"player",s.t);
+        s.tilt=controls.tilt;
+      }
       return controls.glint;
     },
     dispose(){timeline.kill();}
