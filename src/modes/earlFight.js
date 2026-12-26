@@ -184,7 +184,17 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   function isOpen() { return state.time < state.openUntil || state.move === "winded"; }
   // Knocked off the roof by the player, and past the point of coming back.
   function isFalling() {
-    return state.phase === 3 && state.time <= state.creditUntil && (carts?.[1]?.body?.translation().y ?? 0) < -1;
+    if (state.phase !== 3 || !state.creditUntil || state.time > state.creditUntil) return false;
+    const body = carts?.[1]?.body;
+    if (!body) return false;
+    const g = body.translation();
+    if (g.y < -1) return true;
+    if (edge(g) <= 36.5) return false;
+    const bv = body.linvel?.();
+    if (!bv) return false;
+    const outwardX = Math.abs(g.x) > 36.5 && g.x * bv.x > 0;
+    const outwardZ = Math.abs(g.z) > 36.5 && g.z * bv.z > 0;
+    return outwardX || outwardZ || bv.y < -0.25;
   }
   function hintLevel() {
     const waiting = state.time - state.progressAt;
@@ -500,7 +510,10 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     axis.forward = 0;
     axis.boostHeld = false;
     axis.boostCancel = state.move !== "wind" && state.move !== "rush";
-    if (g.y < 0 || state.time < state.stunUntil) return;
+    if (g.y < 0 || state.time < state.stunUntil) {
+      axis.boostCancel = true;
+      return;
+    }
     if (state.time < backUntil) {
       const yaw = yawFromQuaternion(boss.rotation());
       const behind = { x:g.x+Math.sin(yaw)*4, z:g.z+Math.cos(yaw)*4 };
@@ -524,6 +537,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       if (Math.abs(diff) > .8 || !pathClear(g, p, 2)) {
         axis.boostCancel = true;
         chain = 0;
+        state.exposure = 0;
+        graceUntil = Math.max(graceUntil, state.time + .5);
         search(p);
       } else move("rush", clamp((n+10)/31, .5, 1.1));
       return;

@@ -20,6 +20,7 @@ function createKeepAwake(powerSaveBlocker) {
       if (id === null) id = powerSaveBlocker.start("prevent-display-sleep");
       clearTimeout(timer);
       timer = setTimeout(stop, AWAKE_MS);
+      timer.unref?.();
     },
     stop,
   };

@@ -244,6 +244,91 @@ describe("Officer Earl · live host rules", () => {
     expect(fight.terminal).toEqual({ won: false, clean: false, trick: false });
   });
 
+  it("resets exposure and grants brief grace when a windup aborts behind an AC vent", () => {
+    const { fight, hero, earl, until, tick } = roof(1, "medium");
+    hero.pos.z = -10;
+    until(() => fight.move === "wind");
+    const alarmsBefore = fight.alarms;
+    // Place the central AC vent (0, 0) between Earl and the player: still visible in the
+    // light cone (vents are low), but blocked for a charge so the windup must abort.
+    earl.pos.x = 0;
+    earl.pos.z = 6;
+    earl.turn.yaw = 0;
+    hero.pos.x = 0;
+    hero.pos.z = -6;
+    until(() => fight.move === "search");
+    expect(fight.exposure).toBe(0);
+    expect(fight.axis.boostCancel).toBe(true);
+    expect(fight.alarms).toBe(alarmsBefore);
+    // Remaining inside his beam across the vent during the grace window must not re-alarm.
+    tick(15);
+    expect(fight.alarms).toBe(alarmsBefore);
+    expect(fight.exposure).toBe(0);
+  });
+
+  it("cancels boost instead of firing nitro if Earl falls or is stunned during windup", () => {
+    const falling = roof(1, "medium");
+    falling.hero.pos.z = -10;
+    falling.until(() => falling.fight.move === "wind");
+    falling.tick(); // actively holding boost inside wind
+    expect(falling.fight.axis.boostHeld).toBe(true);
+    expect(falling.fight.axis.boostCancel).toBe(false);
+    falling.earl.pos.y = -0.3;
+    falling.tick();
+    expect(falling.fight.axis.boostHeld).toBe(false);
+    expect(falling.fight.axis.boostCancel).toBe(true);
+
+    const stunned = roof(1, "medium");
+    stunned.hero.pos.z = -10;
+    stunned.until(() => stunned.fight.move === "wind");
+    stunned.tick(); // actively holding boost inside wind
+    expect(stunned.fight.axis.boostHeld).toBe(true);
+    expect(stunned.fight.axis.boostCancel).toBe(false);
+    stunned.fight.stunUntil = stunned.fight.time + 1;
+    stunned.tick();
+    expect(stunned.fight.axis.boostHeld).toBe(false);
+    expect(stunned.fight.axis.boostCancel).toBe(true);
+  });
+
+  it("keeps isFalling true on a simultaneous Phase 3 ring-out while Earl is outside the roof footprint", () => {
+    const { fight, hero, earl, hit, tick } = roof(3);
+    tick(110);
+    hit();
+    // Past the +X roof edge (36.5 m) and flying outward, before y drops below -1.
+    earl.pos.x = 37;
+    earl.pos.y = 0.2;
+    earl.pos.z = 0;
+    earl.vel.x = 12;
+    earl.vel.y = 0;
+    expect(fight.isFalling()).toBe(true);
+    // Player crosses fallY first — must not end as a loss while Earl is doomed.
+    hero.pos.y = -3;
+    tick();
+    expect(fight.terminal).toBeNull();
+
+    // Outside -Z edge and already dropping downward also counts as falling.
+    earl.pos.x = 0;
+    earl.pos.z = -37;
+    earl.pos.y = -0.2;
+    earl.vel.x = 0;
+    earl.vel.z = 0;
+    earl.vel.y = -1.5;
+    expect(fight.isFalling()).toBe(true);
+
+    // Moving strictly back onto the roof without dropping is not yet doomed.
+    earl.pos.x = 37;
+    earl.pos.z = 0;
+    earl.pos.y = 0.3;
+    earl.vel.x = -5;
+    earl.vel.y = 0;
+    expect(fight.isFalling()).toBe(false);
+
+    // Once Earl crosses fallY, the player's win is credited.
+    earl.pos.y = -3;
+    tick();
+    expect(fight.terminal?.won).toBe(true);
+  });
+
   it("spawns both carts on open roof with his back turned", () => {
     const { spawnForSlot, spawnYawForSlot } = bossSpawns("earl");
     const hero = spawnForSlot(0), earl = spawnForSlot(1);

@@ -306,6 +306,9 @@ let lastKeepAwakeAt = -Infinity;
 
 /** The desktop build holds the screen on for two minutes after each call. */
 function keepScreenAwake() {
+  if (typeof document !== "undefined" && (document.hidden || (typeof document.hasFocus === "function" && !document.hasFocus()))) {
+    return;
+  }
   const now = performance.now();
   if (now - lastKeepAwakeAt < 30_000) return;
   lastKeepAwakeAt = now;

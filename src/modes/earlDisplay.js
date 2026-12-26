@@ -146,7 +146,7 @@ export function createEarlDisplay(scene, cart, hero = null) {
     effects.add(sprite);
     return sprite;
   }
-  const wreck = createWreckage(effects);
+  const wreck = createWreckage(effects, { produce: false, floorHalf: 36, shafts: false, centerPillar: false });
   const lean = new THREE.Euler(), whirl = new THREE.Quaternion(), upright = new THREE.Vector3(0,1,0);
   const tint = new THREE.Color();
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;

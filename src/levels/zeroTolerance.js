@@ -189,9 +189,10 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       strobeLight.intensity = s.t >= 20.8 ? 28 * s.alarm : 0;
     }
 
-    gregRig.pose(s);
-    earlRig.pose(s);
-    checkpoint.pose(s);
+    const rigState = { ...s, still: steady, steady };
+    gregRig.pose(rigState);
+    earlRig.pose(rigState);
+    checkpoint.pose(rigState);
 
     const [x, y, z, a, b, d, fov] = s.camera;
     const w = canvas.clientWidth;
@@ -246,6 +247,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       for (const r of resources) r.dispose();
       renderer.resetState();
       renderer.dispose();
+      renderer.forceContextLoss?.();
     },
   };
 }

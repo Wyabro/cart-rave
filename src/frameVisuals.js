@@ -683,7 +683,11 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
-  stepSurfaceFx(now, inRunningPhase && !_reducedMotionQuery?.matches, deps.camera);
+  stepSurfaceFx(
+    now,
+    inRunningPhase && !_reducedMotionQuery?.matches && !settingsStore.getState().steadyCamera,
+    deps.camera,
+  );
   const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
   const restoreEvents = poseRoundEvents(roundState, allCarts, netSlotsForFrame, deps.colorHexForSlot,
     now, _reducedMotionQuery?.matches, localSlotIndexThisFrame, deps.camera.userData?.followState?.transition);
