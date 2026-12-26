@@ -10,6 +10,7 @@ import {
 import { setWaterDeathEnvironment } from "../../src/effects/waterDeathFx.js";
 
 const src = readFileSync(new URL("../../src/levels/zanzibarPlatform.js", import.meta.url), "utf8");
+const tslSrc = readFileSync(new URL("../../src/webgpu/redRockSundialTsl.js", import.meta.url), "utf8");
 
 describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)", () => {
   afterEach(() => {
@@ -153,9 +154,24 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     for (const call of fakeShader.fragmentShader.match(/\bpow\s*\([^)]+\)/g) || []) {
       expect(call).toMatch(/\bpow\s*\(\s*max\s*\(/);
     }
+    expect(fakeShader.fragmentShader).toContain(
+      "dot( oceanRefl.xz, oceanRefl.xz ) > 1e-10 ? atan( oceanRefl.z, oceanRefl.x ) : 0.0",
+    );
 
     waterMat.dispose();
     skyMap.dispose();
+  });
+
+  it("guards atan(0, 0) on horizontal length in both WebGL and WebGPU ocean sky reflections", () => {
+    expect(src).toContain(
+      "float reflAz = dot( oceanRefl.xz, oceanRefl.xz ) > 1e-10 ? atan( oceanRefl.z, oceanRefl.x ) : 0.0;",
+    );
+    expect(src).not.toMatch(/atan\s*\([^)]*\+\s*1e-6/);
+
+    expect(tslSrc).toContain(
+      "const reflAz = select(dot(refl.xz, refl.xz).greaterThan(1e-10), atan(refl.z, refl.x), float(0.0));",
+    );
+    expect(tslSrc).not.toMatch(/atan\s*\([^)]*\.add\s*\(\s*1e-6\s*\)/);
   });
 
   it("builds a symmetric V-wing gull silhouette with positive dihedral lift", () => {

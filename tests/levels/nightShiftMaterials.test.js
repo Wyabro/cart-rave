@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createNightShiftFacadeMap } from "../../src/levels/nightShiftFacades.js";
 import {
   sampleNightShiftRoofDeck,
-  sampleNightShiftSkylineFacade,
   sampleNightShiftSurface,
 } from "../../src/levels/nightShiftMaterials.js";
 
@@ -39,47 +39,51 @@ describe("Night Shift procedural materials", () => {
     expect(sampleNightShiftSurface("roof", 15, 80).streak).toBe(0);
   });
 
-  it("authors deterministic 3-style meter-scale skyscraper facades with glass/pier contrast and dark mechanical bands", () => {
-    expect(sampleNightShiftSkylineFacade(12.5, 18.2, 0.2)).toEqual(
-      sampleNightShiftSkylineFacade(12.5, 18.2, 0.2),
-    );
-    const stylesSeen = new Set();
-    for (const seed of [0.15, 0.52, 0.85]) {
-      let glassSample = null;
-      let pierSample = null;
-      let mechanicalCount = 0;
-      let litCount = 0;
-      let total = 0;
-      for (let v = 0; v < 60; v += 0.9) {
-        for (let u = 0; u < 30; u += 0.8) {
-          const s = sampleNightShiftSkylineFacade(u, v, seed);
-          stylesSeen.add(s.style);
-          total += 1;
-          if (s.isGlass && !glassSample) glassSample = s;
-          if (!s.isGlass && !s.isMechanicalFloor && s.height > 0.3 && !pierSample) pierSample = s;
-          if (s.isMechanicalFloor) {
-            mechanicalCount += 1;
-            expect(s.lit).toBe(false);
-            expect(s.emissiveR + s.emissiveG + s.emissiveB).toBe(0);
-          }
-          if (s.lit) {
-            litCount += 1;
-            expect(s.emissiveR).toBeGreaterThanOrEqual(0);
-            expect(s.emissiveR).toBeLessThanOrEqual(1);
-            expect(s.emissiveG).toBeLessThanOrEqual(1);
-            expect(s.emissiveB).toBeLessThanOrEqual(1);
+  it("bakes six distinct window frames with eight rooms each and unlit service bands", () => {
+    const map = createNightShiftFacadeMap();
+    const repeat = createNightShiftFacadeMap();
+    const { data, width, height } = map.image;
+    expect(width).toBe(512);
+    expect(height).toBe(width);
+    expect(map.generateMipmaps).toBe(true);
+    expect(Buffer.from(data).equals(Buffer.from(repeat.image.data))).toBe(true);
+
+    const silhouettes = new Set();
+    for (let row = 0; row < 8; row++) {
+      const rooms = new Set();
+      const frames = new Set();
+      for (let room = 0; room < 8; room++) {
+        const frame = [];
+        const interior = [];
+        let spill = 0;
+        for (let y = 8; y < 56; y++) {
+          for (let x = 8; x < 56; x++) {
+            const i = ((row * 64 + y) * width + room * 64 + x) * 4;
+            frame.push(data[i + 1]);
+            interior.push(data[i + 2]);
+            if (!data[i + 1]) spill += data[i + 2] + data[i + 3];
           }
         }
+        expect(spill).toBe(0);
+        if (row >= 6) {
+          expect(Math.max(...frame)).toBe(0);
+          continue;
+        }
+        expect(Math.max(...frame)).toBe(255);
+        expect(Math.min(...frame)).toBe(0);
+        expect(Math.max(...interior)).toBeGreaterThan(140);
+        frames.add(Buffer.from(frame).toString("base64"));
+        rooms.add(Buffer.from(interior).toString("base64"));
       }
-      expect(glassSample).not.toBeNull();
-      expect(pierSample).not.toBeNull();
-      expect(glassSample.roughness).toBeLessThan(pierSample.roughness);
-      expect(glassSample.height).toBeLessThan(pierSample.height);
-      expect(mechanicalCount).toBeGreaterThan(0);
-      expect(litCount).toBeGreaterThan(0);
-      expect(litCount / total).toBeLessThan(0.45);
+      if (row < 6) {
+        expect(frames.size).toBe(1);
+        expect(rooms.size).toBe(8);
+        silhouettes.add([...frames][0]);
+      }
     }
-    expect(stylesSeen).toEqual(new Set([0, 1, 2]));
+    expect(silhouettes.size).toBe(6);
+    map.dispose();
+    repeat.dispose();
   });
 
   it("authors a deterministic directional full-roof deck with staggered courses, batten rails, and wear", () => {

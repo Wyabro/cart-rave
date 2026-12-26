@@ -1,6 +1,9 @@
 // arena.js — dancefloor record, pit wall, and spawn booth geometry + physics
 
 import { arenaShadows } from "./arenaShadows.js";
+import { buildPlatterBack } from "./ravePlatter.js";
+import { buildBoothPanels } from "./raveBooths.js";
+import { buildServiceBays } from "./raveBays.js";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -1713,7 +1716,7 @@ function buildTonearmGeometry() {
   return merged ?? new THREE.BoxGeometry(0.1, 0.08, 0.4);
 }
 
-function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, detailed = false) {
+function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, pitRadius, detailed = false) {
   const B = config.booth;
   const arenaR = config.record.radius;
 
@@ -1728,6 +1731,8 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   ];
 
   // * Shared deterministic booth PBR maps — plate steel, speaker tolex/grille, mixer, scrim.
+  const panels = buildBoothPanels(B, boothCenterDist, boothColors);
+  scene.add(panels);
   const boothMetal = buildBoothMetalTextures();
   const boothGrilleTex = buildBoothGrilleTexture(detailed);
   const speakerTolex = buildSpeakerTolexTextures();
@@ -2017,8 +2022,9 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const totalLegs = totalTrusses * TRUSS_LEG_OFFSETS.length;
   // * 4 horizontal rungs per level + 4 diagonal lattice struts per bay.
   const totalBraces = totalTrusses * (TRUSS_BRACE_LEVELS * 4 + TRUSS_BAYS * 4);
+  const rearStays = BOOTH_COUNT * 2;
   const trussLegMesh = new THREE.InstancedMesh(UNIT_BOX, trussLegMat, totalLegs);
-  const trussBraceMesh = new THREE.InstancedMesh(UNIT_BOX, trussCrossMat, totalBraces);
+  const trussBraceMesh = new THREE.InstancedMesh(UNIT_BOX, trussCrossMat, totalBraces + rearStays);
   trussLegMesh.name = "classicBoothTrussLegs";
   trussBraceMesh.name = "classicBoothTrussBraces";
   trussLegMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -2162,6 +2168,37 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       boothGroup.add(bumper);
     }
 
+    // Protective casework below the lip and side headers between the
+    // suspended tower heads. Reuse the chassis, truss and lamp batches.
+    const trim = (mat, x, y, z, w, h, d) => {
+      const piece = new THREE.Mesh(UNIT_BOX, mat);
+      piece.position.set(x, y, z);
+      piece.scale.set(w, h, d);
+      boothGroup.add(piece);
+    };
+    trim(chassisMat, 0, topY - 0.44, -pd + 0.18, B.platformWidth - 0.42, 0.56, 0.4);
+    trim(trussLegMat, 0, topY - 0.66, -pd - 0.02, B.platformWidth - 0.4, 0.12, 0.14);
+    for (const side of [-1, 1]) {
+      const tx = side * (pw - 0.5);
+      const ty = topY + B.platformThickness / 2 + TRUSS_HEIGHT;
+      trim(chassisMat, tx, ty - 0.34, 0, 0.5, 0.66, B.platformDepth - 1);
+      trim(neonMat, tx + side * 0.25, ty - 0.54, 0, 0.075, 0.1, B.platformDepth - 1.36);
+      trim(trussLegMat, tx, topY - 0.68, 0, 0.32, 0.24, B.platformDepth - 0.35);
+      trim(neonMat, tx, topY - 0.8, 0, 0.12, 0.06, B.platformDepth - 0.75);
+      for (const tz of [-pd + 0.5, pd - 0.5]) {
+        trim(trussLegMat, tx, ty - 0.05, tz, 0.71, 0.2, 0.71);
+        trim(chassisMat, tx, topY + 0.35, tz, 0.74, 0.24, 0.74);
+      }
+      const driver = new THREE.Mesh(coneGeo, coneMat);
+      driver.rotation.x = Math.PI;
+      driver.scale.setScalar(2.8);
+      driver.position.set(side * 1.55, topY - 0.661, 0.57);
+      boothGroup.add(driver);
+      for (const tz of [-1.4, 1.4]) {
+        trim(trussLegMat, tx + side * 0.34, topY - 0.18, tz, 0.42, 0.88, 0.26);
+      }
+    }
+
     // * Subtle under-lip neon accent strip along the front drop-off.
     const underLipNeon = makeNeonTube(
       new THREE.Vector3(-pw * 0.88, topY - B.platformThickness * 0.5 - 0.06, -pd + 0.04),
@@ -2278,6 +2315,15 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       [-pw + 0.5, pd - 0.5],
       [pw - 0.5, pd - 0.5],
     ];
+    // The rear bridles terminate on the high bowl masts, even on Low where
+    // the forward stays and spotlight track are absent. Keep the launch sightline clear.
+    const mastR = pitRadius + 79.7;
+    for (const side of [-1, 1]) {
+      setTrussDiagonalInstance(trussBraceMesh, trussBraceIdx++,
+        side * (pw - 0.28), trussBaseY + TRUSS_HEIGHT, pd - 0.28,
+        side * Math.sin(Math.PI / 8) * mastR, 49.3, Math.cos(Math.PI / 8) * mastR - boothCenterDist,
+        0.11, cx, cz, yaw);
+    }
     for (const [tx, tz] of trussOffsets) {
       for (const [ox, oz] of TRUSS_LEG_OFFSETS) {
         setTrussInstance(
@@ -2611,7 +2657,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     fogMeshes: fogBatches.map(({ mesh }) => mesh),
     boothBodies,
     chevronGeometries,
-    trussMeshes: [trussLegMesh, trussBraceMesh],
+    trussMeshes: [trussLegMesh, trussBraceMesh, panels],
     updateFog,
     sharedGeometries: [
       UNIT_BOX, UNIT_CYL, parCanGeo, trussLensGeo, platGeo, chassisBellyGeo, gussetGeo,
@@ -2622,7 +2668,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     sharedMaterials: [
       trussLegMat, trussCrossMat, chassisMat, mixerMat, deckMat, spkTolexMat, spkSideMat, spkGrilleMat,
       coneMat, platterMat, knobMat, deckRecordMat,
-      fogPuffTex, boothMetal.map, boothMetal.normalMap, boothMetal.roughnessMap,
+      panels.material.map, fogPuffTex, boothMetal.map, boothMetal.normalMap, boothMetal.roughnessMap,
       trussMetal.map, trussMetal.normalMap, trussMetal.roughnessMap,
       boothMetal.emissiveMap, boothGrilleTex, speakerTolex.map, speakerTolex.roughnessMap, spkSideTexture,
       mixerTex.map, mixerTex.emissiveMap, scrimTex, deckRecordTex, platterWearTex,
@@ -3260,7 +3306,6 @@ export async function initArena(scene, world, config, options = {}) {
   recordLabelCtx.lineWidth = 2;
   recordLabelCtx.strokeStyle = "rgba(255,255,255,0.25)";
   recordLabelCtx.fillStyle = "rgba(0,0,0,0.58)";
-  drawArcText("SIDE A", labelTextR, -Math.PI / 4, 1.5);
   drawArcText("33 RPM", labelTextR, Math.PI * 0.75, 1.5);
   recordLabelCtx.restore();
 
@@ -3298,6 +3343,25 @@ export async function initArena(scene, world, config, options = {}) {
   }
   recordLabelCtx.restore();
 
+  // Reuse the same printing plate and distress on both sides.
+  const plate = document.createElement("canvas");
+  plate.width = plate.height = recordLabelCanvas.width;
+  plate.getContext("2d").drawImage(recordLabelCanvas, 0, 0);
+  recordLabelCtx.textAlign = "center";
+  recordLabelCtx.textBaseline = "middle";
+  recordLabelCtx.font = "bold 15px system-ui, Segoe UI, sans-serif";
+  recordLabelCtx.lineWidth = 2;
+  recordLabelCtx.strokeStyle = "rgba(255,255,255,0.25)";
+  recordLabelCtx.fillStyle = "rgba(0,0,0,0.58)";
+  drawArcText("SIDE B", labelTextR, -Math.PI / 4, 1.5);
+  const back = buildPlatterBack(config.record.radius, config.record.innerRadius,
+    LABEL_RING_OUTER_M, recordLabelCanvas, lowQ);
+  back.position.y = -visualRecordTopY;
+  recordMesh.add(back);
+  registerMirrorExclude(back);
+  recordLabelCtx.clearRect(0, 0, plate.width, plate.height);
+  recordLabelCtx.drawImage(plate, 0, 0);
+  drawArcText("SIDE A", labelTextR, -Math.PI / 4, 1.5);
   const recordLabelTex = new THREE.CanvasTexture(recordLabelCanvas);
   // Keep the print legible at shallow camera angles, like the adjoining vinyl.
   recordLabelTex.anisotropy = 4;
@@ -3487,13 +3551,12 @@ export async function initArena(scene, world, config, options = {}) {
   lap("recordColliders");
 
   // DJ spawn booths (4x, N/S/E/W)
-  const boothBuild = buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, options.detailedDeck);
+  const pit = getClassicPitWallSpec(config.record.radius);
+  const { pitInnerRadius } = pit;
+  const boothBuild = buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles, pitInnerRadius, options.detailedDeck);
   lap("booths");
   await yieldForPaint();
   pMark = pnow();
-
-  const pit = getClassicPitWallSpec(config.record.radius);
-  const { pitInnerRadius } = pit;
 
   // * 69.6m, not 600m. The fall kill fires at y=-30, the vertex gradient dies 32m below
   // * the rim, and the deepest thing anyone can touch is the backstop cap at y=-64 — so
@@ -3546,34 +3609,7 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   const pitSurfaceTex = buildPitSurfaceTextures();
-  // One service bay per pair of ribs. Bake the spill and lamp slats together
-  // so the shaft needs no extra lights or transparent geometry.
-  const bay = document.createElement("canvas");
-  bay.width = 512;
-  bay.height = 1024;
-  const lights = bay.getContext("2d");
-  lights.fillStyle = "#000";
-  lights.fillRect(0, 0, bay.width, bay.height);
-  for (const [row, height] of [-5.5, -11, -18, -27, -38].entries()) {
-    const y = (pitWallTopY - height) / pitWallDepth * bay.height + 9;
-    lights.globalAlpha = Math.pow(0.69, row);
-    for (const x of [64, 192, 320, 448]) {
-      const cool = (x < 256) !== (row % 2 === 0);
-      const wash = lights.createRadialGradient(x, y, 0, x, y, 63);
-      wash.addColorStop(0, cool ? "#3574b8" : "#aa338c");
-      wash.addColorStop(1, "#000000");
-      lights.fillStyle = wash;
-      lights.fillRect(x - 63, y - 6, 126, 70);
-      lights.fillStyle = "#0a0619";
-      lights.fillRect(x - 23, y - 5, 46, 12);
-      lights.fillStyle = cool ? "#6beaff" : "#ff6cbf";
-      for (let j = -2; j <= 2; j++) lights.fillRect(x + j * 8 - 3, y - 2, 6, 5);
-    }
-  }
-  const bayMap = new THREE.CanvasTexture(bay);
-  bayMap.colorSpace = THREE.SRGBColorSpace;
-  bayMap.wrapS = THREE.RepeatWrapping;
-  bayMap.repeat.x = 8;
+  const { map: bayMap, cabinets } = buildServiceBays(pitWallTopY, pitWallDepth, pitInnerRadius, lowQ);
   // * Reflective plated shaft — panel maps break up the smooth-tube silhouette;
   // * metal + clearcoat catch arena neon as warped reflections.
   // The wall, beams, ribs and pipes share a narrow band around the shaft.
@@ -3601,6 +3637,7 @@ export async function initArena(scene, world, config, options = {}) {
   pitWallMat.userData.envMapIntensityScale = 1.45;
   const pitWall = new THREE.Mesh(pitWallGeo, pitWallMat);
   pitWall.position.y = pitWallCenterY;
+  pitWall.add(cabinets);
   // * ARENA-PERF-01: pitWall and all its shaft/haze children live at y <= -3 m (strictly below
   // * the y = +0.001 m floor Reflector plane), so excluding it from the mirror pass is pixel-identical.
   registerMirrorExclude(pitWall);
@@ -3776,6 +3813,27 @@ export async function initArena(scene, world, config, options = {}) {
       rg.translate(0, worldToLocalY(ringBeamWorldYs[i]), 0);
       ringBeamParts.push(rg);
     }
+    // Bolt the meter backs to the wall and run shallow cable loops
+    // between ribs. Keep the curves behind the face of the steel.
+    for (let i = 0; i < RIB_COUNT; i++) {
+      const angle = (i + 0.5) * Math.PI / 8;
+      const at = (offset, y) => {
+        const r = pitInnerRadius - 0.28;
+        return new THREE.Vector3(Math.cos(angle + offset) * r, worldToLocalY(y), Math.sin(angle + offset) * r);
+      };
+      const cable = new THREE.CatmullRomCurve3([
+        at(-0.195, -3.94), at(-0.095, -4.42), at(0, i % 2 ? -5.17 : -4.81),
+        at(0.095, -4.5), at(0.195, -3.94),
+      ]);
+      ringBeamParts.push(new THREE.TubeGeometry(cable, 12, 0.085, 5, false));
+      if (i % 2 === 0) {
+        for (const y of [-5.5, -11]) {
+          const plate = new THREE.BoxGeometry(0.57, 1.04, 1.95);
+          plate.translate(pitInnerRadius - 0.21, worldToLocalY(y + 0.55), 0).rotateY(-angle);
+          ringBeamParts.push(plate);
+        }
+      }
+    }
     const mergedRingBeams = BufferGeometryUtils.mergeGeometries(ringBeamParts, false);
     ringBeamParts.forEach((g) => g.dispose());
     if (mergedRingBeams) bakeVerticalValueGradient(mergedRingBeams, 0x6a5a92, 0x120d1e);
@@ -3797,7 +3855,7 @@ export async function initArena(scene, world, config, options = {}) {
     pipeParts.push(mainPipe);
     const feedStub = new THREE.CylinderGeometry(0.11, 0.11, 1.35, 10);
     feedStub.rotateZ(Math.PI / 2);
-    feedStub.translate(-0.55, pipeH * 0.5, 0);
+    feedStub.translate(0.55, pipeH * 0.5, 0);
     pipeParts.push(feedStub);
     // * Bolted collar flanges at each ring-beam crossing along the pipe.
     for (let b = 0; b < ringBeamWorldYs.length; b += 1) {
@@ -3818,7 +3876,8 @@ export async function initArena(scene, world, config, options = {}) {
     pitPipeMesh.name = "classicPitServicePipes";
     pitPipeMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     for (let i = 0; i < PIPE_COUNT; i += 1) {
-      const a = (i / PIPE_COUNT) * Math.PI * 2 + Math.PI / PIPE_COUNT;
+      // Halfway between ribs in the bay opposite each meter.
+      const a = ((i + 0.75) / PIPE_COUNT) * Math.PI * 2;
       pitDummy.position.set(
         Math.cos(a) * pipeR,
         pipeCenterLocalY,
@@ -3959,7 +4018,7 @@ export async function initArena(scene, world, config, options = {}) {
     for (let r = 0; r < markerRingYs.length; r += 1) {
       const ly = worldToLocalY(markerRingYs[r]) + 0.55;
       for (let i = 0; i < markersPerRing; i += 1) {
-        // * Mid-bay azimuth (11.25° + 45°*i) sits strictly clear of both ribs (22.5°*k) and pipes (22.5°+45°*k).
+        // Mid-bay, alternating with the service pipes.
         const a = ((i + 0.25) / markersPerRing) * Math.PI * 2;
         pitDummy.position.set(Math.cos(a) * markerR, ly, Math.sin(a) * markerR);
         pitDummy.lookAt(0, ly, 0);
@@ -4089,6 +4148,7 @@ export async function initArena(scene, world, config, options = {}) {
   const ownedTextures = [
     pitSurfaceTex.map,
     bayMap,
+    back.material.map,
     pitSurfaceTex.normalMap,
     pitSurfaceTex.roughnessMap,
     vinylTex.map,
@@ -4117,6 +4177,7 @@ export async function initArena(scene, world, config, options = {}) {
     if (grooveResult) unregisterMirrorExclude(grooveResult.ringMesh);
     if (raveDecor.wearGroup) unregisterMirrorExclude(raveDecor.wearGroup);
     unregisterMirrorExclude(recordLabelMesh);
+    unregisterMirrorExclude(back);
     unregisterMirrorExclude(spindleRingMesh);
     unregisterMirrorExclude(pitWall);
     const sharedGeos = new Set(boothBuild.sharedGeometries);

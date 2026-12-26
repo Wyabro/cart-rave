@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // One static batch per distance range. Local +Z points offshore, +X follows the shore.
 // Bake the transforms once so railings, cables and individual rock faces cost no updates.
@@ -77,17 +78,58 @@ function batch() {
   return { at, box, beam, face, loft, finish };
 }
 
+function chamferedSection(y, a, cut) {
+  const b = a * cut;
+  return [[-a, y, -b], [-b, y, -a], [b, y, -a], [a, y, -b],
+    [a, y, b], [b, y, a], [-b, y, a], [-a, y, b]];
+}
+
+// Cast splash guards around the original square piles. Heights are relative
+// to the pile centre. The skirt has a broader shoulder than the launch bays.
+export function buildSundialPile(height, corner) {
+  const { loft, box, finish } = batch();
+  const r = corner ? 0.75 : 0.25;
+  const half = height / 2;
+  const steel = 0x687888, enamel = 0xf4deb0, oxide = 0xf17c32, seal = 0x283240;
+  const bands = corner ? [
+    [-half, 0.8, seal], [-1.43, 0.8, steel], [-1.22, 1.06, steel], [-1.1, 1.14, oxide],
+    [-0.77, 1.14, seal], [-0.70, 1.10, enamel], [-0.62, 1.10, steel],
+    [-0.02, 1.02, seal], [0.30, 0.83, steel], [0.55, 0.83, oxide],
+    [0.72, 1.22, steel], [1.39, 1.22, enamel], [1.49, 1.24, steel], [half, r, steel],
+  ] : [
+    [-half, 0.3, seal], [-3.64, 0.3, steel], [-3.42, 0.47, steel], [-3.28, 0.5, oxide],
+    [-2.87, 0.5, enamel], [-2.73, 0.5, steel], [-2.05, 0.46, seal],
+    [-1.75, 0.32, steel], [-1.69, 0.32, steel], [-1.63, r, steel], [half, r, steel],
+  ];
+  loft(bands.map(([y, a]) => chamferedSection(y, a, a === r ? 0.92 : 0.56)),
+    (layer, j) => layer === 0 && j % 2 ? steel : bands[layer][2]);
+  if (corner) {
+    // Seal the V where the two inclined skirt faces meet at the corner.
+    box(1.13, 1.94, 0, 0.46, 1.04, 1.5, oxide);
+    box(1.37, 1.9, 0, 0.08, 0.76, 1.31, seal);
+    for (const z of [-0.44, 0, 0.44]) box(1.43, 1.9, z, 0.1, 0.65, 0.18, enamel, 0, -0.31);
+    box(1.16, 2.42, 0, 0.54, 0.17, 1.62, enamel);
+    // Vertical rubbing strips stop just short of the salt line.
+    for (const z of [-0.4, 0.4]) box(1.06, -0.25, z, 0.13, 1.65, 0.15, seal);
+  }
+  return finish();
+}
+
 // Exposed edges catch salt and light. Recessed openings and the undersides of
 // beams stay dark. All service equipment sits below the lip or on the canopy.
 export function buildStationServices(radius, booth, low) {
   const { at, box, beam, face, loft, finish } = batch();
   const steel = 0x8495a6, enamel = 0xe0d5b6, oxide = 0xc56631, recess = 0x293245;
+  // The deep caissons show through the station on a low fall. A broad
+  // flared cap and a faded boot stripe carry the outer pile profile inward.
+  for (let i = 0; i < 4; i++) {
+    at(Math.PI / 8 + i * Math.PI / 2, 15, 0);
+    const colors = [recess, 0x995037, 0x514b57, steel, recess, steel];
+    loft([[-8, 2.6], [-4.97, 2.6], [-4.55, 2.6], [-3.03, 2.42], [-2.53, 3.22], [-0.55, 3.22]]
+      .map(([y, a]) => chamferedSection(y, a, 0.67)), layer => colors[layer]);
+  }
   const span = radius * Math.tan(Math.PI / 8);
   for (let i = 0; i < 8; i++) {
-    // Adjacent flats share a single sleeve on the existing corner pylon.
-    at(i * Math.PI / 4 + Math.PI / 8, radius / Math.cos(Math.PI / 8) - 1.8, 0);
-    box(0, -3.25, 0, 1.9, 0.55, 1.96, steel);
-    box(0, -4.82, 0, 1.72, 0.24, 1.78, oxide);
     at(i * Math.PI / 4, radius, 0);
     box(0, -0.49, 0, span * 2, 0.15, 0.19, steel);
     box(0, -2.67, -1.14, 2 * span - 1, 0.23, 0.34, oxide);
@@ -106,18 +148,39 @@ export function buildStationServices(radius, booth, low) {
         box(s * offset, -1.5, -0.51, 0.38, 2.1, 0.25, enamel, 0, 0.45);
       }
     }
-    // Oil cooler under each flat, with a recessed louvre grille.
-    box(0, -1.52, -0.42, 4.4, 1.65, 1.12, steel);
+    // Four observation ports look out between the berths. Under the
+    // launch gaps, alternate louvred air returns and split power units.
+    const port = i % 2 === 1;
+    box(0, -1.52, -0.42, 4.4, 1.65, 1.12, port ? enamel : steel);
     box(0, -1.53, 0.17, 3.9, 1.24, 0.1, recess);
-    if (!low) {
+    if (port) {
+      box(0, -1, 0.28, 4.14, 0.15, 0.5, oxide);
+      box(0, -2.01, 0.28, 4.14, 0.17, 0.46, steel);
+      if (!low) {
+        for (const s of [-1, 1]) box(0.64 * s, -1.5, 0.31, 0.068, 1, 0.14, steel);
+      }
+    } else if (i % 4 === 0) {
+      for (const s of [-1, 1]) {
+        box(0.94 * s, -1.55, 0.23, 1.76, 1.06, 0.4, oxide);
+        if (!low) box(1.54 * s, -1.55, 0.42, 0.18, 1.06, 0.15, enamel);
+      }
+    } else if (!low) {
       for (let j = 0; j < 5; j++) box(0, -1.97 + j * 0.22, 0.26, 3.8, 0.065, 0.16, steel, 0, 0.32);
       for (const s of [-1, 1]) box(s * 2.09, -1.54, 0.17, 0.14, 1.52, 0.1, oxide);
+    }
+    // Shallow ducts span the dark wedges under the rim lights.
+    for (const s of [-1, 1]) {
+      box(s * 5.23, -1.07, -0.14, 5.27, 0.52, 0.43, recess);
+      if (!low) box(s * 5.23, -0.79, -0.07, 5.4, 0.1, 0.47, steel);
     }
   }
   const { platformWidth: w, platformDepth: d, platformY: y } = booth;
   for (let i = 0; i < 4; i++) {
     at(i * Math.PI / 2, radius + booth.gapDistance + booth.rampLength + d / 2, y);
+    // Cranked launching sill. A deep, shaded header joins the two shoulders.
     box(0, -0.18, -d / 2, w, 0.13, 0.13, steel);
+    box(0, -0.62, 0.37 - d / 2, w - 1.1, 0.75, 0.78, recess);
+    box(0, -1.02, 0.27 - d / 2, w - 1.4, 0.15, 0.58, oxide);
     for (const s of [-1, 1]) {
       const x = s * (w / 2 - 0.4);
       for (const z of [d / 2 - 0.4, -d / 2 + 0.4]) {
@@ -126,7 +189,15 @@ export function buildStationServices(radius, booth, low) {
           [x - r, h, z - r], [x + r, h, z - r], [x + r, h, z + r], [x - r, h, z + r],
         ]), layer => layer === 0 ? recess : steel);
         box(x, -1.06, z, 0.76, 0.16, 0.76, oxide);
-        box(x, -y - 3.9, z, 0.72, 1.2, 0.72, steel);
+      }
+      // Battery trays on the east/west launches, open ventilated outriggers
+      // on the other two. Leave the water and the central X braces visible.
+      const battery = i % 2 === 0;
+      box(x, -0.72, 0, 0.72, 0.82, d - 1.2, battery ? steel : recess);
+      if (battery) {
+        for (const z of [-0.86, 0.86]) box(x, -1.26, z, 0.68, 0.47, 1.52, oxide);
+      } else if (!low) {
+        for (let j = -1; j <= 1; j++) box(x, -0.68 + j * 0.19, 0, 0.83, 0.086, 3.2, steel);
       }
       beam(x, -2.55, x * 0.53, -0.34, -d / 2 + 0.38, 0.19, enamel);
       box(s * w * 0.3, 0, -d / 2 - 0.015, 1.55, 0.32, 0.08, enamel);
@@ -146,18 +217,168 @@ export function buildStationServices(radius, booth, low) {
 // Keep the roof equipment with the canopy when it blocks the chase camera.
 export function buildBoothRoofEquipment({ platformWidth: w, platformDepth: d }) {
   const { box, finish } = batch();
-  const steel = 0x8495a6;
-  box(0, 0.1, -1.78, w * 0.98, 0.14, 0.17, 0xe0d5b6);
+  const steel = 0x8495a6, ivory = 0xffe6ae, oxide = 0xf87525, recess = 0x24283c;
+  // A folded instrument hood, with swept end plates following the solar rake.
+  const edge = w * 0.49;
+  box(0, 0.25, -1.99, 2 * edge, 0.83, 0.42, recess);
+  box(0, 0.69, -2.03, 2 * edge + 0.12, 0.11, 0.56, ivory);
+  box(0, -0.18, -2.04, 2 * edge, 0.11, 0.46, oxide);
   for (const s of [-1, 1]) {
-    box(s * (w / 2 - 0.4), 0.16, 0.22, 0.19, 0.2, d * 0.8, 0xc56631);
+    const x = s * (edge - 0.19);
+    box(x, 0.26, -2.05, 0.48, 0.82, 0.51, oxide);
+    box(x, 0.26, -0.03, 0.45, 0.71, d * 0.78, oxide, 0, 0.06);
+    box(x, 0.66, -0.05, 0.51, 0.13, d * 0.79, ivory, 0, 0.06);
+    box(x, 0.02, 1.94, 0.47, 0.43, 1.1, steel);
+    for (const z of [-1.48, 1.28]) {
+      box(x, 0.25 - z * 0.06, z, 0.53, 0.79, 0.11, recess, 0, 0.06);
+    }
+    // Reinforced cantilevers stay outboard of the launch opening.
+    box(x, -0.68, 1.03, 0.32, 0.34, 2.8, ivory, 0, 0.49);
+    box(x, -1.43, 2.17, 0.37, 2.87, 0.43, oxide);
+    box(x, -1.40, 2.17, 0.39, 0.28, 0.46, ivory);
   }
-  // Sloped solar laminates with pale aluminium mullions.
+  // The backs of the hoods are visible at the launch and on high jumps.
+  box(0, 0.17, 2.28, 6.02, 0.52, 0.19, recess);
+  box(0, 0.46, 2.28, 6.05, 0.09, 0.25, ivory);
+  // Solar glass, fully clear of the pressed roof and supported along both edges.
+  box(0, 0.49, -1.21, 5.28, 0.22, 0.19, steel);
+  box(0, 0.66, 0.65, 5.28, 0.6, 0.2, steel);
   for (let j = -2; j <= 2; j++) {
-    box(j * 1.04, 0.39, -0.28, 1, 0.09, 2.05, 0x475581, 0, -0.23);
-    box(j * 1.04 + 0.5, 0.42, -0.28, 0.04, 0.08, 2.05, steel, 0, -0.23);
+    box(j * 1.04, 0.79, -0.28, 1, 0.09, 2.05, 0x3d507a, 0, -0.22);
+    box(j * 1.04 + 0.5, 0.82, -0.28, 0.04, 0.08, 2.05, steel, 0, -0.22);
   }
-  box(0, 0.34, 0.69, 5.28, 0.54, 0.15, steel);
   return finish();
+}
+
+// Backlit glass, enamel and inset work lamps share one mipmapped atlas.
+// The roof faces ride with the camera-hidden hoods. The sill and hull stay put.
+export function buildStationSigns(radius, booth, low) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = low ? 512 : 1024;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(canvas.width / 1024, canvas.height / 1024);
+  const amber = "#ffb339", pearl = "#fff1ba", ink = "#282232";
+  const rect = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  rect(0, 0, 1024, 1024, ink);
+  // Slotted setting sun cut by the shadow of the dial.
+  function emblem(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(r, r);
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.clip();
+    rect(-1, -1, 2, 2, amber);
+    for (let i = 0; i < 4; i++) rect(-1, i * 0.24, 2, 0.085, ink);
+    ctx.beginPath();
+    ctx.moveTo(-0.55, 0.06);
+    ctx.lineTo(0.4, -1);
+    ctx.lineTo(0.09, 0.06);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 113px Arial";
+  ctx.fillStyle = pearl;
+  ctx.fillText("SUNDIAL", 583, 72);
+  emblem(233, 67, 53);
+  for (let i = 0; i < 6; i++) {
+    const h = i % 3 === 0 ? 35 : 18;
+    for (const x of [31 + 22 * i, 993 - 22 * i]) rect(x, 68 - h / 2, 7, h, amber);
+  }
+
+  // Each number matches the stencil in its driving lane.
+  for (let i = 0; i < 4; i++) {
+    const y = 152 + i * 132;
+    for (let x = 0; x < 2; x++) {
+      const start = x ? 657 : 24;
+      rect(start, y + 29, 343, 64, "#140f19");
+      rect(start + 5, y + 37, 333, 47, "#a14f27");
+      for (let j = 0; j < 8; j++) {
+        rect(start + 10 + j * 41, y + 41, 36, 37, j === 2 + i ? amber : pearl);
+      }
+    }
+    rect(404, y + 4, 216, 114, amber);
+    ctx.font = "900 128px Arial";
+    ctx.fillStyle = ink;
+    ctx.fillText("0" + (i + 1), 512, y + 72);
+    rect(416, y + 62, 192, 4, amber);
+  }
+  // Sectioned glass on the inspection gallery. Deep reveals, mullions and
+  // reflected ceiling lights read as a single warm slit from the far side.
+  for (let i = 0; i < 9; i++) {
+    const x = i * 112 + 13;
+    const pane = ctx.createLinearGradient(0, 697, 0, 818);
+    pane.addColorStop(0, "#442638");
+    pane.addColorStop(0.25, i % 4 === 0 ? "#925348" : "#f09a49");
+    pane.addColorStop(1, "#361d2d");
+    rect(x, 697, 101, 121, pane);
+    rect(x + 12, 714, 76, 9, i % 4 === 0 ? "#a25032" : pearl);
+    rect(x, 781, 101, 6, ink);
+    rect(x + 7, 774, 35, 44, "#3e2631");
+    rect(x + 58, 796, 31, 22, "#241a27");
+  }
+  rect(12, 852, 1000, 142, "#8d3b24");
+  for (let i = 0; i < 28; i++) {
+    const h = i % 7 === 0 ? 89 : 38;
+    rect(36 + i * 35, 859, 10, h, "#ffc660");
+  }
+  rect(14, 960, 996, 17, pearl);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const material = new THREE.MeshBasicMaterial({ map });
+  // Facing local +Z by default. Turn the inward faces through pi so the
+  // wordmark and bay numerals read left to right from the cart.
+  const panels = [];
+  function plate(w, h, x, y, z, top, height, yaw, angle = 0, distance = 0) {
+    const g = new THREE.PlaneGeometry(w, h);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < 4; i++) {
+      uv.setXY(i, 0.01 + 0.98 * uv.getX(i), 1 - (top + (1 - uv.getY(i)) * height) / 1024);
+    }
+    g.rotateY(yaw).translate(x, y, z + distance).rotateY(angle);
+    panels.push(g);
+  }
+  function flush() {
+    const merged = mergeGeometries(panels);
+    for (const g of panels) g.dispose();
+    panels.length = 0;
+    return merged;
+  }
+  plate(5.92, 0.745, 0, 0.248, -2.21, 4, 126, Math.PI);
+  for (const s of [-1, 1]) {
+    plate(2.55, 0.37, s * (booth.platformWidth * 0.49 + 0.046), 0.26, -0.1, 846, 154, s * Math.PI / 2);
+  }
+  plate(5.76, 0.35, 0, 0.18, 2.39, 846, 154, 0);
+  const roof = flush();
+  for (let i = 0; i < 8; i++) {
+    const yaw = Math.PI / 2 - i * Math.PI / 4;
+    if (i % 2) plate(3.82, 0.88, 0, -1.5, 0.24, 689, 137, 0, yaw, radius);
+    for (const s of [-1, 1]) {
+      if (i % 4 === 0) plate(1.05, 0.42, s * 0.79, -1.51, 0.44, 844, 156, 0, yaw, radius);
+      // Shorter glass packs on the shaded side of each launch.
+      const bank = s === 1 || i % 2 ? 5.03 : 3.4;
+      plate(bank, 0.38, s * 5.23, -1.08, 0.09, 689, 137, 0, yaw, radius);
+    }
+  }
+  const bay = radius + booth.gapDistance + booth.rampLength;
+  for (let i = 0; i < 4; i++) {
+    const yaw = Math.PI / 2 - i * Math.PI / 2;
+    if (i % 2 === 0) {
+      for (const s of [-1, 1]) {
+        plate(3.25, 0.52, s * (booth.platformWidth / 2 - 0.028), booth.platformY - 0.7,
+          booth.platformDepth / 2, 689, 137, s * Math.PI / 2, yaw, bay);
+      }
+    }
+    plate(5.19, 0.63, 0, booth.platformY - 0.62, -0.039, 152 + 132 * i, 122, Math.PI, yaw, bay);
+  }
+  return { map, material, roof, fixed: flush() };
 }
 
 // A shelf of columnar basalt. The tilted bedding planes continue across the

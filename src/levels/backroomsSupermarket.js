@@ -16,6 +16,7 @@
 // it unchanged.
 
 import * as THREE from "three";
+import { buildServiceStructure, buildServiceAtlas, shelfShipment, SHAFT_REVEAL } from "./storeService.js";
 import { makeRng, buildStoreRoughness, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV } from "./storeStaging.js";
 export { buildBoothStagingAtlasTexture };
 import { buildStoreCartonMap, buildStoreTileTexture, createStoreEffects } from "./storeEffects.js";
@@ -1919,81 +1920,19 @@ function buildFallContainment(world) {
   return [body];
 }
 
-/**
- * Builds one square corner void: black shaft + unique sub-room beat per hole.
- * Looking down (and falling in) should feel wrong in four different ways.
- *
- * Variants (by hole index):
- *   0 — shelf unit + pillar (classic liminal)
- *   1 — endless shelf corridor receding into black
- *   2 — floating dead cart silhouette (comedy horror)
- *   3 — broken escalator steps + lonely bright tube
- *
- * @param {number} cx Void center X.
- * @param {number} cz Void center Z.
- * @param {THREE.Material} shaftMat Shared black shaft material.
- * @param {{
- *   nearSilhouette: THREE.Material,
- * }} subRoomMats Shared sub-room materials.
- * @param {number} [variant=0] 0–3
- * @returns {{ group: THREE.Group, geometries: THREE.BufferGeometry[] }}
- */
-function buildSquareVoid(cx, cz, shaftMat, subRoomMats, variant = 0) {
-  const group = new THREE.Group();
-  const geometries = [];
-  const v = ((variant % 4) + 4) % 4;
-
-  // Shaft hugs the opening: floor vertices snap onto the exact hole square (see
-  // buildFloorGeometry), so the shaft only needs a small margin — and its top tucks
-  // below the chamfer lip so black never bleeds over the tile at grazing angles.
-  const shaftOuter = HOLE_SIZE + 0.1;
-  const shaftTopY = FLOOR_BOTTOM_Y + 0.01;
-  const shaftGeo = new THREE.BoxGeometry(shaftOuter, HOLE_DEPTH, shaftOuter, 1, 16, 1);
-  shadeDrop(shaftGeo, shaftOuter, HOLE_DEPTH, 0.075);
-  geometries.push(shaftGeo);
-  const shaft = new THREE.Mesh(shaftGeo, shaftMat);
-  shaft.position.set(cx, shaftTopY - HOLE_DEPTH / 2, cz);
-  group.add(shaft);
-
-  // Near-lip silhouettes — variant-tinted so looking *down* from play level previews the beat.
-  const nearY = FLOOR_TOP_Y - 2.4;
-  if (v === 0) {
-    const nearShelfGeo = new THREE.BoxGeometry(1.15, 1.4, 0.45);
-    const nearStubGeo = new THREE.BoxGeometry(0.55, 1.9, 0.55);
-    geometries.push(nearShelfGeo, nearStubGeo);
-    const nearShelf = new THREE.Mesh(nearShelfGeo, subRoomMats.nearSilhouette);
-    nearShelf.position.set(cx + 1.4, nearY, cz - 1.1);
-    nearShelf.rotation.y = -0.4;
-    group.add(nearShelf);
-    const nearStub = new THREE.Mesh(nearStubGeo, subRoomMats.nearSilhouette);
-    nearStub.position.set(cx - 1.5, nearY - 0.2, cz + 1.3);
-    group.add(nearStub);
-  } else if (v === 1) {
-    const nearShelfGeo = new THREE.BoxGeometry(1.3, 1.5, 0.4);
-    geometries.push(nearShelfGeo);
-    for (let i = 0; i < 3; i += 1) {
-      const s = new THREE.Mesh(nearShelfGeo, subRoomMats.nearSilhouette);
-      s.position.set(cx - 1.2 + i * 1.2, nearY - 0.1, cz - 0.8 - i * 0.35);
-      group.add(s);
-    }
-  } else if (v === 2) {
-    const cartGeo = new THREE.BoxGeometry(0.9, 0.55, 1.1);
-    geometries.push(cartGeo);
-    const cart = new THREE.Mesh(cartGeo, subRoomMats.nearSilhouette);
-    cart.position.set(cx, nearY - 0.3, cz);
-    cart.rotation.set(0.4, 0.5, 0.2);
-    group.add(cart);
-  } else {
-    const stepGeo = new THREE.BoxGeometry(1.4, 0.18, 0.45);
-    geometries.push(stepGeo);
-    for (let i = 0; i < 3; i += 1) {
-      const step = new THREE.Mesh(stepGeo, subRoomMats.nearSilhouette);
-      step.position.set(cx, nearY - 0.5 - i * 0.35, cz + 0.6 - i * 0.4);
-      group.add(step);
-    }
-  }
-
-  return { group, geometries };
+// The four shafts use one open lining. Removing the lid also keeps the
+// ceiling and the suction rim visible when a cart looks back up.
+export function buildShaftLining() {
+  const width = HOLE_SIZE + SHAFT_REVEAL * 2;
+  const shaft = new THREE.BoxGeometry(width, HOLE_DEPTH, width, 1, 16, 1);
+  const lid = shaft.groups[2]; // BoxGeometry +Y face
+  const index = Array.from(shaft.index.array);
+  index.splice(lid.start, lid.count);
+  shaft.clearGroups();
+  shaft.setIndex(index);
+  shadeDrop(shaft, width, HOLE_DEPTH, 0.24);
+  shaft.translate(0, FLOOR_BOTTOM_Y + 0.01 - HOLE_DEPTH / 2, 0);
+  return shaft;
 }
 
 // ===== Surrounding void pit (fills the floor → wall gap with darkness) =====
@@ -2024,7 +1963,7 @@ function shadeDrop(geometry, width, height, strength) {
  * * through the side of the arena. Do not re-file that; do keep the two rings in lockstep.
  *
  * @param {THREE.Texture} concreteTex
- * @returns {{ group: THREE.Group, geometries: THREE.BufferGeometry[], materials: THREE.Material[] }}
+ * @returns {{ group: THREE.Group, geometries: THREE.BufferGeometry[], materials: THREE.Material[], textures: THREE.Texture[] }}
  */
 function buildPit(concreteTex) {
   const group = new THREE.Group();
@@ -2086,7 +2025,7 @@ function buildPit(concreteTex) {
   };
 
   addCliffRing(ARENA_HALF);
-  return { group, geometries, materials };
+  return { group, geometries, materials, textures: [] };
 }
 
 // ===== Perimeter walls (drywall + baseboard + pillars + worn shelves) =====
@@ -3016,7 +2955,6 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  */
 function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed = false) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const shelfRng = makeRng(0x54e1f001);
 
   const baseboardParts = [];
   const voidLipParts = [];
@@ -3026,6 +2964,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
   const shelfBoxBlueParts = [];
   const shelfBoxBeigeParts = [];
   const signageParts = [];
+  const rackLamps = [[], [], [], []];
 
   const group = new THREE.Group();
   const ownedGeometries = [];
@@ -3095,7 +3034,6 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
   const SHELF_UV_METERS = 1.0;
   const CONCRETE_UV_METERS = 2.0;
   const boardThickness = 0.12;
-  const boxH = 0.9;
   const levelGapFull = (WALL_HEIGHT * 0.62 - 1.0) / SHELF_LEVELS_FULL;
   const levelGapSparse = (WALL_HEIGHT * 0.45 - 1.0) / SHELF_LEVELS_SPARSE;
   const SHELF_BOX_SPACING = 1.7;
@@ -3134,10 +3072,10 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
       const [jpx, , jpz] = toWorld(a, 11.88, -(0.24 / 2 + WALL_DECOR_INSET + 0.04));
       pushBox(baseboardParts, jsx, 0.68, jsz, jpx, 11.88, jpz, unitBox);
     }
-    // Thicker void-lip band under the baseboard — reinforces the walls dropping into black.
+    // Recessed shadow line under the baseboard.
     {
       const [sx, sz] = wDim(WALL_SPAN, 0.55);
-      const lipH = 1.6;
+      const lipH = 0.44;
       const [px, , pz] = toWorld(0, -lipH / 2, -(0.55 / 2 + WALL_DECOR_INSET));
       pushBox(voidLipParts, sx, lipH, sz, px, -lipH / 2, pz, unitBox);
     }
@@ -3176,7 +3114,6 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
       [3, [{ a: 6, halfW: 1.95 }]],
     ]);
     const cutouts = DOORWAY_CUTOUTS.get(side) ?? [];
-    const hitsCutout = (a, pad = 0) => cutouts.some((c) => Math.abs(a - c.a) < c.halfW + pad);
 
     const fullBay = FULL_SHELF_SIDES.has(side);
     const sparseBay = SPARSE_SHELF_SIDES.has(side);
@@ -3186,28 +3123,97 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
       const shelfDepth = fullBay ? SHELF_DEPTH : SHELF_DEPTH * 0.75;
       const shelfCenterOut = -(shelfDepth / 2 + WALL_DECOR_INSET);
       const uprightStep = fullBay ? SHELF_BOX_SPACING * 3 : SHELF_BOX_SPACING * 4.5;
-      const skipThreshold = fullBay ? 3 : 6; // sparse: more empty slots
-
-      // Vertical uprights — full height, void fade at bottom (skipped across doorways).
-      for (let a = -WALL_SPAN / 2 + 6; a <= WALL_SPAN / 2 - 6; a += uprightStep) {
-        if (hitsCutout(a, 0.25)) continue;
-        const [sx, sz] = wDim(0.16, shelfDepth);
-        const [px, py, pz] = toWorld(a, wallCenterY, shelfCenterOut);
-        pushFadeBox(shelfWoodParts, sx, wallFullHeight, sz, px, py, pz, unitBox, shelfWoodBaseRgb, SHELF_UV_METERS);
+      const trim = (x, y, out, w, h, depth, tint) => {
+        const [sx, sz] = wDim(w, depth);
+        const [px, , pz] = toWorld(x, y, -out);
+        pushFadeBox(shelfWoodParts, sx, h, sz, px, y, pz, unitBox, tint, SHELF_UV_METERS);
+      };
+      const steel = [0.17, 0.18, 0.16];
+      const ochre = [0.87, 0.48, 0.16];
+      const edge = shelfDepth + WALL_DECOR_INSET;
+      const posted = new Map();
+      // Continue the aged departmental stripe behind the racks. Leave
+      // the upper wallpaper and its ceiling leaks exposed.
+      const band = fullBay ? [0.21, 0.29, 0.27] : [0.35, 0.23, 0.17];
+      trim(0, 10.73, 0.063, WALL_HALF * 2, 0.62, 0.026, band);
+      trim(0, 10.22, 0.063, WALL_HALF * 2, 0.11, 0.026, ochre);
+      // Both jambs take the same kick guards as the end of a pallet rack.
+      for (const door of cutouts) {
+        for (const offset of [-1.57, 1.57]) {
+          trim(door.a + offset, 2.56, 0.52, 0.28, 5.12, 0.94, steel);
+          trim(door.a + offset, 0.69, 1.02, 0.31, 1.36, 0.16, ochre);
+        }
+        trim(door.a, 5.24, 0.62, 3.72, 0.33, 1.18, steel);
+        trim(door.a, 5.12, 1.23, 3.45, 0.085, 0.08, ochre);
       }
 
-      // Horizontal boards + faded product boxes per level.
-      // * SHELF-RAIL-1: each 114 m board reads as bolted sections — split into bays
-      // * with a 4 cm seam gap (sub-visual itself; the per-bay UV restart is what
-      // * reads at distance). Bay count tracks the upright rhythm so sections land
-      // * between posts. Same shelfWoodParts bucket → still one merged geometry.
-      const boardLen = WALL_SPAN - 10;
-      const boardSeamGap = 0.04;
-      const bayCount = Math.max(2, Math.round(boardLen / uprightStep));
-      const bayLen = (boardLen - boardSeamGap * (bayCount - 1)) / bayCount;
+      // Vary the skyline in groups, but run each post up to the taller
+      // neighbour so the ends of every shelf have real bearing.
+      const tiers = b => shelfLevels - (Math.floor(b / 2 + side) % 4 === 1 ? 1 : 0);
+      function dressBay(b, lo, hi) {
+        const mid = (lo + hi) / 2, span = hi - lo;
+        const top = 1 + (tiers(b) - 1) * levelGap + 1.68;
+        const frame = (b + side) % 5 < 2 ? [0.29, 0.34, 0.32] : [0.46, 0.39, 0.27];
+        for (const a of [lo, hi]) {
+          const key = Math.round(a * 4);
+          const post = posted.get(key);
+          if (!post || top > post.height) posted.set(key, { a, height: top });
+        }
+        trim(mid, 0.49, edge - 0.26, span, 0.91, 0.14, steel);
+        trim(mid, top, edge - 0.32, span, 0.4, 0.66, frame);
+        trim(mid, top - 0.15, edge + 0.035, span, 0.09, 0.07, ochre);
+        if ((b + side) % 3 !== 0) {
+          // Faded fibreboard backing. Bake a dark shadow at the top
+          // beneath the cap, leaving open bays against the wallpaper.
+          trim(mid, top / 2, 0.16, span, top, 0.14, frame);
+          const g = shelfWoodParts.at(-1);
+          const { position, color } = g.attributes;
+          for (let i = 0; i < position.count; i++) {
+            if (position.getY(i) > top - 0.1) color.setXYZ(i, 0.09, 0.08, 0.065);
+          }
+        }
+        if (span > 3 && (b + side) % 4 === 2) {
+          const width = Math.min(3.26, span - 0.6);
+          // Recessed fixture under the rolled cap. Its spill is baked
+          // into the nearest stock below, without another scene light.
+          trim(mid, top - 0.29, edge - 0.06, width + 0.26, 0.22, 0.58, steel);
+          trim(mid, top - 0.37, edge + 0.19, width, 0.105, 0.12, [3.2, 3.1, 2.6]);
+          rackLamps[side].push({ mid, top, span });
+        }
+        if (span > 3 && (b + side) % 3 === 1 && (b + side) % 4 !== 2) {
+          const slot = (Math.floor(b / 3) + side) % 4;
+          trim(mid, top, edge + 0.1, 1.72, 1.11, 0.1, steel);
+          const [px, , pz] = toWorld(mid, top, -edge - 0.165);
+          pushSignQuad(1.65, 1.03, px, top, pz, faceYaw, slot / 4 + 0.006, slot / 4 + 0.244, 0.28, 0.96);
+        }
+      }
+
+      function stockBay(b, level, lo, hi, boardY) {
+        const cartons = [shelfBoxRedParts, shelfBoxBlueParts, shelfBoxBeigeParts];
+        for (const load of shelfShipment(side, b, level, lo, hi)) {
+          const { a, width, height, depth, kind, color, yaw } = load;
+          const [sx, sz] = wDim(width, depth);
+          const [x, , z] = toWorld(a, 0, shelfCenterOut);
+          const base = boardY + boardThickness / 2;
+          const skid = kind === "skid";
+          const boxY = base + (skid ? 0.18 : 0);
+          pushOrientedBox(cartons[color], sx, height, sz, x, boxY + height / 2, z, 0, skid ? 0 : yaw, 0);
+          if (kind === "pair") {
+            pushOrientedBox(cartons[color], sx * 0.94, height, sz * 0.96, x, base + height * 1.5, z, 0, -yaw, 0);
+          } else if (skid) {
+            trim(a, base + 0.09, -shelfCenterOut, width + 0.12, 0.18, depth + 0.16, [0.54, 0.37, 0.2]);
+            for (const sign of [-1, 1]) {
+              trim(a + sign * width * 0.31, boxY + height / 2, -shelfCenterOut, 0.085, height + 0.02, depth + 0.04, steel);
+            }
+          } else if (kind === "file" || kind === "tray") {
+            trim(a, base + height, -shelfCenterOut, width + 0.09, 0.12, depth + 0.09, kind === "file" ? shelfWoodBaseRgb : steel);
+          }
+        }
+      }
+
       // Compute clean horizontal shelf board segments trimmed around any doorway cutouts.
       const subtractCutouts = (segMin, segMax) => {
-        let segs = [[segMin, segMax]];
+        let segs = [[Math.max(-53.6, segMin), Math.min(53.6, segMax)]];
         for (const c of cutouts) {
           const next = [];
           const cMin = c.a - c.halfW;
@@ -3225,13 +3231,24 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
         return segs;
       };
 
+      // Horizontal boards + faded product boxes per level.
+      // * SHELF-RAIL-1: each 114 m board reads as bolted sections — split into bays
+      // * with a 4 cm seam gap (sub-visual itself; the per-bay UV restart is what
+      // * reads at distance). Bay count tracks the upright rhythm so sections land
+      // * between posts. Same shelfWoodParts bucket → still one merged geometry.
+      const boardLen = WALL_SPAN - 10;
+      const boardSeamGap = 0.04;
+      const bayCount = Math.max(2, Math.round(boardLen / uprightStep));
+      const bayLen = (boardLen - boardSeamGap * (bayCount - 1)) / bayCount;
       for (let lvl = 0; lvl < shelfLevels; lvl += 1) {
         const boardY = 1.0 + lvl * levelGap;
         for (let b = 0; b < bayCount; b += 1) {
+          if (lvl >= tiers(b)) continue;
           const b0 = -boardLen / 2 + b * (bayLen + boardSeamGap);
           const b1 = b0 + bayLen;
           for (const [s0, s1] of subtractCutouts(b0, b1)) {
             const segLen = s1 - s0;
+            if (segLen < 0.53) continue;
             const segMid = (s0 + s1) * 0.5;
             const [bsx, bsz] = wDim(segLen, shelfDepth);
             const [bpx, bpy, bpz] = toWorld(segMid, boardY, shelfCenterOut);
@@ -3239,30 +3256,15 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
             // Subtle faded off-white shelf-edge price channel along each unobstructed board lip.
             const [tpx, , tpz] = toWorld(segMid, boardY, -(shelfDepth + WALL_DECOR_INSET + 0.02));
             pushSignQuad(segLen, 0.09, tpx, boardY, tpz, faceYaw, 0.02, 0.98, 0.04, 0.22);
+            if (lvl === 0) dressBay(b, s0, s1);
+            stockBay(b, lvl, s0, s1, boardY);
           }
         }
-
-        for (let a = -WALL_SPAN / 2 + 7; a <= WALL_SPAN / 2 - 7; a += SHELF_BOX_SPACING) {
-          if (hitsCutout(a, 0.65)) continue;
-          const slotHash = (((lvl * 7 + Math.round(a) * 13 + side * 41) % 10) + 10) % 10;
-          if (slotHash < skipThreshold) continue;
-          // Deterministic warehouse stock jitter: subtle width/height/depth, along-slide & yaw.
-          const jW = 0.9 + shelfRng() * 0.22;
-          const jH = 0.86 + shelfRng() * 0.24;
-          const jD = 0.88 + shelfRng() * 0.2;
-          const jAlong = (shelfRng() - 0.5) * 0.24;
-          const jOut = (shelfRng() - 0.5) * 0.16;
-          const jYaw = (shelfRng() - 0.5) * 0.26;
-          const curH = boxH * jH;
-          const boxY = boardY + boardThickness / 2 + curH / 2;
-          const [sx, sz] = wDim(1.1 * jW, (fullBay ? 0.95 : 0.7) * jD);
-          const [px, py, pz] = toWorld(a + jAlong, boxY, shelfCenterOut + 0.15 + jOut);
-          const pick = (((lvl + Math.round(a)) % 3) + 3) % 3;
-          const list = pick === 0
-            ? shelfBoxRedParts
-            : pick === 1 ? shelfBoxBlueParts : shelfBoxBeigeParts;
-          pushOrientedBox(list, sx, curH, sz, px, py, pz, 0, jYaw, 0);
-        }
+      }
+      for (const { a, height } of posted.values()) {
+        trim(a, height / 2, -shelfCenterOut, 0.19, height, shelfDepth, steel);
+        trim(a, 0.62, edge - 0.04, 0.32, 1.24, 0.34, ochre);
+        if (detailed) trim(a, height / 2, edge + 0.02, 0.075, height, 0.06, shelfWoodBaseRgb);
       }
 
       // Sparse walls: one genuinely slumped shelf plank resting solidly on a tipped carton
@@ -3270,12 +3272,12 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
       if (sparseBay) {
         const tipA = side === 1 ? -28 : 18;
         const [tsx, tsz] = wDim(1.45, shelfDepth * 0.86);
-        const [tpx, , tpz] = toWorld(tipA, 1.88, shelfCenterOut + 0.08);
+        const [tpx, , tpz] = toWorld(tipA, 1.922, shelfCenterOut + 0.08);
         const plank = unitBox.clone();
         plank.scale(tsx, 0.12, tsz);
         if (alongIsX) plank.rotateZ(0.24);
         else plank.rotateX(0.24);
-        plank.translate(tpx, 1.88, tpz);
+        plank.translate(tpx, 1.922, tpz);
         const pPos = plank.attributes.position;
         const pCol = new Float32Array(pPos.count * 3);
         for (let vi = 0; vi < pPos.count; vi += 1) {
@@ -3288,7 +3290,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
         shelfWoodParts.push(plank);
         // Tipped carton seated cleanly atop the y = 1.0 bottom shelf supporting the slumped plank.
         const [bpx, , bpz] = toWorld(tipA + 0.35, 1.38, shelfCenterOut + 0.16);
-        pushOrientedBox(shelfBoxBeigeParts, 0.84, 0.64, 0.64, bpx, 1.38, bpz, 0.06, 0.34, -0.08);
+        pushOrientedBox(shelfBoxBeigeParts, 0.84, 0.64, 0.64, bpx, 1.38, bpz, 0, 0.22, 0);
       }
     }
 
@@ -3394,7 +3396,15 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
       const strength = kind === "dead" ? 0 : kind === "lit" ? 1 : 0.42;
       const light = strength * (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1, spacing / 2));
       const top = normal.getY(i);
-      const gain = light * (0.55 + Math.min(1, y / 9));
+      let gain = light * (0.55 + Math.min(1, y / 9));
+      const alongX = Math.abs(z) > Math.abs(x);
+      const side = alongX ? (z > 0 ? 0 : 1) : (x > 0 ? 2 : 3);
+      const a = alongX ? Math.sign(z) * x : -Math.sign(x) * z;
+      for (const fixture of rackLamps[side]) {
+        if (fixture.top < y) continue;
+        const dist = Math.abs(a - fixture.mid) / (fixture.span / 2);
+        if (dist < 1) gain += (1 - dist * dist) * Math.exp((y - fixture.top) / 2.35) * 1.48;
+      }
       if (color) {
         // Keep the existing painted wood tint and fade into the void.
         const edge = top < -0.5 ? 0.55 : 0.82 + gain * 1.65;
@@ -3546,7 +3556,7 @@ export function buildStoreroomsPitDressingGeometry() {
   const parts = [];
 
   const OUT = PIT_DRESSING_OUT;
-  const BOTTOM = -16;
+  const BOTTOM = PIT_FLOOR_Y;
   // True silhouettes — dark enough that they read as shapes in the fog, not lit walls.
   const gondolaBaseRgb = /** @type {[number, number, number]} */ ([0.155, 0.15, 0.135]);
   const gondolaShelfRgb = /** @type {[number, number, number]} */ ([0.215, 0.205, 0.185]);
@@ -3616,7 +3626,7 @@ export function buildStoreroomsPitDressingGeometry() {
       const [coreX, coreZ] = dim(0.77, gLen - 0.46);
       addPart(coreX, -BOTTOM, coreZ, px, BOTTOM / 2, pz, gondolaBaseRgb);
       const [beamX, beamZ] = dim(1.14, gLen - 0.02);
-      for (const y of [-0.13, -2.7, -5.4, -8.1, -10.8, -13.5]) {
+      for (const y of [-0.13, -3, -6, -9, -12, -15, -18, -21]) {
         addPart(beamX, 0.16, beamZ, px, y, pz, metalRgb);
       }
       for (const wing of [-1, 1]) {
@@ -3680,7 +3690,10 @@ export function buildStoreroomsPitDressingGeometry() {
       const [px, , pz] = toWorld(palA, 0, o);
       // Dark pit plinth beneath the skid.
       const [csx, csz] = dim(1.22, 1.22);
-      addPart(csx, 0.0 - BOTTOM, csz, px, (0.0 + BOTTOM) / 2, pz, gondolaBaseRgb);
+      addPart(csx, -BOTTOM, csz, px, BOTTOM / 2, pz, gondolaBaseRgb);
+      for (const y of [-0.22, -6, -12, -18]) {
+        addPart(1.25, 0.36, 1.25, px, y, pz, gondolaShelfRgb);
+      }
 
       // Lower slatted wooden skid (3 runners + top deck).
       for (const rOff of [-0.52, 0, 0.52]) {
@@ -3716,7 +3729,14 @@ export function buildStoreroomsPitDressingGeometry() {
     const [cx, , cz] = toWorld(30, 0, o);
 
     // Conveyor cabinet base (reaches down to BOTTOM).
-    addPart(3.2, 0.90 - BOTTOM, 0.80, cx, (0.90 + BOTTOM) / 2, cz, checkoutRgb);
+    addPart(3.2, 0.9, 0.8, cx, 0.45, cz, checkoutRgb);
+    addPart(3.03, -BOTTOM, 0.66, cx, BOTTOM / 2, cz, checkoutRgb);
+    for (const x of [-1.51, 0, 1.51]) {
+      addPart(0.17, -BOTTOM, 0.77, cx + x, BOTTOM / 2, cz, metalRgb);
+    }
+    for (const y of [-0.15, -3, -6, -9, -12, -15, -18]) {
+      addPart(3.2, 0.26, 0.80, cx, y, cz, gondolaShelfRgb);
+    }
     // Dark recessed conveyor belt deck + raised side curb rails.
     addPart(2.08, 0.06, 0.60, cx + 0.48, 0.93, cz, beltRgb);
     for (const zOff of [-0.36, 0.36]) {
@@ -3739,11 +3759,14 @@ export function buildStoreroomsPitDressingGeometry() {
     addPart(0.06, 1.45, 0.06, cx - 1.46, 1.70, cz - 0.28, metalRgb);
     addPart(0.24, 0.26, 0.24, cx - 1.46, 2.52, cz - 0.28, registerRgb);
 
+    // Folded footplate for the queue post, cantilevered off the register plinth.
+    addPart(0.8, 0.12, 0.34, cx + 1.96, -0.06, cz + 0.23, metalRgb);
+    addPart(0.5, 0.16, 0.18, cx + 1.8, -0.20, cz + 0.25, checkoutRgb);
     // Leaning queue stanchion with weighted base disc + top retractable-belt reel cap
     // (rotateZ(+0.55) leans the top toward -X against the conveyor edge: dx = -sin(0.55)*0.54).
-    addPart(0.28, 0.08, 0.28, cx + 2.16, 0.04, cz + 0.30, metalRgb);
-    pushTitledFadeBox(0.07, 1.08, 0.07, cx + 1.88, 0.48, cz + 0.30, 0, 0, 0.55, metalRgb);
-    pushTitledFadeBox(0.13, 0.15, 0.13, cx + 1.60, 0.94, cz + 0.30, 0, 0, 0.55, gondolaBaseRgb);
+    addPart(0.28, 0.08, 0.28, cx + 2.16, 0.04, cz + 0.24, metalRgb);
+    pushTitledFadeBox(0.07, 1.08, 0.07, cx + 1.88, 0.52, cz + 0.24, 0, 0, 0.55, metalRgb);
+    pushTitledFadeBox(0.13, 0.15, 0.13, cx + 1.60, 0.98, cz + 0.24, 0, 0, 0.55, gondolaBaseRgb);
   }
 
   unitBox.dispose();
@@ -6527,22 +6550,19 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const chamferBodies = buildChamferColliders(world, FLOOR_FRICTION, config.record.restitution);
   const containmentBodies = buildFallContainment(world);
 
-  // ===== Square voids (black shafts w/ dim repeating sub-rooms at the bottom) =====
+  // ===== Square voids =====
   // * fog: false preserves Rule 3 genuine-black void shafts even when distant warm haze is active.
   const metalTex = buildFurnitureTexture("metal");
   const diffuserTex = buildFluorescentDiffuserTexture();
   const concreteTex = buildConcreteTexture(); // Shared by the drops and pillars. Walls own disposal.
   const voidShaftMat = new THREE.MeshBasicMaterial({ map: concreteTex, vertexColors: true, side: THREE.BackSide, fog: false });
-  const subRoomMats = {
-    nearSilhouette: new THREE.MeshBasicMaterial({ map: metalTex, color: 0x12110f }),
-  };
   const voidGroup = new THREE.Group();
-  const voidGeometries = [];
-  for (let hi = 0; hi < HOLE_CENTERS.length; hi += 1) {
-    const h = HOLE_CENTERS[hi];
-    const v = buildSquareVoid(h.x, h.z, voidShaftMat, subRoomMats, hi);
-    voidGroup.add(v.group);
-    voidGeometries.push(...v.geometries);
+  const lining = buildShaftLining();
+  const voidGeometries = [lining];
+  for (const h of HOLE_CENTERS) {
+    const shaft = new THREE.Mesh(lining, voidShaftMat);
+    shaft.position.set(h.x, 0, h.z);
+    voidGroup.add(shaft);
   }
   scene.add(voidGroup);
 
@@ -6555,6 +6575,22 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   // ===== Surrounding void pit (fills floor → wall gap with darkness) =====
   const pit = buildPit(concreteTex);
+  if (!menuPreview) {
+    const { frame, panels } = buildServiceStructure({
+      wallHalf: WALL_HALF, cliff: ARENA_HALF + PIT_CLIFF_SKIRT_THICKNESS,
+      holes: HOLE_CENTERS, half: HOLE_HALF, bottom: FLOOR_BOTTOM_Y, detailed: !!options.detailedDeck,
+    });
+    // The facade needs the same haze as its shelves at spawn distance.
+    // The underlying unlit pit and open shaft linings stay fog-free.
+    const frameMat = new THREE.MeshBasicMaterial({ map: concreteTex, vertexColors: true });
+    pit.group.add(new THREE.Mesh(frame, frameMat));
+    const map = buildServiceAtlas();
+    const panelMat = new THREE.MeshBasicMaterial({ map, vertexColors: true });
+    pit.group.add(new THREE.Mesh(panels, panelMat));
+    pit.geometries.push(frame, panels);
+    pit.materials.push(frameMat, panelMat);
+    pit.textures.push(map);
+  }
   scene.add(pit.group);
 
   // ===== Walls (drywall + baseboards + pillars + aged shelves) =====
@@ -6751,7 +6787,6 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   ];
   const ownedMaterials = [
     floorMat, voidShaftMat, ...suctionRings.ownedMaterials,
-    subRoomMats.nearSilhouette,
     ...pit.materials,
     ...walls.ownedMaterials, ...ceiling.ownedMaterials, ...booths.ownedMaterials,
     ...pitDressing.ownedMaterials, ...uncanny.ownedMaterials, ...doorways.ownedMaterials,
@@ -6760,7 +6795,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   ];
   const ownedTextures = [
     tileTex, wallpaperTex, ceilingTex, diffuserTex, metalTex,
-    ...pitDressing.ownedTextures, ...uncanny.ownedTextures, ...departmentLandmarks.ownedTextures,
+    ...pit.textures, ...pitDressing.ownedTextures, ...uncanny.ownedTextures, ...departmentLandmarks.ownedTextures,
     ...(floorDecals.ownedTextures ?? []),
     ...(walls.ownedTextures ?? []),
     ...(booths.ownedTextures ?? []),

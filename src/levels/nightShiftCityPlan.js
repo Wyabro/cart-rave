@@ -75,7 +75,7 @@ export function angularAbs(delta) {
  *
  * @param {number} center
  */
-export function getBlockLotSpan(center) {
+function getBlockLotSpan(center) {
   return Math.abs(center) < 50 ? 35.6 : 39.2;
 }
 

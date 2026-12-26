@@ -185,7 +185,6 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
     tile.receiveShadow = true;
     tile.userData.tile = true;
     tile.rotateZ(-i * Math.PI / 2);
-    block(art, Math.cos(angle)*21,-5,Math.sin(angle)*21,8,7,8,0x34786d,1.6);
   }
 
   // Soft, hand-painted gradient sky behind the toy skyline.
@@ -370,7 +369,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
       part.material = materials.get(key);
       return part;
     }
-    block(cabinet,0,-4.8,0,21,9.5,9.6,INK,.7);
+    // Leave the north footbridge open underneath and clear the inner rail.
+    block(cabinet,0,-3.92,.16,21,7.74,9.28,INK,.7);
     finishPart(block(cabinet,0,1.5,0,21.6,4.5,10,RED,.72,.28), .31, .14).userData.enamel=true;
     finishPart(block(cabinet,0,3.42,0,21.8,.38,10.18,GOLD,.15,.29), .36, .62);
     // The drawer must sit above the deck line when seen across the belts.
@@ -403,6 +403,24 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
     const facing=label(cabinet,0,1.6,6.415,18.67,1.82,drawer.map);
     facing.material.roughness=.32;
     if (polish) facing.material.roughnessMap = polish;
+    const rear = label(cabinet,0,1.54,-5.02,19.8,2.3,drawer.map);
+    rear.rotation.y = Math.PI;
+    const badge=texture(640,196,c=>{
+      c.fillStyle="#125854";c.fillRect(0,0,640,196);
+      for(const inset of [6,14]){
+        c.strokeStyle="#ffcd71";c.lineWidth=inset===6?5:2;
+        c.beginPath();c.roundRect(inset,inset,640-2*inset,196-2*inset,21);c.stroke();
+      }
+      print(c,"Market",388,138,118,"#ffedbd");
+      for(const x of [77,136]){
+        c.strokeStyle="#ffcf68";c.lineWidth=8;c.beginPath();
+        c.moveTo(112,54);c.lineTo(x,124);c.stroke();
+        c.fillStyle="#e73446";c.beginPath();c.arc(x,124,28,0,Math.PI*2);c.fill();
+        c.fillStyle="#fff5bd";c.beginPath();c.arc(x-10,114,6,0,Math.PI*2);c.fill();
+      }
+      c.fillStyle="#7dcb83";c.beginPath();c.ellipse(138,51,31,13,-.3,0,Math.PI*2);c.fill();
+    });
+    label(cabinet,-3,8.35,-1.17,11.71,3.58,badge.map).rotation.y=Math.PI;
     finishPart(block(cabinet,0,2,6.45,5.9,.75,.26,GOLD,.13), .36, .62);
     block(cabinet,0,1.86,6.63,4.95,.35,.34,INK,.13);
     for(const x of [-6.4,6.4]) block(cabinet,x,1.73,6.45,3.6,.2,.09,INK,.04);

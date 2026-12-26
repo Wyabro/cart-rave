@@ -20,7 +20,9 @@
 //   wins over the cart's 0.3 (Rapier's default Average produced a phantom ~0.175 bounce).
 
 import { finishStation, createStationWind } from "./sundialFinish.js";
-import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
+import { buildSundialCityGeometry } from "./sundialSkyline.js";
+export { buildSundialCityGeometry };
+import { buildStationSigns, buildSundialPile, buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
@@ -2400,7 +2402,8 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\t// SphereGeometry UVs of the reflected ray. Fixed mip avoids smearing the seam.",
           "\tvec3 oceanRefl = reflect( -oceanVw, oceanN );",
           "\tfloat ry = min( abs( oceanRefl.y ), 1.0 );",
-          "\tvec2 skyUv = vec2( 0.5 - atan( oceanRefl.z, oceanRefl.x + 1e-6 ) * 0.15915494, 0.5 + asin( ry ) * 0.31830989 );",
+          "\tfloat reflAz = dot( oceanRefl.xz, oceanRefl.xz ) > 1e-10 ? atan( oceanRefl.z, oceanRefl.x ) : 0.0;",
+          "\tvec2 skyUv = vec2( 0.5 - reflAz * 0.15915494, 0.5 + asin( ry ) * 0.31830989 );",
           "\tfloat skyLod = 0.8 + 6.0 * roughness + smoothstep( 40.0, 240.0, oceanDist );",
           "\tvec3 skyRefl = textureLod( uOceanSky, skyUv, skyLod ).rgb;",
           "\tfloat solar = max( dot( oceanRefl, oceanSunL ), 0.0 );",
@@ -3429,111 +3432,17 @@ export function buildSundialIslandGeometry(kind, peaks, seed, opts = {}) {
     const pier = new THREE.BoxGeometry(28, 2.6, 5.5);
     pier.translate(headlandX + 18, 1.3, headlandZ + 6);
     parts.push(pier);
+    // Gallery and a row of boat sheds stepped down the breakwater.
+    parts.push(new THREE.CylinderGeometry(2.65, 1.75, 1.45, 8).translate(headlandX, 24.4, headlandZ));
+    for (let i = 0; i < 4; i++) {
+      const h = 6 - i * 0.9;
+      const x = headlandX + 11 + i * 5.4;
+      parts.push(new THREE.BoxGeometry(5, h, 4).translate(x, 2.6 + h / 2, headlandZ + 6));
+      parts.push(new THREE.BoxGeometry(5.4, 0.55, 4.6).translate(x, 2.6 + h, headlandZ + 6));
+    }
   }
 
   return mergeStationParts(parts);
-}
-
-/**
- * Builds Sundial's distant stepped arcology skyline (1 merged dark silhouette geometry)
- * plus a matching merged emissive window-band geometry (replaces 6 plain boxes + sparse
- * point dots). Centered at the city origin with local `+X` spanning laterally and local
- * `-Z` facing the arena.
- *
- * @returns {{
- *   silhouetteGeo: THREE.BufferGeometry,
- *   windowGeo: THREE.BufferGeometry,
- *   beaconPositions: number[],
- * }}
- */
-export function buildSundialCityGeometry() {
-  const rng = makeCityRng(0x5c17a11d);
-  /** @type {THREE.BufferGeometry[]} */
-  const solidParts = [];
-  /** @type {THREE.BufferGeometry[]} */
-  const windowParts = [];
-  /** @type {number[]} */
-  const beaconPositions = [];
-
-  /** @param {number} x @param {number} y @param {number} z @param {number} w @param {number} h @param {number} d @param {number} [yaw] */
-  const addBox = (list, x, y, z, w, h, d, yaw = 0) => {
-    const g = new THREE.BoxGeometry(w, h, d);
-    if (yaw !== 0) g.rotateY(yaw);
-    g.translate(x, y + h * 0.5, z);
-    list.push(g);
-  };
-
-  /**
-   * One stepped sci-fi arcology tower: waterfront podium, main shaft, upper setback tier,
-   * angled or stepped crown + optional needle spire, and recessed horizontal lit window bands.
-   */
-  const towers = [
-    { x: -64, z: 6, w: 15, d: 11, h: 58, spire: 12, yaw: 0.14 },
-    { x: -46, z: -2, w: 16, d: 12, h: 78, spire: 18, yaw: -0.08 },
-    { x: -26, z: 4, w: 18, d: 14, h: 108, spire: 22, yaw: 0.06 },
-    { x: -2, z: 0, w: 16, d: 12, h: 140, spire: 34, yaw: -0.04 }, // flagship arcology
-    { x: 22, z: 5, w: 14, d: 11, h: 88, spire: 16, yaw: 0.1 },
-    { x: 42, z: -3, w: 17, d: 12, h: 66, spire: 10, yaw: -0.12 },
-    { x: 60, z: 8, w: 13, d: 10, h: 48, spire: 0, yaw: 0.16 },
-  ];
-
-  for (const t of towers) {
-    // Wide waterfront podium base.
-    addBox(solidParts, t.x, 0, t.z, t.w * 1.28, t.h * 0.24, t.d * 1.24, t.yaw);
-    // Main lower-mid shaft.
-    addBox(solidParts, t.x, 0, t.z, t.w, t.h * 0.72, t.d, t.yaw);
-    // Stepped upper tower setback.
-    const upperW = t.w * 0.72;
-    const upperD = t.d * 0.74;
-    addBox(solidParts, t.x, t.h * 0.7, t.z, upperW, t.h * 0.3, upperD, t.yaw);
-    // Chamfered mechanical crown cap.
-    addBox(solidParts, t.x, t.h, t.z, upperW * 0.62, 5.5, upperD * 0.62, t.yaw);
-
-    if (t.spire > 0) {
-      const spire = new THREE.CylinderGeometry(0.35, 1.35, t.spire, 6);
-      spire.translate(t.x, t.h + 5.5 + t.spire * 0.5, t.z);
-      solidParts.push(spire);
-      beaconPositions.push(t.x, t.h + 5.5 + t.spire + 0.6, t.z);
-    }
-
-    // Rotate each bank of windows with its wall. The wider podium and
-    // narrower crown each need a different setback.
-    const facade = (list, dx, y, depth, width, height) => {
-      const z = -depth * 0.5 - (width < 1 ? 0.62 : 0.38);
-      addBox(list, t.x + dx * Math.cos(t.yaw) + z * Math.sin(t.yaw), y,
-        t.z + z * Math.cos(t.yaw) - dx * Math.sin(t.yaw), width, height, 0.14, t.yaw);
-    };
-    for (let fy = 5; fy < t.h - 2; fy += 4.6) {
-      const top = fy > t.h * 0.72;
-      const base = fy < t.h * 0.24;
-      const width = top ? upperW : base ? t.w * 1.28 : t.w;
-      const depth = top ? upperD : base ? t.d * 1.24 : t.d;
-      if (rng() < 0.23) continue;
-      const side = rng() < 0.5 ? -1 : 1;
-      facade(windowParts, side * width * 0.22, fy, depth, width * 0.36, 1.25);
-      if (rng() < 0.44) facade(windowParts, -side * width * 0.22, fy, depth, width * 0.32, 1.25);
-    }
-    facade(solidParts, 0, t.h * 0.72, upperD, upperW * 1.25, 1.6);
-    facade(windowParts, 0, t.h - 1.1, upperD, upperW * 0.87, 0.86);
-    if (t.h >= 85) {
-      facade(windowParts, 0, t.h * 0.26, t.d, 0.72, t.h * 0.42);
-      addBox(solidParts, t.x + upperW * 0.43, t.h - 8, t.z, 1.5, 17, 1.8);
-    }
-  }
-
-  // Dual high-altitude skybridges linking the flagship arcology with its neighbors.
-  addBox(solidParts, -14, 70, 2, 24, 3.4, 3.2, 0);
-  addBox(solidParts, -14, 42, 2, 24, 2.8, 3.0, 0);
-  addBox(solidParts, 10, 56, 2.5, 22, 2.8, 2.8, 0);
-  // Subtle lit window slit along the main skybridge.
-  addBox(windowParts, -14, 71.1, 0.1, 18, 0.9, 0.4, 0);
-  addBox(windowParts, 10, 56.9, 0.8, 16, 0.8, 0.4, 0);
-
-  return {
-    silhouetteGeo: mergeStationParts(solidParts),
-    windowGeo: mergeStationParts(windowParts),
-    beaconPositions,
-  };
 }
 
 /**
@@ -3955,10 +3864,11 @@ function buildSeascape(scene, circumR, booth) {
     mesh.position.set(Math.cos(azimuth) * dist, WATER_Y + yLift, Math.sin(azimuth) * dist);
     mesh.lookAt(0, WATER_Y + yLift, 0);
     group.add(mesh);
+    return mesh;
   };
 
   // Closest cluster — sculpted coastal harbor island + headland lighthouse & breakwater.
-  addSculptedRidge(
+  const harbor = addSculptedRidge(
     SUN_AZIMUTH + 0.55, 300, "volcanic",
     [[74, 38], [52, 26], [62, 31]], 0x151a9d01, 0, { harbor: true },
   );
@@ -3991,19 +3901,17 @@ function buildSeascape(scene, circumR, booth) {
     const harborRng = makeCityRng(0x4a4b0401);
     const lightPositions = [];
     const lightColors = [];
-    const baseAz = SUN_AZIMUTH + 0.55;
-    for (let i = 0; i < 18; i += 1) {
-      const az = baseAz + (harborRng() - 0.5) * 0.44;
-      const d = 224 + harborRng() * 16;
-      const tierY = i < 10 ? 1.0 + harborRng() * 3.8 : 4.8 + harborRng() * 7.2;
-      lightPositions.push(Math.cos(az) * d, WATER_Y + tierY, Math.sin(az) * d);
-      const b = 0.5 + harborRng() * 0.5;
-      lightColors.push(b, b * 0.88, b * 0.68);
+    // Work in the ridge's own frame. The lantern projects slightly beyond
+    // the glass so the tower cannot hide its light at oblique angles.
+    for (let i = 0; i < 4; i++) {
+      for (const dx of [-1.1, 1.1]) {
+        lightPositions.push(-21 + i * 5.4 + dx, 7.25 - i * 0.9, 42.12);
+        const b = 0.5 + harborRng() * 0.5;
+        lightColors.push(b, b * 0.88, b * 0.68);
+      }
     }
-    // Warm lighthouse lamp perched on the headland beacon.
-    const lhAz = baseAz + 0.12;
-    lightPositions.push(Math.cos(lhAz) * 266, WATER_Y + 26.2, Math.sin(lhAz) * 266);
-    lightColors.push(1.0, 0.96, 0.84);
+    lightPositions.push(-32, 26.2, 35.75);
+    lightColors.push(2.6, 2.3, 1.7);
 
     const dotsGeo = new THREE.BufferGeometry();
     dotsGeo.setAttribute("position", new THREE.Float32BufferAttribute(lightPositions, 3));
@@ -4019,7 +3927,7 @@ function buildSeascape(scene, circumR, booth) {
       depthWrite: false,
     });
     const dots = new THREE.Points(dotsGeo, dotsMat);
-    group.add(dots);
+    harbor.add(dots);
     ownedGeometries.push(dotsGeo);
     ownedMaterials.push(dotsMat);
   }
@@ -4028,12 +3936,17 @@ function buildSeascape(scene, circumR, booth) {
   // the same haze tier. Slow rotor motion sells the "working facility" horizon.
   const turbineMat = new THREE.MeshBasicMaterial({ color: 0x2a141d });
   ownedMaterials.push(turbineMat);
-  const towerGeo = new THREE.CylinderGeometry(0.6, 1.3, 26, 6);
+  const towerGeo = mergeStationParts([
+    new THREE.CylinderGeometry(0.65, 1.48, 26, 8),
+    new THREE.CylinderGeometry(2.5, 4, 8, 8).translate(0, -12, 0),
+    new THREE.CylinderGeometry(3.3, 3.3, 0.85, 8).translate(0, -8, 0),
+  ]);
   // * The rotor was ONE BoxGeometry(0.9, 24, 0.3) spinning about its centre — a rectangular
   // * paddle, which is why it read as a radar dish rather than a turbine. Now three blades
   // * and a hub merged into a single geometry, so three rotor meshes still cost three draw
   // * calls. Swept radius stays ~12 m: the horizon silhouette keeps its scale, not its shape.
-  const bladeGeo = new THREE.BoxGeometry(0.7, 11.5, 0.22);
+  const bladeGeo = new THREE.CylinderGeometry(0.18, 0.69, 11.5, 5);
+  bladeGeo.scale(1, 1, 0.34);
   bladeGeo.translate(0, 6.15, 0); // root at the hub, tip outward
   const hubGeo = new THREE.CylinderGeometry(0.9, 0.9, 1.2, 8);
   hubGeo.rotateX(Math.PI / 2); // axis along local Z, the spin axis
@@ -4327,14 +4240,16 @@ function buildSeascape(scene, circumR, booth) {
     bandTex.colorSpace = THREE.SRGBColorSpace;
     ownedTextures.push(bandTex);
 
-    const planetGeo = new THREE.CircleGeometry(34, 48);
-    // * depthWrite TRUE so the ring's far half occludes cleanly behind the planet disc.
+    const discRadius = 34;
+    const planetGeo = new THREE.CircleGeometry(discRadius, 48);
+    // The transparent sky has no view normals. Writing depth here makes
+    // WebGPU ambient occlusion treat the entire planet as a black occluder.
     const planetMat = new THREE.MeshBasicMaterial({
       map: bandTex,
       transparent: true,
       opacity: 0.56,
       fog: false,
-      depthWrite: true,
+      depthWrite: false,
     });
     ownedGeometries.push(planetGeo);
     ownedMaterials.push(planetMat);
@@ -4348,7 +4263,8 @@ function buildSeascape(scene, circumR, booth) {
     ringCanvas.height = 256;
     const rctx = ringCanvas.getContext("2d");
     const rc = 128;
-    const innerPx = Math.round(rc * (42 / 64));
+    const tilt = 1.27, outer = 64;
+    const innerPx = Math.round(rc * (42 / outer));
     const ringBandGrad = rctx.createRadialGradient(rc, rc, innerPx, rc, rc, rc);
     ringBandGrad.addColorStop(0.0, "rgba(220,192,212,0.08)");
     ringBandGrad.addColorStop(0.14, "rgba(232,202,216,0.38)"); // C → B inner
@@ -4374,11 +4290,25 @@ function buildSeascape(scene, circumR, booth) {
     rctx.fillRect(0, 0, 256, 256);
     rctx.globalCompositeOperation = "source-over";
 
+    // Knock the disc out of the far half of the ring in its own UVs.
+    // Project from deck centre and feather the limb for off-axis views.
+    const limbPx = rc * discRadius / outer;
+    rctx.save();
+    rctx.translate(rc, rc);
+    rctx.scale(1, 1 / Math.cos(tilt));
+    rctx.globalCompositeOperation = "destination-out";
+    const mask = rctx.createRadialGradient(0, 0, limbPx, 0, 0, limbPx * 1.18);
+    mask.addColorStop(0, "#000");
+    mask.addColorStop(1, "transparent");
+    rctx.fillStyle = mask;
+    rctx.fillRect(-rc, 0, rc * 2, rc);
+    rctx.restore();
+
     const ringTex = new THREE.CanvasTexture(ringCanvas);
     ringTex.colorSpace = THREE.SRGBColorSpace;
     ownedTextures.push(ringTex);
 
-    const ringGeo = new THREE.RingGeometry(42, 64, 64);
+    const ringGeo = new THREE.RingGeometry(42, outer, 64);
     const ringMat = new THREE.MeshBasicMaterial({
       map: ringTex,
       color: 0xe6cde0,
@@ -4391,7 +4321,7 @@ function buildSeascape(scene, circumR, booth) {
     ownedGeometries.push(ringGeo);
     ownedMaterials.push(ringMat);
     const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = 1.27;
+    ring.rotation.x = tilt;
     planetGroup.rotateZ(-0.19); // Roll around the local viewing axis established by lookAt.
     planetGroup.add(ring);
 
@@ -4469,9 +4399,15 @@ function buildSeascape(scene, circumR, booth) {
         phase: i * 2.3,
       });
     }
+    // The renderer can cache bounds before the first animation update,
+    // when all instances are still at the origin. Cover the full flight
+    // envelope once, including the swept tips and the offset engine glows.
+    const orbit = new THREE.Sphere(new THREE.Vector3(0, 69, 0), 340);
+    ships.boundingSphere = orbit;
     group.add(ships);
 
     shipGlowGeo = new THREE.BufferGeometry();
+    shipGlowGeo.boundingSphere = orbit.clone();
     shipGlowGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(9), 3));
     // * A mapless PointsMaterial draws a hard square — these engine glows were flat 3×3 px
     // * additive plates. That is precisely the shape buildSoftDiscTexture exists to avoid
@@ -4523,6 +4459,7 @@ function buildSeascape(scene, circumR, booth) {
         scale: 0.85 + gullRng() * 0.45,
       });
     }
+    gulls.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 16, 0), 92);
     group.add(gulls);
   }
 
@@ -4799,7 +4736,7 @@ function buildDeck(scene, world, config, circumR, detailed) {
    * * different aspect. Each caller therefore passes its DOMINANT VISIBLE face and accepts
    * * the rest — named per call site below. Rewriting UVs per face is the Storerooms
    * * `uvMeters` approach (backroomsSupermarket.js:1476) and is more than these props need,
-   * * since the pylons and pillars have square cross-sections where all four sides agree.
+   * * since the conduit ends disappear into the equipment at either end.
    *
    * @param {number} uMeters Face width in metres.
    * @param {number} vMeters Face height/depth in metres.
@@ -4859,21 +4796,9 @@ function buildDeck(scene, world, config, circumR, detailed) {
   // waterline so the platform visibly stands on legs instead of floating.
   {
     const pylonH = 6.8;
-    const pylonGeo = new THREE.BoxGeometry(1.5, pylonH, 1.5);
+    const pylonGeo = buildSundialPile(pylonH, true);
     ownedGeometries.push(pylonGeo);
-    // * Square cross-section (1.5 x 1.5 x 6.8), so all FOUR side faces are 1.5 x 6.8 and one
-    // * repeat world-scales every one of them exactly. This was the audit's 4.5:1 stretch.
-    // * The 1.5 x 1.5 caps take the same V and are wrong, which costs nothing: the top is
-    // * under the deck and the bottom is below the waterline.
-    const pylonMat = createPhysicalMaterial({
-      ...panelSurface(1.5, pylonH),
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      color: 0x9aa0ab,
-      roughness: 0.68,
-      metalness: 0.6,
-    });
-    ownedMaterials.push(pylonMat);
-    const pylons = new THREE.InstancedMesh(pylonGeo, pylonMat, OCT_SIDES);
+    const pylons = new THREE.InstancedMesh(pylonGeo, serviceMat, OCT_SIDES);
     for (let i = 0; i < OCT_SIDES; i += 1) {
       const a = VERTEX_OFFSET + i * (Math.PI / 4);
       _dummy.position.set(
@@ -4888,25 +4813,6 @@ function buildDeck(scene, world, config, circumR, detailed) {
     }
     pylons.instanceMatrix.needsUpdate = true;
     group.add(pylons);
-  }
-
-  // Support pillars (center cluster, under the podium load path).
-  const pillarGeo = new THREE.BoxGeometry(5.2, 7.5, 5.2);
-  ownedGeometries.push(pillarGeo);
-  // * Also square in cross-section (5.2 x 5.2 x 7.5), so all four sides world-scale together.
-  const pillarMat = createPhysicalMaterial({
-    ...panelSurface(5.2, 7.5),
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    color: 0x8f959f,
-    roughness: 0.7,
-    metalness: 0.5,
-  });
-  ownedMaterials.push(pillarMat);
-  for (let i = 0; i < 4; i += 1) {
-    const a = VERTEX_OFFSET + i * (Math.PI / 2);
-    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-    pillar.position.set(Math.cos(a) * 15, -DECK_THICKNESS - 3.7, Math.sin(a) * 15);
-    group.add(pillar);
   }
 
   // Center podium — anti-slip tread ramp, brushed top, polished cap.
@@ -5233,10 +5139,20 @@ function buildDeck(scene, world, config, circumR, detailed) {
   // * Under-deck rim glow — warm light spill under the edge (fall danger beauty + mood).
   {
     const underGlowGeo = new THREE.CylinderGeometry(
-      circumR - 0.3, circumR - 1.1, 0.35, OCT_SIDES, 1, true, VERTEX_OFFSET,
+      circumR - 0.32, circumR - 0.50, 0.35, OCT_SIDES, 1, true, VERTEX_OFFSET,
     );
     ownedGeometries.push(underGlowGeo);
+    // Taper the existing additive spill down the slope instead of drawing
+    // an opaque-looking orange band between braces.
+    const fade = [];
+    const vertices = underGlowGeo.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const value = vertices.getY(i) > 0 ? 1 : 0;
+      fade.push(value, value, value);
+    }
+    underGlowGeo.setAttribute("color", new THREE.Float32BufferAttribute(fade, 3));
     const underGlowMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
       color: 0xff7a28,
       transparent: true,
       opacity: 0.16,
@@ -6258,7 +6174,7 @@ function buildZanzibarBooths(
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
   const trimGeo = new THREE.BoxGeometry(B.platformWidth, 0.1, 0.3);
-  const legGeo = new THREE.BoxGeometry(0.5, B.platformY + 7, 0.5);
+  const legGeo = buildSundialPile(B.platformY + 7, false);
   const railGeo = new THREE.CylinderGeometry(B.railThickness / 2, B.railThickness / 2, 1, 8);
 
   /** @type {THREE.BufferGeometry[]} */
@@ -6306,6 +6222,12 @@ function buildZanzibarBooths(
   ownedGeometries.push(canopyGeo, fittingsGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo, windsockGeo);
   ownedMaterials.push(fittingsMat, windsockMat);
 
+  const signs = buildStationSigns(arenaR, B, isLowQualityMode());
+  const headers = new THREE.InstancedMesh(signs.roof, signs.material, 4);
+  group.add(headers, new THREE.Mesh(signs.fixed, signs.material));
+  ownedTextures.push(signs.map);
+  ownedMaterials.push(signs.material);
+  ownedGeometries.push(signs.roof, signs.fixed);
   const rails = [];
   const bounds = [];
   const equipment = new THREE.InstancedMesh(buildBoothRoofEquipment(B), serviceMat, 4);
@@ -6313,7 +6235,7 @@ function buildZanzibarBooths(
   group.add(equipment);
   // Keep the permanent supports separate from the camera-hidden canopy batches.
   const slabs = new THREE.InstancedMesh(platGeo, slabMat, angles.length);
-  const legs = new THREE.InstancedMesh(legGeo, legMat, angles.length * 4);
+  const legs = new THREE.InstancedMesh(legGeo, serviceMat, angles.length * 4);
   slabs.receiveShadow = true;
   shadows.addCaster(slabs);
   shadows.addCaster(legs);
@@ -6375,7 +6297,7 @@ function buildZanzibarBooths(
     boothGroup.add(trim);
 
     // * SPAWN-SUNDIAL-1 — platform legs were visual-only; carts ghosted through supports.
-    // * Cuboids match legGeo (0.5 × (platformY+7) × 0.5). Local offsets on platBody
+    // * Cuboids match the post core (0.5 × (platformY+7) × 0.5). Local offsets on platBody
     // * (same yaw as the deck) so host/client stay identical. Bollard friction class
     // * (0.3 + Min + rest 0.55) — vertical posts you hit, not driveable floor.
     // * Handles join boothColliderHandles so classifyEnvironmentCollision returns "edge"
@@ -6435,6 +6357,7 @@ function buildZanzibarBooths(
 
 
     place(0, canopyY, 0);
+    headers.setMatrixAt(i, _dummy.matrix);
     equipment.setMatrixAt(i, _dummy.matrix);
     canopies.setMatrixAt(i, _dummy.matrix);
     fittings.setMatrixAt(i, _dummy.matrix);
@@ -6469,7 +6392,7 @@ function buildZanzibarBooths(
 
   scene.add(group);
   const updateCameraVisibility = createBoothVisibility(bounds, rails,
-    [canopies, equipment, fittings, boothFrames, bayLights, antennas, antennaTips, windsocks]);
+    [canopies, headers, equipment, fittings, boothFrames, bayLights, antennas, antennaTips, windsocks]);
   return { group, bodies, ownedGeometries, ownedMaterials, ownedTextures, updateCameraVisibility };
 }
 
@@ -6646,8 +6569,8 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   // *   ships — 3 instances orbiting at 255 / 293 / 331 m. Horizon dressing that should always
   // *     be visible; culling them at any threshold measurable from here would be a bug, not a
   // *     saving.
-  // *   gulls — 5 instances of a 2-triangle plane in ONE draw call. `.visible` on an anchor
-  // *     cannot hide an InstancedMesh's individual instances, and hiding some of 10 triangles
+  // *   gulls — seven birds in one draw call. `.visible` on an anchor
+  // *     cannot hide an InstancedMesh's individual instances, and hiding a few birds
   // *     saves nothing. The per-frame matrix math is the only real cost and it is ALREADY
   // *     gated by `if (gulls && gulls.visible !== false)` in the seascape update — that hook
   // *     stays, so gating the whole flock later needs no new machinery.

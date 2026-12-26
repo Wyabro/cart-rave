@@ -1,6 +1,7 @@
 // nightShiftMaterials.js — authored procedural surface identity for Night Shift.
 
 import * as THREE from "three";
+import { createNightShiftFacadeMap } from "./nightShiftFacades.js";
 import { createPhysicalMaterial, getWebGpuTsl } from "../scene.js";
 
 const SURFACE_SIZE = 256;
@@ -527,68 +528,18 @@ function buildRoofDeckTextures(seed, detailed) {
 }
 
 /**
- * Samples one meter-scale point of the 3-style procedural skyscraper facade (used by unit tests
- * to verify determinism, glass/pier roughness contrast, mechanical bands, and bounded lighting).
- *
- * @param {number} uMeters
- * @param {number} vMeters
- * @param {number} [buildingSeed]
- */
-export function sampleNightShiftSkylineFacade(uMeters, vMeters, buildingSeed = 0.2) {
-  const style = buildingSeed < 0.36 ? 0 : buildingSeed < 0.70 ? 1 : 2;
-  const floorH = style === 0 ? 3.6 : style === 1 ? 3.9 : 3.4;
-  const bayW = style === 0 ? 3.2 : style === 1 ? 3.4 : 2.8;
-  const story = Math.floor(vMeters / floorH);
-  const bay = Math.floor(uMeters / bayW);
-  const fy = ((vMeters / floorH) % 1 + 1) % 1;
-  const fx = ((uMeters / bayW) % 1 + 1) % 1;
-
-  const spandrelFrac = style === 0 ? 0.18 : style === 1 ? 0.28 : 0.44;
-  const pierFrac = style === 0 ? 0.08 : style === 1 ? 0.32 : 0.05;
-  const mechPeriod = style === 2 ? 9 : 11;
-  const isMechanicalFloor = ((story % mechPeriod) + mechPeriod) % mechPeriod === 4;
-  const isSpandrel = fy < spandrelFrac || fy > 0.96;
-  const isPier = fx < pierFrac * 0.5 || fx > 1 - pierFrac * 0.5;
-  const isGlass = !isSpandrel && !isPier && !isMechanicalFloor;
-
-  const seedInt = Math.floor(buildingSeed * 10000);
-  const floorRoll = hashNoise(story + seedInt, 11, SURFACE_SEED ^ 0x243f6a88);
-  const clusterRoll = hashNoise(Math.floor(bay / 3) + seedInt, story, SURFACE_SEED ^ 0x85a308d3);
-  const bayRoll = hashNoise(bay + seedInt, story, SURFACE_SEED ^ 0x13198a2e);
-  const lit = isGlass && floorRoll > 0.31 && (clusterRoll > 0.51 || bayRoll > 0.78);
-
-  const roughness = isGlass ? 0.16 : isMechanicalFloor ? 0.78 : 0.85;
-  const height = isGlass ? -0.45 : isMechanicalFloor ? -0.20 : 0.35;
-  const emissiveR = lit ? (style === 1 ? 1.0 : 0.85) * (0.65 + 0.35 * bayRoll) : 0;
-  const emissiveG = lit ? (style === 1 ? 0.78 : 0.88) * (0.65 + 0.35 * bayRoll) : 0;
-  const emissiveB = lit ? (style === 1 ? 0.44 : 0.96) * (0.65 + 0.35 * bayRoll) : 0;
-  return {
-    style,
-    isGlass,
-    isMechanicalFloor,
-    lit,
-    roughness,
-    height,
-    emissiveR,
-    emissiveG,
-    emissiveB,
-  };
-}
-
-/**
- * Injects a meter-scale, 3-style procedural skyscraper facade shader (Modern Glass Curtain-Wall,
- * Art-Deco Precast Limestone, Horizontal Ribbon-Window) into `skylineCore` / `skylineExtended`.
- * Automatically masks off horizontal roofs (`|objectNormal.y| > 0.5`) and derives a unique
- * deterministic architectural style + office-lighting pattern per tower from `instanceMatrix`.
+ * Sample the same fitted bays as the WebGPU material. Keep roof coordinates
+ * independent of facade layout so a change of cladding never moves a roof seam.
  *
  * @param {THREE.MeshPhysicalMaterial} material
- * @param {{ cacheKey: string, emissiveGain: number, coolTint: [number, number, number], arena?: boolean }} config
+ * @param {{ cacheKey: string, emissiveGain: number, coolTint: [number, number, number], facadeMap: THREE.DataTexture, arena?: boolean }} config
  */
-function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, arena = false }) {
+function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, facadeMap, arena = false }) {
   const previousCompile = material.onBeforeCompile;
   material.customProgramCacheKey = () => cacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     if (previousCompile) previousCompile(shader, renderer);
+    shader.uniforms.uNsBays = { value: facadeMap };
     shader.uniforms.uSkylineEmissiveGain = { value: emissiveGain };
     shader.uniforms.uSkylineCoolTint = { value: new THREE.Vector3(...coolTint) };
 
@@ -596,7 +547,13 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
       .replace(
         "#include <common>",
         `#include <common>
-        varying vec2 vSkylineMeters;
+        attribute vec4 aNsLayout;
+        attribute vec3 aNsWallTint;
+        attribute vec3 aNsScale;
+        attribute vec2 aNsOrigin;
+        varying vec3 vNsWallTint;
+        varying vec2 vNsGrid;
+        varying vec2 vNsDesign;
         varying vec2 vSkylineCapMeters;
         varying vec2 vSkylineFootprint;
         varying float vSkylineWallMask;
@@ -606,20 +563,14 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vec3 nsScale = vec3(
-            length(instanceMatrix[0].xyz),
-            length(instanceMatrix[1].xyz),
-            length(instanceMatrix[2].xyz)
-          );
-          vec2 nsOrigin = instanceMatrix[3].xz;
-        #else
-          vec3 nsScale = vec3(30.0, 120.0, 30.0);
-          vec2 nsOrigin = vec2(0.0);
-        #endif
-        float nsAlong = abs(objectNormal.x) > 0.5 ? position.z * nsScale.z : position.x * nsScale.x;
-        float nsUp = (position.y + 0.5) * nsScale.y;
-        vSkylineMeters = vec2(nsAlong, nsUp);
+        vNsWallTint = aNsWallTint;
+        vec3 nsScale = aNsScale;
+        vec2 nsOrigin = aNsOrigin;
+        vec2 nsAcross = (position.xz + ${arena ? "0.0" : "0.5"}) * aNsLayout.xy;
+        vNsGrid = vec2(abs(objectNormal.x) > 0.5 ? nsAcross.y : nsAcross.x,
+          (position.y + 0.5) * nsScale.y / aNsLayout.z);
+        float nsFace = dot(objectNormal.xz, vec2(7.0, 17.0)) + floor(nsScale.x);
+        vNsDesign = vec2(aNsLayout.w, mod(dot(floor(nsOrigin * 4.0 + 0.5), vec2(31.0, 11.0)) + nsFace, 127.0));
         vSkylineCapMeters = vec2(position.x * nsScale.x, position.z * nsScale.z);
         vSkylineFootprint = nsScale.xz;
         vSkylineWallMask = 1.0 - smoothstep(0.35, 0.65, abs(objectNormal.y));
@@ -634,9 +585,12 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
       .replace(
         "#include <common>",
         `#include <common>
+        uniform sampler2D uNsBays;
         uniform float uSkylineEmissiveGain;
         uniform vec3 uSkylineCoolTint;
-        varying vec2 vSkylineMeters;
+        varying vec3 vNsWallTint;
+        varying vec2 vNsGrid;
+        varying vec2 vNsDesign;
         varying vec2 vSkylineCapMeters;
         varying vec2 vSkylineFootprint;
         varying float vSkylineWallMask;
@@ -652,38 +606,24 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        float nsStyle = vSkylineSeed < 0.36 ? 0.0 : (vSkylineSeed < 0.70 ? 1.0 : 2.0);
-        float nsFloorH = nsStyle < 0.5 ? 3.6 : (nsStyle < 1.5 ? 3.9 : 3.4);
-        float nsBayW = nsStyle < 0.5 ? 3.2 : (nsStyle < 1.5 ? 3.4 : 2.8);
-        vec2 nsGrid = vec2(vSkylineMeters.x / nsBayW, vSkylineMeters.y / nsFloorH);
-        vec2 nsCell = floor(nsGrid);
-        vec2 nsLocal = fract(nsGrid);
-        vec2 nsFW = max(fwidth(nsGrid), vec2(0.012));
-
-        float nsSpandrelH = nsStyle < 0.5 ? 0.20 : (nsStyle < 1.5 ? 0.30 : 0.44);
-        float nsPierW = nsStyle < 0.5 ? 0.09 : (nsStyle < 1.5 ? 0.34 : 0.06);
-        float nsPaneY = smoothstep(nsSpandrelH - nsFW.y, nsSpandrelH + nsFW.y, nsLocal.y)
-          * (1.0 - smoothstep(0.95 - nsFW.y, 0.95 + nsFW.y, nsLocal.y));
-        float nsPaneX = smoothstep(nsPierW * 0.5 - nsFW.x, nsPierW * 0.5 + nsFW.x, nsLocal.x)
-          * (1.0 - smoothstep(1.0 - nsPierW * 0.5 - nsFW.x, 1.0 - nsPierW * 0.5 + nsFW.x, nsLocal.x));
-        // Subtle center mullion on Style 0 glass curtain walls.
-        float nsMullion = nsStyle < 0.5
-          ? (1.0 - smoothstep(0.025, 0.025 + nsFW.x, abs(nsLocal.x - 0.5)))
-          : 0.0;
-        float nsMechPeriod = nsStyle > 1.5 ? 9.0 : 11.0;
-        float nsIsMech = step(0.5, 1.0 - abs(mod(nsCell.y, nsMechPeriod) - 4.0));
-        float nsRoofMargin = smoothstep(1.3, 2.4, vSkylineRoofDist);
-        float nsGlassMask = nsPaneX * nsPaneY * (1.0 - nsMullion) * (1.0 - nsIsMech) * nsRoofMargin * vSkylineWallMask;
-
-        // Distinct nocturnal wall tones per style: dark slate-glass vs weathered stone vs concrete.
-        vec3 nsWallColor = nsStyle < 0.5
-          ? vec3(0.085, 0.115, 0.175)
-          : (nsStyle < 1.5 ? vec3(0.19, 0.205, 0.245) : vec3(0.14, 0.165, 0.215));
-        vec3 nsGlassColor = mix(vec3(0.028, 0.052, 0.095), vec3(0.055, 0.095, 0.165), 1.0 - nsLocal.y);
-        float nsLouver = 0.75 + 0.25 * sin(nsLocal.y * 28.0);
-        vec3 nsMechColor = vec3(0.045, 0.06, 0.09) * nsLouver;
-        vec3 nsArchAlbedo = mix(nsWallColor, nsMechColor, nsIsMech * vSkylineWallMask);
-        nsArchAlbedo = mix(nsArchAlbedo, nsGlassColor, nsGlassMask);
+        vec2 nsCell = floor(vNsGrid);
+        float nsStyle = floor(vNsDesign.x + 0.5);
+        float nsSalt = floor(vNsDesign.y + 0.5);
+        float nsSuite = nsHash21(vec2(floor(nsCell.x / 3.0) + nsSalt, nsCell.y));
+        float nsRoom = nsHash21(nsCell + vec2(nsSalt, 3.0));
+        float nsIsMech = 1.0 - step(0.5, abs(mod(nsCell.y + nsStyle, 13.0) - 7.0));
+        float nsRow = mix(nsStyle, 6.0, nsIsMech);
+        float nsVariant = fract(nsRoom * 5.0 + nsSuite * 2.0);
+        vec2 nsTile = vec2(floor(nsVariant * 8.0), vSkylineRoofDist < 1.7 ? 7.0 : nsRow);
+        // Derive mip level from the continuous grid, before the discontinuous atlas lookup.
+        vec2 nsFW = fwidth(vNsGrid);
+        float nsMip = clamp(log2(max(1.0, 48.0 * max(nsFW.x, nsFW.y))), 0.0, 4.0);
+        vec2 nsUV = (nsTile + 0.125 + 0.75 * fract(vNsGrid)) / 8.0;
+        vec4 nsBay = textureLod(uNsBays, nsUV, nsMip);
+        float nsRoomMask = smoothstep(1.7, 2.05, vSkylineRoofDist) * (1.0 - nsIsMech) * vSkylineWallMask;
+        float nsGlassMask = nsBay.g * nsRoomMask;
+        vec3 nsWall = vec3(0.26, 0.275, 0.31) * nsBay.r * (0.92 + 0.13 * nsSuite);
+        vec3 nsArchAlbedo = mix(nsWall, vec3(0.021, 0.042, 0.082), nsGlassMask);
         // Authored rooftop cap detail on visible midrise roofs: raised perimeter parapet curb,
         // recessed dark gravel/tar membrane, and directional rolled roofing seam bays.
         vec2 nsEdgeClear = vSkylineFootprint * 0.5 - abs(vSkylineCapMeters);
@@ -700,7 +640,7 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
         float nsWell = smoothstep(0.9, 2.3, nsMinClear);
         vec3 nsCapMembrane = vec3(0.060, 0.084, 0.118) * (0.82 + 0.35 * nsDamp - 0.4 * nsSeam) * mix(0.36, 1.0, nsWell);
         vec3 nsRoofCapColor = mix(nsCapMembrane, vec3(0.044, 0.061, 0.085), nsParapetBand);
-        nsArchAlbedo = mix(nsRoofCapColor, nsArchAlbedo, vSkylineWallMask);
+        nsArchAlbedo = mix(nsRoofCapColor, nsArchAlbedo * vNsWallTint, vSkylineWallMask);
         diffuseColor.rgb *= nsArchAlbedo * 2.4;`,
       )
       .replace(
@@ -711,30 +651,20 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint, 
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-        float nsSeedOffset = floor(vSkylineSeed * 97.0);
-        float nsFloorOcc = nsHash21(vec2(nsCell.y + nsSeedOffset, 7.3));
-        float nsSuiteOcc = nsHash21(vec2(floor(nsCell.x / 3.0) + nsSeedOffset, nsCell.y * 1.37));
-        float nsBayOcc = nsHash21(vec2(nsCell.x + nsSeedOffset * 1.7, nsCell.y + 3.1));
-        float nsLit = step(0.31, nsFloorOcc) * max(step(0.51, nsSuiteOcc), step(0.78, nsBayOcc));
-        float nsInteriorShade = mix(0.55, 1.0, 1.0 - (nsLocal.y - nsSpandrelH) / max(0.2, 0.95 - nsSpandrelH));
-        // Lowered shades and office partitions. Fade fine detail before it shimmers.
-        float nsDetail = 1.0 - smoothstep(0.08, 0.26, max(nsFW.x, nsFW.y));
-        float nsShade = smoothstep(0.0, 0.09, nsLocal.y - (0.98 - 0.51 * nsBayOcc));
-        float nsDivider = 1.0 - smoothstep(0.01, 0.08, abs(nsLocal.x - 0.73));
-        float nsBlinds = 1.0 - nsDetail * (0.52 * nsShade + 0.32 * nsDivider);
-        float nsTemp = nsHash21(vec2(nsCell.x * 1.3 + nsSeedOffset, nsCell.y * 2.1 + 19.0));
-        vec3 nsWarm = vec3(1.0, 0.79, 0.44);
-        vec3 nsNeutral = vec3(0.84, 0.91, 1.0);
-        vec3 nsCool = vec3(0.52, 0.78, 1.0);
-        vec3 nsWindowHue = nsStyle > 0.5 && nsStyle < 1.5
-          ? mix(nsWarm, nsNeutral, step(0.76, nsTemp))
-          : (nsTemp < 0.52 ? nsWarm : (nsTemp < 0.82 ? nsNeutral : nsCool));
-        float nsLum = (0.64 + 0.50 * nsBayOcc) * nsInteriorShade * nsBlinds;
-        // Distinct cool reflections in unlit glazing under the roof cap.
-        vec3 nsSky = mix(vec3(0.008, 0.018, 0.046), vec3(0.058, 0.035, 0.085), nsLocal.y);
-        vec3 nsReflection = nsSky * (1.0 - nsLit) * (0.35 + 0.65 * nsSuiteOcc);
-        totalEmissiveRadiance = (nsWindowHue * uSkylineCoolTint * nsLit * nsLum + nsReflection)
-          * nsGlassMask * uSkylineEmissiveGain;`,
+        float nsFloor = nsHash21(vec2(nsCell.y + nsSalt, 7.3));
+        float nsLit = step(0.23, nsFloor) * max(step(0.58, nsSuite), step(0.75, nsRoom));
+        float nsTemp = nsHash21(nsCell + vec2(19.0, nsSalt));
+        vec3 nsWarm = vec3(1.0, 0.58, 0.25);
+        vec3 nsCool = vec3(0.39, 0.76, 1.0);
+        float nsBias = nsStyle == 0.0 || nsStyle == 2.0 ? 0.20 : (nsStyle == 4.0 ? 0.0 : -0.22);
+        float nsTempMix = nsTemp * 0.44 + nsSuite * 0.56 + nsBias;
+        vec3 nsLamp = mix(nsWarm, vec3(0.95, 0.9, 0.8), smoothstep(0.36, 0.61, nsTempMix));
+        nsLamp = mix(nsLamp, nsCool, smoothstep(0.61, 0.85, nsTempMix));
+        float nsSheen = smoothstep(0.46, 0.98, sin(dot(vNsGrid, vec2(0.72, -0.32)) + nsSalt));
+        vec3 nsSky = mix(vec3(0.012, 0.029, 0.072), vec3(0.068, 0.155, 0.23), nsSheen);
+        vec3 nsReflection = nsSky * nsBay.a * (0.42 + 0.58 * nsSuite);
+        vec3 nsInterior = nsLamp * uSkylineCoolTint * nsBay.b * (0.74 + 0.61 * nsRoom);
+        totalEmissiveRadiance = mix(nsReflection, nsInterior, nsLit) * nsRoomMask * uSkylineEmissiveGain;`,
       );
   };
 }
@@ -858,6 +788,7 @@ export function createNightShiftRoofMaterial(detailed = false) {
 export function createNightShiftMaterialBundle(webgl = false, detailed = false) {
   const roofSource = buildSurfaceTextures("roof", SURFACE_SEED);
   const roofPack = createNightShiftRoofMaterial(detailed);
+  const facadeMap = createNightShiftFacadeMap();
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
   const metalSource = buildSurfaceTextures("metal", SURFACE_SEED ^ 0xbb67ae85);
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
@@ -881,7 +812,7 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   const antennaMaps = cloneSurface(metalSource, 2, 3);
   const allTextures = [
     ...Object.values(roofSource), ...roofPack.textures,
-    ...Object.values(facadeSource), ...Object.values(metalSource),
+    facadeMap, ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
     ...Object.values(highRoofMaps), ...Object.values(deckMaps),
     ...Object.values(mastMaps), ...Object.values(antennaMaps),
@@ -903,7 +834,7 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
       normalMap: facadeSource.normalMap,
       normalScale: new THREE.Vector2(normalStrength, normalStrength),
     });
-    const config = { cacheKey: `night-shift-skyline-arch-${role}-v4`, emissiveGain, coolTint, arena: role === "arena" };
+    const config = { cacheKey: `night-shift-skyline-arch-${role}-v5`, emissiveGain, coolTint, facadeMap, arena: role === "arena" };
     if (webGpuTsl?.createNightShiftSkylineTsl) {
       const nodeMaterial = webGpuTsl.createNightShiftSkylineTsl(raw, config);
       raw.dispose();

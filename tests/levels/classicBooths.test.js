@@ -4,7 +4,10 @@
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { buildPlatterBack } from "../../src/levels/ravePlatter.js";
+import { buildBoothPanels } from "../../src/levels/raveBooths.js";
+import { buildServiceBays } from "../../src/levels/raveBays.js";
 import { CLASSIC_RECORD_RING_SEGMENTS, getClassicRecordColliderSpec } from "../../src/levels/arena.js";
 import { CONFIG } from "../../src/config.js";
 
@@ -20,6 +23,49 @@ function sliceBetween(startAnchor, endAnchor) {
 }
 
 describe("Cart Rave spawn booths & pit shaft hardware (RAVE-GFX-BOOTH-1)", () => {
+  it("occludes the underside without covering the spindle or adding launch obstructions", () => {
+    const noop = () => {};
+    const ctx = {
+      fill: noop, stroke: noop, fillRect: noop, fillText: noop, arc: noop, beginPath: noop,
+      save: noop, restore: noop, drawImage: noop, translate: noop, scale: noop,
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+    };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => ctx }) });
+    try {
+      const { radius, innerRadius } = CONFIG.record;
+      const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+      for (const low of [true, false]) {
+        const back = buildPlatterBack(radius, innerRadius, 7, document.createElement("canvas"), low);
+        for (const r of [0, innerRadius - 0.05, innerRadius + 0.2, 6, 14, radius - 0.1]) {
+          ray.ray.origin.set(r, -10, 0);
+          expect(ray.intersectObject(back).length > 0).toBe(r > innerRadius);
+        }
+        expect(back.material.depthWrite && !back.material.transparent).toBe(true);
+        const { cabinets, map } = buildServiceBays(-3, 69.6, 44.304, low);
+        expect(cabinets.material.map).toBe(map);
+        const pos = cabinets.geometry.attributes.position;
+        // All corners stay inside the existing service band, outside the collider.
+        for (let i = 0; i < pos.count; i++) {
+          expect(Math.hypot(pos.getX(i), pos.getZ(i))).toBeGreaterThan(43.3);
+        }
+        for (const mesh of [cabinets, back]) {
+          mesh.material.map.dispose();
+          mesh.material.dispose();
+          mesh.geometry.dispose();
+        }
+      }
+      const panels = buildBoothPanels(CONFIG.booth, 30.4, [0xff2bd6, 0x2bff6e, 0x2bd6ff, 0xff6b2b]);
+      panels.geometry.computeBoundingBox();
+      expect(panels.geometry.boundingBox.max.y).toBeLessThan(CONFIG.booth.platformY + CONFIG.booth.platformThickness / 2);
+      panels.material.map.dispose();
+      panels.material.dispose();
+      panels.geometry.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses deterministic seeded PRNG in all booth builders (zero Math.random)", () => {
     const boothTextureSlice = sliceBetween(
       "function buildBoothMetalTextures()",

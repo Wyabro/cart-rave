@@ -735,7 +735,10 @@ function buildRooftop(scene, world, config, options = {}) {
   );
   const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, options);
   const atmosphere = createNightShiftAtmosphere(scene, root, options);
-  let effects;
+  const effects = typeof document === "undefined" ? null : createNightShiftEffects(
+    root, plan, roofMaterial.roughnessMap, NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps,
+    { sceneryOnly: !world, reducedMotion: options.reducedMotion },
+  );
   if (world) setShatterEnvironment({ arenaTheme: "rooftop" });
 
   /** @type {boolean} */
@@ -747,9 +750,6 @@ function buildRooftop(scene, world, config, options = {}) {
     arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
-    if (world && !effects && knobs.skyExtras && typeof document !== "undefined") {
-      effects = createNightShiftEffects(root, plan, roofMaterial.roughnessMap, NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps);
-    }
     effects?.applyQualityTier(knobs);
     // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —
     // * which is the touch-device default — lost both stage washes AND all four practicals at once,

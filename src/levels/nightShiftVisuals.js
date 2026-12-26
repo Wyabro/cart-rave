@@ -1,8 +1,10 @@
 // nightShiftVisuals.js — deterministic, visual-only architecture for Night Shift.
 
 import * as THREE from "three";
+import { facadeLayout } from "./nightShiftFacades.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { createNightShiftRoads, compileNightShiftViaduct, createNightShiftTraffic } from "./nightShiftTransit.js";
 import { offbeatPulse } from "../effects/beatClock.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
@@ -17,7 +19,6 @@ import {
   STREET_GROUND_Y,
   STEP_TOWER_SCALES,
   angularAbs,
-  getBlockLotSpan,
   getLandmarkSections,
   makeRng,
   buildWindowBuffers,
@@ -46,18 +47,10 @@ export const TOWER_HALF_SIZE = 36;
 export const FACADE_THICKNESS = 0.8;
 const MAST_HEIGHT = 20;
 
-const MARQUEE_GLYPHS = {
-  N: ["10001", "11001", "10101", "10011", "10001"],
+const STENCIL_GLYPHS = {
   I: ["11111", "00100", "00100", "00100", "11111"],
-  G: ["01111", "10000", "10111", "10001", "01111"],
-  H: ["10001", "10001", "11111", "10001", "10001"],
-  T: ["11111", "00100", "00100", "00100", "00100"],
   S: ["01111", "10000", "01110", "00001", "11110"],
-  F: ["11111", "10000", "11110", "10000", "10000"],
   E: ["11111", "10000", "11110", "10000", "11111"],
-  R: ["11110", "10001", "11110", "10100", "10011"],
-  V: ["10001", "10001", "10001", "01010", "00100"],
-  C: ["01111", "10000", "10000", "10000", "01111"],
   D: ["11110", "10001", "10001", "10001", "11110"],
   A: ["01110", "10001", "11111", "10001", "10001"],
   B: ["11110", "10001", "11110", "10001", "11110"],
@@ -261,6 +254,70 @@ function addServiceRoof(building, roof, trim, tanks, lights) {
   }
 }
 
+// Align raised piers, projecting sills and balcony rails to the shader's exact bay grid.
+// All pieces sit below the top transoms and share the existing trim instance batch.
+function addWallTrim(shaft, trim, building) {
+  const [columns, rows, pitch, style] = shaft.facade.grid;
+  const height = shaft.height - 1.7;
+  const floors = Math.round(height / pitch);
+  const landmark = Boolean(building.landmark);
+  const distance = Math.hypot(building.x, building.z);
+  const close = distance < 145;
+  if (!landmark && distance > 181) return;
+  for (const alongX of [true, false]) {
+    const span = alongX ? shaft.width : shaft.depth;
+    const face = (alongX ? shaft.depth : shaft.width) / 2;
+    const count = alongX ? columns : rows;
+    const bay = span / count;
+    for (const side of [-1, 1]) {
+      // Skip outward-facing walls that cannot be seen from the arena or a fall.
+      const normal = alongX ? Math.sin(shaft.yaw) * shaft.x + Math.cos(shaft.yaw) * shaft.z
+        : Math.cos(shaft.yaw) * shaft.x - Math.sin(shaft.yaw) * shaft.z;
+      if (side * normal > 58) continue;
+      const add = (x, y, w, h, d, color, gap = -0.03) => {
+        const out = side * (face + gap + d / 2);
+        trim.push(roofBox(shaft, alongX ? x : out, y - shaft.height, alongX ? out : x,
+          alongX ? w : d, h, alongX ? d : w, color));
+      };
+      if (style === 2) {
+        // Continuous silver sunshades wrap the twin office towers.
+        for (let f = 1; f < floors; f += landmark ? 1 : 3) {
+          add(0, (f + 0.16) * pitch, span + (alongX ? 0.86 : 0), 0.22, 0.46, 0x8094a3);
+        }
+      } else if (style === 5) {
+        // One recessed line of doors with small steel balconies per street-facing elevation.
+        if (!close || side * normal >= 0) continue;
+        const center = (Math.floor(count / 3) + 0.5 - count / 2) * bay;
+        for (let f = floors - 1; f >= 1; f -= 2) {
+          if ((f + style) % 13 === 7) continue; // ventilation floor
+          const y = (f + 0.18) * pitch;
+          add(center, y, bay, 0.22, 1.17, 0x8495a7);
+          add(center, y + 0.54, bay, 0.84, 0.12, 0x324255, 1.01);
+          add(center, y + 1, bay, 0.11, 0.16, 0x93acb5, 1);
+          for (const end of [-1, 1]) add(center + end * (bay / 2 - 0.08), y + 0.54, 0.16, 0.95, 1.04, 0x4a5b6f);
+        }
+      } else {
+        const flute = style === 4;
+        const color = flute ? 0xaa9879 : style === 3 ? 0x724f4d : style === 1 ? 0x918878 : 0x465e78;
+        const period = flute ? 1 : style === 0 ? 4 : 3;
+        for (let col = 0; col <= count; col++) {
+          const corner = col === 0 || col === count;
+          if (!corner && (col % period || (!landmark && !close))) continue;
+          const width = flute ? 0.46 : style === 0 ? 0.24 : 0.54;
+          const x = (col - count / 2) * bay - (corner ? Math.sign(col - count / 2) * width * 0.5 : 0);
+          add(x, height / 2, width, height, flute ? 0.56 : 0.32, color);
+          if (flute && landmark) add(x, height / 2, 0.17, height, 0.14, 0xd8c095, 0.51);
+        }
+        if (style === 1 || style === 3 || flute) {
+          for (let f = floors; f >= 1; f -= flute ? floors : 5) {
+            add(0, f * pitch - 0.055, span + (alongX ? 0.98 : 0), 0.32, 0.52, flute ? 0xb7a47f : 0x7f8490);
+          }
+        }
+      }
+    }
+  }
+}
+
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
 function compileBuildingMasses(building, craneHost) {
   const { x, z, width, depth, bottomY, roofY } = building;
@@ -323,15 +380,13 @@ function compileBuildingMasses(building, craneHost) {
       addServiceRoof(building, roof, trim, tanks, lights);
     }
   }
+  const hash = buildingHash(building);
+  for (const shaft of shafts) {
+    shaft.facade = facadeLayout(shaft, building, hash);
+    if (detailed) addWallTrim(shaft, trim, building);
+  }
   return { shafts, trim, tanks, lights };
 }
-
-const METRO_VIADUCT_Z = -105;
-const METRO_VIADUCT_Y = -24;
-const METRO_VIADUCT_HALF_SPAN = 232;
-// Outboard pier station. The deck cantilevers 19m past it, so the trains are wrapped against this
-// line rather than the deck edge: a 49.66m consist that ran to the deck end would hang in the air.
-const METRO_VIADUCT_END_PIER_X = 213;
 
 /**
  * Picks the deterministic mid-ring tower hosting the distant construction tower crane,
@@ -362,31 +417,10 @@ function selectTowerCraneHost(plan) {
  * @param {ReturnType<typeof selectTowerCraneHost>} host
  */
 function compileMetroHorizonTrim(host) {
-  const viaduct = [];
+  const viaduct = compileNightShiftViaduct();
   const crane = [];
 
-  // 1. Elevated metro viaduct: concrete box-girder deck, twin side parapets, and avenue-aligned piers.
-  const span = METRO_VIADUCT_HALF_SPAN * 2;
-  viaduct.push(
-    { x: 0, y: METRO_VIADUCT_Y, z: METRO_VIADUCT_Z, yaw: 0, width: span, height: 1.8, depth: 5.2, color: 0x384556 },
-    // Parapets stand on the deck (top +0.9) and cap out at +1.42 so the 2.15m car body and its
-    // whole 0.75m window band (1.834 -> 2.586) read from the roof; the old +1.825 cap left the
-    // windows only 9mm proud of the concrete.
-    { x: 0, y: METRO_VIADUCT_Y + 1.16, z: METRO_VIADUCT_Z - 2.35, yaw: 0, width: span, height: 0.52, depth: 0.45, color: 0x566678 },
-    { x: 0, y: METRO_VIADUCT_Y + 1.16, z: METRO_VIADUCT_Z + 2.35, yaw: 0, width: span, height: 0.52, depth: 0.45, color: 0x566678 },
-  );
-  const pierHeight = METRO_VIADUCT_Y - 0.9 - STREET_GROUND_Y;
-  const pierMidY = STREET_GROUND_Y + pierHeight * 0.5;
-  for (const pierX of [
-    -METRO_VIADUCT_END_PIER_X, -159, -105, -51, 0, 51, 105, 159, METRO_VIADUCT_END_PIER_X,
-  ]) {
-    viaduct.push(
-      { x: pierX, y: pierMidY, z: METRO_VIADUCT_Z, yaw: 0, width: 2.6, height: pierHeight, depth: 3.4, color: 0x2f3b4b },
-      { x: pierX, y: METRO_VIADUCT_Y - 1.5, z: METRO_VIADUCT_Z, yaw: 0, width: 4.8, height: 1.4, depth: 5.4, color: 0x485668 },
-    );
-  }
-
-  // 2. Distant lattice construction crane atop one tall East/NE mid-ring tower.
+  // Distant lattice construction crane atop one tall East/NE mid-ring tower.
   let craneStrobes = [];
   if (host) {
     const baseY = host.roofY;
@@ -894,7 +928,7 @@ function addNightShiftStencil(parts, label, pitch, x, y, z, face) {
   const halfSpan = (label.length * 6 - 2) * pitch / 2;
   for (const [index, letter] of [...label].entries()) {
     if (letter === " ") continue;
-    for (const [row, mask] of MARQUEE_GLYPHS[letter].entries()) {
+    for (const [row, mask] of STENCIL_GLYPHS[letter].entries()) {
       for (const match of mask.matchAll(/1+/g)) {
         const length = match[0].length;
         const column = (index * 6 + match.index + (length - 1) / 2) * pitch - halfSpan;
@@ -906,88 +940,31 @@ function addNightShiftStencil(parts, label, pitch, x, y, z, face) {
   }
 }
 
-/**
- * A dot-matrix neon marquee built into the tower fascia, below the driving surface.
- * Bridges orthogonal AND diagonal stroke neighbors so curved/slanted letters ("S", "G", "N")
- * read as continuous neon tubing instead of broken horizontal bars.
- *
- * @param {THREE.BufferGeometry[]} hardware
- * @param {THREE.BufferGeometry[]} lights
- * @param {number} facadeZ
- */
-function addNightShiftMarquee(hardware, lights, facadeZ) {
-  const title = "NIGHT SHIFT";
-  const pitch = 0.48;
-  const titleWidth = (title.length * 6 - 1) * pitch;
-  const diagLen = pitch * Math.SQRT2;
+// The billboard and these two steel lightboxes share one animated face (nightShiftEffects).
+export const NIGHT_SHIFT_FASCIA = Object.freeze({
+  width: 22.4, height: 4.36, y: -3.29, z: TOWER_HALF_SIZE + FACADE_THICKNESS / 2 + 0.45,
+});
+
+/** @param {THREE.BufferGeometry[]} hardware @param {THREE.BufferGeometry[]} lights */
+function addNightShiftMarquee(hardware, lights) {
+  const { width, height, y, z } = NIGHT_SHIFT_FASCIA;
   for (const side of [-1, 1]) {
-    const z = side * (facadeZ + FACADE_THICKNESS / 2 + 0.12);
-    const marqueeCase = new RoundedBoxGeometry(titleWidth + 2.32, 3.65, 0.66, 2, 0.29);
-    marqueeCase.translate(0, -2.75, z - side * 0.12);
-    hardware.push(colorGeometry(mergeVertices(marqueeCase), 0x2d4050));
-    marqueeCase.dispose();
-    const face = new RoundedBoxGeometry(titleWidth + 1.75, 3.17, 0.28, 2, 0.13);
-    face.translate(0, -2.75, z + side * 0.12);
-    hardware.push(colorGeometry(mergeVertices(face), 0x101726));
-    face.dispose();
-    // A projecting rain hood and folded returns leave the lettering inset in shadow.
-    addPaintedBox(hardware, titleWidth + 2.0, 0.22, 0.92, 0, -1.06, z + side * 0.22, 0x657788);
-    addPaintedBox(hardware, titleWidth + 1.9, 0.16, 0.64, 0, -4.45, z + side * 0.16, 0x4c5867);
-    // Top hanger brackets anchoring the marquee rain hood into the tower cornice below the slab.
-    for (const bx of [-titleWidth * 0.44, -titleWidth * 0.15, titleWidth * 0.15, titleWidth * 0.44]) {
-      addPaintedBox(hardware, 0.24, 0.56, 0.48, bx, -0.78, z + side * 0.12, 0x4c5e6f);
+    const casing = new RoundedBoxGeometry(width + 1.6, height + 0.66, 0.66, 2, 0.29);
+    casing.translate(0, y, side * (z - 0.45));
+    hardware.push(colorGeometry(mergeVertices(casing), 0x2d4050));
+    casing.dispose();
+    addPaintedBox(hardware, width + 0.48, height + 0.22, 0.24, 0, y, side * (z - 0.18), 0x101726);
+    // Rain hood, drip edge, hangers and two bolted end caps.
+    addPaintedBox(hardware, width + 1.4, 0.18, 0.92, 0, y + height / 2 + 0.2, side * (z - 0.1), 0x657788);
+    addPaintedBox(hardware, width + 1.4, 0.16, 0.64, 0, y - height / 2 - 0.2, side * (z - 0.16), 0x4c5867);
+    for (const x of [-10, -4, 4, 10]) {
+      addPaintedBox(hardware, 0.24, 0.5, 0.48, x, -0.71, side * (z - 0.27), 0x4c5e6f);
     }
     for (const end of [-1, 1]) {
-      addPaintedBox(hardware, 0.28, 3.28, 0.78, end * (titleWidth / 2 + 0.78), -2.75, z + side * 0.19, 0x546576);
-      for (const boltY of [-1.45, -2.75, -4.05]) {
-        addPaintedBox(lights, 0.12, 0.12, 0.12, end * (titleWidth / 2 + 0.78), boltY, z + side * 0.56, 0x67d8e8);
-      }
-    }
-    // Electrician access covers and a conduit run under the letter box, with clamps at each division.
-    const serviceZ = z + side * 0.38;
-    addPaintedBox(hardware, titleWidth - 1.2, 0.09, 0.12, 0, -4.31, serviceZ, 0x747e88);
-    for (const x of [-titleWidth / 3, 0, titleWidth / 3]) {
-      addPaintedBox(hardware, 1.63, 0.36, 0.14, x, -4.02, serviceZ, 0x536474);
-      addPaintedBox(hardware, 1.31, 0.23, 0.052, x, -4.02, serviceZ + side * 0.08, 0x283744);
-      for (const dx of [-0.74, 0.74]) {
-        addPaintedBox(hardware, 0.065, 0.065, 0.045, x + dx, -4.02, serviceZ + side * 0.086, 0x8b989f);
-        addPaintedBox(hardware, 0.13, 0.17, 0.17, x + dx, -4.31, serviceZ, 0x454f59);
-      }
-    }
-    for (const rail of [-1, 1]) {
-      addPaintedBox(lights, titleWidth + 1.4, 0.07, 0.07, 0, -2.75 + rail * 1.53, z + side * 0.16, 0x387d8c);
-    }
-    for (const [letterIndex, letter] of Array.from(title).entries()) {
-      const glyph = MARQUEE_GLYPHS[letter];
-      if (!glyph) continue;
-      for (const [row, bits] of glyph.entries()) {
-        for (let column = 0; column < bits.length; column++) {
-          if (bits[column] !== "1") continue;
-          const x = side * ((letterIndex * 6 + column + 0.5) * pitch - titleWidth / 2);
-          const y = -2.75 + (2 - row) * pitch;
-          const tint = letterIndex < 5 ? 0xffb574 : 0x85eff8;
-          addPaintedBox(hardware, 0.12, 0.12, 0.29, x, y, z + side * 0.21, 0x67586a);
-          const tubeZ = z + side * 0.38;
-          addPaintedBox(lights, 0.18, 0.18, 0.09, x, y, tubeZ, tint);
-          if (bits[column + 1] === "1") {
-            addPaintedBox(lights, pitch, 0.18, 0.09, x + side * pitch / 2, y, tubeZ, tint);
-          }
-          if (glyph[row + 1]?.[column] === "1") {
-            addPaintedBox(lights, 0.18, pitch, 0.09, x, y - pitch / 2, tubeZ, tint);
-          }
-          // Bridge diagonal stroke turns (e.g. "S" upper/lower bends, "G" corners, "N" slash)
-          // when neither shared orthogonal corner cell is already lit.
-          for (const dCol of [-1, 1]) {
-            const nextCol = column + dCol;
-            if (glyph[row + 1]?.[nextCol] !== "1") continue;
-            if (bits[nextCol] === "1" || glyph[row + 1]?.[column] === "1") continue;
-            const dx = side * dCol * pitch;
-            const dy = -pitch;
-            const diagBox = new THREE.BoxGeometry(diagLen, 0.17, 0.09);
-            diagBox.rotateZ(Math.atan2(dy, dx)).translate(x + dx * 0.5, y + dy * 0.5, tubeZ);
-            lights.push(colorGeometry(diagBox, tint));
-          }
-        }
+      const x = end * (width / 2 + 0.4);
+      addPaintedBox(hardware, 0.32, height + 0.25, 0.78, x, y, side * (z - 0.14), 0x546576);
+      for (const dy of [-1.92, 0, 1.92]) {
+        addPaintedBox(lights, 0.12, 0.12, 0.12, x, y + dy, side * (z + 0.27), end * side < 0 ? 0x67d8e8 : 0xff68be);
       }
     }
   }
@@ -1266,7 +1243,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   // Quiet warm paint marks the safe side of the roof edge. Color is reserved
   // for stage access and the two kinds of launcher.
   const mainRoof = layout.mainRoofs[0];
-  addNightShiftMarquee(hardware, lights, mainRoof.depth / 2);
+  addNightShiftMarquee(hardware, lights);
   addNightShiftTowerRim(hardware, lights, mainRoof.width / 2);
   for (const axis of ["x", "z"]) {
     const edge = (axis === "x" ? mainRoof.width : mainRoof.depth) / 2 - 0.85;
@@ -2195,11 +2172,8 @@ const CITY_SPRAWL_FRAGMENT = /* glsl */ `
   }
 `;
 
-/**
- * @param {THREE.Group} root
- * @param {ReturnType<typeof createNightShiftCityPlan>} [plan]
- */
-function createNightShiftStreetGrid(root, plan = null, webgl = false) {
+/** @param {THREE.Group} root */
+function createNightShiftStreetGrid(root, webgl = false) {
   const group = new THREE.Group();
   group.name = "night-shift-street-grid";
 
@@ -2220,76 +2194,7 @@ function createNightShiftStreetGrid(root, plan = null, webgl = false) {
   sprawlMesh.name = "night-shift-city-sprawl";
   group.add(sprawlMesh);
 
-  const parts = [];
-  const streetY = -94;
-  const pavement = 0x070b15;
-  const curb = 0x161d2e;
-  const lane = 0x765c40;
-  const lamps = [0xf2b563, 0xffcc80];
-
-  // Orthogonal sidewalk/podium pads beneath every near & mid city block, aligned strictly to its block lot.
-  if (plan) {
-    const seenBlocks = new Set();
-    for (const building of plan.buildings) {
-      if (building.band === "far") continue;
-      const bx = building.blockX ?? building.x;
-      const bz = building.blockZ ?? building.z;
-      const blockKey = `${bx},${bz}`;
-      if (seenBlocks.has(blockKey)) continue;
-      seenBlocks.add(blockKey);
-      const padW = getBlockLotSpan(bx) + 1.6;
-      const padD = getBlockLotSpan(bz) + 1.6;
-      addPaintedBox(parts, padW, 0.85, padD, bx, streetY - 0.35, bz, 0x0a0f1c, 0);
-      addPaintedBox(parts, padW + 1.1, 0.28, padD + 1.1, bx, streetY - 0.82, bz, 0x141c2e, 0);
-    }
-  }
-
-  // 3D road furniture along inner & mid orthogonal avenues (+-51, +-105, +-159, plus 0 outside the tower).
-  const road3dOffsets = [-159, -105, -51, 51, 105, 159];
-  const lampStops = [-180, -144, -108, -78, -32, -14, 14, 32, 78, 108, 144, 180];
-  for (const offset of road3dOffsets) {
-    for (const yaw of [0, Math.PI / 2]) {
-      const alongX = yaw !== 0;
-      const place = (width, height, depth, across, y, along, color) => {
-        addPaintedBox(parts, width, height, depth, alongX ? along : across,
-          streetY + y, alongX ? across : along, color, yaw);
-      };
-      place(9.6, 0.12, 390, offset, alongX ? -0.03 : 0, 0, pavement);
-      for (const at of lampStops) {
-        place(0.22, 0.05, 3.0, offset, 0.10, at, lane);
-        for (const side of [-1, 1]) {
-          const across = offset + side * 5.2;
-          place(0.30, 0.20, 7.6, across, 0.02, at, curb);
-          place(0.14, 3.6, 0.14, across, 1.82, at, curb);
-          place(0.72, 0.22, 0.54, across - side * 0.18, 3.68, at, lamps[Math.abs(at) % 8 === 0 ? 0 : 1]);
-        }
-      }
-    }
-  }
-  // Central cross-avenues (offset = 0) running North, South, East, and West outside the +-51m ring.
-  for (const yaw of [0, Math.PI / 2]) {
-    const alongX = yaw !== 0;
-    const place = (width, height, depth, across, y, along, color) => {
-      addPaintedBox(parts, width, height, depth, alongX ? along : across,
-        streetY + y, alongX ? across : along, color, yaw);
-    };
-    for (const dir of [-1, 1]) {
-      place(9.6, 0.12, 144, 0, alongX ? -0.03 : 0, dir * 126, pavement);
-      for (const distAlong of [78, 132, 180]) {
-        const at = dir * distAlong;
-        place(0.22, 0.05, 3.0, 0, 0.10, at, lane);
-        for (const side of [-1, 1]) {
-          const across = side * 5.2;
-          place(0.30, 0.20, 7.6, across, 0.02, at, curb);
-          place(0.14, 3.6, 0.14, across, 1.82, at, curb);
-          place(0.72, 0.22, 0.54, across - side * 0.18, 3.68, at, lamps[0]);
-        }
-      }
-    }
-  }
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false });
-  const roadsMesh = new THREE.Mesh(mergeOwnedGeometries(parts), material);
-  roadsMesh.name = "night-shift-street-roads";
+  const roadsMesh = createNightShiftRoads();
   group.add(roadsMesh);
   root.add(group);
   return {
@@ -2299,7 +2204,8 @@ function createNightShiftStreetGrid(root, plan = null, webgl = false) {
       sprawlGeometry.dispose();
       sprawlMaterial.dispose();
       roadsMesh.geometry.dispose();
-      material.dispose();
+      roadsMesh.material.map.dispose();
+      roadsMesh.material.dispose();
     },
   };
 }
@@ -2622,8 +2528,8 @@ const SEARCHLIGHT_FRAGMENT = /* glsl */ `
 
 /**
  * Adds High/Medium ambient city life strictly outside the playable roof: pulsing skyline
- * aviation strobes, four slow-sweeping distant rooftop searchlights, and drifting traffic
- * glints along the -94m street grid. Zero gameplay colliders; gated off on Low.
+ * aviation strobes, four slow-sweeping distant rooftop searchlights, and traffic on
+ * the streets and elevated line. Zero gameplay colliders; gated off on Low.
  *
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} plan
@@ -2738,116 +2644,8 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
   }
   if (searchlights.instanceColor) searchlights.instanceColor.needsUpdate = true;
 
-  // 3. Lively street-level traffic glints along the aligned -94m orthogonal avenue grid (+-51, +-105, +-159)
-  // plus two 6-car elevated metro trains gliding along the z = -105 transit viaduct (same 1 InstancedMesh).
-  const roadOffsets = [-159, -105, -51, 51, 105, 159];
-  const trafficSpecs = [];
-  for (const offset of roadOffsets) {
-    for (const alongX of [false, true]) {
-      for (const dir of [-1, 1]) {
-        for (let car = 0; car < 4; car += 1) {
-          trafficSpecs.push({
-            kind: "street",
-            offset: offset + dir * 2.25,
-            // The painted avenue strip from createNightShiftStreetGrid tops out at -93.97
-            // (streetY -94 - 0.03 + half of the 0.12m paint); the 0.32m glint box centres at
-            // -93.81 so its underside sits on the paint instead of hovering 0.36m over it.
-            y: -93.81,
-            alongX,
-            dir,
-            start: -185 + random() * 370,
-            speed: 14 + random() * 14,
-            span: 370,
-            scale: [1, 1, 1],
-            color: car % 2 === 0 ? 0xfff0c2 : 0xff3b6b,
-          });
-        }
-      }
-    }
-  }
-  // Two opposing 6-car articulated elevated metro trains gliding along the orthogonal z = -105 viaduct.
-  // Each car is composed of a dark metallic body shell, roof HVAC pod, 4 distinct lit passenger windows,
-  // inter-car articulated bellows coupler, and bright headlights / taillights (all inside 1 InstancedMesh).
-  let metroCarCount = 0;
-  let metroPartCount = 0;
-  // Every part stores its fixed offset from the train's lead car centre; one wrapped head position
-  // per train per frame then drives the whole consist. Wrapping each part on its own tore a 49.66m
-  // consist across the seam for 49.66/452 = 11% of a pass.
-  const pushMetroPart = (train, crossOffset, y, partOffset, partScale, color) => {
-    trafficSpecs.push({
-      kind: "metro",
-      train,
-      offset: crossOffset,
-      y,
-      alongX: true,
-      partOffset,
-      scale: partScale,
-      color,
-    });
-    metroPartCount += 1;
-  };
-  const metroSpeed = 28;
-  const metroCarSpacing = 8.4;
-  // Consist reach measured from the lead car centre: head/cab light pods are 3.72m out plus half
-  // their 0.22m depth, and the tail cab centre sits 5 * 8.4m back, so the consist is 49.66m long.
-  const metroNoseReach = 3.83;
-  const metroTailReach = 5 * metroCarSpacing + 3.83;
-  const metroTrains = [];
-  for (const [trainIdx, dir] of [-1, 1].entries()) {
-    // The lead centre may only sweep the pier span minus the consist: +-(213 - 45.83) .. (213 - 3.83).
-    const headMin = -METRO_VIADUCT_END_PIER_X + metroTailReach;
-    const headMax = METRO_VIADUCT_END_PIER_X - metroNoseReach;
-    // dir mirrors the whole consist, so the -x-bound train carries the mirrored window.
-    const wrapMin = dir > 0 ? headMin : -headMax;
-    const wrapMax = dir > 0 ? headMax : -headMin;
-    metroTrains.push({
-      dir,
-      headStart: trainIdx === 0 ? -95 : 80,
-      wrapMin,
-      wrapSpan: wrapMax - wrapMin,
-      head: 0,
-    });
-    const trackZ = METRO_VIADUCT_Z + dir * 1.1;
-    const baseY = METRO_VIADUCT_Y + 2.05;
-    for (let car = 0; car < 6; car += 1) {
-      const carOffset = -dir * car * metroCarSpacing;
-      // 1. Dark brushed-steel car body shell (7.4m long x 2.15m tall x 2.05m wide).
-      pushMetroPart(trainIdx, trackZ, baseY, carOffset, [2.7, 6.7, 4.22], 0x222d3c);
-      // 2. Recessed dark roof HVAC condenser pod + lower transit stripe.
-      pushMetroPart(trainIdx, trackZ, baseY + 1.25, carOffset, [1.55, 1.35, 2.35], 0x3a495c);
-      pushMetroPart(trainIdx, trackZ, baseY - 0.58, carOffset, [2.78, 0.72, 4.18], 0x29a7bd);
-      // 3. Four crisp glowing passenger window bays along each car (protruding slightly through both sides).
-      for (const winOff of [-2.45, -0.82, 0.82, 2.45]) {
-        pushMetroPart(trainIdx, trackZ, baseY + 0.16, carOffset + winOff, [2.82, 2.35, 0.68], 0x9cf2ff);
-      }
-      // 4. Inter-car dark articulated bellows coupler between adjacent cars.
-      if (car < 5) {
-        pushMetroPart(trainIdx, trackZ, baseY - 0.08, carOffset - dir * (metroCarSpacing * 0.5), [2.25, 5.4, 0.72], 0x121822);
-      }
-      // 5. Lead cab warm headlights & tail cab crimson taillights.
-      if (car === 0) {
-        pushMetroPart(trainIdx, trackZ, baseY - 0.35, carOffset + dir * 3.72, [2.1, 1.4, 0.22], 0xfff3c4);
-      }
-      if (car === 5) {
-        pushMetroPart(trainIdx, trackZ, baseY - 0.35, carOffset - dir * 3.72, [2.1, 1.4, 0.22], 0xff3b68);
-      }
-      metroCarCount += 1;
-    }
-  }
-  const trafficGeometry = new THREE.BoxGeometry(0.76, 0.32, 1.75);
-  // Traffic glints share the scene's FogExp2 (0.00115) with every facade, so a car 262m out no
-  // longer reads as bright as one 46m out.
-  const trafficMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    toneMapped: false,
-  });
-  const traffic = new THREE.InstancedMesh(trafficGeometry, trafficMaterial, trafficSpecs.length);
-  traffic.name = "night-shift-street-traffic";
-  const trafficColor = new THREE.Color();
-  for (const [index, car] of trafficSpecs.entries()) {
-    traffic.setColorAt(index, trafficColor.setHex(car.color));
-  }
-  if (traffic.instanceColor) traffic.instanceColor.needsUpdate = true;
+  const transit = createNightShiftTraffic(random);
+  const traffic = transit.traffic;
 
   const matrix = new THREE.Matrix4();
   const pos = new THREE.Vector3();
@@ -2882,30 +2680,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     }
     searchlights.instanceMatrix.needsUpdate = true;
 
-    // One wrapped head per train, then every part is head + fixed offset with no further modulo:
-    // the consist can no longer be split across the wrap seam.
-    for (const train of metroTrains) {
-      const raw = train.headStart + train.dir * metroSpeed * t;
-      train.head = train.wrapMin + ((raw - train.wrapMin) % train.wrapSpan + train.wrapSpan) % train.wrapSpan;
-    }
-
-    for (const [index, car] of trafficSpecs.entries()) {
-      let along;
-      if (car.kind === "metro") {
-        along = metroTrains[car.train].head + car.partOffset;
-      } else {
-        const span = car.span ?? 360;
-        along = ((car.start + car.dir * car.speed * t + span * 0.5) % span + span) % span - span * 0.5;
-      }
-      pos.set(car.alongX ? along : car.offset, car.y, car.alongX ? car.offset : along);
-      euler.set(0, car.alongX ? Math.PI / 2 : 0, 0);
-      quat.setFromEuler(euler);
-      scale.set(car.scale[0], car.scale[1], car.scale[2]);
-      matrix.compose(pos, quat, scale);
-      traffic.setMatrixAt(index, matrix);
-    }
-    scale.set(1, 1, 1);
-    traffic.instanceMatrix.needsUpdate = true;
+    transit.update(t);
   }
   writeAmbientState(0);
 
@@ -2924,9 +2699,6 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     beamReach = Math.max(beamReach, beamCentre.distanceTo(pos));
   }
   searchlights.boundingSphere = new THREE.Sphere(beamCentre, beamReach + beamHeight + 8);
-  // Street cars sweep the whole +-185m avenue envelope and the metro runs to the +-213m piers, so
-  // one sphere covering that envelope is exact for every frame instead of being rebuilt per frame.
-  traffic.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -93.7, 0), 268);
 
   for (const mesh of [strobes, searchlights, traffic]) {
     mesh.castShadow = false;
@@ -2934,9 +2706,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     root.add(mesh);
   }
 
-  // Low hides all three meshes, so update has to stop writing them too: the per-frame cost was
-  // ~194 matrix.compose + setMatrixAt calls, a 12.4KB instanceMatrix upload, and the strobe /
-  // searchlight uploads, for geometry that is not drawn at all.
+  // Skip the moving instance uploads on Low.
   let cityVisible = true;
 
   return {
@@ -2947,9 +2717,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
       strobeCount: strobeTargets.length,
       craneStrobeCount: extraStrobes.length,
       searchlightCount: searchlightAnchors.length,
-      trafficCount: trafficSpecs.length,
-      metroCarCount,
-      metroPartCount,
+      ...transit.diagnostics,
       hasGameplayCollider: false,
       reducedMotion,
     }),
@@ -2966,6 +2734,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     },
     dispose() {
       root.remove(strobes, searchlights, traffic);
+      transit.dispose();
       for (const mesh of [strobes, searchlights, traffic]) {
         mesh.dispose();
         mesh.geometry.dispose();
@@ -3136,18 +2905,24 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
   const attachSkylineFacadeAttrs = (baseGeo, specs) => {
-    if (options.webgl || !getWebGpuTsl()?.createNightShiftSkylineTsl) return baseGeo;
+    const layouts = new Float32Array(specs.length * 4);
+    const tints = new Float32Array(specs.length * 3);
     const g = baseGeo.clone();
     const scales = new Float32Array(specs.length * 3);
     const origins = new Float32Array(specs.length * 2);
     for (let i = 0; i < specs.length; i += 1) {
       const s = specs[i];
+      const facade = s.facade ?? facadeLayout(s, null, 0);
+      layouts.set(facade.grid, i * 4);
+      tints.set(facade.tint, i * 3);
       scales[i * 3] = s.width;
       scales[i * 3 + 1] = s.height;
       scales[i * 3 + 2] = s.depth;
       origins[i * 2] = s.x;
       origins[i * 2 + 1] = s.z;
     }
+    g.setAttribute("aNsWallTint", new THREE.InstancedBufferAttribute(tints, 3));
+    g.setAttribute("aNsLayout", new THREE.InstancedBufferAttribute(layouts, 4));
     g.setAttribute("aNsScale", new THREE.InstancedBufferAttribute(scales, 3));
     g.setAttribute("aNsOrigin", new THREE.InstancedBufferAttribute(origins, 2));
     return g;
@@ -3260,7 +3035,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   root.add(skylineWindows, skylineNeon);
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
-  const streets = createNightShiftStreetGrid(root, plan, options.webgl);
+  const streets = createNightShiftStreetGrid(root, options.webgl);
   const ambientCity = createNightShiftAmbientCity(root, plan, {
     ...options,
     craneStrobes: metroHorizon.craneStrobes,

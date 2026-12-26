@@ -30,7 +30,9 @@ describe("Sundial Station finishes", () => {
       return shader.fragmentShader;
     };
     for(const mat of [sky.material,waterMat,gate,land]){
-      expect(compile(mat)).toContain("float waterline=");
+      const source=compile(mat);
+      expect(source).toContain("float waterline=");
+      expect(source).toMatch(/#ifdef TONE_MAPPING\s+veil=toneMapping\(veil\);\s+#endif\s+veil=linearToOutputTexel/);
     }
     expect(ripple).toHaveBeenCalledTimes(1);
     expect(halo.onBeforeCompile).toBe(original);

@@ -9,7 +9,7 @@ import { createNightShiftCityPlan } from "../../src/levels/nightShiftCityPlan.js
 vi.mock("../../src/scene.js", () => ({ getWebGpuTsl: () => null }));
 afterEach(() => vi.restoreAllMocks());
 
-function setup(reduced = false) {
+function setup(reduced = false, initialTier = { skyExtras: true, reflector: true }) {
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: reduced });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, fillText: vi.fn(),
@@ -31,7 +31,7 @@ function setup(reduced = false) {
   }));
   const roofMap = new T.DataTexture();
   const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, ramps);
-  effects.applyQualityTier({ skyExtras: true, reflector: true });
+  effects.applyQualityTier(initialTier);
   return { effects, root, roofMap, get: key => root.getObjectByName("night-shift-" + key) };
 }
 function lampOpacities(group) {
@@ -63,6 +63,34 @@ it("keeps the smaller marquee, animates the vents and releases the roof mirror w
   expect(get("reflection")).not.toBe(deck);
   effects.dispose();
   expect(root.children).toHaveLength(3);
+});
+
+it("shares the billboard artwork on both outward-facing cases, even on a cold Low load", () => {
+  const { effects, get } = setup(false, QUALITY_KNOBS.low);
+  const fascia = get("fascia");
+  expect(fascia.count).toBe(2);
+  expect(fascia.visible).toBe(true);
+  expect(get("marquee").visible).toBe(false);
+  expect(get("air")).toBeUndefined();
+  const { map } = fascia.material;
+  expect(map).toBe(get("marquee").children[0].material.map);
+  const release = vi.spyOn(map, "dispose");
+  for (const i of [0, 1]) {
+    const m = new T.Matrix4();
+    fascia.getMatrixAt(i, m);
+    const center = new T.Vector3().setFromMatrixPosition(m);
+    const normal = new T.Vector3(0, 0, 1).transformDirection(m);
+    expect(center.z * normal.z).toBeGreaterThan(36.78);
+    expect(center.y + fascia.geometry.parameters.height / 2).toBeLessThan(0);
+  }
+  const version = map.version;
+  effects.update(500);
+  expect(map.version).toBe(version);
+  effects.applyQualityTier(QUALITY_KNOBS.high);
+  effects.update(1000);
+  expect(map.version).toBeGreaterThan(version);
+  effects.dispose();
+  expect(release).toHaveBeenCalledOnce();
 });
 
 it("keeps static signage and hides moving air effects with reduced motion", () => {

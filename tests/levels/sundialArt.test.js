@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { buildStationServices, buildSundialCoast } from "../../src/levels/sundialArt.js";
+import { describe, expect, it, vi } from "vitest";
+import { Mesh, Raycaster, Vector3 } from "three";
+import { buildBoothRoofEquipment, buildStationServices, buildStationSigns, buildSundialCoast, buildSundialPile } from "../../src/levels/sundialArt.js";
 
 const booth = {
   platformY: 4, platformWidth: 7, platformDepth: 5, platformThickness: 0.6,
@@ -7,7 +8,53 @@ const booth = {
 };
 
 describe("Sundial decorative geometry", () => {
+  it("keeps the splash guards above the waterline foam and the pile cores submerged", () => {
+    for (const [corner, height, center, radius] of [[true, 6.8, -4.4, 0.8], [false, 11, -1.5, 0.3]]) {
+      const geo = buildSundialPile(height, corner);
+      geo.computeBoundingBox();
+      expect(geo.boundingBox.min.y + center).toBeLessThan(-6.6);
+      expect(geo.boundingBox.max.y + center).toBeCloseTo(corner ? -1 : 4);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) + center <= -6) {
+          expect(Math.max(Math.abs(p.getX(i)), Math.abs(p.getZ(i)))).toBeLessThan(radius + 0.001);
+        }
+      }
+      geo.dispose();
+    }
+  });
+
   for (const low of [false, true]) {
+    it(`mounts the light boxes on steel without burying the glass (low=${low})`, () => {
+      const paint = { scale() {}, fillRect() {}, fillText() {}, save() {}, restore() {},
+        translate() {}, arc() {}, clip() {}, beginPath() {}, moveTo() {}, lineTo() {}, fill() {},
+        createLinearGradient: () => ({ addColorStop() {} }) };
+      vi.stubGlobal("document", { createElement: () => ({ getContext: () => paint }) });
+      try {
+        const signs = buildStationSigns(31.7, booth, low);
+        const ray = new Raycaster();
+        for (const [panels, steel] of [[signs.fixed, buildStationServices(31.7, booth, low)],
+          [signs.roof, buildBoothRoofEquipment(booth)]]) {
+          const backing = new Mesh(steel);
+          const { position, normal } = panels.attributes;
+          for (let i = 0; i < position.count; i += 4) {
+            const center = new Vector3().fromBufferAttribute(position, i);
+            center.lerp(new Vector3().fromBufferAttribute(position, i + 3), 0.5);
+            ray.ray.direction.fromBufferAttribute(normal, i).negate();
+            ray.ray.origin.copy(center);
+            const hit = ray.intersectObject(backing)[0];
+            expect(hit?.distance).toBeGreaterThan(0.003);
+            expect(hit?.distance).toBeLessThan(0.03);
+          }
+          panels.dispose();
+          steel.dispose();
+          backing.material.dispose();
+        }
+        signs.map.dispose();
+        signs.material.dispose();
+      } finally { vi.unstubAllGlobals(); }
+    });
+
     it(`keeps the floor and booth jumps clear (low=${low})`, () => {
       const services = buildStationServices(31.7, booth, low);
       const coast = buildSundialCoast(Math.PI * 0.78, -6, low, () => 0.5);

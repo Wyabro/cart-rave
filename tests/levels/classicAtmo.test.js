@@ -137,6 +137,67 @@ describe("Cart Rave atmosphere, overhead spotlights, sky, and lasers (RAVE-GFX-A
     disposeSceneExtras(extras);
   });
 
+  it("keeps the moving heads on the rail and both saucers clear through a full sky orbit", () => {
+    const extras = initSceneExtras(scene, 44.3, { enabled: true });
+    const camera = new THREE.PerspectiveCamera();
+    const rail = scene.getObjectByName("classicLampRail");
+    const cars = scene.getObjectByName("classicLampCarriages");
+    const cans = scene.getObjectByName("classicOverheadSpotFixtures");
+    const ships = [0, 1].map(i => scene.getObjectByName(`classicSkyUfo_${i}`));
+    const rings = scene.getObjectByName("classicSkyPlanetRing");
+    const m = new THREE.Matrix4();
+    const eye = new THREE.Vector3(), axle = new THREE.Vector3(), planet = new THREE.Vector3();
+    const previous = [null, null], arc = [0, 0];
+    let gap = 0, clearance = Infinity;
+    cars.geometry.computeBoundingBox();
+    const shoeY = cars.geometry.boundingBox.max.y;
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    // Slowest orbit in world space: 2π / (0.03 − 0.015 × 1.35) = 644.43 s.
+    // Sweep the camera at pit radius so the actual near/mid parallax participates.
+    for (let t = 0; t <= 645; t += 0.25) {
+      const pan = t * Math.PI * 2 / 645;
+      camera.position.set(Math.cos(pan) * 44, 4, Math.sin(pan) * 44);
+      extras.update(t * 1000, camera);
+      rings.getWorldPosition(planet);
+      for (const [i, ship] of ships.entries()) {
+        ship.getWorldPosition(eye);
+        const angle = Math.atan2(eye.z, eye.x);
+        const delta = angle - (previous[i] ?? angle);
+        arc[i] += Math.atan2(Math.sin(delta), Math.cos(delta));
+        previous[i] = angle;
+        // Bound the banked hull with a 3.6 m sphere. The stays rise from
+        // the top rail to y=48.8 at r=124. Planet rings extend 25 m.
+        const r = Math.hypot(eye.x, eye.z);
+        const stay = 29.3 + (r + 3.6 - 19.536) * (48.8 - 29.3) / (124 - 19.536);
+        clearance = Math.min(clearance, eye.y - 3.6 - stay, eye.distanceTo(planet) - 28.6, 124 - r - 4);
+      }
+      for (let i = 0; i < cars.count; i++) {
+        cans.getMatrixAt(i, m);
+        axle.setFromMatrixPosition(m);
+        cars.getMatrixAt(i, m);
+        eye.setFromMatrixPosition(m);
+        gap = Math.max(gap, eye.distanceTo(axle));
+        if (t % 15 === 0) {
+          ray.ray.origin.copy(eye);
+          const contact = ray.intersectObject(rail)[0];
+          gap = Math.max(gap, (contact?.distance ?? Infinity) - shoeY);
+        }
+      }
+    }
+    expect(Math.min(...arc)).toBeGreaterThan(2 * Math.PI);
+    expect(clearance).toBeGreaterThan(0.5);
+    expect(gap).toBeLessThan(0.001);
+
+    const released = [];
+    for (const item of [rail.geometry, rail.material, cars, cars.geometry]) {
+      item.addEventListener("dispose", () => released.push(item));
+    }
+    disposeSceneExtras(extras);
+    disposeSceneExtras(extras);
+    expect(released).toHaveLength(4);
+    expect(getMirrorExcludeCount()).toBe(0);
+  });
+
   it("builds valid Fresnel spotlight beams, instanced fixtures, sculpted UFOs, planet, and moat haze", () => {
     const extras = initSceneExtras(scene, 44.3, { enabled: true });
 

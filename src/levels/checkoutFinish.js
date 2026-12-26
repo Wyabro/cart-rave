@@ -404,7 +404,10 @@ export function finishCheckout(root, lanes, tsl = null) {
       // Keep drifting receipts outside the square, clear of arrows and carts.
       for(let i=0;i<(economy?4:10);i++){
         const a=i*2.4+time*.058;
-        dummy.position.set(40*Math.cos(a),1+Math.sin(2*a+time)*1.8,40*Math.sin(a));
+        const z=Math.sin(a);
+        // Pass over the north basket, in front of the drawer and the lane signs.
+        const radius=40-8*T.MathUtils.smoothstep(-z,.76,.91);
+        dummy.position.set(radius*Math.cos(a),1+Math.sin(2*a+time)*1.8,radius*z);
         dummy.rotation.set(time+i,a,time*.7+i);
         dummy.scale.set(.46,1.02,1);
         place(scraps);

@@ -333,6 +333,7 @@ function followSurface(mesh, centerLift) {
   if (!mesh.visible || !env?.surfaceLift) return;
   mesh.updateWorldMatrix(true, false);
   const m = mesh.matrixWorld.elements;
+  if (Math.abs(m[9]) < 1e-6) return;
   const pos = mesh.geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i), v = pos.getY(i);
@@ -1123,10 +1124,12 @@ export function spawnSecondarySplash(pos, scale = 1, neonHex = null) {
     chosen.tint.copy(_foamWhite);
   }
 
-  chosen.ring.position.set(pos.x, env.waterY + 0.04, pos.z);
+  chosen.ringMat.opacity = 0;
+  chosen.ring.position.set(pos.x, env.waterY + 0.065, pos.z);
   chosen.ring.scale.setScalar(0.35 * chosen.scale);
   chosen.ring.visible = true;
 
+  chosen.plumeMat.opacity = 0;
   chosen.plume.position.set(pos.x, env.waterY + 0.03, pos.z);
   chosen.plume.scale.set(0.3 * chosen.scale, 0.15 * chosen.scale, 1);
   chosen.plume.visible = true;
@@ -1346,7 +1349,8 @@ function composeDroplet(drop, seconds, floor, fade) {
   }
   _arcDir.set(drop.vx, drop.vy - fallSpeed, drop.vz);
   const speed = _arcDir.length();
-  _arcQuat.setFromUnitVectors(_upAxis, _arcDir.divideScalar(speed));
+  if (speed > 1e-5) _arcQuat.setFromUnitVectors(_upAxis, _arcDir.divideScalar(speed));
+  else _arcQuat.identity();
   const size = fade * Math.min(1, seconds * 32, (y - floor) * 5);
   const width = drop.w * size;
   const length = Math.max(0.12 * drop.w, speed * WATER_SPLASH.streakSeconds) * size;
@@ -1492,8 +1496,6 @@ function spawnSplash(x, z, intensity) {
 
   // * True ocean-plane distortion + multi-band visual ripple overlay.
   pushSurfaceRipple(x, z, 0.45 + intensity * 0.85, 2000 + intensity * 800);
-  if (active.length >= MAX_ACTIVE_EFFECTS) return;
-  spawnRippleOverlay(scene, x, waterY, z, intensity, 0xd8f0ff);
   if (active.length >= MAX_ACTIVE_EFFECTS) return;
 
   const group = new THREE.Group();
@@ -1678,6 +1680,7 @@ function spawnSplash(x, z, intensity) {
       for (const d of disposables) d.dispose?.();
     },
   });
+  spawnRippleOverlay(scene, x, waterY, z, intensity, 0xd8f0ff);
 }
 
 /**
@@ -1702,8 +1705,6 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   pushSurfaceRipple(x, z, 1.15, 2800);
   // * Secondary delayed pulse (shock returns to surface) — frame-driven, not setTimeout.
   scheduleSurfaceRipple(220, x, z, 0.55, 1600);
-  if (active.length >= MAX_ACTIVE_EFFECTS) return;
-  spawnRippleOverlay(scene, x, waterY, z, 1.0, neonHex);
   if (active.length >= MAX_ACTIVE_EFFECTS) return;
 
   const group = new THREE.Group();
@@ -1739,7 +1740,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   // --- Secondary wider residual heat glow ---
   const residualMat = new THREE.MeshBasicMaterial({
     map: tex.bloom,
-    color: neonHex,
+    color: neonCol,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -2032,6 +2033,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       for (const d of disposables) d.dispose?.();
     },
   });
+  spawnRippleOverlay(scene, x, waterY, z, 1.0, neonCol.getHex());
 }
 
 /**

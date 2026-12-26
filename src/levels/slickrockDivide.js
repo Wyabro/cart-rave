@@ -227,12 +227,9 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const y = lerp(source.getY(a), source.getY(b), f);
       const z = lerp(source.getZ(a), source.getZ(b), f);
       const depth = source.getY(i) - y;
-      // * SLICKROCK-SKIN-ALIGN-1: the skin runs 3 columns per cap vertex, and the cap's own
-      // * azimuth is `(floor(i/3) + 0.5) * 2π/rimCount` — using `i * 2π/ringSize` put every
-      // * angular field (flutes, meso relief, upper/lower cuts, joints) 0.5 * 2π/48 =
-      // * 3.75° out of phase with the shelf it erodes, which is 2.16 m of arc at the rim. That
-      // * phase error is what made the ledge breaks fail to follow the rock.
-      const angle = (Math.floor(i / 3) + 0.5) * Math.PI * 2 / rimCount;
+      // Interpolate the three columns between cap samples. Keep the
+      // half-step origin so each joint follows its shelf below the lip.
+      const angle = (i / 3 + 0.5) * Math.PI * 2 / rimCount;
       const radius = Math.hypot(x, z);
       const shoulder = smoothstep(depth, 0.5, 4.5) * (1 - smoothstep(depth, 18, 25));
       const flutes = 0.52 * Math.cos(19 * angle + 0.7 * Math.sin(depth * 0.15))
@@ -257,16 +254,19 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const joint = smoothstep(Math.cos(bent * 8 + 0.42 * Math.sin(depth * 0.115)), 0.61, 0.99);
       const jointDepth = joint * smoothstep(depth, 6, 14) * (1 - smoothstep(depth, 77, 100));
       const belowFall = 1 - smoothstep(y, SLICKROCK_FALL_Y - 9, SLICKROCK_FALL_Y);
-      const shelfRecess = ledgeCut * lerp(0.44, 2.7, belowFall);
+      const shelfRecess = ledgeCut * lerp(1.23, 2.7, belowFall);
       const oldRelief = shoulder * flutes + mesoOffset + talus * (8 + 1.5 * Math.sin(7 * angle));
       // Keep the new surface inside the existing impact envelope. Below
       // the KO plane the visual shelf has room to erode farther inward.
-      const availableRock = Math.max(0, oldRelief + 0.66 + 2.2 * lowerLedge * belowFall);
+      const availableRock = Math.max(0, oldRelief + 1.38 + 2.2 * lowerLedge * belowFall);
       // Follow the joints down into the scree below the fall plane. Leave the
       // collision shell and both landing shelves at their original radii.
       const gully = joint * smoothstep(depth, 72, 92) * (1 - smoothstep(depth, 114, 138));
-      const recess = Math.min(shelfRecess + 0.28 * jointDepth, availableRock) + 2.4 * gully;
-      const scale = 1 + (oldRelief - recess) / radius;
+      const cleft = smoothstep(Math.cos(17 * angle + 0.3 * Math.sin(depth * 0.21)), .53, .98)
+        * smoothstep(depth, 2, 9) * (1 - smoothstep(depth, 60, 92));
+      const recess = Math.min(shelfRecess + .94 * jointDepth + .62 * cleft, availableRock) + 3.6 * gully;
+      const offset = THREE.MathUtils.clamp(oldRelief - recess, -1.38 - 4 * belowFall, 1.38 + 9 * belowFall);
+      const scale = 1 + offset / radius;
       positions.push(x * scale, y - 2.5 * talus, z * scale);
 
       const lip = 1 - smoothstep(depth, 0, 4.5);
@@ -278,7 +278,9 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const topR = lerp(sourceColor.getX(a), sourceColor.getX(b), colorBlend);
       const topG = lerp(sourceColor.getY(a), sourceColor.getY(b), colorBlend);
       const topB = lerp(sourceColor.getZ(a), sourceColor.getZ(b), colorBlend);
-      const erosionShade = 1 - 0.53 * ledgeCut - 0.32 * jointDepth - 0.23 * gully;
+      // Dark runoff under the broken cap, bleached sandstone at the noses.
+      const nose = (upperLedge + lowerLedge) * (1 - ledgeCut);
+      const erosionShade = (1 + .24 * nose - .5 * ledgeCut) * (1 - .39 * jointDepth - .27 * cleft - .3 * gully);
       colors.push(
         lerp(topR, capColor.r, contact) * (1 - 0.5 * undercut) * erosionShade,
         lerp(topG, capColor.g, contact) * (1 - 0.47 * undercut) * erosionShade,
@@ -326,7 +328,7 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
  * SE wash trench, and gentle badland benches out to 490 m) plus the continuous river ribbon.
  */
 function slickrockRiverHalfWidth(z) {
-  return 7.4 + 1.4 * Math.sin(z * 0.037);
+  return 7.25 + 1.24 * Math.sin(z * 0.037) + .58 * Math.cos(z * .168) + .36 * Math.sin(z * .32);
 }
 
 function basinHeight(x, z, channel, roadPad, beyondBank) {
@@ -353,7 +355,8 @@ function buildCanyonBasinAndRiver() {
   const idx = [];
   const color = new THREE.Color();
   const sand = new THREE.Color(0xc48962);
-  const cobble = new THREE.Color(0x837262);
+  const cobble = new THREE.Color(0x71604d);
+  const drift = new THREE.Color(0xeebb85);
   const roadShoulder = new THREE.Color(0xb6a38a);
 
   // Place terrain samples relative to the meander, so the narrow channel and
@@ -382,8 +385,10 @@ function buildCanyonBasinAndRiver() {
       const barWidth = 4 + 2.5 * Math.sin(z * 0.049) * Math.sign(offset);
       const gravel = Math.exp(-(((distRiver - waterHalfWidth - 2) / barWidth) ** 2));
       const wash = Math.sin(x * 0.15 + z * 0.053 + 1.3 * Math.cos(z * 0.08));
-      color.copy(sand).lerp(cobble, 0.44 * channel + 0.48 * gravel)
-        .lerp(roadShoulder, roadPad * 0.68)
+      const pointBar = Math.max(0, Math.sign(offset) * Math.sin(z * .073 + 1.2));
+      color.copy(sand).lerp(cobble, 0.57 * channel + 0.39 * gravel)
+        .lerp(drift, gravel * pointBar)
+        .lerp(roadShoulder, roadPad * 0.76)
         .multiplyScalar(0.96 + 0.08 * Math.sin(x * 0.04 + z * 0.075) + 0.10 * wash * beyondBank);
       rgb.push(color.r, color.g, color.b);
       uvs.push(x * 0.02, z * 0.02);
@@ -410,7 +415,9 @@ function buildCanyonBasinAndRiver() {
   for (let i = 0; i <= waterSteps; i++) {
     const z = THREE.MathUtils.lerp(-SLICKROCK_ROUTE_END_Z, SLICKROCK_ROUTE_END_Z, i / waterSteps);
     const x = slickrockRiverX(z);
-    const halfW = slickrockRiverHalfWidth(z);
+    // Carry the water under both sloping banks. The channel reaches the
+    // waterline between samples, just outside its nominal half width.
+    const halfW = slickrockRiverHalfWidth(z) + 1.45;
     banks.push(x - halfW, waterY, z, x + halfW, waterY, z);
     waterUvs.push(0, i * 0.35, 1, i * 0.35);
     const k = i * 2;
