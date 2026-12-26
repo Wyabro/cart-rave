@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimReady · 3D inspection</title>
+<!-- THREE_LICENSE -->
+<style>
+body {margin:0;background:#161f1f;color:#fff8e5;font:14px system-ui;overflow:hidden}
+canvas {display:block;touch-action:none}
+nav {position:fixed;inset:auto 0 22px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+button,dialog {background:#152521ed;border:1px solid #fff3;color:inherit}
+button {font:inherit;font-weight:550;border-radius:8px;padding:10px 14px;cursor:pointer;pointer-events:auto}
+button:hover,button[aria-pressed=true] {color:#17221f;background:#f0bf63}
+dialog {width:min(590px,80vw);border-radius:12px;padding:22px;overflow-wrap:anywhere}
+dialog::backdrop {background:#0b1615a8}
+p {line-height:1.6;white-space:pre-wrap}
+#status {position:fixed;top:0;left:0;padding:12px 18px;background:#152521ed;border-radius:0 0 10px}
+</style>
+<body>
+<div id="status">Loading scene…</div>
+<nav>
+<button id="boxes" aria-pressed="false">Colliders</button>
+<button id="reset">Reset view</button>
+<button id="source">Credits</button>
+</nav>
+<dialog><strong>NVIDIA SimReady Assets</strong><p></p><form method="dialog"><button>Close</button></form></dialog>
+<script type="application/octet-stream" id="data">SCENE_DATA</script>
+<script type="module">VIEWER_CODE</script>
+</body>
+</html>

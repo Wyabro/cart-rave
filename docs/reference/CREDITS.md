@@ -27,6 +27,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`electron`](https://www.npmjs.com/package/electron/v/45.7.0) | devDependencies | `^45.7.0` | `45.7.0` | MIT |
 | [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
 | [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
+| [`meshoptimizer`](https://www.npmjs.com/package/meshoptimizer/v/1.1.1) | devDependencies | `^1.1.1` | `1.1.1` | MIT |
 | [`playwright`](https://www.npmjs.com/package/playwright/v/1.65.2) | devDependencies | `^1.65.2` | `1.65.2` | Apache-2.0 |
 | [`sharp`](https://www.npmjs.com/package/sharp/v/0.35.6) | devDependencies | `^0.35.6` | `0.35.6` | Apache-2.0 |
 | [`three.quarks`](https://www.npmjs.com/package/three.quarks/v/0.18.0) | devDependencies | `0.18.0` | `0.18.0` | MIT |
@@ -129,6 +130,18 @@ Wyatt reports that the other models and artwork were AI-generated using a mix of
 
 > **Note (July 2026):** Arena floor colliders use `convexHull` + primitive colliders (cuboids) rather than trimesh for stability and performance.
 
+### NVIDIA SimReady Assets
+
+Record each model use on one line with the model name, source, license, scene and changes. The shipping bay and two-parcel scenes are local acceptance tests.
+
+<!-- simready-credits:start -->
+- [`box_cardboard_a01`](https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/box_cardboard_a01) by NVIDIA · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Storerooms shipping bay · converted USD to GLB with PBR materials, reduced textures to 1024 px maximum, scaled to 0.7721×, placed 5 instances, adjusted rotation, added 5 fixed box colliders.
+- [`construction_trafficCone_18inch_a01`](https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/construction_trafficCone_18inch_a01) by NVIDIA · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Storerooms shipping bay · converted USD to GLB with PBR materials, reduced textures to 1024 px maximum, placed one instance.
+- [`pallet_wood_recycled_a05`](https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/pallet_wood_recycled_a05) by NVIDIA · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Storerooms shipping bay · converted USD to GLB with PBR materials, reduced textures to 1024 px maximum, scaled to 1.072×, placed one instance, added a fixed box collider.
+- [`box_cardboard_a01`](https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/box_cardboard_a01) by NVIDIA · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Two parcels with safety cone · converted USD to GLB with PBR materials, reduced textures to 1024 px maximum, scaled to 0.7721×, placed 2 instances, adjusted rotation, added 2 fixed box colliders.
+- [`construction_trafficCone_18inch_a01`](https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/construction_trafficCone_18inch_a01) by NVIDIA · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Two parcels with safety cone · converted USD to GLB with PBR materials, reduced textures to 1024 px maximum, placed one instance, adjusted rotation.
+<!-- simready-credits:end -->
+
 ---
 
 ## Textures / images
@@ -140,4 +153,4 @@ Wyatt reports that the other models and artwork were AI-generated using a mix of
 
 ---
 
-**Asset notes last updated:** December 22, 2026
+**Asset notes last updated:** December 26, 2026

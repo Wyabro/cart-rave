@@ -1,0 +1,19 @@
+{
+  "title": "Storerooms shipping bay",
+  "maxMiB": 128,
+  "textureLimit": 1024,
+  "assets": {
+    "base": {"query": "recycled wooden shipping pallet", "category": "pallet", "exclude": ["drum", "assembly", "collar"], "fit": [1.28, 0.20, 1.28]},
+    "parcel": {"query": "a cardboard parcel for the storeroom", "category": "box", "exclude": ["open", "folded"], "fit": [0.54, 0.55, 0.44]},
+    "marker": {"query": "18inch traffic cone", "category": "construction", "collider": "none"}
+  },
+  "instances": [
+    {"name": "pallet", "asset": "base", "at": [-0.17, 0, 0]},
+    {"name": "left", "asset": "parcel", "on": "pallet", "at": [-0.28, 0, 0.23]},
+    {"name": "right", "asset": "parcel", "on": "pallet", "at": [0.28, 0, 0.23]},
+    {"name": "back-left", "asset": "parcel", "on": "pallet", "at": [-0.28, 0, -0.23]},
+    {"name": "back-right", "asset": "parcel", "on": "pallet", "at": [0.28, 0, -0.23]},
+    {"name": "top", "asset": "parcel", "on": "back-left", "yaw": -0.06},
+    {"name": "cone", "asset": "marker", "at": [0.91, 0, 0.36]}
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "SimReady Assets"
+  short_description: "Find, check and stage NVIDIA SimReady models"
+  default_prompt: "Use $simready-assets to find matching NVIDIA props and test them in a local 3D scene."
