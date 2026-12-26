@@ -13,3 +13,17 @@ it("restores the clock and camera when seeking backwards across the minute", () 
     director.dispose();
   }
 });
+
+it("lets Kevin roll before settling, holding his pose through the minute",()=>{
+  const animated=directLate(),still=directLate(true);
+  try{
+    const roll=animated.renderAt(7.38);
+    expect(roll.sink).toBeGreaterThan(0);
+    expect(roll.settle).toBe(0);
+    const catchUp=animated.renderAt(7.72);
+    expect(catchUp.settle).toBeGreaterThan(1);
+    expect(still.renderAt(7.72).settle).toBe(0);
+    expect(animated.renderAt(8.9)).toMatchObject({tick:1,settle:1});
+    expect(animated.renderAt(7.72)).toEqual(catchUp);
+  }finally{animated.dispose();still.dispose();}
+});
