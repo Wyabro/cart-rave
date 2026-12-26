@@ -87,6 +87,81 @@ describe("cold High shaders", () => {
     expect(seen.every((mesh) => mesh.parent === anchors)).toBe(true);
   });
 
+  it.each([false, true])("only gives clearcoat shaders priority on direct play (%s)", async (forPlay) => {
+    const scene = new THREE.Scene();
+    const arena = new THREE.Mesh();
+    const coat = new THREE.MeshPhysicalMaterial({ clearcoat: 1 });
+    const frame = new THREE.Mesh(undefined, coat);
+    const anchors = new THREE.Group();
+    anchors.name = "cartProgramWarmup";
+    anchors.visible = false;
+    const anchor = new THREE.Mesh(undefined, [arena.material, coat]);
+    anchors.add(anchor);
+    scene.add(arena, frame, anchors);
+    const seen = [];
+    const renderer = {
+      info: { programs: [] },
+      getContext: () => ({ flush() {} }),
+      compileAsync: async batch => batch.traverse(obj => seen.push(obj)),
+    };
+    await compileColdScene(renderer, scene, new THREE.PerspectiveCamera(), () => false, forPlay);
+    expect(seen).toEqual(forPlay ? [frame, anchor, arena] : [arena, frame, anchor]);
+    expect(scene.children).toEqual([arena, frame, anchors]);
+    expect(anchor.parent).toBe(anchors);
+    expect(anchors.visible).toBe(false);
+  });
+
+  it.each(["mounted", "late", "missing", "cancelled"])("warms only the available stage kit (%s)", async mode => {
+    const scene = new THREE.Scene();
+    const stage = new THREE.Group();
+    const fallback = new THREE.Group();
+    fallback.name = "classicStageGearFallback";
+    fallback.add(new THREE.Mesh());
+    const gear = new THREE.Group();
+    gear.name = "classicStageGear";
+    gear.add(new THREE.Mesh());
+    stage.add(mode === "mounted" ? gear : fallback);
+    scene.add(new THREE.Mesh(), new THREE.Mesh(), stage);
+    const linked = [];
+    const kit = Promise.withResolvers();
+    const renderer = {
+      info: { programs: [] },
+      getContext: () => ({ flush() {} }),
+      compileAsync(object, camera, lights) {
+        expect(lights).toBe(scene);
+        object.traverse(node => {
+          if (!node.isMesh) return;
+          linked.push(node);
+          this.info.programs.push({});
+        });
+        return object === gear ? kit.promise : Promise.resolve();
+      },
+    };
+    let stale = false;
+    vi.stubGlobal("requestAnimationFrame", resume => {
+      if (mode === "late" || mode === "cancelled") {
+        stale = mode === "cancelled";
+        fallback.removeFromParent();
+        stage.add(gear);
+      }
+      resume();
+    });
+    let done = false;
+    const warm = compileColdScene(renderer, scene, new THREE.PerspectiveCamera(), () => stale)
+      .then(() => { done = true; });
+    if (mode === "late") {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(done).toBe(false);
+      kit.resolve();
+    }
+    await warm;
+    if (mode === "missing") stage.add(gear);
+    expect(linked.filter(mesh => mesh.parent === gear)).toHaveLength(
+      mode === "late" || mode === "mounted" ? 1 : 0,
+    );
+    expect(linked.includes(fallback.children[0])).toBe(mode === "missing");
+  });
+
   it("uploads visible canvas maps once within the available compile frames", async () => {
     const scene = new THREE.Scene();
     const maps = Array.from({ length: 6 }, () => new THREE.CanvasTexture({}));

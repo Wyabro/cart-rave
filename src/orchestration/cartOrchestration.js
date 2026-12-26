@@ -307,7 +307,7 @@ export function createCartOrchestration(deps) {
     cart.body.wakeUp();
   }
 
-  function updateCartMaterialsFromSlots(slots) {
+  function updateCartMaterialsFromSlots(slots, { warm = true } = {}) {
     const carts = getAllCartsRef() || allCarts;
     if (!carts || !Array.isArray(slots)) return;
 
@@ -375,7 +375,7 @@ export function createCartOrchestration(deps) {
         }
       }
     }
-    scheduleSlotsMaterialWarmup();
+    if (warm) scheduleSlotsMaterialWarmup();
   }
 
   function updateHudColorsFromSlots(slots) {
@@ -1049,7 +1049,9 @@ function bootstrapSessionCarts(expectedGen) {
   Netcode.setRefs({ getAllCartsRef: () => getAllCartsRef() });
   // * Slot colors are authoritative: server-provided in multiplayer (accepted verbatim),
   // * and declashed once at init for solo/testdrive. No re-derivation here.
-  updateCartMaterialsFromSlots(Netcode.getNetSlots());
+  // bootstrap.js warms the complete scene immediately after cart creation.
+  // The live slot timer would submit the whole scene inside its first batch.
+  updateCartMaterialsFromSlots(Netcode.getNetSlots(), { warm: false });
   if (boss) prepareBoss(carts[1]);
   sessionRefs.updateNameLabelsRef.current = updateNameLabels;
   updateNameLabels();

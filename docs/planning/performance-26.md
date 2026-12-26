@@ -9,6 +9,7 @@
 | Full rounds | Ten minutes, including Play Again on two arenas. One 50.9 ms frame. No frame over 100 ms. |
 | Campaign | All 21 High cases passed. All 18 handoffs reached the expected arena and accepted input. |
 | Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls. [Arena construction](#arena-construction-follow-up) covers the next 270 ms hitch. [High menu frame pacing](#high-menu-frame-pacing) tracks the remaining gaps through GO. |
+| Direct entry | [Immediate Solo on High](#immediate-solo-on-high) checks the shader bursts after cart creation and the first reflection with the new stage gear. |
 
 The local interactive results are in `.diag-captures/perf26/index.html`. The tables below retain the results if local captures are removed.
 
@@ -173,6 +174,63 @@ Build, startup size, typecheck, 4,575 tests, project health checks and four repl
 The High mirror reached 512 × 512. All six matched 1920 × 1080 views retained the original dimensions, geometry, materials and postprocessing. Drawing the same texture commands on CPU and GPU produced small rasterization differences. The largest mean absolute change was 0.0503 per RGBA channel on a 0–255 scale, in the booth close-up. No drop in detail was visible in the comparison.
 
 The separate High driving checks covered Cart Rave and Sundial Station for 12 seconds each. Both recorded a 7.2 ms p95 frame time, a 35.7 ms maximum, and zero reported errors. The ten-second Cart Rave drive review also completed without errors.
+
+## Immediate Solo on High
+
+**PERF-30.** The new stage equipment changed the baseline after PERF-29. Both sides of this comparison include the same equipment and sound updates from `b5616042`. Earlier captures of the 474 and 666 ms gaps used the previous stage.
+
+### Results on this PC
+
+The worst loading gap shrank in all five immediate pairs. Control peaks were 868, 856, 830, 900 and 1,012 ms. Updated peaks were 161, 173, 215, 173 and 136 ms. The first two seconds of play shader preparation still vary. In that window, the largest gap across all five runs fell from 626 to 215 ms, while the median peak rose from 89 to 126 ms.
+
+| Median | Immediate Solo before | After | Settled menu before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Paired launches | 5 | 5 | 3 | 3 |
+| Buttons available | 1.101 s | 1.109 s | 1.066 s | 1.087 s |
+| Worst gap before buttons | 78 ms | 72 ms | 87 ms | 85 ms |
+| Worst menu gap | 16 ms | 17 ms | 922 ms | 184 ms |
+| Backdrop ready before Solo | — | — | 6.554 s | 5.732 s |
+| Worst gap from Solo to GO | 868 ms | 173 ms | 155 ms | 155 ms |
+| Loading gaps of 100 ms or more | 5 | 4 | 2 | 2 |
+| Cumulative loading time above 50 ms per frame | 1,417 ms | 578 ms | 236 ms | 231 ms |
+| Solo to GO | 9.960 s | 8.954 s | 7.247 s | 7.181 s |
+| Launch to GO | 11.149 s | 10.266 s | 16.057 s | 15.082 s |
+| Worst frame gap during first drive | 25 ms | 27 ms | 32 ms | 33 ms |
+
+All five immediate starts reached GO sooner. Across the eight pairs above, the internal menu-ready mark stayed at a median 667 ms. The small differences in button availability sit within the observed launch variation. The settled menu's cumulative time above 50 ms per frame fell from 1,296 to 600 ms. No extra delay or minimum display time was added.
+
+### What held up loading
+
+- Cart creation queued the same shader work as a live slot edit. One trace caught 83 program links in that timer, bypassing the loader's batches. Initial slots now get their materials immediately and use the existing pre-round compile. Edits after spawn still use the timer.
+- The first texture filtering limit query waited 113–150 ms behind queued WebGL work. High reads and caches the same hardware limit alongside the other renderer capability checks.
+- The slowest cart programs were near the end of the shader list. Direct High play now submits materials with clearcoat first. The scene graph, draw order, quality settings and idle menu order stay the same.
+- The stage can replace its temporary props after shader preparation starts. In a diagnostic run the first reflection waited 257, 259 and 247 ms for the cases, headphones and speakers. The loader now listens for that swap during the cold compile and links the new materials against the arena lights as they arrive. It skips disposed props, removes the listener on exit and never waits for a model download. A late or failed download retains the existing stage behavior.
+
+### Timing method
+
+Fresh Chrome 159 profiles on the RTX 4090 used full-scale 1920 × 1080 High WebGL. Driver caches stayed in place. Build order alternated. The immediate route clicked through both Solo buttons at the first opportunity. The settled route waited two seconds after backdrop readiness. A separate pair opened Solo during idle shader preparation. Every launch held W for 3.6 seconds after GO. The local comparison at `.diag-captures/perf26/solo-high30.html` includes individual gaps and timings.
+
+Frame gaps measure time between animation callbacks. The loading interval starts at the Solo click and ends at the first observed running frame with the overlay clear. Cumulative time above 50 ms counts only the part of each gap beyond 50 ms. Timing runs had no shader instrumentation. Separate diagnostic runs captured the WebGL calls.
+
+Opening Solo during idle shader preparation reduced the worst loading gap from 290 to 242 ms and time from Solo to GO from 9.317 to 8.818 s in one additional pair. All 18 timing launches reached play, moved over 33 m and reported no page errors or failed assets. Each settled-menu run on both builds still logged 12 `GL_INVALID_VALUE` program queries after the backdrop appeared. They were also present in the earlier PERF-29 captures and absent from the immediate Solo runs.
+
+### Shader parity and driving
+
+The first comparison with randomized opponents found two additional programs on the updated run. With a matched random seed, both builds linked the same 126 distinct vertex and fragment shader pairs and drew with the same 124. The hashes cover actual WebGL shader sources. Both captured the same four carts, four speakers, four flight cases, headphones, texture dimensions, 512 × 512 mirror, exposure, tone mapping and full-resolution canvas. The seed and shader hooks applied only to the visual checks.
+
+The ten-second visual review showed a fall, respawn, impact and driving on the record. In a separate pair of 12-second High drives, p95 frame time went from 7.2 to 10.6 ms, p99 held at 10.8 ms and the maximum went from 35.7 to 42.8 ms. Neither reported errors. The changes affect setup and shader preparation, with no added per-frame work.
+
+Build, size budget, typecheck, 4,603 tests on the original timing build, project health checks and four replays passed. The initial JavaScript set grew by 48 bytes. Local evidence lives under `.diag-captures/perf26/` in `solo30/.diag-captures/drives/run-oPJ96b/`, `{baseline30,solo30}.drive.log`, `seed{Base,Ship}30.json` and `{base,ship}30{q1–q5,m1–m3,j}.json`.
+
+### Verification after the local branch advanced
+
+The Solo changes were reapplied in isolation on `31cc4678` with Three.js r188. Both production builds passed the bundle budget. The update still adds 48 bytes to the initial JavaScript. Typecheck, 4,648 tests in 436 files, health checks and all four replay fixtures passed. The comparison above remains tied to its original baseline.
+
+A reversed-order pair on `31cc4678` recorded 10.8 ms p95 on both builds. The control averaged 6.24 ms with 289 draw calls, the update 6.34 ms with 296. The control also had a 300 ms outlier. Both runs started with no other active game test detected, but another agent was benchmarking shortly afterward. Treat sustained driving differences as inconclusive. Logs are in `{baseline30,solo30}.resume.log`.
+
+One extra pair on `31cc4678` reached GO in 11.519 s versus 9.215 s after clicking Solo. The peak fell from 1,386 to 486 ms. The 486 ms gap happened 314 ms into shader preparation without a corresponding long task on the browser main thread. This pass reduces the hitches but does not eliminate every outlier.
+
+The upscaler arrived in `78690614` after the timing series. Both the control and the fix were rebuilt on that revision. The initial set is now 35 bytes smaller with the Solo fix after simplifying the texture limit lookup for both renderer interfaces. The existing size limit stayed unchanged. The integrated suite passed 4,649 tests, health checks and four replays. Typecheck and 69 targeted tests passed again after the lookup simplification.
 
 ## What changed
 

@@ -629,7 +629,7 @@ export function createLevelOrchestration(deps) {
         }
         if (coldHigh && composer?.passes) {
           await Promise.all([
-            compileColdScene(renderer, scene, camera, isStale),
+            compileColdScene(renderer, scene, camera, isStale, forPlay),
             warmComposer(renderer, composer, camera),
           ]);
           if (!isStale()) prepareColdBindings(renderer);
