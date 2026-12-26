@@ -40,8 +40,18 @@ function normalize(saved) {
 /** @param {{ workArea: { width: number, height: number }, scaleFactor: number }} display */
 function windowLimits({ workArea, scaleFactor }) {
   return {
-    width: Math.floor((workArea.width - FRAME_WIDTH) * scaleFactor),
-    height: Math.floor((workArea.height - FRAME_HEIGHT) * scaleFactor),
+    width: Math.max(320, Math.floor((workArea.width - FRAME_WIDTH) * scaleFactor)),
+    height: Math.max(180, Math.floor((workArea.height - FRAME_HEIGHT) * scaleFactor)),
+  };
+}
+
+/** Minimum content size in Electron's scaled units, clamped to fit small/high-DPI work areas. */
+function minContentSize({ workArea }) {
+  const maxDipWidth = Math.max(320, Math.floor(workArea.width - FRAME_WIDTH));
+  const maxDipHeight = Math.max(180, Math.floor(workArea.height - FRAME_HEIGHT));
+  return {
+    width: Math.min(MIN_WIDTH, maxDipWidth),
+    height: Math.min(MIN_HEIGHT, maxDipHeight),
   };
 }
 
@@ -49,10 +59,22 @@ function windowLimits({ workArea, scaleFactor }) {
 function windowSizes(display) {
   const max = windowLimits(display);
   const min = { width: MIN_WIDTH * display.scaleFactor, height: MIN_HEIGHT * display.scaleFactor };
-  return WINDOW_SIZES
+  const sizes = WINDOW_SIZES
     .filter(([width, height]) => width <= max.width && height <= max.height
       && width >= min.width && height >= min.height)
     .map(([width, height]) => ({ width, height }));
+  if (sizes.length > 0) return sizes;
+
+  // High-DPI laptop displays (e.g. 1920x1080 @ 175%/200%, 1366x768 @ 125%) can have
+  // MIN_* * scaleFactor exceed workArea - frame. Offer a clamped fitting fallback so
+  // desktop:set-window-size always has a valid choice.
+  const minDip = minContentSize(display);
+  const fitHeight = Math.min(max.height, Math.floor((max.width * 9) / 16));
+  const fitWidth = Math.min(max.width, Math.floor((fitHeight * 16) / 9));
+  const clampedWidth = Math.min(max.width, Math.max(fitWidth, Math.ceil(minDip.width * display.scaleFactor)));
+  const clampedHeight = Math.min(max.height, Math.max(fitHeight, Math.ceil(minDip.height * display.scaleFactor)));
+  const even = (n, floor) => Math.max(floor, Math.floor(n / 2) * 2);
+  return [{ width: even(clampedWidth, 320), height: even(clampedHeight, 180) }];
 }
 
 /** Scaled displays report sizes rounded up, such as 1441 for 1440. Panels have even sizes. */
@@ -70,10 +92,14 @@ function fullscreenSizes({ size, scaleFactor }) {
 
 /** Saved window size in Electron's scaled units, kept inside the display. */
 function contentSize(settings, display) {
-  const max = windowLimits(display);
+  const maxDipWidth = Math.max(320, Math.floor(display.workArea.width - FRAME_WIDTH));
+  const maxDipHeight = Math.max(180, Math.floor(display.workArea.height - FRAME_HEIGHT));
+  const minDip = minContentSize(display);
+  const desiredWidth = Math.round(settings.width / display.scaleFactor);
+  const desiredHeight = Math.round(settings.height / display.scaleFactor);
   return {
-    width: Math.round(Math.min(settings.width, max.width) / display.scaleFactor),
-    height: Math.round(Math.min(settings.height, max.height) / display.scaleFactor),
+    width: Math.min(maxDipWidth, Math.max(minDip.width, desiredWidth)),
+    height: Math.min(maxDipHeight, Math.max(minDip.height, desiredHeight)),
   };
 }
 
@@ -95,5 +121,5 @@ function save(folder, settings) {
 }
 
 module.exports = {
-  MIN_WIDTH, MIN_HEIGHT, normalize, windowSizes, fullscreenSizes, contentSize, load, save,
+  MIN_WIDTH, MIN_HEIGHT, minContentSize, normalize, windowSizes, fullscreenSizes, contentSize, load, save,
 };

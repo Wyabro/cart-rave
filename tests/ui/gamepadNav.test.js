@@ -789,6 +789,38 @@ describe("LB/RB arena paging", () => {
     expect(nextSpy).not.toHaveBeenCalled();
   });
 
+  it("moves .gamepad-focused cleanly to the newly selected Settings tab on LB/RB", () => {
+    show("cr-settings-screen");
+    const settings = document.getElementById("cr-settings-screen");
+    settings.insertAdjacentHTML("afterbegin", `
+      <div role="tablist">
+        <button id="tab-audio" role="tab" aria-selected="true">AUDIO</button>
+        <button id="tab-graphics" role="tab" aria-selected="false">GRAPHICS</button>
+      </div>`);
+    const tabs = [...settings.querySelectorAll('[role="tab"]')];
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const other of tabs) other.setAttribute("aria-selected", String(other === tab));
+      });
+    }
+    const audioTab = document.getElementById("tab-audio");
+    const gfxTab = document.getElementById("tab-graphics");
+    press(BTN.down); // seed .gamepad-focused on first focusable (tab-audio)
+    expect(audioTab.classList.contains("gamepad-focused")).toBe(true);
+
+    press(BTN.rb);
+    expect(gfxTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(gfxTab);
+    expect(gfxTab.classList.contains("gamepad-focused")).toBe(true);
+    expect(audioTab.classList.contains("gamepad-focused")).toBe(false);
+
+    press(BTN.lb);
+    expect(audioTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(audioTab);
+    expect(audioTab.classList.contains("gamepad-focused")).toBe(true);
+    expect(gfxTab.classList.contains("gamepad-focused")).toBe(false);
+  });
+
   it("does not page when match setup is hidden (Quickplay)", () => {
     // * A1: polyfill only sees inline display:none — wrap.hidden = true would NOT hide.
     document.getElementById("cr-context-arena").style.display = "none";

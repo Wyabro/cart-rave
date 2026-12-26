@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 import { WORKER_PUBLIC_HOST } from "../src/config.js";
@@ -106,6 +107,26 @@ describe("desktop reports", () => {
     const sent = JSON.parse(fetch.mock.calls[0][1].body);
     expect(sent.message).toBe("Desktop GPU crash: crashed (exit code 5)");
     expect(sent.context.build.sha).toBe("abc");
+  });
+
+  it("flushes desktop reports on will-quit and guards all Electron IPC handlers", () => {
+    const mainSrc = readFileSync("electron/main.cjs", "utf8");
+    const beforeQuit = mainSrc.slice(mainSrc.indexOf('app.on("before-quit"'), mainSrc.indexOf('app.on("will-quit"'));
+    const willQuit = mainSrc.slice(mainSrc.indexOf('app.on("will-quit"'), mainSrc.indexOf('app.on("window-all-closed"'));
+    expect(beforeQuit).toContain("quitting = true");
+    expect(beforeQuit).toContain("keepAwake.stop()");
+    expect(beforeQuit).not.toContain("reports.flush");
+    expect(willQuit).toContain("reports.flush(1500)");
+
+    // Every ipcMain.handle call lives inside handleTrusted (which enforces isTrustedAppFrame).
+    const handleMatches = [...mainSrc.matchAll(/ipcMain\.handle\(/g)];
+    expect(handleMatches).toHaveLength(1);
+    const onBlock = mainSrc.slice(mainSrc.indexOf("function registerIpcHandlers()"), mainSrc.indexOf("const gotSingleInstanceLock"));
+    const onMatches = [...onBlock.matchAll(/ipcMain\.on\("([^"]+)"[\s\S]*?\n  \}\);/g)];
+    expect(onMatches.length).toBeGreaterThanOrEqual(3);
+    for (const match of onMatches) {
+      expect(match[0], match[1]).toContain("isTrustedAppFrame(event)");
+    }
   });
 });
 

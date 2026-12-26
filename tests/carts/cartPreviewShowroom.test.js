@@ -20,6 +20,19 @@ describe("CartPreview showroom feint", () => {
     expect(renderer.compileAsync).toHaveBeenCalledOnce();
   });
 
+  it("recovers to ready when compileAsync rejects instead of blanking the preview", async () => {
+    const preview = new CartPreview();
+    const renderer = { compileAsync: vi.fn().mockRejectedValue(new Error("link failed")), render: vi.fn() };
+    preview.renderer = renderer;
+    preview._ownsRenderer = true;
+    preview._gltfReady = true;
+    preview._drawPreview(renderer);
+    expect(renderer.render).not.toHaveBeenCalled();
+    await Promise.resolve();
+    preview._drawPreview(renderer);
+    expect(renderer.render).toHaveBeenCalledOnce();
+  });
+
   it("keeps each tire and its shadow on the platform while the basket leans", () => {
     const preview = new CartPreview();
     preview.container = { id: "cr-menu-cart-holder" };

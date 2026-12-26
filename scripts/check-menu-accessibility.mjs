@@ -43,7 +43,15 @@ try {
   for (const tab of ["audio", "graphics", "controls", "support"]) {
     const selector = `[data-settings-tab="${tab}"]`;
     await click(selector);
-    await scan("Settings / " + tab, "#" + await page.locator(selector).getAttribute("aria-controls"));
+    const panel = "#" + await page.locator(selector).getAttribute("aria-controls");
+    await page.locator(panel).waitFor({ state: "visible" });
+    if (tab === "graphics" && await page.locator("#cr-advanced-switch").getAttribute("aria-expanded") !== "true") {
+      await click("#cr-advanced-switch");
+    }
+    if (tab === "controls" && await page.locator("#cr-control-switch").getAttribute("aria-expanded") !== "true") {
+      await click("#cr-control-switch");
+    }
+    await scan("Settings / " + tab, panel);
   }
   await click("#cr-settings-done");
   await click('[data-cmd="customize"]');

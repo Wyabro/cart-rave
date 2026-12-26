@@ -1453,9 +1453,10 @@ export class CartPreview {
     // while the driver works. The normal tick still owns visibility and drawing.
     if (this._ownsRenderer && this._gltfReady && this._previewWarm === "cold") {
       this._previewWarm = "pending";
-      renderer.compileAsync(this.scene, this.camera).then(() => {
+      const markReady = () => {
         if (this.renderer === renderer) this._previewWarm = "ready";
-      });
+      };
+      renderer.compileAsync(this.scene, this.camera).then(markReady, markReady);
     }
     if (this._previewWarm !== "pending") renderer.render(this.scene, this.camera);
   }

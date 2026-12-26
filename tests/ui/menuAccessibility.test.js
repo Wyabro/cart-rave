@@ -30,14 +30,19 @@ it("keeps the Settings slider track distinct from the panel and its filled porti
 it("keeps the title named when the 3D logo replaces the text and names each Settings toggle with its state", () => {
   const doc = menu();
   expect(doc.getElementById("cr-title").getAttribute("aria-label")).toBe("Cart Clash");
-  for (const [id, name] of [["cr-settings-mute-btn", "MUTE ALL"], ["cr-show-fps", "SHOW FPS"],
-    ["cr-settings-rumble-btn", "VIBRATION"]]) {
+  expect(doc.getElementById("cr-settings-screen").getAttribute("aria-modal")).toBe("true");
+  for (const [id, name, initialPressed] of [
+    ["cr-settings-mute-btn", "MUTE ALL", "false"],
+    ["cr-show-fps", "SHOW FPS", "false"],
+    ["cr-gfx-btn", "POST-FX", "true"],
+    ["cr-settings-rumble-btn", "VIBRATION", "false"],
+  ]) {
     const button = doc.getElementById(id);
     const labels = button.getAttribute("aria-labelledby").split(" ").map(key => doc.getElementById(key));
     expect(labels[0].textContent).toBe(name);
     // The button's own visible ON/OFF text changes without rebuilding the settings row.
     expect(labels[1]).toBe(button);
-    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.getAttribute("aria-pressed")).toBe(initialPressed);
   }
 });
 

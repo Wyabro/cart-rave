@@ -204,11 +204,13 @@ function buildStartUrl(flags) {
 
 function createMainWindow(flags) {
   display = displaySettings.load(app.getPath("userData"));
+  const primary = screen.getPrimaryDisplay();
+  const minSize = displaySettings.minContentSize(primary);
   const win = new BrowserWindow({
-    ...displaySettings.contentSize(display, screen.getPrimaryDisplay()),
+    ...displaySettings.contentSize(display, primary),
     useContentSize: true,
-    minWidth: displaySettings.MIN_WIDTH,
-    minHeight: displaySettings.MIN_HEIGHT,
+    minWidth: minSize.width,
+    minHeight: minSize.height,
     title: "Cart Clash",
     backgroundColor: "#050006",
     autoHideMenuBar: true,
@@ -294,7 +296,7 @@ function createMainWindow(flags) {
     if (closing) return;
     closing = true;
     const onFlushed = (flushEvent) => {
-      if (flushEvent.sender === win.webContents) finish();
+      if (flushEvent.sender === win.webContents && isTrustedAppFrame(flushEvent)) finish();
     };
     const timer = setTimeout(finish, 1000);
     flushCleanup = () => {
@@ -327,7 +329,14 @@ function createMainWindow(flags) {
 }
 
 function registerIpcHandlers() {
-  ipcMain.handle("desktop:get-info", () => ({
+  const handleTrusted = (channel, handler, fallback = null) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isTrustedAppFrame(event)) return typeof fallback === "function" ? fallback() : fallback;
+      return handler(event, ...args);
+    });
+  };
+
+  handleTrusted("desktop:get-info", () => ({
     runtime: "electron",
     platform: process.platform,
     arch: process.arch,
@@ -339,19 +348,19 @@ function registerIpcHandlers() {
       node: process.versions.node,
     },
   }));
-  ipcMain.handle("desktop:is-fullscreen", () => Boolean(mainWindow?.isFullScreen()));
-  ipcMain.handle("desktop:set-fullscreen", (_event, flag) => {
+  handleTrusted("desktop:is-fullscreen", () => Boolean(mainWindow?.isFullScreen()), false);
+  handleTrusted("desktop:set-fullscreen", (_event, flag) => {
     if (!mainWindow) return false;
     setFullscreen(mainWindow, Boolean(flag));
     return mainWindow.isFullScreen();
-  });
-  ipcMain.handle("desktop:toggle-fullscreen", () => {
+  }, false);
+  handleTrusted("desktop:toggle-fullscreen", () => {
     if (!mainWindow) return false;
     setFullscreen(mainWindow, !mainWindow.isFullScreen());
     return mainWindow.isFullScreen();
-  });
-  ipcMain.handle("desktop:get-display", () => (mainWindow ? displayState(mainWindow) : null));
-  ipcMain.handle("desktop:set-window-size", (_event, size) => {
+  }, false);
+  handleTrusted("desktop:get-display", () => (mainWindow ? displayState(mainWindow) : null));
+  handleTrusted("desktop:set-window-size", (_event, size) => {
     if (!mainWindow) return null;
     const allowed = displayState(mainWindow).windowSizes
       .some(({ width, height }) => width === size?.width && height === size?.height);
@@ -362,21 +371,21 @@ function registerIpcHandlers() {
     }
     return displayState(mainWindow);
   });
-  ipcMain.handle("desktop:set-fullscreen-height", (_event, height) => {
+  handleTrusted("desktop:set-fullscreen-height", (_event, height) => {
     if (!mainWindow) return null;
     const [native, ...lower] = displayState(mainWindow).fullscreenSizes;
     if (height === native.height) saveDisplay({ fullscreenHeight: 0 });
     else if (lower.some((size) => size.height === height)) saveDisplay({ fullscreenHeight: height });
     return displayState(mainWindow);
   });
-  ipcMain.handle("desktop:write-clipboard", (_event, text) => {
+  handleTrusted("desktop:write-clipboard", (_event, text) => {
     try {
       clipboard.writeText(String(text ?? ""));
       return true;
     } catch {
       return false;
     }
-  });
+  }, false);
   const saves = createSaves(app.getPath("userData"));
   // Synchronous, so the save is loaded before the game reads it and written before the window closes.
   ipcMain.on("save:open", (event, data, id) => {
@@ -393,22 +402,27 @@ function registerIpcHandlers() {
     }
     event.returnValue = saves.write(data, id);
   });
-  ipcMain.on("desktop:keep-awake", () => {
+  ipcMain.on("desktop:keep-awake", (event) => {
+    if (!isTrustedAppFrame(event)) return;
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused() && !mainWindow.isMinimized()) {
       keepAwake.ping();
     }
   });
-  ipcMain.handle("desktop:quit", () => {
+  handleTrusted("desktop:quit", () => {
     app.quit();
-  });
+  }, undefined);
 
   // Isolated Steam IPC surface — delegates strictly to steamAdapter.cjs.
-  ipcMain.handle("steam:get-status", () => steamAdapter.getStatus());
-  ipcMain.handle("steam:open-invite-overlay", (_event, roomCode) =>
-    steamAdapter.openInviteOverlay(roomCode),
+  handleTrusted("steam:get-status", () => steamAdapter.getStatus());
+  handleTrusted(
+    "steam:open-invite-overlay",
+    (_event, roomCode) => steamAdapter.openInviteOverlay(roomCode),
+    () => ({ ok: false, reason: "untrusted-frame" }),
   );
-  ipcMain.handle("steam:set-rich-presence", (_event, patch) =>
-    steamAdapter.setRichPresence(patch),
+  handleTrusted(
+    "steam:set-rich-presence",
+    (_event, patch) => steamAdapter.setRichPresence(patch),
+    () => ({ ok: false, reason: "untrusted-frame" }),
   );
 }
 
@@ -440,9 +454,13 @@ if (!gotSingleInstanceLock) {
     createMainWindow(flags);
   });
 
-  app.on("before-quit", (event) => {
+  app.on("before-quit", () => {
     quitting = true;
     keepAwake.stop();
+  });
+
+  // Flush after all windows have closed so pagehide analytics (session_end) land first.
+  app.on("will-quit", (event) => {
     if (reportsFlushed) return;
     event.preventDefault();
     if (flushingReports) return;

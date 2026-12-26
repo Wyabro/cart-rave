@@ -1,7 +1,7 @@
 // Run after npm run desktop:pack. Checks display mode, resolution and that both survive a restart.
 // Pass --source to run the unpacked electron/ and dist/ folders instead.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
@@ -12,7 +12,6 @@ const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-display-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const shots = ".diag-captures/display";
-await mkdir(shots, { recursive: true });
 
 async function open(run) {
   const app = await _electron.launch({
@@ -55,48 +54,53 @@ async function open(run) {
 }
 
 let picked;
-await open(async ({ page, openGraphics, full, size, state, buffer, key }) => {
-  assert.equal(await full(), false);
-  await openGraphics();
-  await page.screenshot({ path: shots + "/windowed.png" });
-  const sizes = (await state()).windowSizes;
-  picked = sizes.find(s => s.width === 960) ?? sizes[0];
-  await page.selectOption("#cr-resolution", picked.width + "x" + picked.height);
-  await page.waitForFunction(() => window.__cartClashDesktop.getDisplay().then(s => s.windowSize.width === Number(document.getElementById("cr-resolution").value.split("x")[0])));
-  await page.waitForTimeout(500);
-  // Fractional display scaling rounds the window up by a few pixels.
-  const scale = await page.evaluate(() => devicePixelRatio);
-  assert.ok(Math.abs((await size())[0] * scale - picked.width) <= 6, "window " + await size());
-  console.log("Window size", picked);
+try {
+  await mkdir(shots, { recursive: true });
+  await open(async ({ page, openGraphics, full, size, state, buffer, key }) => {
+    assert.equal(await full(), false);
+    await openGraphics();
+    await page.screenshot({ path: shots + "/windowed.png" });
+    const sizes = (await state()).windowSizes;
+    picked = sizes.find(s => s.width === 960) ?? sizes[0];
+    await page.selectOption("#cr-resolution", picked.width + "x" + picked.height);
+    await page.waitForFunction(() => window.__cartClashDesktop.getDisplay().then(s => s.windowSize.width === Number(document.getElementById("cr-resolution").value.split("x")[0])));
+    await page.waitForTimeout(500);
+    // Fractional display scaling rounds the window up by a few pixels.
+    const scale = await page.evaluate(() => devicePixelRatio);
+    assert.ok(Math.abs((await size())[0] * scale - picked.width) <= 6, "window " + await size());
+    console.log("Window size", picked);
 
-  await page.click('[data-fullscreen="true"]');
-  await page.waitForFunction(() => window.__cartClashDesktop.isFullscreen());
-  await page.waitForFunction(() => document.getElementById("cr-resolution").selectedOptions[0]?.textContent.includes("NATIVE"));
-  await page.waitForTimeout(800);
-  const before = await buffer();
-  const lower = (await state()).fullscreenSizes.at(-1);
-  await page.selectOption("#cr-resolution", lower.width + "x" + lower.height);
-  await page.waitForTimeout(800);
-  const after = await buffer();
-  assert.ok(after.height <= lower.height + 1, "picture " + JSON.stringify(after));
-  console.log("Fullscreen picture", before, "to", after);
-  await page.screenshot({ path: shots + "/fullscreen.png" });
+    await page.click('[data-fullscreen="true"]');
+    await page.waitForFunction(() => window.__cartClashDesktop.isFullscreen());
+    await page.waitForFunction(() => document.getElementById("cr-resolution").selectedOptions[0]?.textContent.includes("NATIVE"));
+    await page.waitForTimeout(800);
+    const before = await buffer();
+    const lower = (await state()).fullscreenSizes.at(-1);
+    await page.selectOption("#cr-resolution", lower.width + "x" + lower.height);
+    await page.waitForTimeout(800);
+    const after = await buffer();
+    assert.ok(after.height <= lower.height + 1, "picture " + JSON.stringify(after));
+    console.log("Fullscreen picture", before, "to", after);
+    await page.screenshot({ path: shots + "/fullscreen.png" });
 
-  await key("F11");
-  await page.waitForFunction(() => document.querySelector('[data-fullscreen="false"]').getAttribute("aria-checked") === "true");
-  assert.equal(await full(), false);
-  await key("F11");
-  await page.waitForFunction(() => document.querySelector('[data-fullscreen="true"]').getAttribute("aria-checked") === "true");
-  console.log("F11 and Settings agree");
-});
+    await key("F11");
+    await page.waitForFunction(() => document.querySelector('[data-fullscreen="false"]').getAttribute("aria-checked") === "true");
+    assert.equal(await full(), false);
+    await key("F11");
+    await page.waitForFunction(() => document.querySelector('[data-fullscreen="true"]').getAttribute("aria-checked") === "true");
+    console.log("F11 and Settings agree");
+  });
 
-await open(async ({ page, openGraphics, full, state }) => {
-  assert.equal(await full(), true, "fullscreen after restart");
-  const saved = await state();
-  assert.equal(saved.windowSize.width, picked.width);
-  assert.ok(saved.fullscreenHeight > 0);
-  await openGraphics();
-  await page.click('[data-fullscreen="false"]');
-  await page.waitForFunction(() => window.__cartClashDesktop.isFullscreen().then(f => !f));
-  console.log("Restart kept fullscreen, its resolution and the window size");
-});
+  await open(async ({ page, openGraphics, full, state }) => {
+    assert.equal(await full(), true, "fullscreen after restart");
+    const saved = await state();
+    assert.equal(saved.windowSize.width, picked.width);
+    assert.ok(saved.fullscreenHeight > 0);
+    await openGraphics();
+    await page.click('[data-fullscreen="false"]');
+    await page.waitForFunction(() => window.__cartClashDesktop.isFullscreen().then(f => !f));
+    console.log("Restart kept fullscreen, its resolution and the window size");
+  });
+} finally {
+  await rm(profile, { recursive: true, force: true });
+}

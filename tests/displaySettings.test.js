@@ -36,6 +36,35 @@ describe("desktop display file", () => {
     expect(desktop.contentSize({ width: 1600, height: 900 }, uhd150)).toEqual({ width: 1067, height: 600 });
   });
 
+  it("clamps default size to minimum DIPs at 150% and never returns empty windowSizes on high-DPI laptops", () => {
+    const fhd150 = { size: { width: 1280, height: 720 }, workArea: { width: 1280, height: 680 }, scaleFactor: 1.5 };
+    const fhd175 = { size: { width: 1097, height: 617 }, workArea: { width: 1097, height: 577 }, scaleFactor: 1.75 };
+    const fhd200 = { size: { width: 960, height: 540 }, workArea: { width: 960, height: 500 }, scaleFactor: 2 };
+    const hd125 = { size: { width: 1093, height: 614 }, workArea: { width: 1093, height: 574 }, scaleFactor: 1.25 };
+
+    // Default 1280x720 physical px would be 853x480 DIPs at 150%, below 960x540 minWidth/minHeight.
+    const defaults = desktop.normalize(null);
+    expect(desktop.contentSize(defaults, uhd150)).toEqual({ width: 960, height: 540 });
+    expect(desktop.contentSize(defaults, fhd150)).toEqual({ width: 960, height: 540 });
+
+    for (const display of [fhd150, fhd175, fhd200, hd125]) {
+      const sizes = desktop.windowSizes(display);
+      expect(sizes.length).toBeGreaterThan(0);
+      const maxW = Math.floor((display.workArea.width - 16) * display.scaleFactor);
+      const maxH = Math.floor((display.workArea.height - 40) * display.scaleFactor);
+      const minDip = desktop.minContentSize(display);
+      for (const size of sizes) {
+        expect(size.width).toBeLessThanOrEqual(maxW);
+        expect(size.height).toBeLessThanOrEqual(maxH);
+        const dip = desktop.contentSize(size, display);
+        expect(dip.width).toBeGreaterThanOrEqual(minDip.width);
+        expect(dip.height).toBeGreaterThanOrEqual(minDip.height);
+        expect(dip.width).toBeLessThanOrEqual(display.workArea.width - 16);
+        expect(dip.height).toBeLessThanOrEqual(display.workArea.height - 40);
+      }
+    }
+  });
+
   it("lists fullscreen resolutions in the monitor's shape, native first", () => {
     expect(desktop.fullscreenSizes(uhd150)[0]).toEqual({ width: 3840, height: 2160 });
     // A 3440 x 1440 monitor at 131%.
@@ -179,10 +208,43 @@ describe("Settings display controls", () => {
     $("cr-brightness").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
     expect(settingsStore.getState().brightness).toBe(105);
     expect(localStorage.getItem("cartRaveBrightness")).toBe("105");
+
+    // At slider bounds, stepUp/stepDown does not change value and must not dispatch input.
+    const onInput = vi.fn();
+    $("cr-brightness").addEventListener("input", onInput);
+    $("cr-brightness").value = "150";
+    $("cr-brightness").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    expect($("cr-brightness").value).toBe("150");
+    expect(onInput).not.toHaveBeenCalled();
+    $("cr-brightness").value = "50";
+    $("cr-brightness").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    expect($("cr-brightness").value).toBe("50");
+    expect(onInput).not.toHaveBeenCalled();
+
     $("cr-show-fps").click();
     expect($("cr-show-fps").getAttribute("aria-pressed")).toBe("true");
     $("cr-frame-limit").value = "60";
     $("cr-frame-limit").dispatchEvent(new Event("change"));
     expect(settingsStore.getState().frameLimit).toBe(60);
+  });
+
+  it("lets onFullscreenChange drive the Electron refresh once instead of double-fetching", async () => {
+    const getDisplay = vi.fn(async () => ({ ...state }));
+    /** @type {any} */ (window).__cartClashDesktop.getDisplay = getDisplay;
+    wireDisplaySettings();
+    syncDisplaySettings();
+    await vi.waitFor(() => expect(getDisplay).toHaveBeenCalledTimes(1));
+
+    getDisplay.mockClear();
+    document.querySelector('[data-fullscreen="true"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect($("cr-resolution").value).toBe("2560x1440"));
+    await Promise.resolve();
+    expect(getDisplay).toHaveBeenCalledTimes(1);
+
+    // If setFullscreen rejects without firing onFullscreenChange, recover via refreshDisplay.
+    getDisplay.mockClear();
+    /** @type {any} */ (window).__cartClashDesktop.setFullscreen = async () => { throw new Error("denied"); };
+    document.querySelector('[data-fullscreen="false"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(getDisplay).toHaveBeenCalledTimes(1));
   });
 });

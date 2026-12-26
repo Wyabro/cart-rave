@@ -620,7 +620,7 @@
       </div>
     </div>
   </div>
-  <div id="cr-settings-screen" style="display:none;" aria-hidden="true" role="dialog" aria-labelledby="cr-settings-title">
+  <div id="cr-settings-screen" style="display:none;" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cr-settings-title">
     <div class="cr-screen cr-screen--panels cr-settings-panel">
       <header class="cr-screen-hd">
         <span class="cr-screen-kicker">STORE PREFERENCES</span>
@@ -733,8 +733,8 @@
           <button type="button" id="cr-advanced-switch" aria-controls="cr-advanced" aria-expanded="false">ADVANCED GRAPHICS ▸</button>
           <div id="cr-advanced" hidden>
           <div class="cr-settings-row">
-            <span class="cr-settings-row-lbl">POST-FX</span>
-            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-gfx-btn" data-action="toggle-postfx">
+            <span class="cr-settings-row-lbl" id="cr-gfx-label">POST-FX</span>
+            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-gfx-btn" data-action="toggle-postfx" aria-pressed="true" aria-labelledby="cr-gfx-label cr-gfx-btn">
               <span class="cr-btn-inner"><span class="cr-btn-label">ON</span></span>
             </button>
           </div>

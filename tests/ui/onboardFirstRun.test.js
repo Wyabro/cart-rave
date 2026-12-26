@@ -135,7 +135,7 @@ describe("Sundial training lifecycle", () => {
     expect(open).toContain('if (howtoScreen.querySelector("iframe")) return');
     expect(open).toContain('frame.src = "./training.html"');
     expect(fnBody(menu, "closeHowToScreen")).toContain("frame.remove()");
-    expect(methodBody(menu, "hide")).toContain("closeHowToScreen()");
+    expect(methodBody(menu, "hide")).toContain("closeHowToScreen({ userDismissed: false, release: true })");
   });
 
   it("reserves Solo for the explicit finish action and closes training first", () => {

@@ -138,12 +138,12 @@ describe("menu overlay dismiss & focus stack guards", () => {
     const closeChal = fnBody(menuSrc, "closeChallengesScreen");
     expect(closeChal).toContain("if (!isChallengesScreenOpen()) return;");
     expect(closeChal.indexOf("if (!isChallengesScreenOpen()) return;")).toBeLessThan(closeChal.indexOf(".blur()"));
-    expect(closeChal.indexOf("if (!isChallengesScreenOpen()) return;")).toBeLessThan(closeChal.indexOf("restoreOverlayFocus()"));
+    expect(closeChal.indexOf("if (!isChallengesScreenOpen()) return;")).toBeLessThan(closeChal.indexOf("restoreOverlayFocus({ release })"));
 
     const closeSet = fnBody(menuSrc, "closeSettingsScreen");
     expect(closeSet).toContain("!isSettingsScreenOpen()");
     expect(closeSet.indexOf("!isSettingsScreenOpen()")).toBeLessThan(closeSet.indexOf(".blur()"));
-    expect(closeSet.indexOf("!isSettingsScreenOpen()")).toBeLessThan(closeSet.indexOf("restoreOverlayFocus()"));
+    expect(closeSet.indexOf("!isSettingsScreenOpen()")).toBeLessThan(closeSet.indexOf("restoreOverlayFocus({ release })"));
   });
 
   it("uses open-state helpers in closeActiveOverlay so double-Escape during fade falls through cleanly", () => {

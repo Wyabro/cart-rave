@@ -45,7 +45,23 @@ describe("CUSTOMIZE-SPAM-1 — keep-alive Customize preview", () => {
 
   it("menu-exit sites pass release: true", () => {
     expect(menu).toMatch(/cartrave:round-started[\s\S]*?closeCustomizeScreen\(\{\s*release:\s*true\s*\}\)/);
+    expect(menu).toMatch(/cartrave:round-started[\s\S]*?closeHowToScreen\(\{\s*userDismissed:\s*false,\s*release:\s*true\s*\}\)/);
+    expect(menu).toMatch(/cartrave:round-started[\s\S]*?closeChallengesScreen\(\{\s*release:\s*true\s*\}\)/);
+    expect(menu).toMatch(/cartrave:round-started[\s\S]*?closeSettingsScreen\(\{\s*release:\s*true\s*\}\)/);
     expect(menu).toMatch(/hide\(\)\s*\{[\s\S]*?closeCustomizeScreen\(\{\s*release:\s*true\s*\}\)/);
+    expect(menu).toMatch(/hide\(\)\s*\{[\s\S]*?closeChallengesScreen\(\{\s*release:\s*true\s*\}\)/);
+    expect(menu).toMatch(/hide\(\)\s*\{[\s\S]*?closeSettingsScreen\(\{\s*release:\s*true\s*\}\)/);
     expect(menu).toMatch(/hide\(\)\s*\{[\s\S]*?releaseMenuCartPreview/);
+  });
+
+  it("guards re-entrant overlay opens, clears opener stack on shell transitions, and traps Tab in Settings", () => {
+    expect(sliceFn(menu, "openCustomizeScreen", "closeCustomizeScreen")).toContain("isCustomizeScreenOpen()");
+    expect(sliceFn(menu, "openChallengesScreen", "closeChallengesScreen")).toContain("isChallengesScreenOpen()");
+    expect(sliceFn(menu, "openSettingsScreen", "closeSettingsScreen")).toContain("isSettingsScreenOpen()");
+    expect(sliceFn(menu, "closeChallengesScreen", "initChallengesScreen")).toContain("restoreOverlayFocus({ release })");
+    expect(sliceFn(menu, "closeSettingsScreen", "syncSettingsAudioUi")).toContain("restoreOverlayFocus({ release })");
+    expect(sliceFn(menu, "syncGfxButtonStates", "syncMotionBlurUi")).toContain('gfxBtn.setAttribute("aria-pressed"');
+    expect(sliceFn(menu, "syncGfxButtonStates", "syncMotionBlurUi")).not.toMatch(/\$\("cr-quality-custom"\)\.textContent/);
+    expect(sliceFn(menu, "initSettingsScreen", "wireSettingsVolTrack")).toContain('e.key !== "Tab"');
   });
 });

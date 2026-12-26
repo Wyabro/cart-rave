@@ -92,8 +92,19 @@ function wireRange(id, set) {
   // The controller sends key presses the browser will not act on by itself.
   range.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
     if (event.isTrusted || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    range.valueAsNumber += Number(range.step) * (event.key === "ArrowLeft" ? -1 : 1);
-    range.dispatchEvent(new Event("input"));
+    const before = range.value;
+    const dir = event.key === "ArrowLeft" ? -1 : 1;
+    if (dir < 0) range.stepDown();
+    else range.stepUp();
+    if (range.value === before) {
+      // Fallback for DOM implementations where stepUp/stepDown is a no-op on range inputs.
+      const step = Number(range.step) || 1;
+      const min = range.min !== "" ? Number(range.min) : -Infinity;
+      const max = range.max !== "" ? Number(range.max) : Infinity;
+      const clamped = Math.min(max, Math.max(min, range.valueAsNumber + step * dir));
+      range.value = String(clamped);
+    }
+    if (range.value !== before) range.dispatchEvent(new Event("input"));
   });
 }
 
@@ -110,8 +121,14 @@ export function wireDisplaySettings() {
   $("cr-display-mode").addEventListener("click", (/** @type {MouseEvent} */ event) => {
     const chip = /** @type {HTMLElement} */ (event.target).closest?.("[data-fullscreen]");
     if (!(chip instanceof HTMLElement)) return;
-    syncDisplayMode(chip.dataset.fullscreen === "true");
-    void bridge.setFullscreen(chip.dataset.fullscreen === "true").then(refreshDisplay);
+    const next = chip.dataset.fullscreen === "true";
+    syncDisplayMode(next);
+    const req = bridge.setFullscreen(next);
+    if (bridge.getDisplay && bridge.onFullscreenChange) {
+      void req.catch(refreshDisplay);
+    } else {
+      void req.then(refreshDisplay, refreshDisplay);
+    }
   });
   // F11 and Alt+Enter also land here.
   bridge.onFullscreenChange?.(() => void refreshDisplay());

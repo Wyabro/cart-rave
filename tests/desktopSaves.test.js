@@ -161,4 +161,13 @@ describe("desktop save file", () => {
     writeFileSync(join(folder, "saves"), "a file where the folder should be");
     expect(saves.write(wins(1), null)).toBe(null);
   });
+
+  it("registers save:flush in preload even if save:open fails", () => {
+    const preload = readFileSync("electron/preload.cjs", "utf8");
+    const catchIdx = preload.indexOf("} catch (error) {");
+    const flushIdx = preload.indexOf('ipcRenderer.on("save:flush"');
+    expect(catchIdx).toBeGreaterThan(-1);
+    expect(flushIdx).toBeGreaterThan(catchIdx);
+    expect(preload.slice(flushIdx)).toContain('ipcRenderer.send("save:flushed")');
+  });
 });

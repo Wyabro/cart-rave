@@ -847,7 +847,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 
   let afterLocker = null;
   function openCustomizeScreen() {
-    if (!customizeScreen) return;
+    if (!customizeScreen || isCustomizeScreenOpen()) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
     captureOverlayOpener();
@@ -1079,7 +1079,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   }
 
   function openChallengesScreen() {
-    if (!challengesScreen) return;
+    if (!challengesScreen || isChallengesScreenOpen()) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
     challengeStore.getState().checkRotations();
@@ -1102,7 +1102,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     }
   }
 
-  function closeChallengesScreen() {
+  function closeChallengesScreen({ release = false } = {}) {
     if (!challengesScreen) return;
     stopChallengesRestockTimer();
     if (!isChallengesScreenOpen()) return;
@@ -1116,12 +1116,12 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       abortIf: () => challengesScreen.getAttribute('aria-hidden') === 'false',
     });
     updateChallengesBadge();
-    restoreOverlayFocus();
+    restoreOverlayFocus({ release });
   }
 
   function initChallengesScreen() {
     $("cr-challenges-open")?.addEventListener('click', openChallengesScreen);
-    challengesDoneBtn?.addEventListener('click', closeChallengesScreen);
+    challengesDoneBtn?.addEventListener('click', () => closeChallengesScreen());
     wireMenuPressFeedback(challengesDoneBtn);
   }
 
@@ -1170,10 +1170,10 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   }
 
   function openSettingsScreen() {
-    showControlOptions(false);
-    if (!settingsScreen) return;
+    if (!settingsScreen || isSettingsScreenOpen()) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
+    showControlOptions(false);
     showSettingsTab("audio");
     syncDisplaySettings();
     syncSettingsAudioUi();
@@ -1204,7 +1204,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     }
   }
 
-  function closeSettingsScreen() {
+  function closeSettingsScreen({ release = false } = {}) {
     clearInterval(rumblePoll);
     if (!settingsScreen || !isSettingsScreenOpen()) return;
     if (document.activeElement instanceof HTMLElement) {
@@ -1216,7 +1216,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       container: settingsScreen,
       abortIf: () => settingsScreen.getAttribute('aria-hidden') === 'false',
     });
-    restoreOverlayFocus();
+    restoreOverlayFocus({ release });
   }
 
   let settingsAudioUiMuted = false;
@@ -1419,9 +1419,40 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     }
   }
 
+  function getSettingsTabbables() {
+    if (!settingsScreen) return [];
+    const selector = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+    return /** @type {HTMLElement[]} */ (Array.from(settingsScreen.querySelectorAll(selector))).filter((el) => {
+      if (el.closest("[hidden]")) return false;
+      if (typeof el.checkVisibility === "function") {
+        return el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+      }
+      const style = window.getComputedStyle(el);
+      return style.display !== "none" && style.visibility !== "hidden";
+    });
+  }
+
   function initSettingsScreen() {
     $("cr-control-switch")?.addEventListener("click", () => showControlOptions($("cr-control-options").hidden));
-    settingsDoneBtn?.addEventListener('click', closeSettingsScreen);
+    settingsDoneBtn?.addEventListener('click', () => closeSettingsScreen());
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || !isSettingsScreenOpen()) return;
+      const tabbables = getSettingsTabbables();
+      if (!tabbables.length) return;
+      const first = tabbables[0];
+      const last = tabbables[tabbables.length - 1];
+      const active = document.activeElement;
+      if (!active || !settingsScreen?.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
     wireMenuPressFeedback(settingsDoneBtn);
     wireMenuPressFeedback(settingsRumbleBtn);
     if (settingsMuteBtn) {
@@ -1789,8 +1820,10 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     if (gfxBtn) {
       const postFxOn = getPostFxEnabled();
       gfxBtn.querySelector(".cr-btn-label").textContent = postFxOn ? "ON" : "OFF";
+      gfxBtn.setAttribute("aria-pressed", String(postFxOn));
       gfxBtn.classList.toggle("cr-btn--gfx-off", !postFxOn);
-      $("cr-quality-custom").textContent = postFxOn ? "" : "CUSTOM";
+      const customBadge = $("cr-quality-custom");
+      if (customBadge) customBadge.textContent = postFxOn ? "" : "CUSTOM";
     }
     const seg = document.getElementById("cr-quality-seg");
     if (seg) {
@@ -2880,11 +2913,23 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     renderCustomizePreview();
     applyPalette();
   });
+  function hasOpenMenuOverlay() {
+    return Boolean(
+      document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]")
+      || howtoScreen?.querySelector("iframe")
+      || isCustomizeScreenOpen()
+      || isChallengesScreenOpen()
+      || isSettingsScreenOpen(),
+    );
+  }
+
   window.addEventListener('cartrave:round-started', () => {
     closeCustomizeScreen({ release: true });
-    closeHowToScreen({ userDismissed: true });
-    closeChallengesScreen();
-    closeSettingsScreen();
+    closeHowToScreen({ userDismissed: false, release: true });
+    closeChallengesScreen({ release: true });
+    closeSettingsScreen({ release: true });
+    _overlayOpeners.length = 0;
+    setMenuAttractCovered(false);
   });
   // * Global Escape key — closes whichever overlay is open.
   document.addEventListener('keydown', (e) => {
@@ -3042,9 +3087,11 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       clearHowToAttract();
       clearBrowseLevel();
       closeCustomizeScreen({ release: true });
-      closeHowToScreen();
-      closeChallengesScreen();
-      closeSettingsScreen();
+      closeHowToScreen({ userDismissed: false, release: true });
+      closeChallengesScreen({ release: true });
+      closeSettingsScreen({ release: true });
+      _overlayOpeners.length = 0;
+      setMenuAttractCovered(false);
       window.CartRave?.releaseMenuCartPreview?.();
       window.CartRave?.setMenuCartPreviewSuspended?.(true);
       disposeMenuLogo3d();
@@ -3060,9 +3107,13 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]");
       if (!inCupMenu) {
         closeCustomizeScreen();
-        closeHowToScreen();
+        closeHowToScreen({ userDismissed: false });
         closeChallengesScreen();
         closeSettingsScreen();
+        if (!hasOpenMenuOverlay()) {
+          _overlayOpeners.length = 0;
+          setMenuAttractCovered(false);
+        }
       }
       if (root) {
         root.style.display = '';
@@ -3086,6 +3137,10 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     },
     /** Shows menu shell without entrance animation (quit-to-menu, post-bootstrap). */
     revealShell() {
+      if (!hasOpenMenuOverlay()) {
+        _overlayOpeners.length = 0;
+        setMenuAttractCovered(false);
+      }
       if (root) {
         root.style.display = '';
         root.style.opacity = '1';

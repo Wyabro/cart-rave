@@ -30,6 +30,8 @@ function rememberSave(id) {
 }
 
 if (TRUSTED_ORIGIN) {
+  /** @type {(() => void) | null} */
+  let saveChanges = null;
   try {
     const save = ipcRenderer.sendSync("save:open", snapshot(null), localStorage.getItem(SAVE_ID));
     if (save && typeof save === "object") {
@@ -39,7 +41,7 @@ if (TRUSTED_ORIGIN) {
       rememberSave(save.id);
 
       let last = save.id ? JSON.stringify(snapshot(localOnly)) : null;
-      const saveChanges = () => {
+      saveChanges = () => {
         const currentId = localStorage.getItem(SAVE_ID);
         const data = snapshot(localOnly);
         if (!currentId && Object.keys(data).length === 0) return;
@@ -51,19 +53,19 @@ if (TRUSTED_ORIGIN) {
         last = text;
       };
       setInterval(saveChanges, SAVE_CHECK_MS);
-      ipcRenderer.on("save:flush", () => {
-        try {
-          saveChanges();
-        } catch {
-          /* best effort before window closes */
-        } finally {
-          ipcRenderer.send("save:flushed");
-        }
-      });
     }
   } catch (error) {
     console.warn("[CartClash] Save file unavailable. Progress stays in browser storage.", error);
   }
+  ipcRenderer.on("save:flush", () => {
+    try {
+      saveChanges?.();
+    } catch {
+      /* best effort before window closes */
+    } finally {
+      ipcRenderer.send("save:flushed");
+    }
+  });
 
   /**
    * Preload boundary — exposes only the minimal desktop + Steam interface to the
