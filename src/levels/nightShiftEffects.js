@@ -1,5 +1,6 @@
 // Local scenery only. The arena owns all meshes, particle systems and render targets.
 import { createRecordCartReflections } from "./recordCartReflections.js";
+import { NIGHT_SHIFT_FASCIA } from "./nightShiftVisuals.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 import { getWebGpuTsl } from "../scene.js";
 import { getDebugParams } from "../utils/debugParams.js";
@@ -260,6 +261,13 @@ function marquee(building){
   const panel=new T.Mesh(new T.PlaneGeometry(30,7.5),new T.MeshBasicMaterial({map,color:new T.Color(1.8,1.8,1.8),fog:false}));
   panel.position.y=5.2;
   group.add(panel);
+  // Both outward-facing panels share the billboard's artwork, chase clock and GPU upload.
+  const { width, height, y, z } = NIGHT_SHIFT_FASCIA;
+  const fascia = new T.InstancedMesh(new T.PlaneGeometry(width, height), panel.material, 2);
+  fascia.name = "night-shift-fascia";
+  fascia.userData.belowNightDeck = true;
+  fascia.setMatrixAt(0, new T.Matrix4().makeTranslation(0, y, z));
+  fascia.setMatrixAt(1, new T.Matrix4().makeRotationY(Math.PI).setPosition(0, y, -z));
   for(const x of [-13,-5,5,13]){
     const post=new T.Mesh(new T.BoxGeometry(.32,2,.4),new T.MeshBasicMaterial({color:0x132038}));
     post.position.set(x,1,0);
@@ -289,7 +297,7 @@ function marquee(building){
   }
   ctx.restore();
   let lastFrame=-1;
-  return {group,dispose(){map.dispose();},update(t){
+  return {group,fascia,dispose(){map.dispose();},update(t){
     const frame=Math.floor(t*4);
     if(frame===lastFrame) return;
     lastFrame=frame;
@@ -301,16 +309,15 @@ function marquee(building){
   }};
 }
 
-export function createNightShiftEffects(root, plan, roofMap, ramps) {
+export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnly = false, reducedMotion = false } = {}) {
   const tsl = getWebGpuTsl();
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const reduced = reducedMotion || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   // The skyline material owns the window grid. A second room mesh crosses its mullions.
   const sign = marquee(plan.buildings.find(b=>b.landmark==="wide-midrise"));
-  const atmosphere = air(root, tsl);
+  let atmosphere;
   const particleTrial = !reduced && getDebugParams().nightParticles;
   sign.group.name = "night-shift-marquee";
-  atmosphere.group.name = "night-shift-air";
-  root.add(sign.group);
+  root.add(sign.group, sign.fascia);
   sign.update(0);
   let deck, carts;
   let previous;
@@ -325,9 +332,17 @@ export function createNightShiftEffects(root, plan, roofMap, ramps) {
   }
   return {
     applyQualityTier(knobs) {
-      sign.group.visible = knobs.skyExtras !== false;
-      atmosphere.group.visible = sign.group.visible && !reduced;
-      atmosphere.setDetail(particleTrial && (knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra));
+      // The tower face is part of the building even on a cold Low load and in cinematics.
+      sign.group.visible = !sceneryOnly && knobs.skyExtras !== false;
+      if (sceneryOnly) return;
+      if (!atmosphere && sign.group.visible) {
+        atmosphere = air(root, tsl);
+        atmosphere.group.name = "night-shift-air";
+      }
+      if (atmosphere) {
+        atmosphere.group.visible = sign.group.visible && !reduced;
+        atmosphere.setDetail(particleTrial && (knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra));
+      }
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
         carts = createRecordCartReflections(root.parent);
@@ -347,9 +362,10 @@ export function createNightShiftEffects(root, plan, roofMap, ramps) {
     dispose() {
       releaseDeck();
       sign.dispose();
-      atmosphere.dispose();
+      atmosphere?.dispose();
       const resources = new Set();
-      for (const group of [sign.group, atmosphere.group]) {
+      for (const group of [sign.group, sign.fascia, atmosphere?.group]) {
+        if (!group) continue;
         group.removeFromParent();
         group.traverse(obj=>{
           if (obj instanceof T.InstancedMesh) obj.dispose();
