@@ -18,12 +18,12 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`nipplejs`](https://www.npmjs.com/package/nipplejs/v/1.0.4) | dependencies | `^1.0.4` | `1.0.4` | MIT |
 | [`partyserver`](https://www.npmjs.com/package/partyserver/v/0.5.10) | dependencies | `^0.5.8` | `0.5.10` | ISC |
 | [`partysocket`](https://www.npmjs.com/package/partysocket/v/1.3.0) | dependencies | `^1.3.0` | `1.3.0` | MIT |
-| [`three`](https://www.npmjs.com/package/three/v/0.187.0) | dependencies | `^0.187.0` | `0.187.0` | MIT |
+| [`three`](https://www.npmjs.com/package/three/v/0.188.0) | dependencies | `^0.188.0` | `0.188.0` | MIT |
 | [`tweakpane`](https://www.npmjs.com/package/tweakpane/v/4.0.5) | dependencies | `^4.0.5` | `4.0.5` | MIT |
 | [`zustand`](https://www.npmjs.com/package/zustand/v/5.1.0) | dependencies | `^5.1.0` | `5.1.0` | MIT |
 | [`@cloudflare/vitest-pool-workers`](https://www.npmjs.com/package/@cloudflare/vitest-pool-workers/v/0.21.2) | devDependencies | `^0.21.2` | `0.21.2` | MIT |
 | [`@electron/packager`](https://www.npmjs.com/package/@electron/packager/v/20.3.1) | devDependencies | `^20.3.1` | `20.3.1` | BSD-2-Clause |
-| [`@types/three`](https://www.npmjs.com/package/@types/three/v/0.187.0) | devDependencies | `^0.187.0` | `0.187.0` | MIT |
+| [`@types/three`](https://www.npmjs.com/package/@types/three/v/0.188.0) | devDependencies | `^0.188.0` | `0.188.0` | MIT |
 | [`electron`](https://www.npmjs.com/package/electron/v/45.7.0) | devDependencies | `^45.7.0` | `45.7.0` | MIT |
 | [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
 | [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
@@ -51,6 +51,8 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | Debug console | Eruda | Loaded from CDN on localhost / LAN only (`index.html`) | Not pinned | MIT | `https://github.com/liriliri/eruda` |
 
 **Three.js examples** (same MIT license as Three.js): `CSS2DRenderer`, `EffectComposer`, `OutputPass`, `RenderPass`, `ShaderPass`, `UnrealBloomPass`, `FXAAShader`, `RoomEnvironment`, `Reflector`, `BufferGeometryUtils`, `GLTFLoader`, `DRACOLoader`, `GLTFExporter` — imported from `three/examples/jsm/` in `src/`.
+
+**Copied from Three.js 0.187.0** (MIT, `src/graphics/gtao/LICENSE`): `GTAOPass`, `GTAOShader` and `PoissonDenoiseShader` in `src/graphics/gtao/`. Three.js 0.188 [removed them](https://github.com/mrdoob/three.js/pull/36077). High uses them for contact shading.
 
 ---
 

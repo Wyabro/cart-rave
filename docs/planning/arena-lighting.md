@@ -28,7 +28,7 @@ Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unload
 - Captures change highlights only. Diffuse light stays as approved.
 - Probes skip lightmapped decks, which already hold the bounce.
 - Screen-space reflections fade near the screen edge. Objects outside the view cannot appear in them.
-- The lighting shaders patch Three.js 0.187 source. A Three.js upgrade that moves those lines fails a test in `tests/misc/arenaLighting.test.js`.
+- The lighting shaders patch Three.js 0.188 source. A Three.js upgrade that moves those lines fails a test in `tests/misc/arenaLighting.test.js`.
 
 ## Results
 
