@@ -1,8 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { CartPreview } from "../../src/ui/cartPreview.js";
 
 describe("CartPreview showroom feint", () => {
+  it("compiles the first cart once without drawing over a suspended preview", async () => {
+    const preview = new CartPreview();
+    const renderer = { compileAsync: vi.fn().mockResolvedValue(null), render: vi.fn() };
+    preview.renderer = renderer;
+    preview._ownsRenderer = true;
+    preview._drawPreview(renderer);
+    expect(renderer.render).toHaveBeenCalledOnce();
+    preview._gltfReady = true;
+    preview._drawPreview(renderer);
+    preview._drawPreview(renderer);
+    await Promise.resolve();
+    expect(renderer.render).toHaveBeenCalledOnce();
+    preview._drawPreview(renderer);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(renderer.compileAsync).toHaveBeenCalledOnce();
+  });
+
   it("keeps each tire and its shadow on the platform while the basket leans", () => {
     const preview = new CartPreview();
     preview.container = { id: "cr-menu-cart-holder" };

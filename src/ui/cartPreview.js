@@ -30,7 +30,7 @@ import {
   buildCartThemeMaterialCache,
   disposeCartThemeResources,
 } from "../carts/cartThemes.js";
-import { applyRendererColorGrading, setupSceneEnvironment } from "../scene.js";
+import { applyRendererColorGrading, patchSafeCompileAsync, setupSceneEnvironment } from "../scene.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import {
   applyPreviewPlaceholderColor,
@@ -205,6 +205,7 @@ export class CartPreview {
 
     /** @type {boolean} Whether this preview created and must dispose `renderer`. */
     this._ownsRenderer = false;
+    this._previewWarm = "cold";
 
     /** @type {THREE.Scene | null} */
     this.scene = null;
@@ -350,6 +351,8 @@ export class CartPreview {
     // * a hidden cost on phones (this canvas previously ignored quality entirely).
     const knobs = getQualityKnobs();
     this.renderer = new THREE.WebGLRenderer({ antialias: knobs.postFx, alpha: true });
+    patchSafeCompileAsync(this.renderer);
+    this._previewWarm = "cold";
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, knobs.pixelRatioCap));
     this._resizeTo(width, height);
@@ -1438,10 +1441,23 @@ export class CartPreview {
     this._updateTireShadows();
 
     if (this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
+      this._drawPreview(this.renderer);
     }
 
     this._rafId = requestAnimationFrame(this._tick);
+  }
+
+  /** @private @param {THREE.WebGLRenderer} renderer */
+  _drawPreview(renderer) {
+    // The first complete cart can take a second to link. Keep the UI responsive
+    // while the driver works. The normal tick still owns visibility and drawing.
+    if (this._ownsRenderer && this._gltfReady && this._previewWarm === "cold") {
+      this._previewWarm = "pending";
+      renderer.compileAsync(this.scene, this.camera).then(() => {
+        if (this.renderer === renderer) this._previewWarm = "ready";
+      });
+    }
+    if (this._previewWarm !== "pending") renderer.render(this.scene, this.camera);
   }
 
   /** @private */

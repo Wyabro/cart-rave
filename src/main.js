@@ -1083,9 +1083,6 @@ async function main() {
   applySavedDisplay();
 
   window.addEventListener("resize", updateViewport);
-  enableModeMenuButtons();
-  window.__cartRaveMainReady = true;
-  window.__cartRaveBootstrapped = true;
   // * DEPLOY-STALE-HTML-1 B: boot succeeded — allow a future deploy-window heal in this tab.
   try {
     sessionStorage.removeItem("cc-deploy-heal");
@@ -1142,6 +1139,12 @@ async function main() {
       getPendingMidJoinConnId: () => gameRefs.pendingMidRoundJoinRespawnConnId,
     });
   }
+
+  // Capture clients sample the requested hooks as soon as boot is signalled.
+  // A cold dynamic import must not race that first read.
+  enableModeMenuButtons();
+  window.__cartRaveMainReady = true;
+  window.__cartRaveBootstrapped = true;
 
   // * Build identity banner + stale-cache guard — UNCONDITIONAL (not ?diag-gated) so every
   // * tab prints its bundle to the console and shouts if it's running an old cached bundle

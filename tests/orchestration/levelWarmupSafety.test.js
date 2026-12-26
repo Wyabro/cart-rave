@@ -18,6 +18,7 @@ const mockPrepareCinematicImpacts = vi.fn(() => null);
 const mockSetPoolMeshesVisible = vi.fn();
 
 let mockCurrentLevelId = "classicRecord";
+let bypass = false;
 
 vi.mock("../../src/scene.js", async (importOriginal) => {
   const actual = await importOriginal();
@@ -32,7 +33,7 @@ vi.mock("../../src/scene.js", async (importOriginal) => {
     refreshSceneEnvironmentMaterials: vi.fn(),
     setSceneFog: vi.fn(),
     setBloomPipeline: vi.fn(),
-    isComposerBypassActive: () => false,
+    isComposerBypassActive: () => bypass,
     setComposerBypassActive: vi.fn(),
     applyRendererColorGrading: vi.fn(),
     applyArcadeColorGrade: vi.fn(),
@@ -113,7 +114,7 @@ vi.mock("../../src/camera.js", () => ({
 }));
 
 import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
-import { initMenuAttract, startMenuAttract, stopMenuAttract } from "../../src/ui/menuAttract.js";
+import { initMenuAttract, setMenuAttractCovered, startMenuAttract, stopMenuAttract } from "../../src/ui/menuAttract.js";
 
 function makeOrchestration({ menuVisible = false, compilePipelines } = {}) {
   let isMenuVisible = menuVisible;
@@ -166,6 +167,7 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCurrentLevelId = "classicRecord";
+    bypass = false;
     mockPrepareKoExperiment.mockResolvedValue(null);
     mockPrepareArenaPulse.mockResolvedValue(null);
     mockPrepareContactFx.mockResolvedValue(null);
@@ -177,6 +179,34 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("warms Low directly on the canvas for the first view and the flyover", async () => {
+    bypass = true;
+    const { api, renderer, composer, compileAsync, composerRender } = makeOrchestration();
+    composer.compilePipelines = undefined;
+    composer.isWebGpuPipeline = false;
+    await api.warmupActiveSceneShaders({ forPlay: true });
+    expect(compileAsync).toHaveBeenCalledTimes(2);
+    expect(renderer.setRenderTarget.mock.calls).toEqual([[null], [null]]);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(composerRender).not.toHaveBeenCalled();
+  });
+
+  it("finishes an in-flight world warm under Customize before the menu can draw a cold arena", async () => {
+    const { api, compileAsync, composerRender } = makeOrchestration({ menuVisible: true });
+    initMenuAttract({});
+    startMenuAttract();
+    setMenuAttractCovered(true);
+    try {
+      await api.warmupActiveSceneShaders({ forPlay: false });
+      expect(compileAsync).toHaveBeenCalled();
+      expect(mockCaptureArenaEnvironment).toHaveBeenCalled();
+      expect(composerRender).toHaveBeenCalled();
+    } finally {
+      setMenuAttractCovered(false);
+      stopMenuAttract();
+    }
   });
 
   it("drops menu work when a cut covers the arena before or during compile", async () => {

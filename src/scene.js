@@ -1017,7 +1017,7 @@ export const COMPILE_ASYNC_WARM_PLAY_MAX_WAIT_MS = 1500;
  *
  * @param {THREE.WebGLRenderer} renderer
  */
-function patchSafeCompileAsync(renderer) {
+export function patchSafeCompileAsync(renderer) {
   const compile = renderer.compile.bind(renderer);
   const properties = renderer.properties;
   const extensions = renderer.extensions;

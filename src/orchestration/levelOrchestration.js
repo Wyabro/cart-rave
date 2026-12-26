@@ -66,7 +66,7 @@ import { getCurrentLevelId, setLevelSwapping, swapLoadedLevel } from "../levels/
 import { isIdleWorldWarmSuppressed, isWorldBootstrapped } from "../bootstrap.js";
 import {
   getMenuAttractWarmupPoses,
-  isMenuAttractActive,
+  isMenuAttractRunning,
   setMenuAttractRenderHold,
   setMenuAttractReveal,
 } from "../ui/menuAttract.js";
@@ -503,7 +503,7 @@ export function createLevelOrchestration(deps) {
     const backdropOnly = !forPlay && !getDebugParams().harness && !getDebugParams().hideHud;
     const isStale = () =>
       myGen !== warmupGen
-      || (backdropOnly && !isMenuAttractActive())
+      || (backdropOnly && !isMenuAttractRunning())
       || getCurrentLevelId() !== myLevelId
       || (forPlay && startedWithMenuHidden && deps.getMenuVisible?.() === true);
     if (isStale()) return;
@@ -531,7 +531,9 @@ export function createLevelOrchestration(deps) {
     // * RTs also use workingColorSpace, so the first KO mid-round is a cache hit instead
     // * of a synchronous shader link.  Any non-null non-XR RT triggers the right path.
     const prevTarget = renderer.getRenderTarget();
-    const scratchRT = new THREE.WebGLRenderTarget(1, 1);
+    // Low draws straight to the canvas. Warming it offscreen would compile a
+    // second set of programs with different color space and tone mapping.
+    const scratchRT = isComposerBypassActive() ? null : new THREE.WebGLRenderTarget(1, 1);
     /** @type {Promise<unknown>[]} */
     let audioWarmPromises = [];
     // * GFX-LOAD: the WebGPU composer can compile a warm-up's pipelines in parallel.
@@ -626,7 +628,7 @@ export function createLevelOrchestration(deps) {
         if (!compileInParallel && !isStale()) captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
-        scratchRT.dispose();
+        scratchRT?.dispose();
       }
       if (isStale()) return;
       // * WebGPU compiles the probe's own pipelines before it captures. A second

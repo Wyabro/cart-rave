@@ -434,6 +434,10 @@ export function initMenuAttract(dependencies) {
 /** The menu stays mounted under Shift Cups, even when its backdrop is stopped. */
 export const isMenuAttractActive = () => active && !covered;
 
+// Once world construction starts, finish its one-time shader warm even when
+// an ordinary panel covers the menu. A cinematic stops the loop entirely.
+export const isMenuAttractRunning = () => active;
+
 // Full-screen panels cover the menu independently of a level-swap hold.
 export function setMenuAttractCovered(value) {
   covered = value;
