@@ -2,8 +2,8 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-26T07:29:57.577Z",
-    "commit": "64fc303"
+    "at": "2026-12-26T07:30:05.719Z",
+    "commit": "c20e9c0"
   },
   "source_digest": "cd9b73e7",
   "project": {
