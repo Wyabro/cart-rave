@@ -5,7 +5,7 @@ import { cupShots, cupLines } from "../../src/ui/cupShots.js";
 import { playCupScene } from "../../src/ui/cupScene.js";
 import { getActiveGamepad } from "../../src/input.js";
 import { createCupSceneView } from "../../src/ui/cupSceneView.js";
-import { createCupSceneSound } from "../../src/ui/cupSceneSound.js";
+import { createCupSceneSound, prepareCupVoices } from "../../src/ui/cupSceneSound.js";
 
 vi.mock("../../src/progression/shiftCups.js", () => ({ getCupTraits: () => ({ imitation: 5, complaints: 4 }) }));
 vi.mock("../../src/input.js", () => ({ getActiveGamepad: vi.fn() }));
@@ -31,6 +31,7 @@ beforeEach(() => {
   view = { ready: Promise.resolve(), render: vi.fn(), dispose: vi.fn() };
   sound = { voice: vi.fn(), cue: vi.fn(), stop: vi.fn() };
   createCupSceneSound.mockReset().mockReturnValue(sound);
+  prepareCupVoices.mockReset();
   createCupSceneView.mockReset().mockReturnValue(view);
 });
 afterEach(async () => {
@@ -212,6 +213,94 @@ it("resumes the narrator and the tape together, then stops both on skip", async 
   } finally {
     hidden.mockRestore();
   }
+});
+
+async function reachOffer() {
+  await advance(0);
+  for (const shot of cupShots("opening", {})) {
+    if (shot.id === "offer") break;
+    await advance(1000 * shot.duration + 40);
+  }
+  expect(dialog().dataset.shot).toBe("offer");
+  expect(createCupSceneView).toHaveBeenCalledOnce();
+  await advance(3500);
+  await advance(100);
+}
+
+it("primes the next picture silently and cuts to its first line on the first visit only", async () => {
+  const { signal: intro } = new AbortController();
+  const expression = { ready: Promise.resolve(), render: vi.fn(), dispose: vi.fn() };
+  createCupSceneView.mockReturnValueOnce(view).mockReturnValueOnce(expression);
+  const done = playCupScene("opening", { intro });
+  await reachOffer();
+  const [canvas, scene] = createCupSceneView.mock.calls[1];
+  expect(scene).toBe("expression");
+  expect(canvas.isConnected).toBe(false);
+  expect(expression.render).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "argument" }), 0, 0);
+  expect(createCupSceneSound).toHaveBeenCalledOnce();
+  expect(sound.voice).toHaveBeenCalledTimes(3);
+  for (const ms of [3500,6100,4100,2850]) await advance(ms);
+  expect(dialog().dataset.shot).toBe("confirmed");
+  expect(dialog().dataset.leaving).toBeUndefined();
+  await advance(200);
+  await done;
+  expect(view.dispose).toHaveBeenCalledOnce();
+  expect(sound.stop).toHaveBeenCalledOnce();
+  const next = playCupScene("expression", { intro });
+  await Promise.resolve();
+  expect(expression.render).toHaveBeenCalledTimes(2);
+  expect(dialog().querySelector("canvas")).toBe(canvas);
+  expect(dialog().querySelector("span").textContent).toBe(cupLines.BR_KAREN_01);
+  expect(createCupSceneView).toHaveBeenCalledTimes(2);
+  expect(prepareCupVoices).toHaveBeenCalledTimes(2);
+  expect(createCupSceneSound).toHaveBeenCalledTimes(2);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  await next;
+  expect(expression.dispose).toHaveBeenCalledOnce();
+});
+
+it("releases unclaimed assets on navigation and ignores late results", async () => {
+  const intro = new AbortController();
+  const loaded = Promise.withResolvers();
+  const expression = { ready: loaded.promise, render: vi.fn(), dispose: vi.fn() };
+  createCupSceneView.mockReturnValueOnce(view).mockReturnValueOnce(expression);
+  const done = playCupScene("opening", { intro: intro.signal });
+  await reachOffer();
+  key("Escape");
+  await done;
+  intro.abort();
+  loaded.resolve();
+  await loaded.promise;
+  expect(prepareCupVoices.mock.calls[1][1].aborted).toBe(true);
+  expect(expression.dispose).toHaveBeenCalledOnce();
+  expect(expression.render).not.toHaveBeenCalled();
+  expect(dialog()).toBeNull();
+});
+
+it("falls back to a fresh view if the hidden canvas loses its context", async () => {
+  const { signal: intro } = new AbortController();
+  const done = playCupScene("opening", { intro });
+  await reachOffer();
+  createCupSceneView.mock.calls[1][0].dispatchEvent(new Event("webglcontextlost"));
+  expect(dialog().dataset.scene).toBe("opening");
+  key("Escape");
+  await done;
+  const next = playCupScene("expression", { intro });
+  await advance(0);
+  expect(createCupSceneView).toHaveBeenCalledTimes(3);
+  expect(dialog().dataset.shot).toBe("argument");
+  key("Escape");
+  await next;
+  expect(view.dispose).toHaveBeenCalledTimes(3);
+});
+
+it("keeps a standalone opening replay independent of the break room stage", async () => {
+  const done = playCupScene("opening");
+  await reachOffer();
+  expect(createCupSceneView).toHaveBeenCalledOnce();
+  expect(prepareCupVoices).toHaveBeenCalledOnce();
+  key("Escape");
+  await done;
 });
 
 it("starts a late scene without spending its last second warming shaders", async () => {

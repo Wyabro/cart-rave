@@ -117,8 +117,11 @@ export function createExpression(canvas,context={},pass=8){
     world.children.find(o=>o.position.y===-.09).receiveShadow=true;
   }
   const ready=pass===1?Promise.resolve():Promise.all(Object.entries(cast).map(([id,actor])=>
-    dress(id,actor,outfits[id],context,controller.signal))).then(()=>{
+    dress(id,actor,outfits[id],context,controller.signal))).then(async ()=>{
       for(const actor of Object.values(cast))actor.base.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+      // The first visit assembles this stage offscreen during the training tape.
+      // Compile in parallel before drawing the first frame.
+      if(!canvas.isConnected&&!controller.signal.aborted)await renderer.compileAsync(world,camera);
     });
   function actorsAt(s){
     return {
@@ -156,7 +159,7 @@ export function createExpression(canvas,context={},pass=8){
     spill.color.setRGB(.2+.12*s.spill,.7,1);
     door.position.x=-s.door;room?.();
     const [x,y,z,a,b,c,fov]=s.camera;
-    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const w=canvas.clientWidth||320,h=canvas.clientHeight||180;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
