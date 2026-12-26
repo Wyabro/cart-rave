@@ -7,6 +7,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CART_COLORS } from "../config.js";
 import { buildCart } from "../carts/cart.js";
+import {
+  createRaveGltfCartInstance, disposeRaveGltfInstance, isRaveGltfSourceReady, prepareRaveGltfCart,
+} from "../carts/cartRaveGltf.js";
+import { STAFF } from "../progression/staff.js";
+import { createCartContactShadow } from "../contactShadows.js";
 import { createCupActor } from "../carts/cupCast.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { createBananaCrateGeometry } from "./garyAisle.js";
@@ -24,10 +29,7 @@ const UPRIGHT = new THREE.Vector3(0, 1, 0);
 const TWO_PI = Math.PI * 2;
 // Supervising Gary stands on an elevated perimeter shelf beyond the 38 m Storerooms wall.
 const GARY_WATCH_POS = new THREE.Vector3(0, 1.35, -42.5);
-// Pallet deck top rests at y = -0.005 in supervisor-local space; procedural buildCart() wheel
-// bottoms sit at y = -1.114 (CHASSIS_RAIL_Y -0.48 - rail 0.024 - drop 0.16 - stem 1.2*0.15 - r 0.27).
 const PALLET_TOP_Y = -0.005;
-const GARY_CART_DAIS_Y = 1.11;
 
 /** Procedural wood-grain albedo + roughness textures for the supervisor wooden pallet. */
 function createPalletWoodTextures() {
@@ -212,13 +214,47 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   );
   dais.name = "SupervisorPalletDais";
   supervisor.add(dais);
+  // Anchor the standard cart shadow to the pallet while Gary turns or hops.
+  const contact = createCartContactShadow();
+  if (contact) {
+    contact.position.y = PALLET_TOP_Y + .002;
+    supervisor.add(contact);
+    own(contact.geometry);
+    own(contact.material);
+  }
   const garyBody = new THREE.Group();
   garyBody.name = "SupervisingGaryBody";
-  const garyCart = buildCart(CART_COLORS.green.hex);
-  garyCart.position.y = GARY_CART_DAIS_Y;
+  // Play entry prefetches this model before the session carts and props warm up.
+  // Keep the same synchronous fallback as the players if the download failed.
+  const isRave = isRaveGltfSourceReady();
+  const { color, sunglassesStyle, pattern } = STAFF.gary;
+  const hex = CART_COLORS[color].hex;
+  const garyCart = isRave ? createRaveGltfCartInstance(sunglassesStyle) : buildCart(hex);
+  if (isRave) {
+    prepareRaveGltfCart(garyCart, hex, pattern);
+  } else {
+    // Collect only the procedural cart's own resources, before attaching Gary's outfit.
+    garyCart.traverse(obj => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (!obj.userData.isSharedGeometry) own(obj.geometry);
+      for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        if (!mat.userData.isSharedMaterial) own(mat);
+      }
+    });
+  }
+  // Settle the cart before adding the tie and fruit. The imported treads
+  // differ by up to 5 mm. Adjust the local mounts, as in the locker preview.
+  const bounds = new THREE.Box3();
+  garyCart.position.y = PALLET_TOP_Y - bounds.setFromObject(garyCart, true).min.y;
+  garyCart.updateMatrixWorld(true);
+  for (const { rollPivot, swivelPivot } of garyCart.userData.cartVisual?.casters ?? []) {
+    if (!rollPivot) continue;
+    const gap = bounds.setFromObject(rollPivot, true).min.y - PALLET_TOP_Y;
+    swivelPivot.position.y -= gap / swivelPivot.parent.scale.y;
+  }
   const garyActor = createCupActor("gary", {
     reducedMotion: Boolean(opts.reducedMotion),
-    isRave: false,
+    isRave,
   });
   if (garyActor?.group) garyCart.add(garyActor.group);
   garyBody.add(garyCart);
@@ -388,24 +424,7 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
     reset();
     wreck.dispose();
     garyActor?.dispose?.();
-    const disposedGeos = new Set();
-    const disposedMats = new Set();
-    garyCart.traverse((obj) => {
-      const mesh = /** @type {any} */ (obj);
-      if (mesh.geometry && !mesh.userData?.isSharedGeometry && !disposedGeos.has(mesh.geometry)) {
-        disposedGeos.add(mesh.geometry);
-        mesh.geometry.dispose?.();
-      }
-      if (mesh.material) {
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        for (const m of mats) {
-          if (m && !m.userData?.isSharedMaterial && !disposedMats.has(m)) {
-            disposedMats.add(m);
-            m.dispose?.();
-          }
-        }
-      }
-    });
+    if (isRave) disposeRaveGltfInstance(garyCart);
     root.removeFromParent();
     for (const item of new Set(resources)) item.dispose?.();
     resources.length = 0;

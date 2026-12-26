@@ -4,6 +4,7 @@ import {buildBreakRoom} from "./breakRoom.js";
 import {createBreakRoomDrive} from "../progression/breakRoomDrive.js";
 import {shotAspect} from "./shotTiming.js";
 import {directLate} from "../ui/lateShots.js";
+import {prefetchPreviewCartGltf} from "../ui/cartPreviewGltf.js";
 import {bakeWeight,faceAt,visorAt} from "../ui/cupActing.js";
 import {dress} from "./expressionCast.js";
 import {looks} from "../ui/cupLooks.js";
@@ -15,9 +16,11 @@ export function createLate(canvas,context={},pass=8){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const camera=new T.PerspectiveCamera(40,1,.04,50);
   const progress={completed:5,wins:5,champion:true,reducedMotion:true,dennisMissing:true,garyDefeated:true};
-  // The poster and overtime shots reveal the vending machine on wide
-  // screens. The brewer and cooler stay out of frame even at 32:9.
-  const room=buildBreakRoom(progress,{stock:pass>1?["vending"]:[]});
+  // The assignment and clock shots see through the window. Keep the
+  // parking lot still, using the same cached cart as Kevin and the crew.
+  const room=buildBreakRoom(progress,pass>1?{
+    stock:["vending","tug"],cartSource:prefetchPreviewCartGltf("rave"),
+  }:{});
   const world=room.scene,drive=createBreakRoomDrive(world,progress);
   const trophy=world.getObjectByName("GaryTrophy"),poster=world.getObjectByName("Fridge door");
   poster.scale.multiplyScalar(.48);poster.position.y=2.37;

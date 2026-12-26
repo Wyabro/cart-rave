@@ -9,13 +9,12 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { buildCart } from "../carts/cart.js";
+import { publicUrl } from "../utils/publicUrl.js";
 import { buildAisles, inAisle } from "./raveAisles.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
 import { registerMirrorExclude } from "../utils/cheapMirror.js";
-import { disposeObject3D } from "./meshHelpers.js";
 import { BEAT_MS, beatPhase } from "./beatClock.js";
 import { getWebGpuTsl } from "../scene.js";
 
@@ -453,107 +452,62 @@ function buildCrowdGlowstickPropGeometry() {
   return merged ?? new THREE.BoxGeometry(0.1, 0.6, 0.1);
 }
 
-/**
- * Unlit spectator carts share the corners of folded, two-sided panels.
- * Each fold keeps the frame visible at grazing angles from the dance floor.
- * @param {THREE.Box3} refBox Full-detail cart bounds to match.
- * @returns {THREE.BufferGeometry}
- */
-function buildCrowdCartSilhouetteGeometry(refBox) {
-  /** @type {number[]} */
-  const positions = [];
-  /** @type {number[]} */
-  const indices = [];
+function crowdTexture(name) {
+  const map = typeof Image === "undefined" ? new THREE.Texture()
+    : new THREE.TextureLoader().load(publicUrl("models/crowd-" + name + ".webp"));
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
 
-  // A point in the side profile creates matching left and right vertices.
-  function pair(x, y, z) {
+// Project the four views baked from the playable cart onto its basket,
+// handle and individual wheel housings. Coordinates are measured in the
+// prepared GLB's local frame (-Z forward, +Y up). See bake-crowd-cart.mjs.
+// Faces stay three-dimensional through the turn, even at the side of the bowl.
+function buildCrowdCartGeometry() {
+  const positions = [], uv = [], indices = [];
+  // Atlas quadrants: front, right, rear, top. Leave a four-pixel gutter.
+  function panel(view, corners) {
     const i = positions.length / 3;
-    positions.push(-x, y, z, x, y, z);
-    return i;
+    for (const [x,y,z] of corners) {
+      const u = view === 1 ? (-z - .019) / 2.598 : (view === 0 ? -x : x) / 2.18;
+      const v = view === 3 ? (-z - .019) / 2.598 : y / 2.518;
+      uv.push((view % 2) * .5 + .25 + u * 248/512,
+        (view < 2 ? .75 : .25) + v * 248/512);
+      positions.push(x * .83, y * .83, z * .83);
+    }
+    indices.push(i,i+1,i+2, i,i+2,i+3);
   }
-
-  function quad(a, b, c, d) {
-    indices.push(a, b, c, a, c, d);
+  // Fit the tapered basket to CartFrame. Keep the visor and handle clear
+  // of the sides so their silhouettes read when the fans turn to the beat.
+  function across(view, width, bottom, top, z0, z1 = z0) {
+    panel(view, [[-width,bottom,z0],[width,bottom,z0],[width,top,z1],[-width,top,z1]]);
   }
-
-  function across(a, b) {
-    quad(a, a + 1, b + 1, b);
+  across(0, .79, -.474, .741, -.954, -1.178);
+  across(2, .817, -.474, .92, .809, .904);
+  across(2, .9, .97, 1.258, 1.12);
+  panel(3, [[-.82,.92,.904],[.82,.92,.904],[.79,.741,-1.178],[-.79,.741,-1.178]]);
+  for (const side of [-1,1]) {
+    const x = side * .82;
+    panel(1, [[x,-.474,-.954],[x,-.474,.809],[x,.92,.904],[x,.741,-1.178]]);
+    panel(1, [[x,.63,.64],[x,.63,.92],[x,1.22,1.26],[x,1.22,.97]]);
+    for (const z of [-.715,.668]) {
+      // Separate wheels preserve gaps under the basket. Project
+      // tread from the front and sidewall from the right-hand view.
+      const outer = side * 1.085, inner = side * .77;
+      const a = z - .396, b = z + .396;
+      panel(1, [[outer,-1.26,a],[outer,-1.26,b],[outer,-.46,b],[outer,-.46,a]]);
+      panel(1, [[inner,-1.26,a],[inner,-1.26,b],[inner,-.46,b],[inner,-.46,a]]);
+      for (const edge of [a,b]) {
+        panel(0, [[inner,-1.26,edge],[outer,-1.26,edge],[outer,-.46,edge],[inner,-.46,edge]]);
+      }
+      panel(0, [[side*.38,-.46,z],[inner,-.46,z],[inner,-.9,z],[side*.38,-.9,z]]);
+    }
   }
-
-  function sides(a, b, c, d) {
-    quad(a, b, c, d);
-    quad(a + 1, b + 1, c + 1, d + 1);
-  }
-
-  // Raised handle, sloped stems and upper rim.
-  const grip = pair(0.725, 0.875, -1.215);
-  const gripLow = pair(0.725, 0.76, -1.215);
-  const rear = pair(0.725, 0.705, -1.02);
-  const rearLow = pair(0.725, 0.59, -1.02);
-  // Keep the old tilted post extent so bank placement stays unchanged.
-  const frontZ = 1.20691;
-  const front = pair(0.725, 0.705, frontZ);
-  const frontLow = pair(0.725, 0.59, frontZ);
-  across(grip, gripLow);
-  sides(grip, gripLow, rearLow, rear);
-  sides(rear, rearLow, frontLow, front);
-  across(rear, rearLow);
-  across(front, frontLow);
-
-  // Tapered basket. Fold the front posts so they read from both axes.
-  const back = pair(0.61, -0.46, -0.9);
-  const nose = pair(0.61, -0.46, 1.04);
-  const gate = pair(0.71, 0.49, -0.99);
-  across(back, gate);
-  across(back, nose);
-  sides(rear, back, pair(0.61, -0.46, -0.79), pair(0.725, 0.705, -0.91));
-  sides(front, nose, pair(0.61, -0.46, 0.93), pair(0.725, 0.705, frontZ - 0.11));
-  sides(front, nose, pair(0.5, -0.46, 1.04), pair(0.615, 0.705, frontZ));
-  sides(back, nose, pair(0.61, -0.36, 1.04), pair(0.61, -0.36, -0.9));
-
-  // A few wide openings stay legible at seating distance. Match the
-  // taper of the posts instead of adding a full wire grid.
-  for (const z of [-0.43, 0.05, 0.53]) {
-    const headZ = z * 1.14;
-    sides(pair(0.61, -0.39, z), pair(0.61, -0.39, z + 0.055),
-      pair(0.72, 0.63, headZ + 0.055), pair(0.72, 0.63, headZ));
-  }
-  sides(pair(0.665, 0.07, -0.93), pair(0.665, 0.07, 1.09),
-    pair(0.67, 0.13, 1.09), pair(0.67, 0.13, -0.93));
-  across(pair(0.66, 0.07, 1.116), pair(0.67, 0.13, 1.125));
-  sides(pair(0.17, -0.46, 1.04), pair(0.23, -0.46, 1.04),
-    pair(0.26, 0.62, 1.195), pair(0.2, 0.62, 1.195));
-
-  // Fold the casters around the tray corners to keep them visible end-on.
-  const axleBack = pair(0.62, -0.77, -1.07);
-  const axleFront = pair(0.62, -0.77, 1.07);
-  across(axleBack, axleFront);
-  sides(axleBack, axleFront, pair(0.62, -0.85, 1.07), pair(0.62, -0.85, -1.07));
-  for (const [sign, axle, pan] of [[-1, axleBack, back], [1, axleFront, nose]]) {
-    const hub = pair(0.53, -0.77, sign * 0.73);
-    const outer = pair(0.62, -1.02, sign * 1.07);
-    const heel = pair(0.61, -1.11, sign * 0.98);
-    const toe = pair(0.54, -1.11, sign * 0.82);
-    const inner = pair(0.53, -1.02, sign * 0.73);
-    sides(axle, hub, inner, outer);
-    sides(outer, inner, toe, heel);
-    sides(axle, outer, pair(0.48, -1.02, sign * 1.07), pair(0.48, -0.77, sign * 1.07));
-    sides(pan, pair(0.61, -0.46, sign * 0.78), pair(0.53, -0.77, sign * 0.61), hub);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  // * Fit-scale the authored silhouette onto the measured cart bounds so a future
-  // * cart model swap keeps crowd proportions correct.
-  geometry.computeBoundingBox();
-  const authored = /** @type {THREE.Box3} */ (geometry.boundingBox);
-  const sx = (refBox.max.x - refBox.min.x) / Math.max(0.01, authored.max.x - authored.min.x);
-  const sy = (refBox.max.y - refBox.min.y) / Math.max(0.01, authored.max.y - authored.min.y);
-  const sz = (refBox.max.z - refBox.min.z) / Math.max(0.01, authored.max.z - authored.min.z);
-  geometry.scale(sx, sy, sz);
-  geometry.translate(0, refBox.min.y - authored.min.y * sy, 0);
-  geometry.computeBoundingBox();
-  return geometry;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  return geo;
 }
 /**
  * Builds instanced crowd (cart / compact cart / glowstick variants), glow ring, searchlights,
@@ -564,13 +518,7 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
   const rng = makeCrowdRng(0xca27b001);
-  // * Build the real cart once only to measure its bounds, then instance a lightweight
-  // * silhouette in its place (see buildCrowdCartSilhouetteGeometry for the why).
-  const crowdSourceCart = buildCart(0xffffff);
-  crowdSourceCart.updateMatrixWorld(true);
-  const crowdCartBox = new THREE.Box3().setFromObject(crowdSourceCart);
-  disposeObject3D(crowdSourceCart);
-  const cartGeo = buildCrowdCartSilhouetteGeometry(crowdCartBox);
+  const cartGeo = buildCrowdCartGeometry();
   const compactGeo = buildCompactCrowdCart(.49, .675);
   const neonGeo = buildCompactCrowdCart(.44, .65);
   const glowstickPropGeo = buildCrowdGlowstickPropGeometry();
@@ -602,6 +550,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       color: 0xffffff,
       side: THREE.DoubleSide,
     });
+    if (v === 0) {
+      mat.map = crowdTexture("cart");
+      mat.alphaTest = .3;
+    }
     const mesh = new THREE.InstancedMesh(variantGeos[v], mat, capacities[v]);
     mesh.count = 0;
     mesh.frustumCulled = true;
@@ -795,6 +747,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       z = Math.sin(angle) * r;
       if (inAisle(deckIndex, angle, r) || isInCrowdKeepOut(x, z)) continue;
 
+      // Reserve the first rows for the cart model without adding any
+      // seats or a second animation path. Keep the glowsticks in the mix.
+      const front = r < pitInnerRadius + (variant === 2 ? 11 : 16);
+      if (front && layerWriteIdx[0] < capacities[0]) variant = 0;
       scale = (0.25 + rng() * 0.2) * variantScaleMul[variant];
       const seat = variantSeat[variant];
       // * Foot clearance + bank-tilt pad so wheels/feet don't bury into seats/shell.
@@ -809,9 +765,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
 
     dummy.position.set(x, y, z);
     dummy.scale.set(scale, scale, scale);
-    // * Same inward-facing yaw as before; the tilt quaternion then leans the figure
-    // * about the ring tangent so it sits on the banked deck looking down at the field.
-    dummy.rotation.set(0, angle + Math.PI + (rng() - 0.5) * 0.8, 0);
+    // The model faces local -Z. Point the visor towards the dance floor
+    // before applying the bank angle about the ring tangent.
+    const yaw = variant === 0 ? Math.PI / 2 - angle : angle + Math.PI;
+    dummy.rotation.set(0, yaw + (rng() - 0.5) * 0.8, 0);
     tiltAxis.set(-Math.sin(angle), 0, Math.cos(angle));
     tiltQuat.setFromAxisAngle(tiltAxis, crowdTilt);
     dummy.quaternion.premultiply(tiltQuat);
@@ -860,52 +817,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   // Three poses share a texture. Bake separate cards into one static mesh so
   // neighbours can vary in height, colour and spacing without extra draws.
   {
-    const canvas = document.createElement("canvas");
-    const rims = [61, 54, 68];
-    canvas.width = 192;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    for (let i = 0; i < 3; i++) {
-      const x = 32 + i * 64;
-      const y = rims[i];
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#c6b2ff";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(x-20, y);
-      ctx.lineTo(x-16, y-13);
-      ctx.lineTo(x+16, y-13);
-      ctx.lineTo(x+20, y);
-      ctx.stroke();
-      for (const side of [-1,1]) {
-        const stick = i === 1 || (i === 0 ? side < 0 : side > 0);
-        if (stick) {
-          ctx.strokeStyle = "#fffaff";
-          ctx.beginPath();
-          ctx.moveTo(x+side*19,y);
-          ctx.lineTo(x+side*27,y-32);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "#554572";
-        ctx.fillRect(x+side*16-5,y+31,10,17);
-      }
-      ctx.fillStyle = "#ac97de";
-      ctx.beginPath();
-      ctx.moveTo(x-28,y);
-      ctx.lineTo(x+28,y);
-      ctx.lineTo(x+21,y+35);
-      ctx.lineTo(x-21,y+35);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x-29,y,58,5);
-      ctx.fillStyle = "#241733";
-      ctx.fillRect(x-21,y+8,42,11);
-      ctx.fillRect(x-10,y+24,20,4);
-      ctx.fillStyle = "#fffaff";
-      for (const dx of [-16,5]) ctx.fillRect(x+dx,y+10,10,3);
-    }
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
+    const map = crowdTexture("fans");
     const count = 5400;
     const positions = new Float32Array(count * 12);
     const colors = new Float32Array(count * 12);
@@ -937,15 +849,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       // brightest spectators down front and the upper rows in half-light.
       const section = Math.floor(a * 8 / Math.PI + 0.5);
       const fanColor = (column + row * 2) % 5 < 2 ? (section + tier) % crowdPalette.length : tint;
-      _crowdColorScratch.setHex(crowdPalette[fanColor]).multiplyScalar((1.25 + rand() * 1.25) * (1 - 0.21 * tier));
+      // Preserve the palette colours, metallic wheels and white glowstick cores.
+      _crowdColorScratch.setScalar((1.25 + rand() * 1.25) * (1 - 0.21 * tier));
       const base = placed * 4;
       for (let j = 0; j < 4; j++) {
         const side = j % 2;
         const top = j >> 1;
-        const offset = (side - 0.5) * height * 0.61;
-        positions.set([x - sin * offset, y + height * (top - (80 - rims[pose]) / 128), z + cos * offset], (base + j) * 3);
+        const offset = (side - 0.5) * height * .75;
+        positions.set([x - sin * offset, y + height * (top - .075), z + cos * offset], (base + j) * 3);
         _crowdColorScratch.toArray(colors, (base + j) * 3);
-        uvs.set([(pose + side) / 3, top], (base + j) * 2);
+        uvs.set([(fanColor * 3 + pose + side) / (crowdPalette.length * 3), top], (base + j) * 2);
       }
       indices.set([base, base + 1, base + 2, base + 2, base + 1, base + 3], placed * 6);
       placed++;

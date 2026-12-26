@@ -245,6 +245,9 @@ describe("Chapter 2 scenes", () => {
     vi.doMock("../../src/levels/expressionCast.js", () => ({
       dress: vi.fn(async () => {}),
     }));
+    vi.doMock("../../src/ui/cartPreviewGltf.js", () => ({
+      prefetchPreviewCartGltf: vi.fn(async () => new THREE.Group()),
+    }));
     const pending = [];
     const loadStockProp = vi.fn((kind, own, signal) => new Promise(resolve => {
       pending.push({ kind, signal, resolve });
@@ -338,6 +341,7 @@ describe("Chapter 2 scenes", () => {
     } finally {
       vi.doUnmock("three");
       vi.doUnmock("../../src/levels/expressionCast.js");
+      vi.doUnmock("../../src/ui/cartPreviewGltf.js");
       vi.doUnmock("../../src/levels/stockProps.js");
       vi.doUnmock("../../src/levels/nightRoof.js");
       vi.resetModules();

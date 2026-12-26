@@ -190,7 +190,7 @@ describe("SimReady stock", () => {
       scanner: ["The Storerooms", "The Last Checkout"], speaker: ["Cart Rave"], table: receiving,
       terminal: ["The Storerooms", "The Last Checkout"], toolcart: ["Break Room"], trolley: ["Freight Elevator"],
       tug: ["Stakeout", "Exit Footage", "That Was Organic", "Travel (The Storerooms)", "Travel (Cart Rave)",
-        "Break Room (cart return)", "Break Room (lunch break)"], vending: ["Break Room", "One Minute Late"],
+        "Break Room (cart return)", "Break Room (lunch break)", "One Minute Late"], vending: ["Break Room", "One Minute Late"],
       vent: ["Sundial Station", "Night Shift"], wetfloor: ["Freight Elevator", "Break Room"],
     };
     expect(files.sort()).toEqual(Object.keys(uses).sort().map(name => name + ".glb"));
