@@ -55,6 +55,10 @@ function addRouteMarks(group, state) {
   return marks;
 }
 
+function markersLayoutKey(state) {
+  return `${Boolean(state.gates)}:${Boolean(state.blackout)}:${state.bags.some(b => b.pineapple)}:${state.bags.length}`;
+}
+
 function makeMarkers(scene, state) {
   const { checkout, bags } = state;
   const group = new THREE.Group();
@@ -108,6 +112,7 @@ function makeMarkers(scene, state) {
   const routeMarks = addRouteMarks(group, state);
   scene.add(group);
   return {
+    layoutKey: markersLayoutKey(state),
     routeMarks, pineapple, group, stock, halos, floor, sweep, sign, beam, signs, prices, tags, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
@@ -243,13 +248,19 @@ function scan(view, state, reduced, flashes) {
 // Render the actual bag instances and scanner in the hidden warm-up draw.
 // This local layout never enters the round store or starts the scoring clock.
 export function prepareCheckoutVisuals(scene, trial) {
-  if (markers) return null;
+  if (!scene) return null;
+  const previewState = createCheckoutRush(cartRaveCheckout(trial), trial);
+  if (markers) {
+    if (markers.layoutKey === markersLayoutKey(previewState) && markers.group.parent === scene) return null;
+    clearCheckoutVisuals();
+  }
   try {
-    updateCheckoutVisuals(createCheckoutRush(cartRaveCheckout(trial), trial), scene, 0, true);
+    updateCheckoutVisuals(previewState, scene, 0, true);
   } catch (error) {
     clearCheckoutVisuals();
     throw error;
   }
+  if (!markers) return null;
   const group = markers.group;
   const culled = [];
   group.traverse(child => {
@@ -299,7 +310,7 @@ function playCheckoutSounds(state, slot, local) {
 }
 
 export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = null) {
-  if (markers && ((!state && markers.group.visible) || markers.group.parent !== scene)) clearCheckoutVisuals();
+  if (markers && ((!state && markers.group.visible) || markers.group.parent !== scene || (state && markers.layoutKey !== markersLayoutKey(state)))) clearCheckoutVisuals();
   if (!state || !scene) return;
   markers ??= makeMarkers(scene, state);
   markers.group.visible = true;

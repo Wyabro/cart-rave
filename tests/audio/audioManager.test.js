@@ -151,6 +151,7 @@ import {
   setMusicLowPass,
   pulseMusicLowPass,
   registerSfx,
+  stopAllSfx,
   playCartDeath,
   playCartCrash,
   playRamRise,
@@ -1273,5 +1274,20 @@ describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
       setMusicLowPass(false);
       vi.useRealTimers();
     }
+  });
+
+  it("clears wheel roll state when stopAllSfx or registerSfx resets cartRoll", () => {
+    registerSfx("cartRoll", ["roll.opus"], { loop: true, pool: 1 });
+    const howl = MockHowl.instances.at(-1);
+    updateWheelRoll(8);
+    expect(howl.playCalls).toBe(1);
+    stopAllSfx("cartRoll");
+    updateWheelRoll(8);
+    expect(howl.playCalls).toBe(2);
+    registerSfx("cartRoll", ["roll2.opus"], { loop: true, pool: 1 });
+    const howl2 = MockHowl.instances.at(-1);
+    updateWheelRoll(8);
+    expect(howl2.playCalls).toBe(1);
+    updateWheelRoll(0);
   });
 });

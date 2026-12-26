@@ -118,7 +118,8 @@ function start(args, carts) {
       if (typeof body[key] === "function") observeProp(body, key, "prop");
     for (let i = 0; i < body.numColliders(); i++) {
       const collider = body.collider(i);
-      for (const key of colliderMethods) observeProp(collider, key, "shape");
+      for (const key of colliderMethods)
+        if (typeof collider[key] === "function") observeProp(collider, key, "shape");
     }
   });
   const begin = performance.now();

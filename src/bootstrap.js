@@ -640,7 +640,7 @@ export function scheduleIdleWorldWarm(opts) {
         }
         scheduleMenuLevelPreview();
         void prefetchLevelChunks().then(async () => {
-          if (!getMenuVisible() || !canWarmBackdrop() || !getIdleWarmRenderer()) return;
+          if (idleWorldWarmSuppressed || !getMenuVisible() || !canWarmBackdrop() || !getIdleWarmRenderer()) return;
           try {
             const { warmSunsetEnv } = await import("./levels/zanzibarPlatform.js");
             warmSunsetEnv(getIdleWarmRenderer());
@@ -659,6 +659,12 @@ export function scheduleIdleWorldWarm(opts) {
   const canStart = () => {
     if (!getMenuVisible() || isWorldBootstrapped() || isIdleWorldWarmSuppressed()) return false;
     if (canWarmBackdrop()) return true;
+    if (typeof document !== "undefined" && document.hidden) {
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) setTimeout(runWarm, IDLE_WARM_DELAY_MS);
+      }, { once: true });
+      return false;
+    }
     setTimeout(runWarm, IDLE_WARM_DELAY_MS);
     return false;
   };

@@ -299,3 +299,18 @@ it("prices a rival's spilled bags and rings up the player's load", () => {
   draw();
   expect(sign.material.map).toBe(plain);
 });
+
+it("handles null scenes and rebuilds warmed markers when switching trials", () => {
+  expect(prepareCheckoutVisuals(null, null)).toBeNull();
+  const finishPlain = prepareCheckoutVisuals(scene, null);
+  expect(typeof finishPlain).toBe("function");
+  const plainGroup = scene.getObjectByName("Checkout Rush");
+  finishPlain();
+  expect(prepareCheckoutVisuals(scene, null)).toBeNull();
+  const finishGates = prepareCheckoutVisuals(scene, "gates");
+  expect(typeof finishGates).toBe("function");
+  const gatesGroup = scene.getObjectByName("Checkout Rush");
+  expect(gatesGroup).not.toBe(plainGroup);
+  expect(plainGroup.parent).toBeNull();
+  finishGates();
+});

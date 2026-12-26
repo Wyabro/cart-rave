@@ -17,7 +17,7 @@ import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Entities from "../entities.js";
 import * as HUD from "../hud.js";
-import { playSfx, stopSfx, updateFinishMusic } from "../audioManager.js";
+import { playSfx, stopSfx, updateFinishMusic, updateWheelRoll } from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
@@ -1252,6 +1252,7 @@ function handleSoloPauseOverlay(open) {
     if (soloPauseStartedAtMs != null) return;
     soloPauseStartedAtMs = getRoundClockNowMs();
     updateFinishMusic(0);
+    updateWheelRoll(0);
     if (roundCountdownTimeoutId != null) {
       const state = GameState.getRoundState();
       const startsAt = (state.countdownStartedAtMs || 0) + CONFIG.round.countdownMs;

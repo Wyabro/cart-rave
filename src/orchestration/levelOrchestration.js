@@ -158,6 +158,7 @@ export function createLevelOrchestration(deps) {
   let raveJuiceJustBuilt = false;
   let sceneEnvironmentDispose = null;
   let vfxProgramAnchorsInstalled = false;
+  let coldHighCompiled = false;
   let warmupGen = 0;
   /** @type {string | null} */
   let pendingArenaRotationLevelId = null;
@@ -569,9 +570,10 @@ export function createLevelOrchestration(deps) {
         : useWarmBudget
           ? COMPILE_ASYNC_WARM_PLAY_MAX_WAIT_MS
           : undefined;
-    const coldHigh = !vfxProgramAnchorsInstalled && scratchRT && !compileInParallel
+    const coldHigh = !coldHighCompiled && scratchRT && !compileInParallel
       && /** @type {{ isWebGLRenderer?: boolean }} */ (renderer).isWebGLRenderer
       && getQualityTier() === "high" && maxWaitMs == null;
+    let coldCompleted = false;
     // * 4th-arg opts is our patchSafeCompileAsync extension (not in three's types).
     const compileSceneAsync = () =>
       maxWaitMs != null
@@ -632,7 +634,11 @@ export function createLevelOrchestration(deps) {
             compileColdScene(renderer, scene, camera, isStale),
             warmComposer(renderer, composer, camera),
           ]);
-          if (!isStale()) prepareColdBindings(renderer);
+          if (!isStale()) {
+            prepareColdBindings(renderer);
+            coldHighCompiled = true;
+            coldCompleted = true;
+          }
         } else await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
@@ -640,7 +646,7 @@ export function createLevelOrchestration(deps) {
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT?.dispose();
-        sceneEnvironmentDispose?.releaseWarmup?.();
+        if (!coldHigh || coldCompleted) sceneEnvironmentDispose?.releaseWarmup?.();
       }
       // On a cold menu the reflection capture and the first composer draw
       // can each block for over a second. Paint after restoring the target.

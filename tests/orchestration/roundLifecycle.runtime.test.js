@@ -90,12 +90,14 @@ describe("createRoundLifecycle runtime behavior (ORCH-QA-1)", () => {
   });
 
   it("clears solo pause state when teardown disconnects netcode before closing ESC", () => {
+    const wheelRollSpy = vi.spyOn(AudioManager, "updateWheelRoll").mockImplementation(() => {});
     GameState.syncRoundPhase("running");
     GameState.setRoundStartedAtMs(9_000);
 
     // Pause in solo mode.
     lifecycle.handleSoloPauseOverlay(true);
     expect(lifecycle.getSoloPauseStartedAtMs()).not.toBeNull();
+    expect(wheelRollSpy).toHaveBeenCalledWith(0);
 
     // Teardown disconnects netcode (mode falls back to "quickplay") then closes ESC.
     gameMode = "quickplay";

@@ -1275,6 +1275,10 @@ export function getAudioDebugState() {
 }
 
 export function registerSfx(key, src, options = {}) {
+  if (key === "cartRoll") {
+    wheelId = null;
+    wheelStep = -1;
+  }
   if (sfxRegistry[key]) {
     try { sfxRegistry[key].unload(); } catch {}
   }
@@ -1704,6 +1708,10 @@ export function stopSfx(key, id) {
  * @param {string} key Registry key
  */
 export function stopAllSfx(key) {
+  if (key === "cartRoll") {
+    wheelId = null;
+    wheelStep = -1;
+  }
   const sound = sfxRegistry[key];
   if (!sound) return;
   try {

@@ -38,7 +38,7 @@ export function clearStaffRefreshments() {
 /** Only stage the visuals. Physics and event processing still begin at GO. */
 export function prepareStaffRefreshmentsRound(scene, gameMode) {
   if (!scene || !isStaffRefreshmentsActive(gameMode) || visuals) return;
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   visuals = createStaffRefreshmentsVisuals(scene, { reducedMotion });
   activeAttemptId = getCupMatch().id;
 }
