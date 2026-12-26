@@ -307,10 +307,10 @@ function nsHash21(p) {
 /**
  * 5. Night Shift 3-style procedural skyscraper facade (Modern Glass, Art-Deco Limestone, Ribbon).
  * @param {THREE.MeshPhysicalMaterial} srcMat
- * @param {{ emissiveGain: number, coolTint: [number, number, number] }} config
+ * @param {{ emissiveGain: number, coolTint: [number, number, number], arena?: boolean }} config
  * @returns {any}
  */
-export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint }) {
+export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, arena = false }) {
   const mat = new MeshPhysicalNodeMaterial();
   copyPbrProps(mat, srcMat);
 
@@ -334,8 +334,19 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint }) {
   const vSkylineFootprint = varying(vec2(nsScale.x, nsScale.z));
   const wallMaskV = varying(float(1.0).sub(smoothstep(0.35, 0.65, abs(normalGeometry.y))));
   const seedGrid = floor(nsOrigin.mul(0.73).add(vec2(nsScale.x, nsScale.z).mul(1.31)).add(0.25));
-  const towerSeed = varying(fract(sin(dot(seedGrid, vec2(127.1, 311.7))).mul(43758.5453)));
-  const vSkylineRoofDist = varying(float(0.5).sub(positionGeometry.y).mul(nsScale.y));
+  const towerSeed = varying(arena
+    ? dot(nsOrigin, vec2(0.004, 0.002)).add(0.18)
+    : fract(sin(dot(seedGrid, vec2(127.1, 311.7))).mul(43758.5453)));
+  const vSkylineRoofDist = varying(float(0.5).sub(positionGeometry.y).mul(nsScale.y).sub(arena ? 3.7 : 0));
+
+  // Same staggered rolls, gutter and rain sheen as the WebGL roof caps.
+  const edgeClear = vSkylineFootprint.mul(0.5).sub(abs(vSkylineCapMeters));
+  const minClear = min(edgeClear.x, edgeClear.y);
+  const rollSize = vec2(2.2, 7.6);
+  const course = vSkylineCapMeters.div(rollSize);
+  const roll = vec2(course.x, course.y.add(mod(floor(course.x), 2.0).mul(0.5)));
+  const damp = nsHash21(floor(roll).add(floor(towerSeed.mul(31.0))));
+  const well = smoothstep(0.9, 2.3, minClear);
 
   // * Shared facade evaluation helper so colorNode, roughnessNode, and emissiveNode stay in lockstep.
   const evalFacade = () => {
@@ -382,22 +393,19 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint }) {
     let nsArchAlbedo = mix(nsWallColor, nsMechColor, nsIsMech.mul(wallMaskV));
     nsArchAlbedo = mix(nsArchAlbedo, nsGlassColor, nsGlassMask);
 
-    // * Rooftop parapet curb & dark tar membrane on horizontal caps (exact meter scale).
-    const edgeClear = vSkylineFootprint.mul(0.5).sub(abs(vSkylineCapMeters));
-    const minClear = min(edgeClear.x, edgeClear.y);
-    const parapetBand = float(1.0).sub(smoothstep(0.85, 1.15, minClear));
-    const capRoll = float(0.88).add(float(0.12).mul(step(0.12, fract(vSkylineCapMeters.x.div(2.2)))));
-    const capWell = smoothstep(1.15, 2.2, minClear);
-    const capMembrane = vec3(0.036, 0.048, 0.074).mul(capRoll).mul(mix(float(1.0), float(0.82), capWell));
-    const capParapet = mix(vec3(0.085, 0.105, 0.145), nsWallColor.mul(0.82), 0.5);
-    const roofCapColor = mix(capMembrane, capParapet, parapetBand);
+    const joint = abs(fract(roll.add(0.5)).sub(0.5)).mul(rollSize);
+    const width = max(float(0.08), max(fwidth(vSkylineCapMeters.x), fwidth(vSkylineCapMeters.y)));
+    const seam = float(1.0).sub(smoothstep(float(0.0), width, min(joint.x, joint.y))).mul(min(float(1.0), float(0.13).div(width)));
+    const membrane = vec3(0.060, 0.084, 0.118).mul(float(0.82).add(damp.mul(0.35)).sub(seam.mul(0.4)))
+      .mul(mix(float(0.36), float(1.0), well));
+    const roofCapColor = mix(vec3(0.044, 0.061, 0.085), membrane, smoothstep(0.85, 1.15, minClear));
 
     return mix(roofCapColor, nsArchAlbedo, wallMaskV).mul(2.4);
   })();
 
   mat.roughnessNode = Fn(() => {
     const { nsGlassMask } = evalFacade();
-    return mix(float(0.86), float(0.15), nsGlassMask);
+    return mix(float(0.72).sub(damp.mul(well).mul(0.32)), mix(float(0.86), float(0.15), nsGlassMask), wallMaskV);
   })();
 
   mat.emissiveNode = Fn(() => {
