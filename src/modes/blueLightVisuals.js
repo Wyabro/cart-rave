@@ -179,7 +179,7 @@ function updateReflection(reflection, eye, active) {
   dst.needsUpdate = true;
 }
 
-function build(scene, radius) {
+function build(radius) {
   const reflection = reflectionStrip(radius);
   const positions = reflection.geometry.attributes.position;
   if (positions instanceof THREE.BufferAttribute) positions.setUsage(THREE.DynamicDrawUsage);
@@ -193,14 +193,61 @@ function build(scene, radius) {
   const group = new THREE.Group();
   group.name = "blueLightZone";
   group.renderOrder = 3;
+  group.visible = false;
   group.add(active, reflection, next, pointer, label);
-  scene.add(group);
   return { group, reflection, active, next, pointer, label, radius };
 }
 
 /** @type {ReturnType<typeof build> | null} */
 let zone = null;
 let lastZone = null;
+
+function ensureZone(radiusM) {
+  if (zone && Math.abs(zone.radius - radiusM) > 0.01) {
+    zone.group.removeFromParent();
+    for (const item of [zone.active, zone.reflection, zone.next, zone.pointer, zone.label]) {
+      item.material.map.dispose();
+      item.material.dispose();
+    }
+    zone.reflection.geometry.dispose();
+    zone.active.geometry.dispose();
+    zone.next.geometry.dispose();
+    zone = null;
+  }
+  return zone ??= build(radiusM);
+}
+
+/**
+ * Upload both decals and their markers during the hidden draw, before the first
+ * scoring frame. Leave the live zone index and floor sampling to the round.
+ * @param {THREE.Scene} scene
+ * @param {number} radiusM
+ */
+export function prepareBlueLightVisuals(scene, radiusM) {
+  const { group } = ensureZone(radiusM);
+  const { parent, visible } = group;
+  const scale = group.scale.clone();
+  const saved = group.children.map(obj => ({ obj, visible: obj.visible, culled: obj.frustumCulled }));
+  if (parent !== scene) scene.add(group);
+  group.visible = true;
+  group.scale.setScalar(0);
+  for (const { obj } of saved) {
+    obj.visible = true;
+    obj.frustumCulled = false;
+  }
+  return () => {
+    for (const state of saved) {
+      state.obj.visible = state.visible;
+      state.obj.frustumCulled = state.culled;
+    }
+    group.scale.copy(scale);
+    group.visible = visible;
+    if (parent !== scene) {
+      group.removeFromParent();
+      parent?.add(group);
+    }
+  };
+}
 
 /**
  * Conform a horizontal decal geometry to the sampled drive surface. Local +Z becomes
@@ -252,24 +299,12 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
     if (zone) zone.group.visible = false;
     return;
   }
-  if (zone && Math.abs(zone.radius - radiusM) > 0.01) {
-    zone.group.removeFromParent();
-    for (const item of [zone.active, zone.reflection, zone.next, zone.pointer, zone.label]) {
-      item.material.map.dispose();
-      item.material.dispose();
-    }
-    zone.reflection.geometry.dispose();
-    zone.active.geometry.dispose();
-    zone.next.geometry.dispose();
-    zone = null;
-  }
-  if (zone?.group.parent === scene && lastZone != null && view.index !== lastZone) {
+  const { group, reflection, active, next, pointer, label } = ensureZone(radiusM);
+  if (group.parent === scene && lastZone != null && view.index !== lastZone) {
     zoneSparks(scene, view, radiusM);
     showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, view.closingShift ? 0xffc83d : 0x20efff);
   }
   lastZone = view.index;
-  zone ??= build(scene, radiusM);
-  const { group, reflection, active, next, pointer, label } = zone;
   if (group.parent !== scene) scene.add(group);
   group.visible = true;
   active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);

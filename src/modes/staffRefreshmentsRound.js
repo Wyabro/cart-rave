@@ -35,6 +35,18 @@ export function clearStaffRefreshments() {
   activeAttemptId = null;
 }
 
+/** Only stage the visuals. Physics and event processing still begin at GO. */
+export function prepareStaffRefreshmentsRound(scene, gameMode) {
+  if (!scene || !isStaffRefreshmentsActive(gameMode) || visuals) return;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  visuals = createStaffRefreshmentsVisuals(scene, { reducedMotion });
+  activeAttemptId = getCupMatch().id;
+}
+
+export function warmStaffRefreshmentsProps() {
+  return !engine && visuals ? visuals.warmProps() : null;
+}
+
 /** Fixed 60 Hz physics step (called from loopDeps onHostObjectiveStep). */
 export function stepStaffRefreshments(carts, dt) {
   engine?.step(carts, dt);
@@ -59,11 +71,21 @@ export function updateStaffRefreshmentsRound(scene, carts, round, blueLightView,
     && round?.phase === "running",
   );
   if (!want) {
+    // A pause restart reuses the same carts and skips shader warm-up.
+    // Reset all round state but keep the prepared light count through GO.
+    if (visuals && cup?.id === activeAttemptId && (round?.phase === "lobby" || round?.phase === "countdown")) {
+      if (engine) {
+        engine.clear();
+        engine = null;
+        visuals.reset();
+      }
+      return;
+    }
     if (engine || visuals) clearStaffRefreshments();
     return;
   }
-  if (!engine || activeAttemptId !== cup.id) {
-    clearStaffRefreshments();
+  if (activeAttemptId !== cup.id) clearStaffRefreshments();
+  if (!engine) {
     engine = createStaffRefreshments(cup.difficulty);
     activeAttemptId = cup.id;
   }

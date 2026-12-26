@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createStaffRefreshmentsVisuals } from "../../src/modes/staffRefreshmentsVisuals.js";
 import { createStaffRefreshments } from "../../src/modes/staffRefreshments.js";
+import { getCupMatch } from "../../src/progression/shiftCups.js";
+import {
+  clearStaffRefreshments, getStaffRefreshments, prepareStaffRefreshmentsRound,
+  updateStaffRefreshmentsRound, warmStaffRefreshmentsProps,
+} from "../../src/modes/staffRefreshmentsRound.js";
+
+vi.mock("../../src/progression/shiftCups.js", () => ({ getCupMatch: vi.fn() }));
 
 /** Stub 2D canvas so procedural fruit textures build cleanly in happy-dom. */
 function installCanvasStub() {
@@ -23,7 +30,49 @@ describe("Staff Refreshments visuals (Match 5)", () => {
   });
 
   afterEach(() => {
+    clearStaffRefreshments();
+    vi.mocked(getCupMatch).mockReset();
     canvasSpy.mockRestore();
+  });
+
+  it("warms the match lights and props without starting scoring or showing them during countdown", () => {
+    const scene = new THREE.Scene();
+    vi.mocked(getCupMatch).mockReturnValue({
+      id: "attempt", matchIndex: 4, levelId: "backrooms", rules: "blueLightSpecial", difficulty: "medium",
+    });
+    prepareStaffRefreshmentsRound(scene, "friends");
+    expect(scene.children).toHaveLength(0);
+    prepareStaffRefreshmentsRound(scene, "solo");
+    const root = scene.getObjectByName("Staff Refreshments");
+    const lights = root.children.filter(obj => obj.isLight);
+    const supervisor = root.getObjectByName("Supervising Gary");
+    const finish = warmStaffRefreshmentsProps();
+    expect(supervisor.visible).toBe(true);
+    finish();
+    updateStaffRefreshmentsRound(scene, [], { phase: "countdown" }, null, 0);
+    expect(getStaffRefreshments()).toBeNull();
+    expect(root.parent).toBe(scene);
+    expect(supervisor.visible).toBe(false);
+    expect(lights.length).toBeGreaterThan(0);
+    expect(lights.every(light => light.visible && light.intensity === 0)).toBe(true);
+    const view = { variant: "staffRefreshments", index: 0, zoneX: 10, zoneZ: 10 };
+    updateStaffRefreshmentsRound(scene, [], { phase: "running" }, view, .016);
+    expect(getStaffRefreshments()?.zoneIndex).toBe(0);
+    expect(scene.getObjectByName("Staff Refreshments")).toBe(root);
+    expect(supervisor.visible).toBe(true);
+    expect(lights.some(light => light.intensity > 0)).toBe(true);
+    updateStaffRefreshmentsRound(scene, [], { phase: "countdown" }, null, 0);
+    expect(getStaffRefreshments()).toBeNull();
+    expect(root.parent).toBe(scene);
+    expect(supervisor.visible).toBe(false);
+    expect(lights.every(light => light.intensity === 0)).toBe(true);
+    updateStaffRefreshmentsRound(scene, [], { phase: "running" }, view, .016);
+    expect(getStaffRefreshments()?.zoneIndex).toBe(0);
+    updateStaffRefreshmentsRound(scene, [], { phase: "podium" }, null, 0);
+    expect(root.parent).toBeNull();
+    prepareStaffRefreshmentsRound(scene, "solo");
+    clearStaffRefreshments();
+    expect(scene.children).toHaveLength(0);
   });
 
   it("preserves module-shared cart geometries & materials on dispose while releasing per-instance resources", () => {

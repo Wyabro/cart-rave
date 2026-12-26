@@ -185,7 +185,17 @@ export function createLate(canvas,context={},pass=8){
     }
     return {...s,clearance};
   }
-  return {ready,renderAt,gl:renderer.getContext(),render(shot,t){renderAt(shot.startSec+t);},dispose(){
+  // The assignment cut reveals an entire room. Prime every camera before
+  // spending the rest of the shared loading budget on animated details.
+  async function warm(shots,signal,deadline=Infinity){
+    const until=Math.min(deadline,performance.now()+6000);
+    for(const part of [0,.5,.98])for(const shot of shots){
+      if(signal?.aborted||performance.now()>=until)return;
+      renderAt(shot.startSec+shot.duration*part);
+      await new Promise(done=>setTimeout(done));
+    }
+  }
+  return {ready,warm,renderAt,gl:renderer.getContext(),render(shot,t){renderAt(shot.startSec+t);},dispose(){
     abort.abort();actor.dispose?.();motion.dispose();drive.dispose();room.dispose();
     for(const a of resources)a.dispose();renderer.dispose();
   }};

@@ -7,6 +7,7 @@ import { replayRecorder } from "../effects/replayTape.js";
 
 import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
+import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import { getBlueLightView } from "../modes/blueLightSpecial.js";
 import { bossSpawns, clearBossFight, getBossFight, prepareBoss } from "../modes/bossRound.js";
 import { clearStaffRefreshments } from "../modes/staffRefreshmentsRound.js";
@@ -1003,6 +1004,7 @@ function bootstrapSessionCarts(expectedGen) {
   stopAllChargeSfx();
   clearBossFight();
   clearStaffRefreshments();
+  clearCheckoutVisuals();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -1070,6 +1072,7 @@ function destroySessionCarts() {
   stopAllChargeSfx();
   clearBossFight();
   clearStaffRefreshments();
+  clearCheckoutVisuals();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];

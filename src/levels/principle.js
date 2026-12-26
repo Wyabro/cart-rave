@@ -184,7 +184,19 @@ export function createBayScene(canvas,context,pass,scene=null){
   // first look at a new prop stops the film to build its materials.
   async function warm(shots,signal,deadline=Infinity){
     const until=Math.min(deadline,performance.now()+6000);
-    for(const shot of shots)for(const part of [0,.2,.4,.6,.8,.99]){
+    // The lift reveals a hallway and a whole rooftop at the end. Sample
+    // those cuts before spending the budget on additional interior frames.
+    const fullLift=lift&&shots.length>1;
+    const parts=fullLift?[0,.4,.99]:[0,.2,.4,.6,.8,.99];
+    const order=new Set();
+    if(fullLift){
+      order.add(shots[0]);
+      const hall=shots.find(shot=>shot.id==="derg_reveal");
+      if(hall)order.add(hall);
+      order.add(shots.at(-1));
+    }
+    for(const shot of shots)order.add(shot);
+    for(const shot of order)for(const part of parts){
       if(signal?.aborted||performance.now()>=until)return;
       renderAt(shot.startSec+(shot.pictureDuration??shot.duration)*part);
       await new Promise(done=>setTimeout(done));

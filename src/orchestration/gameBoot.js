@@ -117,7 +117,7 @@ import { getCupMatch } from "../progression/shiftCups.js";
 import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, raiseCurtain, lowerCurtain } from "./cupDirection.js";
 import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
-import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
+import { clearCheckoutVisuals, resetCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import {
   applyRemoteDirective,
   clearDirectiveOnHostMigration,
@@ -455,7 +455,10 @@ export function bootGameSystems(ctx) {
     getSession: Netcode.detectGameMode,
     getLevel: getCurrentLevelId,
     setBotTarget: Simulation.setAiDeliveryTarget,
-    clearVisuals: clearCheckoutVisuals,
+    clearVisuals: () => {
+      if (GameState.getRoundState().phase === "lobby" && refs.allCartsRef?.length) resetCheckoutVisuals();
+      else clearCheckoutVisuals();
+    },
   });
   registerDiagProbe("checkoutRush", () => {
     const rush = getCheckoutRush();

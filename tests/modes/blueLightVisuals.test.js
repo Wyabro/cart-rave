@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { clearArenaPulse, prepareArenaPulse, stepArenaPulse } from "../../src/effects/koPulse.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
-import { updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
+import { prepareBlueLightVisuals, updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
 
 function mockCanvas() {
   const noop = () => {};
@@ -15,6 +15,33 @@ function mockCanvas() {
     setLineDash: noop, roundRect: noop, fillText: noop,
   });
 }
+
+it("warms both targets without drawing pixels, then reuses their resources at GO", () => {
+  const canvas = mockCanvas();
+  const scene = new THREE.Scene();
+  try {
+    const finish = prepareBlueLightVisuals(scene, 8);
+    const group = scene.getObjectByName("blueLightZone");
+    expect(group.visible).toBe(true);
+    expect(group.scale.toArray()).toEqual([0, 0, 0]);
+    expect(group.children).toHaveLength(5);
+    expect(group.children.every(child => child.visible && !child.frustumCulled)).toBe(true);
+    finish();
+    expect(group.visible).toBe(false);
+    expect(group.scale.toArray()).toEqual([1, 1, 1]);
+    expect(group.children.map(child => child.frustumCulled)).toEqual([true, false, true, true, true]);
+    canvas.mockClear();
+    const view = { index: 0, zoneX: 1, zoneY: 0, zoneZ: 4, warnRemainingMs: null };
+    updateBlueLightVisuals(view, scene, 0, 8);
+    expect(scene.getObjectByName("blueLightZone")).toBe(group);
+    expect(group.visible).toBe(true);
+    expect(group.children.map(child => child.visible)).toEqual([true, false, false, true, false]);
+    expect(canvas).not.toHaveBeenCalled();
+  } finally {
+    updateBlueLightVisuals(null, scene, 0, 8);
+    canvas.mockRestore();
+  }
+});
 
 it("reflects the rim toward the camera without moving the rim or resampling terrain", () => {
   const canvas = mockCanvas();
@@ -55,6 +82,14 @@ it("pulses once on relocation, at the new floor height, without smoke", async ()
     const pulse = scene.getObjectByName("arenaPulse");
     const view = { index: 0, zoneX: 2, zoneY: 1, zoneZ: 4, warnRemainingMs: null };
     updateBlueLightVisuals(view, scene, 0, 8);
+    expect(pulse.visible).toBe(false);
+    const zone = scene.getObjectByName("blueLightZone");
+    const flags = () => zone.children.map(child => [child.visible, child.frustumCulled]);
+    const before = flags();
+    const restore = prepareBlueLightVisuals(scene, 8);
+    restore();
+    expect(zone.visible).toBe(true);
+    expect(flags()).toEqual(before);
     expect(pulse.visible).toBe(false);
     view.index = 1;
     view.zoneY = 3;

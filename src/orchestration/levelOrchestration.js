@@ -1,4 +1,9 @@
 import { prepareSurfaceFx } from "../effects/surfaceFx.js";
+import { prepareBlueLightVisuals } from "../modes/blueLightVisuals.js";
+import { prepareCheckoutVisuals } from "../modes/checkoutVisuals.js";
+import { getCupMatch } from "../progression/shiftCups.js";
+import { prepareStaffRefreshmentsRound, warmStaffRefreshmentsProps } from "../modes/staffRefreshmentsRound.js";
+import { getActiveRulesetId } from "../modes/ruleset.js";
 import { prepareCartSilhouettes } from "../effects/cameraView.js";
 import { prepareContactFx } from "../effects/contactFx.js";
 // levelOrchestration.js — LevelManagerDeps impls + level-load helpers (MAIN-1 Lever C)
@@ -571,6 +576,9 @@ export function createLevelOrchestration(deps) {
         : renderer.compileAsync(scene, camera);
     try {
       try {
+        if (forPlay && deps.getAllCartsRef()?.length && myLevelId === "backrooms") {
+          prepareStaffRefreshmentsRound(scene, Netcode.detectGameMode());
+        }
         renderer.setRenderTarget(scratchRT);
         if (forPlay || !vfxProgramAnchorsInstalled) {
           // * PERF-WARM: attribute the ~1.4s play-entry freeze — this VFX-anchor install re-runs
@@ -669,6 +677,9 @@ export function createLevelOrchestration(deps) {
       let finishSilhouettes = null;
       /** @type {(() => void) | null} */
       let finishSurface = null;
+      let finishBlueLight = null;
+      let finishRefreshments = null;
+      let finishCheckout = null;
       /** @type {(() => void) | null} */
       let finishImpacts = null;
       /** @type {(() => void) | null} */
@@ -696,6 +707,17 @@ export function createLevelOrchestration(deps) {
         if (isStale()) return;
         finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
         finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
+        if (forPlay && deps.getAllCartsRef()?.length) {
+          const mode = Netcode.detectGameMode();
+          const rules = mode === "friends" ? Netcode.getRoomRuleset() : getActiveRulesetId(mode, myLevelId);
+          if (rules === "blueLightSpecial") {
+            finishBlueLight = prepareBlueLightVisuals(scene, CONFIG.modes.blueLightSpecial.radiusM);
+            finishRefreshments = warmStaffRefreshmentsProps();
+          } else if (rules === "checkoutRush") {
+            const trial = getCupMatch() ? null : new URLSearchParams(window.location.search).get("rushTrial");
+            finishCheckout = prepareCheckoutVisuals(scene, trial);
+          }
+        }
         finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
         finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
           ? prepareReflectedStreaks(scene) : null;
@@ -822,6 +844,9 @@ export function createLevelOrchestration(deps) {
         finishStreaks?.();
         finishPulse?.();
         finishSurface?.();
+        finishBlueLight?.();
+        finishRefreshments?.();
+        finishCheckout?.();
         finishContact?.();
         finishSparks?.();
         finishDrift?.();

@@ -3,7 +3,8 @@ import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
-import { DROP_SECONDS, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
+import { createCheckoutRush, DROP_SECONDS, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
+import { cartRaveCheckout } from "../levels/checkoutLayout.js";
 import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, priceTag, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
 const transform = new THREE.Object3D();
@@ -104,12 +105,27 @@ function makeMarkers(scene, state) {
   });
   const pineapple = bags.some(bag => bag.pineapple) ? goldenPineapple() : null;
   if (pineapple) group.add(pineapple);
+  const routeMarks = addRouteMarks(group, state);
   scene.add(group);
   return {
-    routeMarks: addRouteMarks(group, state), pineapple, group, stock, halos, floor, sweep, sign, beam, signs, prices, tags, goods: [],
+    routeMarks, pineapple, group, stock, halos, floor, sweep, sign, beam, signs, prices, tags, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
   };
+}
+
+// A local pause restart reuses the layout and bypasses the loading screen.
+export function resetCheckoutVisuals() {
+  if (!markers) return;
+  markers.group.visible = false;
+  markers.lastReceipt = markers.lastSteal = null;
+  markers.lastBank = markers.bankTime = -1;
+  markers.lastCue = 0;
+  for (const hit of markers.hits) {
+    hit.pending = false;
+    hit.start = -1;
+    hit.count = 0;
+  }
 }
 
 export function clearCheckoutVisuals() {
@@ -221,10 +237,33 @@ function scan(view, state, reduced, flashes) {
   view.sweep.scale.y = 1 + pulse * 4;
 }
 
+// Render the actual bag instances and scanner in the hidden warm-up draw.
+// This local layout never enters the round store or starts the scoring clock.
+export function prepareCheckoutVisuals(scene, trial) {
+  if (markers) return null;
+  try {
+    updateCheckoutVisuals(createCheckoutRush(cartRaveCheckout(trial), trial), scene, 0, true);
+  } catch (error) {
+    clearCheckoutVisuals();
+    throw error;
+  }
+  const group = markers.group;
+  const culled = [];
+  group.traverse(child => {
+    if (child.frustumCulled) culled.push(child);
+    child.frustumCulled = false;
+  });
+  return () => {
+    for (const child of culled) child.frustumCulled = true;
+    group.visible = false;
+  };
+}
+
 export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = null) {
-  if (markers && (!state || markers.group.parent !== scene)) clearCheckoutVisuals();
+  if (markers && ((!state && markers.group.visible) || markers.group.parent !== scene)) clearCheckoutVisuals();
   if (!state || !scene) return;
   markers ??= makeMarkers(scene, state);
+  markers.group.visible = true;
   const { stock, halos, goods } = markers;
   attachGoods(markers, state.bags.length);
   const local = state.slots[slot];

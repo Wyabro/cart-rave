@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { cartRaveCheckout } from "../../src/levels/checkoutLayout.js";
 import { createCheckoutRush } from "../../src/modes/checkoutRush.js";
 import { SCANNER_RIM } from "../../src/modes/checkoutArt.js";
-import { clearCheckoutVisuals, showCheckoutImpact, updateCheckoutVisuals } from "../../src/modes/checkoutVisuals.js";
+import { clearCheckoutVisuals, prepareCheckoutVisuals, resetCheckoutVisuals, showCheckoutImpact, updateCheckoutVisuals } from "../../src/modes/checkoutVisuals.js";
 import { createGroceryInstances } from "../../src/effects/groceryPool.js";
 import { spawnTrashBurst } from "../../src/effects.js";
 import { playGrocerySpill } from "../../src/sfxSynth.js";
@@ -49,6 +49,27 @@ afterEach(() => {
   source.dispose();
   material.map.dispose();
   material.dispose();
+});
+
+it("reuses the warmed groceries at GO and releases them on exit or cancelled entry", () => {
+  const finish = prepareCheckoutVisuals(scene, null);
+  const group = scene.getObjectByName("Checkout Rush");
+  expect(itemCount(group)).toBeGreaterThan(0);
+  expect(group.children.every(obj => !obj.frustumCulled)).toBe(true);
+  finish();
+  updateCheckoutVisuals(null, scene, 0, false);
+  expect(group.visible).toBe(false);
+  expect(draw()).toBe(group);
+  expect(group.visible).toBe(true);
+  expect(group.children.some(obj => obj.frustumCulled)).toBe(true);
+  resetCheckoutVisuals();
+  expect(group.visible).toBe(false);
+  expect(draw()).toBe(group);
+  updateCheckoutVisuals(null, scene, 0, false);
+  expect(group.parent).toBeNull();
+  prepareCheckoutVisuals(scene, null)();
+  clearCheckoutVisuals();
+  expect(scene.getObjectByName("Checkout Rush")).toBeUndefined();
 });
 
 it("keeps the scanner seam on the bank boundary and pulses only on a new delivery", () => {

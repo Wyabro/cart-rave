@@ -130,7 +130,6 @@ function spinAngleFor(spin, time, reducedMotion) {
 export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   const root = new THREE.Group();
   root.name = "Staff Refreshments";
-  scene.add(root);
 
   const resources = [];
   const own = (item) => {
@@ -141,7 +140,9 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
 
   // Warm produce overhead wash (subtle amber-green hue distinct from standard Storerooms
   // fluorescent and reserved separately from Match 6's east-lane Produce Aisle).
-  const produceHemi = new THREE.HemisphereLight(0xffe7a8, 0x264430, lowQuality ? 0.16 : 0.28);
+  // Keep the light count stable from shader warm-up through GO. The first
+  // round update sets its intensity, leaving countdown lighting untouched.
+  const produceHemi = new THREE.HemisphereLight(0xffe7a8, 0x264430, 0);
   root.add(produceHemi);
   const closingLight = lowQuality ? null : new THREE.PointLight(0xffbe42, 0, 56, 1.2);
   if (closingLight) {
@@ -222,7 +223,24 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   if (garyActor?.group) garyCart.add(garyActor.group);
   garyBody.add(garyCart);
   supervisor.add(garyBody);
+  supervisor.visible = false;
   root.add(supervisor);
+
+  function warmProps() {
+    const props = [supervisor, crateMeshes[0], peelMeshes[0]];
+    const culled = [];
+    for (const prop of props) {
+      prop.visible = true;
+      prop.traverse(obj => {
+        if (obj.frustumCulled) culled.push(obj);
+        obj.frustumCulled = false;
+      });
+    }
+    return () => {
+      for (const obj of culled) obj.frustumCulled = true;
+      for (const prop of props) prop.visible = false;
+    };
+  }
 
   const ownedCartLeans = new Set();
   let closingPulseT = 0;
@@ -257,6 +275,7 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
    */
   function update(state, carts, dt, reducedMotion = false) {
     if (!state) return;
+    supervisor.visible = true;
 
     // Drain gameplay events into debris + sound cues.
     while (state.events.length > 0) {
@@ -352,11 +371,22 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
       : (state.closingShift ? 0.42 : 0.28);
   }
 
-  function dispose() {
+  function reset() {
+    closingPulseT = 0;
+    produceHemi.intensity = 0;
+    if (closingLight) closingLight.intensity = 0;
+    supervisor.visible = false;
+    for (const mesh of crateMeshes) mesh.visible = false;
+    for (const mesh of peelMeshes) mesh.visible = false;
+    wreck.clear();
     for (const cart of ownedCartLeans) {
       if (cart) cart.bossLean = null;
     }
     ownedCartLeans.clear();
+  }
+
+  function dispose() {
+    reset();
     wreck.dispose();
     garyActor?.dispose?.();
     const disposedGeos = new Set();
@@ -382,5 +412,6 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
     resources.length = 0;
   }
 
-  return { root, update, dispose };
+  scene.add(root);
+  return { root, warmProps, update, reset, dispose };
 }
