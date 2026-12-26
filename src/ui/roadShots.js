@@ -15,7 +15,7 @@ const impactX=.711-canRadius;
 export const restX=impactX-.094;
 export function directRoad(steady=false){
   const timeline=gsap.timeline({paused:true});
-  const c={door:0,enter:0,tip:0,roll:0,flip:0,tick:0,eyes:0,duck:0,check:0,rattle:0,sway:0};
+  const c={door:0,enter:0,tip:0,roll:0,flip:0,tick:0,eyes:0,duck:0,check:0,rattle:0,sway:0,tap:0};
   for(const b of roadBeats)timeline.addLabel(b.id,b.startSec);
   function track(key,steps,ease="sine.inOut"){
     let value=c[key];
@@ -28,7 +28,9 @@ export function directRoad(steady=false){
   track("enter",[[1.31,3.15,3.7]]);
   track("tip",[[4.23,.53,-.074],[4.76,.29,-.053],[5.05,.33,-.066],[7.71,.86,0]]);
   track("roll",[[4.63,2.87,1.48]],"power1.in");
-  track("flip",[[7.51,.3,1]]);
+  // A little flex at the stop, then the flap seats in its frame.
+  track("flip",[[7.51,.3,1],[7.81,.055,.973],[7.865,.115,1]]);
+  track("tap",[[8.04,.096,1],[8.136,.131,-.34],[8.267,.205,0]]);
   track("tick",[[9.08,.32,1]]);
   track("eyes",[[.94,.36,.31],[1.43,.49,-.45],[3.04,.39,.21],[6,.6,-.42],[9.1,.31,.35]]);
   track("check",[[.78,.48,.085],[1.65,.35,-.038],[3.11,.48,.09],[8.55,.43,.15],[9.17,.28,-.04],[9.5,.24,0]]);
@@ -55,7 +57,7 @@ export function directRoad(steady=false){
     if(t>=9.87)camera=[-1.07,1.46,2.82,-1.48,1.24,0,32];
     if(t>=11.23)camera=[1.04,1.69,9.77,0,1.7,1.52,32];
     return {...pose,t,id:b.id,elapsed:t-b.startSec,z,canX,spin:-(canX+1.48)/canRadius,
-      tally:t<7.66?46:47,camera,light:0,sip:0};
+      tally:t<7.66?46:47,camera,light:0,sip:steady?0:pose.tap};
   }
   return {renderAt,dispose:()=>timeline.kill()};
 }
