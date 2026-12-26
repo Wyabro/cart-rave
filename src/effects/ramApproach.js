@@ -1,3 +1,4 @@
+import { Vector3 } from "three";
 import { fadeOutSfx, playRamRise, playSfx } from "../audioManager.js";
 
 // Reuse the same four velocity samples as the wheel animation. Never query
@@ -11,6 +12,7 @@ let riseUntil = -Infinity;
 let passTarget = null;
 let passId = null;
 let passStarted = -Infinity;
+const cameraRight = new Vector3();
 
 function cancelPass() {
   if (passId != null) fadeOutSfx("flyby", passId, 40);
@@ -86,7 +88,7 @@ export function clearRamRise() {
 
 // Predict only the last quarter second. Allow for steering once the sweep
 // starts, but cut it if the carts veer apart or turn into a head-on.
-export function updateFlyby(localSlot, now) {
+export function updateFlyby(localSlot, now, camera) {
   const a = samples[localSlot];
   if (a?.frame !== now) {
     if (passTarget) cancelPass();
@@ -110,7 +112,14 @@ export function updateFlyby(localSlot, now) {
       break;
     }
     if (!(missSq >= 2.3 ** 2 && missSq <= 4.6 ** 2)) continue;
-    passId = playSfx("flyby", "pass", { volume: .94 });
+    // vx/vz are local minus rival. Pick the rival's screen direction once.
+    // For nearly parallel overtakes use the change in bearing, so a small
+    // steering correction doesn't outweigh which side the cart passes on.
+    cameraRight.set(1, 0, 0);
+    if (camera?.quaternion) cameraRight.applyQuaternion(camera.quaternion);
+    const across = -vx * cameraRight.x - vz * cameraRight.z;
+    const rightward = across ** 2 > .01 * speedSq ? across > 0 : dz * vx - dx * vz > 0;
+    passId = playSfx("flyby", rightward ? "leftToRight" : "rightToLeft", { volume: .94 });
     passTarget = b;
     passStarted = now;
     return;

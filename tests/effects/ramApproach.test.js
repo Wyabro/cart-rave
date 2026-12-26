@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Quaternion, Vector3 } from "three";
 import { fadeOutSfx, playRamRise, playSfx } from "../../src/audioManager.js";
 import { missedBoost, ramContactFeedback, clearRamRise, sampleRamApproach, updateRamRise, updateFlyby } from "../../src/effects/ramApproach.js";
 import { applySnapshotToCartBody } from "../../src/netcode.js";
@@ -34,8 +35,24 @@ describe("close flybys", () => {
     crossing(230, -2.7, 4.8);
     crossing(370, 0);
     crossing(900);
-    expect(playSfx).toHaveBeenCalledExactlyOnceWith("flyby", "pass", { volume: .94 });
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("flyby", "leftToRight", { volume: .94 });
     expect(fadeOutSfx).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    // camera yaw, rival offset, local velocity, rival velocity, sweep
+    [0, [5, 3], [0, 0], [-20, 0], "rightToLeft"],
+    [Math.PI, [-5, 3], [0, 0], [20, 0], "rightToLeft"],
+    [Math.PI / 2, [3, 5], [0, 0], [0, -20], "leftToRight"],
+    [0, [5, 3], [32, 0], [12, 0], "rightToLeft"],
+    [0, [3, -5], [0, 0], [-.1, 20], "leftToRight"],
+    [0, [-3, -5], [0, 0], [.1, 20], "rightToLeft"],
+  ])("uses camera-relative motion for pass %#", (yaw, [x, z], [lx, lz], [rx, rz], sweep) => {
+    const camera = { quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw) };
+    sampleRamApproach(0, { x: 0, y: 0, z: 0 }, { x: lx, y: 0, z: lz }, 100);
+    sampleRamApproach(1, { x, y: 0, z }, { x: rx, y: 0, z: rz }, 100);
+    updateFlyby(0, 100, camera);
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("flyby", sweep, { volume: .94 });
   });
 
   it("ignores head-ons, distant, high, slow, departing and stale carts", () => {

@@ -579,9 +579,9 @@ export function bootGameSystems(ctx) {
   AudioManager.registerSfx("floor", [soundUrl("Floor.opus")], { pool: 3 });
   // Actual cart jumps have their own pair. Other effects still use Hop and Floor.
   AudioManager.registerSfx("cartRoll", soundUrl("gameplay/cartRoll.opus"), { loop: true, pool: 1 });
-  // Enter on a quiet crossing so the stereo sweep peaks 267 ms after the trigger.
+  // The second 1.4 s take swaps the stereo channels. Both peak 267 ms after the trigger.
   AudioManager.registerSfx("flyby", soundUrl("gameplay/flyby.opus"), {
-    pool: 1, sprite: { pass: [329, 1071] },
+    pool: 1, sprite: { leftToRight: [329, 1071], rightToLeft: [1729, 1071] },
   });
   for (const key of [
     "cartHop", "cartLand", "grocerySpill", "bananaSlip",

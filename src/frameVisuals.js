@@ -483,7 +483,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
 
   updateWheelRoll(rollSpeed);
-  updateFlyby(driving ? localSlotIndexForFrame : -1, now);
+  updateFlyby(driving ? localSlotIndexForFrame : -1, now, deps.camera);
   if (missedBoost(allCarts[localSlotIndexForFrame], now, inRunningPhase && !frameCtx.followSpectator)) playBoostBleed();
   if (inRunningPhase && !hitStopActive) {
     for (let i = 0; i < allCarts.length; i++) shoveHaze(allCarts[i], i, now);
