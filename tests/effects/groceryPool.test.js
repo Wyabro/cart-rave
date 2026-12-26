@@ -11,6 +11,7 @@ const colliderCalls = [];
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", () => {
   class MockGLTFLoader {
     setDRACOLoader() {}
+    setMeshoptDecoder() {}
     async loadAsync(url) {
       const group = new THREE.Group();
       // * Distinct non-cube box (width=0.2, height=0.6, depth=0.2) so cylinder(hy, max(hx, hz)) is verifiable.
@@ -232,6 +233,21 @@ describe("groceryPool QA & upgrades", () => {
       expect(ids).toHaveLength(12); // Six fill meshes and six lower support meshes.
       return { bay, disposed, ids };
     }
+
+    it("rests the lowest groceries on the basket floor", () => {
+      for (const bottom of [0, -0.25]) {
+        const bay = GroceryPool.createCargoBay(0.55, 0.72, 1, bottom);
+        const matrix = new THREE.Matrix4(), box = new THREE.Box3();
+        let low = Infinity;
+        for (const pile of bay.userData.cargoSupport.children) {
+          for (let i = 0; i < pile.count; i += 1) {
+            pile.getMatrixAt(i, matrix);
+            low = Math.min(low, box.copy(pile.geometry.boundingBox).applyMatrix4(matrix).min.y);
+          }
+        }
+        expect(low).toBeCloseTo(bottom, 1);
+      }
+    });
 
     it("detaches now, keeps the replacement and releases only old instances on the second frame", () => {
       const old = mount();

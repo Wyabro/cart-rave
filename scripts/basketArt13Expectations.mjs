@@ -1,15 +1,10 @@
 /**
- * Independent BASKET-QA-07 expectations transcribed from approved ART-13 artifacts.
- *
- * Source of truth for the six new collections:
- *   .diag-captures/art-13/models/<collection>.json
- * Groceries and Rave Crew retain the previously approved gameplay behavior. No
- * runtime collection registry or visibility implementation is imported here.
+ * Independent basket expectations. The toy kit gives every themed basket the same three
+ * fill stages. No runtime registry, layout file or visibility code is imported here.
  */
 
 const range = (count) => Array.from({ length: count }, (_, index) => `Slot${index}`);
 const dancers = (count) => Array.from({ length: count }, (_, index) => `Dancer${index}`);
-const slots = (...indices) => indices.map((index) => `Slot${index}`);
 
 function stage(level, items, offsetY = null, showBase = null) {
   return Object.freeze({
@@ -40,13 +35,13 @@ export const BASKET_QA_COLLECTION_IDS = Object.freeze([
   "jackpot",
 ]);
 
-// ART-17's sole approved Night Shift delta, independently transcribed from its JSON.
-export const ART17_NIGHT_SHIFT_WRENCH = Object.freeze({
-  mesh: "wrench_1",
-  position: Object.freeze([-0.0000010998341695568452, -0.03427583403714896, -0.05827664369066038]),
-  quaternion: Object.freeze([0.17166743313629196, 0.3506708977202131, 0.3422219013952007, 0.8546603910899054]),
-  scale: Object.freeze([0.496, 0.496, 0.496]),
-});
+/** Every themed basket fills 4, 8, then 12 toys and rides higher as it fills. */
+const themed = (names) => layout("themed", [
+  stage(0, [], 0, false),
+  stage(1, names(4), -0.03, true),
+  stage(2, names(8), -0.015, true),
+  stage(3, names(12), 0, true),
+]);
 
 export const ART13_BASKET_LAYOUTS = Object.freeze({
   groceries: layout("groceries", [
@@ -55,48 +50,7 @@ export const ART13_BASKET_LAYOUTS = Object.freeze({
     groceryStage(2, 20),
     groceryStage(3, 30),
   ]),
-  "breakfast-of-champions": layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(1, 3, 4, 5), -0.018, true),
-    stage(2, slots(1, 2, 3, 4, 5, 6, 7, 8), 0.012, true),
-    stage(3, range(12), 0.065, true),
-  ]),
-  "rave-crew": layout("themed", [
-    stage(0, []),
-    stage(1, dancers(4)),
-    stage(2, dancers(8)),
-    stage(3, dancers(12)),
-  ]),
-  "desert-loot": layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(1, 2, 3, 4), -0.018, true),
-    stage(2, slots(1, 2, 3, 4, 5, 6, 7, 8, 9), 0.012, true),
-    stage(3, range(13), 0.065, true),
-  ]),
-  "night-shift": layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(0, 3, 5, 6), -0.018, true),
-    stage(2, slots(0, 2, 3, 5, 6, 7, 8, 9), 0.012, true),
-    stage(3, range(12), 0.065, true),
-  ]),
-  "clean-up": layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(1, 2, 3, 4, 9, 10), -0.018, true),
-    stage(2, slots(1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12), 0.012, true),
-    stage(3, range(17), 0.065, true),
-  ]),
-  "claw-machine": layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(1, 3, 4), -0.018, true),
-    stage(2, slots(1, 2, 3, 4, 5, 6, 7), 0.012, true),
-    stage(3, range(10), 0.065, true),
-  ]),
-  jackpot: layout("themed", [
-    stage(0, [], 0, false),
-    stage(1, slots(0, 2, 5, 7, 9, 10), -0.018, true),
-    stage(2, slots(0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 13), 0.012, true),
-    stage(3, range(18), 0.065, true),
-  ]),
+  ...Object.fromEntries(BASKET_QA_COLLECTION_IDS.slice(1).map((id) => [id, themed(id === "rave-crew" ? dancers : range)])),
 });
 
 export function basketCargoLevelForPoints(points) {
