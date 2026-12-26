@@ -41,10 +41,36 @@ function speed3(x, y, z) {
 }
 
 /**
- * @param {NetTestDeps} deps
+ * @param {Pick<NetTestDeps, "isReady" | "getPhase" | "getCarts" | "getAxis" | "getPendingMidJoinConnId"> & { getNetcode: typeof import("../netcode/load.js").getNetcode }} hooks
  * @returns {void}
  */
-export function installNetTestHarness(deps) {
+export function installNetTestHarness({ getNetcode, ...hooks }) {
+  // Keep the test-only snapshot adapters out of the public menu bundle.
+  /** @type {NetTestDeps} */
+  const deps = {
+    ...hooks,
+    getYouConnId: () => getNetcode()?.getYouConnId(),
+    getHostId: () => getNetcode()?.getHostId(),
+    getIsHost: () => getNetcode()?.getIsHost() ?? false,
+    getLocalSlotIndex: () => getNetcode()?.strictSlotIndexForConn(getNetcode()?.getYouConnId()) ?? -1,
+    getNetSlots: () => getNetcode()?.getNetSlots(),
+    getLatestSnap: () => getNetcode()?.getLatestSnap(),
+    getPendingInputCount: () => (getNetcode()?.getPendingInputs() ?? []).length,
+    getNetFlowStats: () => getNetcode()?.getNetFlowStats?.() ?? null,
+    getInputCounters: () => getNetcode()?.__netcodeTestHooks?.getInputCounters?.(),
+    getShouldPredict: () => getNetcode()?.shouldUseClientPrediction() ?? false,
+    getMode: () => getNetcode()?.detectGameMode() ?? "solo",
+    getMigFreezeRemMs: () =>
+      (getNetcode()?.getHostMigrationFreezeUntilMs() ?? 0) - (performance.timeOrigin + performance.now()),
+    getHostInputDebug: (connId) => {
+      const h = getNetcode()?.__netcodeTestHooks;
+      return {
+        queueLen: h?.getRemoteInputQueueLength?.(connId),
+        lastAckSeq: h?.getHostLastProcessedInputSeq?.(connId),
+      };
+    },
+  };
+
   /**
    * Read a single cart's live pose/velocity from its Rapier body.
    * @param {any} cart

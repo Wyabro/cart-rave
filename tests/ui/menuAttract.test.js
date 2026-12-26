@@ -18,7 +18,6 @@ vi.mock("../../src/utils/diagnostics.js", () => ({
 }));
 vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: () => "high" }));
 vi.mock("../../src/utils/qualityTiers.js", () => ({ getSessionRenderScaleMul: () => 1 }));
-vi.mock("../../src/utils/visualHarness.js", () => ({ tickVisualHarnessFrame: vi.fn() }));
 
 /** @type {Array<(now: number) => void>} */
 let scheduled;
@@ -101,12 +100,13 @@ describe("menu attract overlay pass", () => {
       onAnimationTick: () => order.push("animation"),
       onOverlayRender: () => order.push("overlay"),
       onRenderCost: () => order.push("cost"),
+      onHarnessFrame: () => order.push("harness"),
     });
 
     attract.startMenuAttract();
     tick(100);
 
-    expect(order).toEqual(["animation", "arena", "overlay", "cost"]);
+    expect(order).toEqual(["animation", "arena", "overlay", "cost", "harness"]);
   });
 
   it("fails closed when an overlay throws while the attract frame keeps running", () => {

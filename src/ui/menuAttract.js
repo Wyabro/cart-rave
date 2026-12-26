@@ -38,7 +38,6 @@ import {
 import { isDiagActive, recordDiagEvent } from "../utils/diagnostics.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { getSessionRenderScaleMul } from "../utils/qualityTiers.js";
-import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
 
 /**
  * @typedef {object} MenuAttractDeps
@@ -51,6 +50,7 @@ import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
  * @property {() => number} getArenaRadius
  * @property {() => string} [getLevelId] Loaded arena id — per-arena camera clamps.
  * @property {(timeMs: number) => void} [onAnimationTick]
+ * @property {() => void} [onHarnessFrame]
  *   Per-frame level animation (levelUpdate / sceneExtras). Called before the
  *   render, same frame. Receives the pinned ?t= timestamp when set, else the
  *   rAF time. See SHOOT-ANIM-1 in the module header.
@@ -422,7 +422,7 @@ function step(now) {
     diagOverlayCost.push(overlayCostMs);
     maybeEmitAttractWindow(now, levelId);
   }
-  tickVisualHarnessFrame();
+  d.onHarnessFrame?.();
   setRevealed(true);
 }
 

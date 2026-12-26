@@ -11,8 +11,6 @@ import {
   getDebugParams,
   isDebugCameraLocked,
 } from "./utils/debugParams.js";
-import { installVisualHarness } from "./utils/visualHarness.js";
-import { installNetTestHarness } from "./utils/netTestHarness.js";
 import { installDiagnostics, diagUrlFlags } from "./utils/diagnostics.js";
 import { logBuildBanner, refreshBuildFreshness } from "./utils/buildFreshness.js";
 import { uploadCaptureBundle } from "./utils/captureUpload.js";
@@ -751,7 +749,9 @@ async function main() {
 
   // * Attract-mode arena backdrop: renders the idle-warmed arena behind the
   // * menu on its own throttled loop (the game loop skips while menuVisible).
+  let tickHarnessFrame;
   initMenuAttract({
+    onHarnessFrame: () => tickHarnessFrame?.(),
     camera,
     scene,
     renderer,
@@ -1104,6 +1104,8 @@ async function main() {
   // * Visual QA harness (Playwright shoot / blackframes) when URL flags request it.
   const dbg = getDebugParams();
   if (dbg.harness || dbg.freeze || dbg.cam || dbg.ablate.size || dbg.hideHud) {
+    const { installVisualHarness, tickVisualHarnessFrame } = await import("./utils/visualHarness.js");
+    tickHarnessFrame = tickVisualHarnessFrame;
     installVisualHarness({
       isReady: () => Boolean(window.__cartRaveMainReady),
       isWorldReady: () => isWorldBootstrapped(),
@@ -1130,32 +1132,14 @@ async function main() {
     void ensureNetcode().then((m) => {
       m.setNetTestActive(true);
     });
+    const { installNetTestHarness } = await import("./utils/netTestHarness.js");
     installNetTestHarness({
       isReady: () => Boolean(window.__cartRaveMainReady),
       getPhase: () => GameState.getRoundState()?.phase ?? "unknown",
-      getYouConnId: () => getNetcode()?.getYouConnId(),
-      getHostId: () => getNetcode()?.getHostId(),
-      getIsHost: () => getNetcode()?.getIsHost() ?? false,
-      getLocalSlotIndex: () => getNetcode()?.strictSlotIndexForConn(getNetcode()?.getYouConnId()) ?? -1,
+      getNetcode,
       getCarts: () => gameRefs.allCartsRef,
-      getNetSlots: () => getNetcode()?.getNetSlots(),
-      getLatestSnap: () => getNetcode()?.getLatestSnap(),
       getAxis: () => Input.getAxis(),
-      getPendingInputCount: () => (getNetcode()?.getPendingInputs() ?? []).length,
-      getNetFlowStats: () => getNetcode()?.getNetFlowStats?.() ?? null,
       getPendingMidJoinConnId: () => gameRefs.pendingMidRoundJoinRespawnConnId,
-      getInputCounters: () => getNetcode()?.__netcodeTestHooks?.getInputCounters?.(),
-      getShouldPredict: () => getNetcode()?.shouldUseClientPrediction() ?? false,
-      getMode: () => getNetcode()?.detectGameMode() ?? "solo",
-      getMigFreezeRemMs: () =>
-        (getNetcode()?.getHostMigrationFreezeUntilMs() ?? 0) - (performance.timeOrigin + performance.now()),
-      getHostInputDebug: (connId) => {
-        const h = getNetcode()?.__netcodeTestHooks;
-        return {
-          queueLen: h?.getRemoteInputQueueLength?.(connId),
-          lastAckSeq: h?.getHostLastProcessedInputSeq?.(connId),
-        };
-      },
     });
   }
 
