@@ -566,6 +566,25 @@ function updateResultsOverlay() {
 
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
+    const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+    const isLocalWinner = mySlotIdx >= 0 && roundState.winnerSlotIndex === mySlotIdx;
+    // * Once per podium — record podium-only challenges BEFORE reading getEarned() and
+    // * stamping lastResultsOverlayKey so a Sudden Death / Untouchable Store Credit payout
+    // * does not immediately miss the key on the next frame and restart podium animations.
+    const challengeRoundKey = `${roundState.startedAtMs}:${roundState.winnerSlotIndex}`;
+    if (isLocalWinner && podiumChallengesRecordedKey !== challengeRoundKey) {
+      podiumChallengesRecordedKey = challengeRoundKey;
+      if (lastRoundEndedInSuddenDeath) {
+        ChallengeTracker.record(PROGRESSION_EVENTS.SUDDEN_DEATH_WIN);
+      }
+      const localCart = localCartForConnId();
+      // * "Win without spilling": hasSpilled is per-life (reset on respawn), so a fall
+      // * mid-round must also disqualify — localDeaths accumulates for the whole round.
+      if (localCart && !localCart.hasSpilled && getMatchStats().localDeaths === 0) {
+        ChallengeTracker.record(PROGRESSION_EVENTS.UNTOUCHABLE);
+      }
+    }
+
     const isHost = Netcode.getIsHost();
     const scores = GameState.getRoundScores() || {};
     const stats = getPersonalStats();
@@ -605,24 +624,6 @@ function updateResultsOverlay() {
       solo: stats.soloGames ?? 0,
       endReason: roundState.endReason ?? null,
     };
-
-    const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-    const isLocalWinner = mySlotIdx >= 0 && roundState.winnerSlotIndex === mySlotIdx;
-    // * Once per podium — the overlay re-renders whenever a key field changes (late stat
-    // * write, host flip), and challenge credit must not double-count on a re-render.
-    const challengeRoundKey = `${roundState.startedAtMs}:${roundState.winnerSlotIndex}`;
-    if (isLocalWinner && podiumChallengesRecordedKey !== challengeRoundKey) {
-      podiumChallengesRecordedKey = challengeRoundKey;
-      if (lastRoundEndedInSuddenDeath) {
-        ChallengeTracker.record(PROGRESSION_EVENTS.SUDDEN_DEATH_WIN);
-      }
-      const localCart = localCartForConnId();
-      // * "Win without spilling": hasSpilled is per-life (reset on respawn), so a fall
-      // * mid-round must also disqualify — localDeaths accumulates for the whole round.
-      if (localCart && !localCart.hasSpilled && getMatchStats().localDeaths === 0) {
-        ChallengeTracker.record(PROGRESSION_EVENTS.UNTOUCHABLE);
-      }
-    }
 
     // * Local-outcome treatment: a defeat gets a desaturated, un-celebrated panel; a win
     // * keeps the bright party. Classes drive results.css; spectators (mySlotIdx < 0) get
@@ -1487,6 +1488,7 @@ function onHostPlayAgainClick() {
     clearPodiumRoundTimeout,
     resetResultsOverlayKey,
     resetPodiumSessionState,
+    snapshotChallengesAtRoundStart,
     getSoloPauseStartedAtMs,
     setAutoContinuePodiumKey,
     restoreSuddenDeathOnPodiumReject,
