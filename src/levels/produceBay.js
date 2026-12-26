@@ -1,9 +1,37 @@
 import {fruitNest,lettering,stockSoup,supervisorBadge} from "./produceProps.js";
-import {buildBoothStagingAtlasTexture,storeCrateGeometry,remapGeometryUvV} from "./storeStaging.js";
+import {buildBoothStagingAtlasTexture,storeCrateGeometry,remapGeometryUvV,shippingLabelGeometry} from "./storeStaging.js";
 import {displayBananas} from "./displayBananas.js";
+import {loadStockProp} from "./stockProps.js";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
+
+// Each static rack shares the same carton model. Keep one draw per primitive,
+// including the side aisle's quarter-turn and each parcel's tint and yaw.
+async function stockCartons(world,own,signal,atlas,slots){
+  const model=await loadStockProp("carton",own,signal);
+  if(signal.aborted)return;
+  const color=new T.Color(),paper=own(new T.MeshStandardMaterial({map:atlas}));
+  function batch(geometry,material,name){
+    const cartons=own(new T.InstancedMesh(geometry,material,slots.length));
+    cartons.name=name;
+    slots.forEach(({transform,tint},i)=>{
+      cartons.setMatrixAt(i,transform);
+      cartons.setColorAt(i,color.setHex(tint));
+    });
+    world.add(cartons);
+  }
+  if(!model){
+    const crate=own(storeCrateGeometry());
+    crate.scale(1/1.1,1/1.1,1/1.1);
+    return batch(crate,paper,"FallbackCartons");
+  }
+  for(const part of model.children){
+    if(part instanceof T.Mesh)batch(part.geometry,part.material,"StockCartons");
+  }
+  // Reuse the shipping barcode printed on the old staging atlas.
+  batch(own(shippingLabelGeometry()),paper,"ShippingLabels");
+}
 
 export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false,refreshments=false,missing=false}){
   const navy=0x18334a,cream=0xffedb7,gold=0xeaa938,wood=0x986035;
@@ -147,7 +175,6 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     box(shutter,0,.05,0,.18,.1,4,0x121a21);
     supervisorBadge({cast,group,box,own});
     const atlas=own(buildBoothStagingAtlasTexture());
-    const crate=own(storeCrateGeometry());
     const plank=own(new T.BoxGeometry());
     remapGeometryUvV(plank,.03,.46);
     const board=(parent,x,y,z,w,h,d)=>{
@@ -167,17 +194,20 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     for(const x of [-.29,.29])box(shelf,x,.433,.764,.046,.84,.056,0x593c27);
     for(let i=0;i<4;i++)board(shelf,-.307,.128+i*.21,0,.04,.194,1.46);
     for(const z of [-.68,.68])box(shelf,-.337,.433,z,.044,.84,.07,0x593c27);
-    ready=stockSoup(shelf,own,signal);
+    const slots=[],parcel=new T.Object3D();
     function stockRack(rack,i){
+      rack.updateMatrix();
       box(rack,-1.06,2,0,.087,4,.63,0x477593);
       for(let j=0;j<4;j++){
         box(rack,0,.14+j,0,2.11,.095,.7,0xe07836);
         for(let k=0;k<3;k++){
           const x=(k-1)*.66,h=.47+.13*((i+j+k+3)%3);
           const tint=[0xffead0,0xeec493,0xfff4e1][(i+j+k+3)%3];
-          const parcel=box(rack,x,.19+j+h/2,0,.615/1.1,h/1.1,.57/1.1,tint,crate);
-          parcel.material.map=atlas;
+          parcel.position.set(x,.19+j+h/2,0);
+          parcel.scale.set(.615,h,.57);
           parcel.rotation.y=.045*Math.sin(i*13+j*5+k);
+          parcel.updateMatrix();
+          slots.push({transform:new T.Matrix4().multiplyMatrices(rack.matrix,parcel.matrix),tint});
         }
       }
     }
@@ -189,6 +219,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
         stockRack(aisle,i);
       }
     }
+    ready=Promise.all([stockSoup(shelf,own,signal),stockCartons(world,own,signal,atlas,slots)]);
     box(world,-.49,3.14,-4.49,3.98,.7,.096,navy);
     box(world,-5.26,3.9,0,.274,.56,4.15,navy);
     sign(world,-.49,3.14,-4.44,3.92,.64,"RECEIVING   /   03",navy,cream,0,"dock");

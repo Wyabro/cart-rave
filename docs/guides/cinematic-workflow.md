@@ -44,6 +44,14 @@ Use the Dennis model in [displayBananas.js](../../src/levels/displayBananas.js) 
 3. **Keep text crisp.** Check signs, badges, stickers and package labels at delivery resolution. Size the source artwork for the largest view. Use strong contrast, adequate margins and texture filtering for angled views. Check the full camera move for blur, shimmer, clipping and reversed text. Reframe or simplify text that the audience must read.
 4. **Save proof.** Capture the closest view and the steepest visible angle with final lighting. Check the exported video with subtitles. Fix visible placeholders and unreadable signs before delivery.
 
+### Warehouse equipment and stock
+
+Search [NVIDIA SimReady](../../.agents/skills/simready-assets/SKILL.md) before modelling a new machine or warehouse prop. Describe the action and the silhouette in the search. Check the preview and moving parts before selection. A walk-behind stacker and a cabbed forklift can both match “forklift”.
+
+- For a live shot, first check [the existing models](../../public/models/simready/). Call `loadStockProp(kind, own, signal)` from [stockProps.js](../../src/levels/stockProps.js) once per kind in the stage’s ready promise. Fit the centred unit model to the old prop envelope. Keep the original animated pivot, labels, contact shadows and gameplay colliders. Instance repeated objects and keep a fallback when loading fails. See [Produce Bay](../../src/levels/produceBay.js).
+- For an articulated machine, keep the named parts and pivots. Inspect every tile of the texture atlas and compare the triangle count before simplifying. Check wheel contact, fork travel and load support in forward and reverse seeks. The [opening rig](../../scripts/cine/opening-forklift.js) uses the [offline forklift](../../art/models/simready/forklift.glb). Regenerate the insert with `node scripts/render-orientation.mjs`. Check the normal and no-flashes tapes and the reduced-motion still.
+- Enter a line for each model in each scene or distinct cut in the game section of [CREDITS.md](../reference/CREDITS.md#nvidia-simready-assets). Include the asset ID, NVIDIA, revision-pinned source, CC BY 4.0 link and every adaptation. Keep the original license. Run `node scripts/check-credits.mjs --write` then `node scripts/check-credits.mjs` to update and verify the notices in the build. Keep local conversion tests outside the game section.
+
 ## Coordinate motion with GSAP
 
 Use [GSAP](https://github.com/greensock/GSAP) for **camera movement, character motion and lighting changes**. Check the package manifest first. If missing, add `gsap` through the repository package manager when implementing the scene. Keep the dependency in the cinematic code. Preserve gameplay physics and the existing game loop.

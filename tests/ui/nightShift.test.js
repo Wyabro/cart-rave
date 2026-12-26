@@ -245,6 +245,11 @@ describe("Chapter 2 scenes", () => {
     vi.doMock("../../src/levels/expressionCast.js", () => ({
       dress: vi.fn(async () => {}),
     }));
+    const pending = [];
+    const loadStockProp = vi.fn((kind, own, signal) => new Promise(resolve => {
+      pending.push({ kind, signal, resolve });
+    }));
+    vi.doMock("../../src/levels/stockProps.js", () => ({ loadStockProp }));
     vi.doMock("../../src/levels/nightRoof.js", async (importOriginal) => ({
       ...(await importOriginal()),
       dressChapter2Actor: vi.fn(async () => {}),
@@ -255,9 +260,17 @@ describe("Chapter 2 scenes", () => {
       const { buildEarlRig } = await import("../../src/levels/zeroToleranceProps.js");
 
       const canvas1 = document.createElement("canvas");
-      const ns = createNightShift(canvas1, "binder", { reducedMotion: true });
+      const ns = createNightShift(canvas1, "motionSensor", { reducedMotion: true });
+      expect(pending.map(p => p.kind).sort()).toEqual(["carton", "cone"]);
+      const ready = vi.fn();
+      ns.ready.then(ready);
+      pending[0].resolve(null);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(ready).not.toHaveBeenCalled();
+      pending[1].resolve(null);
       await ns.ready;
       ns.dispose();
+      expect(pending.every(p => p.signal.aborted)).toBe(true);
       const nsRenderer = renderers[0];
       expect(nsRenderer.dispose).toHaveBeenCalledTimes(1);
       expect(nsRenderer.forceContextLoss).toHaveBeenCalledTimes(1);
@@ -266,6 +279,7 @@ describe("Chapter 2 scenes", () => {
       const canvas2 = document.createElement("canvas");
       const zt = createZeroTolerance(canvas2, { steady: true }, 1);
       await zt.ready;
+      expect(loadStockProp).toHaveBeenCalledTimes(2); // No network for blockout.
       zt.dispose();
       const ztRenderer = renderers[1];
       expect(ztRenderer.dispose).toHaveBeenCalledTimes(1);
@@ -299,6 +313,7 @@ describe("Chapter 2 scenes", () => {
     } finally {
       vi.doUnmock("three");
       vi.doUnmock("../../src/levels/expressionCast.js");
+      vi.doUnmock("../../src/levels/stockProps.js");
       vi.doUnmock("../../src/levels/nightRoof.js");
       vi.resetModules();
       ctxSpy.mockRestore();

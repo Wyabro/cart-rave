@@ -154,9 +154,9 @@ export function createBayScene(canvas,context,pass,scene=null){
         if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
         bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
         const distance=bounds.distanceToPoint(camera.position);
-        // The city and sky surround the lens. Test the actual surfaces inside
-        // overlapping bounds, including every copy of an instanced mesh.
-        if(s.roof&&(distance<=.05||o instanceof T.InstancedMesh)){
+        // Check all instances (including the produce shelves) and the actual
+        // surfaces inside the overlapping city and sky bounds on the roof.
+        if((s.roof&&distance<=.05)||o instanceof T.InstancedMesh){
           clearance=Math.min(clearance,surfaceGap(o,camera.position,bounds));
         }else clearance=Math.min(clearance,distance);
       });

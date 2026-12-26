@@ -4,6 +4,7 @@ import * as T from "three";
 import { produceHardware } from "./dennisProps.js";
 import { lettering } from "./produceProps.js";
 import { plaque } from "./zeroToleranceProps.js";
+import { loadStockProp } from "./stockProps.js";
 import { createGaryPeel } from "../modes/garyPeel.js";
 import { createNightRig, createSecurityCamera } from "../modes/earlRig.js";
 import { looseMustache } from "../carts/cupCast.js";
@@ -254,14 +255,24 @@ function sensors(kit) {
     world.add(beam);
     return { x, z, root, head, lamp, beam, home: Math.atan2(x, z) + (i%2 ? .8 : -.8) };
   });
-  // Flat-packed spares.
-  for (const [x, z, y, w, turn] of [[4.6, -1.2, 0, 1.15, .2], [4.7, -1.25, .74, .92, -.15], [3.75, -2.75, 0, .95, -.3]]) {
-    const crate = group(world, x, y, z);
-    crate.rotation.y = turn;
-    pad(crate, 0, .36, 0, w, .72, .9, .02, 0xc98f51);
-    pad(crate, 0, .725, 0, w+.01, .012, .13, .003, 0xe8d3a2);
-    plaque(kit, crate, 0, .36, .457, w*.8, .4, ["MOTION SENSORS", "QTY 1,000"], "#e9d9b4", "#7a2a1c", 0, .05);
-  }
+  // Flat-packed spares share one carton kit. Keep the printed gag on the front.
+  kit.pending.push(loadStockProp("carton", own, kit.signal).then(model => {
+    if (kit.signal.aborted) return;
+    for (const [x, z, y, w, turn] of [[4.6, -1.2, 0, 1.15, .2], [4.7, -1.25, .74, .92, -.15], [3.75, -2.75, 0, .95, -.3]]) {
+      const crate = group(world, x, y, z);
+      crate.rotation.y = turn;
+      if (model) {
+        const body = group(crate, 0, .36, 0);
+        body.name = "StockCarton";
+        body.scale.set(w, .72, .9);
+        body.add(model.clone());
+      } else {
+        pad(crate, 0, .36, 0, w, .72, .9, .02, 0xc98f51);
+        pad(crate, 0, .725, 0, w+.01, .012, .13, .003, 0xe8d3a2);
+      }
+      plaque(kit, crate, 0, .36, .457, w*.8, .4, ["MOTION SENSORS", "QTY 1,000"], "#e9d9b4", "#7a2a1c", 0, .05);
+    }
+  }));
   const from = new T.Vector3(), to = new T.Vector3();
   return { pose(s) {
     // They follow whoever moved last. The operator is not exempt.

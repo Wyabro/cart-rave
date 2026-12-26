@@ -77,7 +77,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   }
 
   const tools = own(createEarlKit());
-  const kit = { world, own, group, box, pass: 8, tools };
+  const kit = { world, own, group, box, pass: 8, tools, signal: abort.signal, pending: [] };
   const { floor, doors, disposeRoof } = buildNightRoof(kit);
   const checkpoint = buildCheckpointProps(kit, 8);
   buildTrafficCone(kit, world).position.set(-6.6, 0, 3.4);
@@ -109,10 +109,11 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     return prop;
   });
 
-  const ready = Promise.all(scene.cast.map(name => name === "greg"
+  const actors = scene.cast.map(name => name === "greg"
     ? dressChapter2Actor(cast.greg, 0x20242e, "classic", "goldMirror", abort.signal)
     : name === "earl" ? dressChapter2Actor(cast.earl, 0x162b54, "stripes", "silverMirror", abort.signal)
-      : dress(name, cast[name], outfits[name], context, abort.signal))).then(() => {
+      : dress(name, cast[name], outfits[name], context, abort.signal));
+  const ready = Promise.all([...kit.pending, ...actors]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
       if (o instanceof T.Mesh && o !== floor && !o.userData.noShadow) o.castShadow = true;

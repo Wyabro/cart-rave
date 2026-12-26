@@ -3,6 +3,7 @@ import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {lettering} from "./produceProps.js";
 import {bindStageFace} from "../carts/cartFace.js";
+import {loadStockProp} from "./stockProps.js";
 
 export function liftProps({own,box,group,signal},hall,button,set){
   const dark=0x152235,iron=0x65788a,orange=0xff7327,cream=0xffefbf;
@@ -156,7 +157,7 @@ export function liftProps({own,box,group,signal},hall,button,set){
   contact.rotation.x=-Math.PI/2;
   Object.assign(contact.material,{transparent:true,depthWrite:false,map:lettering(falloff,own)});
   let cart,react;
-  const ready=loadPreviewCartGltf("rave","silverMirror").then(model=>{
+  const cartReady=loadPreviewCartGltf("rave","silverMirror").then(model=>{
     if(signal.aborted)return disposePreviewCartGltf(model);
     cart=model;
     preparePreviewCartGltf(model,"rave",0xf7c344,"classic");
@@ -168,27 +169,40 @@ export function liftProps({own,box,group,signal},hall,button,set){
     react=bindStageFace(model);
   });
   const bucket=group(hall,-1.14,0,.083);
-  const drum=box(bucket,0,.363,0,1,1,1,0xffb619,own(new T.CylinderGeometry(.35,.269,.606,40,1,true)));
-  drum.material.side=T.DoubleSide;
-  tube(bucket,[0,.026,0],[0,.089,0],.272,dark);
-  const water=tube(bucket,[0,.485,0],[0,.5,0],.322,0x225071);
-  water.material.roughness=.09;
-  drum.material.roughness=.34;
-  ring(bucket,.501,.247,.004,0x639cb6);
-  function ring(p,y,r,width,col){
-    const m=box(p,0,y,0,1,1,1,col,own(new T.TorusGeometry(r,width,10,48)));
-    m.rotation.x=Math.PI/2;
-  }
-  ring(bucket,.663,.35,.028,orange);
-  ring(bucket,.113,.28,.019,orange);
+  const bucketReady=loadStockProp("bucket",own,signal).then(model=>{
+    if(signal.aborted)return;
+    if(model){
+      // Keep the hall mark and floor shadow. Turn the warning label to camera.
+      model.name="StockBucket";
+      model.position.y=.336;
+      model.scale.set(.518,.672,.75);
+      model.rotation.y=Math.PI/2;
+      bucket.add(model);
+      return;
+    }
+    const drum=box(bucket,0,.363,0,1,1,1,0xffb619,own(new T.CylinderGeometry(.35,.269,.606,40,1,true)));
+    drum.material.side=T.DoubleSide;
+    tube(bucket,[0,.026,0],[0,.089,0],.272,dark);
+    const water=tube(bucket,[0,.485,0],[0,.5,0],.322,0x225071);
+    water.material.roughness=.09;
+    drum.material.roughness=.34;
+    function ring(y,r,width,col){
+      const m=box(bucket,0,y,0,1,1,1,col,own(new T.TorusGeometry(r,width,10,48)));
+      m.rotation.x=Math.PI/2;
+    }
+    ring(.501,.247,.004,0x639cb6);
+    ring(.663,.35,.028,orange);
+    ring(.113,.28,.019,orange);
+    ring(.608,.345,.012,orange);
+    for(const side of [-1,1])tube(bucket,[side*.31,.571,0],[side*.368,.571,0],.049,dark);
+    cord(bucket,[[-.362,.57,0],[-.317,.371,.176],[0,.269,.286],[.317,.371,.176],[.362,.57,0]],.015,iron);
+    tube(bucket,[-.119,.271,.289],[.119,.271,.289],.029,dark);
+  });
+  const ready=Promise.all([cartReady,bucketReady]);
   function cord(parent,points,r,col){
     const path=new T.CatmullRomCurve3(points.map(point=>new T.Vector3(...point)));
     return box(parent,0,0,0,1,1,1,col,own(new T.TubeGeometry(path,16,r,7,false)));
   }
-  ring(bucket,.608,.345,.012,orange);
-  for(const side of [-1,1])tube(bucket,[side*.31,.571,0],[side*.368,.571,0],.049,dark);
-  cord(bucket,[[-.362,.57,0],[-.317,.371,.176],[0,.269,.286],[.317,.371,.176],[.362,.57,0]],.015,iron);
-  tube(bucket,[-.119,.271,.289],[.119,.271,.289],.029,dark);
   const mop=group(hall,-.589,0,.476);
   tube(mop,[0,.139,0],[-.7,2.31,-.282],.036,0xffc95b);
   pad(mop,0,.186,0,.375,.119,.159,0x147479);

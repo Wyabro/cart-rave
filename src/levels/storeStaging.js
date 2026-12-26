@@ -143,6 +143,17 @@ export function remapGeometryUvV(geo, vMin, vMax) {
   uv.needsUpdate = true;
 }
 
+// The original barcode on a unit carton, facing local +Z. Keep it proud
+// of the tape so it survives oblique cameras in either renderer.
+export function shippingLabelGeometry() {
+  const label = new THREE.PlaneGeometry(0.24, 0.27).translate(-0.29, 0.28, 0.502);
+  const uv = label.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (22 + 62 * uv.getX(i)) / 256, (204 + 34 * uv.getY(i)) / 256);
+  }
+  return label;
+}
+
 export function storeCrateGeometry() {
   const geo = new THREE.BoxGeometry(1.1, 1.1, 1.1);
   remapGeometryUvV(geo, 0.53, 0.96);

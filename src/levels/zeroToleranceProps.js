@@ -2,6 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { lettering } from "./produceProps.js";
 import { produceHardware } from "./dennisProps.js";
+import { loadStockProp } from "./stockProps.js";
 
 function makeCanvas(w, h, draw, own) {
   const c = document.createElement("canvas");
@@ -83,9 +84,27 @@ export function plaque(kit, parent, x, y, z, w, h, lines, bg, fg, angleY = 0, em
 
 /** Greg's single reflective traffic cone (barely hides his front bumper). */
 export function buildTrafficCone(kit, parent) {
-  const { box, group, own } = kit;
-  const { pad } = produceHardware(kit);
+  const { group, own, signal, pending } = kit;
+  // Keep the wobble pivot on the ground, independent of the model's center.
   const cone = group(parent);
+  if (kit.pass === 1) {
+    plainCone(kit, cone);
+  } else {
+    pending.push(loadStockProp("cone", own, signal).then(model => {
+      if (signal.aborted) return;
+      if (!model) return plainCone(kit, cone);
+      const body = group(cone, 0, .425, 0);
+      body.name = "StockCone";
+      body.scale.set(.58, .85, .58);
+      body.add(model);
+    }));
+  }
+  return cone;
+}
+
+function plainCone(kit, cone) {
+  const { box, own } = kit;
+  const { pad } = produceHardware(kit);
   // Weighted rubber octagon base with corner scuffing.
   pad(cone, 0, 0.045, 0, 0.58, 0.09, 0.58, 0.02, 0x1e2028);
   pad(cone, 0, 0.095, 0, 0.44, 0.03, 0.44, 0.012, 0xf25b19);
@@ -98,7 +117,6 @@ export function buildTrafficCone(kit, parent) {
     band.material.emissiveIntensity = 0.28;
     band.material.roughness = 0.25;
   }
-  return cone;
 }
 
 /** Greg: Undercover Loss Prevention — neon vest, bushy mustache, camera mast, walkie-talkie. */

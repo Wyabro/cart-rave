@@ -12,6 +12,7 @@ import { frameOpening } from "../../src/levels/opening-camera.js";
 import { gsap } from "gsap";
 import { addTeamBuilding } from "./team-building.js";
 import { familyRibbon } from "./family-ribbon.js";
+import { loadForklift } from "./opening-forklift.js";
 
 // The center cart makes room twice, but its friend only peeks out once.
 // Keep the camera on the empty space and hold both poses for the shutter.
@@ -55,7 +56,7 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       const outfit=dressed && i ? {hex:CART_COLORS[uniforms[i-1]].hex,pattern:"classic",sunglassesStyle:"silverMirror"} : look;
       actors.push(await cast(outfit,i===0,dressed));
     }
-    const surfaces=dressed?await createSurfaces(cupPlayerName(),!!options):null;
+    const surfaces=dressed?await createSurfaces(cupPlayerName(),!!options,await loadForklift()):null;
     const finish=options?createFinish(height,options,familyRibbon):null;
     if(finish)await addTeamBuilding(finish,width,height);
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});

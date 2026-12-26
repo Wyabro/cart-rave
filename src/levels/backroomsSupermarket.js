@@ -17,7 +17,7 @@
 
 import * as THREE from "three";
 import { buildServiceStructure, buildServiceAtlas, shelfShipment, SHAFT_REVEAL } from "./storeService.js";
-import { makeRng, buildStoreRoughness, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV } from "./storeStaging.js";
+import { makeRng, buildStoreRoughness, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV, shippingLabelGeometry } from "./storeStaging.js";
 export { buildBoothStagingAtlasTexture };
 import { buildStoreCartonMap, buildStoreTileTexture, createStoreEffects } from "./storeEffects.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -28,7 +28,8 @@ import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
 import { arenaShadows } from "./arenaShadows.js";
-import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { loadStockBatches } from "./stockProps.js";
 
 // ===== Tunable layout constants =====
 
@@ -2953,7 +2954,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed = false) {
+function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed = false, stock = {}) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
   const baseboardParts = [];
@@ -2965,6 +2966,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
   const shelfBoxBeigeParts = [];
   const signageParts = [];
   const rackLamps = [[], [], [], []];
+  const shelfStock = [];
 
   const group = new THREE.Group();
   const ownedGeometries = [];
@@ -3197,11 +3199,41 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
           const base = boardY + boardThickness / 2;
           const skid = kind === "skid";
           const boxY = base + (skid ? 0.18 : 0);
-          pushOrientedBox(cartons[color], sx, height, sz, x, boxY + height / 2, z, 0, skid ? 0 : yaw, 0);
+          // Keep the archive lids and clearance bins. The receiving and
+          // overstock bays share one batch of taped cartons with the booths.
+          const carton = (w, h, d, y, angle) => {
+            if (stock.carton && kind !== "file" && kind !== "tray") {
+              const tint = new THREE.Color([0xe79785, 0x9ab9db, 0xfff3df][color]);
+              shelfStock.push({ x, y, z, w, h, d, angle, tint });
+              // Reuse the outward department strip and bay barcode from
+              // buildStoreCartonMap, leaving the textured tape exposed.
+              const span = alongIsX ? w : d;
+              const front = (alongIsX ? d : w) / 2 + 0.004;
+              const sticker = (u, v, du, dv, dx, dy) => {
+                const label = new THREE.PlaneGeometry(du * span, dv * h);
+                const uv = label.attributes.uv;
+                for (let i = 0; i < uv.count; i++) {
+                  uv.setXY(i, u + du * uv.getX(i), v + dv * uv.getY(i));
+                }
+                label.translate(dx * span, dy * h, front).rotateY(faceYaw + angle).translate(x, y, z);
+                cartons[color].push(label);
+              };
+              sticker(0.01, 0.705, 0.98, 0.18, 0, 0.285);
+              sticker(0.08, 0.195, 0.49, 0.38, -0.17, -0.17);
+            } else {
+              pushOrientedBox(cartons[color], w, h, d, x, y, z, 0, angle, 0);
+            }
+          };
+          carton(sx, height, sz, boxY + height / 2, skid ? 0 : yaw);
           if (kind === "pair") {
-            pushOrientedBox(cartons[color], sx * 0.94, height, sz * 0.96, x, base + height * 1.5, z, 0, -yaw, 0);
+            carton(sx * 0.94, height, sz * 0.96, base + height * 1.5, -yaw);
           } else if (skid) {
-            trim(a, base + 0.09, -shelfCenterOut, width + 0.12, 0.18, depth + 0.16, [0.54, 0.37, 0.2]);
+            if (stock.pallet) {
+              const [w, d] = wDim(width + 0.12, depth + 0.16);
+              stock.pallet(x, base + 0.09, z, w, 0.18, d);
+            } else {
+              trim(a, base + 0.09, -shelfCenterOut, width + 0.12, 0.18, depth + 0.16, [0.54, 0.37, 0.2]);
+            }
             for (const sign of [-1, 1]) {
               trim(a + sign * width * 0.31, boxY + height / 2, -shelfCenterOut, 0.085, height + 0.02, depth + 0.04, steel);
             }
@@ -3290,7 +3322,8 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
         shelfWoodParts.push(plank);
         // Tipped carton seated cleanly atop the y = 1.0 bottom shelf supporting the slumped plank.
         const [bpx, , bpz] = toWorld(tipA + 0.35, 1.38, shelfCenterOut + 0.16);
-        pushOrientedBox(shelfBoxBeigeParts, 0.84, 0.64, 0.64, bpx, 1.38, bpz, 0, 0.22, 0);
+        if (stock.carton) stock.carton(bpx, 1.38, bpz, 0.84, 0.64, 0.64, 0.22);
+        else pushOrientedBox(shelfBoxBeigeParts, 0.84, 0.64, 0.64, bpx, 1.38, bpz, 0, 0.22, 0);
       }
     }
 
@@ -3371,6 +3404,27 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
   const spacing = CEILING_FIXTURE_SPAN / CEILING_FIXTURE_GRID;
   const last = CEILING_FIXTURE_GRID - 1;
   const cell = (v) => THREE.MathUtils.clamp(Math.round(v / spacing + last / 2), 0, last);
+  function shelfLight(x, y, z) {
+    const gx = cell(x), gz = cell(z);
+    const kind = getCeilingPanelKind(gx, gz);
+    const lamp = fixtureWorldXZ(gx, gz);
+    const offset = Math.abs(z) > Math.abs(x) ? x - lamp.x : z - lamp.z;
+    const strength = kind === "dead" ? 0 : kind === "lit" ? 1 : 0.42;
+    const light = strength * (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1, spacing / 2));
+    let gain = light * (0.55 + Math.min(1, y / 9));
+    const alongX = Math.abs(z) > Math.abs(x);
+    const side = alongX ? (z > 0 ? 0 : 1) : (x > 0 ? 2 : 3);
+    const a = alongX ? Math.sign(z) * x : -Math.sign(x) * z;
+    for (const fixture of rackLamps[side]) {
+      if (fixture.top < y) continue;
+      const dist = Math.abs(a - fixture.mid) / (fixture.span / 2);
+      if (dist < 1) gain += (1 - dist * dist) * Math.exp((y - fixture.top) / 2.35) * 1.48;
+    }
+    return { light, gain };
+  }
+  for (const { x, y, z, w, h, d, angle, tint } of shelfStock) {
+    stock.carton(x, y, z, w, h, d, angle, tint.multiplyScalar(0.85 + shelfLight(x, y, z).gain * 2));
+  }
   /** @param {THREE.BufferGeometry} part */
   function shadeShelf(part) {
     const { position, normal, color } = part.attributes;
@@ -3389,22 +3443,8 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
       if (y <= 0) continue;
-      const gx = cell(x), gz = cell(z);
-      const kind = getCeilingPanelKind(gx, gz);
-      const lamp = fixtureWorldXZ(gx, gz);
-      const offset = Math.abs(z) > Math.abs(x) ? x - lamp.x : z - lamp.z;
-      const strength = kind === "dead" ? 0 : kind === "lit" ? 1 : 0.42;
-      const light = strength * (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1, spacing / 2));
+      const { light, gain } = shelfLight(x, y, z);
       const top = normal.getY(i);
-      let gain = light * (0.55 + Math.min(1, y / 9));
-      const alongX = Math.abs(z) > Math.abs(x);
-      const side = alongX ? (z > 0 ? 0 : 1) : (x > 0 ? 2 : 3);
-      const a = alongX ? Math.sign(z) * x : -Math.sign(x) * z;
-      for (const fixture of rackLamps[side]) {
-        if (fixture.top < y) continue;
-        const dist = Math.abs(a - fixture.mid) / (fixture.span / 2);
-        if (dist < 1) gain += (1 - dist * dist) * Math.exp((y - fixture.top) / 2.35) * 1.48;
-      }
       if (color) {
         // Keep the existing painted wood tint and fade into the void.
         const edge = top < -0.5 ? 0.55 : 0.82 + gain * 1.65;
@@ -3550,7 +3590,7 @@ export function getBackroomsPitDressingSpec() {
  *
  * @returns {THREE.BufferGeometry}
  */
-export function buildStoreroomsPitDressingGeometry() {
+export function buildStoreroomsPitDressingGeometry(stock = {}) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   /** @type {THREE.BufferGeometry[]} */
   const parts = [];
@@ -3678,7 +3718,9 @@ export function buildStoreroomsPitDressingGeometry() {
             const aOff = wing * (0.12 + bW * 0.5);
             const [bx, , bz] = toWorld(gondolaA + aOff, 0, o + rOff);
             const [boxSx, boxSz] = dim(bW, bLen);
-            addPart(boxSx, bH, boxSz, bx, tier.y + 0.035 + bH * 0.5, bz, gondolaBoxRgb);
+            const by = tier.y + 0.035 + bH * 0.5;
+            if (stock.carton) stock.carton(bx, by, bz, boxSx, bH, boxSz);
+            else addPart(boxSx, bH, boxSz, bx, by, bz, gondolaBoxRgb);
           }
         }
       }
@@ -3695,14 +3737,16 @@ export function buildStoreroomsPitDressingGeometry() {
         addPart(1.25, 0.36, 1.25, px, y, pz, gondolaShelfRgb);
       }
 
-      // Lower slatted wooden skid (3 runners + top deck).
-      for (const rOff of [-0.52, 0, 0.52]) {
-        const [rx, , rz] = toWorld(palA + rOff, 0, o);
-        const [rsx, rsz] = dim(0.12, 1.24);
-        addPart(rsx, 0.12, rsz, rx, 0.06, rz, palletWoodRgb);
+      if (stock.pallet) {
+        stock.pallet(px, 0.085, pz, 1.25, 0.17, 1.25);
+      } else {
+        for (const rOff of [-0.52, 0, 0.52]) {
+          const [rx, , rz] = toWorld(palA + rOff, 0, o);
+          const [rsx, rsz] = dim(0.12, 1.24);
+          addPart(rsx, 0.12, rsz, rx, 0.06, rz, palletWoodRgb);
+        }
+        addPart(1.25, 0.05, 1.25, px, 0.145, pz, palletWoodRgb);
       }
-      const [d1x, d1z] = dim(1.25, 1.25);
-      addPart(d1x, 0.05, d1z, px, 0.145, pz, palletWoodRgb);
 
       // Lower shrink-wrapped cargo tier + waist strapping band.
       const [s1x, s1z] = dim(1.2, 1.2);
@@ -3712,12 +3756,14 @@ export function buildStoreroomsPitDressingGeometry() {
 
       // Mid wooden divider skid + upper narrower cargo tier.
       const [d2x, d2z] = dim(1.14, 1.14);
-      addPart(d2x, 0.08, d2z, px, 1.35, pz, palletWoodRgb);
+      if (stock.pallet) stock.pallet(px, 1.35, pz, d2x, 0.08, d2z);
+      else addPart(d2x, 0.08, d2z, px, 1.35, pz, palletWoodRgb);
       const [s2x, s2z] = dim(1.06, 1.06);
       addPart(s2x, 0.98, s2z, px, 1.39 + 0.49, pz, palletWrapRgb);
 
       // Small skewed lone box resting atop the stack.
-      pushTitledFadeBox(0.56, 0.28, 0.48, px + 0.08, 2.51, pz - 0.06, 0, 0.22, 0, gondolaBoxRgb);
+      if (stock.carton) stock.carton(px + 0.08, 2.51, pz - 0.06, 0.56, 0.28, 0.48, 0.22);
+      else pushTitledFadeBox(0.56, 0.28, 0.48, px + 0.08, 2.51, pz - 0.06, 0, 0.22, 0, gondolaBoxRgb);
     }
   }
 
@@ -3793,7 +3839,7 @@ export function buildStoreroomsPitDressingGeometry() {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildPitRingDressing(scene, world) {
+function buildPitRingDressing(scene, world, stock) {
   const group = new THREE.Group();
   const OUT = PIT_DRESSING_OUT;
 
@@ -3847,7 +3893,7 @@ function buildPitRingDressing(scene, world) {
   const mat = new THREE.MeshStandardMaterial({
     map, roughness: 0.86, metalness: 0.02, vertexColors: true,
   });
-  const merged = buildStoreroomsPitDressingGeometry();
+  const merged = buildStoreroomsPitDressingGeometry(stock);
   group.add(new THREE.Mesh(merged, mat));
 
   scene.add(group);
@@ -5710,7 +5756,7 @@ export function buildStoreroomsBoothPalletGeometry() {
   return merged;
 }
 
-function buildBackroomsBooths(scene, world, config, boothColliderHandles, detailed = false) {
+function buildBackroomsBooths(scene, world, config, boothColliderHandles, detailed = false, stock = {}) {
   const B = config.booth;
   // * Night Shift pattern: decks follow the live spawn ring so a
   // * spawnRingRadiusByLevel override cannot strand carts off the slab
@@ -5763,8 +5809,11 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
   });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
-  const cardboardGeo = storeCrateGeometry();
-  const palletGeo = buildStoreroomsBoothPalletGeometry();
+  const cardboardGeo = stock.carton ? null : storeCrateGeometry();
+  const labels = stock.carton ? [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(
+    yaw => shippingLabelGeometry().rotateY(yaw),
+  ) : [];
+  const palletGeo = stock.pallet ? null : buildStoreroomsBoothPalletGeometry();
   const structureGeo = buildStoreroomsBoothStructureGeometry(B);
   const dividerGeo = new THREE.BoxGeometry(0.08, 1, B.platformDepth * 0.55);
   // * Arena-facing lip stripe (local −Z). The stencilled A–D bay letter that used to
@@ -5779,7 +5828,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
 
-  // * Booths never move — bake parts into merged static meshes (still 5 draw calls total).
+  // Booth structures are merged. Detailed parcels share the arena's stock batches.
   /** @type {Record<"slab" | "stripe" | "rail" | "box" | "divider", THREE.BufferGeometry[]>} */
   const parts = { slab: [], stripe: [], rail: [], box: [], divider: [] };
   /** @type {THREE.BufferGeometry[]} */
@@ -5810,6 +5859,19 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
   ];
 
   const palletH = 0.14;
+  const addPallet = (x, y, z, yaw) => {
+    if (stock.pallet) stock.pallet(x, y + palletH / 2, z, 1.28, palletH, 1.28, yaw, undefined, boothMatrix);
+    else pushPart("box", palletGeo, x, y, z, 0, yaw);
+  };
+  const addCarton = (x, y, z, yaw, scale) => {
+    const size = 1.1 * scale;
+    if (stock.carton) {
+      stock.carton(x, y, z, size, size, size, yaw, undefined, boothMatrix);
+      for (const label of labels) pushPart("box", label, x, y, z, 0, yaw, 0, size, size, size);
+    } else {
+      pushPart("box", cardboardGeo, x, y, z, 0, yaw, 0, scale, scale, scale);
+    }
+  };
 
   for (let i = 0; i < 4; i += 1) {
     const angle = angles[i];
@@ -5869,7 +5931,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
     );
 
     // Slatted wooden shipping pallet under primary right-rear crate cluster.
-    pushPart("box", palletGeo, pw - 1.0, deckTopY, pd - 1.0, 0, v.crateYaw * 0.45, 0);
+    addPallet(pw - 1.0, deckTopY, pd - 1.0, v.crateYaw * 0.45);
 
     // Worn cardboard crates — count/placement varies, clear of center cart spawn.
     const crateLayouts = [
@@ -5878,39 +5940,14 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
       [-pw + 1.1, pd - 1.15, -v.crateYaw, 0.85, palletH],
     ];
     if (v.crates >= 3) {
-      pushPart("box", palletGeo, -pw + 1.1, deckTopY, pd - 1.15, 0, -v.crateYaw * 0.4, 0);
+      addPallet(-pw + 1.1, deckTopY, pd - 1.15, -v.crateYaw * 0.4);
     }
     for (let c = 0; c < v.crates; c += 1) {
       const [bx, bz, byaw, scale, baseLift] = crateLayouts[c];
-      pushPart(
-        "box",
-        cardboardGeo,
-        bx,
-        deckTopY + baseLift + 0.55 * scale,
-        bz,
-        0,
-        byaw,
-        0,
-        scale,
-        scale,
-        scale,
-      );
+      addCarton(bx, deckTopY + baseLift + 0.55 * scale, bz, byaw, scale);
     }
     if (v.topParcel) {
-      // Smaller top parcel stacked askew on the primary pallet crate.
-      pushPart(
-        "box",
-        cardboardGeo,
-        pw - 0.96,
-        deckTopY + palletH + 1.1 + 0.34,
-        pd - 0.98,
-        0,
-        v.crateYaw - 0.42,
-        0,
-        0.62,
-        0.62,
-        0.62,
-      );
+      addCarton(pw - 0.96, deckTopY + palletH + 1.1 + 0.34, pd - 0.98, v.crateYaw - 0.42, 0.62);
     }
 
     shadowPlacements.push({
@@ -5935,8 +5972,9 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
   mergeAdd(parts.box, boxMat);
   mergeAdd(parts.divider, dividerMat);
   platGeo.dispose();
-  cardboardGeo.dispose();
-  palletGeo.dispose();
+  cardboardGeo?.dispose();
+  labels.forEach(label => label.dispose());
+  palletGeo?.dispose();
   structureGeo.dispose();
   dividerGeo.dispose();
   stripeGeo.dispose();
@@ -6489,8 +6527,13 @@ function buildSuctionHazardRings() {
   };
 }
 
-export function initBackroomsSupermarket(scene, world, config, options = {}) {
+export async function initBackroomsSupermarket(scene, world, config, options = {}) {
   const menuPreview = options.menuPreview === true;
+  const stockResources = new Set();
+  const stock = !menuPreview && world && typeof document !== "undefined"
+    ? await loadStockBatches(resource => stockResources.add(resource)) : {};
+  // On smaller GPUs reserve detailed props for the spawn platforms.
+  const distantStock = [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs()) ? stock : {};
   const floorCells = menuPreview ? FLOOR_GRID_CELLS_PREVIEW : FLOOR_GRID_CELLS_PLAY;
 
   // * Disable the Classic Record center-hole suck — this arena is solid at the origin.
@@ -6596,7 +6639,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Walls (drywall + baseboards + pillars + aged shelves) =====
   const wallpaperTex = buildWallpaperTexture();
   wallpaperTex.repeat.set(1, 1);
-  const walls = buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, options.detailedDeck);
+  const walls = buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, options.detailedDeck, distantStock);
 
   // ===== Dropped ceiling + fluorescent panels =====
   const ceilingTex = buildCeilingTexture();
@@ -6617,7 +6660,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
       ownedTextures: [],
     };
   };
-  const pitDressing = menuPreview ? emptyDressing() : buildPitRingDressing(scene, world);
+  const pitDressing = menuPreview ? emptyDressing() : buildPitRingDressing(scene, world, distantStock);
   const uncanny = menuPreview ? emptyDressing() : buildUncannyDetails(scene, world);
   const doorways = menuPreview ? emptyDressing() : buildDoorways(scene, metalTex, diffuserTex, wallpaperTex);
   const floorDecals = menuPreview ? emptyDressing() : buildFloorStoryDecals(scene);
@@ -6679,7 +6722,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Spawn booths (liminal office re-skin) =====
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
-  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, options.detailedDeck);
+  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, options.detailedDeck, stock);
+  stock.addTo?.(booths.group);
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
   const furniturePile = buildCenterFurniturePile(scene, metalTex, world);
@@ -6814,6 +6858,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   function dispose() {
     if (!menuPreview) setShatterEnvironment(null);
+    for (const resource of stockResources) resource.dispose();
+    stockResources.clear();
     // * Neutralize the update closures so subsequent calls are no-ops,
     // * preventing any captured material references from being resurrected.
     spotlightUpdateFn = () => { };

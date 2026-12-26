@@ -49,6 +49,8 @@ export function desktopNotices(dist) {
     }
     append(name + " " + version + " | " + license, file ? join(dir, file) : "docs/notices/" + name + ".txt");
   }
+  append("NVIDIA SimReady models", join(dist, "models/simready/ATTRIBUTION.txt"));
+  append("NVIDIA SimReady license", join(dist, "models/simready/LICENSE.txt"));
   append("Google Draco decoder", "docs/notices/draco.txt");
   for (const font of ["Bungee", "Goldman", "Road Rage", "Russo One", "Space Mono"]) {
     append(font, "docs/notices/" + font.toLowerCase().replaceAll(" ", "") + ".txt");

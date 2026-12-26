@@ -40,7 +40,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     return mesh;
   }
 
-  const kit = { world, own, group, box, pass };
+  const kit = { world, own, group, box, pass, signal: abort.signal, pending: [] };
   const { floor, doors, disposeRoof } = buildNightRoof(kit);
 
   // Checkpoint props, booth, barrier arm, and distant Night Shift skyline.
@@ -87,6 +87,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   const { spotlight, strobeLight } = lightNightRoof(kit, renderer);
 
   const ready = pass === 1 ? Promise.resolve() : Promise.all([
+    ...kit.pending,
     dress("karen", cast.karen, outfits.karen, context, abort.signal),
     dress("kevin", cast.kevin, outfits.kevin, context, abort.signal),
     dress("player", cast.player, outfits.player, context, abort.signal),

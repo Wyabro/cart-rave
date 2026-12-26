@@ -1,5 +1,9 @@
 # STEAM-STORE Windows notices and media
 
+## SimReady models and opening tape
+
+The Storerooms and campaign films use [five NVIDIA models](../reference/CREDITS.md#nvidia-simready-assets). Four adapted GLBs ship under `models/simready/`. The red C01 forklift master stays in `art/models/simready/`. Its gold adaptation appears in `orientation.mp4`, `orientation-stable.mp4` and `transfer.webp`. The shipped model directory and desktop notices include attribution, changes and the original license. See the [equipment workflow](../guides/cinematic-workflow.md#warehouse-equipment-and-stock) for future uses.
+
 ## Chapter 1 inventory
 
 **CH1-FILM.** The [opening revision](produce-problems-opening.md#revision-3--ch1-film) supersedes the comparison build's VHS, narration and music. The inserts use Cart Clash footage. The new narration, effects and score use OpenAI Sound. The [Chapter 1 audio pass](produce-problems-audio.md#chapter-1-voice-and-effects-pass) adds 31 OpenAI Sound character lines and nine effects tracks. The door cue uses two of those performances. See [audio credits](../reference/CREDITS.md). Refresh the comparison hashes for the next packaged candidate.

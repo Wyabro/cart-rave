@@ -6,7 +6,7 @@ import { receipt, sign, studio, sundial, surface, title } from "./opening-prints
 import { registrationSwitch } from "./opening-switch.js";
 
 // Material pass for the review stage. All resources belong to this preview.
-export async function createSurfaces(employee,finished=false){
+export async function createSurfaces(employee,finished=false,forklift=null){
   const assets=new Set(), stock=new Map();
   const own=o=>{assets.add(o);return o;};
   const cube=own(new T.BoxGeometry()), drum=own(new T.CylinderGeometry(.5,.5,1,48));
@@ -269,19 +269,12 @@ export async function createSurfaces(employee,finished=false){
       box(deck,yellow,0,-.091,.819,5.32,.12,.018);
       for(const x of [-1.8,0,1.8])proxy(deck,[x,0,0],Math.PI,.81,true);
     }
-    if(s.forklift){
+    if(s.forklift&&forklift){
       const lift=group(r,s.lift);
-      box(lift,yellow,.36,.74,0,1.33,.94,1.24);
-      box(lift,coal,.36,2.33,0,1.42,.11,1.3);
-      for(const z of [-.56,.56])box(lift,coal,.9,1.7,z,.12,1.2,.13);
-      box(lift,plate,-.15,1.47,0,.16,2.93,1.46);
-      box(lift,coal,-2.7,s.forkY,0,5.07,.13,.93);
-      disk(lift,rust,.76,2.48,0,.24,.19);
-      for(const x of [0,.81]){
-        disk(lift,rubber,x,.36,0,.72,1.48,true);
-        disk(lift,steel,x,.36,.75,.39,.04,true);
-      }
-      pic(lift,label("CR-97","#24214f","#ffdc52",320),.38,.964,.624,.84,.244);
+      forklift.place(lift,s);
+      disk(lift,coal,.78,2.17,-.35,.25,.052);
+      disk(lift,rust,.78,2.273,-.35,.195,.16);
+      pic(lift,label("CR-97","#24214f","#ffdc52",320),.684,2.035,.174,.68,.21);
     }
     for(const x of [-1.88,0,1.88])proxy(r,[x,0,.96],Math.PI,.94);
   }
@@ -304,6 +297,6 @@ export async function createSurfaces(employee,finished=false){
       if(s.beat.id!=="orientation")box(world,s.beat.set==="tape"?paint:tile,0,-.065,0,18,.12,18);
       ({entrance,staff,tape})[s.beat.set](world,s,group,proxy);
     },
-    dispose(){for(const a of assets)a.dispose();},
+    dispose(){forklift?.dispose();for(const a of assets)a.dispose();},
   };
 }
