@@ -4,6 +4,7 @@
 // Built per-level so a level switch can dispose the old extras and rebuild them against
 // the new arena's pitInnerRadius.
 
+import { staticTextureContext } from "./graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CONFIG, CART_COLORS } from "./config.js";
@@ -49,7 +50,7 @@ function makeRng(seed) {
 function createRadialTexture(stops, ctx) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  const gradCtx = canvas.getContext("2d");
+  const gradCtx = staticTextureContext(canvas);
   if (gradCtx) {
     const grad = gradCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
     stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
@@ -72,7 +73,7 @@ function createNebulaCloudTexture(ctx) {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const rng = makeRng(0x7e41b02a);
     const lobes = 9;
@@ -117,7 +118,7 @@ function createPlanetTexture(ctx) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const rng = makeRng(0x9a41c771);
     const bg = c.createLinearGradient(0, 0, 0, h);
@@ -180,7 +181,7 @@ function createPlanetRingTexture(ctx) {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const cx = size / 2;
     const cy = size / 2;
@@ -221,7 +222,7 @@ function createMoonTexture(ctx) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const rng = makeRng(0x52b0134f);
     c.fillStyle = "#536494";
@@ -257,7 +258,7 @@ function createHullMetalTexture(ctx) {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const rng = makeRng(0x1c72aa55);
     c.fillStyle = "#222536";
@@ -1054,7 +1055,7 @@ function createSpotlightPoolTexture(ctx) {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const c = canvas.getContext("2d");
+  const c = staticTextureContext(canvas);
   if (c) {
     const cx = size / 2;
     const cy = size / 2;

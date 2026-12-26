@@ -8,6 +8,7 @@
  * ram-boost streaks module's copy.
  */
 
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
@@ -323,7 +324,7 @@ function initAmbientParticles(scene, style, cartColors, sunAzimuth) {
   const ambientParticleTextureCanvas = document.createElement("canvas");
   ambientParticleTextureCanvas.width = 64;
   ambientParticleTextureCanvas.height = 64;
-  const ambientParticleTextureCtx = ambientParticleTextureCanvas.getContext("2d");
+  const ambientParticleTextureCtx = staticTextureContext(ambientParticleTextureCanvas);
   const ambientParticleGradient = ambientParticleTextureCtx.createRadialGradient(
     32,
     32,

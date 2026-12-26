@@ -12,6 +12,7 @@
  *    Pattern foil (`opts.allowFoil`) tints the CartFrame with a 1-order grating lobe.
  */
 
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { getWebGpuTsl } from "../scene.js";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -192,7 +193,7 @@ function renderPatternMaskCanvas(patternId) {
   const scale = patternId === "classic" ? 1 : patternId === "honeycomb" || patternId === "cubes" ? 2 : 4;
   canvas.width = size * scale;
   canvas.height = size * scale;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return canvas;
   if (scale > 1) ctx.scale(scale, scale);
 

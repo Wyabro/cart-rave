@@ -8,7 +8,7 @@
 | Arena driving | All 30 arena and preset combinations passed. Six extra Low runs confirmed faster loading. |
 | Full rounds | Ten minutes, including Play Again on two arenas. One 50.9 ms frame. No frame over 100 ms. |
 | Campaign | All 21 High cases passed. All 18 handoffs reached the expected arena and accepted input. |
-| Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls. [Arena construction](#arena-construction-follow-up) covers the next 270 ms hitch. Shorter gaps, training load, opening video latency and less powerful hardware remain open. |
+| Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls. [Arena construction](#arena-construction-follow-up) covers the next 270 ms hitch. [High menu frame pacing](#high-menu-frame-pacing) tracks the remaining gaps through GO. |
 
 The local interactive results are in `.diag-captures/perf26/index.html`. The tables below retain the results if local captures are removed.
 
@@ -112,6 +112,67 @@ Chrome spent 265 ms in one GPU process task finishing 2D canvas work, including 
 **Method and verification.** Used the production builds at `1c9e5d15` and PERF-28 on the RTX 4090, headless Chrome 159, High at full scale. Each run started a new browser profile. System and driver caches stayed intact. Swapped build order between runs. The menu route waits two seconds after backdrop readiness before opening Solo. Each of the 14 launches reached gameplay and drove at least 33 m without reported errors. The separate 15-second High drive recorded a 10.7 ms p95 and 25 ms maximum frame. Build, size, typecheck, drive review and all four replay fixtures passed. Two tests timed out under load on the first QA run. All 4,561 tests passed with eight workers and unchanged timeouts.
 
 Local evidence in `.diag-captures/perf26/` includes `ref28m1–3` and `end28m1–3`, `ref28c2` and `end28c`, `ref28q2–4` and `end28q`, `end28q3–4`, the `p28base` and `final28trace` traces, `final28pair.json` and `drive28.json`.
+
+## High menu frame pacing
+
+**PERF-29.** The local report at `.diag-captures/perf26/cold-high29.html` includes a slider for six matched views and a timeline of every gap of at least 50 ms from the menu buttons through the first GO.
+
+**The recurring gaps got shorter. Intermittent shader stalls remain.** Three paired normal launches on an RTX 4090 used fresh Chrome 159 profiles, 1920 × 1080, High, WebGL and full render scale. System driver caches remained in place. Each run waited two seconds after the backdrop was ready, pressed Solo and drove for 3.6 seconds. The second pair reversed build order. Both builds used the same source revision (`9be9ff3a`) apart from PERF-29.
+
+| Median across three launches per build | Before | After |
+| --- | ---: | ---: |
+| Arena setup through start of shader preparation | 794 ms | 675 ms |
+| Longest frame gap during setup | 152 ms | 107 ms |
+| Longest gap in the first 200 ms of shader preparation | 163 ms | 103 ms |
+| Longest gap starting in the last 300 ms before backdrop readiness | 159 ms | 47 ms |
+| Longest gap after readiness until Solo | 56 ms | 101 ms |
+| Menu gaps of 100 ms or more | 7 | 4 |
+| Total menu frame time beyond 50 ms per frame | 856 ms | 456 ms |
+| Worst gap anywhere in the menu | 210 ms | 213 ms |
+| Launch to backdrop ready | 5.597 s | 5.544 s |
+| Solo to GO | 7.039 s | 7.092 s |
+| Worst gap from Solo to GO | 107 ms | 140 ms |
+| Launch to GO | 14.736 s | 14.800 s |
+
+Menu measurements start when the buttons become available. Each interval between animation frames contributes only its time above 50 ms to the cumulative figure. That total fell 47%. The worst menu gaps were 359, 158 and 210 ms before and 213, 268 and 106 ms after. Some work still lands on the first live frames. The 64 ms difference in median time to GO falls within run-to-run variation. These measurements cannot establish zero loading cost.
+
+One pair opened Customize during warm-up. The worst menu gap fell from 258 to 241 ms and launch to GO rose from 15.558 to 15.842 s. One immediate Solo pair reached GO in 10.965 and 10.701 s, but its largest loading gap grew from 451 to 666 ms. All ten runs drove more than 33 m with no reported errors.
+
+### Repeat checks under heavier load
+
+Two more normal pairs ran in a slower session. Time to GO fell from 19.387 to 16.754 s and 20.882 to 17.864 s. The worst menu gaps fell from 353 to 311 ms and 416 to 172 ms. The extra immediate Solo pair went the other way. GO took 12.202 s before and 12.687 s after. Its worst loading gap rose from 353 to 474 ms. All six extra runs drove more than 33 m without errors.
+
+| Median across all five normal launches per build | Before | After |
+| --- | ---: | ---: |
+| Longest setup gap | 165 ms | 107 ms |
+| Worst menu gap | 353 ms | 213 ms |
+| Menu gaps of 100 ms or more | 7 | 5 |
+| Total menu frame time beyond 50 ms per frame | 914 ms | 506 ms |
+| Longest gap after readiness until Solo | 63 ms | 103 ms |
+| Worst gap from Solo to GO | 108 ms | 160 ms |
+| Launch to backdrop ready | 5.827 s | 5.612 s |
+| Solo to GO | 7.139 s | 7.155 s |
+| Launch to GO | 15.068 s | 14.942 s |
+
+The two slower pairs change the worst-frame and launch-time medians substantially. The repeatable gains are shorter setup gaps and less cumulative menu stutter. Immediate Solo still needs work. The local comparison page covers the first ten runs.
+
+Traces showed main-thread waits when checking linked shader programs and preparing canvas textures. Trial delays between batches either left a 201 ms gap or pushed backdrop readiness to 5.67–6.11 s. Those delays were discarded.
+
+Build, startup size, typecheck, 4,575 tests, project health checks and four replay fixtures passed in the isolated worktree.
+
+### What changed on High
+
+- The neutral room used for lighting links its shaders in parallel before drawing. The renderer restores the original target, cube face and mip level before waiting. It keeps the normal bake and has a fallback without parallel linking.
+- The record mirror now grows its render target in place. This keeps its linked program, texture and visibility. The final color pass prepares the same tone-mapping and color-space settings as the live frame.
+- Selected static textures for the booth, shaft, sky, cart and effects use CPU-backed drawing on High. The shared builders can also run outside Cart Rave. The original vinyl surface, label and booth scrim stay on their previous paths. Canvas uploads use existing shader preparation frames. They add no new loading gate.
+- The renderer resolves linked programs' uniform and attribute locations before the first reflection draw. It also populates Sundial's lighting cache without drawing a disposable quad. A second lookup reused the same prefiltered environment texture.
+- Arena reflection capture now loads in the existing game boot chunk. The initial JavaScript set fell from 1,460,864 to 1,459,690 bytes with the existing size limit.
+
+### Visual and gameplay checks
+
+The High mirror reached 512 × 512. All six matched 1920 × 1080 views retained the original dimensions, geometry, materials and postprocessing. Drawing the same texture commands on CPU and GPU produced small rasterization differences. The largest mean absolute change was 0.0503 per RGBA channel on a 0–255 scale, in the booth close-up. No drop in detail was visible in the comparison.
+
+The separate High driving checks covered Cart Rave and Sundial Station for 12 seconds each. Both recorded a 7.2 ms p95 frame time, a 35.7 ms maximum, and zero reported errors. The ten-second Cart Rave drive review also completed without errors.
 
 ## What changed
 

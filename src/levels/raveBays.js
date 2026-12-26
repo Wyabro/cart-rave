@@ -1,3 +1,4 @@
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 
 // One wrap covers two bays between the I-beams. Keep the lights, shadowed
@@ -35,7 +36,7 @@ export function buildServiceBays(top, depth, radius, low) {
   const scale = low ? 1 : 2;
   bay.width = 512 * scale;
   bay.height = 1024 * scale;
-  const g = bay.getContext("2d");
+  const g = staticTextureContext(bay);
   g.scale(scale, scale);
   const rect = (color, x, y, w, h) => {
     g.fillStyle = color;

@@ -1,4 +1,76 @@
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+// Allow Three to select its actual shaders without drawing, clearing or
+// changing targets on the live renderer. CubeCamera also toggles XR.
+function compileView(renderer) {
+  const view = Object.create(renderer);
+  view.xr = { enabled: false };
+  view.setRenderTarget = view.clear = view.render = () => {};
+  return view;
+}
+
+/**
+ * Three builds its convolution materials inside fromScene(). Run it once
+ * with compile-only draws so all five room programs can link in parallel.
+ * Keep them alive until the real bake has acquired the same programs.
+ * @template T
+ * @param {THREE.WebGLRenderer & { isWebGLRenderer?: boolean }} renderer
+ * @param {() => T} bake
+ */
+export async function warmRoom(renderer, bake) {
+  if (!renderer.isWebGLRenderer || !renderer.extensions.has("KHR_parallel_shader_compile")) return bake();
+  const view = compileView(renderer);
+  const room = new RoomEnvironment();
+  const generator = new THREE.PMREMGenerator(view);
+  const pending = [];
+  const seen = new Set();
+  view.render = (object, camera) => {
+    // All six faces use the same program. Three reuses one box for
+    // different filtering materials, so deduplicate by material.
+    const key = object.material ?? object;
+    if (seen.has(key)) return;
+    seen.add(key);
+    pending.push(renderer.compileAsync(object, camera));
+  };
+  try {
+    const scratch = new THREE.WebGLRenderTarget(1, 1);
+    const previous = renderer.getRenderTarget();
+    const face = renderer.getActiveCubeFace();
+    const mip = renderer.getActiveMipmapLevel();
+    try {
+      renderer.setRenderTarget(scratch);
+      generator.fromScene(room).dispose();
+      renderer.getContext().flush();
+    } finally {
+      renderer.setRenderTarget(previous, face, mip);
+      scratch.dispose();
+    }
+    await Promise.all(pending);
+  } catch (error) {
+    console.warn("[CartRave] room shader warm-up failed, using the normal bake:", error);
+  }
+  try {
+    return bake();
+  } finally {
+    room.dispose();
+    generator.dispose();
+  }
+}
+
+/**
+ * Resolve Three's lazy uniform and attribute lookups before queuing
+ * the reflection draws. A lookup after a draw can stall on GPU work.
+ * @param {THREE.WebGLRenderer} renderer
+ */
+export function prepareColdBindings(renderer) {
+  if (!renderer.extensions.has("KHR_parallel_shader_compile")) return;
+  for (const program of renderer.info.programs ?? []) {
+    // Three r185 exposes isReady at runtime, but not in its declarations.
+    const live = /** @type {typeof program & { isReady?: () => boolean }} */ (program);
+    if (live.program && live.isReady?.()) live.getUniforms();
+  }
+}
 
 /**
  * A single burst of arena shaders stalls Chrome's GPU process even with
@@ -14,6 +86,21 @@ export async function compileColdScene(renderer, scene, camera, isStale) {
   scene.traverse((object) => {
     if ("material" in object) objects.push(object);
   });
+  // The first environment capture otherwise uploads every canvas at once.
+  // Use only existing compile frames. Anything left is uploaded by Three
+  // on first use, so texture preparation never adds a frame to the gate.
+  const maps = new Set();
+  scene.traverseVisible((object) => {
+    if (!("material" in object)) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material?.visible) continue;
+      for (const value of Object.values(material)) {
+        if (value?.isCanvasTexture) maps.add(value);
+      }
+    }
+  });
+  const uploads = maps.values();
   const pending = [];
   const gl = renderer.getContext();
   let next = 0;
@@ -26,11 +113,16 @@ export async function compileColdScene(renderer, scene, camera, isStale) {
     batch.traverse = (visit) => {
       do {
         visit(objects[next++]);
-      } while (next < objects.length && renderer.info.programs.length - start < 4);
+      } while (next < objects.length && renderer.info.programs.length - start < 2);
     };
     pending.push(renderer.compileAsync(batch, camera, scene));
     // The safe compiler resolves on a driver error, even before traversal.
     if (next === first) break;
+    for (let i = 0; i < 4; i++) {
+      const texture = uploads.next();
+      if (texture.done) break;
+      renderer.initTexture(texture.value);
+    }
     gl.flush();
     if (next < objects.length) await new Promise(requestAnimationFrame);
   }
@@ -52,8 +144,11 @@ export async function warmComposer(renderer, composer, camera) {
   const screen = [];
   let swapped = false;
   for (const pass of /** @type {any[]} */ (passes)) {
-    // OutputPass chooses its defines inside render().
-    if (pass.isOutputPass) continue;
+    // Let OutputPass choose the real color-space and tone-mapping defines
+    // without drawing or switching the live render target.
+    if (pass.isOutputPass) {
+      pass.render(compileView(renderer), composer.writeBuffer, composer.readBuffer);
+    }
     const dest = pass === passes.at(-1) && composer.renderToScreen ? screen : offscreen;
     if (pass.ao) offscreen.push(pass.ao.gtaoMaterial, pass.ao.pdMaterial);
     if (pass.warmupMaterials) offscreen.push(...pass.warmupMaterials(swapped && !composer.writeBuffer.samples));

@@ -1,3 +1,4 @@
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -7,7 +8,7 @@ export function buildBoothPanels(booth, distance, colors) {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 512;
-  const g = canvas.getContext("2d");
+  const g = staticTextureContext(canvas);
   const faces = [];
   for (const [index, color] of colors.entries()) {
     const ink = "#" + color.toString(16).padStart(6, "0");

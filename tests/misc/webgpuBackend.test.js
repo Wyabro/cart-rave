@@ -16,6 +16,7 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
   it.each([false, true])("keeps the Ultra probe alive across warm draws and releases it on exit (preview %s)", async preview => {
     vi.resetModules();
     const env = await import("../../src/scene.js");
+    const arena = await import("../../src/graphics/arenaEnvironment.js");
     const { setSessionQualityTier } = await import("../../src/utils/qualityMode.js");
     setSessionQualityTier("ultra");
     const gpu = { _isCartClashWebGpu: true, getRenderTarget: () => null, setRenderTarget: vi.fn() };
@@ -38,16 +39,16 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     const room = env.setupSceneEnvironment(gpu, world);
     try {
       if (preview) env.setupSceneEnvironment(gpu, new THREE.Scene(), { preview: true }).dispose();
-      expect(env.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
+      expect(arena.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
       const capture = targets.at(-1);
-      expect(env.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
+      expect(arena.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
       expect(capture.dispose).not.toHaveBeenCalled();
       expect(world.environment).toBe(capture.texture);
-      env.releaseArenaEnvironment(world);
+      arena.releaseArenaEnvironment(world);
       expect(world.environment).toBe(room.envTexture);
       expect(capture.dispose).toHaveBeenCalledTimes(1);
     } finally {
-      env.releaseArenaEnvironment(world);
+      arena.releaseArenaEnvironment(world);
       room.dispose();
       setSessionQualityTier(null);
     }

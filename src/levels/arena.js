@@ -20,6 +20,7 @@ import { createRecordCartReflections } from "./recordCartReflections.js";
 import { installCheapMirrorPass, registerMirrorExclude, unregisterMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
 import { CART_COLORS } from "../../shared/palette.js";
 
@@ -126,7 +127,7 @@ function buildPitSurfaceTextures() {
   const albedoCanvas = document.createElement("canvas");
   albedoCanvas.width = size;
   albedoCanvas.height = size;
-  const aCtx = albedoCanvas.getContext("2d");
+  const aCtx = staticTextureContext(albedoCanvas);
 
   const normalCanvas = document.createElement("canvas");
   normalCanvas.width = size;
@@ -138,7 +139,7 @@ function buildPitSurfaceTextures() {
   const roughCanvas = document.createElement("canvas");
   roughCanvas.width = size;
   roughCanvas.height = size;
-  const rCtx = roughCanvas.getContext("2d");
+  const rCtx = staticTextureContext(roughCanvas);
 
   // * Base: flat normal (128,128,255), mid roughness, dark plate albedo.
   aCtx.fillStyle = "#1a1228";
@@ -455,19 +456,19 @@ function buildBoothMetalTextures() {
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
 
   const nCanvas = document.createElement("canvas");
   nCanvas.width = nCanvas.height = size;
-  const nCtx = nCanvas.getContext("2d");
+  const nCtx = staticTextureContext(nCanvas);
 
   const rCanvas = document.createElement("canvas");
   rCanvas.width = rCanvas.height = size;
-  const rCtx = rCanvas.getContext("2d");
+  const rCtx = staticTextureContext(rCanvas);
 
   const eCanvas = document.createElement("canvas");
   eCanvas.width = eCanvas.height = size;
-  const eCtx = eCanvas.getContext("2d");
+  const eCtx = staticTextureContext(eCanvas);
 
   if (ctx && nCtx && rCtx && eCtx) {
     ctx.fillStyle = "#242432";
@@ -672,7 +673,7 @@ function buildBoothGrilleTexture(detailed = false) {
   const rng = makeArenaRng(0x9a11e702);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (ctx) {
     ctx.fillStyle = detailed ? "#282836" : "#10101a";
     ctx.fillRect(0, 0, size, size);
@@ -718,10 +719,10 @@ function buildSpeakerTolexTextures() {
   const rng = makeArenaRng(0x63f0c411);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   const rCanvas = document.createElement("canvas");
   rCanvas.width = rCanvas.height = size;
-  const rCtx = rCanvas.getContext("2d");
+  const rCtx = staticTextureContext(rCanvas);
   if (ctx && rCtx) {
     ctx.fillStyle = "#171722";
     ctx.fillRect(0, 0, size, size);
@@ -766,12 +767,12 @@ function buildMixerConsoleTextures() {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
 
   const eCanvas = document.createElement("canvas");
   eCanvas.width = w;
   eCanvas.height = h;
-  const eCtx = eCanvas.getContext("2d");
+  const eCtx = staticTextureContext(eCanvas);
 
   if (ctx && eCtx) {
     ctx.fillStyle = "#181826";
@@ -956,7 +957,7 @@ function buildPitDepthMarkerTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (ctx) {
     // * Recessed dark-steel housing & dark LED glass cavity.
     ctx.fillStyle = "#120b20";
@@ -1123,7 +1124,7 @@ function buildPlatterWearTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   const c = size / 2;
 
   // * Mid-dark base = fairly smooth; every mark below only ever ADDS roughness.
@@ -2089,7 +2090,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const fogPuffCanvas = document.createElement("canvas");
   fogPuffCanvas.width = 64;
   fogPuffCanvas.height = 64;
-  const fogPuffCtx = fogPuffCanvas.getContext("2d");
+  const fogPuffCtx = staticTextureContext(fogPuffCanvas);
   if (fogPuffCtx) {
     const fogPuffGrad = fogPuffCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
     fogPuffGrad.addColorStop(0, "rgba(255,255,255,0.3)");
@@ -3013,7 +3014,7 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   // * Reflector — always created so quality toggle can show/hide it without a world rebuild.
-  let recordReflector = createRecordReflector(reflectorTextureSize);
+  const recordReflector = createRecordReflector(reflectorTextureSize);
   // * Visibility is re-applied from knobs in setReflectorVisible / rebuildForQualityChange;
   // * seed from knobs so Medium (reflector off, not Low) does not flash mirror-on.
   recordReflector.visible = getQualityKnobs().reflector;
@@ -3130,15 +3131,10 @@ export async function initArena(scene, world, config, options = {}) {
       recordReflector.userData._cartRaveTextureSize = REFLECTOR_TEXTURE_SIZE_FULL;
       return;
     }
-    // @ts-expect-error THREE duck-typing suppress
-    if (recordReflector.renderTarget) recordReflector.renderTarget.dispose();
-    if (recordReflector.material) disposeMaterial(recordReflector.material);
-    recordReflector.geometry.dispose();
-    recordMesh.remove(recordReflector);
-    recordReflector = createRecordReflector(REFLECTOR_TEXTURE_SIZE_FULL);
-    // * Preserve current quality-mode visibility from the solid floor state.
-    recordReflector.visible = !recordSolidFloor.visible;
-    recordMesh.add(recordReflector);
+    // The idle upgrade can land while the mirror shader is linking.
+    // Resize its target in place so the first draw uses that same program.
+    recordReflector.getRenderTarget().setSize(REFLECTOR_TEXTURE_SIZE_FULL, REFLECTOR_TEXTURE_SIZE_FULL);
+    recordReflector.userData._cartRaveTextureSize = REFLECTOR_TEXTURE_SIZE_FULL;
   }
 
   /**
@@ -3685,7 +3681,7 @@ export async function initArena(scene, world, config, options = {}) {
       const c = document.createElement("canvas");
       c.width = radial ? 128 : 2;
       c.height = 128;
-      const g = c.getContext("2d");
+      const g = staticTextureContext(c);
       if (g) {
         const grad = radial
           ? g.createRadialGradient(64, 64, 0, 64, 64, 64)

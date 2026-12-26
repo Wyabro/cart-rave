@@ -19,6 +19,7 @@
 // ends. The level registers the environment in its init and clears it in dispose(),
 // which also tears down any effects still running.
 
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { getWebGpuTsl } from "../scene.js";
 import { CONFIG } from "../config.js";
@@ -113,7 +114,7 @@ function makeSoftDiscTexture(size, stops) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return whitePixel();
   const c = size * 0.5;
   const g = ctx.createRadialGradient(c, c, 0, c, c, c);
@@ -133,7 +134,7 @@ function makeSoftDiscTexture(size, stops) {
 function makeFoamTexture(ring) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return whitePixel();
   const rand = createSeededRandom(ring ? 0x50a11a : 0xf0a35);
   // A thin, continuous leading edge holds up when viewed from a distance.
@@ -169,7 +170,7 @@ function makeSprayStreakTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 96;
   canvas.height = 128;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return whitePixel();
   const rand = createSeededRandom(0x597a71);
   const grad = ctx.createLinearGradient(0, 0, 0, 128);

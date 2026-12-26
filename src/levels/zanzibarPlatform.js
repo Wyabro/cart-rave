@@ -25,6 +25,7 @@ export { buildSundialCityGeometry };
 import { buildStationSigns, buildSundialPile, buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getQualityTier } from "../utils/qualityMode.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -161,8 +162,8 @@ let _sunsetEnvTex = null;
  * renderer converts an equirect environment lazily inside the first compile/render
  * that references it, cached BY TEXTURE INSTANCE — so the first Sundial browse of a
  * session paid the bake inside a synchronous multi-second main-thread stall (the
- * 3.5–4.3s lobby longframes in the run-6 captures). A 4×4 offscreen render of a
- * one-quad scene referencing the shared texture seeds the same renderer cache.
+ * 3.5–4.3s lobby longframes in the run-6 captures). A one-quad scene referencing
+ * the shared texture seeds the renderer cache.
  * @param {import("three").WebGLRenderer} renderer
  */
 export function warmSunsetEnv(renderer) {
@@ -178,7 +179,13 @@ export function warmSunsetEnv(renderer) {
   const prevTarget = renderer.getRenderTarget();
   try {
     renderer.setRenderTarget(rt);
-    renderer.render(scene, cam);
+    // WebGLRenderer.compile resolves the environment and populates its PMREM
+    // cache. Drawing the disposable quad also waits on its throwaway shader.
+    if (getQualityTier() === "high" && /** @type {{isWebGLRenderer?: boolean}} */ (renderer).isWebGLRenderer) {
+      renderer.compile(scene, cam);
+    } else {
+      renderer.render(scene, cam);
+    }
   } finally {
     renderer.setRenderTarget(prevTarget);
     rt.dispose();

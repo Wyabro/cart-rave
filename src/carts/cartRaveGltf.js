@@ -17,6 +17,7 @@
  *   lenses 9/11 at source load; see integrateOnePieceSunglasses), handle=10, static trim=15–16/23.
  */
 
+import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
@@ -1941,7 +1942,7 @@ function getSunglassesStyleEnvMap(style) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return null;
 
   // * Radial burst from the forward horizon point: style stops span the first 82% of
@@ -2001,7 +2002,7 @@ function getNeonLensEnvMap() {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) return null;
 
   // * Dark base with a faint purple floor/ceiling.

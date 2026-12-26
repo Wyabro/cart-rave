@@ -20,15 +20,17 @@ const mockSetPoolMeshesVisible = vi.fn();
 let mockCurrentLevelId = "classicRecord";
 let bypass = false;
 
+vi.mock("../../src/graphics/arenaEnvironment.js", () => ({
+  captureArenaEnvironment: (...args) => mockCaptureArenaEnvironment(...args),
+  syncArenaCapture: vi.fn(),
+  releaseArenaEnvironment: vi.fn(),
+}));
 vi.mock("../../src/scene.js", async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
     applyComposerQualityTier: vi.fn(),
     applySceneTextureAnisotropy: vi.fn(),
-    captureArenaEnvironment: (...args) => mockCaptureArenaEnvironment(...args),
-    syncArenaCapture: vi.fn(),
-    releaseArenaEnvironment: vi.fn(),
     setupSceneEnvironment: vi.fn(),
     refreshSceneEnvironmentMaterials: vi.fn(),
     setSceneFog: vi.fn(),

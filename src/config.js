@@ -679,7 +679,7 @@ export const CONFIG = {
       intensity: 0.6, // unitless — global IBL multiplier (scene.environmentIntensity)
       materialEnvMapIntensity: 0.49, // unitless — base reflectivity for owned-envMap materials only
     },
-    // * Arena-captured IBL (captureArenaEnvironment in scene.js) — replaces the neutral
+    // * Arena-captured IBL (captureArenaEnvironment in graphics/arenaEnvironment.js) — replaces the neutral
     // * RoomEnvironment on arenas listed here with a PMREM rendered from inside the arena.
     // * Sundial is absent on purpose: it authors its own sunset environment. Storerooms is
     // * absent because its fluorescent fill IS the neutral probe — a capture of its dark

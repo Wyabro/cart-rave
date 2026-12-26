@@ -10,13 +10,11 @@ import { prepareContactFx } from "../effects/contactFx.js";
 // Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
 
 import * as THREE from "three";
-import { warmComposer, compileColdScene } from "../graphics/warmComposer.js";
+import { captureArenaEnvironment, syncArenaCapture, releaseArenaEnvironment } from "../graphics/arenaEnvironment.js";
+import { warmComposer, compileColdScene, prepareColdBindings, warmRoom } from "../graphics/warmComposer.js";
 import {
   applyComposerQualityTier,
   applySceneTextureAnisotropy,
-  captureArenaEnvironment,
-  syncArenaCapture,
-  releaseArenaEnvironment,
   setupSceneEnvironment,
   refreshSceneEnvironmentMaterials,
   setSceneFog,
@@ -634,6 +632,7 @@ export function createLevelOrchestration(deps) {
             compileColdScene(renderer, scene, camera, isStale),
             warmComposer(renderer, composer, camera),
           ]);
+          if (!isStale()) prepareColdBindings(renderer);
         } else await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
@@ -1147,7 +1146,9 @@ export function createLevelOrchestration(deps) {
 
   async function bootstrapWorldCore(levelIdOverride) {
     if (!sceneEnvironmentDispose) {
-      sceneEnvironmentDispose = setupSceneEnvironment(renderer, scene, { warmCart: getQualityTier() === "high" });
+      const warmCart = getQualityTier() === "high";
+      const bake = () => setupSceneEnvironment(renderer, scene, { warmCart });
+      sceneEnvironmentDispose = warmCart ? await warmRoom(renderer, bake) : bake();
       await yieldForPaint();
     }
     await swapLoadedLevel(

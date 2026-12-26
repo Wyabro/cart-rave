@@ -1,3 +1,4 @@
+import { staticTextureContext } from "./graphics/staticTextureContext.js";
 import { scatterCupProps } from "./effects/cupDebris.js";
 import { eliminationBurst } from "./effects/contactFx.js";
 // cartShatter.js — "Shatter & Explosion" death VFX for falling carts (SHATTER-GFX-1).
@@ -106,7 +107,7 @@ function makeStarburstTexture(size) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) {
     const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
@@ -177,7 +178,7 @@ function makeBillowSmokeTexture(size) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) {
     const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
@@ -235,7 +236,7 @@ function makeGlowHaloTexture(size) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = staticTextureContext(canvas);
   if (!ctx) {
     const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
