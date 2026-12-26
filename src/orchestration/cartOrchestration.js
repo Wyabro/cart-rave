@@ -665,11 +665,13 @@ function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
 }
 
 /**
- * Local-victim KO feedback — a HUD-only red edge pulse and center shockwave. It runs from the
+ * Local-victim KO feedback — a red edge pulse and center shockwave. It runs from the
  * finalized KO Event, so rams, self-falls, and environmental falls follow the same path.
- * @param {import("../scoring/koEvent.js").KOEvent} _koEvent
+ * @param {import("../scoring/koEvent.js").KOEvent} koEvent
  */
-function onLocalDoomed(_koEvent) {
+function onLocalDoomed(koEvent) {
+  // Sudden Death skips the host's normal scheduleRespawn sound. Guests use the fall packet.
+  if (koEvent?.isSuddenDeath && Netcode.getIsHost()) AudioManager.playCartDeath();
   resetLocalHopForgiveness();
   triggerImpactPulse(0.65);
   getHud()?.showDoomedFeedback?.();

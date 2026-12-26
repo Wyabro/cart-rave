@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks, wheelFeedback } from "../../src/effects/driftFeedback.js";
 import { playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
+import { setContactShadowHazards } from "../../src/contactShadows.js";
 
 vi.mock("../../src/audioManager.js", () => ({
   hasSfx: () => true, playSfx: vi.fn(() => 19), fadeOutSfx: vi.fn(), registerSfx: vi.fn(), stopSfx: vi.fn(),
@@ -31,6 +32,34 @@ function setup() {
     isChargingBoost: true, boostChargeStartedAtMs: 1000 };
   return { scene, wheel, cart, camera };
 }
+
+it("checks all four hubs even when both rear wheels come first", () => {
+  const { cart } = setup();
+  const mesh = cart.mesh;
+  const [front, rear] = mesh.userData.cartVisual.casters;
+  const pair = caster => {
+    const pivot = caster.rollPivot.clone();
+    pivot.position.x *= -1;
+    mesh.add(pivot);
+    return { rollPivot: pivot, wheelRadius: .25 };
+  };
+  mesh.userData.cartVisual.casters = [rear, pair(rear), front, pair(front)];
+  const footprint = {};
+  const sample = () => wheelFeedback(cart, { x: 9, y: 0, z: 0 }, 1000, footprint);
+  setContactShadowHazards({ isOnSurface: (_, z) => z >= 10 });
+  try {
+    expect(sample()).toBe(9);
+    expect(footprint).toEqual({ grounded: 2, overVoid: 2 });
+    mesh.position.z += 2;
+    expect(sample()).toBe(9);
+    expect(footprint).toEqual({ grounded: 4, overVoid: 0 });
+    cart.hopAirborne = true;
+    expect(sample()).toBe(0);
+    expect(footprint).toEqual({ grounded: 0, overVoid: 0 });
+  } finally {
+    setContactShadowHazards(null);
+  }
+});
 
 it("reports rolling speed only while a rear wheel touches the floor", () => {
   const { cart, wheel } = setup();

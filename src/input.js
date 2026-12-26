@@ -29,6 +29,7 @@ let _onMute = null;
 let _onHop = null;
 let _onBoost = null;
 let _isUiMode = false;
+let lastForwardAxis = 0;
 let suppressGamepadBoostUntilRelease = false;
 
 /** @type {'keyboard'|'gamepad'|'touch'} */
@@ -197,6 +198,7 @@ export function setUiMode(enabled) {
   const transitioningFromUi = _isUiMode && !enabled;
   _isUiMode = enabled;
   if (enabled) {
+    lastForwardAxis = 0;
     gamepadAxis = { forward: 0, turn: 0 };
     gamepadBoostHeld = false;
     localNitroHeld = false;
@@ -603,6 +605,11 @@ export function setupInput(canvas, onEscape, onMute, onHop, onBoost) {
   };
 }
 
+// Presentation can observe braking without advancing keyboard smoothing a second time.
+export function getLastForwardAxis() {
+  return _isUiMode ? 0 : lastForwardAxis;
+}
+
 /**
  * Returns normalized tank-steering axes from keyboard and/or touch joystick.
  * @returns {{ forward: number, turn: number, boostHeld: boolean }} Each axis in [-1, 1].
@@ -669,11 +676,13 @@ export function getAxis() {
   // Scale once after input selection. Prediction and the host receive the same turn.
   const { turnSensitivity } = settingsStore.getState();
   if (turnSensitivity !== 100) finalTurn *= turnSensitivity / 100;
+  lastForwardAxis = finalForward;
   return { forward: finalForward, turn: finalTurn, boostHeld };
 }
 
 /** Test-only: clears keyboard-axis ease state (module-level, persists across tests). */
 export function __resetInputAxisEaseForTest() {
+  lastForwardAxis = 0;
   keyboardForwardEased = 0;
   keyboardTurnEased = 0;
   lastAxisEaseMs = null;

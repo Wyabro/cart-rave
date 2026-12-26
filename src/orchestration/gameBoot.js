@@ -564,7 +564,7 @@ export function bootGameSystems(ctx) {
     pool: 3, sprite: { rise: [0, 380], hit: [450, 1050] },
   });
   AudioManager.registerSfx("canyonFall", soundUrl("canyon-fall.opus"), {
-    pool: 3, sprite: { wind: [0, 2695], slam: [2820, 1390], lift: [4390, 1075] },
+    pool: 1, sprite: { wind: [0, 2695] },
   });
   AudioManager.registerSfx("podiumReceipt", soundUrl("podium-receipt.opus"), {
     pool: 2, sprite: { reveal: [0, 2920], print: [3080, 1660] },
@@ -573,15 +573,19 @@ export function bootGameSystems(ctx) {
   AudioManager.registerFinishMusic(
     soundUrl("final-ten.opus"), soundUrl("close-finish.opus"), soundUrl("sudden-break.opus"),
   );
-  AudioManager.registerSfx("death", [soundUrl("Death.opus")], { pool: 3 });
-  AudioManager.registerSfx("explosionAdd", [soundUrl("explosion-add.opus")], { pool: 3 });
+  AudioManager.registerSfx("death", soundUrl("gameplay/scrapHeap.opus"), { pool: 2 });
   AudioManager.registerSfx("boost", [soundUrl("Boost.opus")], { pool: 3 });
   AudioManager.registerSfx("hop", [soundUrl("Hop.opus")], { pool: 3 });
   AudioManager.registerSfx("floor", [soundUrl("Floor.opus")], { pool: 3 });
   // Actual cart jumps have their own pair. Other effects still use Hop and Floor.
   AudioManager.registerSfx("cartRoll", soundUrl("gameplay/cartRoll.opus"), { loop: true, pool: 1 });
+  // Enter on a quiet crossing so the stereo sweep peaks 267 ms after the trigger.
+  AudioManager.registerSfx("flyby", soundUrl("gameplay/flyby.opus"), {
+    pool: 1, sprite: { pass: [329, 1071] },
+  });
   for (const key of [
     "cartHop", "cartLand", "grocerySpill", "bananaSlip",
+    "edgeSave", "groceries", "quickStop", "respawn",
     "basketLight", "basketHeavy", "basketSteal", "bank1", "bank2", "bank3",
   ]) AudioManager.registerSfx(key, soundUrl("gameplay/" + key + ".opus"));
   // * ZAN-BOLLARD-PT-1: dedicated edge-clang sample (Wyatt-supplied metal impact,

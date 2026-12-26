@@ -1,4 +1,4 @@
-import { fadeOutSfx, playRamRise } from "../audioManager.js";
+import { fadeOutSfx, playRamRise, playSfx } from "../audioManager.js";
 
 // Reuse the same four velocity samples as the wheel animation. Never query
 // physics or infer an impact here. A last-second dodge only gets the rise.
@@ -8,6 +8,14 @@ const samples = Array.from({ length: 4 }, () => ({
 let riseTarget = null;
 let riseId = null;
 let riseUntil = -Infinity;
+let passTarget = null;
+let passId = null;
+let passStarted = -Infinity;
+
+function cancelPass() {
+  if (passId != null) fadeOutSfx("flyby", passId, 40);
+  passTarget = passId = null;
+}
 
 export function ramContactFeedback(rammer, victim, intensity, local, now, clash = false) {
   if (victim && intensity >= .55) victim._shoveSmokeUntilMs = now + 320;
@@ -19,6 +27,7 @@ export function ramContactFeedback(rammer, victim, intensity, local, now, clash 
     local._boostHitLanded = true;
   }
   const other = local === rammer ? victim : local === victim ? rammer : null;
+  if (other && passTarget === samples[other.slotIndex]) cancelPass();
   if (other && riseTarget === samples[other.slotIndex]) riseTarget = null;
 }
 
@@ -66,11 +75,47 @@ export function sampleRamApproach(slot, position, velocity, now) {
 }
 
 export function clearRamRise() {
+  cancelPass();
+  passStarted = -Infinity;
   if (riseId != null) fadeOutSfx("powerSurge", riseId, 18);
   riseTarget = null;
   riseId = null;
   riseUntil = -Infinity;
   for (const s of samples) s.frame = -1;
+}
+
+// Predict only the last quarter second. Allow for steering once the sweep
+// starts, but cut it if the carts veer apart or turn into a head-on.
+export function updateFlyby(localSlot, now) {
+  const a = samples[localSlot];
+  if (a?.frame !== now) {
+    if (passTarget) cancelPass();
+    return;
+  }
+  if (passTarget && now - passStarted >= 270) passTarget = passId = null;
+  if (!passTarget && now - passStarted < 1500) return;
+  for (const b of samples) {
+    if (a === b || b.frame !== now || (passTarget && b !== passTarget)) continue;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const vx = a.vx - b.vx, vz = a.vz - b.vz;
+    const speedSq = vx * vx + vz * vz;
+    if (!(speedSq >= (passTarget ? 12 : 18) ** 2)) continue;
+    if (!passTarget && b.vx ** 2 + b.vz ** 2 < 10 ** 2) continue;
+    const t = (dx * vx + dz * vz) / speedSq;
+    if (passTarget ? t > .38 : !(t >= .16 && t <= .27)) continue;
+    const missSq = (dx - vx * t) ** 2 + (dz - vz * t) ** 2;
+    if (!(Math.abs(b.y - a.y + (b.vy - a.vy) * t) <= 1.3)) continue;
+    if (passTarget) {
+      if (missSq >= 1.35 ** 2 && missSq <= 6 ** 2) return;
+      break;
+    }
+    if (!(missSq >= 2.3 ** 2 && missSq <= 4.6 ** 2)) continue;
+    passId = playSfx("flyby", "pass", { volume: .94 });
+    passTarget = b;
+    passStarted = now;
+    return;
+  }
+  if (passTarget) cancelPass();
 }
 
 export function updateRamRise(localSlot, now) {
