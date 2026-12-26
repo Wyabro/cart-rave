@@ -4,7 +4,7 @@ import {buildBreakRoom} from "./breakRoom.js";
 import {createBreakRoomDrive} from "../progression/breakRoomDrive.js";
 import {shotAspect} from "./shotTiming.js";
 import {directLate} from "../ui/lateShots.js";
-import {bakeWeight,faceAt} from "../ui/cupActing.js";
+import {bakeWeight,faceAt,visorAt} from "../ui/cupActing.js";
 import {dress} from "./expressionCast.js";
 import {looks} from "../ui/cupLooks.js";
 import {createLens} from "./cinematicLens.js";
@@ -141,7 +141,8 @@ export function createLate(canvas,context={},pass=8){
     base.position.set(x,0,z);base.rotation.y=yaw;
     body.rotation.x=-(weight?.("kevin",s.t)[0]??0)-.043*s.settle;
     body.position.y=1-.044*s.settle;
-    actor.apply?.({travel:-.31*s.sink,glance:-.32*s.look,adjust:.042*s.look},faceAt("late","kevin",s.t));
+    actor.apply?.({travel:-.31*s.sink,glance:-.32*s.look,adjust:.042*s.look},
+      faceAt("late","kevin",s.t),visorAt("late","kevin",s.t));
     trophy.position.y=1.48+.39*(1-s.drop);
     trophy.rotation.z=steady?0:.085*Math.sin(4*Math.PI*s.rock)*(1-s.rock);
     head.rotation.y=.91-1.11*s.turn;

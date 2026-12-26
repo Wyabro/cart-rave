@@ -1,6 +1,6 @@
 import {voiceCenter,shotAspect} from "./shotTiming.js";
 import {createLens} from "./cinematicLens.js";
-import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
+import {bakeWeight,faceAt,loudness,visorAt} from "../ui/cupActing.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {furnish} from "./expressionRoom.js";
@@ -148,7 +148,8 @@ export function createExpression(canvas,context={},pass=8){
       body.rotation.x=-pitch-tip-nod-.0035*breath;
       body.rotation.z=roll+(id==="player"?s.tilt:id==="kevin"?s.copy:0);
       body.position.y=1+.005*breath-(id==="wayne"&&weight ? .026*s.check : 0);
-      cast[id].apply?.(s,faceAt("expression",id,s.t,heard?Math.min(1,9*loudness(samples,center,2976,4)):0));
+      const talk=heard?Math.min(1,9*loudness(samples,center,2976,4)):0;
+      cast[id].apply?.(s,faceAt("expression",id,s.t,talk),visorAt("expression",id,s.t));
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());
     });
     door.position.x=-s.door;
