@@ -114,7 +114,7 @@ export function burritoGeometry() {
  * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean, chapter?: number }} progress
  * @param {any[]} [toys]
  * @param {{ coffeeCup?: THREE.Mesh }} [room] Room-owned model, available after the counter loads.
- * @param {(key: "coffeeDrop" | "trophyKnock" | "fridge", sprite?: string) => void} [onProp]
+ * @param {(key: "coffeeDrop" | "trophyKnock" | "fridge" | "microwave", sprite?: string) => void} [onProp]
  */
 export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
@@ -130,6 +130,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
   const gentle = progress.reducedMotion;
   let accumulator = 0, noticeTime = 0, coffeeOrders = 0;
   const lunches = [];
+  let airborneLunch = null;
   let served = 0, doorTime = 0;
   let vx = 0, vz = 0, hitSide = 0;
 
@@ -269,6 +270,8 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
     served++;
     const lunch = lunches.length < 6 ? addProp("lunch") : lunches.shift();
     lunches.push(lunch);
+    airborneLunch = lunch;
+    onProp?.("microwave", "serve");
     lunch.loose = true;
     lunch.mesh.position.set(6.6, 1.55, 3.9);
     lunch.mesh.rotation.set(0, served * 0.7, 0);
@@ -326,6 +329,10 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
     }
     const support = p.h * Math.abs(Math.cos(rot.x)) + p.r * Math.abs(Math.sin(rot.x));
     if (pos.y < floor + support) {
+      if (p === airborneLunch) {
+        airborneLunch = null;
+        onProp?.("microwave", "land");
+      }
       if (p.vy < -1 && !gentle) {
         p.vy *= -0.32;
         p.spin *= 0.6;

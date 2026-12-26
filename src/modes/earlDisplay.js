@@ -17,9 +17,9 @@ function sound(cue) {
   switch (cue) {
     case "spot": playSecurityTone(); break;
     case "alarm": playSecurityTone(true); playRadioSquelch(); break;
-    case "charge": playSfx("ventWhoosh", undefined, {rate: .55, volume: .6}); break;
+    case "charge": playSfx("earlCharge", undefined, {volume: .68}); break;
     case "caught": playSfx("clang", undefined, {rate: .6, volume: .8}); break;
-    case "winded": playSfx("ventWhoosh", undefined, {rate: 1.3, volume: .35}); break;
+    case "winded": playSfx("airBrake", undefined, {volume: .73}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.1, volume: .85}); break;
     case "camera": playSfx("cameraBreak", undefined, {volume: .97}); break;
     case "dazed": playCheckoutBell(2); break;

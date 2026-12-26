@@ -316,6 +316,23 @@ describe("Officer Earl host handoff", () => {
     expect(launchBoss()).toMatchObject({ phase: 2, losses: 1 });
   });
 
+  it("plays Earl’s patrol warning and only vents once for a missed rush", () => {
+    const display = createEarlDisplay(new Scene(), makeCart(0, 0));
+    const fight = createEarlFight(2);
+    const play = vi.spyOn(audio, "playSfx");
+    try {
+      fight.cues.push("charge", "winded");
+      display.update(fight);
+      display.update(fight);
+      expect(play.mock.calls).toEqual([
+        ["earlCharge", undefined, { volume: .68 }],
+        ["airBrake", undefined, { volume: .73 }],
+      ]);
+    } finally {
+      display.dispose();
+    }
+  });
+
   it("uses one lens crack per broken camera and keeps the separate stun bell", () => {
     const display = createEarlDisplay(new Scene(), makeCart(0, 0));
     const fight = createEarlFight(2);

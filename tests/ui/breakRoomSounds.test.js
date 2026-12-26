@@ -25,3 +25,19 @@ it("separates fridge directions, replaces the previous hit and stops the train o
   sounds.dispose();
   expect(fadeOutSfx).toHaveBeenLastCalledWith("cartReturn", 1, 40);
 });
+
+it("lets the microwave door ring out through the landing and stops both on park", () => {
+  vi.clearAllMocks();
+  const sounds = createBreakRoomSounds();
+  expect(registerSfx).toHaveBeenCalledWith("microwave", expect.stringContaining("/sounds/menu/microwave.opus"),
+    { sprite: { serve: [0, 1060], land: [1060, 627] } });
+  playSfx.mockReturnValueOnce(5).mockReturnValueOnce(6);
+  sounds.play("microwave", "serve");
+  sounds.play("microwave", "land");
+  expect(playSfx.mock.calls).toEqual([
+    ["microwave", "serve", { volume: .83 }], ["microwave", "land", { volume: .83 }],
+  ]);
+  expect(fadeOutSfx).not.toHaveBeenCalled();
+  sounds.stopProps();
+  expect(fadeOutSfx.mock.calls).toEqual([["microwave", 5, 40], ["microwave", 6, 40]]);
+});

@@ -126,6 +126,14 @@ describe("lifecycle", () => {
     expect(AudioManager.playAmbience).toHaveBeenCalledWith("backrooms_bed", expect.anything());
   });
 
+  it("swaps the Cart Rave crowd for Lane seven only in The Last Checkout", () => {
+    initArenaAmbience(name => name);
+    expect(AudioManager.registerAmbience).toHaveBeenCalledWith("checkout_bed", "ambience/checkout_bed.opus", .22);
+    expect(ambienceKeysForArena("lastCheckout")).toEqual(["checkout_bed"]);
+    startArenaAmbience("lastCheckout");
+    expect(AudioManager.playAmbience).toHaveBeenCalledExactlyOnceWith("checkout_bed", expect.anything());
+  });
+
   it("unknown arenas (testArena) stay silent", () => {
     startArenaAmbience("testArena");
     expect(AudioManager.playAmbience).not.toHaveBeenCalled();

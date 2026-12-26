@@ -12,7 +12,6 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf, pr
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { getActiveGamepad } from "../input.js";
-import { playCheckoutBell } from "../sfxSynth.js";
 import { createBreakRoomSounds } from "./breakRoomSounds.js";
 
 const anchors = { clock: -5.9, schedule: -3.1, locker: 3.1, arcade: 5.9 };
@@ -73,7 +72,6 @@ export function createBreakRoomView(canvas, progress, actions) {
   const abort = new AbortController();
   const sounds = createBreakRoomSounds();
   let drive = createBreakRoomDrive(scene, progress, toys, room, sounds.play);
-  let lunches = 0;
 
   function stock(owner, model, index, x, y, z, h, r) {
     const mesh = new THREE.Group();
@@ -233,9 +231,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       rival.hub.rotation.y=watching ? 1.1+glance : space.yaw+glance;
       rival.actor.update(dt,elapsed+space.x,"idle");
     }
-    // The microwave dings once for each lunch it gives up.
-    if (drive.lunchesServed > lunches) playCheckoutBell();
-    lunches = drive.lunchesServed;
+
     const passing = room.update(dt, elapsed, drive.fridgeOpen, drive.lunchOpen);
     if (passing && !canvas.closest("[data-library]")) sounds.play("cartReturn");
 

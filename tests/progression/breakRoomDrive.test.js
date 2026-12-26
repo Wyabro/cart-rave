@@ -45,8 +45,8 @@ describe("break room drive", () => {
     drive.dispose();
   });
 
-  it("serves a burrito when the cart rams the microwave counter, one per door swing", () => {
-    const {drive,props,advance}=room();
+  it.each([false, true])("serves one burrito per door swing and sounds its first landing (reduced motion %s)", reducedMotion => {
+    const {drive,props,advance,onProp}=room({reducedMotion});
     const state=drive.step(0,{});
     const burritos=()=>props.filter(p=>p.name==="FlyingBurrito");
     const ram=()=>{
@@ -69,6 +69,9 @@ describe("break room drive", () => {
     }
     expect(burritos()).toHaveLength(6);
     advance(600);
+    expect(onProp.mock.calls).toEqual(Array.from({length:8}, () => [
+      ["microwave", "serve"], ["microwave", "land"],
+    ]).flat());
     for(const {position} of burritos()){
       expect(Math.abs(position.x)).toBeLessThanOrEqual(6.6);
       expect(position.y).toBeCloseTo(.09);

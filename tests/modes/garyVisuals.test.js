@@ -21,6 +21,27 @@ vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(/** @type {a
 
 const DEG2RAD = Math.PI / 180;
 
+it("plays Gary’s windup, gloat and missed rush once each", async () => {
+  const { createGaryDisplay } = await import("../../src/modes/garyDisplay.js");
+  const { createGaryFight } = await import("../../src/modes/garyFight.js");
+  const display = createGaryDisplay(new THREE.Scene(), { mesh: new THREE.Group() });
+  const fight = createGaryFight();
+  const play = vi.spyOn(audio, "playSfx");
+  try {
+    fight.cues.push("charge", "gloat", "winded");
+    display.update(fight);
+    display.update(fight);
+    expect(play.mock.calls).toEqual([
+      ["garyCharge", undefined, { volume: .83 }],
+      ["garyGloat", undefined, { volume: .76 }],
+      ["airBrake", undefined, { volume: .73 }],
+    ]);
+  } finally {
+    play.mockRestore();
+    display.dispose();
+  }
+});
+
 it("plays one fruit slap on deflection and keeps Gary's slip and restock cues", async () => {
   const { createGaryDisplay } = await import("../../src/modes/garyDisplay.js");
   const { createGaryFight } = await import("../../src/modes/garyFight.js");

@@ -1,9 +1,7 @@
 // arenaAmbience.js — per-arena ambient beds + reactive Cart Rave crowd + SD tension.
 //
-// Beds are script-generated loops (scripts/ambience/generate.mjs → public/sounds/ambience/)
-// registered as AudioManager ambience (looping, gapless, SFX volume category, per-key
-// tune-pane multipliers). Data-driven like the announcer pack: replace an opus file to
-// re-skin an arena's atmosphere, no code change.
+// Beds under public/sounds/ambience/ are registered as AudioManager ambience
+// with gapless looping, SFX volume and per-key tune-pane multipliers.
 //
 // Cart Rave (classicRecord) runs TWO layers: a murmur bed plus a "hype" crowd layer whose
 // level tracks an excitement meter — KOs/combos/first blood bump it, and it decays back
@@ -42,6 +40,7 @@ function layersForArena(arenaId) {
  */
 const BASE_VOLUMES = {
   classic_crowd_bed: 0.22,
+  checkout_bed: 0.22,
   classic_crowd_hype: 0.5,
   // * Ear-pass tune (07-16): Storerooms read as silent under music → up 0.3→0.45
   // * (the regenerated bed also moved its energy up-spectrum); Sundial wash was

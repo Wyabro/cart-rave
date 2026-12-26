@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import * as audio from "../../src/audioManager.js";
 import * as models from "../../src/carts/cartRaveGltf.js";
 import { CART_COLORS } from "../../src/config.js";
 import { createStaffRefreshmentsVisuals } from "../../src/modes/staffRefreshmentsVisuals.js";
@@ -32,6 +33,25 @@ describe("Staff Refreshments visuals (Match 5)", () => {
     clearStaffRefreshments();
     vi.mocked(getCupMatch).mockReset();
     vi.restoreAllMocks();
+  });
+
+  it("plays one delivery for each new zone, including the larger closing shipment", () => {
+    const play = vi.spyOn(audio, "playSfx");
+    const scene = new THREE.Scene();
+    vi.mocked(getCupMatch).mockReturnValue({
+      id: "attempt", matchIndex: 4, levelId: "backrooms", rules: "blueLightSpecial", difficulty: "medium",
+    });
+    const view = { variant: "staffRefreshments", index: 0, zoneX: 10, zoneZ: 10, closingShift: false };
+    prepareStaffRefreshmentsRound(scene, "solo");
+    updateStaffRefreshmentsRound(scene, [], { phase: "countdown" }, view, .016);
+    expect(play).not.toHaveBeenCalled();
+    for (const index of [0, 0, 1, 1, 2, 2]) {
+      view.index = index;
+      view.closingShift = index === 2;
+      updateStaffRefreshmentsRound(scene, [], { phase: "running" }, view, .016);
+      expect(play).toHaveBeenCalledTimes(index + 1);
+      expect(play).toHaveBeenLastCalledWith("crateShipment", undefined, { volume: .78 });
+    }
   });
 
   it("warms the match lights and props without starting scoring or showing them during countdown", () => {

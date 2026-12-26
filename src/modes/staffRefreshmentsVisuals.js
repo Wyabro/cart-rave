@@ -282,7 +282,9 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   let closingPulseT = 0;
 
   function playEventAudio(ev, reducedMotion) {
-    if (ev.type === "crateBurst") {
+    if (ev.type === "shipment") {
+      playSfx("crateShipment", undefined, { volume: .78 });
+    } else if (ev.type === "crateBurst") {
       playCrateBreak();
       wreck.crate({
         x: ev.x,

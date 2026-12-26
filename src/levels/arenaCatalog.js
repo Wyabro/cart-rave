@@ -109,7 +109,7 @@ export const ARENA_CATALOG = Object.freeze([
     menuTheme: "classic",
     quickplay: false,
     music: Object.freeze(["last-checkout-1.opus", "last-checkout-2.opus"]),
-    ambience: Object.freeze({ bed: "classic_crowd_bed" }),
+    ambience: Object.freeze({ bed: "checkout_bed" }),
     unlock: Object.freeze({
       roundsOnLevel: "slickrockDivide",
       goal: 1,

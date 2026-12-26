@@ -589,6 +589,7 @@ export function bootGameSystems(ctx) {
     "botPursuit", "gateToll", "leadChime", "fullBasket",
     "wetWheels", "zoneMove", "beltReverse", "bananaReturn", "cameraBreak",
     "bananaLaunch", "armorRepair", "zoneEntry",
+    "garyGloat", "garyCharge", "earlCharge", "airBrake", "crateShipment",
     "basketLight", "basketHeavy", "basketSteal", "bank1", "bank2", "bank3",
   ]) AudioManager.registerSfx(key, soundUrl("gameplay/" + key + ".opus"));
   // * ZAN-BOLLARD-PT-1: dedicated edge-clang sample (Wyatt-supplied metal impact,
