@@ -5,7 +5,7 @@ import {sampleElevatorState} from "./cupElevatorShots.js";
 // Sample the approved beats and the physical blocking from the same clock.
 export function directLift(sequence){
   const timeline=gsap.timeline({paused:true});
-  const c={board:0,press:0,slide:0,look:0,player:0,copy:0,shut:0,close:0,brake:0,glance:0};
+  const c={board:0,press:0,slide:0,look:0,player:0,copy:0,shut:0,close:0,brake:0,glance:0,realization:0};
   for(const beat of sequence.beats)timeline.addLabel(beat.id,beat.startSec);
   function track(key,steps){
     let v=0;
@@ -17,13 +17,17 @@ export function directLift(sequence){
   track("board",[[0,2.29,6.28]]);
   track("press",[[5,.4,.38],[5.66,.54,0]]);
   track("slide",[[8.4,.82,.67]]);
-  track("player",[[11.67,.13,.149],[11.8,.21,.036]]);
-  track("copy",[[12.23,.13,.149],[12.36,.21,.036]]);
+  // The adjustment settles back onto the bridge, and Kevin copies even
+  // the little bounce a beat later.
+  const adjust=start=>[[start,.13,.149],[start+.13,.18,.011],[start+.31,.11,.05],[start+.42,.12,.036]];
+  track("player",adjust(11.67));
+  track("copy",adjust(12.23));
   track("look",[[12.7,1.28,.48],[16.21,.52,0]]);
   track("brake",[[16.2,.16,.13],[16.36,.23,-.064],[16.59,.36,0]]);
   track("shut",[[20.63,.42,.38],[21.23,.53,0]]);
   track("close",[[20.95,.07,1],[21.37,.09,0]]);
   track("glance",[[3,.53,.43],[4.13,.39,0],[22.69,.52,-.38],[24.27,.44,0]]);
+  track("realization",[[19.08,.39,.48],[19.62,.49,1]]);
   function renderAt(time){
     const t=Math.min(sequence.duration,Math.max(0,time));
     const state=sampleElevatorState(sequence,t);

@@ -33,8 +33,14 @@ it("times the HELP switch, copied glasses, Karen pressing CLOSE before the doors
   expect(at(5.41).elevator.emergencyLit).toBe(true);
   expect(at(11.8).player).toBe(at(12.36).copy);
   expect(at(11.8).copy).toBe(0);
+  for(const t of [11.86,11.98,12.09,12.21])
+    expect(at(t).player).toBeCloseTo(at(t+.56).copy,5);
+  expect(at(11.98).player).toBeLessThan(at(12.09).player);
   expect(at(14).look).toBe(.48);
   expect(at(19.6).elevator.doorOpen).toBe(1);
+  expect(at(19.08).realization).toBe(0);
+  expect(at(19.6).realization).toBeCloseTo(.48);
+  expect(at(20.2).realization).toBe(1);
   expect(at(20.6).shut).toBe(0);
   expect(at(21.1).shut).toBe(.38);
   expect(at(21.8).shut).toBe(0);
