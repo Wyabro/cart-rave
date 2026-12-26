@@ -1,3 +1,4 @@
+import { playSfx } from "../audioManager.js";
 import { zoneSparks } from "../effects/contactFx.js";
 import { showArenaPulse } from "../effects/koPulse.js";
 // MODE-01 floor decals. The scoring boundary is the centre of the bright rim.
@@ -301,6 +302,7 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   }
   const { group, reflection, active, next, pointer, label } = ensureZone(radiusM);
   if (group.parent === scene && lastZone != null && view.index !== lastZone) {
+    if (view.index != null && view.index > lastZone) playSfx("zoneMove", undefined, { volume: .75 });
     zoneSparks(scene, view, radiusM);
     showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, view.closingShift ? 0xffc83d : 0x20efff);
   }

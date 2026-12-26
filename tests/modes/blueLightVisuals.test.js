@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { playSfx } from "../../src/audioManager.js";
 import { clearArenaPulse, prepareArenaPulse, stepArenaPulse } from "../../src/effects/koPulse.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { prepareBlueLightVisuals, updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
+
+vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn() }));
 
 function mockCanvas() {
   const noop = () => {};
@@ -91,9 +94,12 @@ it("pulses once on relocation, at the new floor height, without smoke", async ()
     expect(zone.visible).toBe(true);
     expect(flags()).toEqual(before);
     expect(pulse.visible).toBe(false);
+    updateBlueLightVisuals({ ...view, warnRemainingMs: 45, nextX: 6, nextZ: 7 }, scene, 55, 8);
+    expect(playSfx).not.toHaveBeenCalled();
     view.index = 1;
     view.zoneY = 3;
     updateBlueLightVisuals(view, scene, 100, 8);
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("zoneMove", undefined, { volume: .75 });
     expect(pulse.visible).toBe(true);
     expect(pulse.position.toArray()).toEqual([2, 3.09, 4]);
     expect(pulse.children[0].visible).toBe(false);
@@ -103,6 +109,7 @@ it("pulses once on relocation, at the new floor height, without smoke", async ()
     updateBlueLightVisuals(null, scene, 900, 8);
     view.index = 0;
     updateBlueLightVisuals(view, scene, 1000, 8);
+    expect(playSfx).toHaveBeenCalledTimes(1);
     expect(pulse.visible).toBe(false);
   } finally {
     updateBlueLightVisuals(null, scene, 1100, 8);

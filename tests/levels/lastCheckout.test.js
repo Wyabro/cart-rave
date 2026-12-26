@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import * as audio from "../../src/audioManager.js";
 
 vi.mock("../../src/physics/rapierInstance.js", () => ({
   RAPIER: {
@@ -385,6 +386,8 @@ describe("multiplayer belt sync & surface gating", () => {
         ...spray.instanceMatrix.array];
       const sign = hostScene.getObjectByName("checkout-final-sale");
       const now = vi.spyOn(performance, "now");
+      const play = vi.spyOn(audio, "playSfx").mockReturnValue(7);
+      const stop = vi.spyOn(audio, "stopSfx").mockImplementation(() => {});
       // Both inbound lanes chase in pairs. The first step wraps around the row.
       const lamps = hostScene.getObjectsByProperty("name", "checkout-lamps");
       const lit = () => lamps.filter(lamp => lamp.visible);
@@ -402,6 +405,23 @@ describe("multiplayer belt sync & surface gating", () => {
           }
         }
       }
+      expect(play).not.toHaveBeenCalled();
+      const at = ms => {
+        now.mockReturnValue(startedAtMs + ms - performance.timeOrigin);
+        hostLevel.update();
+      };
+      // Brake once before the turn. Don't repeat at the flip or start a late shift.
+      for (const ms of [14000, 14024, 15000, 29800]) at(ms);
+      expect(play).toHaveBeenCalledExactlyOnceWith("beltReverse", undefined, { volume: .84 });
+      at((FINAL + 6.5) * 1000);
+      expect(play).toHaveBeenCalledTimes(2);
+      GameState.resetRoundToLobby();
+      hostLevel.update();
+      expect(stop).toHaveBeenCalledWith("beltReverse", 7);
+      GameState.setRoundPhase("running");
+      GameState.setRoundStartedAtMs(startedAtMs);
+      at((FINAL + 6.5) * 1000);
+      expect(play).toHaveBeenCalledTimes(3);
       now.mockReturnValue(startedAtMs + (FINAL + 4) * 1000 - performance.timeOrigin);
       hostLevel.update();
       expect(lit().map(l => l.count)).toEqual([16,16,16,16]);
