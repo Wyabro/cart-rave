@@ -151,9 +151,15 @@ async function scenarioRoundflow(browser, baseUrl, tally) {
       podium?.winnerSlotIndex === controlled,
       `winnerSlot=${podium?.winnerSlotIndex} expected=${controlled} reason=${podium?.endReason}`,
     );
-    const results = await page.evaluate(() =>
-      /** @type {any} */ (window).__ccDiag.events().filter((e) => e.ch === "announcer").map((e) => e.type),
-    );
+    // A match replay can occupy the first six seconds of podium. Victory
+    // belongs to the winner shot that follows it, just as in the network rig.
+    const readCalls = () =>
+      /** @type {any} */ (window).__ccDiag.events().filter((e) => e.ch === "announcer").map((e) => e.type);
+    const results = await waitForState(page, (calls) => calls.includes("victory") || calls.includes("defeat"), {
+      read: readCalls,
+      timeout: 8_000,
+      label: "solo-PA-result",
+    }).catch(() => page.evaluate(readCalls));
     tally.check(
       "PA fires the victory callout for the local winner",
       results.includes("victory"),
