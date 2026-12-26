@@ -18,7 +18,7 @@ import {
   getBasketUnlockStatus, isDevUnlockAll,
 } from "../stores/unlockStore.js";
 import { BASKET_UNLOCKS, PATTERN_UNLOCKS, SUNGLASSES_UNLOCKS, rarityRank } from "../unlockConfig.js";
-import { buy, getBalance } from "../stores/wallet.js";
+import { buy, getBalance, hasBought } from "../stores/wallet.js";
 import { employeePortrait } from "./employeePortrait.js";
 import { wireLockerCamera } from "./lockerCameraControls.js";
 import "./styles/locker.css";
@@ -444,7 +444,7 @@ export function createLocker(root, { preview, render, close }) {
     const look = shown();
     if (offer) {
       // Points are gone once spent, so buying takes a second press.
-      const { key } = offer;
+      const { key, price } = offer;
       if (confirming !== key) {
         confirming = key;
         return draw();
@@ -452,7 +452,9 @@ export function createLocker(root, { preview, render, close }) {
       confirming = "";
       const bought = buy(key);
       draw();
-      if (!bought) describe("Could not buy", "Check your save storage.");
+      if (!bought && !hasBought(key)) {
+        describe("Could not buy", getBalance() < price ? "Not enough Store Credit." : "Check your save storage.");
+      }
       return;
     }
     if (!ownsLook(look)) return;

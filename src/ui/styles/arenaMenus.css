@@ -236,7 +236,7 @@ html:root #cr-root {
     .lk-redacted,.lk-staff .cr-lk-item { padding:4px; font-size:11px }
     .lk-turn { right:3px }
     .lk-turn button { min-height:44px }
-    .lk-turn button[data-turn="0"] { font-size:9px }
+    .lk-turn button[data-view-reset] { font-size:9px }
   }
 }
 @media(max-width:700px) {

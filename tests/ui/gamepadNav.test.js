@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { setInputMode, setUiMode } from "../../src/input.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "../../src/ui/gamepadTextEntry.js";
+import { wireStepper } from "../../src/ui/menuStepper.js";
 
 const hapticRef = vi.hoisted(() => ({
   hapticMenuConfirm: vi.fn(),
@@ -405,6 +406,39 @@ describe("held controller menu navigation", () => {
     expect(arena).not.toHaveBeenCalled();
   });
 
+  it("applies the LT/RT trigger deadzone (> 0.08) for Locker camera zoom and input-mode switching", () => {
+    show("cr-customize-screen");
+    const locker = document.getElementById("cr-customize-screen");
+    const events = [];
+    locker.addEventListener("locker-camera", (event) => events.push(/** @type {CustomEvent} */ (event).detail));
+
+    const padWithTriggers = (lt, rt) => {
+      const pad = makePad();
+      pad.buttons[6] = { pressed: false, value: lt };
+      pad.buttons[7] = { pressed: false, value: rt };
+      return pad;
+    };
+
+    // Resting analog noise at or below 0.08 must not zoom or flip input mode.
+    padRef.pad = padWithTriggers(0.05, 0.08);
+    frame();
+    expect(events.at(-1).zoom).toBe(0);
+    expect(setInputMode).not.toHaveBeenCalled();
+
+    // Deliberate RT pull (> 0.08) zooms in and switches to gamepad mode.
+    padRef.pad = padWithTriggers(0.04, 0.4);
+    frame();
+    expect(events.at(-1).zoom).toBeCloseTo(0.4);
+    expect(setInputMode).toHaveBeenCalledWith("gamepad");
+
+    // Deliberate LT pull (> 0.08) zooms out.
+    vi.mocked(setInputMode).mockClear();
+    padRef.pad = padWithTriggers(0.25, 0);
+    frame();
+    expect(events.at(-1).zoom).toBeCloseTo(-0.25);
+    expect(setInputMode).toHaveBeenCalledWith("gamepad");
+  });
+
   it("leaves the pad to the mounted training frame", () => {
     document.body.insertAdjacentHTML("beforeend", '<div id="cr-howto-screen" style="display:flex"><button id="cr-howto-back">Menu</button><iframe></iframe></div>');
     const back = clickSpy("cr-howto-back");
@@ -773,6 +807,48 @@ describe("LB/RB arena paging", () => {
   it("RB alone flips input mode to gamepad from the nav loop", () => {
     press(BTN.rb);
     expect(setInputMode).toHaveBeenCalledWith("gamepad");
+  });
+
+  it("LB/RB on a wireStepper #cr-step-arena keeps focus and navIndex on PLAY and FRIENDS", () => {
+    document.getElementById("cr-context-arena").outerHTML = `
+      <div class="cr-step" id="cr-step-arena" role="slider" tabindex="0">
+        <button type="button" id="cr-arena-prev" data-step="-1" data-nav-skip="1" tabindex="-1">◂</button>
+        <span class="cr-step-val">SUNDIAL</span>
+        <button type="button" id="cr-arena-next" data-step="1" data-nav-skip="1" tabindex="-1">▸</button>
+      </div>`;
+    const friendsBtn = document.createElement("button");
+    friendsBtn.className = "cr-cmd";
+    friendsBtn.id = "friends-btn";
+    friendsBtn.textContent = "FRIENDS";
+    const playBtn = document.getElementById("play-btn");
+    playBtn.insertAdjacentElement("afterend", friendsBtn);
+
+    const step = vi.fn();
+    const arenaRow = document.getElementById("cr-step-arena");
+    wireStepper(arenaRow, step);
+
+    // Seed gamepad ring onto PLAY (index 0).
+    pressKey("ArrowDown");
+    expect(document.activeElement).toBe(playBtn);
+    expect(playBtn.classList.contains("gamepad-focused")).toBe(true);
+
+    press(BTN.rb);
+    press(BTN.lb);
+    expect(step.mock.calls.map(([dir]) => dir)).toEqual([1, -1]);
+    expect(document.activeElement).toBe(playBtn);
+    expect(playBtn.classList.contains("gamepad-focused")).toBe(true);
+    expect(arenaRow.classList.contains("gamepad-focused")).toBe(false);
+
+    // D-pad Down advances from PLAY → FRIENDS (navIndex did not desync to #cr-step-arena).
+    press(BTN.down);
+    expect(document.activeElement).toBe(friendsBtn);
+    expect(friendsBtn.classList.contains("gamepad-focused")).toBe(true);
+
+    press(BTN.rb);
+    press(BTN.lb);
+    expect(step.mock.calls.map(([dir]) => dir)).toEqual([1, -1, 1, -1]);
+    expect(document.activeElement).toBe(friendsBtn);
+    expect(friendsBtn.classList.contains("gamepad-focused")).toBe(true);
   });
 
 });

@@ -29,7 +29,12 @@ async function launch(check, earlyPanel = null) {
         const splash = document.getElementById("cr-boot-splash");
         if (!splash) throw new Error(name + " missed the splash overlap");
         if (!splash.classList.contains("cr-load--exit")) return false;
-        document.querySelector('[data-action="' + name + '"]').click();
+        if (name === "challenges") {
+          document.querySelector('[data-action="customize"]').click();
+          document.getElementById("cr-challenges-open").click();
+        } else {
+          document.querySelector('[data-action="' + name + '"]').click();
+        }
         if (document.getElementById("cr-" + name + "-screen").getAttribute("aria-hidden") !== "false") {
           throw new Error(name + " did not open during splash exit");
         }
@@ -52,6 +57,10 @@ if (process.argv.includes("--early-panels")) {
       assert.ok(await screen.isVisible(), panel);
       await page.keyboard.press("Escape");
       await screen.waitFor({ state: "hidden" });
+      if (panel === "challenges") {
+        await page.keyboard.press("Escape");
+        await page.locator("#cr-customize-screen").waitFor({ state: "hidden" });
+      }
       await page.locator("[data-cmd=solo-page]").click({ trial: true });
       console.log("Early panel passed", manifest.bundle, panel);
     }, panel);
@@ -64,7 +73,7 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 11);
+  assert.equal(await baskets.locator(".lk-lock, .lk-price").count(), 11);
   await baskets.locator('[data-item="jackpot"]').click();
   assert.equal(await page.locator("#cr-customize-done").isDisabled(), true);
   assert.equal(await page.locator("#lk-save, [data-tab=hooks]").count(), 0);
@@ -82,7 +91,7 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 4);
+  assert.equal(await baskets.locator(".lk-lock, .lk-price").count(), 4);
   assert.equal(await baskets.locator('[aria-pressed="true"]').getAttribute("data-item"), "jackpot");
   expected.basket = "clean-up";
   await baskets.locator('[data-item="clean-up"]').click();

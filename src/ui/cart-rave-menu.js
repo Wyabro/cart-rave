@@ -916,6 +916,22 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     wireMenuPressFeedback(customizeBackBtn);
   }
 
+  function isChallengesScreenOpen() {
+    return Boolean(
+      challengesScreen
+      && challengesScreen.style.display === "flex"
+      && challengesScreen.getAttribute("aria-hidden") !== "true",
+    );
+  }
+
+  function isSettingsScreenOpen() {
+    return Boolean(
+      settingsScreen
+      && settingsScreen.style.display === "flex"
+      && settingsScreen.getAttribute("aria-hidden") !== "true",
+    );
+  }
+
   /**
    * Closes whichever overlay screen is currently visible.
    * Priority: How To Play → Challenges → Settings → Customize.
@@ -931,15 +947,15 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       closeHowToScreen({ userDismissed: true });
       return true;
     }
-    if (challengesScreen?.style.display === 'flex') {
+    if (isChallengesScreenOpen()) {
       closeChallengesScreen();
       return true;
     }
-    if (settingsScreen?.style.display === 'flex') {
+    if (isSettingsScreenOpen()) {
       closeSettingsScreen();
       return true;
     }
-    if (customizeScreen?.style.display === 'flex') {
+    if (isCustomizeScreenOpen()) {
       closeCustomizeScreen();
       return true;
     }
@@ -1087,6 +1103,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   function closeChallengesScreen() {
     if (!challengesScreen) return;
     stopChallengesRestockTimer();
+    if (!isChallengesScreenOpen()) return;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -1180,7 +1197,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 
   function closeSettingsScreen() {
     clearInterval(rumblePoll);
-    if (!settingsScreen) return;
+    if (!settingsScreen || !isSettingsScreenOpen()) return;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -2022,6 +2039,15 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     }
   }
 
+  /** @param {{ preview?: boolean }} [opts] */
+  function clearBrowseLevel({ preview = false } = {}) {
+    if (!browseLevelId) return;
+    browseLevelId = null;
+    setMenuBrowseLevel(null);
+    updateArenaPager();
+    if (preview) scheduleMenuLevelPreview();
+  }
+
   /** @param {string} page @param {{ focus?: string | null }} [opts] `focus` is a data-cmd. Null leaves focus alone. */
   function showMenuPage(page, { focus = null } = {}) {
     menuPage = page in MENU_PAGES ? page : "home";
@@ -2046,6 +2072,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     const index = Math.max(0, cmdButtons.findIndex((el) => el.dataset.cmd === focus));
     cmdIndex = -1;
     setMenuSelection(index, { silent: true });
+    if (menuPage === "home") clearBrowseLevel({ preview: true });
     syncSetup();
     updateHintBar();
     if (focus) cmdButtons[index]?.focus({ preventScroll: true });
@@ -2061,7 +2088,6 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   function closeMenuPage() {
     if (menuPage === "home") return false;
     // Leaving a locked arena on screen would name one arena and preview another.
-    if (browseLevelId) selectLevel(state.level);
     showMenuPage("home", { focus: menuPage + "-page" });
     setMenuLogo3dSuspended(false);
     return true;
@@ -3000,6 +3026,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     hide() {
       stopMenuLoopsAndTimers();
       clearHowToAttract();
+      clearBrowseLevel();
       closeCustomizeScreen({ release: true });
       closeHowToScreen();
       closeChallengesScreen();
@@ -3011,9 +3038,9 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       if (root) root.style.display = 'none';
     },
     show({ fromBootSplash = false } = {}) {
-      // initMenu already presented the menu. A player can open a panel during
-      // the splash fade. Replaying the entrance would dismiss it and steal focus.
-      if (fromBootSplash && isMenuOverlayOpen()) return;
+      // initMenu already presented the menu. A player can open a panel or sub-page
+      // during the splash fade. Replaying the entrance would dismiss it and steal focus.
+      if (fromBootSplash && (isMenuOverlayOpen() || menuPage !== "home")) return;
       // The splash can finish after a player has already entered Shift Cups.
       // Closing the other overlays here also blurs the focused station.
       const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]");
@@ -3033,9 +3060,9 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       renderChallengesPanel();
       updateChallengesBadge();
       wireAllMenuPressFeedback();
+      showMenuPage("home");
       playMenuEntrance();
       startMenuAnimations();
-      showMenuPage("home");
       applyHowToAttract();
       if (inCupMenu) return;
       window.CartRave?.setMenuCartPreviewSuspended?.(false);

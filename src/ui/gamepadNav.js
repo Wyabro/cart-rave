@@ -399,7 +399,7 @@ function updateNav(now = performance.now()) {
       if (tab instanceof HTMLButtonElement) { tab.click(); tab.focus(); }
     }
     const push = i => Math.abs(gp.axes[i] || 0) > .2 ? gp.axes[i] : 0;
-    const pull = i => gp.buttons[i]?.value || 0;
+    const pull = i => { const v = gp.buttons[i]?.value || 0; return v > 0.08 ? v : 0; };
     const camera = { yaw: push(2), pitch: -push(3), zoom: pull(7) - pull(6), reset: isPressed(11) && !prevDpad.rs };
     if (camera.yaw || camera.pitch || camera.zoom || camera.reset) setInputMode("gamepad");
     const dt = Math.min(50, Math.max(0, now - lastStickTime)) / 1000;
