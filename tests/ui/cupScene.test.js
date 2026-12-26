@@ -215,6 +215,16 @@ it("resumes the narrator and the tape together, then stops both on skip", async 
   }
 });
 
+it("keeps the opening within one frame of 75 seconds across uneven frame boundaries", async () => {
+  const done = playCupScene("opening");
+  await advance(0);
+  for (let t = 37; t < 75000; t += 37) await advance(37);
+  expect(dialog().dataset.shot).toBe("confirmed");
+  await advance(37);
+  expect(dialog()).toBeNull();
+  await done;
+});
+
 async function reachOffer() {
   await advance(0);
   for (const shot of cupShots("opening", {})) {

@@ -147,8 +147,11 @@ export function playCupScene(scene, options = {}) {
             if (!spoken && shots[index].line && dt > .25) elapsed = Math.min(elapsed, shots[index].at);
           }
           if (elapsed >= shots[index].duration) {
+            // Keep the 75-second opening on one clock. Discard excess
+            // time after a stall so the new shot still gets its first frame.
+            const carry = scene === "opening" && dt <= .25;
+            elapsed = carry ? elapsed - shots[index].duration : 0;
             if (++index === shots.length) return finish();
-            elapsed = 0;
             entered = spoken = false;
           }
           const shot = shots[index];
@@ -183,8 +186,8 @@ export function playCupScene(scene, options = {}) {
           }
           view.render(shot, elapsed, Math.min(dt, .1));
           if (cut) {
-            prev = Math.max(prev, performance.now());
-            sound?.cue(shot.id, 0, shot);
+            if (scene !== "opening") prev = Math.max(prev, performance.now());
+            sound?.cue(shot.id, elapsed, shot);
           }
           slate.remove();
         }

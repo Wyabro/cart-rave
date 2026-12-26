@@ -22,6 +22,8 @@ Complete the Chapter 1 test first. Then resume the numbered Steam order. Start t
 
 Prepare hardware now. Repeat affected checks after a build change. No external sessions scheduled. The December 22 comparison build 82dd17c3 / BFRn3dA6 supersedes 48f8d3cf / BB4YfLfh. Neither covers the latest changes.
 
+**CH1-FILM · In progress · Codex.** Outcome | Refine Another Day at Work in 75 seconds with the family photo, arena promotion, decision, new audio and break room transition. Owned files | Opening stage, tape, sound, scene preload and menu entry, related assets, capture scripts, tests and production notes. Invariants | Preserve the player's look, receipt, line IDs, skips, standalone replays, accessibility, saves and gameplay. Proof | Verify first visit, replay, skips, sound, timing and all three cuts, then review with Wyatt.
+
 ### Current work
 
 **RAM-NITRO · Review · Codex.** Outcome | Applied the [gentler nitro ramp](docs/planning/bot-behavior.md#ram-nitro) between 2 and 4 m/s. Owned files | src/simulation.js, tests/physics/ramClash.test.js, tests/rapier-live/ramCoasting.mjs, TASKS.md, PLAYTEST.md, docs/{planning/bot-behavior,reference/physics-and-networking}.md. Invariants | Preserved ordinary rams, taps, hard launches, clashes, hard-hit cues and host authority. Proof | 880 results matched the preview. All 167 hard nitro hits kept their force, speed, distance and feedback. Build, typecheck, 4,463 tests, four replay fixtures and both Chrome bot replays passed. Open | [Solo feel check](PLAYTEST.md).
