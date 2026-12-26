@@ -14,15 +14,27 @@ export async function prepareCupVoices(shots, signal) {
   const patrol=shots[0]?.zeroTolerance;
   const night=NIGHT_SCORES[shots[0]?.music?.[0]];
   const lift=shots[0]?.timeline?.destination==="rooftop";
-  const score = lift || fanfare || patrol || night || shots.some(shot => shot.tape != null)
-    ? fetch(publicUrl(night?night:lift?"sounds/cup/PP06-ascent.opus":patrol?"sounds/cup/UB01-patrol.opus":fanfare?"sounds/cup/PP03-fanfare.opus":"sounds/cup/orientation-score.opus"), { signal }).then(async response => {
+  const opening=shots[0]?.opening;
+  const score = night || (lift ? "sounds/cup/PP06-ascent.opus" : patrol ? "sounds/cup/UB01-patrol.opus"
+    : fanfare ? "sounds/cup/PP03-fanfare.opus" : opening ? "sounds/cup/orientation-score.opus" : null);
+  async function stem(path, field, applies) {
+    if (!path) return;
+    try {
+      const response = await fetch(publicUrl(path), { signal });
       if (!response.ok) throw Error(String(response.status));
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (!signal.aborted) for (const shot of shots) if (lift || night || shot.zeroTolerance || shot.principle || (shot.dennis && shot.startSec<9) || shot.tape != null) shot.score = buffer;
-    }).catch(error => {
-      if (!signal.aborted) console.warn("[Shift Cups] Missing scene score", error);
-    }) : null;
-  await Promise.all([score, ...shots.map(async shot => {
+      if (!signal.aborted) for (const shot of shots) if (applies(shot)) shot[field] = buffer;
+    } catch (error) {
+      if (!signal.aborted) console.warn("[Shift Cups] Missing " + path, error);
+    }
+  }
+  const stems = [stem(score, "score", shot => lift || night || shot.zeroTolerance || shot.principle
+    || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
+  if (opening) {
+    stems.push(stem("sounds/cup/orientation-effects.opus", "foley", () => true),
+      stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
+  }
+  await Promise.all([...stems, ...shots.map(async shot => {
     if (!shot.line) return;
     try {
       const response = await fetch(publicUrl("sounds/cup/" + shot.line + ".opus"), { signal });
@@ -80,6 +92,43 @@ export function createCupSceneSound() {
     cue(id, offset = 0, shot = null) {
       if (ctx.state !== "running") return;
       const picture = shot?.pictureDuration ?? shot?.duration;
+      // The previous picture can hold for a longer take. Seek each cut from
+      // its own mark, including a resume in the middle of a recorded effect.
+      if (shot?.opening) {
+        const segment = (buffer, bus, mark, delay = 0) => {
+          const start = Math.max(offset, delay);
+          const from = mark + start - delay;
+          const length = Math.min(picture - start, (buffer?.duration ?? 0) - from);
+          if (!buffer || length <= 0) return;
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          const at = ctx.currentTime + start - offset;
+          const edge = Math.min(.006, length / 2);
+          const gain = ctx.createGain();
+          gain.connect(bus);
+          gain.gain.setValueAtTime(0, at);
+          gain.gain.linearRampToValueAtTime(1, at + edge);
+          gain.gain.setValueAtTime(1, at + length - edge);
+          gain.gain.linearRampToValueAtTime(0, at + length);
+          play(source, gain, at, from);
+          source.stop(at + length);
+        };
+        segment(shot.foley, groups.sfx, shot.startSec);
+        if (shot.score) segment(shot.score, groups.music, shot.tape ?? 27);
+        if (shot.hall) segment(shot.hall, groups.voice, 0, 1.65);
+        // Retain the brochure motif and the store's electronic signals.
+        if (id === "brochure") [440,523,494,330].forEach((hz,i) => {
+          if (i*.68 + .1 > offset) note(hz,2.5,.032,Math.max(0,i*.68-offset),hz,true);
+        });
+        if (id === "transfer") for (let i=0;i<6;i++) {
+          if (.22+i >= offset) note(935,.25,.04,.22+i-offset);
+        }
+        if (id === "register") {
+          if (offset <= 2.42) note(880,.53,.079,2.42-offset);
+          if (offset <= 2.6) note(1318,.83,.061,2.6-offset);
+        }
+        return;
+      }
       const musicAt=shot?.night&&shot.music?shot.music[1]+shot.startSec:shot?.timeline?.replay?24.9:shot?.timeline||shot?.zeroTolerance||shot?.principle||shot?.dennis?shot.startSec:shot?.tape;
       if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
@@ -364,73 +413,6 @@ export function createCupSceneSound() {
         }
         if(id==="coffee"){scrape(.06,.36,.17,.45);straw(.02);straw(1.58);}
         return;
-      }
-      if (id === "sunset") {
-        scrape(.36,1.62,.2,.97);
-        scrape(2.22,2.43,.063,.82);
-        fx(4.57,235,.13,.095,74);
-        fx(.46, 94, 2.6, .075, 213);
-        fx(.72, 660, .92, .052);
-        fx(1.12, 494, 1.32, .045);
-      }
-      if (id === "brochure") {
-        if (!offset) [440,523,494,330].forEach((hz,i)=>note(hz,2.5,.032,i*.68,hz,true));
-        // The air vent briefly sounds like surf as the horizon fills the frame.
-        scrape(3,3,.21,.92);
-      }
-      if (id === "doors") {
-        // The shopper stays off camera. Fabric rustles, then the handle creaks.
-        scrape(.06,.31,.105,.74);
-        fx(.37,315,.12,.069,174);
-        fx(.49, 945, .28, .039, 370);
-        fx(1, 184, 1.5, .083, 54);
-        fx(2.39, 88, .18, .22, 33);
-      }
-      if (id === "cassette") {
-        fx(.43, 290, .8, .059, 184);
-        fx(1.22, 162, .15, .17, 36);
-      }
-      if (id === "orientation") fx(1.79, 1245, .61, .046);
-      if (id === "transfer") {
-        fx(1.66,106,.91,.085,332);
-        scrape(1.66,.8,.11,.91);
-        fx(2.47,187,.18,.17,43);
-        scrape(3.24,2.6,.27,.98);
-        for (let i=0;i<6;i++) fx(.22+i, 935, .35, .051);
-      }
-      if (id === "family" || id === "portrait") {
-        const at = id === "family" ? 5.2 : 1.1;
-        fx(at, 820, .07, .086, 125);
-        fx(at+.08, 182, .12, .095, 35);
-        fx(at+.2, 1245, .61, .046);
-      }
-      if (id === "alone") {
-        scrape(2.08,1.43,.19,.965);
-        fx(3.69,712,.16,.041,260);
-      }
-      if (id === "review" || id === "notice" || id === "thanks") {
-        const start=id==="thanks" ? .78 : id==="notice" ? .18 : 0;
-        for (let row=0;row<(id==="review" ? 5 : 1);row++) {
-          scrape(start+row*1.45,.25,.082,.56);
-          for (let j=0;j<9;j++) fx(start+row*1.45+j*.026,480+j*31,.064,.038,111);
-        }
-        if (id === "thanks") {
-          scrape(.04,.49,.28,.94);
-          fx(.42,1021,.17,.053,258);
-          fx(.48,180,.22,.18,34);
-          fx(1.06,385,.13,.16,68);
-        }
-      }
-      if (id === "register") {
-        scrape(.1,.82,.2,.96);
-        fx(2.32,184,.19,.18,40);
-        fx(2.42,880,.53,.079);
-        fx(2.6,1318,.83,.061);
-      }
-      if (id === "confirmed" && !offset) {
-        [392,494,587,784].forEach((hz,i)=>note(hz,1.5,.054,i*.17,hz,true));
-        fx(2.45, 421, .36, .079, 74);
-        fx(2.8, 144, .19, .14, 46);
       }
       if(shot?.timeline){
         if(id==="enter"){

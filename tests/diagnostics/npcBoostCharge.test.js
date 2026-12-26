@@ -170,6 +170,12 @@ describe("NPC-ABORT-BURST-1 charge abort", () => {
     expect(resolveNpcChargeHold(npc, [target, npc])).toEqual({ boostHeld: false });
   });
 
+  it("cancels at fall entry even when the target is still within vertical reach", () => {
+    const target = makePoseCart({ x: 14, z: -6, y: -2.1 });
+    const npc = makePoseCart({ x: 14, z: 0, y: -0.25 });
+    expect(resolveNpcChargeHold(npc, [target, npc])).toEqual({ boostHeld: false, boostCancel: true });
+  });
+
   it("cancels when the locked target has fallen, even if yaw is clear", () => {
     const target = makePoseCart({ x: 14, z: -6, y: -20, extra: { isChargingBoost: false } });
     const npc = makePoseCart({ x: 14, z: 0 });

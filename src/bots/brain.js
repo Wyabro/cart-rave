@@ -19,6 +19,7 @@ import { _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNowMs } from "../ph
 import { _getSurfaceVelocity, _levelHazards, arenaSource, isOnSpawnBooth } from "../physics/arenaHazards.js";
 import { ARRIVE_M, getArenaMap } from "./arenaMap.js";
 import { canIdle, drive, pickRunUp } from "./driver.js";
+import { botTargetPosition } from "./targets.js";
 
 /** Checkout Rush: a bot carrying bags lets go of the pedal above this speed. */
 const LOADED_SPEED = Object.freeze({ easy: 13, medium: 19, hard: Infinity });
@@ -82,7 +83,7 @@ function takeRunUp(map, now, cart) {
  * Drives toward a goal that is already settled. See driver.js.
  * @param {ReturnType<typeof getArenaMap>} map
  */
-function driveToGoal(map, now, cart, allCarts, netSlots) {
+function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
   const p = _scratchPos;
   const ring = readZone(cart, p, _aiZoneObjective?.());
   if (ring.classic && !_aiDeliveryTarget && cart.aiTarget?.tactic !== "grudge") takeRunUp(map, now, cart);
@@ -97,7 +98,7 @@ function driveToGoal(map, now, cart, allCarts, netSlots) {
   // Bots hunt players. A ring is worth clearing of anyone, and some Cup rivals have scores to settle.
   const feuding = target.tactic === "feud" || target.tactic === "grudge";
   const isPrey = (other) => !ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human";
-  const move = drive(map, now, cart, allCarts, isPrey, ring.holding || (guarding && distance < 5));
+  const move = drive(map, now, cart, allCarts, isPrey, ring.holding || (guarding && distance < 5), lostTarget);
   if (cart.aiPlanEscaping) return { forward: move.forward, turn: move.turn };
   let forward = easeIntoZone(cart, ring, move.forward, Math.abs(move.yawError), yawFromQuaternion(_scratchRot));
   if (guarding && distance < 5 && Math.hypot(_scratchLinvel.x, _scratchLinvel.z) > distance * 2) forward = Math.min(forward, 0);
@@ -134,7 +135,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   ensureAiBehaviorState(cart);
 
   const map = getArenaMap();
+  // Check even between scheduled decisions. A paused bot drops the goal
+  // immediately and picks a new one when it starts driving again.
+  const targetSlot = cart.aiTarget?.targetSlot;
+  const lostTarget = !cart.aiTarget || (targetSlot != null && !botTargetPosition(allCarts?.[targetSlot]));
   if (now < cart.aiPauseUntilMs && canIdle(map)) {
+    if (lostTarget) cart.aiTarget = null;
     cart.aiDriveIntent = "patrol";
     cart.aiMotionAnchorMs = null;
     const idleWobble = Math.sin(now * 0.002 + (cart.slotIndex || 0)) * 0.12;
@@ -170,7 +176,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
 
   const slotIndex = cart.slotIndex || 0;
-  if (now >= cart.aiNextDecisionMs) {
+  if (lostTarget || now >= cart.aiNextDecisionMs) {
     cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
     cart.aiDriveIntent = cart.aiTarget.aiDriveIntent ?? "patrol";
     const pcfg = cart.aiPersonality;
@@ -202,5 +208,5 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
   }
 
-  return driveToGoal(map, now, cart, allCarts, netSlots);
+  return driveToGoal(map, now, cart, allCarts, netSlots, lostTarget);
 }

@@ -58,6 +58,7 @@ export function cupShots(scene, context) {
     }));
     case "opening": return openingTimeline.map(beat=>({
       ...shot(beat.id,beat.duration,"",beat.lineId??"",beat.lineAt??0),
+      opening:true, startSec:beat.startSec,
       ...(beat.tape==null?{}:{tape:beat.tape,pictureDuration:beat.duration}),
       ...(beat.id==="review"?{employee:cupPlayerName()}:{}),
     }));

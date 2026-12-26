@@ -12,6 +12,7 @@ import { createSurfaces } from "./opening-surfaces.js";
 import { createLighting } from "./opening-light.js";
 import { createFinish } from "./opening-finish.js";
 import { cast } from "./opening-actor.js";
+import { createOpeningDecision } from "./opening-decision.js";
 
 function tapePlayer(canvas,{reducedMotion,flashes,lines}){
   const panel=document.createElement("div");
@@ -61,8 +62,9 @@ function tapePlayer(canvas,{reducedMotion,flashes,lines}){
         if(!panel.hidden){pause(true);panel.hidden=true;}
         return false;
       }
-      if(current!==shot.id){
-        current=shot.id;
+      const still=shot.id==="offer"&&t<77/24?"team":shot.id;
+      if(current!==still){
+        current=still;
         card.src=publicUrl("cinematics/"+current+".webp");
         panel.hidden=false;
       }
@@ -97,11 +99,13 @@ export function createOpeningStage(canvas,context){
   const finish=createFinish(720,{reducedMotion:context.reducedMotion,impactFlashesEnabled:context.flashes});
   const tape=tapePlayer(canvas,context);
   const controller=new AbortController();
-  let actor,surfaces,closed=false;
+  let actor,surfaces,decision,closed=false;
   const ready=Promise.all([
     cast(loadPlayerCustomization(),true,true,controller.signal).then(a=>{if(closed)a.dispose();else actor=a;}),
     createSurfaces(cupPlayerName(),true).then(m=>{if(closed)m.dispose();else surfaces=m;})
-  ]);
+  ]).then(()=>{
+    if(!closed)decision=createOpeningDecision(actor.mesh,surfaces.screen,context.reducedMotion);
+  });
   function group(parent,at,yaw=0){
     const node=new T.Group();
     node.position.fromArray(at);node.rotation.y=yaw;parent.add(node);
@@ -131,12 +135,21 @@ export function createOpeningStage(canvas,context){
       lighting.ground(parent,p,k,"press" in s?s.press:0);
       actor.place(parent,p,yaw,k,s,false);
     });
-    lighting.apply(world,s,renderer,tube);
+    const glint=decision.apply(s);
+    lighting.apply(world,s,renderer,tube,glint);
     finish.prepare(world,s,renderer);
     lens.draw(world,camera,s,viewport);
   }
   return {
     ready,pause:tape.pause,renderAt,
+    async warm(shots,signal,deadline=Infinity){
+      // Exercise both sets and the reflective visor behind the loading slate.
+      for(const t of [3.5,42.5,62.4,0]){
+        if(closed||signal?.aborted||performance.now()>=deadline)return;
+        renderAt(t);
+        await new Promise(done=>setTimeout(done));
+      }
+    },
     render(shot,elapsed){
       if(tape.render(shot,elapsed))return;
       const frame=openingFrame(shot.id,elapsed,context);
@@ -146,6 +159,7 @@ export function createOpeningStage(canvas,context){
       if(closed)return;
       closed=true;
       controller.abort();
+      decision?.dispose();
       lens.dispose();tape.dispose();world.clear();actor?.dispose();surfaces?.dispose();
       finish.dispose();lighting.dispose();geometry.dispose();
       renderer.dispose();renderer.forceContextLoss();

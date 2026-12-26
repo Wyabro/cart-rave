@@ -438,12 +438,20 @@ export function createMenuPlayEntry(deps) {
     if (outcome || getCupScreenModel().showOpening) {
       stopMenuAttract();
       AudioManager.stopMenuMusic();
-      await showCupScene(outcome ? chapterOf(outcome.chapter)[outcome.outcome] : "opening", outcome ?? {});
-      if (!getMenuVisible()) return;
-      if (!outcome) {
-        await showCupScene("expression");
+      if (outcome) {
+        await showCupScene(chapterOf(outcome.chapter)[outcome.outcome], outcome);
         if (!getMenuVisible()) return;
-        finishCupOpening();
+      } else {
+        const intro = new AbortController();
+        try {
+          await showCupScene("opening", { hold: true, intro: intro.signal });
+          if (!getMenuVisible()) return lowerCurtain();
+          await showCupScene("expression", { intro: intro.signal });
+          if (!getMenuVisible()) return;
+          finishCupOpening();
+        } finally {
+          intro.abort();
+        }
       }
       startMenuBed();
       if (outcome) startMenuAttract();

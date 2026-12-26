@@ -93,13 +93,43 @@ This starts a local Worker on port 8974 and two Chrome contexts. Use an availabl
 
 `replay:bots` runs the bots again in Node on two 20-second hard matches: The Storerooms Classic and Cart Rave Blue Light. It fails if any bot steers, brakes or boosts differently. `replay:regression` and `qa` include it. Node and Chrome round sines differently in the last digits, so this check allows a difference of 1e-9 in the controls and keeps driving with the recorded ones. Night Shift, Sundial, Red Rock and The Last Checkout publish functions with their hazards, so check those in Chrome with `--ai`, which compares exactly.
 
-Recordings made before December 25, 2026 hold bots on rules the game no longer has. They still play back, but `--ai` reports a difference.
+Recordings made before December 25, 2026 hold bots on older rules. Recordings from before BOT-04 can also differ with `--ai` when a player falls. Use recorded controls to check the original physics separately.
 
 If you change how bots play on purpose, record the files it affects again with `--fast --difficulty=hard` and 1200 steps, and write down why.
 
 The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
 
 Scope is fixed-step simulation. The game supplies scoring, mode events, round transitions, frame inputs and other changes between steps. Test these systems separately. Keep the browser, Rapier version and variant matched. The runner rejects incompatible physics versions and timesteps. Cross-platform equality is unproven. Capture allocates per-step data in the developer process. Use normal sessions for frame-rate tests.
+
+### BOT-04 · Falling targets
+
+Both Hard fixtures at `5442c4cd` passed with the original bots. With BOT-04, both still reproduced all 1,200 steps using recorded controls. Rerunning the AI first changed its reads at these steps.
+
+- **The Storerooms Classic, step 471.** Slot 2 dropped the player at Y = −2.165 m with 160 ms left before its next decision. The new recording exercises repeated pit entries. The local scripted player aimed at (20, −20) on steps 43–450 and held off on boosting through step 450. Slots 2 and 3 both dropped the player at step 102.
+- **Cart Rave Blue Light, step 305.** Slot 1 skipped two random aim offsets for a player at Y = −3.481 m and read the zone earlier. The new recording uses the standard scripted player.
+
+Both new recordings used `--fast --difficulty=hard` for 1,200 steps with the BOT-04 edits on top of the recorded Git revision. Each matched all 3,600 bot decisions in Node and passed Chrome `--ai`. The playback checks and tolerances are unchanged.
+
+### REPLAY-663 · Storerooms spill bounce
+
+**The recorder misses the bounce of themed basket items.** [Basket spills](../../src/effects/basketVisuals.js#L1317) set each collider's size and restitution (how much it bounces). The [recorder](../../scripts/replay/driver.mjs#L120) and [player](../../scripts/replay/play.mjs#L34) only handle the size. In this recording, every newly used item kept the pool's 0.34 bounce during playback. The [Night Shift basket](../../src/effects/basketReactions.js#L50) uses 0.74 for the cone and 0.12 for the toolbox and barricade.
+
+**Why cart 0 first differed at step 663.** Debris motion changed Rapier's collision search order. At the outer edge the cart met both the slope and the flat floor. In a trace of the failing step, continuous collision detection checked the floor first. With the missing bounces restored, it checked the slope first and then tested the floor over a shorter time interval. The floor hit estimate changed from 0.667914 to 0.668952 of the sweep. The cart traveled 0.194 mm farther along X, matching the recorded 7.677816867828369 m. All six velocity components were identical in both cases.
+
+**Original recording.** The file lacks per-item bounce data. For this diagnostic only, the basket ID, number of resized colliders, matching model layout and [toy names](../../src/effects/basketReactions.js#L312) identified the live settings. The relevant code and assets were unchanged between `5442c4cd` and `faaf9130`. Each test kept the original inputs and exact pose and state checks.
+
+| In-memory test | First cart difference |
+|---|---|
+| Original playback or explicit 0.34 on every item | Step 663, X = 7.6776227951049805 |
+| Restore only Sweet Tooth at step 120 | Same failure at 663 |
+| Restore only Night Shift at step 233 | None in 1,200 steps |
+| Restore all 20 settings, including later spills | None in 1,200 steps in Node and Chrome with bot decisions checked |
+
+**Independent capture.** A fresh 1,800-step Hard Classic run at `faaf9130` used Night Shift and Sweet Tooth baskets. A separate trace logged 32 actual bounce calls, including changes between steps. Standard playback first differed in the physics world at the spill on step 118 and in cart 0 at step 260. Reapplying the logged values reproduced every world checksum and all 30,920 individual item checks, both with recorded controls and with bot decisions recomputed.
+
+**Still open.** Record and replay `setRestitution` alongside `setHalfExtents` in order for both `ops` and `spillOps`. Keep the collider operation list explicit. Older recordings cannot generally identify missing settings. The separate step 5,259 recording predates the per-item bounce changes in `2b1c0a4a`.
+
+The original failing file is retained locally at `.diag-captures/fall-check26/new-storerooms.ccr` (SHA-256 `c99cf4f9d3bea6262d648c2eb086e4a04c8de97f100422b35d3fb207d3b0ef74`). Run `npm run replay:fixture -- .diag-captures/fall-check26/new-storerooms.ccr` from the main worktree to reproduce it. Local probes and logs are in `.diag-captures/replay663/` and `.diag-captures/r663-agent/`.
 
 ## REPLAY-01 self-review
 
