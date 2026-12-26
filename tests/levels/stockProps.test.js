@@ -1,5 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import draco from "draco3dgltf";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { loadStockProp, loadStockBatches } from "../../src/levels/stockProps.js";
@@ -106,6 +109,35 @@ describe("SimReady stock", () => {
       for (const item of owned) item.dispose();
       load.mockRestore();
     }
+  });
+
+  it("ships a usable tangent frame on every normal-mapped stock primitive", async () => {
+    // The structural validator cannot inspect attribute values inside Draco.
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+      "draco3d.decoder": await draco.createDecoderModule(),
+    });
+    const folder = new URL("../../public/models/simready/", import.meta.url);
+    const t = new T.Vector3(), n = new T.Vector3();
+    let checked = 0;
+    for (const file of readdirSync(folder).filter(name => name.endsWith(".glb"))) {
+      const doc = await io.readBinary(readFileSync(new URL(file, folder)));
+      for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) {
+        if (!part.getMaterial()?.getNormalTexture()) continue;
+        const tangent = part.getAttribute("TANGENT");
+        expect(tangent?.getType(), file).toBe("VEC4");
+        expect(tangent.getCount(), file).toBe(part.getAttribute("POSITION").getCount());
+        const values = tangent.getArray(), normals = part.getAttribute("NORMAL").getArray();
+        for (let i = 0; i < tangent.getCount(); i++) {
+          t.fromArray(values, 4 * i);
+          n.fromArray(normals, 3 * i);
+          if (!(Math.abs(t.length() - 1) < 0.001 && Math.abs(t.dot(n)) < 0.001 && Math.abs(values[i * 4 + 3]) === 1)) {
+            throw Error(`Invalid tangent in ${file} at vertex ${i}`);
+          }
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("ships original notices, per-use credits and embedded attribution for each game model", () => {

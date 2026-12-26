@@ -128,7 +128,7 @@ Use `npm run NAME` with a name below. Check [package.json](../package.json) for 
 |---|---|
 | Run the game and local server | `dev:local`, `dev`, `dev:party`, `dev:party:preview`, `dev:cart-clash`, `dev:next-level`, `desktop:dev` |
 | Build, preview or package locally | `build`, `preview`, `desktop:pack`, `zip:cg` |
-| [Inspect the bundle, models and menu accessibility](guides/dev-toolkit.md#local-build-checks) | `build:analyze`, `preview:analysis`, `models:validate`, `qa:a11y` |
+| [Inspect the bundle, models and menu accessibility](guides/dev-toolkit.md#local-build-checks) | `build:analyze`, `preview:analysis`, `models:tangents`, `models:validate`, `qa:a11y` |
 | Check code and run tests | `qa`, `check`, `test`, `typecheck`, `knip`, `prepare:party-do`, `test:party-do`, `health:check` |
 | Test gameplay and performance | `battery`, `gameharness`, `netharness`, `review:drive`, [`review:gpu`](planning/motion-blur.md#checks), `tabhidden`, `perf:profile`, `port:baseline` |
 | [Record, compare and verify replays](guides/replays.md) | `replay:record`, `replay:host`, `replay:play`, `replay:verify`, `replay:benchmark`, `replay:compare`, `replay:regression`, `replay:fixture` |

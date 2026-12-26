@@ -37,7 +37,8 @@ try {
     for (const rule of violations) console.log(`  ${rule.id} (${rule.impact}) ×${rule.nodes.length} — ${rule.help}`);
   }
 
-  await scan("Home", '[data-cmd="solo-page"]:enabled');
+  // The boot splash can finish while the menu text is still fading in.
+  await scan("Home", '#cr-root:not(.cr-menu-enter-pending) [data-cmd="solo-page"]:enabled');
   await click('[data-cmd="settings"]');
   for (const tab of ["audio", "graphics", "controls", "support"]) {
     const selector = `[data-settings-tab="${tab}"]`;

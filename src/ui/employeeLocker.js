@@ -82,12 +82,20 @@ function item(parent, id, text, icon, owned, selected, action, { price = 0, rari
   button.dataset.item = id;
   button.className = "cr-lk-item";
   button.setAttribute("aria-pressed", String(selected));
-  button.setAttribute("aria-label", [text, rarity, !owned && (price ? price + " Store Credit" : "Locked")].filter(Boolean).join(" · "));
+  const cost = !owned && price ? price.toLocaleString("en-US") : "";
+  const name = cost ? text + " " + cost + " Store Credit" : text;
+  button.setAttribute("aria-label", [name, rarity, !owned && !price && "Locked"].filter(Boolean).join(" · "));
   if (rarity) button.dataset.rarity = rarity;
-  button.innerHTML = icon + (owned ? "" : price ? `<b class="lk-price">${price.toLocaleString("en-US")}</b>` : lock);
+  button.innerHTML = icon + (!owned && !price ? lock : "");
   const label = document.createElement("span");
   label.textContent = text;
   button.append(label);
+  if (cost) {
+    const badge = document.createElement("b");
+    badge.className = "lk-price";
+    badge.textContent = cost;
+    button.append(" ", badge);
+  }
   button.addEventListener("click", action);
   parent.append(button);
   return button;

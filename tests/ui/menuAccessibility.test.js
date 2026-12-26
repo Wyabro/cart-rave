@@ -1,0 +1,44 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { afterEach, expect, it } from "vitest";
+
+const markup = readFileSync("index.html", "utf8").replace(/<link[^>]*>/g, "");
+const menu = () => new DOMParser().parseFromString(markup, "text/html");
+
+afterEach(() => {
+  document.body.replaceChildren();
+  localStorage.clear();
+});
+
+it("keeps the title named when the 3D logo replaces the text and names each Settings toggle with its state", () => {
+  const doc = menu();
+  expect(doc.getElementById("cr-title").getAttribute("aria-label")).toBe("Cart Clash");
+  for (const [id, name] of [["cr-settings-mute-btn", "MUTE ALL"], ["cr-show-fps", "SHOW FPS"],
+    ["cr-settings-rumble-btn", "VIBRATION"]]) {
+    const button = doc.getElementById(id);
+    const labels = button.getAttribute("aria-labelledby").split(" ").map(key => doc.getElementById(key));
+    expect(labels[0].textContent).toBe(name);
+    // The button's own visible ON/OFF text changes without rebuilding the settings row.
+    expect(labels[1]).toBe(button);
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  }
+});
+
+it("keeps each priced item's visible name and formatted cost together in its spoken label", async () => {
+  localStorage.setItem("cartRaveDevUnlocks", "off");
+  const root = menu().getElementById("cr-customize-screen");
+  document.body.append(root);
+  const { createLocker } = await import("../../src/ui/employeeLocker.js");
+  createLocker(root, { preview: () => null, render() {}, close() {} }).reset();
+  for (const tab of ["body", "sunglasses", "pattern", "basket"]) {
+    root.querySelector(`[data-tab="${tab}"]`).click();
+    const prices = root.querySelectorAll(`[data-section="${tab}"] .lk-price`);
+    expect(prices.length).toBeGreaterThan(0);
+    for (const price of prices) {
+      const button = price.closest("button");
+      const visible = button.textContent.replace(/\s+/g, " ").trim();
+      expect(button.getAttribute("aria-label")).toContain(visible + " Store Credit");
+      expect(button.getAttribute("aria-label")).toContain(button.dataset.rarity);
+    }
+  }
+});
