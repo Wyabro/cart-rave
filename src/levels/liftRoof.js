@@ -22,8 +22,11 @@ export function liftRoof({world,signal,pass,box,own},roof,steady){
     strike.add(new T.Mesh(own(new T.TubeGeometry(line,90,.136,5)),bolt));
   }
   if(pass===1)box(roof,0,-.25,0,44,.5,44,0x334657);
-  const ready=pass>1?import("./rooftop.js").then(({createRooftopScenery})=>{
-    if(!signal.aborted)arena=createRooftopScenery(stage,CONFIG,steady);
+  const ready=pass>1?import("./rooftop.js").then(async({createRooftopScenery,loadRooftopRotor})=>{
+    if(signal.aborted)return;
+    const rotor=await loadRooftopRotor(signal);
+    if(signal.aborted)return rotor?.dispose();
+    arena=createRooftopScenery(stage,CONFIG,steady,rotor);
   }):null;
   return {ready,dispose(){arena?.dispose();},pose(s){
     if(!arena)return;

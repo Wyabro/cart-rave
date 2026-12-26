@@ -11,6 +11,13 @@ import { looseMustache } from "../carts/cupCast.js";
 
 const PHOSPHOR = "#7bffb8", DIM = "#2c8a5d", BACK = "#081c14";
 
+// Queue once per model in the current cut, before shadow setup and warmup.
+function stock(kit, kind, place) {
+  kit.pending.push(loadStockProp(kind, kit.own, kit.signal).then(model => {
+    if (!kit.signal.aborted) place(model);
+  }));
+}
+
 function sheet(w, h, draw) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -166,7 +173,7 @@ function glow(mesh, color, level) {
   return mesh;
 }
 
-/** Earl's review desk. One large tube and two smaller ones nobody watches. */
+/** Earl's review desk. The large tube carries the footage and its own animation. */
 function monitor(kit) {
   const { world, group, box, own } = kit, { pad, disc, pipe, pin, steel, ink, red } = produceHardware(kit);
   const desk = group(world, 0, 0, -4.35);
@@ -178,14 +185,42 @@ function monitor(kit) {
   pad(tube, .62, 1.23, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
   pad(tube, .62, 1.23, .18, 3.06, 1.94, .05, .03, ink);
   pad(tube, .62, .07, 0, 1.3, .2, .5, .03, ink);
-  for (const s of [-1, 1]) {
-    const small = group(desk, s*2.15, 1.07, .02);
-    small.rotation.y = -s*.42;
-    pad(small, 0, .36, 0, .84, .68, .52, .045, 0x323f55);
-    pad(small, 0, .36, .26, .72, .56, .03, .014, ink);
-    glow(box(small, 0, .36, .281, .62, .46, 1, 0x1d5a40, own(new T.PlaneGeometry())), 0x2c8a5d, .6);
-    pin(small, .3, .08, .28, .018, .02, red);
-  }
+  stock(kit, "monitor", model => {
+    const panel = model?.children.find(mesh => mesh.material.name.endsWith("_screen_a"));
+    if (panel) {
+      // Both side feeds idle on one green raster. The moving footage stays on the tube.
+      const map = lettering(sheet(256, 144, (g, w, h) => {
+        g.fillStyle = "#134833";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#185d42";
+        for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+        g.strokeStyle = DIM;
+        g.strokeRect(12, 12, w-24, h-24);
+        g.fillStyle = DIM;
+        g.fillRect(w/2-8, h/2-1, 16, 2);
+        g.fillRect(w/2-1, h/2-8, 2, 16);
+      }), own);
+      panel.material = own(new T.MeshBasicMaterial({ map, toneMapped:false }));
+    }
+    for (const s of [-1, 1]) {
+      const small = group(desk, s*2.15, 1.07, .02);
+      small.rotation.y = -s*.42;
+      if (panel) {
+        pad(desk, s*2.14, 1.03, 0, .62, .08, .65, .025, steel);
+        pipe(desk, [[s*1.73, .69, 0], [s*2.14, .995, 0]], .04, ink);
+        const screen = model.clone();
+        screen.scale.set(.96, .7, .31);
+        screen.position.y = .35;
+        small.add(screen);
+        pin(small, .41, .165, .008, .009, .012, red);
+        continue;
+      }
+      pad(small, 0, .36, 0, .84, .68, .52, .045, 0x323f55);
+      pad(small, 0, .36, .26, .72, .56, .03, .014, ink);
+      glow(box(small, 0, .36, .281, .62, .46, 1, 0x1d5a40, own(new T.PlaneGeometry())), 0x2c8a5d, .6);
+      pin(small, .3, .08, .28, .018, .02, red);
+    }
+  });
   pipe(desk, [[1.5, 1.5, -.2], [1.95, 1.2, -.36], [2.1, .5, -.4], [2, .05, -.3]], .024, ink);
   disc(group(desk, -1.32, 0, .22), 1.13, .06, .12, 0xf4ecd2);
   const textures = {};
@@ -256,8 +291,7 @@ function sensors(kit) {
     return { x, z, root, head, lamp, beam, home: Math.atan2(x, z) + (i%2 ? .8 : -.8) };
   });
   // Flat-packed spares share one carton kit. Keep the printed gag on the front.
-  kit.pending.push(loadStockProp("carton", own, kit.signal).then(model => {
-    if (kit.signal.aborted) return;
+  stock(kit, "carton", model => {
     for (const [x, z, y, w, turn] of [[4.6, -1.2, 0, 1.15, .2], [4.7, -1.25, .74, .92, -.15], [3.75, -2.75, 0, .95, -.3]]) {
       const crate = group(world, x, y, z);
       crate.rotation.y = turn;
@@ -272,7 +306,7 @@ function sensors(kit) {
       }
       plaque(kit, crate, 0, .36, .457, w*.8, .4, ["MOTION SENSORS", "QTY 1,000"], "#e9d9b4", "#7a2a1c", 0, .05);
     }
-  }));
+  });
   const from = new T.Vector3(), to = new T.Vector3();
   return { pose(s) {
     // They follow whoever moved last. The operator is not exempt.
@@ -313,18 +347,24 @@ function hideout(kit) {
   pad(sign, 0, .05, 0, .62, .1, .5, .03, ink);
   plaque(kit, sign, 0, 1.5, .045, 1.3, .66, ["PLEASE IGNORE", "THIS AREA"], "#fff3cf", "#8d1f2a", 0, .16);
   const plant = group(world, .42, 0, -1.55);
-  part(plant, 0, .24, 0, new T.CylinderGeometry(.3, .22, .48, 24), 0xb25a35);
-  part(plant, 0, .47, 0, new T.CylinderGeometry(.33, .33, .08, 24), 0xc76c42);
-  const leaf = own(new T.SphereGeometry(1, 14, 10));
-  const fronds = [];
-  for (let i = 0; i < 13; i++) {
-    const a = i*2.4, reach = .22 + .05*(i%4), top = 1.0 + .17*(i%5);
-    const x = Math.cos(a)*reach*1.7, z = Math.sin(a)*reach*1.7;
-    pipe(plant, [[0, .5, 0], [x*.35, .5+(top-.5)*.65, z*.35], [x, top, z]], .014, 0x2f7a44);
-    const blade = kit.box(plant, x, top, z, .2, .045, .1, i%2 ? 0x3dbb62 : 0x2a9850, leaf);
-    blade.rotation.set(.3*Math.sin(a), -a, .35);
-    fronds.push(blade);
-  }
+  stock(kit, "plant", model => {
+    if (model) {
+      model.scale.set(1.08, 1.46, .96);
+      model.position.y = .73;
+      plant.add(model);
+      return;
+    }
+    part(plant, 0, .24, 0, new T.CylinderGeometry(.3, .22, .48, 24), 0xb25a35);
+    part(plant, 0, .47, 0, new T.CylinderGeometry(.33, .33, .08, 24), 0xc76c42);
+    const leaf = own(new T.SphereGeometry(1, 14, 10));
+    for (let i = 0; i < 13; i++) {
+      const a = i*2.4, reach = .22 + .05*(i%4), top = 1.0 + .17*(i%5);
+      const x = Math.cos(a)*reach*1.7, z = Math.sin(a)*reach*1.7;
+      pipe(plant, [[0, .5, 0], [x*.35, .5+(top-.5)*.65, z*.35], [x, top, z]], .014, 0x2f7a44);
+      const blade = kit.box(plant, x, top, z, .2, .045, .1, i%2 ? 0x3dbb62 : 0x2a9850, leaf);
+      blade.rotation.set(.3*Math.sin(a), -a, .35);
+    }
+  });
   return { pose(s) {
     // The box goes where he goes. The plant did not agree to this.
     const [x, z] = s.poses.greg;
@@ -353,19 +393,39 @@ function spare(kit, cast) {
 function tug(kit, cast, id) {
   const { world, group, own } = kit, { pad, pin, disc, part, pipe, steel, ink } = produceHardware(kit);
   const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.98), paint = 0xd3202c;
-  pad(root, 0, .52, 0, 1.75, .5, .82, .1, paint);
-  pad(root, -.62, .86, 0, .56, .34, .74, .08, paint);
-  pad(root, .42, .82, 0, .48, .1, .66, .04, ink);
-  pad(root, .64, 1.05, 0, .1, .46, .66, .04, ink);
-  pad(root, -.9, .44, 0, .1, .34, .86, .03, steel);
-  for (const [x, z] of [[-.3, .35], [-.3, -.35], [.78, .35], [.78, -.35]]) pad(root, x, 1.38, z, .045, 1.05, .045, .01, ink);
-  pad(root, .24, 1.92, 0, 1.3, .08, .84, .03, paint);
-  pipe(root, [[-.34, .98, 0], [-.22, 1.12, 0], [-.1, 1.2, 0]], .025, ink);
-  pin(root, -.08, 1.21, 0, .17, .03, ink, "x");
+  const wheels = [];
+  stock(kit, "tug", model => {
+    const tires = model?.children.filter(part => /^Axle[1-4]$/.test(part.name));
+    if (tires?.length === 4) {
+      // The compact cab keeps the C01's four separate wheels. Re-centre each
+      // baked axle so a reverse seek places it at exactly the same angle.
+      model.position.y = .98;
+      for (const mesh of model.children) mesh.geometry.scale(1.9, 1.96, 1);
+      for (const tire of tires) {
+        tire.geometry.computeBoundingBox();
+        tire.geometry.boundingBox.getCenter(tire.position);
+        tire.geometry.translate(-tire.position.x, -tire.position.y, -tire.position.z);
+        wheels.push([tire, tire.geometry.boundingBox.max.y]);
+      }
+      root.add(model);
+      pad(root, -.84, .53, 0, .22, .42, .64, .03, paint);
+      pad(root, -.93, .44, 0, .1, .16, .72, .03, steel);
+      return;
+    }
+    pad(root, 0, .52, 0, 1.75, .5, .82, .1, paint);
+    pad(root, -.62, .86, 0, .56, .34, .74, .08, paint);
+    pad(root, .42, .82, 0, .48, .1, .66, .04, ink);
+    pad(root, .64, 1.05, 0, .1, .46, .66, .04, ink);
+    pad(root, -.9, .44, 0, .1, .34, .86, .03, steel);
+    for (const [x, z] of [[-.3, .35], [-.3, -.35], [.78, .35], [.78, -.35]]) pad(root, x, 1.38, z, .045, 1.05, .045, .01, ink);
+    pad(root, .24, 1.92, 0, 1.3, .08, .84, .03, paint);
+    pipe(root, [[-.34, .98, 0], [-.22, 1.12, 0], [-.1, 1.2, 0]], .025, ink);
+    pin(root, -.08, 1.21, 0, .17, .03, ink, "x");
+    for (const x of [-.55, .55]) for (const z of [-.42, .42]) wheel(root, x, z, .27);
+  });
   const beacon = part(group(root, .24, 2.03, 0), 0, 0, 0, new T.CylinderGeometry(.075, .1, .15, 20), 0xff9d18);
   const lamps = [-.27, .27].map(z => pin(root, -.91, .68, z, .085, .04, 0xfff3cf, "x"));
   for (const lamp of lamps) glow(lamp, 0xffe9b0, 1.8);
-  const wheels = [];
   function wheel(parent, x, z, r) {
     const hub = group(parent, x, r, z);
     pin(hub, 0, 0, 0, r, .17, 0x181c24);
@@ -373,7 +433,6 @@ function tug(kit, cast, id) {
     pad(hub, 0, 0, z > 0 ? .105 : -.105, r*.82, .05, .012, .004, ink);
     wheels.push([hub, r]);
   }
-  for (const x of [-.55, .55]) for (const z of [-.42, .42]) wheel(root, x, z, .27);
   const cart = group(root, 2.35, 0, 0);
   pad(root, 1.18, .34, 0, .62, .06, .08, .02, steel);
   pad(cart, 0, .42, 0, 1.8, .1, .9, .02, ink);
@@ -429,8 +488,21 @@ function copier(kit) {
   const { world, group, box } = kit, { pad, pin, steel, ink } = produceHardware(kit);
   const root = group(world, 3.75, 0, -2.25);
   root.rotation.y = -.5;
-  pad(root, 0, .52, 0, 1.3, 1.04, .96, .05, 0xcfd6df);
-  for (const y of [.24, .52]) { pad(root, 0, y, .486, 1.12, .24, .02, .01, 0xb4bfcc); pad(root, 0, y+.07, .505, .34, .035, .03, .01, ink); }
+  stock(kit, "printer", model => {
+    if (model) {
+      // Fit the printer below the animated scan bed and its side output slot.
+      model.scale.set(1.3, 1.12, 1);
+      model.position.y = .56;
+      for (const part of model.children) {
+        part.material.metalness = 0;
+        part.material.roughness = .8;
+      }
+      root.add(model);
+      return;
+    }
+    pad(root, 0, .52, 0, 1.3, 1.04, .96, .05, 0xcfd6df);
+    for (const y of [.24, .52]) { pad(root, 0, y, .486, 1.12, .24, .02, .01, 0xb4bfcc); pad(root, 0, y+.07, .505, .34, .035, .03, .01, ink); }
+  });
   pad(root, 0, 1.09, 0, 1.34, .09, 1, .03, 0xe6ebf0);
   const glass = box(root, -.1, 1.139, 0, .92, .012, .7, 0x1c2b33);
   const bar = glow(box(root, -.5, 1.15, 0, .07, .014, .7, 0xe9ffff), 0xbdf6ff, 0);

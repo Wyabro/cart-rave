@@ -89,6 +89,25 @@ describe("SimReady stock", () => {
     }
   });
 
+  it("loads only the requested types and shares repeated requests", async () => {
+    const load = vi.spyOn(GLTFLoader.prototype, "loadAsync").mockResolvedValueOnce(fixture());
+    const owned = [];
+    try {
+      const stock = await loadStockBatches(item => owned.push(item), ["vent", "vent"]);
+      expect(load).toHaveBeenCalledOnce();
+      expect(load).toHaveBeenCalledWith(expect.stringContaining("/vent.glb"));
+      expect(stock.carton).toBeUndefined();
+      const group = new T.Group();
+      stock.vent(0, 1, 2, 1, 1, 1);
+      stock.vent(3, 4, 5, 1, 1, 1);
+      stock.addTo(group);
+      expect(group.children.map(mesh => mesh.count)).toEqual([2, 2]);
+    } finally {
+      for (const item of owned) item.dispose();
+      load.mockRestore();
+    }
+  });
+
   it("ships original notices, per-use credits and embedded attribution for each game model", () => {
     const folder = new URL("../../public/models/simready/", import.meta.url);
     const read = name => readFileSync(new URL(name, folder), "utf8");
@@ -96,7 +115,20 @@ describe("SimReady stock", () => {
     const credits = read("ATTRIBUTION.txt");
     const markdown = read("../../../docs/reference/CREDITS.md");
     const files = readdirSync(folder).filter(name => name.endsWith(".glb"));
-    expect(files.sort()).toEqual(["bucket.glb", "carton.glb", "cone.glb", "pallet.glb"]);
+    expect(files.sort()).toEqual([
+      "berry", "bucket", "cabinet", "carton", "chair", "coffee", "cone", "cooler", "couch", "desk",
+      "flightcase", "headphones", "monitor", "pallet", "panel", "plant", "printer", "rotor", "speaker",
+      "tug", "vending", "vent",
+    ].map(name => name + ".glb"));
+    const uses = {
+      berry: ["The Last Checkout"], carton: ["The Last Checkout"],
+      cabinet: ["The Storerooms"], chair: ["The Storerooms"], couch: ["The Storerooms"], desk: ["The Storerooms"],
+      flightcase: ["Cart Rave"], headphones: ["Cart Rave"], speaker: ["Cart Rave"],
+      vent: ["Sundial Station"], panel: ["Sundial Station"], rotor: ["Night Shift", "Freight Elevator"],
+      coffee: ["Break Room"], cooler: ["Break Room"], vending: ["Break Room", "One Minute Late"],
+      monitor: ["Enhance", "The Binder", "Exit Footage"], plant: ["Stakeout"],
+      tug: ["Stakeout", "Exit Footage"], printer: ["Exit Footage"],
+    };
     for (const file of [...files, "../../../art/models/simready/forklift.glb"]) {
       const data = readFileSync(new URL(file, folder));
       const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
@@ -105,6 +137,11 @@ describe("SimReady stock", () => {
       expect(credit).toContain("CC-BY-4.0");
       expect(credits).toContain(source);
       expect(markdown).toContain(source);
+      for (const scene of uses[file.slice(0, -4)] ?? []) {
+        const rows = credits.split("\n").filter(line => line.includes(source) && line.includes(" · " + scene + " · "));
+        expect(rows, file + " in " + scene).toHaveLength(1);
+        expect(rows[0]).toContain("converted USD to GLB");
+      }
       expect(gltf.images.every(img => img.mimeType === "image/webp" && img.bufferView != null)).toBe(true);
       expect(gltf.extensionsRequired?.includes("KHR_draco_mesh_compression") ?? false).toBe(!file.includes("forklift"));
     }

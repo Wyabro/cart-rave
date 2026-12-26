@@ -286,6 +286,31 @@ describe("Chapter 2 scenes", () => {
       expect(ztRenderer.forceContextLoss).toHaveBeenCalledTimes(1);
       expect(ztRenderer.callOrder.indexOf("forceContextLoss")).toBeGreaterThan(ztRenderer.callOrder.indexOf("dispose"));
 
+      // Exit Footage loads both displays from one template and rigs all four
+      // axles once. Rewinding the cut must rewind each tire by the same angle.
+      pending.length = 0;
+      const film = createNightShift(document.createElement("canvas"), "paperTrail", {});
+      expect(pending.map(p => p.kind).sort()).toEqual(["cone", "monitor", "printer", "tug"]);
+      const truck = new THREE.Group();
+      for (let n = 1; n <= 4; n++) {
+        const wheel = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, .15).translate(.2, -.375, .35));
+        wheel.name = "Axle" + n;
+        truck.add(wheel);
+      }
+      for (const request of pending) request.resolve(request.kind === "tug" ? truck : null);
+      await film.ready;
+      const angles = () => truck.children.map(wheel => wheel.rotation.z);
+      film.renderAt(25.4);
+      const first = angles();
+      const start = truck.parent.position.x;
+      film.renderAt(25.8);
+      expect(truck.parent.position.x).toBeLessThan(start);
+      expect(angles().every((a, i) => Number.isFinite(a) && a > first[i])).toBe(true);
+      film.renderAt(25.4);
+      expect(angles()).toEqual(first);
+      film.dispose();
+      expect(pending.every(p => p.signal.aborted)).toBe(true);
+
       // Verify Earl's antenna whip and lamp sweep are suppressed when still/steady is set.
       const world = new THREE.Scene();
       const own = (item) => item;

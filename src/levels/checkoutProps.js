@@ -80,7 +80,7 @@ export function buildMarketPlane(){
 }
 
 const radius=48, railY=-3.15, wheelRadius=.67;
-export function buildMarketRailway(art){
+export function buildMarketRailway(art, fruit=null){
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.12});
   const instances=[];
   function model(parent,name,geometry){
@@ -215,24 +215,40 @@ export function buildMarketRailway(art){
     for(const z of [-2.16,0,2.16])cart.box(cream,side*1.54,2.1,z,.17,1.19,.23);
     cart.box(teal,0,2.05,side*2.31,3.02,.97,.21);
   }
-  const berry=new T.SphereGeometry(1,18,12);
-  const p=berry.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const k=1.32*(1+.32*p.getY(i));
-    p.setXYZ(i,p.getX(i)*k,p.getY(i)*1.57,p.getZ(i)*k);
+  if(!fruit){
+    const berry=new T.SphereGeometry(1,18,12);
+    const p=berry.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const k=1.32*(1+.32*p.getY(i));
+      p.setXYZ(i,p.getX(i)*k,p.getY(i)*1.57,p.getZ(i)*k);
+    }
+    berry.computeVertexNormals();
+    cart.add(berry,red,0,3.22,0);
+    for(let i=0;i<24;i++){
+      const a=i*2.399,y=.83-i*.053,r=Math.sqrt(1-y*y)*1.32*(1+.32*y);
+      cart.add(new T.SphereGeometry(.073,6,4).scale(1,1.54,1),cream,r*Math.cos(a),3.22+y*1.57,r*Math.sin(a));
+    }
+    for(let i=0;i<6;i++){
+      const leaf=new T.SphereGeometry(1,8,5).scale(.4,.17,.91).rotateX(.35).translate(0,4.61,.56);
+      cart.add(leaf,i%2?0x7dbd37:0x329c52,0,0,0).rotateY(i*Math.PI/3);
+    }
+    cart.cylinder(0x548548,0,4.97,0,.1,.19,.68);
   }
-  berry.computeVertexNormals();
-  cart.add(berry,red,0,3.22,0);
-  for(let i=0;i<24;i++){
-    const a=i*2.399,y=.83-i*.053,r=Math.sqrt(1-y*y)*1.32*(1+.32*y);
-    cart.add(new T.SphereGeometry(.073,6,4).scale(1,1.54,1),cream,r*Math.cos(a),3.22+y*1.57,r*Math.sin(a));
-  }
-  for(let i=0;i<6;i++){
-    const leaf=new T.SphereGeometry(1,8,5).scale(.4,.17,.91).rotateX(.35).translate(0,4.61,.56);
-    cart.add(leaf,i%2?0x7dbd37:0x329c52,0,0,0).rotateY(i*Math.PI/3);
-  }
-  cart.cylinder(0x548548,0,4.97,0,.1,.19,.68);
   const wagon=model(art,"checkout-wagon",cart.build());
+  if(fruit){
+    // The scan rests on its side with the leaves toward +X.
+    fruit.rotation.z=Math.PI/2-.18;
+    // Lift the photographed reds into the railway's warm enamel palette.
+    for(const part of fruit.children)part.material.color.setRGB(2.35,1.65,1.45);
+    const bounds=new T.Box3().setFromObject(fruit,true);
+    const size=bounds.getSize(new T.Vector3());
+    const mount=new T.Group();
+    mount.scale.set(2.7/size.x,3.66/size.y,2.7/size.z);
+    mount.position.y=1.65;
+    fruit.position.set(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
+    mount.add(fruit);
+    wagon.add(mount);
+  }
 
   const wheel=assembly();
   wheel.cylinder(ink,0,0,0,wheelRadius,wheelRadius,.32,"x",20);

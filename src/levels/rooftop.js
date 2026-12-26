@@ -1,6 +1,7 @@
 // rooftop.js - Night Shift: a square high-rise roof with corner spawn decks.
 
 import { arenaShadows } from "./arenaShadows.js";
+import { loadStockProp } from "./stockProps.js";
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { shedFromDeckSide } from "../physics/deckSide.js";
@@ -273,11 +274,29 @@ function addBox(
  * @param {{ renderer?: any, getCarts?: () => any[], getMusicFrame?: typeof import("../audioManager.js").getRaveMusicFrame, detailedDeck?: boolean, menuPreview?: boolean }} [options]
  */
 export function initRooftop(scene, world, config, options = {}) {
-  return buildRooftop(scene, world, config, options);
+  if (!world || options.menuPreview || typeof document === "undefined") {
+    return buildRooftop(scene, world, config, options);
+  }
+  return loadRooftopRotor().then(rotor => buildRooftop(scene, world, config, options, rotor));
+}
+
+// Preload the same single-primitive impeller for gameplay and the elevator shot.
+// Keep menu previews and physics-only clients synchronous and network free.
+export async function loadRooftopRotor(signal = undefined) {
+  let owner;
+  const model = await loadStockProp("rotor", resource => { owner = resource; }, signal);
+  if (!model) return null;
+  const [mesh] = model.children;
+  if (signal?.aborted || model.children.length !== 1 || !(mesh instanceof THREE.Mesh)
+    || !mesh.geometry.userData.rotorOffset || !mesh.geometry.userData.rotorExtent) {
+    owner.dispose();
+    return null;
+  }
+  return { geometry: mesh.geometry, material: mesh.material, dispose: owner.dispose };
 }
 
 // Cinematics have a separate WebGL renderer and no Rapier world or match state.
-export function createRooftopScenery(scene, config, reducedMotion) {
+export function createRooftopScenery(scene, config, reducedMotion, rotor = null) {
   const cart = {
     ...config.cart,
     spawnRingRadius: config.cart.spawnRingRadiusByLevel.rooftop,
@@ -285,12 +304,12 @@ export function createRooftopScenery(scene, config, reducedMotion) {
   };
   return buildRooftop(scene, null, {
     cart, booth: config.booth, record: { ...config.record }, fall: { ...config.fall },
-  }, { webgl: true, reducedMotion });
+  }, { webgl: true, reducedMotion }, rotor);
 }
 
 /** @param {import("@dimforge/rapier3d").World | null} world
  * @param {{getMusicFrame?: typeof import("../audioManager.js").getRaveMusicFrame, detailedDeck?: boolean, webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
-function buildRooftop(scene, world, config, options = {}) {
+function buildRooftop(scene, world, config, options = {}, rotor = null) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
   scene.add(root);
@@ -731,7 +750,7 @@ function buildRooftop(scene, world, config, options = {}) {
   );
   const arenaFinish = createNightShiftArenaFinish(
     root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms,
-    { ...options, hardwareMetal: options.detailedDeck ? materialBundle.materials.mastMetal : undefined },
+    { ...options, rotor, hardwareMetal: options.detailedDeck ? materialBundle.materials.mastMetal : undefined },
   );
   const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, options);
   const atmosphere = createNightShiftAtmosphere(scene, root, options);

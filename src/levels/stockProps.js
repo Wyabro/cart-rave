@@ -5,7 +5,7 @@ import { publicUrl } from "../utils/publicUrl.js";
 
 // Collect room-space and booth-local placements before creating GPU buffers.
 // Draw once per material, irrespective of shelf count.
-export async function loadStockBatches(own) {
+export async function loadStockBatches(own, kinds = ["carton", "pallet"]) {
   const batches = [];
   async function batch(kind) {
     const model = await loadStockProp(kind, own);
@@ -19,9 +19,9 @@ export async function loadStockBatches(own) {
       slots.push({ matrix, tint });
     };
   }
-  const [carton, pallet] = await Promise.all([batch("carton"), batch("pallet")]);
+  const entries = await Promise.all([...new Set(kinds)].map(async kind => [kind, await batch(kind)]));
   return {
-    carton, pallet,
+    ...Object.fromEntries(entries),
     addTo(group) {
       const white = new T.Color(0xffffff);
       for (const { model, slots } of batches) {
@@ -93,7 +93,9 @@ export async function loadStockProp(kind, own, signal) {
       const geometry = part.geometry.clone();
       resources.add(geometry);
       geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(normalize, part.matrixWorld));
-      model.add(new T.Mesh(geometry, part.material));
+      const mesh = new T.Mesh(geometry, part.material);
+      mesh.name = part.name;
+      model.add(mesh);
     }
     for (const part of parts) {
       if (resources.delete(part.geometry)) part.geometry.dispose();

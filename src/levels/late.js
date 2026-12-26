@@ -15,7 +15,10 @@ export function createLate(canvas,context={},pass=8){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const camera=new T.PerspectiveCamera(40,1,.04,50);
   const progress={completed:5,wins:5,champion:true,reducedMotion:true,dennisMissing:true,garyDefeated:true};
-  const room=buildBreakRoom(progress),world=room.scene,drive=createBreakRoomDrive(world,progress);
+  // The poster and overtime shots reveal the vending machine on wide
+  // screens. The brewer and cooler stay out of frame even at 32:9.
+  const room=buildBreakRoom(progress,{stock:pass>1?["vending"]:[]});
+  const world=room.scene,drive=createBreakRoomDrive(world,progress);
   const trophy=world.getObjectByName("GaryTrophy"),poster=world.getObjectByName("Fridge door");
   poster.scale.multiplyScalar(.48);poster.position.y=2.37;
   // Here the shrunk door is a pinned poster, so its handle and frame come off.
@@ -44,7 +47,8 @@ export function createLate(canvas,context={},pass=8){
     pin(poster.parent,x,2.99,.643,.035,.024,ink);
     pin(poster.parent,x,2.99,.658,.03,.013,red);
   }
-  const ready=pass===1?Promise.resolve():dress("kevin",actor,looks(context.imitation??5).kevin,context,abort.signal);
+  const ready=pass===1?room.ready:Promise.all([room.ready,
+    dress("kevin",actor,looks(context.imitation??5).kevin,context,abort.signal)]);
   if(pass===1){
     box(body,0,.24,0,1.72,1.43,2.07,0x268abc);
     base.add(own(new T.ArrowHelper(new T.Vector3(0,0,-1),new T.Vector3(0,1,0),2)));

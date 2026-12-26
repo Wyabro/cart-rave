@@ -14,6 +14,8 @@ import { CONFIG } from "../config.js";
 import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { buildCheckoutArt } from "./lastCheckoutArt.js";
+import { getQualityTier } from "../utils/qualityMode.js";
+import { loadStockProp, loadStockBatches } from "./stockProps.js";
 
 const EDGE = 27;
 const LANE = 6;
@@ -135,7 +137,26 @@ function addCheckoutBumpers(world, body, lanes, registerZ) {
   }
 }
 
-export function initLastCheckout(scene, world, config, options = {}) {
+// Keep the standalone physics fixture and menu preview synchronous.
+export async function loadLastCheckout(scene, world, config, options = {}) {
+  if (!world || options.menuPreview || !["high", "ultra"].includes(getQualityTier())) {
+    return initLastCheckout(scene, world, config, options);
+  }
+  const assets = [];
+  const own = item => assets.push(item);
+  try {
+    const [berry, depot] = await Promise.all([
+      loadStockProp("berry", own),
+      loadStockBatches(own, ["carton"]),
+    ]);
+    return initLastCheckout(scene, world, config, options, { assets, berry, depot });
+  } catch (error) {
+    for (const asset of assets) asset.dispose();
+    throw error;
+  }
+}
+
+export function initLastCheckout(scene, world, config, options = {}, stock = null) {
   const root = new T.Group();
   root.name = "The Last Checkout";
   const materials = new Map();
@@ -268,7 +289,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(
     new Float32Array(footprint), new Uint32Array(triangles), floorFlags,
   ).setFriction(config.cart.friction), body);
-  const art = buildCheckoutArt(root, shape, EDGE, LANE, options.detailedDeck);
+  const art = buildCheckoutArt(root, shape, EDGE, LANE, options.detailedDeck, stock?.berry);
   const scanner = art.buildScanner(LANE * 2);
   // * The direction arrows live on hinged plates in the cream edge trim, never painted on the
   // * tread: a painted arrow points the old way while the rubber rolls it backwards, and the
@@ -420,7 +441,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const previousBackground = scene.background;
   scene.background = new T.Color(0x94becb);
   scene.add(root);
-  const finish = finishCheckout(root, lanes, getWebGpuTsl());
+  const finish = finishCheckout(root, lanes, getWebGpuTsl(), stock?.depot);
   const scanLight = finish.economy ? null : new T.PointLight(0xff5340, 6, 9, 2);
   if (scanLight) root.add(scanLight);
   let warnedDirection = 0;
@@ -699,6 +720,12 @@ export function initLastCheckout(scene, world, config, options = {}) {
       scene.removeEventListener("checkout-ko", onCheckoutKo);
       shadows.dispose();
       finish.dispose();
+      // Detach the templates' users before the arena-wide disposal traversal.
+      stock?.berry?.removeFromParent();
+      for (const asset of stock?.assets ?? []) {
+        asset.removeFromParent?.();
+        asset.dispose();
+      }
       for (const lane of lanes) lane.lamps.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
       // * (traverse alone would fire dispose() on the same geometry many times).

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { Box3, InstancedMesh, Object3D, Vector3 } from "three";
+import { Box3, BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import * as stockProps from "../../src/levels/stockProps.js";
 import { buildBreakRoom } from "../../src/levels/breakRoom.js";
 
 function meshData(scene) {
@@ -11,6 +12,62 @@ function meshData(scene) {
 }
 
 describe("Employee break room", () => {
+  it("keeps each loaded machine on its mark, with independent failure and disposal", async () => {
+    const released=[];
+    const load=vi.spyOn(stockProps,"loadStockProp").mockImplementation(async (kind,own)=>{
+      if(kind==="cooler")return null;
+      const group=new Group();
+      group.name=kind;
+      const mesh=new Mesh(new BoxGeometry(),new MeshStandardMaterial({vertexColors:true}));
+      if(kind==="vending")mesh.material.name="m_trans__glass__clean_a01";
+      group.add(mesh);
+      released.push(vi.spyOn(mesh.geometry,"dispose"),vi.spyOn(mesh.material,"dispose"));
+      own({dispose(){mesh.geometry.dispose();mesh.material.dispose();}});
+      return group;
+    });
+    const room=buildBreakRoom({},{stock:["coffee","cooler","vending"]});
+    try {
+      await room.ready;
+      expect(load.mock.calls.map(args=>args[0]).sort()).toEqual(["coffee","cooler","vending"]);
+      const vending=room.scene.getObjectByName("vending");
+      const brewer=room.scene.getObjectByName("coffee");
+      expect(vending.children).toHaveLength(1);
+      expect(brewer.children).toHaveLength(1);
+      expect(vending.children[0].material).toMatchObject({transparent:true,depthWrite:false});
+      room.scene.updateMatrixWorld(true);
+      // Both machines face local +X in the GLBs. In the room,
+      // their controls need to point away from the left wall.
+      for(const model of [vending,brewer]){
+        const facing=new Vector3(1,0,0).transformDirection(model.matrixWorld);
+        expect(facing.x).toBeCloseTo(1,4);
+      }
+      expect(new Box3().setFromObject(vending).min.y).toBeCloseTo(.003,3);
+      expect(new Box3().setFromObject(brewer).min.y).toBeCloseTo(1.213,3);
+      expect(room.scene.getObjectByName("Water cooler")).toBeDefined();
+    }finally {
+      room.dispose();
+      room.dispose();
+      load.mockRestore();
+    }
+    for(const release of released)expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("cancels outstanding machines when leaving before the set is ready",async()=>{
+    const signals=[];
+    const load=vi.spyOn(stockProps,"loadStockProp").mockImplementation(async(kind,own,signal)=>{
+      signals.push(signal);
+      return null;
+    });
+    try{
+      const room=buildBreakRoom({},{stock:["vending"]});
+      room.dispose();
+      await room.ready;
+      expect(load.mock.calls.map(args=>args[0])).toEqual(["vending"]);
+      expect(signals.every(signal=>signal.aborted)).toBe(true);
+      expect(meshData(room.scene)).toHaveLength(0);
+    }finally{load.mockRestore();}
+  });
+
   it("keeps Kevin’s spot and changes the fridge only at the two story events", () => {
     for(const [dennisMissing,garyDefeated] of [[false,false],[true,false],[true,true]]){
       const room=buildBreakRoom({completed:5,dennisMissing,garyDefeated,reducedMotion:true});

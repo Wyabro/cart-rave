@@ -26,7 +26,7 @@ function print(ctx, content, x, y, size, color, family = "Georgia, serif") {
   ctx.fillText(content, x, y);
 }
 
-export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) {
+export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false, berry = null) {
   const art = new T.Group();
   root.add(art);
   const geometryPool = new Map();
@@ -224,7 +224,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
   const shadowFace = mesh(art, new T.PlaneGeometry(88, 88),
     new T.MeshBasicMaterial({map: shadow.map, transparent: true, depthWrite: false}), 1, -12, 2);
   shadowFace.rotation.x = -Math.PI / 2;
-  const train = buildMarketRailway(art);
+  const train = buildMarketRailway(art, berry);
   const attachBasket = buildMarketBasket(texture, laneHalf + .37);
 
   function makeChute(parent) {

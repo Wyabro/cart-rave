@@ -25,6 +25,7 @@ export { buildSundialCityGeometry };
 import { buildStationSigns, buildSundialPile, buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { loadStockBatches } from "./stockProps.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -4607,7 +4608,7 @@ function buildSeascape(scene, circumR, booth) {
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
-function buildDeck(scene, world, config, circumR, detailed) {
+function buildDeck(scene, world, config, circumR, detailed, stock) {
   const lowQ = isLowQualityMode();
   const group = new THREE.Group();
   /** @type {THREE.BufferGeometry[]} */
@@ -4618,7 +4619,8 @@ function buildDeck(scene, world, config, circumR, detailed) {
   const ownedTextures = [];
   const apothem = circumR * COS_HALF;
 
-  const services = buildStationServices(apothem, config.booth, lowQ);
+  const services = buildStationServices(apothem, config.booth, lowQ, stock);
+  stock.addTo?.(group);
   const steelRoughness = detailed ? document.createElement("canvas") : undefined;
   const serviceWear = buildCoastalFinish("weathering", steelRoughness);
   ownedTextures.push(serviceWear);
@@ -6434,7 +6436,7 @@ function applyDeckBake(deck, map, radius) {
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
  * @param {{renderer?: any, getCarts?: () => any[], detailedDeck?: boolean, menuPreview?: boolean}} [options]
- * @returns {{
+ * @returns {Promise<{
  *   deckLightMaterials: (map: THREE.Texture) => THREE.Material[],
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
@@ -6451,9 +6453,15 @@ function applyDeckBake(deck, map, radius) {
  *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  *   updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void,
  *   dispose: () => void,
- * }}
+ * }>}
  */
-export function initZanzibarPlatform(scene, world, config, options = {}) {
+export async function initZanzibarPlatform(scene, world, config, options = {}) {
+  const hardware = [];
+  // The deck traversal already owns every instance buffer.
+  const own = item => { if (!item.isInstancedMesh) hardware.push(item); };
+  const stock = world && typeof document !== "undefined" && !options.menuPreview
+    && ["high", "ultra"].includes(getQualityTier())
+    ? await loadStockBatches(own, ["panel", "vent"]) : {};
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6479,7 +6487,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   }
 
   const seascape = buildSeascape(scene, circumR, config.booth);
-  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck);
+  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck, stock);
 
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
@@ -6643,6 +6651,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   function dispose() {
     shadows.dispose();
     wind.dispose();
+    for (const asset of hardware) asset.dispose();
     // * sceneRoots already includes spindleLight + deck/booth groups (and thus neon meshes).
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);

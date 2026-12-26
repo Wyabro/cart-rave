@@ -75,7 +75,7 @@ function batch() {
     geometry.computeVertexNormals();
     return geometry;
   }
-  return { at, box, beam, face, loft, finish };
+  return { at, box, beam, face, loft, finish, frame };
 }
 
 function chamferedSection(y, a, cut) {
@@ -117,8 +117,8 @@ export function buildSundialPile(height, corner) {
 
 // Exposed edges catch salt and light. Recessed openings and the undersides of
 // beams stay dark. All service equipment sits below the lip or on the canopy.
-export function buildStationServices(radius, booth, low) {
-  const { at, box, beam, face, loft, finish } = batch();
+export function buildStationServices(radius, booth, low, stock = {}) {
+  const { at, box, beam, face, loft, finish, frame } = batch();
   const steel = 0x8495a6, enamel = 0xe0d5b6, oxide = 0xc56631, recess = 0x293245;
   // The deep caissons show through the station on a low fall. A broad
   // flared cap and a faded boot stripe carry the outer pile profile inward.
@@ -161,11 +161,25 @@ export function buildStationServices(radius, booth, low) {
       }
     } else if (i % 4 === 0) {
       for (const s of [-1, 1]) {
-        box(0.94 * s, -1.55, 0.23, 1.76, 1.06, 0.4, oxide);
-        if (!low) box(1.54 * s, -1.55, 0.42, 0.18, 1.06, 0.15, enamel);
+        if (stock.panel) {
+          // Keep the orange mounting plates and the original paired openings.
+          box(0.94 * s, -1.55, 0.23, 1.76, 1.06, 0.04, oxide);
+          for (const dx of [-0.55, 0, 0.55]) {
+            stock.panel(0.94 * s + dx, -1.55, 0.41, 0.34, 0.97, 0.49, -Math.PI / 2, null, frame);
+          }
+        } else {
+          box(0.94 * s, -1.55, 0.23, 1.76, 1.06, 0.4, oxide);
+          if (!low) box(1.54 * s, -1.55, 0.42, 0.18, 1.06, 0.15, enamel);
+        }
       }
     } else if (!low) {
-      for (let j = 0; j < 5; j++) box(0, -1.97 + j * 0.22, 0.26, 3.8, 0.065, 0.16, steel, 0, 0.32);
+      if (stock.vent) {
+        for (const x of [-1.26, 0, 1.26]) {
+          stock.vent(x, -1.53, 0.37, 0.34, 1.12, 1.22, -Math.PI / 2, null, frame);
+        }
+      } else {
+        for (let j = 0; j < 5; j++) box(0, -1.97 + j * 0.22, 0.26, 3.8, 0.065, 0.16, steel, 0, 0.32);
+      }
       for (const s of [-1, 1]) box(s * 2.09, -1.54, 0.17, 0.14, 1.52, 0.1, oxide);
     }
     // Shallow ducts span the dark wedges under the rim lights.

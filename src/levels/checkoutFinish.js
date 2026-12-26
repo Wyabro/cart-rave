@@ -83,7 +83,7 @@ function counterReflection(tsl, root) {
   return limitMirrorRows(mirror, () => mirror.getRenderTarget(), false);
 }
 
-export function finishCheckout(root, lanes, tsl = null) {
+export function finishCheckout(root, lanes, tsl = null, depot = null) {
   const tier = getQualityTier();
   const low = tier === "low", economy = low || tier === "medium";
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -359,7 +359,8 @@ export function finishCheckout(root, lanes, tsl = null) {
     g.addColorStop(0,"#1c1024de");g.addColorStop(.5,"#1c10247a");g.addColorStop(1,"#1c102400");
     c.fillStyle=g;c.fillRect(0,0,128,128);
   });
-  const town=market({part,batch,canvas,paint,shade,economy});
+  const town=market({part,batch,canvas,paint,shade,economy,stock:depot});
+  depot?.addTo(root);
   function pool(geo,mat,n) {
     const mesh=own(new T.InstancedMesh(geo,mat,n));
     mesh.frustumCulled=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);

@@ -1225,7 +1225,7 @@ function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
  * @param {number} stageTop
  * @param {number} plinthHeight
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
- * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial, rotor?: { geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, dispose: () => void } }} [options]
  */
 export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
@@ -1867,37 +1867,58 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const eqBars = new THREE.InstancedMesh(eqGeometry, eqMaterial, eqSpecs.length);
   eqBars.name = "night-shift-stage-eq";
 
-  // Spinning 6-blade dual-vane turbine rotors recessed strictly beneath the AC louver slats (y <= 0.148).
-  const rotorParts = [];
-  const hub = new THREE.CylinderGeometry(0.28, 0.36, 0.014, 12);
-  rotorParts.push(hub);
-  const hubRing = new THREE.CylinderGeometry(0.46, 0.48, 0.008, 12);
-  hubRing.translate(0, -0.002, 0);
-  rotorParts.push(hubRing);
-  for (let blade = 0; blade < 6; blade += 1) {
-    const angle = blade * (Math.PI / 3);
-    const fin = new THREE.BoxGeometry(1.22, 0.008, 0.36);
-    fin.translate(0.96, 0, 0.12);
-    fin.rotateY(angle);
-    rotorParts.push(fin);
-    const innerVane = new THREE.BoxGeometry(0.87, 0.006, 0.15);
-    innerVane.translate(1.03, -0.001, 0.36);
-    innerVane.rotateY(angle);
-    rotorParts.push(innerVane);
+  function fallbackRotor() {
+    const rotorParts = [];
+    const hub = new THREE.CylinderGeometry(0.28, 0.36, 0.014, 12);
+    rotorParts.push(hub);
+    const hubRing = new THREE.CylinderGeometry(0.46, 0.48, 0.008, 12);
+    hubRing.translate(0, -0.002, 0);
+    rotorParts.push(hubRing);
+    for (let blade = 0; blade < 6; blade += 1) {
+      const angle = blade * (Math.PI / 3);
+      const fin = new THREE.BoxGeometry(1.22, 0.008, 0.36);
+      fin.translate(0.96, 0, 0.12);
+      fin.rotateY(angle);
+      rotorParts.push(fin);
+      const innerVane = new THREE.BoxGeometry(0.87, 0.006, 0.15);
+      innerVane.translate(1.03, -0.001, 0.36);
+      innerVane.rotateY(angle);
+      rotorParts.push(innerVane);
+    }
+    const geometry = mergeOwnedGeometries(rotorParts);
+    const material = new THREE.MeshStandardMaterial({
+      ...hardwareDetail,
+      map: zinc,
+      // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+      color: 0x526478,
+      metalness: 0.24,
+      roughness: 0.78,
+    });
+    return { geometry, material, dispose() { geometry.dispose(); material.dispose(); } };
   }
-  const rotorGeometry = mergeOwnedGeometries(rotorParts);
-  const rotorMaterial = new THREE.MeshStandardMaterial({
-    ...hardwareDetail,
-    map: zinc,
-    // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-    color: 0x526478,
-    metalness: 0.24,
-    roughness: 0.78,
-  });
-  const rotors = new THREE.InstancedMesh(rotorGeometry, rotorMaterial, layout.acLaunchers.length);
+
+  // The floor intake ends at .142 and the cross guard begins at .147.
+  // Compress only the height of the blades, preserving their pitched normals.
+  const rotor = options.rotor ?? fallbackRotor();
+  if (options.rotor) {
+    // The three blades are asymmetric. Restore the original hub axis after
+    // normalization instead of spinning the centre of the bounding box.
+    const { rotorOffset: offset, rotorExtent: extent } = rotor.geometry.userData;
+    const pos = rotor.geometry.getAttribute("position");
+    const radius = 1.6;
+    for (let i = 0; i < pos.count; i++) {
+      const x = (pos.getX(i) * extent[0] + offset[0]) * radius;
+      const z = (pos.getZ(i) * extent[1] + offset[1]) * radius;
+      pos.setXYZ(i, x, pos.getY(i) * 0.004 + 0.0015, z);
+    }
+    rotor.geometry.computeBoundingBox();
+    rotor.geometry.computeBoundingSphere();
+    Object.assign(rotor.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  }
+  const rotors = new THREE.InstancedMesh(rotor.geometry, rotor.material, layout.acLaunchers.length);
   rotors.name = "night-shift-ac-rotors";
 
   // Subtle rising updraft air-shimmer columns above each launcher (High/Med only, 1 draw call).
@@ -2077,7 +2098,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       root.remove(fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes);
       zinc.dispose();
       lens.dispose();
-      for (const mesh of [fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes]) {
+      rotors.dispose();
+      rotor.dispose();
+      for (const mesh of [fixtures, signals, eqBars, updraft, stageTiles, clubWashes, partyMotes]) {
         if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
         mesh.material.dispose();

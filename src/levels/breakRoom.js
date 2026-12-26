@@ -1,4 +1,5 @@
 import { publicUrl } from "../utils/publicUrl.js";
+import { loadStockProp } from "./stockProps.js";
 import { staffParking, burritoGeometry } from "../progression/breakRoomDrive.js";
 import { bananaGeometry, looseBanana } from "./displayBananas.js";
 import { chapterOf } from "../progression/cupChapters.js";
@@ -640,12 +641,15 @@ function makeKit() {
   function shadow(parent,x,z,w,d) {
     art(parent,"blob",x,.005,z,w,d,0x110d21,.94,true).rotation.x=-Math.PI/2;
   }
+  // Only merge local surfaces. Imported hardware may have vertex colors
+  // too, but its geometry and texture lifetimes belong to loadStockProp.
+  const localSurfaces=new Set(Object.values(surfaces));
   function batch(root) {
     const batches = new Map();
     root.updateWorldMatrix(true,true);
     const local = root.matrixWorld.clone().invert();
     root.traverse(mesh => {
-      if (!mesh.material?.vertexColors) return;
+      if (!localSurfaces.has(mesh.material)) return;
       const raw = mesh.geometry;
       const geometry = raw.index ? raw.toNonIndexed() : raw;
       if (raw.index) raw.dispose();
@@ -1336,58 +1340,103 @@ function buildStations(root,kit,p) {
   for(const x of [-.133,.133])box(arcade,coral,x,.84,.572,.095,.151,.028,0,"lamp");
 }
 
-function buildSides(root,kit,p) {
+function buildRefreshments(root,kit,vending,brewer) {
   const {box,group,piece,drum,ball,ring,lathe,tube,art,label,decal,shadow}=kit;
   const vend=group(root,-7.24,0,.8,Math.PI/2);
   shadow(vend,0,0,3.2,1.89);
-  box(vend,0x9c283f,0,1.683,0,2.11,3.36,1.242,.111);
-  box(vend,ink,-.177,1.995,.622,1.571,1.93,.033,.012);
-  label(vend,0,3.104,.624,1.893,.342,"#f04c50","#ffdda8","FRESH-ISH",true);
-  for(let i=0;i<4;i++){
-    box(vend,steel,-.175,1.17+i*.475,.643,1.51,.044,.013);
-    for(let j=0;j<4;j++)box(vend,0x3f475d,-.77+j*.395,1.335+i*.475,.643,.03,.215,.008);
+  if(vending){
+    vending.rotation.y=-Math.PI/2;
+    vending.scale.set(1.242,3.36,2.11);
+    vending.position.y=1.683;
+    for(const {material} of vending.children){
+      if(material.name.includes("steelEnamel")){
+        material.color.setHex(0x9c283f);
+        material.roughness=.6;
+      }
+      if(material.name.includes("metal__glossy"))material.color.multiplyScalar(.27);
+      if(material.name.includes("glass")){
+        material.transparent=true;
+        material.opacity=.06;
+        material.depthWrite=false;
+      }
+    }
+    vend.add(vending);
+    // The stock model has six shelves and a six-column rack. The lettering
+    // sits above the glass, clear of the card reader and delivery flap.
+    label(vend,-.28,3.225,.553,1.39,.255,"#f04c50","#ffdda8","FRESH-ISH",true);
+    box(vend,ink,-.28,.876,.585,1.346,.146,.07,.014);
+    label(vend,-.28,.88,.624,1.15,.125,"#842535","#ffe1ad","NO REFUNDS");
+    for(const x of [-.93,.366])box(vend,0xffc68a,x,2.03,.536,.022,2.14,.016,0,"lamp");
+    art(vend,"glare",-.28,2.03,.54,1.3,2.14,0xffffff,.7,true);
+    // Restore the keypad and coin return lost to mesh reduction.
+    label(vend,.775,3.267,.55,.34,.079,"#842535","#ffe1ad","EXACT CHANGE");
+    box(vend,ink,.775,2.553,.57,.358,.218,.048,.016);
+    label(vend,.775,2.553,.597,.303,.109,"#10242d","#a3ffc9","$0.99",true);
+    box(vend,steel,.775,2.302,.558,.154,.21,.042,.014);
+    box(vend,ink,.775,2.302,.581,.026,.142,.016,.007);
+    box(vend,steel,.775,1.036,.55,.37,.276,.045,.026);
+    box(vend,ink,.775,1.036,.575,.313,.217,.045,.026);
+    box(vend,0x454e67,.775,1.053,.595,.283,.152,.024,.014).rotation.x=-.24;
+    box(vend,ink,.775,1.922,.561,.356,.282,.043,.011);
+    box(vend,steel,.775,1.665,.573,.332,.054,.027,.01);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)box(vend,cream,.68+j*.095,1.845+i*.078,.59,.069,.056,.025);
+  }else{
+    box(vend,0x9c283f,0,1.683,0,2.11,3.36,1.242,.111);
+    box(vend,ink,-.177,1.995,.622,1.571,1.93,.033,.012);
+    label(vend,0,3.104,.624,1.893,.342,"#f04c50","#ffdda8","FRESH-ISH",true);
+    for(let i=0;i<4;i++){
+      box(vend,steel,-.175,1.17+i*.475,.643,1.51,.044,.013);
+      for(let j=0;j<4;j++)box(vend,0x3f475d,-.77+j*.395,1.335+i*.475,.643,.03,.215,.008);
+    }
+    for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(vend,cream,.717+j*.129,2.274+i*.128,.637,.084,.076,.048);
+    box(vend,ink,.78,1.85,.627,.17,.241,.06);
+    box(vend,ink,-.196,.649,.628,1.34,.405,.036);
+    label(vend,-.205,.33,.625,1.143,.133,"#842535","#ffe1ad","NO REFUNDS");
+    for(const x of [-.91,.56])box(vend,0xffc68a,x,2,.72,.034,1.87,.04,0,"lamp");
+    for(const x of [-.975,.625]) box(vend,steel,x,1.995,.66,.045,1.98,.08,.012);
+    for(const y of [1.02,2.975]) box(vend,steel,-.175,y,.66,1.645,.045,.08,.012);
+    art(vend,"glare",-.175,2,.785,1.52,1.9,0xffffff,.9,true);
   }
   // One individually wrapped, questionably fresh sandwich.
+  const lunch=vending?group(vend,-.28,1.832,.448):group(vend,-.165,1.725,.652);
   for(let i=0;i<3;i++){
-    const slice=box(vend,i===1?0x90be4b:cream,-.165,1.725+i*.072,.652,.363,.074,.027);
+    const slice=box(lunch,i===1?0x90be4b:cream,0,i*.072,0,.363,.074,.027);
     slice.rotation.z=-.097;
   }
-  label(vend,-.172,1.8,.67,.201,.116,"#ff6531","#312744","-5%");
-  for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(vend,cream,.717+j*.129,2.274+i*.128,.637,.084,.076,.048);
-  box(vend,ink,.78,1.85,.627,.17,.241,.06);
-  box(vend,ink,-.196,.649,.628,1.34,.405,.036);
-  label(vend,-.205,.33,.625,1.143,.133,"#842535","#ffe1ad","NO REFUNDS");
+  label(lunch,-.007,.075,.018,.201,.116,"#ff6531","#312744","-5%");
 
   // Cans below, bottles above and snack bags on top, each on its own wire coil.
-  // The sandwich still owns the middle shelf.
   const flavors=[mint,coral,yellow,0x658ed1,0x9b6cff];
-  for(const row of [0,2,3])for(let i=0;i<5;i++){
-    const x=-.78+i*.303, ledge=1.17+row*.475, tint=flavors[(i*2+row)%5];
-    const coil=Array.from({length:37},(_,k)=>{
-      const a=k/36*Math.PI*6;
-      return [x+.058*Math.cos(a),ledge+.082+.058*Math.sin(a),.62+k*.0027];
-    });
-    tube(vend,steel,coil,.008,48);
-    if(row===2&&i===3) continue; // sold out
-    if(row===0){
-      drum(vend,tint,x,ledge+.25,.665,.082,.21);
-      for(const y of [.138,.362]) drum(vend,steel,x,ledge+y,.665,.07,.022);
-      drum(vend,cream,x,ledge+.25,.665,.085,.064);
-    } else if(row===2){
-      lathe(vend,tint,x,ledge+.13,.665,[[0,0],[.07,0],[.08,.02],[.08,.16],[.062,.2],[.03,.235],[.03,.27],[0,.27]]);
-      drum(vend,cream,x,ledge+.22,.665,.083,.062);
-      drum(vend,ink,x,ledge+.413,.665,.035,.03);
+  const rows=vending?[0,1,3,4,5]:[0,2,3];
+  const columns=vending?6:5;
+  for(const row of rows)for(let i=0;i<columns;i++){
+    const tint=flavors[(i*2+row)%5];
+    const slot=vending?group(vend,-.84+i*.224,.975+row*.369,.42):group(vend,-.78+i*.303,1.17+row*.475,.665);
+    if(vending){
+      slot.scale.setScalar(.75);
+      ring(slot,steel,0,.208,.096,.091,.011);
+    }else {
+      const coil=Array.from({length:37},(_,k)=>{
+        const a=k/36*Math.PI*6;
+        return [.058*Math.cos(a),.082+.058*Math.sin(a),-.045+k*.0027];
+      });
+      tube(slot,steel,coil,.008,48);
+    }
+    if(row===(vending?3:2)&&i===3)continue; // sold out
+    if(row<2){
+      drum(slot,tint,0,.25,0,.082,.21);
+      for(const y of [.138,.362])drum(slot,steel,0,y,0,.07,.022);
+      drum(slot,cream,0,.25,0,.085,.064);
+    } else if(row!==rows.at(-1)){
+      lathe(slot,tint,0,.13,0,[[0,0],[.07,0],[.08,.02],[.08,.16],[.062,.2],[.03,.235],[.03,.27],[0,.27]]);
+      drum(slot,cream,0,.22,0,.083,.062);
+      drum(slot,ink,0,.413,0,.035,.03);
     } else {
-      box(vend,tint,x,ledge+.25,.665,.21,.23,.115,.052);
-      for(const y of [.14,.37]) box(vend,tint,x,ledge+y,.665,.2,.028,.022);
-      drum(vend,cream,x,ledge+.25,.725,.058,.012,true);
+      box(slot,tint,0,.25,0,.21,.23,.115,.052);
+      for(const y of [.14,.37])box(slot,tint,0,y,0,.2,.028,.022);
+      drum(slot,cream,0,.25,.06,.058,.012,true);
     }
   }
-  for(const x of [-.91,.56])box(vend,0xffc68a,x,2,.72,.034,1.87,.04,0,"lamp");
-  // Window frame, a glass glint and price rails.
-  for(const x of [-.975,.625]) box(vend,steel,x,1.995,.66,.045,1.98,.08,.012);
-  for(const y of [1.02,2.975]) box(vend,steel,-.175,y,.66,1.645,.045,.08,.012);
-  art(vend,"glare",-.175,2,.785,1.52,1.9,0xffffff,.9,true);
   // Arched sign housing with bulbs.
   const arch=new THREE.Shape();
   arch.moveTo(-1.045,0); arch.lineTo(1.045,0); arch.lineTo(1.045,.09);
@@ -1400,39 +1449,59 @@ function buildSides(root,kit,p) {
     ball(vend,i%2?cream:yellow,-.95+1.9*t,3.385+.68*t*(1-t),.566,.031,"lamp");
   }
   // Coin slot, return cup, delivery flap, plinth and side art.
-  box(vend,steel,.78,1.5,.632,.2,.28,.03,.01);
-  box(vend,ink,.78,1.53,.652,.03,.12,.016);
-  box(vend,ink,.78,1.18,.64,.17,.14,.06,.028);
-  for(const y of [.43,.868]) box(vend,steel,-.196,y,.652,1.4,.04,.06,.012);
-  box(vend,0x4a5069,-.196,.66,.662,1.2,.27,.022,.008).rotation.x=-.3;
-  box(vend,ink,0,.075,0,2.17,.15,1.3,.03);
+  if(!vending){
+    box(vend,steel,.78,1.5,.632,.2,.28,.03,.01);
+    box(vend,ink,.78,1.53,.652,.03,.12,.016);
+    box(vend,ink,.78,1.18,.64,.17,.14,.06,.028);
+    for(const y of [.43,.868]) box(vend,steel,-.196,y,.652,1.4,.04,.06,.012);
+    box(vend,0x4a5069,-.196,.66,.662,1.2,.27,.022,.008).rotation.x=-.3;
+  }
+  if(!vending)box(vend,ink,0,.075,0,2.17,.15,1.3,.03);
   art(vend,"snacks",-1.062,1.95,0,1,1).rotation.y=-Math.PI/2;
   art(vend,"chips",-1.063,.66,0,1.16,.9,0xffffff,.9).rotation.y=-Math.PI/2;
   const coffee=group(root,-7.24,0,3.3,Math.PI/2);
   shadow(coffee,0,0,2.9,1.82);
   box(coffee,0x356973,0,.55,0,1.864,1.081,1.147,.035);
   box(coffee,cream,0,1.14,0,1.98,.146,1.246,.032);
-  box(coffee,ink,0,1.712,-.37,1.194,1.036,.368,.051);
-  box(coffee,0x822d31,0,2.167,0,1.288,.409,.947,.068);
-  label(coffee,0,2.158,.487,1.133,.302,"#fbbe59","#462226","COFFEE");
-  for(const x of [-.49,.49]){
-    box(coffee,steel,x,1.63,-.04,.093,.82,.21,.035);
-    box(coffee,mint,x,1.86,.073,.066,.064,.031,0,"lamp");
+  if(brewer){
+    // Preserve the cart's cup spawn in front of the worktop.
+    brewer.rotation.y=-Math.PI/2;
+    brewer.scale.set(.94,1.26,.99);
+    brewer.position.set(0,1.843,-.05);
+    for(const {material} of brewer.children){
+      if(material.name.includes("plastic__rough_grey"))material.color.setHex(0x822d31);
+      if(material.name.includes("lcd")){
+        material.emissiveMap=material.map;
+        material.emissive.setHex(0xffc49a);
+      }
+    }
+    coffee.add(brewer);
+    label(coffee,0,2.34,.415,.78,.142,"#fbbe59","#462226","COFFEE");
+    art(coffee,"decaf",-.195,1.368,.412,.31,.154).rotation.z=-.08;
+  }else{
+    box(coffee,ink,0,1.712,-.37,1.194,1.036,.368,.051);
+    box(coffee,0x822d31,0,2.167,0,1.288,.409,.947,.068);
+    label(coffee,0,2.158,.487,1.133,.302,"#fbbe59","#462226","COFFEE");
+    for(const x of [-.49,.49]){
+      box(coffee,steel,x,1.63,-.04,.093,.82,.21,.035);
+      box(coffee,mint,x,1.86,.073,.066,.064,.031,0,"lamp");
+    }
+    box(coffee,ink,0,1.24,.19,.89,.053,.6,.02);
+    for(let i=0;i<7;i++)box(coffee,steel,i*.11-.33,1.272,.2,.047,.02,.46);
+    drum(coffee,steel,0,1.875,.188,.125,.168);
+    // Glass pot: coffee line, empty glass, lid and handle.
+    lathe(coffee,0x4a2418,0,1.262,.233,[[0,0],[.13,0],[.182,.055],[.19,.15],[.176,.19],[0,.19]]);
+    lathe(coffee,0xc4eaf2,0,1.262,.233,[[.176,.19],[.164,.235],[.112,.3],[.12,.34]]);
+    drum(coffee,ink,0,1.625,.233,.128,.055);
+    ring(coffee,ink,.19,1.43,.233,.105,.028,"metal",Math.PI*1.2).rotation.z=-Math.PI*.6;
+    art(coffee,"decaf",-.29,1.87,-.182,.34,.17).rotation.z=-.08;
   }
-  box(coffee,ink,0,1.24,.19,.89,.053,.6,.02);
-  for(let i=0;i<7;i++)box(coffee,steel,i*.11-.33,1.272,.2,.047,.02,.46);
   // Paper cups nested rim over rim.
   for(let i=0;i<5;i++){
     const y=1.31+i*.064;
     lathe(coffee,cream,.76,y,.18,[[0,-.09],[.086,-.09],[.11,.09],[0,.09]]);
     ring(coffee,i===4?coral:0xf2d9a6,.76,y+.09,.18,.11,.012).rotation.x=Math.PI/2;
   }
-  drum(coffee,steel,0,1.875,.188,.125,.168);
-  // Glass pot: coffee line, empty glass, lid and handle.
-  lathe(coffee,0x4a2418,0,1.262,.233,[[0,0],[.13,0],[.182,.055],[.19,.15],[.176,.19],[0,.19]]);
-  lathe(coffee,0xc4eaf2,0,1.262,.233,[[.176,.19],[.164,.235],[.112,.3],[.12,.34]]);
-  drum(coffee,ink,0,1.625,.233,.128,.055);
-  ring(coffee,ink,.19,1.43,.233,.105,.028,"metal",Math.PI*1.2).rotation.z=-Math.PI*.6;
   // Mug number three, the sugar caddy and yesterday's rings.
   lathe(coffee,mint,-.68,1.214,.3,[[0,0],[.1,0],[.112,.02],[.112,.23],[.094,.23],[.094,.04],[0,.04]]);
   drum(coffee,0x392125,-.68,1.405,.3,.095,.01);
@@ -1440,7 +1509,6 @@ function buildSides(root,kit,p) {
   box(coffee,ink,-.72,1.285,-.16,.34,.14,.22,.016);
   for(let i=0;i<5;i++) box(coffee,[cream,0xff8fb0,yellow][i%3],-.85+i*.064,1.38,-.15,.05,.15,.11).rotation.z=Math.sin(i*2.3)*.18;
   art(coffee,"stain",-.34,1.216,.32,.4,.4,0x4a2414,.75).rotation.x=-Math.PI/2;
-  art(coffee,"decaf",-.29,1.87,-.182,.34,.17).rotation.z=-.08;
   box(coffee,steel,0,1.085,.626,1.99,.032,.012);
   art(coffee,"chips",0,.6,.667,1.7,.8,0xffffff,.7);
   decal(coffee,0,3.02,-.66,1.26,.74,(c,u,v)=>{
@@ -1451,7 +1519,10 @@ function buildSides(root,kit,p) {
     type(c,"MANAGEMENT IS AWARE",u/2,176,28,"#7a2638",u-38);
     type(c,"OF MUG #3.",u/2,222,32,"#7a2638",u-38);
   });
+}
 
+function buildSides(root,kit,p) {
+  const {group,box,shadow,label,decal}=kit;
   const shelf=group(root,7.275,0,.6,-Math.PI/2);
   shadow(shelf,0,0,5.3,2.03);
   for(const y of [.27,1.09])box(shelf,0xf0b653,0,y,.631,4,.051,.042);
@@ -1660,11 +1731,30 @@ function buildMicrowave(root,kit,p) {
 }
 
 // Fills the bare back-right corner, well outside the driving limits.
-function waterCooler(root,kit) {
+function waterCooler(root,kit,model) {
   const {group,box,drum,ring,lathe,art,shadow}=kit;
   const cooler=group(root,7.36,0,-4.28,-Math.PI/2);
   cooler.name="Water cooler";
   shadow(cooler,0,0,1.35,1.3);
+  if(model){
+    model.scale.set(.8,1.88,.72);
+    model.position.y=.94;
+    drum(cooler,steel,-.079,1.277,-.046,.148,.045);
+    for(const {material} of model.children){
+      // Avoid an extra scene render for refraction through a small prop.
+      if(material.transmission){
+        material.transmission=0;
+        material.transparent=true;
+        material.opacity=material.name.includes("clear_bottle") ? .41 : .68;
+        material.depthWrite=false;
+      }
+      // Keep the tiny hot/cold marks visible in the arcade spill.
+      if(material.name.includes("plastic__blue"))material.emissive.setHex(0x2596dd);
+      if(material.name.includes("plastic__red"))material.emissive.setHex(0xe8303f);
+    }
+    cooler.add(model);
+    return;
+  }
   box(cooler,cream,0,.6,0,.66,1.04,.6,.05);
   box(cooler,ink,0,.07,0,.69,.14,.63,.02);
   box(cooler,0x23465a,0,.91,.302,.5,.34,.02,.006);
@@ -1748,8 +1838,9 @@ function buildLot(root,kit) {
 
 /**
  * @param {{chapter?:number, earlDefeated?:boolean, completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
+ * @param {{stock?: string[]}} [options] Load only the appliances visible in the scene.
  */
-export function buildBreakRoom(progress={}) {
+export function buildBreakRoom(progress={}, {stock=[]}={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x141528);
@@ -1763,7 +1854,26 @@ export function buildBreakRoom(progress={}) {
   buildStations(set,kit,p);
   buildSides(set,kit,p);
   const microwave=buildMicrowave(set,kit,p);
-  waterCooler(set,kit);
+  const abort=new AbortController();
+  const assets=new Set(),models=[];
+  async function refreshments(){
+    if(!stock.length){
+      buildRefreshments(set,kit);
+      waterCooler(set,kit);
+      return;
+    }
+    const [vending,coffee,cooler]=await Promise.all(["vending","coffee","cooler"].map(kind=>
+      stock.includes(kind)?loadStockProp(kind,resource=>assets.add(resource),abort.signal):null));
+    if(abort.signal.aborted)return;
+    models.push(...[vending,coffee,cooler].filter(Boolean));
+    // The rest of the room was batched synchronously. Batch just these
+    // fixtures' local artwork and any fallback geometry, keeping PBR maps.
+    const fixtures=kit.group(set);
+    buildRefreshments(fixtures,kit,vending,coffee);
+    waterCooler(fixtures,kit,cooler);
+    kit.batch(fixtures);
+  }
+  const ready=refreshments();
   const {door,hardware}=staffCorner(set,kit,p);
   const {train,attendant}=buildLot(set,kit);
   train.removeFromParent();
@@ -1828,9 +1938,13 @@ export function buildBreakRoom(progress={}) {
     // Free Drive camera stays below the ceiling plane so fluorescents remain visible.
     ceiling.visible=true;
   }
-  return {scene,update,setDriving,dispose() {
+  return {scene,update,setDriving,ready,dispose() {
     if(disposed) return;
     disposed=true;
+    abort.abort();
+    // The loader owns its textures and closes the underlying image bitmaps.
+    for(const model of models)model.removeFromParent();
+    for(const asset of assets)asset.dispose();
     const resources=new Set();
     for(const own of [set,train,attendant,lunch,ceiling]) own?.traverse(mesh=>{
       if(mesh.geometry) resources.add(mesh.geometry);

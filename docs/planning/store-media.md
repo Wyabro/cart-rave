@@ -2,7 +2,7 @@
 
 ## SimReady models and opening tape
 
-The Storerooms and campaign films use [five NVIDIA models](../reference/CREDITS.md#nvidia-simready-assets). Four adapted GLBs ship under `models/simready/`. The red C01 forklift master stays in `art/models/simready/`. Its gold adaptation appears in `orientation.mp4`, `orientation-stable.mp4` and `transfer.webp`. The shipped model directory and desktop notices include attribution, changes and the original license. See the [equipment workflow](../guides/cinematic-workflow.md#warehouse-equipment-and-stock) for future uses.
+Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady models](../reference/CREDITS.md#nvidia-simready-assets). The [equipment survey](simready-equipment.md) maps the new props to their scenes and retained animations. Twenty-two GLBs ship under `models/simready/`. The red C01 forklift master stays in `art/models/simready/`. Its gold adaptation appears in `orientation.mp4`, `orientation-stable.mp4` and `transfer.webp`. Its second adaptation is the recycling tug. The shipped model directory and desktop notices include attribution, changes and the original license. See the [equipment workflow](../guides/cinematic-workflow.md#warehouse-equipment-and-stock) for future uses.
 
 ## Chapter 1 inventory
 

@@ -25,7 +25,7 @@ export const LEVEL_IMPORTERS = {
   backrooms: () => import("./backroomsSupermarket.js").then((m) => m.initBackroomsSupermarket),
   zanzibar: () => import("./zanzibarPlatform.js").then((m) => m.initZanzibarPlatform),
   rooftop: () => import("./rooftop.js").then((m) => m.initRooftop),
-  lastCheckout: () => import("./lastCheckout.js").then((m) => m.initLastCheckout),
+  lastCheckout: () => import("./lastCheckout.js").then((m) => m.loadLastCheckout),
   testArena: () => import("./testArena.js").then((m) => m.initTestArena),
   slickrockDivide: () => import("./slickrockDivide.js").then((m) => m.initSlickrockDivide),
 };

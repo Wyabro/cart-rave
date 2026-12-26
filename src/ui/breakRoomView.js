@@ -51,7 +51,7 @@ function addCart(scene, cart, look, id, progress) {
 
 export function createBreakRoomView(canvas, progress, actions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  const room = buildBreakRoom(progress);
+  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler"] });
   const { scene } = room;
   const camera = new THREE.PerspectiveCamera(46, 1, .12, 60);
   const controls = new Set();
@@ -139,6 +139,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     }
   }
   const ready = Promise.all([
+    room.ready,
     loadCart("player"),
     stockRoom().catch(error => console.warn("[Break room] soup unavailable", error)),
     ...staffParking.map(space=>loadCart(space.id)),

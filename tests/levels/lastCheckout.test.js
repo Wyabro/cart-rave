@@ -34,6 +34,27 @@ import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { buildMarketRailway } from "../../src/levels/checkoutProps.js";
 
 describe("Checkout railway", () => {
+  it("seats the imported fruit on the wagon floor as the train moves", () => {
+    const art = new THREE.Group(), fruit = new THREE.Group();
+    fruit.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()));
+    const railway = buildMarketRailway(art, fruit);
+    const wagon = art.getObjectByName("checkout-wagon");
+    try {
+      for (const time of [0, 2100]) {
+        railway.update(time, false);
+        art.updateMatrixWorld(true);
+        const relative = wagon.matrixWorld.clone().invert().multiply(fruit.matrixWorld);
+        const bounds = new THREE.Box3().setFromObject(fruit.children[0].clone()).applyMatrix4(relative);
+        expect(bounds.min.y).toBeCloseTo(1.65);
+        expect(bounds.max.x).toBeCloseTo(1.35);
+        expect(bounds.min.z).toBeCloseTo(-1.35);
+      }
+    } finally {
+      railway.dispose();
+      art.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    }
+  });
+
   it("keeps the wheels on the rails and parks all moving parts with reduced motion", () => {
     const art = new THREE.Group();
     const railway = buildMarketRailway(art);

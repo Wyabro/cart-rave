@@ -11,12 +11,15 @@
 import * as THREE from "three";
 import { createPhysicalMaterial } from "../scene.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
+import { getQualityTier } from "../utils/qualityMode.js";
+import { mountStageGear, monitorPositions, caseStacks } from "./stageGear.js";
 import { BEAT_MS, beatAt, beatPulse, offbeatPulse } from "./beatClock.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
 /** @type {THREE.Group | null} */
 let stageGroup = null;
+let disposeStageGear = null;
 
 /** @type {{ light: THREE.SpotLight, target: THREE.Object3D, baseX: number, baseIntensity: number, index: number }[]} */
 let stageLightEntries = [];
@@ -338,7 +341,7 @@ function paintStageLedCanvas(ctx, nowMs, sync = null) {
 
 /**
  * Builds the main stage truss, blooming LED wall, raised subwoofer stacks + angled
- * line arrays, dressed DJ booth/monitors/flight cases/performer, and sweep lights.
+ * line arrays, dressed DJ booth/monitors/flight cases, and sweep lights.
  * @param {THREE.Scene} scene
  * @param {number} pitInnerRadius
  * @param {CartColorMap} cartColors
@@ -352,6 +355,8 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   // * Group origin stays at bay floor height; deck top is local y=1.55 (world -1.45).
   const stageY = -3;
   const DECK_TOP_Y = 1.55;
+  disposeStageGear?.();
+  disposeStageGear = null;
   if (stageGroup) {
     stageGroup.parent?.remove(stageGroup);
     const disposedGeos = new Set();
@@ -383,6 +388,9 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   ledCtx = null;
   stageGroup = new THREE.Group();
   stageGroup.name = "classicMainStageGroup";
+  const detailed = typeof window !== "undefined" && ["high", "ultra"].includes(getQualityTier());
+  const gear = new THREE.Group();
+  gear.name = "classicStageGearFallback";
 
   const deckTex = buildStageDeckTextures();
   const grilleTex = buildStageGrilleTexture();
@@ -743,47 +751,41 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     }
 
     // The decks are live. Leave the headphones resting on the mixer.
-    const band = new THREE.Mesh(new THREE.TorusGeometry(.39,.052,6,20,Math.PI),stageMetalMat);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.39,.052,6,20,Math.PI), detailed ? stageSpeakerMat : stageMetalMat);
     band.rotation.x = -Math.PI/2;
     band.position.set(0,DECK_TOP_Y+1.855,2.097);
-    stageGroup.add(band);
+    gear.add(band);
     for (const x of [-.39,.39]) {
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(.179,.19,.192,16),stageSpeakerMat);
       cup.position.set(x,DECK_TOP_Y+1.826,2.09);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.119,.023,6,16),neonCyanMat);
       ring.rotation.x = Math.PI/2;
       ring.position.set(x,DECK_TOP_Y+1.925,2.09);
-      stageGroup.add(cup,ring);
+      gear.add(cup,ring);
     }
 
     // * 4 downstage angled wedge monitors along the front deck edge.
     const wedgeGeo = new THREE.BoxGeometry(1.15, 0.48, 0.72);
-    for (const mx of [-4.4, -1.7, 1.7, 4.4]) {
+    for (const mx of monitorPositions) {
       const wedge = new THREE.Mesh(wedgeGeo, stageSpeakerMat);
       wedge.position.set(mx, DECK_TOP_Y + 0.22, 4.35);
       wedge.rotation.x = -0.38;
-      stageGroup.add(wedge);
-      const wGrille = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.36), stageGrilleMat);
+      gear.add(wedge);
+      const wGrille = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.36), detailed ? flightCaseMat : stageGrilleMat);
       wGrille.position.set(mx, DECK_TOP_Y + 0.35, 4.08);
       wGrille.rotation.x = -Math.PI * 0.5 + 0.38;
-      stageGroup.add(wGrille);
+      gear.add(wGrille);
     }
 
     // * Stacked touring flight cases with aluminum corner trim on stage-left & stage-right.
-    const caseStacks = [
-      { x: -5.2, z: -1.4, w: 1.7, h: 1.1, d: 1.15 },
-      { x: -5.1, z: -1.3, w: 1.25, h: 0.78, d: 0.95, yOff: 1.1 },
-      { x: 5.2, z: -1.4, w: 1.75, h: 1.15, d: 1.15 },
-      { x: 5.3, z: -1.35, w: 1.3, h: 0.82, d: 0.92, yOff: 1.15 },
-    ];
     for (const c of caseStacks) {
       const cy = DECK_TOP_Y + (c.yOff ?? 0) + c.h * 0.5;
       const body = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), flightCaseMat);
       body.position.set(c.x, cy, c.z);
-      stageGroup.add(body);
+      gear.add(body);
       const lidTrim = new THREE.Mesh(new THREE.BoxGeometry(c.w + 0.06, 0.08, c.d + 0.06), caseTrimMat);
       lidTrim.position.set(c.x, cy + c.h * 0.22, c.z);
-      stageGroup.add(lidTrim);
+      gear.add(lidTrim);
     }
   }
 
@@ -823,7 +825,14 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   stageGroup.updateMatrixWorld(true);
   // * Poles/speakers/neon/deck/cases → handful of merged draws; LED screen stays separate (noMerge).
   // * Stage stays IN the mirror (readable hardware silhouette on the vinyl).
+  // Keep the temporary kit out of the permanent truss and EQ batches during loading.
+  if (!detailed) stageGroup.add(gear);
   mergeStaticMeshesByMaterial(stageGroup, { deep: true });
+  if (detailed) {
+    mergeStaticMeshesByMaterial(gear);
+    stageGroup.add(gear);
+    disposeStageGear = mountStageGear(stageGroup, gear, flightCaseMat, neonCyanMat, DECK_TOP_Y);
+  }
   boothMeshes.length = 0;
   boothActive = false;
   stageGroup.traverse(obj => {

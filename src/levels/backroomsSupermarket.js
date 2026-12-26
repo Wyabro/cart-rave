@@ -2264,18 +2264,19 @@ export function buildWallpaperPlaneGeometry(
  * recessed dark-glass screens. Applies world-scaled UVs and multi-field vertex wear
  * (height dirt + radial crevice AO + upward-facing dust + per-piece tonal variation).
  *
- * Exported pure for focused unit tests.
+ * Instanced furniture uses these same seeded placements. Missing models fall
+ * back independently, so the mound never loses a layer or changes its shape.
  *
  * @returns {{
- *   wood: THREE.BufferGeometry,
- *   fabric: THREE.BufferGeometry,
+ *   wood: THREE.BufferGeometry | null,
+ *   fabric: THREE.BufferGeometry | null,
  *   metal: THREE.BufferGeometry,
  *   dark: THREE.BufferGeometry,
  *   screen: THREE.BufferGeometry,
  *   labels: THREE.BufferGeometry,
  * }}
  */
-export function buildStoreroomsFurniturePileGeometries() {
+export function buildStoreroomsFurniturePileGeometries(stock = {}) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
   // ~50% larger pieces than the old 0.85-group layout (1.5 / 0.85 ≈ 1.76× that look).
@@ -2351,12 +2352,31 @@ export function buildStoreroomsFurniturePileGeometries() {
       new THREE.Vector3(PIECE_SCALE, PIECE_SCALE, PIECE_SCALE),
     );
 
+  function wearAt(x, y, z) {
+    const heightDirt = 0.67 + 0.29 * Math.max(0, Math.min(1, y / 5.5));
+    const envR = Math.max(0.8, 3.2 - y * 0.44);
+    const exposed = Math.min(1, Math.hypot(x, z) / envR);
+    return heightDirt * (0.49 + 0.51 * smooth01(exposed));
+  }
+
+  // Chair faces +Z. The other three models face +X and have their long
+  // dimension on Z. Align the unit-centred models to each tilted floor pivot.
+  const place = (kind, m, w, h, d, finish) => {
+    const centre = new THREE.Vector3(0, h / 2, 0).applyMatrix4(m);
+    const tint = new THREE.Color(pieceToneR * 0.98, pieceToneG * 0.95, pieceToneB * 0.90);
+    tint.multiply(finish).multiplyScalar(wearAt(centre.x, centre.y, centre.z));
+    const turn = kind !== "chair";
+    stock[kind](0, h / 2, 0, turn ? d : w, h, turn ? w : d, turn ? -Math.PI / 2 : 0, tint, m);
+  };
+
   // ----- Sculpted office furniture archetypes (local origin at floor footprint) -----
 
   const desk = (m, w = 1.8, d = 1.0) => {
     nextPieceTone(0.06);
     const legH = 0.72;
     const topT = 0.075;
+    // Narrow the straight-edged tabletops to clear the tilted cabinet backs.
+    if (stock.desk) return place("desk", m, w * 0.86, legH + topT, d * 0.8, new THREE.Color(0xe3ad78));
     // Oak desktop + recessed dark rubber bumper edge trim underneath.
     addBox(parts.wood, m, w, topT, d, 0, legH + topT * 0.5, 0, 0, 0, 0, UV_METERS, 0.03);
     addBox(parts.dark, m, w - 0.04, 0.035, d - 0.04, 0, legH - 0.015, 0);
@@ -2387,6 +2407,7 @@ export function buildStoreroomsFurniturePileGeometries() {
 
   const chair = (m) => {
     nextPieceTone(0.08);
+    if (stock.chair) return place("chair", m, 0.67, 1.16, 0.64, new THREE.Color(0xffebd6));
     const seatY = 0.5;
     const sw = 0.56;
     const sd = 0.54;
@@ -2426,6 +2447,7 @@ export function buildStoreroomsFurniturePileGeometries() {
     nextPieceTone(0.08);
     const baseH = 0.36;
     const depth = 1.02;
+    if (stock.couch) return place("couch", m, len, 1.08, depth, new THREE.Color(0xffceb4));
     const armW = 0.26;
     const innerLen = len - armW * 2;
     // 4 stubby tapered dark feet + upholstered lower base deck.
@@ -2457,6 +2479,15 @@ export function buildStoreroomsFurniturePileGeometries() {
     nextPieceTone(0.05);
     const w = 0.92;
     const d = 1.1;
+    // Fit each torn stockroom tag to the top drawer, clear of the pull.
+    if (stock.cabinet) {
+      const depth = 0.82;
+      addBox(parts.labels, m, 0.24, 0.106, 0.006, -0.27, (h + 0.038) * 0.91, depth / 2 + 0.006,
+        0, 0, -0.08, 0);
+      return place("cabinet", m, w, h + 0.038, depth, new THREE.Color(0x869393));
+    }
+    addBox(parts.labels, m, 0.38, 0.17, 0.006, -0.18, h - 0.18, d * 0.5 + 0.036,
+      0, 0, -0.08, 0);
     // Steel carcass + overhanging top cap lip + recessed dark toe-kick plinth.
     addBox(parts.dark, m, w - 0.06, 0.08, d - 0.08, 0, 0.04, -0.02);
     addBox(parts.metal, m, w, h - 0.06, d, 0, 0.06 + (h - 0.06) * 0.5, 0);
@@ -2473,9 +2504,6 @@ export function buildStoreroomsFurniturePileGeometries() {
         addBox(parts.metal, m, 0.047, 0.052, 0.07, x, cy - dh * 0.11, d * 0.5 + 0.053);
       }
     }
-    // One torn stockroom tag, crooked on the top drawer from years of handling.
-    addBox(parts.labels, m, 0.38, 0.17, 0.006, -0.18, h - 0.18, d * 0.5 + 0.036,
-      0, 0, -0.08, 0);
   };
 
   const monitor = (m) => {
@@ -2517,11 +2545,12 @@ export function buildStoreroomsFurniturePileGeometries() {
   couch(piece(1.7, 0.0, 1.9, 2.5, 0.0, 0.05), 2.4);
   desk(piece(1.8, 0.0, -1.2, -0.5), 2.0, 1.1);
   desk(piece(-1.6, 0.0, -1.8, 0.7), 1.8, 1.0);
-  desk(piece(-2.6, 0.0, 0.3, 1.5), 1.7, 1.0);
-  cabinet(piece(2.7, 0.0, 1.0, 0.4), 1.6);
+  desk(piece(-2.6, 0.0, 0.3, stock.desk ? 0.5 : 1.5), 1.7, 1.0);
+  // Fan out the shallower stock cabinets so adjacent drawer faces stay clear.
+  cabinet(piece(2.7, 0.0, 1.0, stock.cabinet ? 1.46 : 0.4), 1.6);
   cabinet(piece(0.4, 0.0, 2.7, -0.3), 1.4);
-  cabinet(piece(2.5, 0.0, -2.0, 0.9), 1.5);
-  cabinet(piece(-2.9, 0.0, -1.4, 2.2), 1.3);
+  cabinet(piece(2.5, 0.0, -2.0, stock.cabinet ? 2.6 : 0.9), 1.5);
+  cabinet(piece(-2.9, 0.0, -1.4, stock.cabinet ? -1.98 : 2.2), 1.3);
   chair(piece(-0.4, 0.0, 0.2, 0.5));
   chair(piece(1.0, 0.0, 0.0, -0.6));
   chair(piece(3.0, 0.0, -0.3, 0.4));
@@ -2529,14 +2558,14 @@ export function buildStoreroomsFurniturePileGeometries() {
 
   // Mid layer (~0.8–1.8m) — resting on base tops, filling the gaps.
   couch(piece(0.6, 1.15, -0.5, 2.2, 0.14, 0.08), 2.4);
-  desk(piece(-1.4, 1.0, 0.7, 0.2, -0.16, 0.1), 1.9, 1.0);
+  desk(piece(-1.4, 1.0, 0.7, stock.desk ? -0.8 : 0.2, -0.16, 0.1), 1.9, 1.0);
   desk(piece(1.5, 1.05, 1.3, 1.1, 0.1, -0.08), 1.7, 0.95);
-  cabinet(piece(1.7, 1.1, 1.6, 1.1, 0.16, 0.0), 1.5);
+  cabinet(piece(1.7, 1.1, 1.6, stock.cabinet ? 0.4 : 1.1, 0.16, 0.0), 1.5);
   cabinet(piece(-1.9, 1.0, -1.1, 0.5, 0.12, 0.0), 1.2);
   chair(piece(-2.2, 0.85, -0.6, 0.6, 0.1, 0.2));
   chair(piece(2.3, 0.9, 0.2, 1.6, 0.08, 0.15));
   chair(piece(2.0, 1.15, -1.2, 0.5, 0.12, 0.1));
-  desk(piece(-0.4, 1.15, 1.9, -0.4, 0.08, 0), 1.4, 0.85);
+  desk(piece(-0.4, 1.15, 1.9, stock.desk ? -0.55 : -0.4, 0.08, 0), 1.4, 0.85);
   cabinet(piece(0.7, 1.2, 1.1, 0.2, 0.1, 0), 1.0);
   chair(piece(-1.0, 1.2, -1.9, 0.7, 0.1, 0.15));
 
@@ -2545,7 +2574,7 @@ export function buildStoreroomsFurniturePileGeometries() {
   // * Pushing them off-axis breaks the outline into overhangs a player can read as furniture.
   couch(piece(-0.98, 2.5, -0.72, 1.15, 0.22, 0.12), 2.0);
   desk(piece(0.62, 2.3, 1.02, 1.5, 0.26, -0.18), 1.7, 0.95);
-  cabinet(piece(-1.44, 2.4, 1.06, 0.8, 0.35, 0.1), 1.2);
+  cabinet(piece(-1.44, 2.4, 1.06, stock.cabinet ? -0.8 : 0.8, 0.35, 0.1), 1.2);
   cabinet(piece(1.52, 2.5, -0.78, 2.0, 0.28, 0.0), 1.1);
   chair(piece(1.38, 2.7, -0.56, 2.0, 0.28, 0.22));
   chair(piece(-1.18, 2.9, -0.16, -0.5, -0.18, 0.28));
@@ -2585,14 +2614,7 @@ export function buildStoreroomsFurniturePileGeometries() {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
-      const t = Math.max(0, Math.min(1, y / 5.5));
-      // 0.60 floor grime → 0.94 peak (conservative under the center ceiling light).
-      const heightDirt = 0.67 + 0.29 * t;
-      // Radial crevice AO: vertices buried deeper inside the mound envelope darken cleanly.
-      const r = Math.hypot(x, z);
-      const envR = Math.max(0.8, 3.2 - y * 0.44);
-      const exposed = Math.min(1, r / envR);
-      const creviceAo = 0.49 + 0.51 * smooth01(exposed);
+      const mul = wearAt(x, y, z);
       // Upward-facing dust settling on desk tops, cabinet roofs, and cushions.
       const ny = norm ? Math.max(0, norm.getY(i)) : 0;
       const dust = isScreen ? 0 : 0.065 * ny * ny;
@@ -2600,7 +2622,6 @@ export function buildStoreroomsFurniturePileGeometries() {
       const baseR = col ? col.getX(i) : 1;
       const baseG = col ? col.getY(i) : 1;
       const baseB = col ? col.getZ(i) : 1;
-      const mul = heightDirt * creviceAo;
       col.setXYZ(
         i,
         Math.min(1.08, baseR * mul * 0.98 + dust),
@@ -2619,8 +2640,8 @@ export function buildStoreroomsFurniturePileGeometries() {
   };
 
   return {
-    wood: mergeBucket(parts.wood),
-    fabric: mergeBucket(parts.fabric),
+    wood: parts.wood.length ? mergeBucket(parts.wood) : null,
+    fabric: parts.fabric.length ? mergeBucket(parts.fabric) : null,
     metal: mergeBucket(parts.metal),
     dark: mergeBucket(parts.dark),
     screen: mergeBucket(parts.screen, true),
@@ -2656,13 +2677,13 @@ function buildPileInventoryTexture() {
   return texture;
 }
 
-function buildCenterFurniturePile(scene, metalTex, world) {
+function buildCenterFurniturePile(scene, metalTex, world, stock) {
   const group = new THREE.Group();
   const pileVisualGroup = new THREE.Group();
   pileVisualGroup.scale.setScalar(1);
   group.add(pileVisualGroup);
 
-  const pileGeos = buildStoreroomsFurniturePileGeometries();
+  const pileGeos = buildStoreroomsFurniturePileGeometries(stock);
 
   // ----- Physics: stacked convex-hull layers (no concave traps, tighter than one big dome) -----
   const hullRings = [
@@ -2728,13 +2749,13 @@ function buildCenterFurniturePile(scene, metalTex, world) {
   bodies.push(body);
 
   // ----- Materials + per-material merge (UVs already world-scaled in geometry) -----
-  const woodTex = buildFurnitureTexture("wood");
-  const fabricTex = buildFurnitureTexture("fabric");
+  const woodTex = pileGeos.wood && buildFurnitureTexture("wood");
+  const fabricTex = pileGeos.fabric && buildFurnitureTexture("fabric");
   const plasticTex = buildFurnitureTexture("plastic");
   const screenTex = buildCrtScreenTexture();
   const inventoryTex = buildPileInventoryTexture();
 
-  const woodMat = new THREE.MeshStandardMaterial({
+  const woodMat = woodTex && new THREE.MeshStandardMaterial({
     map: woodTex,
     bumpMap: woodTex,
     bumpScale: 0.012,
@@ -2743,7 +2764,7 @@ function buildCenterFurniturePile(scene, metalTex, world) {
     metalness: 0.02,
     vertexColors: true,
   });
-  const fabricMat = new THREE.MeshStandardMaterial({
+  const fabricMat = fabricTex && new THREE.MeshStandardMaterial({
     map: fabricTex,
     color: 0x97897b,
     roughness: 0.97,
@@ -2780,14 +2801,12 @@ function buildCenterFurniturePile(scene, metalTex, world) {
     map: inventoryTex, alphaTest: 0.55, roughness: 1, vertexColors: true,
   });
 
-  const ownedGeometries = [
-    pileGeos.wood, pileGeos.fabric, pileGeos.metal, pileGeos.dark, pileGeos.screen, pileGeos.labels,
-  ];
-  const ownedMaterials = [woodMat, fabricMat, metalMat, darkMat, screenMat, inventoryMat];
-  const ownedTextures = [woodTex, fabricTex, plasticTex, screenTex, inventoryTex];
+  const ownedGeometries = Object.values(pileGeos).filter(Boolean);
+  const ownedMaterials = [woodMat, fabricMat, metalMat, darkMat, screenMat, inventoryMat].filter(Boolean);
+  const ownedTextures = [woodTex, fabricTex, plasticTex, screenTex, inventoryTex].filter(Boolean);
 
-  pileVisualGroup.add(new THREE.Mesh(pileGeos.wood, woodMat));
-  pileVisualGroup.add(new THREE.Mesh(pileGeos.fabric, fabricMat));
+  if (woodMat) pileVisualGroup.add(new THREE.Mesh(pileGeos.wood, woodMat));
+  if (fabricMat) pileVisualGroup.add(new THREE.Mesh(pileGeos.fabric, fabricMat));
   pileVisualGroup.add(new THREE.Mesh(pileGeos.metal, metalMat));
   pileVisualGroup.add(new THREE.Mesh(pileGeos.dark, darkMat));
   pileVisualGroup.add(new THREE.Mesh(pileGeos.screen, screenMat));
@@ -6530,10 +6549,13 @@ function buildSuctionHazardRings() {
 export async function initBackroomsSupermarket(scene, world, config, options = {}) {
   const menuPreview = options.menuPreview === true;
   const stockResources = new Set();
-  const stock = !menuPreview && world && typeof document !== "undefined"
-    ? await loadStockBatches(resource => stockResources.add(resource)) : {};
   // On smaller GPUs reserve detailed props for the spawn platforms.
-  const distantStock = [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs()) ? stock : {};
+  const detailedStock = [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
+  const kinds = ["carton", "pallet"];
+  if (detailedStock) kinds.push("chair", "desk", "couch", "cabinet");
+  const stock = !menuPreview && world && typeof document !== "undefined"
+    ? await loadStockBatches(resource => stockResources.add(resource), kinds) : {};
+  const distantStock = detailedStock ? stock : {};
   const floorCells = menuPreview ? FLOOR_GRID_CELLS_PREVIEW : FLOOR_GRID_CELLS_PLAY;
 
   // * Disable the Classic Record center-hole suck — this arena is solid at the origin.
@@ -6723,10 +6745,18 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
   const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, options.detailedDeck, stock);
-  stock.addTo?.(booths.group);
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
-  const furniturePile = buildCenterFurniturePile(scene, metalTex, world);
+  const furniturePile = buildCenterFurniturePile(scene, metalTex, world, distantStock);
+  stock.addTo?.(booths.group);
+  // Recover the warm, faded upholstery under the weak fluorescent light.
+  // Chairs have a near-black base colour, sofas a charcoal woven map.
+  // Change only these arena-owned fabric materials, keeping their chrome intact.
+  for (const part of stockResources) {
+    if (!part.material?.name.includes("__fabric__")) continue;
+    if (part.name === "StockProp:chair") part.material.color.setHex(0x98674e);
+    if (part.name === "StockProp:couch") part.material.color.setRGB(24, 16, 12);
+  }
   const furnitureSpotlight = buildFurniturePileSpotlight(scene, diffuserTex);
   let spotlightUpdateFn = furnitureSpotlight.update;
   let ceilingUpdateFn = ceiling.update;

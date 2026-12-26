@@ -113,7 +113,7 @@ function cloudBank(wispy=false){
   return geo;
 }
 
-export function market({part,batch,canvas,paint,shade,economy}){
+export function market({part,batch,canvas,paint,shade,economy,stock}){
   const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],wisps=[],hills=[],meadows=[];
   const props=[],flags=[],identity=new T.Object3D();
   const satin=()=>new T.MeshStandardMaterial({map:paint,roughness:.49});
@@ -508,7 +508,10 @@ export function market({part,batch,canvas,paint,shade,economy}){
     part(walls,depot,x,1.11,.83,12,.22,6,0xf0a557);
     for(let j=0;j<(i?3:6);j++){
       const u=x+(j%3-1)*2.52+i*1.3, y=2.09+Math.floor(j/3)*1.74;
-      part(walls,depot,u,y,1.31,2.41,1.74,2.38,j%2?0xca7437:0xe5964d);
+      if(stock?.carton){
+        const tint=new T.Color(j%2?0xffb277:0xffda94);
+        stock.carton(u,y,1.31,2.41,1.74,2.38,0,tint,depot.matrix);
+      }else part(walls,depot,u,y,1.31,2.41,1.74,2.38,j%2?0xca7437:0xe5964d);
       part(walls,depot,u,y,2.54,.33,1.7,.1,0x8c4229);
       part(walls,depot,u+.64,y+.25,2.54,.7,.56,.1,cream);
     }

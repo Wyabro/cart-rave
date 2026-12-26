@@ -8,6 +8,22 @@ const booth = {
 };
 
 describe("Sundial decorative geometry", () => {
+  it("fits the electrical panels and fans into opposite pairs of recessed bays", () => {
+    const panels = [], vents = [];
+    const place = list => (x, y, z, w, h, d, yaw, tint, frame) => {
+      expect(y + h / 2).toBeLessThan(-0.5);
+      list.push(new Vector3(x, y, z).applyMatrix4(frame));
+    };
+    const geometry = buildStationServices(31.7, booth, false, { panel: place(panels), vent: place(vents) });
+    geometry.dispose();
+    expect(panels).toHaveLength(12);
+    expect(vents).toHaveLength(6);
+    for (const point of panels) expect(Math.abs(point.x)).toBeCloseTo(32.11);
+    for (const point of vents) expect(Math.abs(point.z)).toBeCloseTo(32.07);
+    expect(vents.filter(point => point.z < 0)).toHaveLength(3);
+    expect(panels.filter(point => point.x < 0)).toHaveLength(6);
+  });
+
   it("keeps the splash guards above the waterline foam and the pile cores submerged", () => {
     for (const [corner, height, center, radius] of [[true, 6.8, -4.4, 0.8], [false, 11, -1.5, 0.3]]) {
       const geo = buildSundialPile(height, corner);
