@@ -200,4 +200,108 @@ describe("Chapter 2 scenes", () => {
       ctxSpy.mockRestore();
     }
   });
+
+  it("calls renderer.forceContextLoss on dispose for nightShift and zeroTolerance and respects steady/still on Earl rig", async () => {
+    const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      /** @type {any} */ (new Proxy({}, {
+        get: (_, key) => {
+          if (key === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+          if (key === "createLinearGradient" || key === "createRadialGradient") {
+            return () => ({ addColorStop() {} });
+          }
+          if (key === "measureText") return () => ({ width: 10 });
+          return () => {};
+        },
+        set: () => true,
+      })),
+    );
+    const renderers = [];
+    vi.resetModules();
+    vi.doMock("three", async (importOriginal) => {
+      const actual = await importOriginal();
+      class MockWebGLRenderer {
+        constructor({ canvas } = {}) {
+          this.domElement = canvas ?? { width: 1280, height: 720 };
+          this.shadowMap = { enabled: false, type: 0 };
+          this.outputColorSpace = actual.SRGBColorSpace;
+          this.toneMapping = actual.NoToneMapping;
+          this.toneMappingExposure = 1;
+          this.callOrder = [];
+          this.setSize = vi.fn();
+          this.setRenderTarget = vi.fn();
+          this.render = vi.fn();
+          this.resetState = vi.fn(() => this.callOrder.push("resetState"));
+          this.dispose = vi.fn(() => this.callOrder.push("dispose"));
+          this.forceContextLoss = vi.fn(() => this.callOrder.push("forceContextLoss"));
+          renderers.push(this);
+        }
+      }
+      class MockPMREMGenerator {
+        fromScene() { return { texture: { dispose: vi.fn() }, dispose: vi.fn() }; }
+        dispose() {}
+      }
+      return { ...actual, WebGLRenderer: MockWebGLRenderer, PMREMGenerator: MockPMREMGenerator };
+    });
+    vi.doMock("../../src/levels/expressionCast.js", () => ({
+      dress: vi.fn(async () => {}),
+    }));
+    vi.doMock("../../src/levels/nightRoof.js", async (importOriginal) => ({
+      ...(await importOriginal()),
+      dressChapter2Actor: vi.fn(async () => {}),
+    }));
+    try {
+      const { createNightShift } = await import("../../src/levels/nightShift.js");
+      const { createZeroTolerance } = await import("../../src/levels/zeroTolerance.js");
+      const { buildEarlRig } = await import("../../src/levels/zeroToleranceProps.js");
+
+      const canvas1 = document.createElement("canvas");
+      const ns = createNightShift(canvas1, "binder", { reducedMotion: true });
+      await ns.ready;
+      ns.dispose();
+      const nsRenderer = renderers[0];
+      expect(nsRenderer.dispose).toHaveBeenCalledTimes(1);
+      expect(nsRenderer.forceContextLoss).toHaveBeenCalledTimes(1);
+      expect(nsRenderer.callOrder.indexOf("forceContextLoss")).toBeGreaterThan(nsRenderer.callOrder.indexOf("dispose"));
+
+      const canvas2 = document.createElement("canvas");
+      const zt = createZeroTolerance(canvas2, { steady: true }, 1);
+      await zt.ready;
+      zt.dispose();
+      const ztRenderer = renderers[1];
+      expect(ztRenderer.dispose).toHaveBeenCalledTimes(1);
+      expect(ztRenderer.forceContextLoss).toHaveBeenCalledTimes(1);
+      expect(ztRenderer.callOrder.indexOf("forceContextLoss")).toBeGreaterThan(ztRenderer.callOrder.indexOf("dispose"));
+
+      // Verify Earl's antenna whip and lamp sweep are suppressed when still/steady is set.
+      const world = new THREE.Scene();
+      const own = (item) => item;
+      const group = (parent, x = 0, y = 0, z = 0) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        parent.add(g);
+        return g;
+      };
+      const box = (parent, x, y, z, w, h, d, color, geo) => {
+        const m = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      };
+      const actor = { body: group(world) };
+      const earlRig = buildEarlRig({ world, own, group, box, pass: 8 }, actor, 8);
+      earlRig.pose({ t: 19.25, antenna: 1, alarm: 0, sweep: true, still: false, steady: false });
+      expect(earlRig.lampHead.rotation.y).not.toBeCloseTo(0.08, 4);
+      earlRig.pose({ t: 19.25, antenna: 1, alarm: 0, sweep: true, still: true, steady: true });
+      expect(earlRig.lampHead.rotation.y).toBeCloseTo(0.08, 6);
+      const stage3 = actor.body.children[0].children.find(c => c.position.x < -0.5 && c.position.z > 0.5)?.children[1]?.children[1]?.children[1];
+      expect(stage3).toBeTruthy();
+      expect(stage3.rotation.z).toBe(0);
+    } finally {
+      vi.doUnmock("three");
+      vi.doUnmock("../../src/levels/expressionCast.js");
+      vi.doUnmock("../../src/levels/nightRoof.js");
+      vi.resetModules();
+      ctxSpy.mockRestore();
+    }
+  });
 });

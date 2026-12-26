@@ -110,17 +110,19 @@ function splatShape() {
 }
 
 const overShaft = (x,z) => Math.max(Math.abs(Math.abs(x)-SHAFT), Math.abs(Math.abs(z)-SHAFT)) < SHAFT_HALF;
-const floorless = (x,z) => overShaft(x,z) || Math.max(Math.abs(x),Math.abs(z)) > FLOOR_HALF;
+const isFloorless = (x, z, bounds) =>
+  (bounds.shafts && overShaft(x, z)) || Math.max(Math.abs(x), Math.abs(z)) > bounds.floorHalf;
 
 const flat = new THREE.Quaternion(), turn = new THREE.Quaternion(), up = new THREE.Vector3();
 const axis = new THREE.Vector3(), matrix = new THREE.Matrix4(), size = new THREE.Vector3(), hue = new THREE.Color();
 const gone = new THREE.Matrix4().makeScale(0,0,0);
 
 /** Everything loose on the floor of the department, in a handful of draws. */
-export function createWreckage(parent) {
+export function createWreckage(parent, { produce = true, floorHalf = FLOOR_HALF, shafts = true, centerPillar = true } = {}) {
+  const bounds = { floorHalf, shafts, centerPillar };
   const rand = makeRng(0x51f1), spread = n => (rand()-.5)*2*n;
   const root = new THREE.Group();
-  root.name = "Produce wreckage";
+  root.name = produce ? "Produce wreckage" : "Wreckage";
   parent.add(root);
   const resources = [];
   const own = item => (resources.push(item), item);
@@ -151,13 +153,13 @@ export function createWreckage(parent) {
     } };
   }
   const skin = () => new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.5 });
-  const planks = pool(boardShape(), new THREE.MeshStandardMaterial({ roughness:.78 }), WOOD, new THREE.Vector3(0,0,1));
+  const planks = produce ? pool(boardShape(), new THREE.MeshStandardMaterial({ roughness:.78 }), WOOD, new THREE.Vector3(0,0,1)) : null;
   // Bananas land on their side. Round fruit rolls.
-  const loose = fruits.map((_, kind) => pool(fruitShape(kind), skin(), FRUIT, kind ? null : new THREE.Vector3(0,0,1)));
-  const pulp = pool(new THREE.IcosahedronGeometry(.07,0), new THREE.MeshStandardMaterial({ roughness:.35 }), PULP);
-  const splats = pool(splatShape(), new THREE.MeshStandardMaterial({ transparent:true, opacity:.82, roughness:.28, depthWrite:false,
-    polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-3 }), SPLATS);
-  const all = [planks, ...loose, pulp];
+  const loose = produce ? fruits.map((_, kind) => pool(fruitShape(kind), skin(), FRUIT, kind ? null : new THREE.Vector3(0,0,1))) : [];
+  const pulp = produce ? pool(new THREE.IcosahedronGeometry(.07,0), new THREE.MeshStandardMaterial({ roughness:.35 }), PULP) : null;
+  const splats = produce ? pool(splatShape(), new THREE.MeshStandardMaterial({ transparent:true, opacity:.82, roughness:.28, depthWrite:false,
+    polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-3 }), SPLATS) : null;
+  const all = produce ? [planks, ...loose, pulp] : [];
 
   const cloud = own(softPuff());
   const puffs = Array.from({ length:PUFFS }, () => {
@@ -184,7 +186,7 @@ export function createWreckage(parent) {
   }
 
   function splat(x, z, kind, wide) {
-    if (floorless(x,z)) return;
+    if (!splats || isFloorless(x, z, bounds)) return;
     const s = splats.take();
     s.at.set(x, .024+s.i*.0003, z);
     s.q.setFromAxisAngle(up.set(0,1,0), rand()*TAU);
@@ -196,6 +198,7 @@ export function createWreckage(parent) {
   }
 
   function squirt(x, y, z, kind, vx, vz, count) {
+    if (!pulp) return;
     for (let i=0; i<count; i++) {
       const p = pulp.take();
       p.at.set(x+spread(.2), y, z+spread(.2));
@@ -209,6 +212,7 @@ export function createWreckage(parent) {
   }
 
   function toss(kind, x, y, z, vx, vy, vz, scale = 1) {
+    if (!loose[kind]) return;
     const f = loose[kind].take();
     f.at.set(x,y,z);
     f.v.set(vx,vy,vz);
@@ -222,6 +226,7 @@ export function createWreckage(parent) {
   return {
     /** Break one crate where it stands. The boards leave from their own places. */
     crate({ x, y = 0, z, yaw = 0, scale = 1, kind = 0, vx = 0, vz = 0, gentle = false }) {
+      if (!produce) return;
       const cos = Math.cos(yaw), sin = Math.sin(yaw), push = gentle ? .3 : 1, speed = Math.hypot(vx,vz);
       const hit = Math.min(1, speed/20), nx = speed ? vx/speed : 0, nz = speed ? vz/speed : 0;
       const whole = new THREE.Quaternion().setFromAxisAngle(up.set(0,1,0), yaw);
@@ -259,6 +264,7 @@ export function createWreckage(parent) {
     },
     /** Loose fruit from a basket. */
     fruit({ x, y, z, kind = 0, count = 8, vx = 0, vz = 0, gentle = false }) {
+      if (!produce) return;
       const push = gentle ? .35 : 1;
       for (let i=0; i<count; i++) {
         const a = rand()*TAU, out = 1.5+rand()*3;
@@ -268,6 +274,7 @@ export function createWreckage(parent) {
     },
     /** A banana meeting a bumper. */
     mash({ x, y, z, vx = 0, vz = 0, gentle = false }) {
+      if (!produce) return;
       if (!gentle) squirt(x, y, z, 0, vx, vz, 22);
       splat(x, z, 0, 1);
     },
@@ -313,24 +320,26 @@ export function createWreckage(parent) {
             set.mesh.setMatrixAt(p.i, gone);
             continue;
           }
-          if (!p.rest) fall(p, dt, radius, set.thin, kind > 0);
+          if (!p.rest) fall(p, dt, radius, set.thin, kind > 0, bounds);
           matrix.compose(p.at, p.q, size.copy(p.size).multiplyScalar(Math.min(1, p.left*3.5)));
           set.mesh.setMatrixAt(p.i, matrix);
         }
         if (moved) set.mesh.instanceMatrix.needsUpdate = true;
       }
-      let wet = false;
-      for (const s of splats.items) {
-        if (!s.live) continue;
-        wet = true;
-        s.age += dt;
-        s.left -= dt;
-        s.live = s.left > 0;
-        const grown = s.wide*Math.min(1, .35+s.age*7)*Math.min(1, Math.max(0,s.left)*1.5);
-        matrix.compose(s.at, s.q, size.set(grown,1,grown));
-        splats.mesh.setMatrixAt(s.i, matrix);
+      if (splats) {
+        let wet = false;
+        for (const s of splats.items) {
+          if (!s.live) continue;
+          wet = true;
+          s.age += dt;
+          s.left -= dt;
+          s.live = s.left > 0;
+          const grown = s.wide*Math.min(1, .35+s.age*7)*Math.min(1, Math.max(0,s.left)*1.5);
+          matrix.compose(s.at, s.q, size.set(grown,1,grown));
+          splats.mesh.setMatrixAt(s.i, matrix);
+        }
+        if (wet) splats.mesh.instanceMatrix.needsUpdate = true;
       }
-      if (wet) splats.mesh.instanceMatrix.needsUpdate = true;
       for (const p of puffs) {
         if (p.left <= 0) continue;
         p.left = Math.max(0, p.left-dt);
@@ -343,12 +352,12 @@ export function createWreckage(parent) {
       }
       if (page.live) {
         page.left -= dt;
-        if (!page.rest) fall(page, dt, .03, up.set(0,1,0).clone(), false);
+        if (!page.rest) fall(page, dt, .03, up.set(0,1,0).clone(), false, bounds);
         if (page.left <= 0) page.live = sheet.visible = false;
       }
     },
     clear() {
-      for (const set of [...all, splats]) {
+      for (const set of splats ? [...all, splats] : all) {
         for (const p of set.items) {
           p.live = false;
           set.mesh.setMatrixAt(p.i, gone);
@@ -360,30 +369,32 @@ export function createWreckage(parent) {
     },
     dispose() {
       root.removeFromParent();
-      for (const set of [...all, splats]) set.mesh.dispose();
+      for (const set of splats ? [...all, splats] : all) set.mesh.dispose();
       for (const item of resources) item.dispose();
     },
   };
 }
 
 // Bounce, tumble, then lie down. Round things roll to a stop instead.
-function fall(p, dt, radius, thin, round) {
+function fall(p, dt, radius, thin, round, bounds) {
   p.v.y -= GRAVITY*dt;
   p.at.addScaledVector(p.v, dt);
-  // The filing cabinets in the middle are solid enough to stop an orange.
-  const middle = Math.hypot(p.at.x,p.at.z);
-  if (middle < 3.4 && p.at.y < 2.5 && middle > .01) {
-    const nx = p.at.x/middle, nz = p.at.z/middle, into = p.v.x*nx + p.v.z*nz;
-    p.at.x = nx*3.4;
-    p.at.z = nz*3.4;
-    if (into < 0) {
-      p.v.x -= nx*into*1.4;
-      p.v.z -= nz*into*1.4;
+  if (bounds.centerPillar) {
+    // The filing cabinets in the middle are solid enough to stop an orange.
+    const middle = Math.hypot(p.at.x,p.at.z);
+    if (middle < 3.4 && p.at.y < 2.5 && middle > .01) {
+      const nx = p.at.x/middle, nz = p.at.z/middle, into = p.v.x*nx + p.v.z*nz;
+      p.at.x = nx*3.4;
+      p.at.z = nz*3.4;
+      if (into < 0) {
+        p.v.x -= nx*into*1.4;
+        p.v.z -= nz*into*1.4;
+      }
     }
   }
   const rate = p.spin.length();
   if (rate > .01) p.q.premultiply(turn.setFromAxisAngle(axis.copy(p.spin).divideScalar(rate), rate*dt)).normalize();
-  if (p.at.y > radius || p.at.y < -.6 || floorless(p.at.x,p.at.z)) return;
+  if (p.at.y > radius || p.at.y < -.6 || isFloorless(p.at.x, p.at.z, bounds)) return;
   p.at.y = radius;
   const landed = p.v.y;
   p.v.y = landed < -2.2 ? -landed*(round ? .42 : .28) : 0;

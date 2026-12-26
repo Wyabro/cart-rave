@@ -210,7 +210,7 @@ export function buildGregRig(kit, actor, pass) {
       mustache.rotation.z = -0.32 * s.stache;
       mustache.position.y = 0.04 - 0.055 * s.stache;
       txLed.material.emissiveIntensity = s.radio > 0.1 ? 3.2 : 0.15;
-      camLed.material.emissiveIntensity = 0.5 + 0.5 * Math.sin(s.t * 4.5);
+      camLed.material.emissiveIntensity = (s.still || s.steady) ? 0.5 : 0.5 + 0.5 * Math.sin(s.t * 4.5);
     },
   };
 }
@@ -341,12 +341,13 @@ export function buildEarlRig(kit, actor, pass) {
       stage1.position.y = 0.04 + 0.18 * a1;
       stage2.position.y = 0.04 + 0.44 * a1;
       stage3.position.y = 0.04 + 0.52 * a2;
+      const still = !!(s.still || s.steady);
       // Slight whip oscillation on the tip when extending (suppressed in steady).
-      stage3.rotation.z = s.antenna > 0.02 ? 0.06 * Math.sin(s.t * 14) * Math.max(0, 1 - Math.abs(s.t - 19.2) * 0.9) : 0;
+      stage3.rotation.z = !still && s.antenna > 0.02 ? 0.06 * Math.sin(s.t * 14) * Math.max(0, 1 - Math.abs(s.t - 19.2) * 0.9) : 0;
       const beaconOn = s.beacon ?? (s.t >= 20.8);
       const sweepLamp = s.sweep ?? (s.t < 13.5);
       beaconDome.material.emissiveIntensity = beaconOn ? 0.4 + 2.6 * s.alarm : 0.45;
-      lampHead.rotation.y = sweepLamp ? 0.25 * Math.sin(s.t * 2.2) : 0.08;
+      lampHead.rotation.y = !still && sweepLamp ? 0.25 * Math.sin(s.t * 2.2) : 0.08;
       // Keep cream/brass referenced cleanly (used on cap & monitor).
       void cream;
     },
