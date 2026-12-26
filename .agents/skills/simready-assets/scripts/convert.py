@@ -20,6 +20,10 @@ def inspect_usd(path):
         for attr in prim.GetAuthoredAttributes():
             if attr.GetName().startswith(("physics:", "physx")):
                 value = attr.Get()
+                # USD uses infinity for unbounded joint break forces and torques.
+                # Keep those authored limits readable in strict JSON.
+                if isinstance(value, float) and not math.isfinite(value):
+                    value = str(value)
                 attrs[attr.GetName()] = value if isinstance(value, (int, float, str)) else str(value)
         if schemas or attrs or "Joint" in prim.GetTypeName():
             physics.append({"path": str(prim.GetPath()), "type": prim.GetTypeName(),
