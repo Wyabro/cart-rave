@@ -287,7 +287,7 @@ describe("Cart Rave WebGPU mirror", () => {
     const scene = new THREE.Scene();
     const main = new Lighting();
     const renderer = { lighting: main };
-    const node = new ReflectorNode().reflector;
+    const node = new ReflectorNode({}).reflector;
     const lights = [];
     const update = vi.spyOn(node, "updateBefore").mockImplementation(() => {
       lights.push(renderer.lighting);
