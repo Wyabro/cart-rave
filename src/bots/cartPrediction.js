@@ -79,6 +79,7 @@ export function followFloor(m, floor) {
     m.vy = m.climb;
     m.y = REST_Y + m.climb * PREDICT_STEP_S + m.floor - floor;
   }
+  if (m.y <= REST_Y && m.y >= 0 && m.vy < 0) m.vy = 0;
   m.climb = climb;
   m.floor = floor;
 }
@@ -107,6 +108,8 @@ export function advanceMotion(m, forward, turn, pulled, belt = null) {
     m.vy += CONFIG.gravity * PREDICT_STEP_S;
     m.y += m.vy * PREDICT_STEP_S;
     if (m.y <= REST_Y) m.vy = 0;
+  } else if (m.y >= 0 && m.vy < 0) {
+    m.vy = 0;
   }
   if (Math.abs(m.vy) < GRIP_VY) {
     const boosting = m.boost > 0 && forward > 0;

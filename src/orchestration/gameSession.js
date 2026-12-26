@@ -395,11 +395,12 @@ export function createGameSessionController(getContext) {
       ctx?.clearAutoContinuePodiumTimeout?.();
       ctx?.clearPodiumRoundTimeout?.();
       ctx?.cancelNameLabelUpdatePending?.();
+      // * Reset round phase out of "running" BEFORE clearing podium state so
+      // * clearPodiumPresentation()'s phase guard refreshes per-round challenge/credit baselines.
+      ctx?.resetRoundState?.() ?? GameState.resetRoundToLobby();
       ctx?.resetPodiumSessionState?.();
       ctx?.resetSlowMo?.();
       ctx?.resetSimTiming?.();
-
-      ctx?.resetRoundState?.() ?? GameState.resetRoundToLobby();
 
       ctx?.disconnectNetcode?.();
       ctx?.destroySessionCarts?.();

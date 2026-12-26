@@ -153,7 +153,7 @@ import {
   onPodiumEndRejected,
 } from "../utils/podiumEndLatch.js";
 import { recordDiagEvent, registerDiagProbe } from "../utils/diagnostics.js";
-import { applyDebugCameraPose, getDebugAnimTimeMs, getDebugParams, isDebugCameraLocked } from "../utils/debugParams.js";
+import { applyDebugCameraPose, getDebugAnimTimeMs, isDebugCameraLocked } from "../utils/debugParams.js";
 import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
@@ -848,6 +848,7 @@ export function bootGameSystems(ctx) {
     clearPodiumRoundTimeout,
     resetResultsOverlayKey,
     resetPodiumSessionState,
+    snapshotChallengesAtRoundStart,
     getSoloPauseStartedAtMs,
     setAutoContinuePodiumKey,
     restoreSuddenDeathOnPodiumReject,
@@ -1145,6 +1146,7 @@ export function bootGameSystems(ctx) {
         // * (hud.js countdownMs/3) reads the same window the host and server agreed on.
         const stampRoundEntry = () => {
           resetMatchStats();
+          snapshotChallengesAtRoundStart();
           setMatchStatsLocalSlot(Netcode.strictSlotIndexForConn(Netcode.getYouConnId()));
           // * Stores the countdown anchor in the host clock domain used by HUD adjustedNow().
           GameState.setRoundCountdownStartedAtMs(getRoundClockNowMs() - Netcode.getHostClockOffsetMs());
@@ -1561,6 +1563,7 @@ export function bootGameSystems(ctx) {
         const now = getRoundClockNowMs();
         if (targetStartsAt > 0 && now >= targetStartsAt) {
           resetMatchStats();
+          snapshotChallengesAtRoundStart();
           setMatchStatsLocalSlot(Netcode.strictSlotIndexForConn(Netcode.getYouConnId()));
           startRunningAt(targetStartsAt);
           HUD.triggerGoBeat({ resetGate: true });

@@ -1,0 +1,237 @@
+// @vitest-environment happy-dom
+// levelWarmupSafety.test.js — Regression guards for GFX-LOAD warm-up safety in levelOrchestration.js:
+// 1. Parallel probe compile rejection still recaptures the PMREM environment when current.
+// 2. Stale warm-ups (returnToMenu / level swap mid-await) abort before rendering over the live menu.
+// 3. Setup errors inside prepare* still run finally cleanup on previously prepared props.
+// 4. WebGPU parallel warm-up skips redundant flyover WebGLRenderTarget churn.
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as THREE from "three";
+
+const mockCaptureArenaEnvironment = vi.fn();
+const mockPrepareKoExperiment = vi.fn(async () => null);
+const mockPrepareArenaPulse = vi.fn(async () => null);
+const mockPrepareContactFx = vi.fn(async () => null);
+const mockPrepareSparks = vi.fn(() => null);
+const mockPrepareDriftSparks = vi.fn(() => null);
+const mockPrepareSurfaceFx = vi.fn(() => null);
+const mockPrepareCinematicImpacts = vi.fn(() => null);
+const mockSetPoolMeshesVisible = vi.fn();
+
+let mockCurrentLevelId = "classicRecord";
+
+vi.mock("../../src/scene.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    applyComposerQualityTier: vi.fn(),
+    applySceneTextureAnisotropy: vi.fn(),
+    captureArenaEnvironment: (...args) => mockCaptureArenaEnvironment(...args),
+    syncArenaCapture: vi.fn(),
+    releaseArenaEnvironment: vi.fn(),
+    setupSceneEnvironment: vi.fn(),
+    refreshSceneEnvironmentMaterials: vi.fn(),
+    setSceneFog: vi.fn(),
+    setBloomPipeline: vi.fn(),
+    isComposerBypassActive: () => false,
+    setComposerBypassActive: vi.fn(),
+    applyRendererColorGrading: vi.fn(),
+    applyArcadeColorGrade: vi.fn(),
+  };
+});
+vi.mock("../../src/levels/levelManager.js", () => ({
+  getCurrentLevelId: () => mockCurrentLevelId,
+  setLevelSwapping: vi.fn(),
+  swapLoadedLevel: vi.fn(),
+}));
+vi.mock("../../src/effects/koHitmarkerFx.js", () => ({
+  installKoHitmarkerProgramWarmup: vi.fn(),
+  prepareKoExperiment: (...args) => mockPrepareKoExperiment(...args),
+}));
+vi.mock("../../src/effects/koPulse.js", () => ({
+  prepareArenaPulse: (...args) => mockPrepareArenaPulse(...args),
+}));
+vi.mock("../../src/effects/contactFx.js", () => ({
+  prepareContactFx: (...args) => mockPrepareContactFx(...args),
+}));
+vi.mock("../../src/effects/heavyRamSparks.js", () => ({
+  prepareSparks: (...args) => mockPrepareSparks(...args),
+}));
+vi.mock("../../src/effects/driftFeedback.js", () => ({
+  prepareDriftSparks: (...args) => mockPrepareDriftSparks(...args),
+}));
+vi.mock("../../src/effects/surfaceFx.js", () => ({
+  prepareSurfaceFx: (...args) => mockPrepareSurfaceFx(...args),
+}));
+vi.mock("../../src/effects/cinematicImpacts.js", () => ({
+  prepareCinematicImpacts: (...args) => mockPrepareCinematicImpacts(...args),
+}));
+vi.mock("../../src/effects/groceryPool.js", () => ({
+  setPoolMeshesVisibleForWarmup: (...args) => mockSetPoolMeshesVisible(...args),
+  prepareSpareBay: vi.fn(() => null),
+}));
+vi.mock("../../src/effects/cameraView.js", () => ({
+  prepareCartSilhouettes: vi.fn(() => null),
+}));
+vi.mock("../../src/effects/ramBoostStreaks.js", () => ({
+  prepareReflectedStreaks: vi.fn(() => null),
+}));
+vi.mock("../../src/cartShatter.js", () => ({
+  installShatterProgramWarmup: vi.fn(),
+}));
+vi.mock("../../src/carts/cartRaveGltf.js", () => ({
+  installCartProgramWarmup: vi.fn(),
+}));
+vi.mock("../../src/effects/waterDeathFx.js", () => ({
+  installWaterFxProgramWarmup: vi.fn(),
+}));
+vi.mock("../../src/effects/replayStage.js", () => ({
+  installReplayProgramWarmup: vi.fn(),
+}));
+vi.mock("../../src/effects.js", () => ({
+  installRamStreakProgramWarmup: vi.fn(),
+  setRaveExtrasVisible: vi.fn(),
+  applyRaveExtrasQuality: vi.fn(),
+}));
+vi.mock("../../src/effects/ambientParticles.js", () => ({
+  withDebrisWarmup: (_s, _c, render) => render(),
+  setDebrisArena: vi.fn(),
+}));
+vi.mock("../../src/audioManager.js", () => ({
+  prefetchSfxByPrefixAsync: vi.fn(async () => {}),
+  prefetchGameMusicAsync: vi.fn(async () => {}),
+  prefetchAmbienceAsync: vi.fn(async () => {}),
+  prefetchSfxKeysAsync: vi.fn(async () => {}),
+}));
+vi.mock("../../src/ambience/arenaAmbience.js", () => ({
+  ambienceKeysForArena: () => [],
+}));
+vi.mock("../../src/camera.js", () => ({
+  getCinematicCountdownWarmupPose: () => ({
+    position: new THREE.Vector3(0, 20, 20),
+    lookAt: new THREE.Vector3(0, 0, 0),
+  }),
+}));
+
+import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
+
+function makeOrchestration({ menuVisible = false, compilePipelines } = {}) {
+  let isMenuVisible = menuVisible;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 200);
+  const compileAsync = vi.fn(async () => scene);
+  const renderer = {
+    getRenderTarget: vi.fn(() => null),
+    setRenderTarget: vi.fn(),
+    compileAsync,
+    render: vi.fn(),
+  };
+  const composerRender = vi.fn();
+  const composer = {
+    isWebGpuPipeline: true,
+    render: composerRender,
+    compilePipelines: compilePipelines ?? vi.fn(async (draws) => {
+      for (const draw of draws) draw();
+    }),
+  };
+  const api = createLevelOrchestration(/** @type {any} */ ({
+    scene,
+    camera,
+    renderer,
+    composer,
+    bloomPass: null,
+    arcadePass: null,
+    fxaaPass: null,
+    outputPass: null,
+    canvas: {},
+    getBloomEnabled: () => true,
+    getFxPassEnabled: () => true,
+    getMenuVisible: () => isMenuVisible,
+    getAllCartsRef: () => [],
+    prepareLevelMusic: vi.fn(),
+    resolveCinematicCountdownOverrides: () => ({}),
+  }));
+  return {
+    api,
+    renderer,
+    composer,
+    compileAsync,
+    composerRender,
+    setMenuVisible: (v) => { isMenuVisible = v; },
+  };
+}
+
+describe("GFX-LOAD levelOrchestration warm-up safety", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCurrentLevelId = "classicRecord";
+    mockPrepareKoExperiment.mockResolvedValue(null);
+    mockPrepareArenaPulse.mockResolvedValue(null);
+    mockPrepareContactFx.mockResolvedValue(null);
+    mockPrepareSparks.mockReturnValue(null);
+    mockPrepareDriftSparks.mockReturnValue(null);
+    mockPrepareSurfaceFx.mockReturnValue(null);
+    mockPrepareCinematicImpacts.mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("recaptures the PMREM probe if parallel probe pipeline compilation rejects", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let call = 0;
+    const compilePipelines = vi.fn(async (draws) => {
+      for (const draw of draws) draw();
+      if (++call === 1) throw new Error("probe pipeline rejected");
+    });
+    const { api, compileAsync } = makeOrchestration({ compilePipelines });
+
+    await api.warmupActiveSceneShaders({ forPlay: true });
+
+    // First call ran inside compilePipelines([captureProbe]); second ran after catch to replace blank probe.
+    expect(mockCaptureArenaEnvironment).toHaveBeenCalledTimes(2);
+    // WebGPU parallel path skips redundant flyover compileSceneAsync.
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  it("aborts a stale play warm-up cleanly if returnToMenu happens mid-compile", async () => {
+    let releaseProbe;
+    const compilePipelines = vi.fn((draws) => {
+      for (const draw of draws) draw();
+      return new Promise((resolve) => { releaseProbe = resolve; });
+    });
+    const { api, composerRender, setMenuVisible } = makeOrchestration({
+      menuVisible: false,
+      compilePipelines,
+    });
+
+    const pending = api.warmupActiveSceneShaders({ forPlay: true });
+    await vi.waitFor(() => expect(releaseProbe).toBeTypeOf("function"));
+
+    // Player returns to menu while probe compile is still in flight.
+    setMenuVisible(true);
+    releaseProbe();
+    await pending;
+
+    // Must not recapture probe or render flyover/default poses over the live menu.
+    expect(mockCaptureArenaEnvironment).toHaveBeenCalledTimes(1);
+    expect(composerRender).not.toHaveBeenCalled();
+  });
+
+  it("runs finally cleanup on previously prepared warm-up props if a later prepare* rejects", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const finishPulse = vi.fn();
+    const finishSparks = vi.fn();
+    mockPrepareArenaPulse.mockResolvedValue(finishPulse);
+    mockPrepareSparks.mockReturnValue(finishSparks);
+    mockPrepareContactFx.mockRejectedValue(new Error("contact fx setup failed"));
+
+    const { api } = makeOrchestration();
+    await api.warmupActiveSceneShaders({ forPlay: true });
+
+    expect(finishPulse).toHaveBeenCalledTimes(1);
+    expect(finishSparks).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+});

@@ -43,7 +43,9 @@ export function motionBlur({ camera, depth, velocity, sample }) {
   const shift = (/** @type {any} */ matrix, /** @type {any} */ clip, /** @type {any} */ at) => {
     const last = node(matrix.mul(clip)).toVar();
     // Behind the last camera there is no screen position to compare with.
-    return last.w.greaterThan(1e-4).select(at.sub(last.xy.div(last.w).mul(vec2(0.5, -0.5)).add(0.5)), vec2(0));
+    // Guard the denominator because WGSL select() evaluates both branches eagerly.
+    const safeW = last.w.max(float(1e-4));
+    return last.w.greaterThan(1e-4).select(at.sub(last.xy.div(safeW).mul(vec2(0.5, -0.5)).add(0.5)), vec2(0));
   };
   const viewDepth = (/** @type {any} */ z) => {
     const p = node(unproject.mul(vec4(0, 0, z, 1)));
@@ -83,7 +85,7 @@ export function motionBlur({ camera, depth, velocity, sample }) {
       const pixels = motion.mul(size).length().toVar();
       If(pixels.greaterThan(0.75), () => {
         // Approach the limit smoothly so fast areas do not band.
-        const limit = reach.mul(size.y);
+        const limit = reach.mul(size.y).max(float(1e-4));
         const spread = pixels.div(pixels.div(limit).add(1)).toVar();
         motion.mulAssign(spread.div(pixels));
         const here = view.z.negate().toVar();
@@ -118,7 +120,8 @@ export function motionBlur({ camera, depth, velocity, sample }) {
     next: null,
     /** @param {any} renderer */
     beforeRender(renderer) {
-      state.update(camera, this.next, motionBlurChoice().intensity);
+      const choice = motionBlurChoice();
+      state.update(camera, this.next, choice.enabled ? choice.intensity : 0);
       this.next = null;
       scale.value = state.scale;
       reach.value = state.reach;

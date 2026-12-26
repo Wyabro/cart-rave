@@ -3,6 +3,54 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 /**
+ * Save file (electron/saves.cjs). This runs before any page script, so the game starts with the
+ * right localStorage. Changes are checked every few seconds and before the window closes.
+ */
+const SAVE_ID = "cartClashSaveId";
+const SAVE_CHECK_MS = 5000;
+
+function snapshot() {
+  /** @type {Record<string, string>} */
+  const data = {};
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key?.startsWith("cartRave")) data[key] = localStorage.getItem(key) ?? "";
+  }
+  return data;
+}
+
+function rememberSave(id) {
+  if (id && id !== localStorage.getItem(SAVE_ID)) localStorage.setItem(SAVE_ID, id);
+}
+
+if (location.protocol === "app:") {
+  try {
+    const save = ipcRenderer.sendSync("save:open", snapshot(), localStorage.getItem(SAVE_ID));
+    for (const key of save.remove) localStorage.removeItem(key);
+    for (const [key, value] of Object.entries(save.data ?? {})) localStorage.setItem(key, value);
+    rememberSave(save.id);
+
+    let last = save.id ? JSON.stringify(snapshot()) : null;
+    const saveChanges = () => {
+      const data = snapshot();
+      const text = JSON.stringify(data);
+      if (text === last) return;
+      const id = ipcRenderer.sendSync("save:write", data, localStorage.getItem(SAVE_ID));
+      if (!id) return;
+      rememberSave(id);
+      last = text;
+    };
+    setInterval(saveChanges, SAVE_CHECK_MS);
+    ipcRenderer.on("save:flush", () => {
+      saveChanges();
+      ipcRenderer.send("save:flushed");
+    });
+  } catch (error) {
+    console.warn("[CartClash] Save file unavailable. Progress stays in browser storage.", error);
+  }
+}
+
+/**
  * Preload boundary — exposes only the minimal desktop + Steam interface to the
  * renderer process (`window.__cartClashDesktop`). No Node APIs or raw ipcRenderer
  * are exposed to game code.
@@ -14,6 +62,7 @@ contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
   setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
   toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),
   writeClipboardText: (text) => ipcRenderer.invoke("desktop:write-clipboard", String(text ?? "")),
+  keepAwake: () => ipcRenderer.send("desktop:keep-awake"),
   quit: () => ipcRenderer.invoke("desktop:quit"),
   onFocusChange: (callback) => {
     if (typeof callback !== "function") return () => {};

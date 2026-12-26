@@ -186,7 +186,7 @@ describe("debugParams — ablation and implied harness", () => {
     const { getDebugParams } = await load("?postmin=1");
     const p = getDebugParams();
     expect(p.postmin).toBe(true);
-    for (const key of ["bloom", "arcade", "fxaa", "vhs"]) {
+    for (const key of ["bloom", "arcade", "fxaa", "vhs", "motionblur"]) {
       expect(p.ablate.has(key)).toBe(true);
     }
     expect(p.harness).toBe(true);
@@ -356,11 +356,17 @@ it("defaults collision particles on independently of the Night Shift air setting
 
 it("reads the motion blur test values and leaves the setting alone without them", async () => {
   for (const [query, expected] of [
-    ["", null], ["?motionBlur=0", { enabled: false }], ["?motionBlur=1", { enabled: true }],
+    ["", null],
+    ["?motionBlur=0", { enabled: false, strength: null }],
+    ["?motionBlur=-5", { enabled: false, strength: null }],
+    ["?motionBlur=1", { enabled: true, strength: null }],
+    ["?motionBlur=0.5", { enabled: true, strength: 50 }],
+    ["?motionBlur=0.001", { enabled: true, strength: 1 }],
     ["?motionBlur=30", { enabled: true, strength: 30 }],
+    ["?motionBlur=150", { enabled: true, strength: 100 }],
   ]) {
     const { motionBlur } = (await load(query)).getDebugParams();
-    if (expected) expect(motionBlur).toMatchObject(expected);
+    if (expected) expect(motionBlur).toEqual(expected);
     else expect(motionBlur ?? null).toBeNull();
   }
 });

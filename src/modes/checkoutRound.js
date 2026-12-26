@@ -4,6 +4,7 @@ import { cartRaveCheckout } from "../levels/checkoutLayout.js";
 import { gameStore, RoundPhase, addScores } from "../stores/gameStore.js";
 import { createCheckoutRush, BAG_LIMIT } from "./checkoutRush.js";
 import { getActiveRulesetId } from "./ruleset.js";
+import { getCupMatch } from "../progression/shiftCups.js";
 
 /** @type {ReturnType<typeof createCheckoutRush> | null} */
 let round = null;
@@ -25,7 +26,7 @@ export function initCheckoutRush({ isHost, getSession, getLevel, setBotTarget, c
     }
     if (state.roundPhase !== RoundPhase.RUNNING || !isHost()
       || getActiveRulesetId(getSession(), getLevel()) !== "checkoutRush") return;
-    const trial = new URLSearchParams(window.location.search).get("rushTrial");
+    const trial = getCupMatch() ? null : new URLSearchParams(window.location.search).get("rushTrial");
     round = createCheckoutRush(cartRaveCheckout(trial), trial);
     setBotTarget(round.target);
   });

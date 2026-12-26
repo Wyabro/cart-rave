@@ -7,6 +7,10 @@ import * as THREE from "three";
 const RING_LIFT_M = 0.06;
 const RIM = 356;
 const REFLECTION_HEIGHT = 0.85;
+/** HDR linear cyan driving the active zone bloom pass on bloom-enabled tiers. */
+const ACTIVE_HDR_CYAN = /** @type {const} */ ([1.25, 2.05, 2.22]);
+/** HDR linear gold multiplier for Closing Shift overdrive. */
+const ACTIVE_HDR_CLOSING_GOLD = /** @type {const} */ ([2.2, 1.85, 0.95]);
 
 function decal(preview) {
   const canvas = document.createElement("canvas");
@@ -115,7 +119,7 @@ function floorMesh(radius, preview) {
     new THREE.MeshBasicMaterial({
       map: decal(preview), transparent: true, depthWrite: false, toneMapped: false,
     }));
-  if (!preview) mesh.material.color.setRGB(1.25, 2.05, 2.22);
+  if (!preview) mesh.material.color.setRGB(...ACTIVE_HDR_CYAN);
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }
@@ -271,7 +275,8 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
   conformToFloor(active, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
   const pulseSpeed = view.closingShift ? 0.011 : 0.004;
-  active.material.color.setHex(view.closingShift ? 0xffe07d : 0xffffff);
+  if (view.closingShift) active.material.color.setRGB(...ACTIVE_HDR_CLOSING_GOLD);
+  else active.material.color.setRGB(...ACTIVE_HDR_CYAN);
   active.material.opacity = view.closingShift
     ? 0.90 + 0.10 * Math.sin(nowMs * pulseSpeed)
     : 0.96 + 0.04 * Math.sin(nowMs * pulseSpeed);

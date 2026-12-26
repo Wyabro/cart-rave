@@ -42,6 +42,7 @@
  *   setFullscreen: (flag: boolean) => Promise<boolean>,
  *   toggleFullscreen: () => Promise<boolean>,
  *   writeClipboardText?: (text: string) => Promise<boolean>,
+ *   keepAwake?: () => void,
  *   quit: () => Promise<void>,
  *   onFocusChange: (callback: (focused: boolean) => void) => () => void,
  *   onFullscreenChange?: (callback: (isFullscreen: boolean) => void) => () => void,

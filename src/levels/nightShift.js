@@ -148,11 +148,12 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     });
 
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });
-    // The hero rigs read the opening's clock for their lamps.
-    const lampTime = s.alarm ? 21 : s.still ? 0 : s.t%13;
+    // Pass continuous scene time with explicit alarm/sweep flags so lamps never snap at t = 13 s.
+    const lampTime = s.still ? 0 : s.t;
+    const beacon = Boolean(s.alarm);
     greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0 });
-    earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm });
-    checkpoint.pose({ t: lampTime, barrier: s.barrier ?? 0, alarm: s.alarm });
+    earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm, beacon, sweep: !beacon });
+    checkpoint.pose({ t: lampTime, barrier: s.barrier ?? 0, alarm: s.alarm, beacon });
     for (const prop of props) prop.pose(s);
 
     const [x, y, z, a, b, d, fov] = s.camera;

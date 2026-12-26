@@ -24,7 +24,7 @@ import { applyThemeColorToCache, buildCartThemeMaterialCache } from "../../carts
 import { setEmissiveTrimMul } from "../../carts/cartRaveGltf.js";
 import { loadPlayerCustomization } from "../../carts/customization.js";
 import { updateCartFace } from "../../carts/cartFace.js";
-import { updateCupActor } from "../../carts/cupActors.js";
+import { updateCupActor, disposeCupActor } from "../../carts/cupActors.js";
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("deck"));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -55,12 +55,26 @@ function paint(cart, hex, pattern) {
 }
 
 /** Kevin comes back from the fall on one wheel that doesn't match. */
-function replaceWheel(cart) {
+function createWheelSwap(cart) {
   const wheel = /** @type {T.Mesh | undefined} */ (cart.mesh.getObjectByName("tripo_part_1"));
-  if (!wheel || Array.isArray(wheel.material)) return;
-  const spare = /** @type {T.MeshStandardMaterial} */ (wheel.material.clone());
-  spare.color.setHex(CART_COLORS.neonOrange.hex);
-  wheel.material = spare;
+  const original = wheel && !Array.isArray(wheel.material) ? wheel.material : null;
+  /** @type {T.MeshStandardMaterial | null} */
+  let spare = null;
+  return {
+    set(mismatched) {
+      if (!wheel || !original) return;
+      if (mismatched && !spare) {
+        spare = /** @type {T.MeshStandardMaterial} */ (original.clone());
+        spare.color.setHex(CART_COLORS.neonOrange.hex);
+      }
+      wheel.material = mismatched ? spare : original;
+    },
+    dispose() {
+      if (wheel && original) wheel.material = original;
+      spare?.dispose();
+      spare = null;
+    },
+  };
 }
 
 function place(cart, x, z, yaw) {
@@ -98,6 +112,7 @@ async function start() {
     spawn: { x: 14, y: .5, z: 18 - slotIndex * 22 }, spawnYaw: 0,
   }));
   const [player, bot] = carts;
+  const wheelSwap = createWheelSwap(bot);
   player.driftEnabled = true;
   paint(player, look.hex, look.pattern);
   let script = createCoachScript();
@@ -132,7 +147,7 @@ async function start() {
       if (copying !== index > 3) {
         copying = index > 3;
         paint(bot, copying ? look.hex : kevinHex, copying ? look.pattern : "checker");
-        if (copying) replaceWheel(bot);
+        wheelSwap.set(copying);
       }
       const mark = driver.begin(state, now);
       place(bot, mark.x, mark.z, mark.yaw);
@@ -323,7 +338,12 @@ async function start() {
   });
   addEventListener("pagehide", event => {
     cancelAnimationFrame(frameId);
+    sounds.forEach(sound => sound.pause());
     if (event.persisted) return;
+    disposeCupActor(bot);
+    clearCheckoutVisuals();
+    course.dispose();
+    wheelSwap.dispose();
     level.dispose();
     eventQueue.free();
     world.free();

@@ -28,13 +28,23 @@ export const MOTION_BLUR = {
 };
 export const MAX_CARTS = 4;
 
-const motionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let cachedMatchMedia = globalThis.matchMedia;
+let motionQuery = cachedMatchMedia?.("(prefers-reduced-motion: reduce)");
 
-/** The player's choice. Reduced motion always wins. */
+function isReducedMotion() {
+  if (globalThis.matchMedia !== cachedMatchMedia) {
+    cachedMatchMedia = globalThis.matchMedia;
+    motionQuery = cachedMatchMedia?.("(prefers-reduced-motion: reduce)");
+  }
+  return Boolean(motionQuery?.matches);
+}
+
+/** The player's choice. Reduced motion and steady camera always win. */
 export function motionBlurChoice() {
-  const { motionBlur, motionBlurStrength } = settingsStore.getState();
-  const reduced = Boolean(motionQuery?.matches);
-  return { reduced, enabled: !reduced && motionBlur, intensity: motionBlurStrength / 100 };
+  const { motionBlur, motionBlurStrength, steadyCamera } = settingsStore.getState();
+  const reduced = isReducedMotion();
+  const steady = Boolean(steadyCamera);
+  return { reduced, steadyCamera: steady, enabled: !reduced && !steady && motionBlur, intensity: motionBlurStrength / 100 };
 }
 
 /** Whether Ultra should include the pass. Everything else never builds it. */
@@ -72,6 +82,7 @@ export class MotionBlurState {
     this.lastPosition = new THREE.Vector3();
     this.lastRotation = new THREE.Quaternion();
     this.lastFov = 0;
+    this.lastAspect = 1;
     this.lastCarts = Array.from({ length: MAX_CARTS }, () => new THREE.Vector3(NaN, NaN, NaN));
     this.position = new THREE.Vector3();
     this.rotation = new THREE.Quaternion();
@@ -128,13 +139,15 @@ export class MotionBlurState {
     this.lastPosition.copy(this.position);
     this.lastRotation.copy(this.rotation);
     this.lastFov = camera.fov;
+    this.lastAspect = camera.aspect || 1;
   }
 
   /** The chase camera never moves, turns or zooms this fast between two frames of one shot. */
   isCut(camera, dt) {
     return this.position.distanceTo(this.lastPosition) > 0.6 + 90 * dt
       || this.rotation.angleTo(this.lastRotation) > 0.08 + 9 * dt
-      || Math.abs(camera.fov - this.lastFov) > 1 + 160 * dt;
+      || Math.abs(camera.fov - this.lastFov) > 1 + 160 * dt
+      || Math.abs((camera.aspect || 1) - this.lastAspect) > 0.01;
   }
 
   reproject(camera) {
@@ -183,7 +196,7 @@ export function driveMotionBlur(composer, camera, carts, { now, running, pulse }
   // Respawn and countdown swoops blend between two shots. Keep them sharp.
   drive.active = Boolean(running && follow && view.cameraMode === "follow" && !view.cinematicState
     && !follow.transition && !cart?.respawnAtMs);
-  drive.carts = carts;
+  drive.carts = drive.active ? carts : [];
   drive.focus = focus;
   drive.boost = cart?.ramBoostActiveUntilMs > now && !cart.isChargingBoost;
   drive.drift = cart?.driftMix ?? 0;

@@ -1,0 +1,76 @@
+// Run after npm run desktop:pack. Checks that errors, stats and crashes leave the desktop app.
+// Reports go to a server in this script. Pass --source to run the unpacked electron/ and dist/ folders.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { _electron } from "playwright";
+
+const source = process.argv.includes("--source");
+const manifest = source ? null : JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-reports-"));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+
+const received = [];
+const server = createServer((request, response) => {
+  let body = "";
+  request.on("data", chunk => { body += chunk; });
+  request.on("end", () => {
+    if (request.method === "POST") received.push({ path: request.url, body });
+    response.writeHead(204).end();
+  });
+});
+await new Promise(done => server.listen(0, "127.0.0.1", done));
+
+async function arrives(label, test) {
+  for (let i = 0; i < 100; i += 1) {
+    const hit = received.find(test);
+    if (hit) return hit;
+    await new Promise(done => setTimeout(done, 100));
+  }
+  throw new Error(label + " never arrived");
+}
+
+const app = await _electron.launch({
+  ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
+  args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low",
+    "--party=127.0.0.1:" + server.address().port],
+  env,
+});
+try {
+  const page = await app.firstWindow();
+  const outside = [];
+  page.on("request", request => { if (/glitch\.fun|cloudflareinsights/.test(request.url())) outside.push(request.url()); });
+  await page.waitForFunction(() => window.__cartRaveBootstrapped, null, { timeout: 90000 });
+  assert.equal(await page.locator('script[src*="glitch.fun"], script[src*="cloudflareinsights"]').count(), 0);
+  assert.equal(await app.evaluate(({ app: a }) => a.commandLine.hasSwitch("force_high_performance_gpu")), true);
+
+  await page.evaluate(() => { setTimeout(() => { throw new Error("desktop report check"); }, 0); });
+  await arrives("The error report", r => r.path === "/api/log-error" && r.body.includes("desktop report check"));
+
+  await app.evaluate(({ powerSaveBlocker }) => {
+    const start = powerSaveBlocker.start.bind(powerSaveBlocker);
+    powerSaveBlocker.start = type => { globalThis.awake = type; return start(type); };
+  });
+  await page.evaluate(() => window.__cartClashDesktop.keepAwake());
+  await page.waitForTimeout(500);
+  assert.equal(await app.evaluate(() => globalThis.awake), "prevent-display-sleep");
+
+  // Leaving the page sends the queued stats. The privacy page is also where players turn them off.
+  await page.evaluate(() => { location.href = "/privacy/"; });
+  await page.waitForSelector("#analytics-toggle:not([disabled])", { timeout: 30000 });
+  await arrives("The stats", r => r.path === "/api/analytics" && r.body.includes("session_start"));
+  assert.deepEqual(outside, []);
+
+  const win = await app.browserWindow(page);
+  await win.evaluate(w => { w.webContents.forcefullyCrashRenderer(); });
+  const crash = await arrives("The crash report", r => r.body.includes("Desktop page crash"));
+  console.log("Desktop reports passed.", JSON.parse(crash.body).message);
+} finally {
+  await app.close();
+  server.close();
+}
+const quitReports = received.filter(r => r.body.includes("Desktop ")).length;
+assert.equal(quitReports, 1, "Closing the game must not look like a crash");

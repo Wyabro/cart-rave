@@ -533,7 +533,10 @@ function refreshView(c) {
   _view.personalProgress01 = Math.max(0, Math.min(1,
     (_msInside[localSlot] - previousThreshold) / segmentMs,
   ));
-  _view.personalRemainingMs = Math.max(0, nextThreshold - _msInside[localSlot]);
+  const remainingAccrualMs = Math.max(0, nextThreshold - _msInside[localSlot]);
+  _view.personalRemainingMs = _view.closingShift
+    ? remainingAccrualMs / STAFF_REFRESHMENTS_CLOSING_ACCRUAL_MUL
+    : remainingAccrualMs;
   const next = _warnIndex >= 0 ? _schedule[_warnIndex] : null;
   if (next) {
     _view.nextLabel = next.label;

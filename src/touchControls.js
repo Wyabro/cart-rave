@@ -60,6 +60,7 @@ function playBoostCue(cue) {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   if (reduced) return;
   clearReleasePop();
+  void boostBtnEl.offsetWidth;
   boostBtnEl.classList.add(cue);
   releasePopTimerId = window.setTimeout(() => {
     releasePopTimerId = null;

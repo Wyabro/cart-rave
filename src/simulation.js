@@ -215,8 +215,8 @@ function setPlanarBasisFromRotation(rot, forward, right) {
 }
 
 function getBodyMass(body) {
-  if (body && typeof body.mass === "function") return body.mass();
-  return 1;
+  const m = body?.mass?.();
+  return Number.isFinite(m) && m > 0 ? m : 1;
 }
 
 // Scale only the queued horizontal ram, after simultaneous contacts combine.
@@ -1453,9 +1453,10 @@ export function getRammingQualificationScore(rammerState, victimState) {
  *
  * @param {any} c1
  * @param {any} c2
+ * @param {number} [nowMs]
  * @returns {{ rammer: any, victim: any, rammerState: any, victimState: any } | null}
  */
-export function resolveCartRamCollision(c1, c2) {
+export function resolveCartRamCollision(c1, c2, nowMs = Number.POSITIVE_INFINITY) {
   readRamStateIntoPreStep(c1, _ramStateA);
   readRamStateIntoPreStep(c2, _ramStateB);
 
@@ -1473,7 +1474,13 @@ export function resolveCartRamCollision(c1, c2) {
     const distance = Math.hypot(dx, dz);
     if (a >= 0.85 * distance * planarSpeed(_ramStateA.linvel)
       && b >= 0.85 * distance * planarSpeed(_ramStateB.linvel)) {
-      first = a === b ? c1.slotIndex <= c2.slotIndex : a > b;
+      if (a === b) {
+        const boost1 = nowMs <= (c1.ramBoostActiveUntilMs || 0);
+        const boost2 = nowMs <= (c2.ramBoostActiveUntilMs || 0);
+        first = boost1 !== boost2 ? boost1 : c1.slotIndex <= c2.slotIndex;
+      } else {
+        first = a > b;
+      }
     }
   }
   if (first) {
@@ -1570,10 +1577,14 @@ function facesContact(cart, sign) {
 
 // Target an outgoing speed, subtracting any rebound already supplied by Rapier.
 function rebound(cart, other, incoming, boosted, liveOut) {
+  if (!Number.isFinite(incoming) || !Number.isFinite(liveOut)) return 0;
   const mass = getBodyMass(cart.body);
-  const weight = clamp(getBodyMass(other.body) / mass, 0.8, 1.2);
+  const otherMass = getBodyMass(other.body);
+  if (!Number.isFinite(mass) || mass <= 0 || !Number.isFinite(otherMass) || otherMass <= 0) return 0;
+  const weight = clamp(otherMass / mass, 0.8, 1.2);
   const target = Math.min(20, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
-  return clamp((target - liveOut) * mass, 0, CONFIG.ramming.maxImpulse);
+  const impulse = clamp((target - liveOut) * mass, 0, CONFIG.ramming.maxImpulse);
+  return Number.isFinite(impulse) ? impulse : 0;
 }
 
 // A sustained push keeps the live response and the existing scoring cooldown.
@@ -1597,6 +1608,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   if (haveToVictim) _toVictim.normalize();
 
   const isRammerBoosting = nowMs <= (rammer.ramBoostActiveUntilMs || 0);
+  const isVictimBoosting = nowMs <= (victim.ramBoostActiveUntilMs || 0);
   let fxIntensity = 0;
 
   const cfg = CONFIG.ramming;
@@ -1608,6 +1620,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   const clash = direct && Math.min(incoming, opposing) >= cfg.clashMinSpeed
     && Math.min(incoming, opposing) >= cfg.clashRatio * Math.max(incoming, opposing)
     && opposing >= 0.85 * planarSpeed(victimState.linvel) && facesContact(victim, -1);
+  const clashBoosted = isRammerBoosting || (clash && isVictimBoosting);
 
   let force = 0;
   let counter = 0;
@@ -1615,7 +1628,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   if (clash) {
     _planarDir.copy(_toVictim);
     force = rebound(victim, rammer, incoming, isRammerBoosting, projection(victim.body.linvel()));
-    counter = rebound(rammer, victim, opposing, nowMs <= (victim.ramBoostActiveUntilMs || 0), -projection(rv));
+    counter = rebound(rammer, victim, opposing, isVictimBoosting, -projection(rv));
   } else {
     // Preserve the live response for glancing hits and ordinary shoves.
     if (speed >= cfg.minSpeed && speed > 1e-6 && haveToVictim) {
@@ -1651,10 +1664,10 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   let presentation = fxIntensity;
   if (clash || !presentation || (direct && speed < cfg.minSpeed)) {
     const closing = getRammingQualificationScore(rammerState, victimState);
-    if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, isRammerBoosting).fxIntensity;
+    if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, clashBoosted).fxIntensity;
   }
   if (presentation > 0) {
-    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, clash, callbacks, isHost);
+    emitRamContact(rammer, victim, rp, vp, presentation, clashBoosted, clash, callbacks, isHost);
     victim.lastRamTimeMs = nowMs;
     rammer.lastRamTimeMs = nowMs;
   }
@@ -1730,7 +1743,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
         slotA,
         slotB,
         rammerSlot: rammer.slotIndex,
-        isBoosting: isRammerBoosting,
+        isBoosting: clashBoosted,
         clash,
         presentationOnly: fxIntensity <= 0,
         intensity: presentation,
@@ -2273,7 +2286,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
         const rec = samePair ? existing : { a: c1, b: c2, lastRamAtMs: 0 };
         _activeCartContacts.set(pairKey, rec);
         if (callbacks?.isReconcileReplay) return;
-        const ram = resolveCartRamCollision(c1, c2);
+        const ram = resolveCartRamCollision(c1, c2, nowMs);
         if (ram) {
           applyRammingImpulse(
             ram.rammer,
@@ -2391,7 +2404,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
       continue;
     }
     if (nowMs - rec.lastRamAtMs < RAM_SUSTAINED_REQUALIFY_MS) continue;
-    const ram = resolveCartRamCollision(a, b);
+    const ram = resolveCartRamCollision(a, b, nowMs);
     if (ram && !callbacks?.isReconcileReplay) {
       applyRammingImpulse(ram.rammer, ram.victim, ram.rammerState, ram.victimState, callbacks, isHost, nowMs, false);
       rec.lastRamAtMs = nowMs;

@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import * as T from "three";
+import { describe, expect, it, vi } from "vitest";
 import { advanceLesson, beginLesson, boostHint } from "../../src/ui/training/lessons.js";
+import { createCourse } from "../../src/ui/training/course.js";
 
 function course(index) {
   const state = beginLesson(index);
@@ -111,5 +115,48 @@ describe("Sundial training", () => {
     expect(state.elapsed).toBe(held);
     for (let i = 0; i < 89; i++) expect(step(16)).toBeNull();
     expect(step(16)).toBe("passed");
+  });
+
+  it("disposes all 5 course geometries, 2 materials, and detaches the course group", () => {
+    const scene = new T.Scene();
+    const track = createCourse(scene);
+    track.reset(beginLesson(0));
+    expect(scene.children.length).toBe(1);
+
+    const geometries = new Set();
+    const materials = new Set();
+    scene.traverse(obj => {
+      if (obj instanceof T.Mesh) {
+        geometries.add(obj.geometry);
+        materials.add(obj.material);
+      }
+    });
+    expect(geometries.size).toBe(5);
+    expect(materials.size).toBe(2);
+
+    const geoSpies = [...geometries].map(g => vi.spyOn(g, "dispose"));
+    const matSpies = [...materials].map(m => vi.spyOn(m, "dispose"));
+
+    track.dispose();
+    expect(scene.children.length).toBe(0);
+    for (const spy of geoSpies) expect(spy).toHaveBeenCalledOnce();
+    for (const spy of matSpies) expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it("cleans up GPU resources, Kevin's spare wheel material, and active audio on pagehide", () => {
+    const src = readFileSync(resolve(process.cwd(), "src/ui/training/training.js"), "utf8");
+    expect(src).toContain("function createWheelSwap(");
+    expect(src).toContain("wheel.material = mismatched ? spare : original");
+    expect(src).toContain("spare?.dispose()");
+    expect(src).toContain("wheelSwap.set(copying)");
+
+    const pagehideStart = src.indexOf('addEventListener("pagehide"');
+    expect(pagehideStart).toBeGreaterThan(-1);
+    const pagehideBlock = src.slice(pagehideStart, src.indexOf("});", pagehideStart) + 3);
+    expect(pagehideBlock).toContain("sounds.forEach(sound => sound.pause())");
+    expect(pagehideBlock).toContain("disposeCupActor(bot)");
+    expect(pagehideBlock).toContain("clearCheckoutVisuals()");
+    expect(pagehideBlock).toContain("course.dispose()");
+    expect(pagehideBlock).toContain("wheelSwap.dispose()");
   });
 });

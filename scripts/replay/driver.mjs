@@ -17,7 +17,9 @@ reads.record = (kind, value) => {
     guard(() =>
       frame.reads.push([
         kind,
-        (kind === "zone" || kind === "delivery") && value ? { ...value } : value,
+        kind === "peels" && Array.isArray(value)
+          ? value.map((peel) => ({ x: peel.x, z: peel.z }))
+          : (kind === "zone" || kind === "delivery") && value ? { ...value } : value,
       ]),
     );
 };

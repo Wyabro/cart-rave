@@ -3,7 +3,7 @@ import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../ui/cartPreviewGltf.js";
 import { buildCupFreightElevator } from "./cupFreightElevator.js";
-import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
+import { createNightShiftRoofMaterial } from "./nightShiftMaterials.js";
 import { concreteWallMap, plaque } from "./zeroToleranceProps.js";
 
 /** Dress a Chapter 2 character cart directly on the rave GLTF hull with detached wheel pivots & visor/mouth acting. */
@@ -63,8 +63,8 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
 export function buildNightRoof(kit) {
   const { world, own, group, box, pass } = kit;
   // Rooftop floor deck (reuses authored Night Shift weathered roof material in Pass 4+).
-  const roofBundle = pass >= 4 ? createNightShiftMaterialBundle(true, false) : null;
-  const floorMat = roofBundle ? roofBundle.materials.roof : own(new T.MeshStandardMaterial({ color: 0x3b4456, roughness: 0.78 }));
+  const roofSurface = pass >= 4 ? createNightShiftRoofMaterial(false) : null;
+  const floorMat = roofSurface ? roofSurface.material : own(new T.MeshStandardMaterial({ color: 0x3b4456, roughness: 0.78 }));
   const floor = new T.Mesh(own(new T.BoxGeometry(22, 0.2, 22)), floorMat);
   floor.position.set(0, -0.1, 1.2);
   floor.receiveShadow = true;
@@ -117,10 +117,7 @@ export function buildNightRoof(kit) {
       lift.doors.group.add(lift.doors.left, lift.doors.right);
       lift.dispose();
     }
-    if (roofBundle) {
-      for (const m of Object.values(roofBundle.materials)) m.dispose?.();
-      for (const tex of roofBundle.textures ?? []) tex.dispose?.();
-    }
+    roofSurface?.dispose();
   }
   return { floor, doors, disposeRoof };
 }

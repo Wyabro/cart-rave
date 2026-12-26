@@ -205,3 +205,93 @@ it("shelves each tab from free to cheapest to rarest, with the feats last", asyn
     for (const tile of tiles) expect(tile.querySelector(".lk-price")?.textContent).toBe(price[tile.dataset.rarity]);
   }
 });
+
+it("distinguishes insufficient Store Credit, duplicate purchase, and storage failures on buy", async () => {
+  const { readFileSync } = await import("node:fs");
+  const mountLocker = async () => {
+    const html = new DOMParser().parseFromString(readFileSync("index.html", "utf8").replace(/<link[^>]*>/g, ""), "text/html");
+    const root = html.getElementById("cr-customize-screen");
+    document.body.replaceChildren(root);
+    const wallet = await import("../../src/stores/wallet.js");
+    const { createLocker } = await import("../../src/ui/employeeLocker.js");
+    const locker = createLocker(root, { preview: () => null, render() {}, close() {} });
+    return { root, wallet, locker };
+  };
+
+  // 1. Another window spends the balance between first click and confirm -> Not enough Store Credit.
+  {
+    const { root, wallet, locker } = await mountLocker();
+    wallet.payChallenge("seed:1", 200);
+    locker.reset();
+    root.querySelector('[data-item="custom"]').click();
+    const done = root.querySelector("#cr-customize-done");
+    done.click(); // arm confirm for paint:custom (200)
+    // Simulate a second window spending the 200 credit on pattern:dots.
+    const latestKey = [K.walletA, K.walletB]
+      .filter(k => localStorage.getItem(k))
+      .sort((a, b) => JSON.parse(localStorage.getItem(b)).revision - JSON.parse(localStorage.getItem(a)).revision)[0];
+    const record = JSON.parse(localStorage.getItem(latestKey));
+    const otherKey = latestKey === K.walletA ? K.walletB : K.walletA;
+    localStorage.setItem(otherKey, JSON.stringify({
+      ...record,
+      revision: record.revision + 1,
+      data: { ...record.data, bought: { "pattern:dots": 200 } },
+    }));
+    done.click(); // confirm fails due to insufficient credit
+    expect(root.querySelector("#lk-item").textContent).toBe("Could not buy");
+    expect(root.querySelector("#lk-goal").textContent).toBe("Not enough Store Credit.");
+  }
+
+  // 2. Another window already bought the same item -> no false "Could not buy" error.
+  {
+    vi.resetModules();
+    localStorage.clear();
+    localStorage.setItem("cartRaveDevUnlocks", "off");
+    const { root, wallet, locker } = await mountLocker();
+    wallet.payChallenge("seed:2", 200);
+    locker.reset();
+    root.querySelector('[data-item="custom"]').click();
+    const done = root.querySelector("#cr-customize-done");
+    done.click(); // arm confirm
+    const latestKey = [K.walletA, K.walletB]
+      .filter(k => localStorage.getItem(k))
+      .sort((a, b) => JSON.parse(localStorage.getItem(b)).revision - JSON.parse(localStorage.getItem(a)).revision)[0];
+    const record = JSON.parse(localStorage.getItem(latestKey));
+    const otherKey = latestKey === K.walletA ? K.walletB : K.walletA;
+    localStorage.setItem(otherKey, JSON.stringify({
+      ...record,
+      revision: record.revision + 1,
+      data: { ...record.data, bought: { "paint:custom": 200 } },
+    }));
+    done.click(); // buy returns false because already bought, hasBought is true
+    expect(root.querySelector("#lk-item").textContent).not.toBe("Could not buy");
+    expect(wallet.hasBought("paint:custom")).toBe(true);
+  }
+
+  // 3. Save-storage write throws while balance is sufficient -> Check your save storage.
+  {
+    vi.resetModules();
+    localStorage.clear();
+    localStorage.setItem("cartRaveDevUnlocks", "off");
+    const { root, wallet, locker } = await mountLocker();
+    wallet.payChallenge("seed:3", 200);
+    locker.reset();
+    root.querySelector('[data-item="custom"]').click();
+    const done = root.querySelector("#cr-customize-done");
+    done.click(); // arm confirm
+    const real = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: key => real.getItem(key),
+      setItem() { throw new Error("quota"); },
+      removeItem: key => real.removeItem(key),
+      clear: () => real.clear(),
+    });
+    try {
+      done.click();
+      expect(root.querySelector("#lk-item").textContent).toBe("Could not buy");
+      expect(root.querySelector("#lk-goal").textContent).toBe("Check your save storage.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+});

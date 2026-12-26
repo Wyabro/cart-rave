@@ -22,7 +22,7 @@ export function wireStepper(row, step) {
   row.addEventListener("click", (event) => {
     const arrow = event.target instanceof Element ? event.target.closest("[data-step]") : null;
     step(arrow?.getAttribute("data-step") === "-1" ? -1 : 1);
-    row.focus({ preventScroll: true });
+    if (event.isTrusted) row.focus({ preventScroll: true });
   });
 }
 

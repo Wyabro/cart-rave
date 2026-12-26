@@ -226,6 +226,8 @@ export class CartPreview {
     this._rig = null;
     /** @type {LockerCamera | null} Owns the view and the cart's turn in Customize. */
     this.view = null;
+    /** @type {{ hex: number, tiles: ReturnType<typeof renderPatternSamples> } | null} */
+    this._samples = null;
 
     /** @type {number | null} */
     this._rafId = null;
@@ -1280,6 +1282,8 @@ export class CartPreview {
     this.scene = null;
     this.camera = null;
     this._stageGroup = null;
+    this.view = null;
+    this._samples = null;
   }
 
   /**
@@ -1410,7 +1414,7 @@ export class CartPreview {
       }
     }
 
-    const dt = Math.min((now - this._lastFrameTime) * 0.001, 0.05);
+    const dt = Math.max(0, Math.min((now - this._lastFrameTime) * 0.001, 0.05));
     this._lastFrameTime = now;
 
     if (this.view) {

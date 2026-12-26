@@ -207,7 +207,7 @@ export function createStaffRefreshments(difficulty = "medium") {
     const n = Math.min(4, carts.length);
     for (let slot = 0; slot < n; slot += 1) {
       const cart = carts[slot];
-      if (!cart?.body || cart.respawnAtMs != null || cart.isShattering) continue;
+      if (!cart?.body || cart.respawnAtMs != null || cart.isShattering || cart.isSuddenDeathSpectator) continue;
       const p = cart.body.translation();
       if (!p || p.y < -1.5 || p.y > 1.8) {
         if (state.time < spins[slot].until) spins[slot].until = state.time;

@@ -369,4 +369,38 @@ describe("Gary · live host rules", () => {
     tick();
     expect(fight.terminal).toEqual({won:false,bananaKO:false});
   });
+
+  it("caps both clash rebounds on victim 0 and clears player rebound before a phase-1 shrug launch on victim 1", () => {
+    // victim === 0 while Gary is armored in Phase 1: cap both hero.pendingRam and boss.pendingRam.
+    const bossWin = arena(1, "medium");
+    bossWin.hero.vel.z = -16;
+    bossWin.boss.vel.z = 16;
+    bossWin.tick();
+    bossWin.hero.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    bossWin.boss.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    bossWin.fight.ram(0);
+    expect(Math.hypot(bossWin.hero.pendingRam.impulse.x, bossWin.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.1);
+    expect(Math.hypot(bossWin.boss.pendingRam.impulse.x, bossWin.boss.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 while Gary is armored in Phase 1: clear hero.pendingRam before shrug launch().
+    const shrugCase = arena(1, "medium");
+    shrugCase.hero.vel.z = -20;
+    shrugCase.tick();
+    shrugCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    shrugCase.boss.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    shrugCase.hero.body.applyImpulse.mockClear();
+    shrugCase.fight.ram(1);
+    expect(shrugCase.hero.pendingRam).toBeNull();
+    expect(shrugCase.hero.body.applyImpulse).toHaveBeenCalledOnce();
+    expect(Math.hypot(shrugCase.boss.pendingRam.impulse.x, shrugCase.boss.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 in Phase 2 (no shrug launch): cap hero's counter pendingRam by safe player slam cap.
+    const p2Case = arena(2, "medium");
+    p2Case.hero.vel.z = -20;
+    p2Case.tick();
+    p2Case.hero.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    p2Case.boss.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    p2Case.fight.ram(1);
+    expect(Math.hypot(p2Case.hero.pendingRam.impulse.x, p2Case.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(6.51);
+  });
 });

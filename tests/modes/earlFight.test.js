@@ -177,6 +177,36 @@ describe("Officer Earl · live host rules", () => {
     expect(Math.hypot(bent.x, bent.z)).toBeCloseTo(1);
   });
 
+  it("returns a unit knockLine vector when Earl is within 1.9 m of a stage", () => {
+    // East stage spans x: 19.5..26.5, z: -24..5 — x=18.5 lies inside the 1.9 m pad.
+    const nearEast = knockLine({ x: 18.5, z: 0 }, 3, 4);
+    expect(Math.hypot(nearEast.x, nearEast.z)).toBeCloseTo(1, 6);
+    expect(nearEast.x).toBeCloseTo(0.6, 6);
+    expect(nearEast.z).toBeCloseTo(0.8, 6);
+
+    // West stage spans x: -26.5..-19.5, z: -5..24 — x=-18.5 lies inside the 1.9 m pad.
+    const nearWest = knockLine({ x: -18.5, z: 0 }, -0.1, 0.2);
+    expect(Math.hypot(nearWest.x, nearWest.z)).toBeCloseTo(1, 6);
+    expect(nearWest.x).toBeCloseTo(-0.1 / Math.hypot(0.1, 0.2), 6);
+    expect(nearWest.z).toBeCloseTo(0.2 / Math.hypot(0.1, 0.2), 6);
+
+    // Phase 3 slide() impulse must not scale up by the unnormalized cart separation.
+    const { hero, earl, tick, hit } = roof(3);
+    earl.pos.x = 18.5;
+    earl.pos.z = 0;
+    hero.pos.x = 14.5;
+    hero.pos.z = 0;
+    tick(100);
+    hit();
+    const push = earl.body.applyImpulse;
+    push.mockClear();
+    tick();
+    const [{ x, z }] = push.mock.lastCall;
+    // clamp(short, 0, 4) * mass(2) <= 8 N·s for a unit direction vector.
+    expect(Math.hypot(x, z)).toBeLessThanOrEqual(8.01);
+    expect(Math.hypot(x, z)).toBeGreaterThan(5);
+  });
+
   it("lets a hit during a stun pass without a block", () => {
     const { fight, hero, hit, hide, tick } = roof(1, "easy");
     hit();
@@ -220,6 +250,46 @@ describe("Officer Earl · live host rules", () => {
     expect(Math.hypot(hero.x-earl.x, hero.z-earl.z)).toBeGreaterThan(20);
     const yaw = spawnYawForSlot(1);
     expect((hero.x-earl.x)*-Math.sin(yaw) + (hero.z-earl.z)*-Math.cos(yaw)).toBeLessThan(0);
+  });
+
+  it("caps both clash rebounds on victim 0 and clears player rebound before an armored block launch on victim 1", () => {
+    // victim === 0 during an armored rush: both player pendingRam and Earl's counter pendingRam are capped.
+    const rushCase = roof(1, "medium");
+    rushCase.hero.pos.z = -10;
+    rushCase.until(() => rushCase.fight.move === "rush");
+    rushCase.hero.vel.z = 16;
+    rushCase.earl.vel.z = -16;
+    rushCase.tick();
+    rushCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    rushCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    rushCase.fight.ram(0);
+    expect(Math.hypot(rushCase.hero.pendingRam.impulse.x, rushCase.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(8.8);
+    expect(Math.hypot(rushCase.earl.pendingRam.impulse.x, rushCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 while Earl is armored (in the light): clear hero.pendingRam before launch() so impulses never stack.
+    const blockCase = roof(1, "medium");
+    blockCase.hero.pos.z = -10;
+    blockCase.until(() => blockCase.fight.alarms === 1);
+    blockCase.hero.vel.z = 20;
+    blockCase.tick();
+    blockCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    blockCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    blockCase.hero.body.applyImpulse.mockClear();
+    blockCase.fight.ram(1);
+    expect(blockCase.hero.pendingRam).toBeNull();
+    expect(blockCase.hero.body.applyImpulse).toHaveBeenCalledOnce();
+    expect(Math.hypot(blockCase.earl.pendingRam.impulse.x, blockCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 on a valid strike: cap hero's counter pendingRam by Earl's safe player slam cap.
+    const openCase = roof(1, "medium");
+    openCase.tick(5);
+    openCase.hero.vel.z = -20;
+    openCase.tick();
+    openCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    openCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    openCase.fight.ram(1);
+    expect(Math.hypot(openCase.hero.pendingRam.impulse.x, openCase.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.5);
+    expect(Math.hypot(openCase.earl.pendingRam.impulse.x, openCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(13.01);
   });
 });
 

@@ -54,6 +54,7 @@ const LAUNCH_COST = 2; // a launcher keeps a cart in the air this long
 const LAUNCHER_REACH_M = 4; // from its middle to its corner
 const PEEL_COST = 3; // a spin on a banana peel
 const PEEL_M = 1.5; // a little more than the reach of a peel
+const PEEL_M_SQ = PEEL_M * PEEL_M;
 const GOOD_ENOUGH_S = 0.25;
 const SWERVE_COST = 0.05; // per radian away from the last plan
 const BELT_SWERVE_COST = 0.35; // the same against a belt, where going left and then right gets nowhere
@@ -136,12 +137,18 @@ function overruns(map, m, seconds) {
 }
 
 function onPeel(x, z) {
-  return _peels.some((peel) => Math.hypot(peel.x - x, peel.z - z) < PEEL_M);
+  for (let i = 0; i < _peels.length; i += 1) {
+    const dx = _peels[i].x - x;
+    const dz = _peels[i].z - z;
+    if (dx * dx + dz * dz < PEEL_M_SQ) return true;
+  }
+  return false;
 }
 
 /** Would a belt here carry a cart too close to the edge while it turns around? */
 function carriedOver(map, x, z, seconds) {
-  const belt = map.floorVelocity?.(x, z, _stepRoundNowMs + seconds * 1000);
+  const atMs = Number.isFinite(_stepRoundNowMs) ? _stepRoundNowMs + seconds * 1000 : undefined;
+  const belt = map.floorVelocity?.(x, z, atMs);
   return !!belt && map.outerFloorLeft(x + belt.x * TURN_AROUND_S, z + belt.z * TURN_AROUND_S) < EDGE_M;
 }
 
@@ -159,7 +166,8 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
   for (let i = 1; i <= LOOK_AHEAD_STEPS; i += 1) {
     const left = (LOOK_AHEAD_STEPS - i) * PREDICT_STEP_S;
     const yawError = turnLeft(heading, m.yaw, m.spin);
-    const belt = map.floorVelocity?.(m.x, m.z, _stepRoundNowMs + i * PREDICT_STEP_S * 1000);
+    const atMs = Number.isFinite(_stepRoundNowMs) ? _stepRoundNowMs + i * PREDICT_STEP_S * 1000 : undefined;
+    const belt = map.floorVelocity?.(m.x, m.z, atMs);
     along = advanceMotion(m, pedalForward(pedal, yawError, along), steer(yawError, gain), depth > 0, belt);
     if (map.ramps) {
       followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
@@ -247,7 +255,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
 
   const rivals = [];
   for (const other of allCarts ?? []) {
-    if (other === cart || !other?.body || other.respawnAtMs != null) continue;
+    if (other === cart || !other?.body || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
     const op = other.body.translation();
     const gap = Math.hypot(op.x - p.x, op.z - p.z);
     const prey = isPrey(other);
@@ -257,7 +265,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     // Never follow a cart that is already on its way down.
     if (map.floorLeft(op.x, op.z) < 0) continue;
     const ov = other.body.linvel();
-    rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.min(HIT_M, gap - 0.1) ** 2 });
+    rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2 });
   }
 
   const climb = map.wayUp(p, goal);
@@ -278,7 +286,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   const consider = (heading, pedal) => {
     const swerve = Math.abs(wrapAngleRad(heading - lastYaw)) * swerveCost;
     const cost = swerve + tryPlan(map, p.y, _way, heading, pedal, cart.aiSteerGain, rivals, best - swerve);
-    if (cost >= best) return;
+    if (!(cost < best)) return;
     best = cost;
     fallsAt = _fallsAt;
     cart.aiPlanYaw = heading;

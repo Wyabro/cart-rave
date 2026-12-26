@@ -112,13 +112,19 @@ describe("CH1-W4B Staff Refreshments — Blue Light per-zone schedule & Closing 
     expect(view?.dwellMs).toBe(15_000);
     expect(view?.closingShift).toBe(true);
 
-    // Park cart 0 inside zone 3 for 100ms — Closing Shift credits 1.5x (150ms of accrual).
+    // Park cart 0 inside zone 3 for 100ms — Closing Shift credits 1.5x (150ms of accrual)
+    // and reports personalRemainingMs in wall-clock ms (scaled by / 1.5).
+    const accrualMs = CONFIG.modes.blueLightSpecial.accrualMs;
+    expect(view?.personalRemainingMs).toBeCloseTo(accrualMs / 1.5, 4);
     carts[0].body.translation = () => ({ x: view.zoneX, y: 0.5, z: view.zoneZ });
     const before = getBlueLightAccrualForTest().msInside[0];
+    const remainingBefore = view.personalRemainingMs;
     now += 100;
     updateBlueLight(now, 0);
     const after = getBlueLightAccrualForTest().msInside[0];
     expect(after - before).toBeCloseTo(150, 4);
+    expect(getBlueLightView()?.personalRemainingMs).toBeCloseTo(remainingBefore - 100, 4);
+    expect(getBlueLightView()?.personalRemainingMs).toBeCloseTo((accrualMs - 150) / 1.5, 4);
 
     // Advance past 150s (Sudden Death): stays on zone 4 without wrapping or blanking.
     for (let s = 0; s < 350; s += 1) {

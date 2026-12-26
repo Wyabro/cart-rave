@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOTION_BLUR, MotionBlurState, driveMotionBlur, syncMotionBlur, wantsMotionBlur } from "../../src/graphics/motionBlur.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
+import { STORAGE_KEYS } from "../../src/utils/storage.js";
 
 const camera = () => {
   const c = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 500);
@@ -67,6 +68,7 @@ describe("motion blur resets", () => {
     ["teleport", view => { view.position.x += 12; }, 1000 / 60],
     ["snap turn", view => { view.rotation.y += 1; }, 1000 / 60],
     ["lens change", view => { view.fov += 20; view.updateProjectionMatrix(); }, 1000 / 60],
+    ["aspect resize", view => { view.aspect = 4 / 3; view.updateProjectionMatrix(); }, 1000 / 60],
     ["long stall", () => {}, 400],
     ["repeated frame", () => {}, 0],
   ])("draws a sharp frame after a %s, then eases back in", (_, change, ms) => {
@@ -110,13 +112,16 @@ describe("driving frames", () => {
     return composer.motionBlur.next;
   };
 
-  it("only runs in the chase view of a live round", () => {
+  it("only runs in the chase view of a live round and drops cart references when inactive", () => {
     expect(frame({}).active).toBe(true);
+    expect(frame({}).carts).toHaveLength(1);
     expect(frame({ cameraMode: "death" }).active).toBe(false);
+    expect(frame({ cameraMode: "death" }).carts).toEqual([]);
     expect(frame({ cinematicState: {} }).active).toBe(false);
     expect(frame({ followState: { slot: 0, transition: {} } }).active).toBe(false);
     expect(frame({}, { cart: { respawnAtMs: 500 } }).active).toBe(false);
     expect(frame({}, { frame: { running: false } }).active).toBe(false);
+    expect(frame({}, { frame: { running: false } }).carts).toEqual([]);
   });
 
   it("reads boost and fading impacts", () => {
@@ -135,6 +140,8 @@ describe("driving frames", () => {
 describe("motion blur setting", () => {
   afterEach(() => {
     settingsStore.getState().setMotionBlur(false);
+    settingsStore.getState().setSteadyCamera(false);
+    localStorage.clear();
     vi.unstubAllGlobals();
     vi.resetModules();
   });
@@ -152,13 +159,84 @@ describe("motion blur setting", () => {
     expect(composer.motionBlur.enabled).toBe(false);
   });
 
-  it("stays off with reduced motion", async () => {
+  it("stays off with reduced motion or steady camera", async () => {
     vi.resetModules();
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }));
     const store = (await import("../../src/stores/settingsStore.js")).settingsStore;
     store.getState().setMotionBlur(true);
     expect((await import("../../src/graphics/motionBlur.js")).wantsMotionBlur("ultra")).toBe(false);
     store.getState().setMotionBlur(false);
+
+    vi.resetModules();
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+    const steadyStore = (await import("../../src/stores/settingsStore.js")).settingsStore;
+    const { motionBlurChoice, wantsMotionBlur: wants } = await import("../../src/graphics/motionBlur.js");
+    steadyStore.getState().setMotionBlur(true);
+    steadyStore.getState().setSteadyCamera(true);
+    expect(motionBlurChoice()).toMatchObject({ reduced: false, steadyCamera: true, enabled: false });
+    expect(wants("ultra")).toBe(false);
+    steadyStore.getState().setSteadyCamera(false);
+  });
+
+  it("falls back to default strength on empty or whitespace stored motionBlurStrength", async () => {
+    for (const raw of ["", "   "]) {
+      vi.resetModules();
+      localStorage.setItem(STORAGE_KEYS.motionBlurStrength, raw);
+      const { settingsStore: fresh } = await import("../../src/stores/settingsStore.js");
+      expect(fresh.getState().motionBlurStrength).toBe(75);
+    }
+    vi.resetModules();
+    localStorage.setItem(STORAGE_KEYS.motionBlurStrength, "0");
+    const { settingsStore: zeroStore } = await import("../../src/stores/settingsStore.js");
+    expect(zeroStore.getState().motionBlurStrength).toBe(0);
+  });
+
+  it("suppresses blur on the next frame in beforeRender when reduced-motion or steadyCamera flips live", async () => {
+    vi.resetModules();
+    const query = { matches: false, addEventListener() {} };
+    vi.stubGlobal("matchMedia", () => query);
+    const { settingsStore: liveStore } = await import("../../src/stores/settingsStore.js");
+    const { pass } = await import("three/tsl");
+    const { motionBlur, texel } = await import("../../src/webgpu/motionBlurTsl.js");
+
+    liveStore.getState().setMotionBlur(true);
+    liveStore.getState().setSteadyCamera(false);
+    const view = camera();
+    const scenePass = pass(new THREE.Scene(), view);
+    const blur = motionBlur({
+      camera: view,
+      depth: scenePass.getTextureNode("depth"),
+      velocity: null,
+      sample: at => texel(scenePass.getTextureNode(), at),
+    });
+    const fakeRenderer = { getDrawingBufferSize: size => size.set(1280, 720) };
+    const step = (i) => {
+      view.position.z = 10 - i * 0.4;
+      blur.next = { now: 1000 + i * 16, active: true, focus: 0, carts: [cart()] };
+      blur.beforeRender(fakeRenderer);
+    };
+    try {
+      step(0);
+      step(1);
+      step(2);
+      expect(blur.uniforms.scale.value).toBeGreaterThan(0);
+
+      // Live OS reduced-motion toggle suppresses blur on the very next frame.
+      query.matches = true;
+      step(3);
+      expect(blur.uniforms.scale.value).toBe(0);
+
+      // Recover, then verify live steadyCamera toggle suppresses blur on the next frame.
+      query.matches = false;
+      step(4);
+      step(5);
+      expect(blur.uniforms.scale.value).toBeGreaterThan(0);
+      liveStore.getState().setSteadyCamera(true);
+      step(6);
+      expect(blur.uniforms.scale.value).toBe(0);
+    } finally {
+      blur.dispose();
+    }
   });
 });
 

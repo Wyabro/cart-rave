@@ -188,13 +188,13 @@ function foilTriple(primary, step) {
 
 /**
  * Object-space groove angles about Y (radians) and pitch (nm).
- * Multicolor RGB selects among the three axes. Mono blends axis 0 and axis 1 (90°).
+ * Multicolor RGB selects among the three distinct axes.
  * @type {Readonly<Record<string, { readonly angles: readonly [number, number, number], readonly pitchNm: number }>>}
  */
 export const FOIL_GROOVES = Object.freeze({
-  dots: Object.freeze({ angles: foilTriple(0, Math.PI / 2), pitchNm: 1400 }),
-  waves: Object.freeze({ angles: foilTriple(1.2, Math.PI / 2), pitchNm: 1100 }),
-  bolt: Object.freeze({ angles: foilTriple(Math.PI / 2, Math.PI / 2), pitchNm: 900 }),
+  dots: Object.freeze({ angles: foilTriple(0, Math.PI / 3), pitchNm: 1400 }),
+  waves: Object.freeze({ angles: foilTriple(1.2, Math.PI / 3), pitchNm: 1100 }),
+  bolt: Object.freeze({ angles: foilTriple(Math.PI / 2, Math.PI / 3), pitchNm: 900 }),
   honeycomb: Object.freeze({ angles: foilTriple(Math.PI / 6, Math.PI / 3), pitchNm: 1250 }),
   diamond: Object.freeze({ angles: foilTriple(Math.PI / 4, Math.PI / 3), pitchNm: 1050 }),
   chevron: Object.freeze({ angles: foilTriple(Math.PI / 8, Math.PI / 3), pitchNm: 960 }),

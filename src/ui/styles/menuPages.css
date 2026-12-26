@@ -79,7 +79,7 @@ html:root #cr-customize-screen {
     background:none; border:0; border-radius:0; backdrop-filter:none;
   }
   .cr-name-row { margin:0; gap:4px; min-width:0 }
-  .cr-plate .cr-name-display { flex:none; overflow:visible; white-space:nowrap; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
+  .cr-plate .cr-name-display { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
   .cr-name-input { font:400 clamp(18px,1.7vw,36px) var(--ui); width:9em }
   .cr-plate #cr-name-edit { margin-left:0 }
   .cr-plate .cr-plate-btn { width:44px; height:44px; flex:0 0 44px; padding:0; border:0; background:none; color:var(--accent); font-size:20px }
@@ -88,7 +88,12 @@ html:root #cr-customize-screen {
   .cr-stat-num { font:400 clamp(16px,1.3vw,28px) var(--ui); color:var(--ink) !important }
   .cr-stat-lbl { font:600 14px var(--label); letter-spacing:0; margin:0; color:var(--muted) }
   .cr-stat-div { display:none }
-  .lk-panel .lk-front { top:64px }
+  @media(min-width:761px) and (min-height:541px) {
+    .lk-panel .lk-front { top:64px }
+  }
+  @media(max-width:1120px),(max-height:540px) {
+    .cr-plate #cr-stats-local { display:none }
+  }
   .cr-cmd-new { background:none; color:var(--accent); transform:none; padding:0; font:700 14px var(--label) }
 }
 

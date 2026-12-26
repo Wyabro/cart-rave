@@ -476,8 +476,9 @@ async function prepareCargoStage(host, slot, points) {
 
 async function enterSolo(client) {
   await client.page.waitForFunction(() => window.__cartRaveBootstrapped === true, undefined, { timeout: 30000 });
-  await waitMenuControl(client, '[data-action="solo"]');
+  await waitMenuControl(client, '[data-cmd="solo-page"]');
   await client.page.click('[data-cmd="solo-page"]');
+  await waitMenuControl(client, '[data-action="solo"]');
   await client.page.click('[data-action="solo"]');
 }
 

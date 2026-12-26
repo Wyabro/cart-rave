@@ -76,3 +76,35 @@ it("pulses once on relocation, at the new floor height, without smoke", async ()
     canvas.mockRestore();
   }
 });
+
+it("preserves HDR linear bloom multipliers on the active ring in normal and Closing Shift states", () => {
+  const canvas = mockCanvas();
+  const scene = new THREE.Scene();
+  try {
+    const view = { index: 0, zoneX: 0, zoneY: 0, zoneZ: 0, warnRemainingMs: null, closingShift: false };
+    updateBlueLightVisuals(view, scene, 0, 8);
+    const group = scene.getObjectByName("blueLightZone");
+    const active = /** @type {THREE.Mesh} */ (group.children[0]);
+    const mat = /** @type {THREE.MeshBasicMaterial} */ (active.material);
+
+    // Normal Blue Light Special preserves HDR linear cyan (1.25, 2.05, 2.22).
+    expect(mat.color.r).toBeCloseTo(1.25, 4);
+    expect(mat.color.g).toBeCloseTo(2.05, 4);
+    expect(mat.color.b).toBeCloseTo(2.22, 4);
+
+    // Closing Shift uses an HDR linear gold multiplier (> 1.0 on red/green) so bloom stays active.
+    updateBlueLightVisuals({ ...view, closingShift: true }, scene, 100, 8);
+    expect(mat.color.r).toBeGreaterThan(1.5);
+    expect(mat.color.g).toBeGreaterThan(1.2);
+    expect(mat.color.r).toBeGreaterThan(mat.color.b);
+
+    // Returning to normal restores HDR cyan cleanly.
+    updateBlueLightVisuals({ ...view, closingShift: false }, scene, 200, 8);
+    expect(mat.color.r).toBeCloseTo(1.25, 4);
+    expect(mat.color.g).toBeCloseTo(2.05, 4);
+    expect(mat.color.b).toBeCloseTo(2.22, 4);
+  } finally {
+    updateBlueLightVisuals(null, scene, 300, 8);
+    canvas.mockRestore();
+  }
+});

@@ -136,7 +136,7 @@ export function knockLine(from, dx, dz) {
     const end = { x:from.x+x*50, z:from.z+z*50 };
     if (!solids.some(r => crosses(from, end, r, 1.9))) return { x, z };
   }
-  return { x:dx, z:dz };
+  return { x: Math.sin(yaw), z: Math.cos(yaw) };
 }
 
 // A checkpoint retry owes the same hits as getting there in one go.
@@ -266,8 +266,14 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   // Credited rams, reported by the simulation before the objective step.
   function ram(victim) {
     if (state.terminal || !carts) return;
+    const slamCap = level.slam * (state.phase === 1 ? .78 : 1) * (state.move === "rush" ? 1.6 : 1);
+    const solid = closing >= SOLID_HIT, open = isOpen();
+    const unseen = !state.seen && ["patrol","search"].includes(state.move) && state.time >= state.stunUntil;
+    const counts = solid && (open || unseen);
+    const bossCap = !solid ? 6 : state.phase < 3 ? counts ? 13 : 5 : counts ? 60 : 12;
     if (victim === 0) {
-      capRam(carts[0], level.slam * (state.phase === 1 ? .78 : 1) * (state.move === "rush" ? 1.6 : 1));
+      capRam(carts[0], slamCap);
+      if (carts[1]?.pendingRam) capRam(carts[1], bossCap);
       if (state.move === "rush") {
         state.misses++;
         endRush();
@@ -279,10 +285,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       return;
     }
     if (victim !== 1) return;
-    const solid = closing >= SOLID_HIT, open = isOpen();
-    const unseen = !state.seen && ["patrol","search"].includes(state.move) && state.time >= state.stunUntil;
-    const counts = solid && (open || unseen);
-    capRam(carts[1], !solid ? 6 : state.phase < 3 ? counts ? 13 : 5 : counts ? 60 : 12);
+    capRam(carts[1], bossCap);
+    if (carts[0]?.pendingRam) capRam(carts[0], slamCap);
     if (!solid || state.time < hitReady) return;
     // Still seeing stars. He can neither take the hit nor brace for it.
     if (!counts && state.time < state.stunUntil) return;
@@ -290,6 +294,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     if (!counts) {
       // Head on, in the light, he does not budge. The player bounces off.
       hitReady = state.time + .8;
+      carts[0].pendingRam = null;
       const n = distance(a,b) || 1, reach = { x:a.x+(a.x-b.x)/n*6, z:a.z+(a.z-b.z)/n*6 };
       launch(carts[0].body, a.x-b.x, a.z-b.z, edge(reach) > EDGE ? 3 : 7, 1);
       state.misses++;
