@@ -20,7 +20,8 @@ function marketFlights(art){
   const dummy=new T.Object3D();
   function update(t){
     const a=t*.095-3.05;
-    plane.position.set(103*Math.sin(a),33+4*Math.sin(a*3),103*Math.cos(a));
+    // Leave the upper flock clear of the undercarriage at the low point.
+    plane.position.set(103*Math.sin(a),40+4*Math.sin(a*3),103*Math.cos(a));
     // Pitch follows the climb. Bank toward the centre of the turn.
     plane.rotation.set(-Math.atan2(12*Math.cos(a*3),103),a+Math.PI/2,-.16+.12*Math.sin(a*2),"YXZ");
     plane.children[0].rotation.z=t*22;
@@ -31,7 +32,7 @@ function marketFlights(art){
       const radius=87+(j%2?1:-1)*j*2.6+11*Math.sin(turn);
       const heading=angle+Math.atan2(-.04*radius,3.52*Math.cos(turn));
       const phase=t*1.63+i*2.7;
-      const y=(i<4?23:28)+Math.sin(phase)*.78+j*.7;
+      const y=(i<4?26.5:28)+Math.sin(phase)*.78+j*.7;
       const beat=.49*Math.sin(t*6+i)*Math.max(0,Math.cos(phase));
       dummy.position.set(radius*Math.sin(angle),y,radius*Math.cos(angle));
       dummy.scale.setScalar(1.12+.18*Math.cos(i*3));
@@ -85,7 +86,49 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
     }
     disc(61,"#ffe4b8"); disc(60.4,"#63757a"); disc(53.6,"#fff0bd");
     disc(53,"#df9666"); disc(51,"#417d76"); disc(39,"#db9c6a");
-    disc(37,"#75ac74"); disc(31,"#558975");
+    // Kerbstones, drains and patched asphalt. Keep the crossings clear.
+    c.save();c.rotate(-.098);
+    for(let i=0;i<144;i++){
+      c.rotate(Math.PI/72);
+      for(const r of [53,60.4]){
+        c.fillStyle="#90482999";c.fillRect(r,0,.6,.13);
+        c.fillStyle="#fff0c577";c.fillRect(r,.12,.6,.14);
+      }
+      if(i%18===4){
+        c.fillStyle="#2d414a";c.fillRect(59.47,-1,.93,2);
+        c.fillStyle="#91a099";
+        for(let j=0;j<5;j++)c.fillRect(59.55,-.83+j*.37,.77,.14);
+      }
+      if(i%11===3){
+        c.fillStyle="#34445033";c.fillRect(54.16,0,1.84,2.6);
+      }
+    }
+    for(const r of [54.72,55.78,58.17,59.31]){
+      c.strokeStyle="#29384525";c.lineWidth=.28;
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+    }
+    c.restore();
+    // A tiled service court under the counter, with the same diamond
+    // border as the outside pavement. Keep the deep centre in shade.
+    disc(37,"#b86849");disc(36.72,"#ffe3a3");disc(36.42,"#32746e");
+    for(let j=0;j<64;j++){
+      c.rotate(Math.PI/32);
+      c.save();c.translate(35.68,0);c.rotate(Math.PI/4);
+      c.fillStyle="#ffd382";c.fillRect(-.4,-.4,.8,.8);c.restore();
+    }
+    disc(35,"#ffe3a3");disc(34.7,"#975942");
+    c.save();
+    c.beginPath();c.arc(0,0,34.7,0,2*Math.PI);c.clip();
+    c.rotate(Math.PI/4);
+    for(let i=-12;i<12;i++)for(let j=-12;j<12;j++){
+      c.fillStyle=(i+j)%2?"#e7b780":"#f7d395";
+      c.fillRect(3*i,3*j,2.92,2.92);
+    }
+    const occlusion=c.createRadialGradient(0,0,10,0,0,35);
+    occlusion.addColorStop(0,"#172535df");occlusion.addColorStop(.65,"#234450aa");
+    occlusion.addColorStop(1,"#62282c00");
+    c.fillStyle=occlusion;c.fillRect(-36,-36,72,72);
+    c.restore();
     // Match the four zebra crossings to the bridge centre lines.
     for(let i=0;i<84;i++){
       c.rotate(Math.PI/42);
@@ -198,15 +241,16 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
     const a=i*Math.PI/2+.098;
     const crossing=group(art,45*Math.sin(a),-11.1,45*Math.cos(a),a);
     crossing.userData.townDetail = true;
-    block(crossing,0,0,0,5.2,.6,16.8,0xc77751,.15);
-    for(let j=-10;j<=10;j++){
+    // Leave the last board's width for the steps on each bank.
+    block(crossing,0,0,0,5.2,.6,15.1,0xc77751,.15);
+    for(let j=-9;j<=9;j++){
       block(crossing,0,.306,j*.79,4.86,.07,.74,j%3?0xe89959:0xd98753);
     }
-    for(const z of [-7.8,7.8])block(crossing,0,-.64,z,5.22,1,1.32,0xf6c891);
+    for(const z of [-6.95,6.95])block(crossing,0,-.64,z,5.22,1,1.32,0xf6c891);
     for(const side of [-1,1]){
-      block(crossing,2.43*side,1.1,0,.31,.32,16.75,0xffd788,.1);
-      block(crossing,2.43*side,.65,0,.16,.13,16.66,0xa94933);
-      for(const z of [-8,-4,0,4,8]){
+      block(crossing,2.43*side,1.1,0,.31,.32,15.06,0xffd788,.1);
+      block(crossing,2.43*side,.65,0,.16,.13,15,0xa94933);
+      for(const z of [-7.28,-3.64,0,3.64,7.28]){
         block(crossing,2.43*side,.79,z,.37,1.36,.37,0x286e68);
         block(crossing,2.43*side,1.49,z,.44,.16,.44,0xffce65);
       }

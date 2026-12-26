@@ -407,6 +407,28 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(flightState().every(Number.isFinite)).toBe(true);
       expect(flightState().slice(0, 3).every((v, i) => v !== beforeFlight[i])).toBe(true);
       expect(flightState().slice(3)).not.toEqual(beforeFlight.slice(3));
+      // The mail plane used to intersect the upper flock at 21.9 s.
+      // Check the swept wing height, including animated banks and flaps.
+      let lowestPlane=Infinity, highestGull=-Infinity, lowestGull=Infinity;
+      const m=new THREE.Matrix4(), point=new THREE.Vector3();
+      const wing=gulls.geometry.attributes.position;
+      const bounds=new THREE.Box3();
+      for(let t=0;t<=158;t+=.25){
+        now.mockReturnValue(t*1000);
+        hostLevel.update();
+        bounds.setFromObject(plane,true);
+        lowestPlane=Math.min(lowestPlane,bounds.min.y);
+        for(let i=0;i<gulls.count;i++){
+          gulls.getMatrixAt(i,m);
+          for(let j=0;j<wing.count;j++){
+            point.fromBufferAttribute(wing,j).applyMatrix4(m);
+            highestGull=Math.max(highestGull,point.y);
+            lowestGull=Math.min(lowestGull,point.y);
+          }
+        }
+      }
+      expect(lowestPlane).toBeGreaterThan(highestGull);
+      expect(lowestGull).toBeGreaterThan(35.6+.59-12.08);
       motion.matches = true;
       hostLevel.update();
       const still = waterState();
