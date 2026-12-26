@@ -1,0 +1,166 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { createStaffRefreshmentsVisuals } from "../../src/modes/staffRefreshmentsVisuals.js";
+import { createStaffRefreshments } from "../../src/modes/staffRefreshments.js";
+
+/** Stub 2D canvas so procedural fruit textures build cleanly in happy-dom. */
+function installCanvasStub() {
+  return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    /** @type {any} */ (new Proxy({}, {
+      get: (_, key) => (key === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}),
+      set: () => true,
+    })),
+  );
+}
+
+describe("Staff Refreshments visuals (Match 5)", () => {
+  /** @type {ReturnType<typeof vi.spyOn>} */
+  let canvasSpy;
+
+  beforeEach(() => {
+    canvasSpy = installCanvasStub();
+  });
+
+  afterEach(() => {
+    canvasSpy.mockRestore();
+  });
+
+  it("preserves module-shared cart geometries & materials on dispose while releasing per-instance resources", () => {
+    const scene = new THREE.Scene();
+    const visuals = createStaffRefreshmentsVisuals(scene);
+
+    const garyCart = visuals.root.getObjectByName("CartVisual");
+    expect(garyCart).toBeTruthy();
+
+    const sharedGeos = new Set();
+    const ownedGeos = new Set();
+    const sharedMats = new Set();
+    const ownedMats = new Set();
+
+    garyCart.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (obj.geometry) {
+        if (obj.userData?.isSharedGeometry) sharedGeos.add(obj.geometry);
+        else ownedGeos.add(obj.geometry);
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if (m.userData?.isSharedMaterial) sharedMats.add(m);
+        else ownedMats.add(m);
+      }
+    });
+
+    // Exclude CupActor meshes from owned-cart spies (garyActor.dispose() handles those before cart traverse).
+    const garyActorGroup = garyCart.getObjectByName("CupActor-gary");
+    garyActorGroup?.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      ownedGeos.delete(obj.geometry);
+      ownedMats.delete(obj.material);
+    });
+
+    expect(sharedGeos.size).toBeGreaterThan(0);
+    expect(ownedGeos.size).toBeGreaterThan(0);
+    expect(sharedMats.size).toBeGreaterThan(0);
+    expect(ownedMats.size).toBeGreaterThan(0);
+
+    const sharedGeoSpies = [...sharedGeos].map((g) => vi.spyOn(g, "dispose"));
+    const ownedGeoSpies = [...ownedGeos].map((g) => vi.spyOn(g, "dispose"));
+    const sharedMatSpies = [...sharedMats].map((m) => vi.spyOn(m, "dispose"));
+    const ownedMatSpies = [...ownedMats].map((m) => vi.spyOn(m, "dispose"));
+
+    const dais = /** @type {THREE.Mesh} */ (visuals.root.getObjectByName("SupervisorPalletDais"));
+    const daisMat = /** @type {THREE.MeshStandardMaterial} */ (dais.material);
+    const daisGeoSpy = vi.spyOn(dais.geometry, "dispose");
+    const daisMatSpy = vi.spyOn(daisMat, "dispose");
+    const daisMapSpy = vi.spyOn(daisMat.map, "dispose");
+    const daisRoughSpy = vi.spyOn(daisMat.roughnessMap, "dispose");
+
+    visuals.dispose();
+
+    expect(visuals.root.parent).toBeNull();
+    for (const s of sharedGeoSpies) expect(s).not.toHaveBeenCalled();
+    for (const s of sharedMatSpies) expect(s).not.toHaveBeenCalled();
+    for (const s of ownedGeoSpies) expect(s).toHaveBeenCalledTimes(1);
+    for (const s of ownedMatSpies) expect(s).toHaveBeenCalledTimes(1);
+    expect(daisGeoSpy).toHaveBeenCalledTimes(1);
+    expect(daisMatSpy).toHaveBeenCalledTimes(1);
+    expect(daisMapSpy).toHaveBeenCalledTimes(1);
+    expect(daisRoughSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("seats Supervising Gary cleanly atop a textured slatted wooden pallet without clipping", () => {
+    const scene = new THREE.Scene();
+    const visuals = createStaffRefreshmentsVisuals(scene);
+    visuals.root.updateMatrixWorld(true);
+
+    const supervisor = visuals.root.getObjectByName("Supervising Gary");
+    const dais = /** @type {THREE.Mesh} */ (supervisor.getObjectByName("SupervisorPalletDais"));
+    const garyCart = supervisor.getObjectByName("CartVisual");
+    expect(dais).toBeTruthy();
+    expect(garyCart).toBeTruthy();
+
+    // Wooden pallet material must carry procedural wood textures (no flat untextured surface).
+    const mat = /** @type {THREE.MeshStandardMaterial} */ (dais.material);
+    expect(mat.map).toBeInstanceOf(THREE.DataTexture);
+    expect(mat.roughnessMap).toBeInstanceOf(THREE.DataTexture);
+    expect(mat.vertexColors).toBe(true);
+
+    // Pallet top sits at y ≈ -0.005 in supervisor space; Gary's wheels rest cleanly on top without penetrating.
+    dais.geometry.computeBoundingBox();
+    const daisTopWorld = new THREE.Box3().setFromObject(dais).max.y;
+    const cartMinWorld = new THREE.Box3().setFromObject(garyCart).min.y;
+    expect(dais.geometry.boundingBox.max.y).toBeCloseTo(-0.005, 4);
+    expect(cartMinWorld).toBeGreaterThanOrEqual(daisTopWorld - 0.001);
+    expect(cartMinWorld - daisTopWorld).toBeLessThan(0.01);
+
+    visuals.dispose();
+  });
+
+  it("turns Supervising Gary's front (-Z) toward the active zone and animates his tie/frames", () => {
+    const scene = new THREE.Scene();
+    const visuals = createStaffRefreshmentsVisuals(scene);
+    const state = createStaffRefreshments("medium");
+
+    const supervisor = visuals.root.getObjectByName("Supervising Gary");
+    const garyBody = supervisor.getObjectByName("SupervisingGaryBody");
+    const tie = garyBody.getObjectByName("PerfectTie");
+    const eyewear = garyBody.getObjectByName("EyewearTrim");
+    expect(tie).toBeTruthy();
+    expect(eyewear).toBeTruthy();
+
+    // Zone at center (0, 0): Gary stands at (0, 1.35, -42.5), so cart front (-Z) must face +Z.
+    state.zoneX = 0;
+    state.zoneZ = 0;
+    state.time = 0.5;
+    visuals.update(state, [], 1 / 60, false);
+    const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), garyBody.rotation.y);
+    const toZone = new THREE.Vector3(
+      state.zoneX - supervisor.position.x,
+      0,
+      state.zoneZ - supervisor.position.z,
+    ).normalize();
+    expect(forward.dot(toZone)).toBeCloseTo(1, 5);
+    expect(Math.abs(tie.rotation.z)).toBeGreaterThan(0.01);
+
+    // Zone off to the east-south quadrant (+18, 12): forward vector still aligns cleanly.
+    state.zoneX = 18;
+    state.zoneZ = 12;
+    state.closingShift = true;
+    for (let i = 0; i < 15; i += 1) {
+      state.time += 1 / 60;
+      visuals.update(state, [], 1 / 60, false);
+    }
+    const forwardEast = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), garyBody.rotation.y);
+    const toEast = new THREE.Vector3(
+      state.zoneX - supervisor.position.x,
+      0,
+      state.zoneZ - supervisor.position.z,
+    ).normalize();
+    expect(forwardEast.dot(toEast)).toBeCloseTo(1, 5);
+    expect(Math.abs(eyewear.rotation.z)).toBeGreaterThan(0.005);
+
+    visuals.dispose();
+  });
+});

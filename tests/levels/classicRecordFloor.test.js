@@ -36,17 +36,21 @@ describe("Classic record floor collider spec", () => {
     expect(floor).not.toContain("convexHull");
   });
 
-  it("keeps the center paper label opaque and depth-writing so mirror slices and floor overlays never streak it", () => {
+  it("keeps the center paper label as an opaque alpha-cutout ring below shadowRing so cart shadows land across it", () => {
     const labelBlock = src.slice(
       src.indexOf("const recordLabelMat = new THREE.MeshBasicMaterial({"),
       src.indexOf("registerMirrorExclude(recordLabelMesh)"),
     );
+    expect(labelBlock).toContain("transparent: false");
+    expect(labelBlock).toContain("alphaTest: 0.5");
     expect(labelBlock).toContain("depthWrite: true");
     expect(labelBlock).toContain("opacity: 1");
     expect(labelBlock).not.toContain("labelKnobs.reflector ? 0.72");
 
     const toggleIdx = src.indexOf("if (recordLabelMat) {");
-    const toggleBlock = src.slice(toggleIdx, toggleIdx + 360);
+    const toggleBlock = src.slice(toggleIdx, toggleIdx + 420);
+    expect(toggleBlock).toContain("recordLabelMat.transparent = false");
+    expect(toggleBlock).toContain("recordLabelMat.alphaTest = 0.5");
     expect(toggleBlock).toContain("recordLabelMat.opacity = 1");
     expect(toggleBlock).toContain("recordLabelMat.depthWrite = true");
     expect(toggleBlock).not.toContain("0.72");
@@ -55,5 +59,28 @@ describe("Classic record floor collider spec", () => {
     const gradBlock = src.slice(src.indexOf("const labelBodyGrad"), src.indexOf("recordLabelCtx.fillStyle = labelBodyGrad"));
     expect(gradBlock).toContain("rgba(214,214,214,1)");
     expect(gradBlock).not.toContain("0.88");
+
+    // shadowRing must sit strictly above recordLabelMesh and below spindleRingMesh, with stronger polygonOffset
+    // bias (-5 vs -4) so directional cart shadows render across the center label without depth clipping.
+    const shadowBlock = src.slice(
+      src.indexOf("const shadowRing = new THREE.Mesh("),
+      src.indexOf("shadowRing.renderOrder = 2;"),
+    );
+    expect(shadowBlock).toContain("polygonOffset: true");
+    expect(shadowBlock).toContain("polygonOffsetFactor: -1");
+    expect(shadowBlock).toContain("polygonOffsetUnits: -5");
+
+    const shadowOffsetMatch = shadowBlock.match(/shadowRing\.position\.y\s*=\s*visualRecordTopY\s*\+\s*([\d.]+)/);
+    const labelOffsetMatch = labelBlock.match(/recordLabelMesh\.position\.y\s*=\s*visualRecordTopY\s*\+\s*([\d.]+)/);
+    const spindleOffsetMatch = src.match(/spindleRingMesh\.position\.y\s*=\s*visualRecordTopY\s*\+\s*([\d.]+)/);
+    expect(shadowOffsetMatch).not.toBeNull();
+    expect(labelOffsetMatch).not.toBeNull();
+    expect(spindleOffsetMatch).not.toBeNull();
+
+    const shadowOffset = Number(shadowOffsetMatch[1]);
+    const labelOffset = Number(labelOffsetMatch[1]);
+    const spindleOffset = Number(spindleOffsetMatch[1]);
+    expect(shadowOffset).toBeGreaterThan(labelOffset);
+    expect(shadowOffset).toBeLessThan(spindleOffset);
   });
 });

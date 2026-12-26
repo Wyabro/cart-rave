@@ -8,6 +8,9 @@ import { layoutBeats } from "../../src/ui/sceneBeats.js";
 import { moods } from "../../src/ui/cupActing.js";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { prepareCupVoices } from "../../src/ui/cupSceneSound.js";
+import * as THREE from "three";
+import { createNightShiftRoofMaterial } from "../../src/levels/nightShiftMaterials.js";
+import { buildNightRoof } from "../../src/levels/nightRoof.js";
 
 vi.mock("howler", () => ({
   Howler: { ctx: { state: "running", decodeAudioData: async duration => ({ duration }) } },
@@ -124,5 +127,77 @@ describe("Chapter 2 scenes", () => {
       expect(shots[0].duration).toBeCloseTo(2.1 + 5 + .27, 5);
       expect(shots[0].pictureDuration).toBeCloseTo(4.4, 5);
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("allocates only roof textures for nightRoof pass >= 4 and disposes them cleanly", () => {
+    const canvasCreateSpy = vi.spyOn(document, "createElement");
+    const roofOnly = createNightShiftRoofMaterial(false);
+    expect(canvasCreateSpy).not.toHaveBeenCalled();
+    expect(roofOnly.textures).toHaveLength(3);
+    expect(roofOnly.material.map).toBe(roofOnly.textures[0]);
+    const matDispose = vi.spyOn(roofOnly.material, "dispose");
+    const texDisposes = roofOnly.textures.map((t) => vi.spyOn(t, "dispose"));
+    roofOnly.dispose();
+    expect(matDispose).toHaveBeenCalledTimes(1);
+    for (const s of texDisposes) expect(s).toHaveBeenCalledTimes(1);
+    canvasCreateSpy.mockRestore();
+
+    const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      /** @type {any} */ (new Proxy({}, {
+        get: (_, key) => {
+          if (key === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+          if (key === "createLinearGradient" || key === "createRadialGradient") {
+            return () => ({ addColorStop() {} });
+          }
+          if (key === "measureText") return () => ({ width: 10 });
+          return () => {};
+        },
+        set: () => true,
+      })),
+    );
+    try {
+      const nightRoofSrc = readFileSync("src/levels/nightRoof.js", "utf8");
+      expect(nightRoofSrc).toContain("createNightShiftRoofMaterial");
+      expect(nightRoofSrc).not.toContain("createNightShiftMaterialBundle");
+
+      const world = new THREE.Scene();
+      const owned = [];
+      const own = (item) => (owned.push(item), item);
+      const group = (parent, x, y, z) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        parent.add(g);
+        return g;
+      };
+      const box = (parent, x, y, z, w, h, d, color, geo) => {
+        const m = new THREE.Mesh(
+          geo ?? own(new THREE.BoxGeometry(w, h, d)),
+          own(new THREE.MeshStandardMaterial({ color })),
+        );
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      };
+      const { floor, disposeRoof } = buildNightRoof({ world, own, group, box, pass: 4 });
+      const floorMat = /** @type {THREE.MeshPhysicalMaterial} */ (floor.material);
+      expect(floorMat.map).toBeInstanceOf(THREE.DataTexture);
+      expect(floorMat.roughnessMap).toBeInstanceOf(THREE.DataTexture);
+      expect(floorMat.normalMap).toBeInstanceOf(THREE.DataTexture);
+
+      const floorMatDispose = vi.spyOn(floorMat, "dispose");
+      const mapDispose = vi.spyOn(floorMat.map, "dispose");
+      const roughDispose = vi.spyOn(floorMat.roughnessMap, "dispose");
+      const normDispose = vi.spyOn(floorMat.normalMap, "dispose");
+
+      disposeRoof();
+      expect(floorMatDispose).toHaveBeenCalledTimes(1);
+      expect(mapDispose).toHaveBeenCalledTimes(1);
+      expect(roughDispose).toHaveBeenCalledTimes(1);
+      expect(normDispose).toHaveBeenCalledTimes(1);
+
+      for (const item of owned) item.dispose?.();
+    } finally {
+      ctxSpy.mockRestore();
+    }
   });
 });

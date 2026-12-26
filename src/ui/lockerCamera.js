@@ -105,8 +105,8 @@ export class LockerCamera {
   /** @param {number} dt seconds */
   update(dt) {
     // The first frame after opening can be stamped before the clock was reset.
-    // Running the springs backwards would fling the cart around.
-    if (!(dt > 0)) return;
+    // Running the springs backwards or with non-finite dt would fling the cart around.
+    if (!(dt > 0) || !Number.isFinite(dt)) return;
     const { yaw, pitch, zoom } = this._rate;
     if (yaw || pitch || zoom) {
       this.move({ yaw: yaw * 2.4 * dt, pitch: pitch * 1.3 * dt, zoom: Math.exp(zoom * 1.1 * dt) });
