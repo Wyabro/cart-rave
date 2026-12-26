@@ -110,7 +110,26 @@ Both Hard fixtures at `5442c4cd` passed with the original bots. With BOT-04, bot
 
 Both new recordings used `--fast --difficulty=hard` for 1,200 steps with the BOT-04 edits on top of the recorded Git revision. Each matched all 3,600 bot decisions in Node and passed Chrome `--ai`. The playback checks and tolerances are unchanged.
 
-**Open Storerooms playback issue.** A separate standard-driver recording failed at step 663. Cart 0 X was 7.677816867828369 recorded and 7.6776227951049805 replayed. Chrome and Node reproduced the difference. Node also reproduced it with recorded inputs at `5442c4cd` before BOT-04. The cause is unknown. The original failing file is retained locally at `.diag-captures/fall-check26/new-storerooms.ccr` (SHA-256 `c99cf4f9d3bea6262d648c2eb086e4a04c8de97f100422b35d3fb207d3b0ef74`). Run `npm run replay:fixture -- .diag-captures/fall-check26/new-storerooms.ccr` from the main worktree to reproduce it.
+### REPLAY-663 · Storerooms spill bounce
+
+**The recorder misses the bounce of themed basket items.** [Basket spills](../../src/effects/basketVisuals.js#L1317) set each collider's size and restitution (how much it bounces). The [recorder](../../scripts/replay/driver.mjs#L120) and [player](../../scripts/replay/play.mjs#L34) only handle the size. In this recording, every newly used item kept the pool's 0.34 bounce during playback. The [Night Shift basket](../../src/effects/basketReactions.js#L50) uses 0.74 for the cone and 0.12 for the toolbox and barricade.
+
+**Why cart 0 first differed at step 663.** Debris motion changed Rapier's collision search order. At the outer edge the cart met both the slope and the flat floor. In a trace of the failing step, continuous collision detection checked the floor first. With the missing bounces restored, it checked the slope first and then tested the floor over a shorter time interval. The floor hit estimate changed from 0.667914 to 0.668952 of the sweep. The cart traveled 0.194 mm farther along X, matching the recorded 7.677816867828369 m. All six velocity components were identical in both cases.
+
+**Original recording.** The file lacks per-item bounce data. For this diagnostic only, the basket ID, number of resized colliders, matching model layout and [toy names](../../src/effects/basketReactions.js#L312) identified the live settings. The relevant code and assets were unchanged between `5442c4cd` and `faaf9130`. Each test kept the original inputs and exact pose and state checks.
+
+| In-memory test | First cart difference |
+|---|---|
+| Original playback or explicit 0.34 on every item | Step 663, X = 7.6776227951049805 |
+| Restore only Sweet Tooth at step 120 | Same failure at 663 |
+| Restore only Night Shift at step 233 | None in 1,200 steps |
+| Restore all 20 settings, including later spills | None in 1,200 steps in Node and Chrome with bot decisions checked |
+
+**Independent capture.** A fresh 1,800-step Hard Classic run at `faaf9130` used Night Shift and Sweet Tooth baskets. A separate trace logged 32 actual bounce calls, including changes between steps. Standard playback first differed in the physics world at the spill on step 118 and in cart 0 at step 260. Reapplying the logged values reproduced every world checksum and all 30,920 individual item checks, both with recorded controls and with bot decisions recomputed.
+
+**Still open.** Record and replay `setRestitution` alongside `setHalfExtents` in order for both `ops` and `spillOps`. Keep the collider operation list explicit. Older recordings cannot generally identify missing settings. The separate step 5,259 recording predates the per-item bounce changes in `2b1c0a4a`.
+
+The original failing file is retained locally at `.diag-captures/fall-check26/new-storerooms.ccr` (SHA-256 `c99cf4f9d3bea6262d648c2eb086e4a04c8de97f100422b35d3fb207d3b0ef74`). Run `npm run replay:fixture -- .diag-captures/fall-check26/new-storerooms.ccr` from the main worktree to reproduce it. Local probes and logs are in `.diag-captures/replay663/` and `.diag-captures/r663-agent/`.
 
 ## REPLAY-01 self-review
 
