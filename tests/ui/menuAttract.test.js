@@ -72,6 +72,27 @@ afterEach(() => {
 });
 
 describe("menu attract overlay pass", () => {
+  it("suspends draws and idle warm-up under a panel without releasing an arena swap", () => {
+    const composer = { render: vi.fn() };
+    init({ composer });
+    attract.startMenuAttract();
+    attract.setMenuAttractCovered(true);
+    expect(attract.isMenuAttractActive()).toBe(false);
+    tick(100);
+    expect(composer.render).not.toHaveBeenCalled();
+    attract.setMenuAttractRenderHold(true);
+    attract.setMenuAttractCovered(false);
+    tick(200);
+    expect(composer.render).not.toHaveBeenCalled();
+    attract.setMenuAttractRenderHold(false);
+    expect(attract.isMenuAttractActive()).toBe(true);
+    tick(300);
+    expect(composer.render).toHaveBeenCalledTimes(1);
+    attract.stopMenuAttract();
+    attract.setMenuAttractCovered(false);
+    expect(attract.isMenuAttractActive()).toBe(false);
+  });
+
   it("runs after the final arena pass and inside the measured frame", () => {
     const order = [];
     const composer = { render: vi.fn(() => order.push("arena")) };

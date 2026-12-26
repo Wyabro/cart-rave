@@ -35,8 +35,12 @@ describe("CUSTOMIZE-SPAM-1 — keep-alive Customize preview", () => {
     expect(body).toMatch(/cartPreview\?\.pause\(\)/);
     expect(body).toMatch(/disposeCartPreview\(\)/);
     expect(body).toMatch(/releaseMenuCartPreview/);
-    expect(body).toMatch(/if \(!release\)/);
-    expect(body).toMatch(/setMenuCartPreviewSuspended\?\.\(false\)/);
+    expect(body).toContain("restoreOverlayFocus({ release })");
+    const stack = sliceFn(menu, "captureOverlayOpener", "openCustomizeScreen");
+    expect(stack).toContain("setMenuAttractCovered(true)");
+    expect(stack).toContain("setMenuCartPreviewSuspended?.(true)");
+    expect(stack).toMatch(/if \(!_overlayOpeners.length\)[\s\S]*?setMenuAttractCovered\(false\)/);
+    expect(stack).toMatch(/if \(!release && !menuHidden && !afterLocker\)[\s\S]*?setMenuCartPreviewSuspended\?\.\(false\)/);
   });
 
   it("menu-exit sites pass release: true", () => {

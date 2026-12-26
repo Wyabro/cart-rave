@@ -2,6 +2,7 @@ import { clearCue, playCue } from "./interfaceMotion.js";
 import { gsap } from "gsap";
 // Cart Clash — Main Menu
 import { createLocker } from "./employeeLocker.js";
+import { setMenuAttractCovered } from "./menuAttract.js";
 import { clearMenuRewards, queueReward } from "./rewardNotices.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
@@ -828,11 +829,23 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   const _overlayOpeners = [];
   function captureOverlayOpener() {
     _overlayOpeners.push(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    // The locker, settings, challenges and training each cover the full menu.
+    // Keep its contexts alive, but suspend all three background draws.
+    setMenuAttractCovered(true);
+    window.CartRave?.setMenuCartPreviewSuspended?.(true);
+    setMenuLogo3dSuspended(true);
   }
-  function restoreOverlayFocus() {
+  function restoreOverlayFocus({ focus = true, release = false } = {}) {
     const opener = _overlayOpeners.pop();
+    if (!_overlayOpeners.length) {
+      setMenuAttractCovered(false);
+      if (!release && !menuHidden && !afterLocker) {
+        window.CartRave?.setMenuCartPreviewSuspended?.(false);
+        setMenuLogo3dSuspended(false);
+      }
+    }
     // * Defer so focus lands after the dismiss animation flips the screen hidden.
-    if (opener && opener.isConnected) requestAnimationFrame(() => opener.focus());
+    if (focus && opener && opener.isConnected) requestAnimationFrame(() => opener.focus());
   }
 
   let afterLocker = null;
@@ -841,10 +854,6 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
     captureOverlayOpener();
-    // * Pause the menu cart. Do not dispose it — each preview keeps its context
-    // * for the menu session (CUSTOMIZE-SPAM-1).
-    window.CartRave?.setMenuCartPreviewSuspended?.(true);
-    setMenuLogo3dSuspended(true);
     // * Mark open before mount so fail-only SVG may paint only while this
     // * screen is actually shown (CUSTOMIZE-SVG-FLASH-1 close guard).
     customizeScreen.style.display = 'flex';
@@ -895,11 +904,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       abortIf: () => customizeScreen.getAttribute('aria-hidden') === 'false',
     });
     applyPalette();
-    if (!release) {
-      window.CartRave?.setMenuCartPreviewSuspended?.(false);
-      setMenuLogo3dSuspended(false);
-    }
-    restoreOverlayFocus();
+    restoreOverlayFocus({ release });
     const returnToRoom = afterLocker;
     afterLocker = null;
     if (!release && returnToRoom) returnToRoom();
@@ -981,14 +986,14 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     frame.addEventListener("training-mute", () => muteBtn?.click());
     frame.addEventListener("training-exit", () => closeHowToScreen({ userDismissed: true }));
     frame.addEventListener("training-solo", () => {
-      closeHowToScreen({ userDismissed: true });
+      closeHowToScreen({ userDismissed: true, release: true });
       document.getElementById("cr-solo")?.click();
     });
     howtoScreen.append(frame);
     frame.focus();
   }
 
-  /** @param {{ userDismissed?: boolean }} [opts] */
+  /** @param {{ userDismissed?: boolean, release?: boolean }} [opts] */
   function closeHowToScreen(opts) {
     if (!howtoScreen) return;
     const frame = howtoScreen.querySelector("iframe");
@@ -996,8 +1001,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     frame.remove();
     howtoScreen.style.display = "none";
     howtoScreen.setAttribute("aria-hidden", "true");
-    if (opts?.userDismissed) restoreOverlayFocus();
-    else _overlayOpeners.pop();
+    restoreOverlayFocus({ focus: !!opts?.userDismissed, release: opts?.release });
   }
 
   /**

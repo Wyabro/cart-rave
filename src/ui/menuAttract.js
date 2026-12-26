@@ -71,6 +71,7 @@ let deps = null;
 /** @type {number | null} */
 let rafId = null;
 let active = false;
+let covered = false;
 let revealed = false;
 /**
  * While true the loop keeps running but skips rendering — the canvas holds its
@@ -307,7 +308,7 @@ function step(now) {
   }
 
   // * Swap-in-progress hold: keep the last frame on the canvas, render nothing.
-  if (renderHold) return;
+  if (renderHold || covered) return;
 
   const reduced = reducedMotionQuery?.matches === true;
   const interval = reduced ? REDUCED_MOTION_INTERVAL_MS : FRAME_INTERVAL_MS;
@@ -431,7 +432,13 @@ export function initMenuAttract(dependencies) {
 }
 
 /** The menu stays mounted under Shift Cups, even when its backdrop is stopped. */
-export const isMenuAttractActive = () => active;
+export const isMenuAttractActive = () => active && !covered;
+
+// Full-screen panels cover the menu independently of a level-swap hold.
+export function setMenuAttractCovered(value) {
+  covered = value;
+  if (!covered) lastFrameMs = 0;
+}
 
 /** Starts the attract loop (idempotent; safe before the world is warm). */
 export function startMenuAttract() {
