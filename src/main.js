@@ -53,6 +53,7 @@ import * as GameState from "./stores/gameStore.js";
 import { unlockStore } from "./stores/unlockStore.js";
 
 import * as AudioManager from "./audioManager.js";
+import { registerMenuSounds } from "./ui/menuSounds.js";
 import * as CameraMod from "./camera.js";
 // * BUNDLE-1 Lever D Edge 1: the menu half reaches HUD / directives / announcer / ambience
 // * through this no-op-by-default table (gameBoot registers the real implementations)
@@ -480,6 +481,7 @@ async function main() {
   // * No fallback array needed — pass a single URL to Howler.
   const soundUrl = (name) =>
     new URL(`sounds/${name}`, window.location.href).toString();
+  registerMenuSounds(soundUrl, audioListener.context);
 
   // * Menu playlist is eager (track 0 preloads). Game playlist stays URL-only
   // * until enter-play so it does not compete with the first menu song.

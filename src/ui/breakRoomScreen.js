@@ -3,6 +3,7 @@ import { cupCinematics } from "./cupCinematics.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
+import { playArcadeSound, playMenuSound, stopArcadeSound } from "./menuSounds.js";
 import "./styles/breakRoom.css";
 
 const stations = [
@@ -99,6 +100,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   function close() {
     if (!active) return;
     active = false;
+    stopArcadeSound();
     listeners.abort();
     view?.dispose();
     view = null;
@@ -130,6 +132,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
       button.onclick = () => {
         if (!active || library.hidden) return;
         close();
+        playMenuSound("playHead");
         actions.replay(scene);
       };
       tapes.append(button);
@@ -149,13 +152,16 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     if (id === "arcade") {
       if (driving) toggleDrive(false);
       getButton(id).focus();
+      playArcadeSound();
       status.textContent = "OUT OF ORDER · Win the championship to unlock Endless Shift.";
       return;
     }
     close();
-    if (id === "locker") actions.locker();
-    else if (id === "clock" && next >= 0) actions.play(next);
-    else if (id === "clock" && boss.available) actions.boss();
+    if (id === "clock" && (next >= 0 || boss.available)) {
+      playMenuSound("punchIn");
+      if (next >= 0) actions.play(next);
+      else actions.boss();
+    } else if (id === "locker") actions.locker();
     else actions.schedule();
   }
   function toggleDrive(on) {

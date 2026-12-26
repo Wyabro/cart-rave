@@ -1,4 +1,5 @@
 import { playCue } from "./interfaceMotion.js";
+import { playMenuSound } from "./menuSounds.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
@@ -451,6 +452,7 @@ export function createLocker(root, { preview, render, close }) {
   done.onclick = () => {
     const look = shown();
     if (offer) {
+      playMenuSound("scanBeep");
       // Points are gone once spent, so buying takes a second press.
       const { key, price } = offer;
       if (confirming !== key) {
@@ -466,8 +468,12 @@ export function createLocker(root, { preview, render, close }) {
       return;
     }
     if (!ownsLook(look)) return;
-    if (same(look, loadPlayerCustomization())) return close();
+    if (same(look, loadPlayerCustomization())) {
+      playMenuSound("scanBeep");
+      return close();
+    }
     if (!same(look, savePlayerCustomization(look))) return describe("Could not equip", "Check your save storage.");
+    playMenuSound("ratchet");
     draw();
   };
   find("#lk-revert").onclick = () => { reset(); frame(); };
