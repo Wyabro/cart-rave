@@ -4,7 +4,9 @@
 
 ## Next
 
-**PERF-31 · Review · Codex.** Outcome | [Automatic quality, Cart Rave, Ultra scaling and Last Checkout](docs/planning/quality-drops.md). Local fixes for shader rebuilds and the first scale switch. Owned files | Quality, arena lighting, WebGPU composer, warm-up and focused tests. Invariants | Saved settings, full-quality visuals, disposal and desktop support. Proof | 4,651 tests and four replays, build, typecheck, visible drops, round trips, 1440p and 4K GPU timings, drive and packaged Electron checks. Open | Occasional frames above 50 ms, locked Ultra spikes and integration with newer cold-loading changes.
+**PERF-32 · Review · Codex.** Outcome | [Locked Ultra first turn](docs/planning/quality-drops.md#locked-ultra-first-turn). Median worst frame 171.4 → 32.2 ms over five paired drives. Owned files | Level shader warm-up, regression tests and performance report. Invariants | Same stage, normal live culling, no extra draw or wait. Proof | Shader matches, five Ultra pairs, cold High menu and Solo, 4,653 tests, four replays, build, size and types. Open | High loading variation before the stage traversal.
+
+**PERF-31 · Review · Codex.** Outcome | [Automatic quality, Cart Rave, Ultra scaling and Last Checkout](docs/planning/quality-drops.md). Local fixes for shader rebuilds and the first scale switch. Owned files | Quality, arena lighting, WebGPU composer, warm-up and focused tests. Invariants | Saved settings, full-quality visuals, disposal and desktop support. Proof | 4,651 tests and four replays, build, typecheck, visible drops, round trips, 1440p and 4K GPU timings, drive and packaged Electron checks. Open | Occasional frames above 50 ms, and integration with newer cold-loading changes.
 
 Complete the Chapter 1 test first. Then resume the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
 

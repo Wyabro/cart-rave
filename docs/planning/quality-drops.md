@@ -98,7 +98,7 @@ Two pairs of 12-second Cart Rave runs with three hard bots and a scripted drive.
 
 High used more calls on the scripted drives. A separate check seeded randomness and held the camera at three identical angles on both builds. Median draw calls were 705 → 697, 560 → 554 and 590 → 608. This did not reproduce a consistent increase at fixed camera positions. Differences in the live paths and effects remain possible. Direct High took 120–298 ms longer to reach GO in the two driven pairs. The two fixed-camera runs went the other way (10.814 → 10.375 s from navigation). These small samples cannot establish unchanged loading time.
 
-Ultra still had 150–157 ms spikes in locked play. The control also had them. No automatic tier change occurred in those drives. Their cause is open. All eight drives had zero page, console, missing-asset and context-loss errors. The separate Ultra drive review included a fall, respawn and return to play.
+Ultra still had 150–157 ms spikes in locked play. The control also had them. No automatic tier change occurred in those drives. The [first turn follow-up](#locked-ultra-first-turn) traces them to the stage gear. All eight drives had zero page, console, missing-asset and context-loss errors. The separate Ultra drive review included a fall, respawn and return to play.
 
 ## Verification and integration
 
@@ -106,3 +106,43 @@ Ultra still had 150–157 ms spikes in locked play. The control also had them. N
 - Build and size check passed with 19 bytes below the initial bundle ceiling. The six probe grids share a bounds helper to keep all original values within budget. Typecheck, full QA (4,651 tests in 436 files) and all four replay fixtures passed. The packaged Electron checks passed for display settings, restart, Solo focus, minimization, fullscreen and mute.
 - The newer local `cart-clash` at `220bf4ac` was not part of these runs. A read-only patch check found overlapping changes in `src/graphics/warmComposer.js` and `src/orchestration/levelOrchestration.js`. Preserve its render-target restoration and cold-compile completion guards along with this branch's shader scheduling, stage listener and solid-floor warm-up when integrating. That branch also has a separate capture-eligibility change. Rerun loading and drop tests on the combined build.
 - The parent checkout's `.diag-captures/perf26/` holds the local probes (`b31.mjs`, `p31.mjs`, `tr31.mjs`, `locked31.mjs`), raw `p31-*.json` traces, `pre31*.json` and `post31*.json`, build, QA and desktop logs. The quality worktree's `.diag-captures/` holds the `timing-1440` and `timing-4k` reports and `drives/run-F5DqdF`.
+
+## Locked Ultra first turn
+
+**PERF-32** investigated the three remaining 150–157 ms stalls in Cart Rave on `06e40403`. The game used the Ultra preset on an RTX 4090 with Chrome 159, WebGPU and Three.js r188 at 1920 × 1080. All runs used fresh browser sessions and serial GPU measurements.
+
+### Cause and change
+
+The first turn brings the stage into view. The case, speaker and headphone meshes had loaded before GO. Their main-camera shader variants had never drawn. The WebGPU warm-up included direct children of `classicMainStageGroup`, but each of those meshes sits inside a second group. Three tests each mesh against the camera independently. Turning off culling on a parent group still skips a mesh outside the camera view.
+
+The fix includes the second level of stage children in the existing hidden play draw. The parallel compiler receives those three variants alongside the other materials. The existing cleanup restores culling before gameplay. This adds no extra render, timer, model download or wait for the gear. Menu loading, WebGL, scene geometry and post-processing are unchanged.
+
+### How the cause was isolated
+
+1. Steering reproduced three delayed frames even with the preset locked. The first began before the first hop input. In one repeat the second and third shifted to 5.53 and 5.74 seconds after GO.
+2. In each control drive, those intervals lined up with three synchronous WebGPU pipeline requests for the case, speaker and headphones. The first control had gaps of 168, 154 and 161 ms. Browser tracing produced larger stalls, so the heavier capture is excluded from the comparisons.
+3. With the change, all three requests were asynchronous, 7.85–8.00 seconds before GO. The three paired runs recorded zero new stage pipelines during gameplay. In the shader comparison both builds drew all three materials after GO. Their vertex and fragment shader sources, buffer layouts, primitive state, depth state and render targets matched byte for byte.
+
+### Scripted drives
+
+| Run | Peak frame before → after | Frames over 50 ms | Solo to GO before → after |
+| --- | ---: | ---: | ---: |
+| Pipeline trace, 9.8 s | 167.8 → 42.9 ms | 3 → 0 | 11.125 → 11.121 s |
+| Shader comparison, 12.5 s | 171.4 → 25.0 ms | 3 → 0 | 10.805 → 10.761 s |
+| Pipeline trace, 12.5 s, fixed first | 164.3 → 35.7 ms | 3 → 0 | 11.687 → 10.924 s |
+| Standard benchmark, 12 s | 221.5 → 32.2 ms | 3 → 0 | 11.595 → 11.731 s |
+| Standard benchmark, 12 s, fixed first | 189.3 → 32.1 ms | 3 → 0 | 10.891 → 10.760 s |
+
+Across five pairs the median worst frame fell from **171.4 to 32.2 ms**. All 15 frames over 50 ms disappeared in these runs. The median Solo-to-GO time changed from 11.125 to 10.924 s. In the two uninstrumented pairs the fixed build took 136 ms longer in one order and 132 ms less in the other, a mean increase of about 2 ms. There is no consistent loading penalty in this sample. A few milliseconds of variation are below what this comparison can establish.
+
+The uninstrumented runs measured p95 frame time of 10.7 → 7.2 ms in both orders. Average draw calls were 274 → 302 and 286 → 312. Peak calls were 733 in all four runs. Camera and bot paths varied. The change adds no live draw pass. It only affects meshes present during warm-up, so a delayed stage model that arrives after the hidden draw remains untested. Other arenas and long matches may have different spikes.
+
+### High and desktop scope
+
+The settled High menu had a worst gap of 125 → 124 ms. The menu became usable in 716 → 726 ms, and the world was ready in 5.701 → 5.363 s. Solo from the settled menu took 7.268 → 7.024 s. The same 12 WebGL warnings about invalid programs appeared in both settled-menu runs and were absent from the immediate starts.
+
+In five alternating pairs of immediate High starts the median menu-ready time was 706 → 678 ms, and median Solo to GO was 8.956 → 8.896 s. The largest individual gap in each load was noisy. The median of those peaks rose from 219 to 283 ms, with ranges of 155–457 and 206–422 ms. The overall play shader phase took a median 2.257 → 2.248 s. A separate timing marker immediately before the stage traversal confirmed that High uses WebGL and skips the new condition. In this pair the worst gaps (293 and 286 ms) both finished about 1.39 s before the traversal. The earlier High loading variation remains unresolved.
+
+The behavior test failed for the GLB kit and its fallback on the control. It now checks that both types of nested gear draw with culling disabled while an unrelated mesh keeps its own setting, and that culling is restored. All 4,653 tests, four replays, typecheck, build, bundle-size check and the Ultra drive capture passed. The change was measured on top of `codex/quality31`, separate from newer changes on `cart-clash`. These are Chrome measurements. The packaged Electron smoke tests in the earlier report apply to the preceding build.
+
+Local evidence in the parent checkout's `.diag-captures/perf26/` includes the interactive `ultra32.html`, `trace32.mjs`, `shader32.mjs`, `old32*.json`, `fix32*.json`, `raw32*.json`, `m32*.json`, `q32*.json` and `qa32all.log`. The benchmark command was `node scripts/arena-perf-baseline.mjs --dist dist --arenas classicRecord --presets ultra --duration 12000 --out ../raw32fix.json`.
