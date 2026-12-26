@@ -164,6 +164,8 @@ class ArenaLightingNode extends Node {
     this.depthNode = depthNode;
     this.sceneNode = sceneNode;
     this.camera = camera;
+    /** Share of the output the scene is drawn at. */
+    this.resolutionScale = 1;
     this.updateBeforeType = NodeUpdateType.FRAME;
     const target = () => {
       const t = new RenderTarget(1, 1, { depthBuffer: false, count: 2, type: THREE.HalfFloatType });
@@ -377,7 +379,7 @@ class ArenaLightingNode extends Node {
       this.haze.value.set(haze.density, haze.base, haze.falloff, haze.top);
       this.shape.value.set(haze.reach, haze.forward, haze.veil, haze.pits ?? 0);
     }
-    renderer.getDrawingBufferSize(size);
+    renderer.getDrawingBufferSize(size).multiplyScalar(this.resolutionScale).floor();
     this.pixel.value.set(1 / Math.max(1, size.x), 1 / Math.max(1, size.y));
     if (size.x < 1 || size.y < 1) return;
     const w = Math.max(1, Math.ceil(size.x / 2)), h = Math.max(1, Math.ceil(size.y / 2));
