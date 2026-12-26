@@ -561,7 +561,13 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(rockUniforms.uMacroMap.value.image.width).toBe(1024);
       expect(rockUniforms.uMicroMap.value.image.width).toBe(256);
       const river = scene.getObjectByName("slickrock-river");
-      expect(captureUniforms(river.material, THREE.ShaderLib.standard).uSlickrockSun.value).toBe(SLICKROCK_SUN_DIR);
+      const current = captureUniforms(river.material, THREE.ShaderLib.standard);
+      expect(current.uSlickrockSun.value).toBe(SLICKROCK_SUN_DIR);
+      const map = current.uCurrentMap.value;
+      expect(map.wrapS).toBe(THREE.RepeatWrapping);
+      expect(map.wrapT).toBe(THREE.RepeatWrapping);
+      expect(map.generateMipmaps).toBe(true);
+      expect(map.minFilter).toBe(THREE.LinearMipmapLinearFilter);
       expect(river.material.customProgramCacheKey()).toBe("slickrock-river-current");
 
       // Verify finite geometry across all scene meshes and check 460-ft basin depth.
@@ -726,6 +732,32 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       const truckStartZ = truck.position.z;
       const walker = scene.getObjectByName("slickrock-highline-walker");
       const webbing = scene.getObjectByName("slickrock-highline-webbing").geometry.getAttribute("position");
+      // The boot in contact and the tether ring follow the rendered line,
+      // including the two turns at the anchors.
+      const boots = walker.skeleton.bones.filter(b => b.name === "sole");
+      const ring = walker.skeleton.getBoneByName("ring");
+      const point = new THREE.Vector3();
+      expect(boots).toHaveLength(2);
+      const direction = new THREE.Vector3().fromBufferAttribute(webbing, webbing.count - 4)
+        .sub(new THREE.Vector3().fromBufferAttribute(webbing, 0)).normalize();
+      const across = new THREE.Vector3(direction.z, 0, -direction.x);
+      for (const ms of [3800, 11060, 53600, 54300, 54900, 82400, 145000, 158000]) {
+        level.update(ms);
+        walker.updateMatrixWorld(true);
+        ring.getWorldPosition(point).sub(walker.position);
+        expect(Math.abs(point.dot(across))).toBeLessThan(.001);
+        const gaps = boots.map(boot => {
+          boot.getWorldPosition(point);
+          const f = (point.z - webbing.getZ(0)) / (webbing.getZ(webbing.count - 4) - webbing.getZ(0));
+          const section = f * (webbing.count / 4 - 1);
+          const j = Math.floor(section) * 4 + 2;
+          return point.y - THREE.MathUtils.lerp(webbing.getY(j), webbing.getY(j + 4), section % 1);
+        });
+        expect(Math.abs(Math.min(...gaps))).toBeLessThan(.006);
+      }
+      level.update(128000);
+      expect(current.riverFlow.value).toBe(0);
+      level.update(0);
       const walkerStart = walker.position.clone();
       const lineStartY = webbing.getY(0);
       const lineEndY = webbing.getY(webbing.count - 4);
@@ -890,6 +922,9 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(sun.shadow.mapSize.toArray()).toEqual([2048, 2048]);
       let disposed = 0;
       jeepBodies.addEventListener("dispose", () => disposed++);
+      walker.skeleton.computeBoneTexture();
+      walker.skeleton.boneTexture.addEventListener("dispose", () => disposed++);
+      map.addEventListener("dispose", () => disposed++);
       for (const { value } of [rockUniforms.uMacroMap, rockUniforms.uMicroMap, alpineUniforms.uAlpineGrain]) {
         value.addEventListener("dispose", () => disposed++);
       }
@@ -902,7 +937,7 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(scene.environment).toBe(previousEnvironment);
       expect(scene.environmentIntensity).toBe(0.72);
       expect(renderer.shadowMap).toEqual({ enabled: false, type: THREE.BasicShadowMap });
-      expect(disposed).toBe(4);
+      expect(disposed).toBe(6);
       expect(config.fall.yThreshold).toBe(origThreshold);
       expect(config.cart.spawnRingRadius).toBe(origRing);
       expect(config.record.centerHole).toBe(origHole);

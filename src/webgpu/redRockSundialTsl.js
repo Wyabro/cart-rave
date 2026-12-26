@@ -869,10 +869,10 @@ export function createSlickrockAlpineTsl(srcMat, { alpineDetail, sunDirection })
 /**
  * 5. Red Rock Rim Colorado River current shader (`riverMat`).
  * @param {THREE.MeshStandardMaterial} srcMat
- * @param {{ sunDirection: THREE.Vector3 }} opts
+ * @param {{ sunDirection: THREE.Vector3, currentMap: THREE.DataTexture }} opts
  * @returns {any}
  */
-export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
+export function createSlickrockRiverTsl(srcMat, { sunDirection, currentMap }) {
   const u = {
     riverFlow: uniform(0.0),
     uSlickrockSun: uniform(sunDirection.clone()),
@@ -885,24 +885,28 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
   const evalRiver = () => {
     const chUv = uv();
     const bank = smoothstep(0.07, 0.29, min(chUv.x, float(1.0).sub(chUv.x)));
-    const along = chUv.y.mul(1.3).sub(u.riverFlow);
+    // Match the fixed bed, metre scales and seamless 128 s wrap in slickrockArt.
+    const p = vec2(chUv.x.sub(.5).mul(16), positionWorld.z);
+    const bed = texture(currentMap, p.div(vec2(36, 66)));
+    const stream = p.add(bed.ba.sub(.5).mul(vec2(1.26, .65)));
+    const swell = texture(currentMap, stream.sub(vec2(0, u.riverFlow.mul(3.25))).div(vec2(16, 32)));
+    const churn = texture(currentMap, stream.sub(vec2(0, u.riverFlow.mul(3.5))).div(vec2(5, 8)).add(swell.ba.sub(.5).mul(.065)));
+    const spray = texture(currentMap, stream.sub(vec2(0, u.riverFlow.mul(3.375))).div(vec2(2, 3)).add(churn.rg.mul(.055)));
     const bar = sin(chUv.y.mul(.93).add(sin(chUv.y.mul(.37)).mul(2.1)));
-    const eddy = sin(chUv.x.mul(25).add(bar.mul(1.8)).add(sin(along.mul(.6)).mul(.85)));
-    const wideRipple = sin(along.mul(2.5).add(chUv.x.mul(11)).add(eddy.mul(1.35)));
-    const fineArg = along.mul(3.0).sub(chUv.x.mul(54.0));
-    const fineRipple = sin(fineArg.add(wideRipple.mul(0.45)));
-    const detailFade = float(1.0).sub(smoothstep(0.55, 2.8, fwidth(fineArg)));
-    const rapid = smoothstep(.30, .92, bar.add(eddy.mul(.22)));
-    const chop = sin(chUv.y.mul(29).sub(u.riverFlow.mul(4)).add(eddy.mul(4)).add(fineRipple.mul(2.1)))
-      .mul(float(1).sub(smoothstep(.6, 2.6, fwidth(chUv.y.mul(29)))));
-    const crest = smoothstep(.54, 1.28, wideRipple.add(fineRipple.mul(.48)).add(eddy.mul(.29)).add(chop.mul(.68)));
-    const froth = rapid.mul(crest).mul(detailFade);
+    const rapid = smoothstep(-.06, 1.05, bar.add(bed.b.sub(.5).mul(1.36))).mul(smoothstep(0, .53, bank));
+    const bubbles = swell.b.mul(.43).add(churn.b.mul(.22)).add(bed.b.mul(.14))
+      .add(swell.a.mul(.12)).add(churn.a.mul(.16)).add(spray.a.mul(.085));
+    const froth = rapid.mul(smoothstep(.47, .79, bubbles));
+    const slope = swell.rg.sub(.5).add(churn.rg.sub(.5).mul(.75))
+      .add(spray.rg.sub(.5).mul(.45)).mul(rapid.mul(.57).add(.23));
     const tangent = dFdy(positionWorld).mul(dFdx(chUv.x)).sub(dFdx(positionWorld).mul(dFdy(chUv.x)));
     const axis = normalize(tangent.mul(sign(tangent.z)).add(vec3(0, 0, 1e-7)));
     const across = vec3(axis.z, 0, axis.x.negate());
-    const slope = axis.mul(wideRipple).mul(.043).add(across.mul(fineRipple).mul(detailFade).mul(.037));
-    const waterNormal = normalize(vec3(0, 1, 0).add(slope.mul(bank).mul(rapid.add(1))));
-    return { bank, wideRipple, fineRipple, detailFade, waterNormal, eddy, froth, chop };
+    const waterNormal = normalize(vec3(0, 1, 0).add(axis.mul(slope.y).add(across.mul(slope.x)).mul(bank)));
+    const pool = mix(vec3(.043, .116, .097), vec3(.055, .218, .20), bank)
+      .mul(swell.b.mul(.33).add(bed.b.mul(.21)).add(churn.b.mul(.16)).add(.68));
+    const aerated = mix(pool, vec3(.17, .47, .42), rapid.mul(bubbles).mul(.86));
+    return { bank, waterNormal, base: mix(aerated, vec3(.8, .93, .86), froth) };
   };
 
   /** @type {ReturnType<typeof evalRiver> | null} */
@@ -910,10 +914,7 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
   const getRiver = () => (riverCache ??= evalRiver());
 
   mat.colorNode = Fn(() => {
-    const { bank, wideRipple, fineRipple, detailFade, eddy, froth, chop } = getRiver();
-    const pool = mix(vec3(.060, .135, .119), vec3(.078, .25, .228), bank)
-      .mul(float(1).add(eddy.mul(.13)).add(wideRipple.mul(.09)).add(fineRipple.mul(detailFade).mul(.05)).add(chop.mul(.085)));
-    const base = mix(pool, vec3(.62, .78, .68), froth.mul(.87));
+    const { base } = getRiver();
     const { transmittance } = evalCanyonAerialTsl(positionWorld);
     return base.mul(transmittance);
   })();

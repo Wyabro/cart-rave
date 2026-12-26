@@ -1,3 +1,4 @@
+import { createHighliner } from "./slickrockHighliner.js";
 import { buildRiverRoad, buildPickupBody } from "./slickrockRoad.js";
 import { buildCanyonRelief } from "./slickrockRelief.js";
 import * as THREE from "three";
@@ -654,45 +655,7 @@ function createCanyonHighline(start, end) {
   const webbing = new THREE.Mesh(webbingGeo, webbingMat);
   webbing.name = "slickrock-highline-webbing";
 
-  const jacket = 0x20b7c0;
-  const trousers = 0x263a51;
-  const skin = 0xae7055;
-  const colors = [jacket, 0xd66c34, skin, 0xffe3ad, 0x36454c];
-  for (let i = 0; i < 2; i++) colors.push(jacket, jacket, skin, trousers, trousers, 0x292730);
-  colors.push(0x243b49, 0xef8033, 0xd8bf82, 0xd8bf82, 0xd07536, 0x343538);
-  const suitGeo = new THREE.SphereGeometry(1, 8, 6);
-  const suitMat = new THREE.MeshStandardMaterial({ roughness: 0.87 });
-  const walker = new THREE.InstancedMesh(suitGeo, suitMat, colors.length);
-  walker.name = "slickrock-highline-walker";
-  walker.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  walker.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3);
-  const color = new THREE.Color();
-  colors.forEach((hex, index) => walker.setColorAt(index, color.setHex(hex)));
-  walker.instanceColor.needsUpdate = true;
-
-  const pose = new THREE.Object3D();
-  const up = new THREE.Vector3(0, 1, 0);
-  const axis = new THREE.Vector3();
-  const jointA = new THREE.Vector3();
-  const jointB = new THREE.Vector3();
-  const jointC = new THREE.Vector3();
-  function oval(index, x, y, z, sx, sy, sz) {
-    pose.position.set(x, y, z);
-    pose.quaternion.identity();
-    pose.scale.set(sx, sy, sz);
-    pose.updateMatrix();
-    walker.setMatrixAt(index, pose.matrix);
-  }
-
-  function limb(index, from, to, width) {
-    axis.subVectors(to, from);
-    const length = axis.length();
-    pose.position.copy(from).lerp(to, 0.5);
-    pose.quaternion.setFromUnitVectors(up, axis.divideScalar(length));
-    pose.scale.set(width, length * 0.5 + width * 0.7, width);
-    pose.updateMatrix();
-    walker.setMatrixAt(index, pose.matrix);
-  }
+  const { walker, pose } = createHighliner();
 
   // Turn around just off the ledges and hold a readable pose in reduced-motion mode.
   const inset = 2.5;
@@ -700,10 +663,18 @@ function createCanyonHighline(start, end) {
   const speed = 0.78;
   const walkTime = crossing / speed;
   const legTime = walkTime + 1.4;
-  const signs = [-1, 1];
   function lineHeight(u, walkerU, load) {
     const underLoad = u < walkerU ? u / walkerU : (1 - u) / (1 - walkerU);
     return start.y + (end.y - start.y) * u - 4.2 * 4 * u * (1 - u) - load * underLoad;
+  }
+
+  let section = 0, baseY = 0, stepScale = 0;
+  function webHeight(sample) {
+    const index = Math.floor(sample) * 12 + 7; // top of the rendered webbing
+    return THREE.MathUtils.lerp(positions[index], positions[index + 12], sample % 1);
+  }
+  function heightAt(offset) {
+    return webHeight(section + offset * stepScale) - baseY;
   }
 
   let lastTime = NaN;
@@ -730,59 +701,14 @@ function createCanyonHighline(start, end) {
     }
     webbingPositions.needsUpdate = true;
 
-    const baseY = lineHeight(walkerU, walkerU, load);
-    walker.position.set(start.x + dx * walkerU, baseY + 0.085, start.z + dz * walkerU);
+    // Sample the actual segment beneath the boots, including the change
+    // in webbing slope when turning around on either side of the gorge.
+    section = walkerU * segments;
+    stepScale = direction * segments / span;
+    baseY = webHeight(section);
+    walker.position.set(start.x + dx * walkerU, baseY, start.z + dz * walkerU);
     walker.rotation.y = yaw + Math.PI * (turn + (direction < 0 ? 1 : 0));
-    const hipX = balance * 0.065;
-    const shoulderX = balance * 0.16;
-    const bob = 0.04 * Math.cos(gait * Math.PI * 4) * stepping;
-    jointA.set(hipX, 1.0 + bob, 0);
-    jointB.set(shoulderX, 1.52 + bob, 0.055);
-    limb(0, jointA, jointB, 0.22);
-    oval(1, hipX, 1.025 + bob, 0.015, 0.23, 0.10, 0.175);
-    oval(2, shoulderX, 1.70 + bob, 0.07, 0.13, 0.16, 0.13);
-    oval(3, shoulderX, 1.81 + bob, 0.07, 0.16, 0.12, 0.155);
-    oval(4, shoulderX, 1.31 + bob, -0.17, 0.18, 0.24, 0.11);
-
-    for (const [i, side] of signs.entries()) {
-      const part = 5 + i * 6;
-      const lift = side * balance * 0.23;
-      jointA.set(shoulderX + side * 0.17, 1.51 + bob, 0.04 + side * 0.11);
-      // Balance arms hang down and out from the shoulder with the hands flexed back up — the
-      // shipped pose went out and *up*, a straight T that read as a mannequin at 90 m.
-      jointB.set(shoulderX + side * 0.33, 1.335 + bob + lift * 0.55, 0.06 + side * 0.30);
-      jointC.set(shoulderX + side * 0.575, 1.405 + bob + lift * 1.4, -0.02 + side * 0.52);
-      limb(part, jointA, jointB, 0.085);
-      limb(part + 1, jointB, jointC, 0.064);
-      oval(part + 2, jointC.x, jointC.y, jointC.z, 0.08, 0.057, 0.054);
-
-      const phase = (gait + i * 0.5) % 1;
-      const swing = Math.max(0, phase * 2 - 1);
-      const step = phase < 0.5 ? 0.5 - phase * 2 : swing * swing * (3 - 2 * swing) - 0.5;
-      const footZ = stride * step * stepping;
-      const footU = walkerU + direction * footZ / span;
-      const footY = lineHeight(footU, walkerU, load) - baseY + 0.22 * Math.sin(Math.PI * swing) * stepping;
-      jointA.set(hipX + side * 0.135, 1.02 + bob, -0.03);
-      jointB.set(side * 0.115 + hipX * 0.5, 0.52 + (footY + bob) * 0.55, footZ * 0.65 + 0.105);
-      jointC.set(side * 0.07, footY + 0.14, footZ);
-      limb(part + 3, jointA, jointB, 0.113);
-      limb(part + 4, jointB, jointC, 0.09);
-      oval(part + 5, jointC.x, footY + 0.067, footZ + 0.042, 0.091, 0.071, 0.154);
-    }
-    // A belted day pack, helmet, visor and a short tether to the webbing.
-    oval(17, shoulderX, 1.735 + bob, .185, .14, .057, .066);
-    oval(18, shoulderX, 1.32 + bob, -.22, .20, .25, .12);
-    for (let i = 0; i < signs.length; i++) {
-      const edge = signs[i] * .135;
-      jointA.set(hipX + edge * .8, 1.06 + bob, .14);
-      jointB.set(shoulderX + edge, 1.48 + bob, .105);
-      limb(19 + i, jointA, jointB, .038);
-    }
-    jointA.set(hipX, 1 + bob, -.12);
-    jointB.set(.12, -.14, -.31);
-    limb(21, jointA, jointB, .025);
-    oval(22, .04, 0, -.31, .095, .16, .065);
-    walker.instanceMatrix.needsUpdate = true;
+    pose(gait, balance, stepping, stride, Math.PI * turn, heightAt, t);
   }
 
   return { webbing, walker, update, start, end };
@@ -2893,10 +2819,41 @@ export function dressCanyon(root, ctx) {
   const fullCottonCount = cottonwoodFoliage.length;
   const fullTrunkCount = trunks.length;
 
-  // ===== 9. River Current Shader (Longitudinal Flow Streaks + Gentle Sun Glint) =====
+  // ===== 9. River current. One tile carries slopes (RG), turbulent density
+  // (B) and curling foam (A). Mips filter the flecks down to a milky wash
+  // when the channel is only a few pixels across at the rim.
+  const size = 256;
+  const spray = new Uint8ClampedArray(size * size * 4);
+  const wave = new Float32Array(size * size);
+  for (let i = 0; i < wave.length; i++) {
+    const u = (i % size) / size, v = Math.floor(i / size) / size;
+    const x = 1 + u + (tileFbm(u, v, 5, 5, 151) - .5) * .18;
+    const y = 1 + v + (tileFbm(u, v, 5, 5, 163) - .5) * .18;
+    const curl = tileFbm(x, y, 8, 7, 171);
+    const swell = tileFbm(x, y, 5, 11, 181);
+    wave[i] = swell * .74 + curl * .26;
+    spray[4 * i + 2] = 128 + (swell - .5) * 420;
+    spray[4 * i + 3] = 255 - Math.abs(curl - .5) * 1420;
+  }
+  for (let i = 0; i < wave.length; i++) {
+    const row = i - (i % size);
+    const dx = wave[row + (i + 1) % size] - wave[row + (i + size - 1) % size];
+    const dz = wave[(i + size) % wave.length] - wave[(i + wave.length - size) % wave.length];
+    spray[i * 4] = 128 - dx * 730;
+    spray[i * 4 + 1] = 128 - dz * 730;
+  }
+  const currentMap = new THREE.DataTexture(new Uint8Array(spray.buffer), size, size);
+  currentMap.name = "slickrock-current";
+  currentMap.wrapS = currentMap.wrapT = THREE.RepeatWrapping;
+  currentMap.generateMipmaps = true;
+  currentMap.magFilter = THREE.LinearFilter;
+  currentMap.minFilter = THREE.LinearMipmapLinearFilter;
+  currentMap.anisotropy = 4;
+  currentMap.needsUpdate = true;
+  ownedTextures.push(currentMap);
   let flow = { value: 0 };
   if (webGpuTsl?.createSlickrockRiverTsl) {
-    const riverTslMat = webGpuTsl.createSlickrockRiverTsl(river.material, { sunDirection });
+    const riverTslMat = webGpuTsl.createSlickrockRiverTsl(river.material, { sunDirection, currentMap });
     river.material = riverTslMat;
     extras.push(riverTslMat);
     flow = riverTslMat.uniforms.riverFlow;
@@ -2906,6 +2863,7 @@ export function dressCanyon(root, ctx) {
     riverMat.customProgramCacheKey = () => "slickrock-river-current";
     riverMat.onBeforeCompile = (shader) => {
     shader.uniforms.riverFlow = flow;
+    shader.uniforms.uCurrentMap = { value: currentMap };
     shader.uniforms.uSlickrockSun = { value: sunDirection };
     shader.vertexShader = "varying vec2 channelUv;\nvarying vec3 canyonPoint;\n"
       + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -2914,32 +2872,33 @@ export function dressCanyon(root, ctx) {
     shader.fragmentShader = `varying vec2 channelUv;
       varying vec3 canyonPoint;
       uniform float riverFlow;
+      uniform sampler2D uCurrentMap;
       uniform vec3 uSlickrockSun;
       ${AERIAL_PERSPECTIVE}\n`
       + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         float bank = smoothstep(0.07, 0.29, min(channelUv.x, 1.0 - channelUv.x));
-        float along = channelUv.y * 1.3 - riverFlow;
-        // Quiet pools alternate with riffles. Curl the faster threads of
-        // current around the bars and keep foam out of the still reaches.
+        // The bed stays fixed. Two turbulent layers drift downstream at
+        // 3.25 and 3.5 m/s, close to the speed of the rafts.
+        vec2 p = vec2((channelUv.x - 0.5) * 16.0, canyonPoint.z);
+        vec4 bed = texture2D(uCurrentMap, p / vec2(36.0, 66.0));
+        vec2 stream = p + (bed.ba - 0.5) * vec2(1.26, 0.65);
+        vec4 swell = texture2D(uCurrentMap, (stream - vec2(0.0, riverFlow * 3.25)) / vec2(16.0, 32.0));
+        vec4 churn = texture2D(uCurrentMap, (stream - vec2(0.0, riverFlow * 3.5)) / vec2(5.0, 8.0) + (swell.ba - 0.5) * 0.065);
+        vec4 spray = texture2D(uCurrentMap, (stream - vec2(0.0, riverFlow * 3.375)) / vec2(2.0, 3.0) + churn.rg * 0.055);
         float bar = sin(channelUv.y * 0.93 + sin(channelUv.y * 0.37) * 2.1);
-        float eddy = sin(channelUv.x * 25.0 + bar * 1.8 + sin(along * 0.6) * 0.85);
-        float wideRipple = sin(along * 2.5 + channelUv.x * 11.0 + eddy * 1.35);
-        float fineRipple = sin(along * 3.0 - channelUv.x * 54.0 + wideRipple * 0.45);
-        float detailFade = 1.0 - smoothstep(0.55, 2.8, fwidth(along * 3.0 - channelUv.x * 54.0));
-        float rapid = smoothstep(0.30, 0.92, bar + 0.22 * eddy);
-        float chop = sin(channelUv.y * 29.0 - riverFlow * 4.0 + eddy * 4.0 + 2.1 * fineRipple);
-        float chopFade = 1.0 - smoothstep(0.6, 2.6, fwidth(channelUv.y * 29.0));
-        float crest = smoothstep(0.54, 1.28, wideRipple + 0.48 * fineRipple + 0.29 * eddy + 0.68 * chop * chopFade);
-        float froth = rapid * crest * detailFade;
-        vec3 pool = mix(vec3(0.060, 0.135, 0.119), vec3(0.078, 0.25, 0.228), bank);
-        pool *= 1.0 + 0.13 * eddy + 0.09 * wideRipple + 0.05 * fineRipple * detailFade + .085 * chop * chopFade;
-        diffuseColor.rgb = mix(pool, vec3(0.62, 0.78, 0.68), froth * 0.87);`)
+        float rapid = smoothstep(-0.06, 1.05, bar + (bed.b - 0.5) * 1.36) * smoothstep(0.0, 0.53, bank);
+        float bubbles = 0.43 * swell.b + 0.22 * churn.b + 0.14 * bed.b + 0.12 * swell.a + 0.16 * churn.a + 0.085 * spray.a;
+        float froth = rapid * smoothstep(0.47, 0.79, bubbles);
+        vec2 slope = ((swell.rg - 0.5) + (churn.rg - 0.5) * 0.75 + (spray.rg - 0.5) * 0.45) * (0.23 + 0.57 * rapid);
+        vec3 pool = mix(vec3(0.043, 0.116, 0.097), vec3(0.055, 0.218, 0.20), bank);
+        pool *= 0.68 + 0.33 * swell.b + 0.21 * bed.b + 0.16 * churn.b;
+        pool = mix(pool, vec3(0.17, 0.47, 0.42), rapid * bubbles * 0.86);
+        diffuseColor.rgb = mix(pool, vec3(0.8, 0.93, 0.86), froth);`)
       .replace("#include <normal_fragment_maps>", `
         vec3 channelTangent = dFdy(canyonPoint) * dFdx(channelUv.x) - dFdx(canyonPoint) * dFdy(channelUv.x);
         vec3 flowAxis = normalize(channelTangent * sign(channelTangent.z) + vec3(0.0, 0.0, 1e-7));
         vec3 across = vec3(flowAxis.z, 0.0, -flowAxis.x);
-        vec3 waterNormal = normalize(vec3(0.0, 1.0, 0.0) + bank * (
-          (flowAxis * wideRipple * 0.043 + across * fineRipple * detailFade * 0.037) * (1.0 + rapid)));
+        vec3 waterNormal = normalize(vec3(0.0, 1.0, 0.0) + bank * (flowAxis * slope.y + across * slope.x));
         normal = normalize(mat3(viewMatrix) * waterNormal);`)
       .replace("#include <opaque_fragment>", `
         vec3 viewDir = normalize(cameraPosition - canyonPoint);
@@ -3269,7 +3228,8 @@ export function dressCanyon(root, ctx) {
     lastTime = ms;
     const t = reducedMotion ? 0 : ms * 0.001;
     heat.set(t, reducedMotion || lowTier ? 0 : heatScale);
-    flow.value = (t * 0.9) % (Math.PI * 20);
+    // Exactly 13 swell tiles, 56 churn tiles and 144 spray tiles per loop on both backends.
+    flow.value = t % 128;
     highline.update(t);
     activities.update(t);
 
@@ -3427,6 +3387,7 @@ export function dressCanyon(root, ctx) {
     applyQualityTier,
     dispose() {
       relief?.dispose();
+      highline.walker.skeleton.dispose();
       root.traverse((obj) => {
         if (obj instanceof THREE.InstancedMesh) obj.dispose();
       });
