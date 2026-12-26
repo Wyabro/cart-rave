@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-26T09:06:57.375Z",
-    "commit": "93990986"
+    "at": "2026-12-26T09:11:28.969Z",
+    "commit": "37f70d87"
   },
-  "source_digest": "0f0339d6",
+  "source_digest": "6fc1fe04",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -385,12 +385,14 @@
         "src/levels/awardPortrait.js",
         "src/levels/backroomsSupermarket.js",
         "src/levels/breakRoom.js",
+        "src/levels/checkoutCounter.js",
         "src/levels/checkoutFinish.js",
         "src/levels/checkoutLayout.js",
         "src/levels/checkoutMarket.js",
         "src/levels/checkoutProps.js",
         "src/levels/checkoutTown.js",
         "src/levels/checkoutWater.js",
+        "src/levels/checkoutWindows.js",
         "src/levels/cinematicLens.js",
         "src/levels/classicRecord.js",
         "src/levels/cupDock.js",
@@ -436,6 +438,9 @@
         "src/levels/principle.js",
         "src/levels/produceBay.js",
         "src/levels/produceProps.js",
+        "src/levels/raveBays.js",
+        "src/levels/raveBooths.js",
+        "src/levels/ravePlatter.js",
         "src/levels/recordCartReflections.js",
         "src/levels/refreshments.js",
         "src/levels/roadBay.js",
@@ -463,7 +468,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 86,
+      "file_count": 91,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -564,6 +569,8 @@
         "src/effects/quarksKo.js",
         "src/effects/ramApproach.js",
         "src/effects/ramBoostStreaks.js",
+        "src/effects/raveAisles.js",
+        "src/effects/raveRig.js",
         "src/effects/replayStage.js",
         "src/effects/replayTape.js",
         "src/effects/spillFeedback.js",
@@ -575,7 +582,7 @@
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 45,
+      "file_count": 47,
       "edges": [
         {
           "to": "rendering-and-postfx",

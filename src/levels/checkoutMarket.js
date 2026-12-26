@@ -1,4 +1,6 @@
 import * as T from "three";
+import { counterStand } from "./checkoutCounter.js";
+import { marketWindows } from "./checkoutWindows.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 // Street addresses are degrees clockwise from the bakery-side footbridge.
@@ -115,6 +117,8 @@ export function market({part,batch,canvas,paint,shade,economy}){
   const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],wisps=[],hills=[],meadows=[];
   const props=[],flags=[],identity=new T.Object3D();
   const satin=()=>new T.MeshStandardMaterial({map:paint,roughness:.49});
+  counterStand({part,walls,posts,pads,economy});
+  const windows=marketWindows(canvas,batch,economy);
   const cube=()=>new T.BoxGeometry();
   function address(degrees,r){
     const a=degrees*Math.PI/180+.098;
@@ -129,20 +133,16 @@ export function market({part,batch,canvas,paint,shade,economy}){
   }
   function windowPair(s,x,y,z,w,h,trim,lit=false){
     part(walls,s,x,y,z,w+.38,h+.4,.28,trim);
-    part(walls,s,x,y,z+.17,w,h,.17,lit?0xffc267:glass);
-    if(!lit)for(const side of [-1,1]){
-      part(walls,s,x+side*.24*w,y+.11*h,z+.265,w*.054,h*.29,.015,0x649396,-.37);
-    }
+    windows.pane(s,x,y,z+.18,w,h,lit);
     part(walls,s,x,y+.28*h,z+.28,w,.12,.13,cream);
     part(walls,s,x,y,z+.28,.12,h,.12,cream);
     part(walls,s,x,y-h*.5-.18,z+.23,w+.76,.25,.66,cream);
     if(h>2.6){
-      part(walls,s,x,y-h*.13,z+.28,w,.13,.13,cream);
+      if(h>4.7)part(walls,s,x,y-h*.13,z+.28,w,.13,.13,cream);
       part(walls,s,x,y+h*.5+.22,z+.23,w+.78,.32,.68,cream);
       part(walls,s,x,y+h*.5-.07,z+.25,w+.22,.29,.12,0x784637);
-      if(!economy)for(const side of [-1,1]){
-        part(walls,s,x+side*(w*.5-.23),y-.04,z+.25,.31,h-.24,.085,lit?0xffb359:0x376e71);
-      }
+      for(const side of [-1,1])
+        part(walls,s,x+side*w*.5,y,z+.2,.16,h,.24,trim);
     }
   }
   function shutters(s,x,y,w,h,tint){
@@ -170,8 +170,26 @@ export function market({part,batch,canvas,paint,shade,economy}){
     }
     part(walls,s,x,.51,z+.05,w+.14,1.04,d*.04,0x945d47);
     part(walls,s,x,h-.15,z-d/2,w+.48,.5,d+.45,cream);
+    if(!economy && x===0 && w>=10 && d<=11){
+      // Gaps between shop fronts expose the return walls during a fall.
+      const end=new T.Object3D();
+      for(const side of [-1,1]){
+        end.position.set(side*w/2,0,z-d/2).applyMatrix4(s.matrix);
+        end.rotation.y=s.rotation.y+side*Math.PI/2;
+        end.updateMatrix();
+        part(walls,end,0,.53,.05,d,1.06,.24,0x945d47);
+        for(const dx of [-2.13,2.13])windowPair(end,dx,h-3.23,.05,1.95,3.04,cream,side*dx>0);
+        part(walls,end,0,h-5.18,.09,d,.27,.36,roof);
+      }
+    }
     if(!rise){
       // A stepped brick parapet hides the flat roof of the sorting office.
+      for(const side of [-1,1])part(walls,s,x+side*(w/2-.18),h+.46,z-d/2,.46,1.03,d,plaster);
+      part(walls,s,x,h+.45,z-d+.21,w,1,.42,plaster);
+      part(walls,s,x,h+.22,z-d*.55,w-.84,.42,d-1.46,slate);
+      part(walls,s,x,h+.61,z-d*.54,w*.56,.38,d*.4,roof);
+      for(const side of [-1,1])
+        part(walls,s,x,h+1.01,z-d*(.54+side*.09),w*.5,.18,d*.21,0x6ba6a8,0,side*.36);
       for(let j=0;j<3;j++){
         part(walls,s,x,h+.55+j*1.08,z-.4,w-j*3.16,1.1,.89,plaster);
         part(walls,s,x,h+1+j*1.08,z-.4,w-j*3.16+.32,.22,1.22,cream);
@@ -308,6 +326,20 @@ export function market({part,batch,canvas,paint,shade,economy}){
   for(const x of [-2.83,0,2.83])windowPair(hall,x,12.5,1.7,1.47,4.1,teal,true);
   part(walls,hall,0,3.4,1.72,6.3,6.8,.52,teal);
   for(const side of [-1,1])door(hall,side*1.36,1.84,teal);
+  part(walls,hall,0,7.45,1.93,8.51,1.85,.67,teal);
+  for(const y of [6.64,8.24])part(walls,hall,0,y,2.26,8.59,.12,.22,gold);
+  const marketSign=canvas(512,96,c=>{
+    c.fillStyle="#165657";c.fillRect(0,0,512,96);
+    c.fillStyle="#ffedbd";c.font="bold 85px Georgia";c.textAlign="center";
+    c.fillText("MARKET",256,78,438);
+    for(const x of [22,490]){
+      c.save();c.translate(x,48);c.rotate(Math.PI/4);
+      c.fillStyle="#ffba49";c.fillRect(-8,-8,16,16);c.restore();
+    }
+  });
+  const board=[];
+  part(board,hall,0,7.45,2.3,8.26,1.41,1,0xffffff);
+  batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:marketSign}),board);
   part(walls,hall,0,26.44,-4,11.7,.93,12.27,teal);
   part(posts,hall,0,28.3,-4,3.83,3.45,3.83,copper);
   part(posts,hall,0,30,-4,4.12,.51,4.12,gold);
@@ -352,19 +384,56 @@ export function market({part,batch,canvas,paint,shade,economy}){
   // a single moving parent and stay clear of the tower at every angle.
   const mill=address(-45,84);
   part(posts,mill,0,1,-3,7,2,7,0xb15a39);
+  part(posts,mill,0,.15,-3,7.37,.3,7.37,0x7d4235);
   part(towers,mill,0,12,-3,6.48,21,6.48,cream);
   part(posts,mill,0,22.68,-3,5.06,.9,5.06,teal);
   part(caps,mill,0,26,-3,5.93,6.15,5.93,terracotta);
   part(posts,mill,0,29.36,-3,.18,1.69,.18,gold);
+  // A projecting gallery sits below the swept tips of the four canvas sails.
+  for(const [y,r,h,color] of [
+    [1.91,7.08,.37,teal],[2.2,6.81,.25,gold],[5.14,7.81,.61,teal],
+    [5.48,7.85,.18,gold],[21.72,4.87,.64,terracotta],
+    [22.25,5.18,.19,gold],[23.04,5.91,.41,cream],[24.47,4.71,.34,gold],
+  ]) part(posts,mill,0,y,-3,r,h,r,color);
+  // A ring of balusters keeps the deck edge open.
+  const railing=new T.Object3D();
+  railing.position.set(0,0,-3).applyMatrix4(mill.matrix);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    part(posts,mill,7.45*Math.sin(a),5.93,7.45*Math.cos(a)-3,.094,.94,.094,cream);
+    railing.rotation.y=mill.rotation.y+a+Math.PI/24;
+    railing.updateMatrix();
+    part(walls,railing,0,6.4,7.39,2.02,.18,.22,teal);
+  }
+  for(const side of [-1,1]){
+    windowPair(mill,side*3.15,14.51,1.55,1.2,2.24,teal);
+    part(walls,mill,side*3.15,14.51,.78,1.46,2.59,1.44,terracotta);
+  }
+  part(leaves,mill,0,30.43,-3,.55,.55,.55,gold);
   door(mill,0,3.55,teal);
   windowPair(mill,0,9.35,2.8,1.52,2.71,teal);
   shadow(mill,0,-3,22,21);
+  // A short garden fence connects the mill path to the end cottages.
+  for(const side of [-1,1]){
+    for(const y of [.58,1.49])part(walls,mill,side*7.27,y,4,10.62,.25,.27,cream);
+    for(let i=0;i<8;i++){
+      const x=side*(2.16+i*1.44);
+      part(walls,mill,x,1.04,4.12,.49,2.08,.31,cream);
+      part(gables,mill,x,2.06,3.97,.49,.39,.31,cream);
+      if(i>1)part(leaves,mill,x,1.27,3,1.36,1.45+.37*Math.sin(i*4),1.32,i%2?0x609539:0x518844);
+    }
+    shadow(mill,side*7.27,4,14,4);
+  }
   const rotor=[],spoke=new T.Object3D();
   for(let i=0;i<4;i++){
     spoke.rotation.z=i*Math.PI/2;spoke.updateMatrix();
     part(rotor,spoke,0,6,0,.38,12,.42,0x874329);
     part(rotor,spoke,1.12,7.86,0,2.08,8.36,.16,cream);
     part(rotor,spoke,1.12,11.23,.12,2.08,1.18,.12,red);
+    part(rotor,spoke,2.11,7.86,.12,.16,8.36,.16,terracotta);
+    part(rotor,spoke,1.12,10.21,.12,2.08,.33,.12,gold);
+    part(rotor,spoke,1.12,4.11,.12,2.08,.79,.12,teal);
+    if(!economy)part(rotor,spoke,1.1,7.42,.16,.12,5.51,.15,0xbc7742);
     for(const y of [3.8,6.18,8.56,10.68])part(rotor,spoke,1.12,y,.16,2.32,.1,.18,0xb67542);
   }
   const blades=batch(cube(),satin(),rotor);
@@ -374,6 +443,25 @@ export function market({part,batch,canvas,paint,shade,economy}){
   blades.rotation.y=mill.rotation.y;
   part(leaves,mill,0,18.86,3.24,1.16,1.16,2.05,teal);
   part(leaves,mill,0,18.86,5.09,.66,.66,.43,gold);
+  part(posts,mill,0,18.86,4.68,1.21,.31,1.21,red,0,Math.PI/2);
+  part(posts,mill,0,18.86,4.87,.95,.13,.95,gold,0,Math.PI/2);
+  // Stone flour store on the open side of the mill, facing the canal.
+  const flour=address(-55,78);
+  house(flour,0,0,10.8,7.48,10,0xffda96,copper,2.72);
+  part(walls,flour,0,3.02,.19,8.38,6.04,.51,teal);
+  for(const x of [-1.96,1.96]){
+    part(walls,flour,x,2.84,.52,3.81,5.64,.24,0xad5733);
+    part(walls,flour,x,2.84,.69,.35,6.21,.21,cream,Math.sign(x)*.57);
+    for(const y of [.44,5.34])part(walls,flour,x,y,.71,3.74,.32,.23,cream);
+  }
+  for(let i=0;i<4;i++){
+    const x=-3.81+i*1.72, h=1.1+.18*(i%3);
+    part(props,flour,x,h*.7,1.88,1.61,1.4*h,1.6,cream);
+    part(leaves,flour,x,h*1.32,1.88,.8,h*.54,.78,cream);
+    part(posts,flour,x,1.88*h,1.88,.29,.39,.29,0x925231);
+    part(walls,flour,x,h*.75,2.68,.54,.54,.11,teal,Math.PI/4);
+  }
+  shadow(flour,-1,1.92,13,5);
 
   // Orchard glasshouse with a sawtooth roof and a planted forecourt.
   const garden=address(88,78);
@@ -401,13 +489,35 @@ export function market({part,batch,canvas,paint,shade,economy}){
   for(let i=-1;i<=1;i++){
     const x=i*14.8;
     house(depot,x,-2,14.76,12,16,0xba6142,slate,4.4);
-    part(walls,depot,x,4.2,-1.7,10,8.4,.41,teal);
-    for(let j=0;j<7;j++)part(walls,depot,x,1+j,-1.45,9.6,.12,.17,copper);
-    windowPair(depot,x,10.22,-1.9,9,1.64,cream);
+    part(walls,depot,x,4.2,-1.7,10,8.4,.41,0x203739);
+    const bottom=i===0?5.61:i===1?2.26:.12;
+    part(walls,depot,x,(bottom+8.4)/2,-1.4,9.83,8.4-bottom,.32,i===1?0x984434:teal);
+    for(let y=bottom+.22;y<8.34;y+=.76)part(walls,depot,x,y,-1.2,9.76,.1,.17,i===1?0xd67839:copper);
+    for(const side of [-1,1]){
+      part(walls,depot,x+side*5.27,4.26,-1.62,.59,8.52,.79,cream);
+      part(walls,depot,x+side*5.27,1.05,-1.44,.81,2.1,1,teal);
+      part(walls,depot,x+side*5.27,6.73,-.13,.26,.31,4.23,teal,0,.58);
+    }
+    part(roofs,depot,x,8.29,.24,13.85,.4,4.85,copper,0,.17);
+    part(walls,depot,x,7.84,2.63,13.9,.38,.21,cream);
+    part(walls,depot,x,7.54,2.67,13.9,.24,.22,teal);
+    windowPair(depot,x,10.22,-1.9,9,1.64,cream,i===0);
+    for(const dx of [-3,-1.5,1.5,3])part(walls,depot,x+dx,10.22,-1.51,.15,1.7,.19,cream);
+    if(i===-1)continue;
+    part(walls,depot,x,.55,.83,11.8,1.1,5.91,0x764332);
+    part(walls,depot,x,1.11,.83,12,.22,6,0xf0a557);
+    for(let j=0;j<(i?3:6);j++){
+      const u=x+(j%3-1)*2.52+i*1.3, y=2.09+Math.floor(j/3)*1.74;
+      part(walls,depot,u,y,1.31,2.41,1.74,2.38,j%2?0xca7437:0xe5964d);
+      part(walls,depot,u,y,2.54,.33,1.7,.1,0x8c4229);
+      part(walls,depot,u+.64,y+.25,2.54,.7,.56,.1,cream);
+    }
   }
   for(const x of [-12,-7]){
     part(posts,depot,x,12,-12,1.52,24,1.52,0x9c4932);
-    for(const y of [21,23.8])part(posts,depot,x,y,-12,1.61,.77,1.61,cream);
+    for(const y of [17,21,23.8])part(posts,depot,x,y,-12,1.61,.77,1.61,cream);
+    part(posts,depot,x,24.34,-12,1.83,.51,1.83,slate);
+    part(posts,depot,x,24.61,-12,1.42,.09,1.42,0x252d36);
   }
   // A cream parcel van backs up to one of the side bays.
   const van=address(167,66);
@@ -416,10 +526,17 @@ export function market({part,batch,canvas,paint,shade,economy}){
   part(walls,van,1.29,3.38,1.69,4.93,.52,.13,red);
   part(props,van,-2.27,3.05,0,2.53,1.69,3,glass);
   part(props,van,-2.27,3.94,0,2.7,.32,3.22,red);
-  for(const x of [-2.54,2.54]){
-    part(posts,van,x,.98,1.59,.96,.49,.96,slate,0,Math.PI/2);
-    part(posts,van,x,.98,1.86,.49,.09,.49,cream,0,Math.PI/2);
+  for(const side of [-1,1]){
+    for(const x of [-2.54,2.54]){
+      part(posts,van,x,.98,side*1.59,.96,.49,.96,slate,0,Math.PI/2);
+      part(posts,van,x,.98,side*1.86,.49,.09,.49,cream,0,Math.PI/2);
+    }
+    part(walls,van,-2.24,3,side*1.52,.14,1.71,.11,cream);
+    part(walls,van,-3.57,3,side*1.52,.18,1.71,.11,red);
+    part(walls,van,-3.87,1.86,side*1.16,.2,.61,.54,cream);
+    part(walls,van,1.29+side*.57,3.46,1.8,.12,1.45,.15,gold,side*.89);
   }
+  part(walls,van,-3.9,1.19,0,.42,.38,3.57,teal);
   shadow(van,0,0,11,6.5);
   const tank=address(204,76);
   for(const x of [-3,3])for(const z of [-3,3])part(walls,tank,x,7,z,.62,14,.62,teal);
@@ -427,9 +544,24 @@ export function market({part,batch,canvas,paint,shade,economy}){
   part(posts,tank,0,16,0,4.72,7,4.72,0xbe5e35);
   for(const y of [13,15,18.97])part(posts,tank,0,y,0,4.86,.32,4.86,cream);
   part(caps,tank,0,21,0,5.65,4.12,5.65,teal);
+  part(posts,tank,0,12.43,0,5.34,.63,5.34,teal);
+  part(posts,tank,0,12.84,0,5.41,.19,5.41,gold);
+  part(posts,tank,0,19.29,0,5.35,.27,5.35,gold);
+  part(posts,tank,0,22.91,0,1.13,1.13,1.13,cream);
+  part(caps,tank,0,23.97,0,1.64,1.29,1.64,terracotta);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    part(posts,tank,4.68*Math.sin(a),16,4.68*Math.cos(a),.13,6.29,.13,0x853d2a);
+  }
+  for(const x of [-3.73,-2.36])part(posts,tank,x,7,4.31,.14,14,.14,teal);
+  for(let j=0;j<14;j++)part(walls,tank,-3.04,.61+j,4.31,1.54,.15,.14,gold);
+  part(walls,tank,0,16.91,4.68,2.28,2.28,.34,teal,Math.PI/4);
+  part(walls,tank,0,16.91,4.93,1.66,1.66,.23,cream,Math.PI/4);
+  part(walls,tank,0,16.91,5.11,.97,.97,.16,gold,Math.PI/4);
   shadow(tank,0,0,15,17);
 
-  // Different roof spans, setbacks and accessible lanes between terraces.
+  // The paired ends of the terraces are workshops, with a projecting
+  // office upstairs. Smaller cottages share a tile porch and shutters.
   for(const [angle,r,w,h,tint,roof] of [
     [29,76,10,16,0xf9d69c,slate],[55,74,10,11,0xf49c61,terracotta],
     [119,74,14,17,0xebc391,copper],[129,73,10,12,0x89aba6,slate],
@@ -439,16 +571,56 @@ export function market({part,batch,canvas,paint,shade,economy}){
     [-32,72,12,10,0xe79753,terracotta],
   ]){
     const s=address(angle,r);
-    house(s,0,0,w,h,11,tint,roof,angle===119||angle===285?0:w*.32);
-    door(s,-w*.21,0,roof);
-    windowPair(s,w*.2,3.88,.14,w*.28,3.92,cream,true);
-    for(const side of [-1,1]){
-      windowPair(s,side*w*.21,h-2.63,.12,w*.22,3.27,cream,side<0);
-      if(h<=12)shutters(s,side*w*.21,h-2.63,w*.22,3.27,teal);
+    const workshop=angle===119||angle===285;
+    const bay=angle===298||angle===232||angle===155;
+    const entry=workshop?w*.29:-w*.22;
+    house(s,0,0,w,h,11,tint,roof,workshop?0:w*.32);
+    door(s,entry,0,workshop?teal:roof);
+    if(workshop){
+      // Deep timber shopfront, warehouse sash and a shallow loading canopy.
+      part(walls,s,-w*.17,3.49,.29,w*.55,6.98,.77,teal);
+      windowPair(s,-w*.17,3.94,.69,w*.46,4.27,cream,true);
+      for(const dx of [-1,1])part(walls,s,w*(-.17+.115*dx),3.92,1,.14,4.27,.2,cream);
+      part(roofs,s,0,7.16,1.01,w-.49,.36,2.53,roof,0,.26);
+      part(walls,s,0,6.83,2.27,w-.5,.39,.24,cream);
+      for(const side of [-1,1]){
+        part(walls,s,side*(w*.5-.96),5.81,1,.22,.21,2.9,teal,0,-.72);
+        part(walls,s,side*(w*.5-.86),12,.21,.59,9.84,.68,cream);
+      }
+      for(let i=-1;i<=1;i++){
+        windowPair(s,i*w*.242,9.73,.14,w*.186,2.94,teal,i===0);
+        windowPair(s,i*w*.242,14.23,.12,w*.176,3.43,cream,i<0);
+      }
+      balcony(s,0,12.2,w*.74);
+    }else{
+      const u=w*.21;
+      if(bay){
+        part(walls,s,u,3.2,.71,w*.41,5.74,1.54,roof);
+        windowPair(s,u,3.72,1.49,w*.34,3.94,cream,true);
+        part(roofs,s,u,6.11,.89,w*.47,.34,2.28,terracotta,0,.31);
+        part(walls,s,u,5.72,1.99,w*.47,.32,.24,cream);
+        flowerBox(s,u,1.25,2.06,w*.36);
+      }else{
+        windowPair(s,u,3.62,.14,w*.28,3.92,cream,false);
+        if(!economy)flowerBox(s,u,1.18,.77,w*.3);
+      }
+      for(const side of [-1,1]){
+        const x=side*w*.22;
+        windowPair(s,x,h-2.63,.12,w*.206,3.27,cream,side<0);
+        if(h<=13)shutters(s,x,h-2.63,w*.206,3.27,bay?teal:roof);
+      }
+      if(h>=15){
+        balcony(s,0,h-4.69,w*.79);
+        windowPair(s,0,8.27,.12,w*.51,2.84,teal,true);
+      }
+      part(roofs,s,entry,5.79,.84,3.85,.31,2.16,roof,0,.31);
+      part(walls,s,entry,5.44,1.88,3.91,.23,.23,cream);
+      for(const side of [-1,1])part(walls,s,entry+side*1.58,4.93,.88,.16,.16,2.09,teal,0,-.55);
     }
-    if(h>=15)balcony(s,0,h-4.69,w*.79);
-    part(walls,s,w*.31,h+1.36,-6,1.67,4.17,1.7,0xa25339);
-    if(!economy)flowerBox(s,w*.2,1.52,1.01,3.37);
+    const stack=h+(workshop?1.51:2.29);
+    part(walls,s,w*.31,stack,-6,1.67,4.76,1.7,0xa25339);
+    part(walls,s,w*.31,stack+2.28,-6,1.98,.51,2.04,cream);
+    for(const dx of [-.46,.46])part(posts,s,w*.31+dx,stack+2.91,-6,.36,.86,.36,terracotta);
   }
 
   // Plant in groups around paths and orchard rows, with clear views from
@@ -458,7 +630,9 @@ export function market({part,batch,canvas,paint,shade,economy}){
     [225,65,7],[263,68,10],[274,67,8],[327,65,7]]){
     const s=address(angle,r);
     part(posts,s,0,h*.31,0,.4,h*.62,.4,0x824328);
-    part(trees,s,0,h*.91,0,2.18,h*.52,2.12,angle<90?0x498b4c:0x296e51);
+    const double=angle===35||angle===99||angle===157||angle===225||angle===327;
+    part(trees,s,0,h*.91,0,2.18,h*(double?.34:.52),2.12,angle<90?0x498b4c:0x296e51);
+    if(double)part(leaves,s,0,h*1.29,0,1.36,h*.2,1.36,0x64943a);
     part(posts,s,0,.36,0,1.42,.69,1.42,terracotta);
     part(posts,s,0,.72,0,1.54,.22,1.54,cream);
     part(posts,s,0,.86,0,1.33,.1,1.33,0x60342a);
@@ -483,8 +657,34 @@ export function market({part,batch,canvas,paint,shade,economy}){
   // Paired lanterns frame the crossing, instead of marking every facade.
   for(const a of [0,90,180,270]){
     const s=address(a,62.6);
+    // The last three boards step down onto the two towpaths. The inner
+    // edge of the north crossing goes through the arch under the till.
+    const span=address(a,45);
+    for(const end of [-1,1]){
+      for(let j=0;j<3;j++){
+        const h=1.05-.34*j,z=end*(7.72+.34*j);
+        part(walls,span,0,h*.5,z,5.15,h,.36,0xac5e39);
+        part(walls,span,0,h,z,5.18,.08,.39,cream);
+      }
+      shadow(span,0,end*8.21,8.2,5.76);
+    }
     for(const side of [-1,1]){
       const x=side*4.24;
+      if(a!==180){
+        const u=side*8.22;
+        part(walls,s,u,.48,-1.17,5.39,.96,1.78,terracotta);
+        part(walls,s,u,1,-1.17,5.68,.23,2,cream);
+        part(walls,s,u,1.17,-1.17,5.41,.16,1.78,0x733e2e);
+        for(let j=-2;j<=2;j++){
+          part(leaves,s,u+j,1.63,-1.17,.74,j%2?.54:.8,.85,j%2?0x39815a:0x71a343);
+          if(!economy)part(leaves,s,u+j,1.89,-.54,.27,.32,.32,j%2?red:gold);
+        }
+        shadow(s,u,-1.12,9.4,4.8);
+      }
+      for(const z of [-7.28,7.28]){
+        part(posts,span,side*2.43,2.26,z,.32,.4,.32,teal);
+        part(leaves,span,side*2.43,2.86,z,.34,.34,.34,gold);
+      }
       part(posts,s,x,2.8,0,.15,5.6,.15,teal);
       part(posts,s,x,.56,0,.42,1.12,.42,teal);
       part(posts,s,x,5.42,0,.55,.2,.55,gold);
@@ -578,6 +778,7 @@ export function market({part,batch,canvas,paint,shade,economy}){
   const gableGeo=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false});
   batch(gableGeo,satin(),gables);
   batch(gableGeo,satin(),flags);
+  windows.finish();
   batch(cube(),satin(),walls).name="checkout-shop";
   // Box top UV runs across the pitch. Mirror the tile bevel so both
   // slopes catch light, with staggered joints along the ridge.
@@ -609,7 +810,6 @@ export function market({part,batch,canvas,paint,shade,economy}){
   batch(cube(),masonry(true),roofs);
   batch(cube(),masonry(false),facades);
   batch(cube(),new T.MeshBasicMaterial({toneMapped:false}),lights);
-  batch(new T.CylinderGeometry(1,1,1,12),satin(),posts);
   batch(new T.CylinderGeometry(.7,1,1,24),satin(),towers);
   batch(new T.ConeGeometry(1,1,16),satin(),caps);
   // Give each crown a sunny tip and a cool skirt on the same mesh.
@@ -624,7 +824,6 @@ export function market({part,batch,canvas,paint,shade,economy}){
   const foliage=satin();
   foliage.vertexColors=true;
   batch(crown,foliage,trees).name="checkout-topiary";
-  batch(new T.SphereGeometry(1,8,6),satin(),leaves);
   // Project the fields from above so the beds stay wide at the crest.
   // A winding farm lane crosses the furrows between the hedges.
   function paintFields(c,w,h,lane){
@@ -685,12 +884,28 @@ export function market({part,batch,canvas,paint,shade,economy}){
     part(props,identity,x,-5.05,-40,3.68,13.8,6.8,teal);
     part(props,identity,x,1.98,-40,3.79,.31,7,cream);
     part(props,identity,x,1.55,-36.57,3.66,.21,.13,gold);
+    for(const z of [-36.58,-43.39]){
+      part(props,identity,x,-3.91,z,2.87,9.64,.14,0x348479);
+      part(props,identity,x,-3.91,z+.09*Math.sign(z+40),2.47,9.17,.14,teal);
+      for(const y of [-.52,-7.32])
+        part(props,identity,x,y,z+.2*Math.sign(z+40),.96,.96,.16,gold,Math.PI/4);
+    }
     for(let j=0;j<3;j++){
       const u=x+(j-1)*1.03,t=1.4+((j+side+2)%3)*.53;
-      part(props,identity,u,2.14+t/2,-38.14,.96,t,1.16,colors[(j+3+side)%5]);
-      part(props,identity,u,2.14+t/2,-37.54,.72,.65,.055,cream);
-      part(props,identity,u,2.14+t/2,-37.49,.46,.13,.06,red);
-      part(props,identity,u,2.2+t,-38.14,.91,.14,1.09,gold);
+      const tint=colors[(j+3+side)%5];
+      if(side<0){
+        part(props,identity,u,2.14+t/2,-38.14,.96,t,1.16,tint);
+        part(props,identity,u,2.14+t/2,-37.54,.72,.65,.055,cream);
+        part(props,identity,u,2.14+t/2,-37.49,.46,.13,.06,red);
+        part(props,identity,u,2.2+t,-38.14,.91,.14,1.09,gold);
+      }else{
+        // Porcelain milk bottles echo the display across the tracks.
+        part(posts,identity,u,1.94+t/2,-38.14,.48,t-.4,.48,cream);
+        part(leaves,identity,u,1.74+t,-38.14,.48,.32,.48,cream);
+        part(posts,identity,u,1.99+t,-38.14,.27,.36,.27,cream);
+        part(posts,identity,u,2.18+t,-38.14,.33,.14,.33,j%2?red:copper);
+        part(posts,identity,u,1.93+t/2,-38.14,.49,.49,.49,j%2?red:copper);
+      }
     }
     part(props,identity,x,5.04,-40,.21,6,.2,gold);
     part(props,identity,x,7.03,-40,3.37,3.04,.38,red);
@@ -703,7 +918,12 @@ export function market({part,batch,canvas,paint,shade,economy}){
   });
   const signs=[];
   for(const x of [-12.87,12.87])part(signs,identity,x,7.03,-39.72,2.94,2.62,1,0xffffff);
+  identity.rotation.y=Math.PI;
+  identity.updateMatrix();
+  for(const x of [-12.87,12.87])part(signs,identity,x,7.03,40.21,2.94,2.62,1,0xffffff);
   batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:laneSign}),signs);
+  batch(new T.CylinderGeometry(1,1,1,12),satin(),posts);
+  batch(new T.SphereGeometry(1,8,6),satin(),leaves);
   batch(new RoundedBoxGeometry(1,1,1,1,.05),satin(),props);
   return town;
 }
