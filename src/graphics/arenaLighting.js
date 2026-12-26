@@ -59,8 +59,8 @@ export const ARENA_LIGHTING = {
     box: { min: [-56, 0, -56], max: [56, 14.3, 56] },
   },
   zanzibar: {
-    haze: { density: 0.014, base: -2, falloff: 9, top: 26, reach: 95, forward: 0.6, sun: 0.1, sunColor: [1, 0.5, 0.2], beam: 0, veil: 0.1 },
-    gloss: [{ y: 0, half: 34, f0: 0.06, strength: 1 }],
+    haze: { density: 0.008, base: -2, falloff: 9, top: 26, reach: 95, forward: 0.55, sun: 0.075, sunColor: [1, 0.44, 0.12], beam: 0, veil: 0.06 },
+    gloss: [{ y: 0, half: 34, f0: 0.06, strength: 0.84 }],
   },
   rooftop: {
     haze: {

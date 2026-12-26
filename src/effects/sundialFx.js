@@ -37,10 +37,13 @@ function splashTexture() {
 
     const foam = at+64*4;
     const chop = Math.sin(10*x+3*y)*Math.cos(9*y) + .6*Math.cos(18*x-11*y);
-    const d = Math.hypot(x, y*.86) + .12*chop;
-    const cells = Math.sin(18*x+chop)*Math.cos(13*y-2*chop);
-    const coverage = (1-smoothstep(d,.58,.76))*smoothstep(cells,-.78,-.33)
-      * (1-smoothstep(Math.abs(y),.83,.98));
+    // Split each jet into narrow, ragged tips. Keep the base translucent.
+    const strands = Math.cos(19*x + 3*y + chop*1.6);
+    const cells = Math.sin(25*x+chop)*Math.cos(18*y-2*chop);
+    const tip = .47 + .28*strands + .15*chop;
+    const coverage = (1-smoothstep(Math.abs(x),.28+.17*y,.82))
+      * smoothstep(y,-.98,-.16)*(1-smoothstep(y,tip-.14,tip))
+      * smoothstep(cells+.35*strands,-.40,.26);
     const lit = .8+.2*cells;
     pixels[foam] = 255*lit;
     pixels[foam+1] = 255*(.25+.75*lit);
@@ -133,12 +136,12 @@ export function sundialFx() {
   for (const foam of [true, false]) {
     for (const jet of jets) {
       for (let i = 0; i < (foam ? 6 : 20); i++) {
-        const vy = jet.vy * (foam ? .68+rand()*.24 : .83+rand()*.42);
+        const vy = jet.vy * (foam ? .56+rand()*.25 : .83+rand()*.42);
         spray.push({
           foam, x: jet.x+(rand()-.5)*.38, z: jet.z+rand()*.25,
           delay: jet.delay+rand()*.13, vy, life: 2*vy/EDGE_SPLASH.gravity,
           vx: jet.vx+(rand()-.5)*1.6, vz: jet.vz+(rand()-.5)*1.2,
-          size: foam ? .21+rand()*.23 : .039+rand()**2*.069, glint: rand(),
+          size: foam ? .16+rand()*.19 : .039+rand()**2*.069, glint: rand(),
         });
       }
     }
@@ -216,7 +219,7 @@ export function sundialFx() {
           const vx = nx*p.vz+nz*p.vx, vz = nz*p.vz-nx*p.vx, vy = p.vy-EDGE_SPLASH.gravity*u;
           const dx = vx*right.x+vy*right.y+vz*right.z, dy = vx*up.x+vy*up.y+vz*up.z;
           const size = EDGE_SPLASH.scale*p.size*(1-.53*age01*age01);
-          const stretch = 1+Math.sqrt(dx*dx+dy*dy)*(p.foam ? .084 : .225);
+          const stretch = p.foam ? 1.45+Math.abs(vy)*.16 : 1+Math.sqrt(dx*dx+dy*dy)*.225;
           const lit = .45*side.sunlight+.33*p.glint+.22*Math.min(1,Math.max(0,y*.6));
           water.put(wx,y,wz,size,size*stretch,Math.atan2(-dx,dy),
             EDGE_SPLASH.opacity*fade*(p.foam ? .69 : 1), .46+lit*1.54,.74+lit*.71,1.03-lit*.09,p.foam);

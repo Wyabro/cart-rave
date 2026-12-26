@@ -100,7 +100,7 @@ describe("CINE-01 driving camera looks", () => {
         expect(u.uGradeTintDelta.value.length() > 0).toBe(Boolean(curve));
       }
       for (const [id, original, approved] of [
-        ["rooftop", 0, 0.64], ["zanzibar", 0, 0.58], ["backrooms", 0, 0.5],
+        ["rooftop", 0, 0.64], ["zanzibar", 0, 0.72], ["backrooms", 0, 0.5],
         ["classicRecord", 0.68, 0.9], ["lastCheckout", 0.82, 0.72], ["slickrockDivide", 0.86, 0.76],
       ]) {
         for (const tier of ["high", "medium", "ultra", "high-lite", "low"]) {
@@ -133,7 +133,8 @@ describe("CINE-01 driving camera looks", () => {
       params.nightGrade = false;
       params.sundialGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "zanzibar");
-      checkCurve([0.145, 0.018, -0.009, 1.035]);
+      checkCurve([0.18, 0.014, 0.008, 1.115]);
+      checkTint([-0.012, 0.003, 0.025], [0.051, 0.022, -0.044]);
       applyArcadeColorGrade(parts.arcadePass, "rooftop");
       expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
       params.nightGrade = true;

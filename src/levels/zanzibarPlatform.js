@@ -186,6 +186,18 @@ export function warmSunsetEnv(renderer) {
   }
 }
 const WATER_SIZE = 900; // meters — fog swallows the far edge
+// Both ocean shaders share these controls. waveScale multiplies displacement and slope.
+const OCEAN = {
+  roughness: 0.22,
+  waveScale: 1.18,
+  rippleStrength: 0.88,
+  glintIntensity: 1.1,
+};
+const SUNSET = {
+  key: 0xffa24b, intensity: 1.94, pulse: 0.14,
+  sky: 0xffc08a, ground: 0x646d90, hemisphere: 0.86,
+  ambient: 0.40, rim: 0.38,
+};
 
 const SKY_RADIUS = 480; // meters
 const SUN_DISTANCE = 430; // meters
@@ -1167,10 +1179,10 @@ function buildSkyTexture() {
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0.0, "#060318"); // zenith — near-black indigo
   grad.addColorStop(0.3, "#2d2150");
-  grad.addColorStop(0.395, "#4a1538");
-  grad.addColorStop(0.44, "#8a2848");
-  grad.addColorStop(0.47, "#c94a32");
-  grad.addColorStop(0.49, "#e86830"); // ember band, tight to the waterline
+  grad.addColorStop(0.395, "#522042");
+  grad.addColorStop(0.44, "#a73945");
+  grad.addColorStop(0.47, "#e8662f");
+  grad.addColorStop(0.49, "#ff9b39");
   // * Must track CONFIG.postFx.fog.zanzibar.color — the ocean fogs to that hex at
   // * distance, so this is the colour the sky has to be AT the waterline (t = 0.5),
   // * not merely at the bottom of the canvas, or the two meet in a hard step.
@@ -1201,8 +1213,8 @@ function buildSkyTexture() {
     ctx.translate(sunX + ox, h * 0.468);
     ctx.scale(2.8, 0.72);
     const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 128);
-    glow.addColorStop(0.0, "rgba(255, 178, 96, 0.42)");
-    glow.addColorStop(0.42, "rgba(255, 118, 56, 0.22)");
+    glow.addColorStop(0.0, "rgba(255, 204, 107, 0.60)");
+    glow.addColorStop(0.42, "rgba(255, 142, 55, 0.26)");
     glow.addColorStop(0.78, "rgba(210, 62, 64, 0.08)");
     glow.addColorStop(1.0, "rgba(210, 62, 64, 0)");
     ctx.fillStyle = glow;
@@ -2118,18 +2130,26 @@ export function getZanzibarFloorColliderSpec(circumR) {
  *   detail: number,
  *   stationRadius: number,
  *   foamMap?: THREE.Texture,
+ *   skyMap: THREE.Texture,
+ *   tuning?: typeof OCEAN,
  *   boothLegs?: THREE.Vector3,
  * }} options
  * @returns {{
  *   uOceanTime: { value: number },
+ *   uOceanSunPower: { value: number },
  *   uOceanSunDir: { value: THREE.Vector3 },
  *   uOceanDetail: { value: number },
  *   uOceanStationRadius: { value: number },
  * }}
  */
-export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, foamMap, boothLegs }) {
+export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, foamMap, skyMap, boothLegs, tuning = OCEAN }) {
   const oceanUniforms = {
     uOceanTime: { value: 0 },
+    uOceanSunPower: { value: 1 },
+    uOceanSky: { value: skyMap },
+    uWaveScale: { value: tuning.waveScale },
+    uRippleStrength: { value: tuning.rippleStrength },
+    uGlintIntensity: { value: tuning.glintIntensity },
     uOceanSunDir: { value: sunDir },
     uOceanDetail: { value: detail },
     uOceanStationRadius: { value: stationRadius },
@@ -2144,25 +2164,19 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
 
-    shader.uniforms.uFoamCells = oceanUniforms.uFoamCells;
-    shader.uniforms.uHasOceanDetail = oceanUniforms.uHasOceanDetail;
-    shader.uniforms.uBoothLegs = oceanUniforms.uBoothLegs;
-    shader.uniforms.uOceanTime = oceanUniforms.uOceanTime;
-    shader.uniforms.uOceanSunDir = oceanUniforms.uOceanSunDir;
-    shader.uniforms.uOceanDetail = oceanUniforms.uOceanDetail;
-    shader.uniforms.uOceanStationRadius = oceanUniforms.uOceanStationRadius;
+    Object.assign(shader.uniforms, oceanUniforms);
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uOceanTime;\nvarying vec3 vOceanWorldPos;",
+        "#include <common>\nuniform float uOceanTime;\nuniform float uWaveScale;\nvarying vec3 vOceanWorldPos;",
       )
       .replace(
         "#include <project_vertex>",
         [
           // 4 physical Gerstner/trochoidal swells (local +Z maps to world +Y after -PI/2 X rotation).
           "vec2 seaP = vec2(transformed.x, -transformed.y);",
-          "float seaDamp = 1.0 - smoothstep(62.0, 132.0, length(seaP));",
+          "float seaDamp = uWaveScale * (1.0 - smoothstep(62.0, 132.0, length(seaP)));",
           "if (seaDamp > 0.001) {",
           "\tfloat ph1 = dot(seaP, vec2(0.8480, 0.5300)) * 0.165 + uOceanTime * 1.05;",
           "\tfloat ph2 = dot(seaP, vec2(-0.4650, 0.8853)) * 0.275 - uOceanTime * 1.32;",
@@ -2192,6 +2206,11 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "#include <common>",
           "uniform float uOceanTime;",
           "uniform vec3 uOceanSunDir;",
+          "uniform float uOceanSunPower;",
+          "uniform sampler2D uOceanSky;",
+          "uniform float uWaveScale;",
+          "uniform float uRippleStrength;",
+          "uniform float uGlintIntensity;",
           "uniform float uOceanDetail;",
           "uniform float uOceanStationRadius;",
           "uniform sampler2D uFoamCells;",
@@ -2202,7 +2221,7 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "float sundialGgx( float ndh, float alpha ) {",
           "\tfloat a2 = alpha * alpha;",
           "\tfloat d = ndh * ndh * ( a2 - 1.0 ) + 1.0;",
-          "\treturn a2 / ( 3.14159265 * d * d + 1e-5 );",
+          "\treturn a2 / max( 3.14159265 * d * d, 1e-8 );",
           "}",
           "// 4-wave trochoidal swells with wave-on-wave slope advection + dual rotated spectral detail.",
           "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail, out vec2 microSlope, out vec2 foamNoise ) {",
@@ -2254,26 +2273,32 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\tmicroSlope = vec2( 0.0 );",
           "\tfoamNoise = vec2( 0.5, 0.5 );",
           "\tif ( uHasOceanDetail > 0.5 ) {",
-          "\t\tvec2 uvA = pw * 0.052 + vec2( 0.029, -0.017 ) * t;",
+          "\t\tvec2 uvA = pw * 0.063 + vec2( -0.047, 0.028 ) * t;",
           "\t\tvec4 detA = texture2D( uFoamCells, uvA );",
           "\t\tvec2 nA = ( detA.rg - 0.5 ) * 2.0;",
           "\t\tvec2 detailS = nA * ( 0.255 * midFade );",
           "\t\tfoamNoise = detA.ba;",
           "\t\tif ( detail > 0.5 ) {",
           "\t\t\tvec2 pRot = vec2( pw.x * 0.7986 - pw.y * 0.6018, pw.x * 0.6018 + pw.y * 0.7986 );",
-          "\t\t\tvec2 uvB = pRot * 0.162 + vec2( -0.044, 0.031 ) * t;",
+          "\t\t\tvec2 uvB = pRot * 0.192 + nA * 0.034 + vec2( -0.062, -0.027 ) * t;",
           "\t\t\tvec4 detB = texture2D( uFoamCells, uvB );",
           "\t\t\tvec2 nB_rot = ( detB.rg - 0.5 ) * 2.0;",
           "\t\t\t// Rotate detail B gradient back to world XZ.",
           "\t\t\tvec2 nB = vec2( nB_rot.x * 0.7986 + nB_rot.y * 0.6018, -nB_rot.x * 0.6018 + nB_rot.y * 0.7986 );",
-          "\t\t\tdetailS += nB * ( 0.195 * nearFade );",
-          "\t\t\tmicroSlope = nB * ( 0.25 * nearFade ) + nA * ( 0.14 * midFade );",
+          "\t\t\tdetailS += nB * ( 0.18 * nearFade );",
+          "\t\t\t// Sub-metre ripples ride the chop and break up the specular path.",
+          "\t\t\tvec2 fineUV = pw * 0.46 + nB * 0.025 + vec2( -0.12, 0.08 ) * t;",
+          "\t\t\tvec2 fine = texture2D( uFoamCells, fineUV ).rg * 2.0 - 1.0;",
+          "\t\t\tfloat capillary = ( 1.0 - smoothstep( 18.0, 90.0, camDist ) ) * ( 0.75 + detA.b * 0.5 );",
+          "\t\t\tdetailS += fine * ( 0.065 * capillary );",
+          "\t\t\tmicroSlope = nB * ( 0.10 * nearFade ) + fine * ( 0.15 * capillary );",
           "\t\t\tfoamNoise = vec2( detA.b * 0.62 + detB.b * 0.38, detB.a * 0.65 + detA.a * 0.35 );",
           "\t\t} else {",
           "\t\t\tmicroSlope = nA * ( 0.14 * midFade );",
           "\t\t}",
-          "\t\tslope += detailS;",
+          "\t\tslope = slope * uWaveScale + detailS * uRippleStrength;",
           "\t}",
+          "\tmicroSlope *= uRippleStrength;",
           "\tfloat distScale = 0.30 + 0.70 * farDamp;",
           "\treturn vec3( slope * distScale, crest );",
           "}",
@@ -2341,19 +2366,22 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\tfloat oceanNdotV = clamp( dot( oceanN, oceanVw ), 0.0, 1.0 );",
           "\tfloat fresPow = 1.0 - oceanNdotV;",
           "\tfloat fresPow2 = fresPow * fresPow;",
-          "\tfloat oceanFresnel = 0.02 + 0.98 * fresPow2 * fresPow2 * fresPow;",
+          "\tfloat oceanFresnel = 0.02 + ( 0.98 - 0.38 * roughness ) * fresPow2 * fresPow2 * fresPow;",
           "\tfloat crestFactor = smoothstep( -0.52, 0.68, sundialOceanCrest );",
           "\t// True directional sun vector aligned to Sundial's low sunset disc.",
           "\tvec3 sunPosW = uOceanSunDir * " + SUN_DISTANCE.toFixed(1) + " + vec3( 0.0, " + SUN_HEIGHT.toFixed(1) + ", 0.0 );",
           "\tvec3 oceanSunL = normalize( sunPosW - vOceanWorldPos );",
-          "\tvec2 oceanSunXZ = normalize( uOceanSunDir.xz + vec2( 1e-5 ) );",
+          "\t// Limit stock specular so the cart rim light cannot paint a second sun.",
           "\t// Replace flat stock PBR wash with physically-grounded marine light transport.",
           "\treflectedLight.indirectDiffuse *= 0.10;",
           "\treflectedLight.directDiffuse *= 0.10;",
-          "\treflectedLight.indirectSpecular *= 0.16 * ( 1.0 - 0.65 * shade );",
-          "\treflectedLight.directSpecular *= 0.16 * ( 1.0 - 0.80 * shade );",
-          "\t// 1) Deep Beer-Lambert water absorption + backlit emerald-turquoise wave-crest SSS.",
-          "\tvec3 deepWater = mix( vec3( 0.0025, 0.012, 0.025 ), vec3( 0.009, 0.048, 0.068 ), crestFactor );",
+          "\treflectedLight.indirectSpecular *= 0.035 * ( 1.0 - 0.65 * shade );",
+          "\treflectedLight.directSpecular *= 0.035 * ( 1.0 - 0.80 * shade );",
+          "\t// Use distance from the supports as a depth proxy. Angle lengthens the optical path.",
+          "\tfloat depth = max( 0.0, dSolid + ( sundialOceanFoamNoise.x - 0.5 ) * 2.0 );",
+          "\tfloat shallow = exp( -0.19 * depth / ( 0.38 + oceanNdotV ) );",
+          "\tvec3 deepWater = mix( vec3( 0.003, 0.018, 0.039 ), vec3( 0.012, 0.065, 0.083 ), crestFactor );",
+          "\tdeepWater += vec3( 0.013, 0.108, 0.091 ) * shallow;",
           "\tvec3 sssDir = normalize( oceanSunL + oceanN * 0.42 );",
           "\tfloat sssBack = max( dot( oceanVw, -sssDir ), 0.0 );",
           "\tsssBack = sssBack * sssBack * sssBack;",
@@ -2363,47 +2391,38 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\tvec3 sssTint = mix( vec3( 0.014, 0.175, 0.155 ), vec3( 0.090, 0.245, 0.145 ), sssBack );",
           "\tvec3 waterBody = ( deepWater + sssTint * sssAmt ) * ( 1.0 - 0.56 * shade );",
           "\treflectedLight.indirectDiffuse += waterBody * ( 1.0 - oceanFresnel * 0.86 );",
-          "\t// 2) Elevation-aware cinematic golden-hour sky & sunlit cloud reflection.",
+          "\t// SphereGeometry UVs of the reflected ray. Fixed mip avoids smearing the seam.",
           "\tvec3 oceanRefl = reflect( -oceanVw, oceanN );",
-          "\tfloat ry = clamp( oceanRefl.y, 0.0, 1.0 );",
-          "\tfloat sunAlign = clamp( dot( normalize( oceanRefl.xz + vec2( 1e-5 ) ), oceanSunXZ ), -1.0, 1.0 ) * 0.5 + 0.5;",
-          "\tfloat sa2 = sunAlign * sunAlign;",
-          "\tfloat sunGlow = sa2 * sa2;",
-          "\tfloat sa8 = sunGlow * sunGlow;",
-          "\tfloat sunCore = sa8 * sa8 * sa2;",
-          "\tvec3 skyZenith = vec3( 0.022, 0.044, 0.120 );",
-          "\tvec3 skyMid = mix( vec3( 0.135, 0.072, 0.160 ), vec3( 0.50, 0.175, 0.105 ), sunGlow );",
-          "\tvec3 skyHoriz = mix( vec3( 0.42, 0.140, 0.100 ), vec3( 1.06, 0.37, 0.110 ), sunGlow )",
-          "\t\t+ vec3( 0.58, 0.24, 0.065 ) * sunCore * exp( -ry * 9.5 );",
-          "\tvec3 skyRefl = mix( skyHoriz, skyMid, smoothstep( 0.0, 0.18, ry ) );",
-          "\tskyRefl = mix( skyRefl, skyZenith, smoothstep( 0.14, 0.62, ry ) );",
-          "\t// Reflected warm sunlit stratocumulus bands across mid-sky (single sin/cos pair).",
-          "\tvec2 cloudUv = oceanRefl.xz / ( ry + 0.18 );",
-          "\tfloat cloudBand = sin( cloudUv.x * 1.25 + cloudUv.y * 0.45 ) * cos( cloudUv.y * 0.95 - 0.4 );",
-          "\tfloat cloudMask = smoothstep( 0.18, 0.78, cloudBand * 0.5 + 0.5 ) * smoothstep( 0.025, 0.14, ry ) * ( 1.0 - smoothstep( 0.34, 0.72, ry ) );",
-          "\tvec3 cloudTint = mix( vec3( 0.20, 0.10, 0.17 ), vec3( 0.90, 0.40, 0.15 ), sunGlow );",
-          "\tskyRefl = mix( skyRefl, cloudTint, cloudMask * 0.44 );",
+          "\tfloat ry = min( abs( oceanRefl.y ), 1.0 );",
+          "\tvec2 skyUv = vec2( 0.5 - atan( oceanRefl.z, oceanRefl.x + 1e-6 ) * 0.15915494, 0.5 + asin( ry ) * 0.31830989 );",
+          "\tfloat skyLod = 0.8 + 6.0 * roughness + smoothstep( 40.0, 240.0, oceanDist );",
+          "\tvec3 skyRefl = textureLod( uOceanSky, skyUv, skyLod ).rgb;",
+          "\tfloat solar = max( dot( oceanRefl, oceanSunL ), 0.0 );",
+          "\tfloat glow = solar * solar * solar * solar;",
+          "\tskyRefl = skyRefl * vec3( 1.03, 0.94, 0.96 ) + vec3( 0.035, 0.042, 0.094 );",
+          "\tskyRefl += vec3( 0.70, 0.36, 0.085 ) * glow * glow * exp( -ry * 7.0 ) * uOceanSunPower;",
           "\t// Subtle golden perimeter-rim bounce reflection under the station edge.",
           "\tfloat deckOct = max( sector.x, ( sector.x + sector.y ) * 0.70710678 );",
           "\tfloat rimGlow = exp( -abs( deckOct - ( uOceanStationRadius * 0.9239 - 0.5 ) ) * 0.45 ) * ( 1.0 - smoothstep( 55.0, 115.0, oceanDist ) );",
           "\tskyRefl += vec3( 0.32, 0.16, 0.032 ) * rimGlow * ( 0.45 + 0.55 * crestFactor );",
-          "\treflectedLight.indirectSpecular += skyRefl * oceanFresnel * ( 0.60 + 0.36 * crestFactor ) * ( 1.0 - 0.78 * shade );",
+          "\treflectedLight.indirectSpecular += skyRefl * oceanFresnel * ( 0.70 + 0.25 * crestFactor ) * ( 1.0 - 0.78 * shade );",
           "\t// 3) Multi-lobe distance-AA GGX sun glitter column (broken liquid-gold wave facets + sparks).",
           "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
           "\tfloat oceanNdotH = max( dot( oceanN, oceanH ), 0.0 );",
           "\tfloat microNdotH = max( dot( microN, oceanH ), 0.0 );",
           "\tfloat sunFade = 1.0 - smoothstep( 295.0, 445.0, oceanDist );",
-          "\tfloat aBroad = clamp( 0.095 + oceanDist * 0.00020, 0.095, 0.20 );",
-          "\tfloat aSharp = clamp( 0.025 + oceanDist * 0.00012, 0.025, 0.082 );",
-          "\tfloat aSpark = clamp( 0.012 + oceanDist * 0.00006, 0.012, 0.038 );",
+          "\tfloat aBroad = clamp( roughness * 0.52 + oceanDist * 0.00020, 0.08, 0.20 );",
+          "\tfloat aSharp = clamp( roughness * 0.155 + oceanDist * 0.00017, 0.018, 0.095 );",
+          "\tfloat aSpark = clamp( roughness * 0.065 + oceanDist * 0.00012, 0.009, 0.056 );",
           "\tfloat dBroad = sundialGgx( oceanNdotH, aBroad );",
           "\tfloat dSharp = sundialGgx( microNdotH, aSharp );",
           "\tfloat dSpark = uOceanDetail > 0.5 ? sundialGgx( microNdotH, aSpark ) : 0.0;",
           "\tfloat crestGlint = 0.35 + 0.85 * crestFactor;",
-          "\tvec3 sunSpecular = vec3( 0.86, 0.27, 0.045 ) * ( dBroad * 0.055 )",
-          "\t\t+ vec3( 1.15, 0.58, 0.16 ) * ( dSharp * ( 0.028 + 0.018 * uOceanDetail ) * crestGlint )",
-          "\t\t+ vec3( 1.45, 1.12, 0.68 ) * ( dSpark * 0.0085 * crestGlint );",
-          "\tsunSpecular = min( sunSpecular, vec3( 2.45 ) );",
+          "\tvec3 sunSpecular = vec3( 0.86, 0.27, 0.045 ) * ( dBroad * 0.073 )",
+          "\t\t+ vec3( 1.15, 0.58, 0.16 ) * ( dSharp * ( 0.013 + 0.009 * uOceanDetail ) * crestGlint )",
+          "\t\t+ vec3( 1.45, 1.12, 0.68 ) * ( dSpark * 0.0035 * crestGlint );",
+          "\t// Roll off all channels together to keep gold in the brightest glints.",
+          "\tsunSpecular *= uGlintIntensity * uOceanSunPower / ( 1.0 + sunSpecular.r * 0.21 );",
           "\t// 4) Organic shoreline surge foam, grounded aerated wake & sparse open-sea whitecaps.",
           "\tfloat totalFroth = 0.0;",
           "\tfloat aeratedWake = 0.0;",
@@ -3617,10 +3636,21 @@ export function buildSundialShipGeometry() {
 
 // ===== Sub-builders =====
 
+// Match the four vertex swells for local splash geometry. The horizontal pinch
+// is sub-grid, so sample in world XZ and leave a few cm of clearance for foam.
+export function sundialWaveLift(x, z, t) {
+  const fade = 1 - THREE.MathUtils.smoothstep(Math.sqrt(x*x + z*z), 62, 132);
+  const w1 = Math.exp(Math.sin(( 0.8480*x + 0.5300*z)*0.165 + t*1.05) - 1);
+  const w2 = Math.exp(Math.sin((-0.4650*x + 0.8853*z)*0.275 - t*1.32) - 1);
+  const w3 = Math.exp(Math.sin(( 0.2420*x - 0.9703*z)*0.460 + t*1.72) - 1);
+  const w4 = Math.exp(Math.sin((-0.8750*x - 0.4841*z)*0.780 - t*2.25) - 1);
+  return fade * OCEAN.waveScale * ((w1-.5)*.54 + (w2-.5)*.34 + (w3-.5)*.17 + (w4-.5)*.08);
+}
+
 /**
  * Ocean (with multi-directional crossing swells, golden-hour Fresnel reflection, and
  * broken sun-path specular), sun disc + halo, sculpted cloud sky dome, island silhouettes
- * with settlement lights, distant wind turbines, V-wing gulls, waterline sea-mist, and
+ * with settlement lights, distant wind turbines, V-wing gulls, and
  * wave contact at the station supports.
  *
  * @param {THREE.Scene} scene
@@ -3628,6 +3658,7 @@ export function buildSundialShipGeometry() {
  * @param {typeof CONFIG.booth} booth
  * @returns {{ group: THREE.Group, sky: THREE.Mesh, sunDir: THREE.Vector3,
  *   update: (timeMs: number) => void, waterMat: THREE.Material | null,
+ *   surfaceLift: (x: number, z: number) => number,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
@@ -3665,6 +3696,8 @@ function buildSeascape(scene, circumR, booth) {
     positions.setXY(i, stretch(positions.getX(i)), stretch(positions.getY(i)));
     waterGeo.attributes.uv.setXY(i, positions.getX(i) / WATER_SIZE + 0.5, positions.getY(i) / WATER_SIZE + 0.5);
   }
+  // Share the dome canvas and its mip chain. No reflection target or extra pass.
+  const skyTex = buildSkyTexture();
   const foamMap = buildOceanDetailTexture();
   ownedTextures.push(foamMap);
   // * Dielectric deep marine ocean (F0 = 0.02 via IOR 1.333). No tangent-space normalMap on the
@@ -3672,48 +3705,34 @@ function buildSeascape(scene, circumR, booth) {
   // * eliminating per-pixel dFdx/dFdy cotangent-frame overhead while raising ripple sharpness.
   const waterMatRaw = createPhysicalMaterial({
     color: 0x05141d,
-    roughness: lowQ ? 0.24 : 0.14,
+    roughness: lowQ ? 0.28 : OCEAN.roughness,
     metalness: 0.0,
     ior: 1.333,
     envMapIntensity: getMaterialEnvMapIntensity() * 0.22,
   });
   waterMatRaw.userData.envMapIntensityScale = 0.22;
-  // * Own the envMap, the clampFloorEnv pattern from arena.js. Materials that merely inherit
-  // * scene.environment ignore envMapIntensity (three r152+, see scene.js), so the 0.58 above
-  // * was inert design intent. Assigning it here makes that scale a live knob.
-  // * This is a ONE-SHOT: refreshSceneEnvironmentMaterials reapplies intensity but never
-  // * assigns envMap, so a miss here fails silently forever. Safe because the caller sets
-  // * scene.environment (:2705) before it calls buildSeascape (:2708).
+  // Own the material environment to respect its reduced specular intensity.
   if (scene.environment) waterMatRaw.envMap = scene.environment;
   const boothLegsVec = new THREE.Vector3(
     circumR * COS_HALF + booth.gapDistance + booth.rampLength + booth.platformDepth / 2,
     booth.platformDepth / 2 - 0.4, booth.platformWidth / 2 - 0.4,
   );
   const webGpuTsl = getWebGpuTsl();
+  const oceanOptions = {
+    sunDir, detail: lowQ ? 0 : 1, stationRadius: circumR,
+    foamMap, skyMap: skyTex, boothLegs: boothLegsVec,
+    sunDistance: SUN_DISTANCE, sunHeight: SUN_HEIGHT, tuning: OCEAN,
+  };
   let waterMat;
   let oceanUniforms;
   if (webGpuTsl?.createSundialOceanTsl) {
-    const built = webGpuTsl.createSundialOceanTsl(waterMatRaw, {
-      sunDir,
-      detail: lowQ ? 0.0 : 1.0,
-      stationRadius: circumR,
-      foamMap,
-      boothLegs: boothLegsVec,
-      sunDistance: SUN_DISTANCE,
-      sunHeight: SUN_HEIGHT,
-    });
+    const built = webGpuTsl.createSundialOceanTsl(waterMatRaw, oceanOptions);
     waterMat = built.material;
     oceanUniforms = built.oceanUniforms;
     waterMatRaw.dispose();
   } else {
     waterMat = waterMatRaw;
-    oceanUniforms = patchSundialOceanMaterial(waterMat, {
-      sunDir,
-      detail: lowQ ? 0.0 : 1.0,
-      stationRadius: circumR,
-      foamMap,
-      boothLegs: boothLegsVec,
-    });
+    oceanUniforms = patchSundialOceanMaterial(waterMat, oceanOptions);
   }
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
@@ -3724,7 +3743,6 @@ function buildSeascape(scene, circumR, booth) {
 
   // Sky dome — sculpted golden-hour cloud canvas, unlit, unfogged.
   const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, lowQ ? 24 : 36, lowQ ? 12 : 18);
-  const skyTex = buildSkyTexture();
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   const sky = new THREE.Mesh(skyGeo, skyMat);
   // The ocean corners extend outside the dome. Never let the dome cut the horizon.
@@ -4074,7 +4092,7 @@ function buildSeascape(scene, circumR, booth) {
 
     const gateGeo = buildSundialOrbitalGateGeometry();
     const gateTint = new Float32Array(gateGeo.attributes.position.count * 3);
-    const seaMist = new THREE.Color(0xe17952);
+    const waterfrontTint = new THREE.Color(0xe17952);
     const steel = new THREE.Color();
     for (let i = 0; i < gateGeo.attributes.position.count; i++) {
       const p = gateGeo.attributes.position;
@@ -4083,7 +4101,7 @@ function buildSeascape(scene, circumR, booth) {
       steel.multiplyScalar(0.78 + 0.3 * gateGeo.attributes.normal.getY(i) + 0.17 * Math.cos(a * 24));
       // The gate origin sits ten metres above the water. Tint solid steel so the ocean depth test resolves the waterline.
       const height = p.getY(i) + 10;
-      steel.lerp(seaMist, 1 - THREE.MathUtils.smoothstep(height, 0, 26));
+      steel.lerp(waterfrontTint, 1 - THREE.MathUtils.smoothstep(height, 0, 26));
       steel.toArray(gateTint, 3 * i);
     }
     gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 3));
@@ -4496,48 +4514,6 @@ function buildSeascape(scene, circumR, booth) {
     group.add(gulls);
   }
 
-  // Waterline golden sea-mist wisps — soft sunlit spray rising around the platform skirt
-  // (High/Medium only, 1 instanced draw call). Grounds the octagon in the moving ocean.
-  let seaMist = null;
-  let seaMistMat = null;
-  const seaMistStates = [];
-  if (!lowQ) {
-    const mistTex = buildSoftDiscTexture([
-      [0.0, "rgba(255,255,255,0.85)"],
-      [0.42, "rgba(255,255,255,0.34)"],
-      [0.78, "rgba(255,255,255,0.08)"],
-      [1.0, "rgba(255,255,255,0)"],
-    ]);
-    ownedTextures.push(mistTex);
-    const mistGeo = new THREE.PlaneGeometry(15, 5.2, 1, 1);
-    ownedGeometries.push(mistGeo);
-    seaMistMat = new THREE.MeshBasicMaterial({
-      color: 0xff8644,
-      map: mistTex,
-      transparent: true,
-      opacity: 0.06,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    ownedMaterials.push(seaMistMat);
-    const MIST_COUNT = 16;
-    const mistRng = makeCityRng(0x5ea91571);
-    seaMist = new THREE.InstancedMesh(mistGeo, seaMistMat, MIST_COUNT);
-    for (let i = 0; i < MIST_COUNT; i += 1) {
-      seaMistStates.push({
-        baseAngle: (i / MIST_COUNT) * Math.PI * 2 + (mistRng() - 0.5) * 0.16,
-        radius: circumR * (1.04 + mistRng() * 0.24),
-        baseY: WATER_Y + 1.4 + mistRng() * 1.4,
-        driftSpeed: 0.000018 + mistRng() * 0.000012,
-        bobPhase: mistRng() * Math.PI * 2,
-        scaleX: 0.8 + mistRng() * 0.65,
-        scaleY: 0.75 + mistRng() * 0.5,
-      });
-    }
-    group.add(seaMist);
-  }
-
   // * Stepped sunset budget — continuous sunDir/water; sun color + far decor stepped.
   let _lastSunStepMs = -1e9;
   let _lastDecorStepMs = -1e9;
@@ -4546,7 +4522,7 @@ function buildSeascape(scene, circumR, booth) {
 
   // Per-frame seascape animation — sun drift (mutates sunDir/sun/halo in place, zero
   // allocations; initZanzibarPlatform reads sunDir afterward to keep sunLight coherent),
-  // ocean wave phase, ripple-normal drift, rotor spin, gull orbits, mist.
+  // ocean wave phase, ripple-normal drift, rotor spin, gull orbits.
   function update(timeMs) {
     const azimuth = SUN_AZIMUTH + Math.sin(timeMs * SUN_DRIFT_SPEED) * SUN_DRIFT_AMPLITUDE_RAD;
     sunDir.set(Math.cos(azimuth), 0, Math.sin(azimuth));
@@ -4561,7 +4537,8 @@ function buildSeascape(scene, circumR, booth) {
     if (timeMs - _lastSunStepMs >= SUN_STEP_MS) {
       _lastSunStepMs = timeMs;
       const sunPulse = 0.92 + 0.08 * Math.sin(timeMs * 0.00055);
-      sunMat.color.setRGB(1.0 * sunPulse, 0.88 * sunPulse, 0.69 * sunPulse);
+      oceanUniforms.uOceanSunPower.value = sunPulse;
+      sunMat.color.setRGB(1.58 * sunPulse, 1.10 * sunPulse, 0.54 * sunPulse);
       haloMat.opacity = 0.28 + 0.08 * Math.sin(timeMs * 0.0007);
       outerHaloMat.opacity = 0.1 + 0.04 * Math.sin(timeMs * 0.00045 + 1.0);
       for (let i = 0; i < shaftMats.length; i += 1) {
@@ -4572,7 +4549,6 @@ function buildSeascape(scene, circumR, booth) {
         const base = shaftMats[i].userData.baseOpacity ?? 0.04;
         shaftMats[i].opacity = base * (0.85 + 0.15 * Math.sin(timeMs * 0.0006 + i));
       }
-      if (seaMistMat) seaMistMat.opacity = 0.055 + 0.015 * Math.sin(timeMs * 0.0005);
     }
 
     // * Per-frame, NOT in the 500 ms block above: this sine's period is 2π/0.0009 ≈ 7 s, so
@@ -4637,24 +4613,6 @@ function buildSeascape(scene, circumR, booth) {
         _dummy.rotation.order = "XYZ";
         gulls.instanceMatrix.needsUpdate = true;
       }
-      if (seaMist) {
-        for (let i = 0; i < seaMistStates.length; i += 1) {
-          const m = seaMistStates[i];
-          const a = m.baseAngle + timeMs * m.driftSpeed;
-          const bob = Math.sin(timeMs * 0.00055 + m.bobPhase);
-          _dummy.position.set(
-            Math.cos(a) * m.radius,
-            m.baseY + bob * 0.35,
-            Math.sin(a) * m.radius,
-          );
-          // Tangent-facing around the octagon skirt so mist reads as a soft atmospheric halo.
-          _dummy.rotation.set(0, -a + Math.PI / 2, 0);
-          _dummy.scale.set(m.scaleX, m.scaleY * (0.92 + 0.12 * bob), 1);
-          _dummy.updateMatrix();
-          seaMist.setMatrixAt(i, _dummy.matrix);
-        }
-        seaMist.instanceMatrix.needsUpdate = true;
-      }
     }
   }
 
@@ -4665,6 +4623,7 @@ function buildSeascape(scene, circumR, booth) {
     sunDir,
     update,
     waterMat,
+    surfaceLift: (x, z) => sundialWaveLift(x, z, oceanUniforms.uOceanTime.value),
     ownedGeometries,
     ownedMaterials,
     ownedTextures,
@@ -6586,19 +6545,20 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   setWaterDeathEnvironment({
     scene,
     waterY: WATER_Y,
+    surfaceLift: seascape.surfaceLift,
     waterMat: seascape.waterMat ?? null,
   });
 
   // Sun light tracks the seascape's sun disc direction (see buildSeascape's update) so
   // the lighting stays coherent with the drifting sunset visual each frame.
   // * Moodier golden hour: warmer key, cooler ground hemi, lower fill — longer "shadows".
-  const sunLight = new THREE.DirectionalLight(0xff9440, 1.95);
+  const sunLight = new THREE.DirectionalLight(SUNSET.key, SUNSET.intensity);
   sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
   scene.add(sunLight);
   const shadows = arenaShadows("zanzibar", sunLight, options);
-  const hemiLight = new THREE.HemisphereLight(0xffc39a, 0x627697, 0.92);
+  const hemiLight = new THREE.HemisphereLight(SUNSET.sky, SUNSET.ground, SUNSET.hemisphere);
   scene.add(hemiLight);
-  const ambient = new THREE.AmbientLight(0x67769e, 0.55);
+  const ambient = new THREE.AmbientLight(0x67769e, SUNSET.ambient);
   scene.add(ambient);
 
   // * Soft fill from the anti-sun side (cool teal) so carts get a moody rim without
@@ -6611,7 +6571,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   // * the one aim that grazes nothing. Pointing it 1.2 m up and off-centre, the same shape
   // * the precedent uses, holds a grazing angle across the deck instead of a flat-on wash.
   // * Both halves ADD light. Nothing here removes any.
-  const coolFill = new THREE.DirectionalLight(0x739ad9, 0.52);
+  const coolFill = new THREE.DirectionalLight(0x739ad9, SUNSET.rim);
   coolFill.position.copy(seascape.sunDir).multiplyScalar(-50).setY(18);
   // * The target has to be IN THE SCENE or its matrixWorld never updates and the light keeps
   // * aiming at the origin — three does not add it for you. Same two lines as the precedent,
@@ -6698,7 +6658,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
     shadows.update();
     sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
     // * Key intensity breathes with the seascape sun pulse (same slow period).
-    sunLight.intensity = 1.85 + 0.2 * Math.sin(timeMs * 0.00055);
+    sunLight.intensity = SUNSET.intensity + SUNSET.pulse * Math.sin(timeMs * 0.00055);
     coolFill.position.copy(seascape.sunDir).multiplyScalar(-50).setY(18);
     // * The centre light breathes with the station. It sat at a hard constant because its
     // * colour contract was owned by main.js and main.js never used it; the cycle lives here

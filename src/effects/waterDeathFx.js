@@ -68,6 +68,7 @@ const WATER_SPLASH = {
   opacity: 0.94,
   gravity: 19.5,
   streakSeconds: 0.042,
+  rippleOpacity: 0.24,
 };
 
 const MAX_ACTIVE_EFFECTS = 16; // hard cap — splash + overlays + burst layers can stack
@@ -147,7 +148,7 @@ function makeFoamTexture(ring) {
     const r = ring ? 42 + 3.5 * Math.sin(9 * a) + (rand() - 0.5) * 14 : 44 * Math.sqrt(rand());
     const x = 64 + r * Math.cos(a), y = 64 + r * Math.sin(a);
     const cutout = i >= 88 && i < 155;
-    const radius = i < 88 ? 3 + rand() * (ring ? 4 : 9) : 0.8 + rand() * (cutout ? 3.8 : 1.9);
+    const radius = i < 88 ? 2 + rand() * (ring ? 3 : 7) : 0.8 + rand() * (cutout ? 3.8 : 1.9);
     ctx.globalCompositeOperation = cutout ? "destination-out" : "source-over";
     ctx.fillStyle = i < 88 ? "rgba(202,229,230,0.46)" : "rgba(255,252,231,0.92)";
     ctx.beginPath();
@@ -172,23 +173,23 @@ function makeSprayStreakTexture() {
   grad.addColorStop(0.42, "rgba(250,255,255,0.86)");
   grad.addColorStop(0.8, "rgba(157,207,221,0.47)");
   grad.addColorStop(1, "rgba(148,196,217,0)");
-  for (let i = 0; i < 9; i++) {
-    const side = (i - 4) / 4;
-    const foot = 48 + side * 14;
-    const tip = 48 + side * 38 + rand() * 6 - 3;
-    const y = 18 + Math.abs(side) * 29 + rand() * 24;
-    const width = 3 + rand() * 5;
+  // Broken, diverging strands and detached beads. Leave transparent gaps at
+  // different heights so repeated fans never read as a row of straight jets.
+  for (let i = 0; i < 28; i++) {
+    const side = rand() * 2 - 1;
+    const foot = 48 + (rand() - 0.5) * 44;
+    const tip = 48 + side * 40;
+    const y = 4 + rand() ** 1.5 * 77 + Math.abs(side) * 12;
+    const width = 1.5 + rand() * 4.5;
+    const phase = rand() * Math.PI * 2;
     ctx.fillStyle = grad;
-    for (let row = Math.floor(y); row < 128; row++) {
-      const t = (128 - row) / (128 - y);
-      const x = foot + (tip - foot) * t * t;
-      const half = width * (1 - t) + 1;
-      ctx.fillRect(x - half, row, half * 2, 1);
-    }
-    ctx.fillStyle = "#fff8e5";
-    for (let j = 0; j < 4; j++) {
+    for (let row = 122; row > y; row -= 1.8 + rand() * 2) {
+      const t = (122 - row) / (122 - y);
+      if (rand() < t * t * .54) continue;
+      const x = foot + (tip - foot) * t + Math.sin(phase + t * 10) * 2.4;
+      const r = (width * (1 - t) + 1.25) * (.45 + rand() * .85);
       ctx.beginPath();
-      ctx.arc(tip + (rand() - 0.5) * 9, y - j * 4.8, 0.85 + rand() * 1.6, 0, Math.PI * 2);
+      ctx.arc(x + rand() * 3 - 1.5, row, r, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -256,13 +257,13 @@ function getWaterTextures() {
 function buildSplashCrownGeometry() {
   const pts = [
     new THREE.Vector2(0.82, 0.0),
-    new THREE.Vector2(0.92, 0.22),
-    new THREE.Vector2(1.08, 0.48),
-    new THREE.Vector2(1.28, 0.76),
-    new THREE.Vector2(1.5, 1.02),
-    new THREE.Vector2(1.66, 1.15),
+    new THREE.Vector2(0.87, 0.22),
+    new THREE.Vector2(0.94, 0.48),
+    new THREE.Vector2(1.03, 0.76),
+    new THREE.Vector2(1.14, 1.02),
+    new THREE.Vector2(1.27, 1.15),
   ];
-  return new THREE.LatheGeometry(pts, 28);
+  return new THREE.LatheGeometry(pts, 56);
 }
 
 // The rounded head catches the sun. The tapered tail fades to cool seawater.
@@ -297,7 +298,55 @@ function makeSprayMaterial() {
   });
 }
 
+function makeBubbleMaterial(lowQ) {
+  return new THREE.PointsMaterial({
+    map: getWaterTextures().bubble,
+    color: 0xfff6e8,
+    size: lowQ ? 0.14 : 0.2,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+  });
+}
+
 const _planeGeo = new THREE.PlaneGeometry(1, 1);
+
+// Single-sided sheets avoid a second transparent draw for every foam layer.
+// Local +Z points up after the plane's quarter turn about X.
+function surfaceSheet(material, disposables = null, divisions = 6) {
+  const geometry = new THREE.PlaneGeometry(1, 1, divisions, divisions);
+  const positions = geometry.attributes.position;
+  if (positions instanceof THREE.BufferAttribute) positions.setUsage(THREE.DynamicDrawUsage);
+  disposables?.push(geometry);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+function followSurface(mesh, centerLift) {
+  if (!mesh.visible || !env?.surfaceLift) return;
+  mesh.updateWorldMatrix(true, false);
+  const m = mesh.matrixWorld.elements;
+  const pos = mesh.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i);
+    const x = m[0]*u + m[4]*v + m[12], z = m[2]*u + m[6]*v + m[14];
+    pos.setZ(i, (env.surfaceLift(x, z) - centerLift) / m[9]);
+  }
+  pos.needsUpdate = true;
+}
+
+function followSwell(group, waterY) {
+  if (!env?.surfaceLift) return;
+  const { x, z } = group.position;
+  const lift = env.surfaceLift(x, z);
+  group.position.y = waterY + lift + 0.075;
+  for (const mesh of group.children) {
+    if (mesh.geometry instanceof THREE.PlaneGeometry) followSurface(mesh, lift);
+  }
+}
 const _splashCrownGeo = buildSplashCrownGeometry();
 const _waterStreakGeo = buildWaterStreakGeometry();
 
@@ -340,7 +389,7 @@ const WATER_PLUME_VERTEX_SHADER = /* glsl */ `
     vec3 radial = vec3(position.x, 0.0, position.z);
     vec3 rDir = length(radial) > 1e-4 ? normalize(radial) : vec3(1.0, 0.0, 0.0);
     vec3 displaced = position + rDir * (flare + ripple);
-    displaced.y += lobes * 0.07 * h * (1.0 - uMode * 0.3);
+    displaced.y += (lobes * 0.16 - 0.16) * h;
 
     vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
     vNormalView = normalize(normalMatrix * normal);
@@ -375,17 +424,18 @@ const WATER_PLUME_FRAGMENT_SHADER = /* glsl */ `
     float fresnel = pow(max(1.0 - ndotv, 1e-5), 1.9);
 
     // * Upward-scrolling aerated water streaks with high-contrast vertical foam ribbons.
-    vec2 flowUv = vec2(vUv.x * mix(10.0, 11.0, uMode) + uSeed * 0.3, vUv.y * 5.2 - uProgress * 6.8);
+    vec2 flowUv = vec2(vUv.x * mix(43.0, 49.0, uMode) + uSeed * 0.3, vUv.y * 5.2 - uProgress * 6.8);
     float froth = waterFroth(flowUv);
-    float fine = waterFroth(flowUv * 2.1 + vec2(2.1, -uProgress * 3.6));
+    float fine = waterFroth(flowUv * 3.6 + vec2(2.1, -uProgress * 3.6));
     float ribbons = 0.55 + 0.45 * sin(vUv.x * 6.2831853 * mix(8.0, 10.0, uMode) + froth * 3.2 + uSeed);
     float body = clamp(smoothstep(0.14, 0.92, froth * 0.58 + fine * 0.38 + ribbons * 0.22 + vCrest * 0.12), 0.0, 1.0);
 
     // * Lacy breaking top edge + soft waterline base blend (zero hard cylinder rim).
-    float topCutoff = mix(0.62, 0.55, uMode) + body * 0.38 - uProgress * 0.42;
-    float topMask = 1.0 - smoothstep(topCutoff - 0.14, topCutoff + 0.08, vUv.y);
-    float baseMask = smoothstep(0.0, 0.14, vUv.y);
-    float erode = smoothstep(uProgress * 0.65 - 0.12, uProgress * 0.65 + 0.28, body);
+    float topCutoff = 0.26 + 0.48 * body + 0.29 * vCrest - 0.25 * uProgress;
+    float topMask = 1.0 - smoothstep(topCutoff - 0.05, topCutoff + 0.02, vUv.y);
+    float baseMask = smoothstep(0.0, 0.095, vUv.y);
+    float threshold = 0.08 + 0.42 * vUv.y + 0.46 * uProgress;
+    float erode = smoothstep(threshold - 0.08, threshold + 0.08, body * 0.63 + fine * 0.37);
     float mask = topMask * baseMask * erode;
     if (mask < 0.01) discard;
 
@@ -395,7 +445,7 @@ const WATER_PLUME_FRAGMENT_SHADER = /* glsl */ `
     col = mix(col, uRimColor * 1.35, clamp(fresnel * 0.78 + uMode * 0.18, 0.0, 0.92));
     col = min(col * (0.95 + fresnel * 0.55), vec3(2.2));
 
-    float alpha = clamp(mask * uOpacity * (0.55 + fresnel * 0.55 + foamCap * 0.25), 0.0, 0.96);
+    float alpha = clamp(mask * uOpacity * (0.34 + fresnel * 0.44 + foamCap * 0.30), 0.0, 0.96);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -418,8 +468,8 @@ function makeWaterPlumeMaterial(baseColor, rimColor, seed, mode) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.NormalBlending,
     side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
     toneMapped: false,
     uniforms: {
       uProgress: { value: 0 },
@@ -728,18 +778,19 @@ function flushDelayedRipples(nowMs) {
  * @returns {THREE.ShaderMaterial}
  */
 function makeRippleOverlayMaterial(lowQ, intensity, color) {
+  const opacity = WATER_SPLASH.rippleOpacity * (0.5 + 0.5 * intensity);
   const tsl = getWebGpuTsl();
   if (tsl?.createWaterRippleOverlayTsl) {
-    return tsl.createWaterRippleOverlayTsl(lowQ, intensity, color);
+    return tsl.createWaterRippleOverlayTsl(lowQ, opacity, color);
   }
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+    side: THREE.FrontSide,
     uniforms: {
       uProgress: { value: 0 },
-      uIntensity: { value: 0.55 + intensity * 0.55 },
+      uIntensity: { value: opacity },
       uColor: { value: color.clone() },
       uBands: { value: lowQ ? 2.0 : 4.0 },
       // * 1 = full Shadertoy-style caustic lace; 0 = ring crests only (low quality).
@@ -790,12 +841,12 @@ function makeRippleOverlayMaterial(lowQ, intensity, color) {
           float phase = clamp(uProgress * 1.15 - i * 0.12, 0.0, 1.0);
           float ringR = phase;
           float band = abs(d - ringR);
-          float width = 0.035 + i * 0.012 + phase * 0.02;
+          float width = 0.012 + i * 0.004 + phase * 0.009;
           float crest = exp(-band * band / (width * width));
           // * Trailing half-crest for thickness (mul, not pow — avoids undefined pow(neg, 2.0)).
           float trailOff = band - width * 1.4;
           float trail = exp(-(trailOff * trailOff) / (width * width * 2.5)) * 0.35;
-          rings += (crest + trail) * (1.0 - phase) * (1.0 - i * 0.18);
+          rings = max(rings, (crest + trail) * (1.0 - phase) * (1.0 - i * 0.18));
         }
         // * Inner damp so the center isn't a solid glow after the crest leaves.
         rings *= smoothstep(0.0, 0.12, d) * disc;
@@ -810,11 +861,10 @@ function makeRippleOverlayMaterial(lowQ, intensity, color) {
           caust = pow(max(field, 1e-5), 2.4) * spokes * rings;
         }
 
-        float energy = rings + caust * 0.85;
-        float alpha = clamp(energy * uIntensity * (1.0 - uProgress * 0.55), 0.0, 1.0);
-        vec3 col = uColor * (0.7 + rings * 0.8 + caust * 0.9);
-        // * Cool white hotspots on caustic peaks.
-        col = mix(col, vec3(0.85, 0.95, 1.0), clamp(caust * 0.35, 0.0, 1.0));
+        // Let the actual wave normals carry the light. Leave only thin foam crests.
+        float energy = rings * 0.48 + caust * 0.78;
+        float alpha = clamp(energy * uIntensity * (1.0 - uProgress), 0.0, 0.5);
+        vec3 col = mix(uColor, vec3(1.0, 0.93, 0.78), min(caust, 1.0));
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -841,15 +891,14 @@ function spawnRippleOverlay(scene, x, y, z, intensity, neonHex = 0xc8e8ff) {
   const lowQ = isLowQualityMode();
   const startMs = performance.now();
   const durationMs = 1400 + intensity * 600;
-  const endScale = 6.5 + intensity * 5.5;
+  const endScale = (6.5 + intensity * 5.5) * WATER_SPLASH.scale;
 
   _tmpColor.setHex(neonHex).lerp(_rippleTintColor, 0.65);
 
   const mat = makeRippleOverlayMaterial(lowQ, intensity, _tmpColor);
 
-  const mesh = new THREE.Mesh(_planeGeo, mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, y + 0.03, z);
+  const mesh = surfaceSheet(mat);
+  mesh.position.set(x, y + 0.06, z);
   mesh.scale.setScalar(0.8);
   // * Avoid z-fighting with foam rings slightly above.
   mesh.renderOrder = 2;
@@ -862,16 +911,19 @@ function spawnRippleOverlay(scene, x, y, z, intensity, neonHex = 0xc8e8ff) {
       const e = 1 - (1 - t) * (1 - t) * (1 - t) * (1 - t);
       mat.uniforms.uProgress.value = t;
       mesh.scale.setScalar(0.8 + (endScale - 0.8) * e);
+      followSurface(mesh, 0);
       return t < 1;
     },
     teardown() {
       scene.remove(mesh);
+      mesh.geometry.dispose();
       mat.dispose();
     },
   });
 }
 
-/** @type {{ scene: THREE.Scene, waterY: number, waterMat?: THREE.Material | null } | null} */
+/** @typedef {{ scene: THREE.Scene, waterY: number, waterMat?: THREE.Material | null, surfaceLift?: (x: number, z: number) => number }} WaterEnvironment */
+/** @type {WaterEnvironment | null} */
 let env = null;
 
 /** @type {Set<ReturnType<typeof setTimeout>>} */
@@ -948,11 +1000,9 @@ function ensureSecondaryPool() {
       color: _foamWhite,
       transparent: true,
       opacity: 0,
-      side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const ring = new THREE.Mesh(_planeGeo, ringMat);
-    ring.rotation.x = -Math.PI / 2;
+    const ring = surfaceSheet(ringMat, disposables, 2);
     ring.visible = false;
     group.add(ring);
 
@@ -1133,6 +1183,9 @@ function updateSecondaryPool(nowMs) {
     dirtyDrops = true;
     const e = easeOutQuart(t);
     slot.ring.scale.setScalar((0.4 + 1.15 * e) * slot.scale);
+    followSurface(slot.ring, 0);
+    const lift = env.surfaceLift?.(slot.x, slot.z) ?? 0;
+    slot.plume.position.y = waterY + lift + 0.03;
     slot.ringMat.opacity = WATER_SPLASH.opacity * 0.62 * (1 - t) * (1 - t * 0.35);
 
     const rise = t < 0.28 ? t / 0.28 : Math.max(0, 1 - (t - 0.28) / 0.72);
@@ -1147,6 +1200,7 @@ function updateSecondaryPool(nowMs) {
     for (let j = 0; j < SECONDARY_DROPS_PER_SLOT; j += 1) {
       const d = slot.drops[j];
       composeDroplet(d, elapsed * 0.001, waterY + 0.02, dropFade);
+      _arcMat.elements[13] += lift;
       secondaryPool.dropMesh.setMatrixAt(baseInstance + j, _arcMat);
       secondaryPool.dropMesh.setColorAt(baseInstance + j, slot.tint);
     }
@@ -1175,7 +1229,7 @@ const active = [];
  * When `waterMat` is provided, impact ripples inject concentric normal crests into
  * the ocean shader so the plane itself distorts (not just overlay rings).
  *
- * @param {{ scene: THREE.Scene, waterY: number, waterMat?: THREE.Material | null } | null} params
+ * @param {WaterEnvironment | null} params
  * @returns {void}
  */
 export function setWaterDeathEnvironment(params) {
@@ -1186,6 +1240,12 @@ export function setWaterDeathEnvironment(params) {
   clearRippleSlots();
   waterRippleUniforms = null;
   waterRippleHasOceanShader = false;
+  if (_bubbleAnchor) {
+    _bubbleAnchor.removeFromParent();
+    _bubbleAnchor.geometry.dispose();
+    _bubbleAnchor.material.dispose();
+    _bubbleAnchor = null;
+  }
   if (!params) {
     env = null;
     return;
@@ -1349,7 +1409,7 @@ function createSurfaceFoam(group, count, delay, reduced, disposables) {
     const mat = new THREE.MeshBasicMaterial({
       map, color: _foamWhite, transparent: true, opacity: 0, depthWrite: false,
     });
-    const mesh = new THREE.Mesh(_planeGeo, mat);
+    const mesh = surfaceSheet(mat, disposables, 2);
     mesh.rotation.set(-Math.PI / 2, 0, angle);
     mesh.visible = false;
     group.add(mesh);
@@ -1447,11 +1507,9 @@ function spawnSplash(x, z, intensity) {
       color: _foamWhite,
       transparent: true,
       opacity: 0,
-      side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(_planeGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = surfaceSheet(mat, disposables);
     mesh.scale.setScalar(spec.start);
     group.add(mesh);
     rings.push({ mesh, mat, ...spec });
@@ -1465,11 +1523,9 @@ function spawnSplash(x, z, intensity) {
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const disc = new THREE.Mesh(_planeGeo, discMat);
-  disc.rotation.x = -Math.PI / 2;
+  const disc = surfaceSheet(discMat, disposables);
   disc.position.y = 0.01;
   disc.scale.setScalar(0.8);
   group.add(disc);
@@ -1592,7 +1648,7 @@ function spawnSplash(x, z, intensity) {
       } else {
         crownMesh.visible = true;
         const crownRise = crownT < 0.28 ? easeOutCubic(crownT / 0.28) : Math.max(0, 1 - (crownT - 0.28) / 0.72);
-        const crownRadius = 1.0 + easeOutQuart(crownT) * (1.15 + intensity * 0.75);
+        const crownRadius = 0.9 + easeOutQuart(crownT) * (0.80 + intensity * 0.42);
         const crownHeight = (0.18 + crownRise * (.88 + intensity * .26)) * (reduced ? 0.8 : 1);
         crownMesh.scale.set(crownRadius, crownHeight, crownRadius);
         crownMat.uniforms.uProgress.value = crownT;
@@ -1600,6 +1656,7 @@ function spawnSplash(x, z, intensity) {
       }
 
       foam(elapsed);
+      followSwell(group, waterY);
       drops.step(elapsed);
 
       return t < 1;
@@ -1629,13 +1686,12 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   const tex = getWaterTextures();
   playWaterDeathBoom();
 
-  // * Stronger surface distortion for depth charges + multi-band overlay.
+  // One foam overlay shared by both pulses to keep the center clear.
   pushSurfaceRipple(x, z, 1.15, 2800);
   // * Secondary delayed pulse (shock returns to surface) — frame-driven, not setTimeout.
   scheduleSurfaceRipple(220, x, z, 0.55, 1600);
   if (active.length >= MAX_ACTIVE_EFFECTS) return;
   spawnRippleOverlay(scene, x, waterY, z, 1.0, neonHex);
-  spawnRippleOverlay(scene, x, waterY, z, 0.7, 0xffe0c0);
   if (active.length >= MAX_ACTIVE_EFFECTS) return;
 
   const group = new THREE.Group();
@@ -1661,10 +1717,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
   });
-  const bloom = new THREE.Mesh(_planeGeo, bloomMat);
-  bloom.rotation.x = -Math.PI / 2;
+  const bloom = surfaceSheet(bloomMat, disposables);
   bloom.scale.setScalar(1.2);
   group.add(bloom);
   disposables.push(bloomMat);
@@ -1677,10 +1731,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
   });
-  const residual = new THREE.Mesh(_planeGeo, residualMat);
-  residual.rotation.x = -Math.PI / 2;
+  const residual = surfaceSheet(residualMat, disposables);
   residual.position.y = 0.01;
   residual.scale.setScalar(1.5);
   group.add(residual);
@@ -1704,10 +1756,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(_planeGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = surfaceSheet(mat, disposables);
     mesh.position.y = 0.02;
     mesh.scale.setScalar(spec.start);
     group.add(mesh);
@@ -1756,8 +1806,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       mat,
       delayMs: 30 + i * 20,
       lifeMs: 560 + Math.random() * 240,
-      peakH: (1.35 + Math.random() * 0.55) * (reduced ? 0.78 : 1),
-      peakW: 0.65 + Math.random() * 0.45,
+      peakH: (1.03 + Math.random() * 0.92) * (reduced ? 0.78 : 1),
+      peakW: 0.55 + Math.random() * 0.69,
       baseX: Math.cos(a) * r,
       baseZ: Math.sin(a) * r,
       outVx: Math.cos(a) * (1.8 + Math.random() * 1.4) * (reduced ? 0.65 : 1),
@@ -1772,11 +1822,9 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     color: _foamWhite,
     transparent: true,
     opacity: 0,
-    side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const boil = new THREE.Mesh(_planeGeo, boilMat);
-  boil.rotation.x = -Math.PI / 2;
+  const boil = surfaceSheet(boilMat, disposables);
   boil.position.y = 0.04;
   boil.scale.setScalar(1);
   group.add(boil);
@@ -1804,16 +1852,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   }
   const bubbleGeo = new THREE.BufferGeometry();
   bubbleGeo.setAttribute("position", new THREE.BufferAttribute(bubblePositions, 3));
-  const bubbleMat = new THREE.PointsMaterial({
-    map: tex.bubble,
-    color: 0xfff6e8,
-    size: lowQ ? 0.14 : 0.2,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.NormalBlending,
-    depthWrite: false,
-  });
+  const bubbleMat = makeBubbleMaterial(lowQ);
   const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
   group.add(bubbles);
   disposables.push(bubbleMat, bubbleGeo);
@@ -1838,11 +1877,9 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       color: _foamWhite,
       transparent: true,
       opacity: 0,
-      side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(_planeGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = surfaceSheet(mat, disposables);
     mesh.position.y = 0.035;
     mesh.scale.setScalar(spec.start);
     group.add(mesh);
@@ -1905,7 +1942,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         geyser.visible = true;
         const gT = Math.min(1, Math.max(0, gLocal));
         const gRise = gT < 0.26 ? easeOutCubic(gT / 0.26) : Math.max(0, 1 - (gT - 0.26) / 0.74);
-        const gRad = 1.15 + easeOutQuart(gT) * (reduced ? 0.85 : 1.2);
+        const gRad = 1.05 + easeOutQuart(gT) * (reduced ? 0.66 : 0.94);
         const gH = (0.22 + gRise * 1.10) * (reduced ? 0.8 : 1);
         geyser.scale.set(gRad, gH, gRad);
         geyserMat.uniforms.uProgress.value = gT;
@@ -1952,6 +1989,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         f.mesh.scale.setScalar(f.start + (f.end - f.start) * e);
         f.mat.opacity = WATER_SPLASH.opacity * f.peak * (1 - lt) * (1 - lt * 0.35);
       }
+
+      followSwell(group, waterY);
 
       // Bubbles with slight lateral wobble.
       const pos = bubbleGeo.attributes.position;
@@ -2029,16 +2068,21 @@ export function updateWaterDeathFx(allCarts, now, dt) {
 
 /** @type {THREE.Group | null} */
 let _programWarmupGroup = null;
+/** @type {THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | null} */
+let _bubbleAnchor = null;
+
+// Compile the delayed bubble sprite during Sundial's existing warmup draw.
+function warmBubblePipeline(group) {
+  if (!env || _bubbleAnchor) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  _bubbleAnchor = new THREE.Points(geo, makeBubbleMaterial(isLowQualityMode()));
+  group.add(_bubbleAnchor);
+}
 
 /**
- * Parks a live ripple-overlay ShaderMaterial in the scene (invisible —
- * renderer.compile() traverses invisible objects, render skips them).
- *
- * Splash teardowns dispose their materials; at refcount zero three.js deletes the
- * GL program, so the next water death recompiles the ripple shader synchronously —
- * a mid-round hitch. The anchor keeps the program referenced forever. The splash's
- * sprite/points/basic archetypes are covered by the shatter warmup (shared program
- * cache); only the ripple shader source is unique to this module.
+ * Retain the splash programs between impacts. The loading draw temporarily
+ * reveals this group at zero scale so both renderers compile the live variants.
  *
  * @param {THREE.Scene} scene
  * @returns {void}
@@ -2047,6 +2091,7 @@ export function installWaterFxProgramWarmup(scene) {
   if (!scene) return;
   if (_programWarmupGroup) {
     if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
+    warmBubblePipeline(_programWarmupGroup);
     return;
   }
   const tex = getWaterTextures();
@@ -2082,9 +2127,9 @@ export function installWaterFxProgramWarmup(scene) {
     map: tex.foamRing,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
   })));
 
+  warmBubblePipeline(group);
   _programWarmupGroup = group;
   scene.add(group);
 }

@@ -649,8 +649,8 @@ export const CONFIG = {
         shadows: [0, 0, 0], highlights: [0, 0, 0],
       },
       zanzibar: {
-        contrast: 0.145, shadowLift: 0.018, midtones: -0.009, saturation: 1.035,
-        shadows: [-0.033, 0.008, 0.05], highlights: [0.034, 0.012, -0.032],
+        contrast: 0.18, shadowLift: 0.014, midtones: 0.008, saturation: 1.115,
+        shadows: [-0.012, 0.003, 0.025], highlights: [0.051, 0.022, -0.044],
       },
       rooftop: {
         contrast: 0.16, shadowLift: 0.024, midtones: 0.015, saturation: 1.075,
@@ -757,8 +757,8 @@ export const CONFIG = {
       },
       zanzibar: {
         color: 0xff5a22, // sunset ember — melts ocean seamlessly into sunset horizon
-        // * Slightly denser than Classic — Sundial is the mood arena (golden-hour haze).
-        density: 0.00355,
+        // The angular horizon blend carries the distant sunset on both renderers.
+        density: 0.00285,
       },
       rooftop: {
         // * Night Shift deep night-city navy — single-sourced with createNightShiftAtmosphere

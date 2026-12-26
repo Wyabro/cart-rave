@@ -142,6 +142,42 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     expect(scene.getObjectByName("waterSplashCrown")).toBeUndefined();
   });
 
+  it("drapes foam over moving swells without changing the trigger plane, then releases the grids", () => {
+    let level = 0.55;
+    const surfaceLift = (x, z) => level + 0.09 * x - 0.04 * z;
+    setWaterDeathEnvironment({ scene, waterY: -6, surfaceLift });
+    spawnWaterDeathBurst(1, 1, 0xffcc66);
+    spawnSecondarySplash({ x: 2, z: -1 });
+    const now = performance.now();
+    const grids = new Set();
+    const released = new Set();
+    for (const ms of [200, 340]) {
+      updateWaterDeathFx([], now + ms, 0.016);
+      expect(getWaterDeathSurfaceY()).toBe(-6);
+      scene.updateMatrixWorld(true);
+      let sheets = 0;
+      scene.traverseVisible(obj => {
+        if (!(obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry)) return;
+        sheets++;
+        expect(obj.material.side).toBe(THREE.FrontSide);
+        const geo = obj.geometry;
+        if (!grids.has(geo)) geo.addEventListener("dispose", () => released.add(geo));
+        grids.add(geo);
+        const pos = geo.attributes.position;
+        for (const i of [0, Math.floor(pos.count / 2), pos.count - 1]) {
+          const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          const clearance = p.y - (-6 + surfaceLift(p.x, p.z));
+          expect(clearance).toBeGreaterThan(0);
+          expect(clearance).toBeLessThan(0.15);
+        }
+      });
+      expect(sheets).toBeGreaterThan(3);
+      level = -0.43;
+    }
+    setWaterDeathEnvironment(null);
+    expect(released.size).toBe(grids.size);
+  });
+
   it("follows the same gravity arc through skipped frames and fades on re-entry", () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
@@ -243,6 +279,9 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     const childCountBefore = scene.children.length;
     installWaterFxProgramWarmup(scene);
     expect(scene.children.length).toBe(childCountBefore);
+    expect(warmup.children.filter(obj => obj.isPoints)).toHaveLength(1);
+    setWaterDeathEnvironment(null);
+    expect(warmup.children.some(obj => obj.isPoints)).toBe(false);
   });
 
   it("guards every GLSL pow() across waterDeathFx.js against negative/zero bases and guards atan(0,0)", () => {
