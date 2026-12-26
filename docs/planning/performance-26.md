@@ -8,7 +8,7 @@
 | Arena driving | All 30 arena and preset combinations passed. Six extra Low runs confirmed faster loading. |
 | Full rounds | Ten minutes, including Play Again on two arenas. One 50.9 ms frame. No frame over 100 ms. |
 | Campaign | All 21 High cases passed. All 18 handoffs reached the expected arena and accepted input. |
-| Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls and time to first drive. Shorter construction hitches, training load, opening video latency and less powerful hardware remain open. |
+| Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls. [Arena construction](#arena-construction-follow-up) covers the next 270 ms hitch. Shorter gaps, training load, opening video latency and less powerful hardware remain open. |
 
 The local interactive results are in `.diag-captures/perf26/index.html`. The tables below retain the results if local captures are removed.
 
@@ -83,7 +83,35 @@ I also timed both mirror draws within the same frames, alternating their order. 
 
 Starting Solo while the idle shaders were linking also reached GO and accepted input. That run had a 331 ms gap before the click and a 175 ms maximum during loading. The cart moved 24.5 m. On High the five other arenas each completed a six-second driving check with zero reported errors. The longest driving frame across those five checks was 28.6 ms. Cart Rave also completed short Low and Ultra checks with zero reported errors.
 
-**Still visible.** Arena construction can hold a frame for roughly 270 ms before the shader batches start. The separate training screen still took about 4.3 seconds to open. These results cover the local browser build. Packaged Electron and lower-end hardware need separate measurements for this follow-up.
+**At the end of PERF-27**, arena construction could hold a frame for roughly 270 ms before the shader batches started. The separate training screen still took about 4.3 seconds to open. These results cover the local browser build. Packaged Electron and lower-end hardware need separate measurements for this follow-up.
+
+## Arena construction follow-up
+
+**PERF-28. Cart Rave's 273 ms cold High hitch fell to 149 ms.** The longest gap anywhere between the buttons appearing and starting Solo fell to 169 ms. Both figures are medians of three fresh launches per build.
+
+Chrome spent 265 ms in one GPU process task finishing 2D canvas work, including five graphics pipeline compilations. The longest overlapping renderer main thread task was 6.8 ms. Three canvases now request CPU backing with `willReadFrequently` when drawing the deck record, speaker inset and pit-wall normal map once. The longest GPU task in that interval measured 110 ms in the follow-up trace. The GPU still renders the same textures at full size. Drawing commands, shaders, scene content, load gates and countdown timing are unchanged.
+
+| High, Cart Rave | PERF-27 | PERF-28 |
+| --- | ---: | ---: |
+| Construction hitch, three menu runs | 263 / 273 / 301 ms | 152 / 149 / 147 ms |
+| Worst menu gap, three runs | 263 / 273 / 301 ms | 178 / 160 / 169 ms |
+| World initialization to shader start, median | 922 ms | 811 ms |
+| Launch to backdrop ready, median | 5.81 s | 5.55 s |
+| Solo click to GO after menu, median | 7.30 s | 7.09 s |
+| Launch to GO after menu, median | 15.19 s | 14.76 s |
+| Launch to GO via Customize, one pair | 15.43 s | 15.36 s |
+| Immediate Solo click to GO, median | 9.37 s | 9.18 s |
+| Launch to GO with immediate Solo, median | 11.30 s | 10.35 s |
+
+**Where stalls remain.** The first gap during shader preparation grew from about 90 to 160 ms. The longest gap across that whole phase changed from 165 to 160 ms at the median. One instrumented trace also saw a later 358 ms gap that did not repeat in the three normal menu runs. With Customize open, the construction gap fell from 269 to 148 ms. The biggest loading gap on immediate Solo went from 276 to 225 ms at the median. That route bypasses idle preparation.
+
+**Load time varied.** The first menu pair was 14 ms slower to backdrop and 264 ms slower to GO. The other two pairs were faster. Immediate Solo launch to GO ranged from 10.31–12.44 s before and 10.30–11.72 s after. No extra wait was added. These samples support a smaller hitch without a consistent load penalty. The exact time saved will vary.
+
+**Visual check.** Replayed the same canvas drawing operations with both backing choices and swapped the textures in the same frame. Across four 1920 × 1080 views, the largest mean absolute difference was 0.0079 on a 0–255 scale per RGBA channel. Some edge pixels differed slightly. The local slider at `.diag-captures/perf26/arena28-results.html` compares the menu, booth, record and pit wall.
+
+**Method and verification.** Used the production builds at `1c9e5d15` and PERF-28 on the RTX 4090, headless Chrome 159, High at full scale. Each run started a new browser profile. System and driver caches stayed intact. Swapped build order between runs. The menu route waits two seconds after backdrop readiness before opening Solo. Each of the 14 launches reached gameplay and drove at least 33 m without reported errors. The separate 15-second High drive recorded a 10.7 ms p95 and 25 ms maximum frame. Build, size, typecheck, drive review and all four replay fixtures passed. Two tests timed out under load on the first QA run. All 4,561 tests passed with eight workers and unchanged timeouts.
+
+Local evidence in `.diag-captures/perf26/` includes `ref28m1–3` and `end28m1–3`, `ref28c2` and `end28c`, `ref28q2–4` and `end28q`, `end28q3–4`, the `p28base` and `final28trace` traces, `final28pair.json` and `drive28.json`.
 
 ## What changed
 

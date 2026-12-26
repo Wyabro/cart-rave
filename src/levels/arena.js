@@ -131,7 +131,9 @@ function buildPitSurfaceTextures() {
   const normalCanvas = document.createElement("canvas");
   normalCanvas.width = size;
   normalCanvas.height = size;
-  const nCtx = normalCanvas.getContext("2d");
+  // Prefer CPU backing for these bevels and the two booth gradients below.
+  // They are baked once. A cold GPU raster flush here stalls menu frames.
+  const nCtx = normalCanvas.getContext("2d", { willReadFrequently: true });
 
   const roughCanvas = document.createElement("canvas");
   roughCanvas.width = size;
@@ -1027,7 +1029,7 @@ function buildDeckRecordTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const c = size / 2;
   const rng = makeArenaRng(0xdec0de);
 
@@ -1639,7 +1641,7 @@ function buildSpeakerSideTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 256;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (ctx) {
     ctx.fillStyle = "#687184";
     ctx.beginPath();
