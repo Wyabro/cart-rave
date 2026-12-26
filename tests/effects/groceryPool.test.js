@@ -11,6 +11,7 @@ const colliderCalls = [];
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", () => {
   class MockGLTFLoader {
     setDRACOLoader() {}
+    setMeshoptDecoder() {}
     async loadAsync(url) {
       const group = new THREE.Group();
       // * Distinct non-cube box (width=0.2, height=0.6, depth=0.2) so cylinder(hy, max(hx, hz)) is verifiable.

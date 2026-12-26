@@ -107,7 +107,8 @@ describe("BASKET-QA-04 progressive fill and exact spill identity", () => {
   const raveCart = (points, ids, appliedFillLevel = null) => ({
     slot: 0, basketId: "rave-crew", lifeCargoPoints: points, hasSpilled: false,
     visibleItemIds: ids, themedAppliedFillLevel: appliedFillLevel ?? (points <= 0 ? 0 : points >= 8 ? 3 : points < 4 ? 1 : 2),
-    themedVisible: points > 0,
+    themedVisible: points > 0, themedBaseVisible: points > 0,
+    themedOffsetY: points <= 0 || points >= 8 ? 0 : points < 4 ? -0.03 : -0.015,
   });
   const groceryCart = (points, count) => ({
     slot: 1, basketId: "groceries", lifeCargoPoints: points, hasSpilled: false,
@@ -176,20 +177,15 @@ describe("BASKET-QA-07 independent ART-13 layouts", () => {
     expect(Object.keys(ART13_BASKET_LAYOUTS).sort()).toEqual([...BASKET_QA_COLLECTION_IDS].sort());
   });
 
-  it.each([
-    ["breakfast-of-champions", ["Slot1", "Slot3", "Slot4", "Slot5"], ["Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8"]],
-    ["claw-machine", ["Slot1", "Slot3", "Slot4"], ["Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7"]],
-    ["clean-up", ["Slot1", "Slot2", "Slot3", "Slot4", "Slot9", "Slot10"], ["Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot9", "Slot10", "Slot11", "Slot12"]],
-    ["desert-loot", ["Slot1", "Slot2", "Slot3", "Slot4"], ["Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8", "Slot9"]],
-    ["jackpot", ["Slot0", "Slot2", "Slot5", "Slot7", "Slot9", "Slot10"], ["Slot0", "Slot1", "Slot2", "Slot3", "Slot5", "Slot6", "Slot7", "Slot9", "Slot10", "Slot11", "Slot12", "Slot13"]],
-    ["night-shift", ["Slot0", "Slot3", "Slot5", "Slot6"], ["Slot0", "Slot2", "Slot3", "Slot5", "Slot6", "Slot7", "Slot8", "Slot9"]],
-  ])("%s uses approved starting and medium stage membership, not first-N", (basketId, starting, medium) => {
-    expect(expectedBasketStage(basketId, 3).items).toEqual(starting);
-    expect(expectedBasketStage(basketId, 5).items).toEqual(medium);
+  it.each(BASKET_QA_COLLECTION_IDS.filter((id) => id !== "groceries"))("%s fills 4, 8, then 12 toys", (basketId) => {
+    const all = expectedBasketStage(basketId, 8).items;
+    expect(new Set(all).size).toBe(12);
     expect(expectedBasketStage(basketId, 0).items).toEqual([]);
-    expect(expectedBasketStage(basketId, 3).offsetY).toBe(-0.018);
-    expect(expectedBasketStage(basketId, 5).offsetY).toBe(0.012);
-    expect(expectedBasketStage(basketId, 8).offsetY).toBe(0.065);
+    expect(expectedBasketStage(basketId, 3).items).toEqual(all.slice(0, 4));
+    expect(expectedBasketStage(basketId, 5).items).toEqual(all.slice(0, 8));
+    expect(expectedBasketStage(basketId, 3).offsetY).toBe(-0.03);
+    expect(expectedBasketStage(basketId, 5).offsetY).toBe(-0.015);
+    expect(expectedBasketStage(basketId, 8).offsetY).toBe(0);
   });
 
   it("validates exact mounted IDs, authored height and decorative visibility", () => {
@@ -225,7 +221,7 @@ describe("BASKET-QA-07 independent ART-13 layouts", () => {
     const expected = expectedBasketStage("jackpot", 8).items;
     const preview = {
       basketId: "jackpot", visibleItemIds: expected, themedVisible: true,
-      themedAppliedFillLevel: 3, themedOffsetY: 0.065, themedBaseVisible: true, wrapperCount: 1,
+      themedAppliedFillLevel: 3, themedOffsetY: 0, themedBaseVisible: true, wrapperCount: 1,
     };
     expect(validateBasketPreview(preview, "jackpot").passed).toBe(true);
     expect(validateBasketPreview({ ...preview, wrapperCount: 2 }, "jackpot").passed).toBe(false);

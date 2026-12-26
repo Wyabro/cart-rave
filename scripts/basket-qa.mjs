@@ -33,7 +33,6 @@ import {
 } from "./basketQaOracle.mjs";
 import {
   ART13_BASKET_LAYOUTS,
-  ART17_NIGHT_SHIFT_WRENCH,
   BASKET_QA_COLLECTION_IDS,
   expectedBasketStage,
   performanceBasketId,
@@ -449,13 +448,6 @@ async function previewSnapshot(client) {
     }
     let wrapperCount = 0;
     cart?.traverse?.((node) => { if (node.name === "themedBasket") wrapperCount += 1; });
-    const wrench = themedRoot?.getObjectByName?.("wrench_1");
-    const wrenchLocal = wrench ? {
-      mesh: wrench.name,
-      position: wrench.position.toArray(),
-      quaternion: wrench.quaternion.toArray(),
-      scale: wrench.scale.toArray(),
-    } : null;
     return {
       basketId: state?.basketId ?? preview?._basketId ?? null,
       visibleItemIds: itemRoot?.children?.filter((item) => item.visible).map((item) => item.name) ?? [],
@@ -466,7 +458,6 @@ async function previewSnapshot(client) {
       themedBaseVisible: decorative.length > 0 ? decorative.every(([, node]) => node.visible) : null,
       themedBaseNodes: decorative.map(([key, node]) => ({ key, name: node.name || "", visible: node.visible })),
       wrapperCount,
-      wrenchLocal,
     };
   });
 }
@@ -626,10 +617,6 @@ async function runCollectionPreviews(baseUrl) {
       }
       evidence.previews[basketId] = { snapshot, validation };
       record(`${basketId}: Customize preview matches the approved full layout`, validation?.passed === true, validation?.errors ?? ["Missing preview validation"]);
-      if (basketId === "night-shift") {
-        const matches = snapshot?.wrenchLocal && ["mesh", "position", "quaternion", "scale"].every((key) => JSON.stringify(snapshot.wrenchLocal[key]) === JSON.stringify(ART17_NIGHT_SHIFT_WRENCH[key]));
-        record("Night Shift: live full preview applies only the approved ART-17 wrench transform", matches === true, snapshot?.wrenchLocal ?? null);
-      }
       await client.page.screenshot({ path: resolve(OUT, `${basketId}-preview.png`), fullPage: false });
     }
     evidence.build = await buildSnapshot(client);

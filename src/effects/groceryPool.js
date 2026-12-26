@@ -12,6 +12,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { CONFIG } from "../config.js";
@@ -60,8 +61,8 @@ const BALL_COLLIDER_RESTITUTION = 0.48;
  * * Prevents extreme-aspect-ratio models (baguette) from being paper-thin. */
 const MIN_GROCERY_DIM = 0.06;
 
-// * These runtime GLBs are Draco+WebP compressed (npm run compress:groceries);
-// * uncompressed masters live in art/models/groceries/.
+// * Built with the other baskets (npm run build:baskets). The painted originals in
+// * public/models/groceries/ still dress the campaign scenes.
 const MODEL_DEFS = GROCERY_DEFINITIONS;
 
 /**
@@ -276,6 +277,7 @@ function getLoader() {
   if (!_loader) {
     _loader = new GLTFLoader();
     _loader.setDRACOLoader(getSharedDracoLoader());
+    _loader.setMeshoptDecoder(MeshoptDecoder);
   }
   return _loader;
 }
