@@ -76,8 +76,8 @@ function scene(name,seconds,boost){
   prop(8.22,8.432,.52,-13,1.12);
   // Silence for Gary's unfinished list and the cut to Dennis.
   cue("rolling",17.03,1.43,.44,-23,1.21,.06,.1);
-  prop(17.39,35.99,.37,-15,1.08);
-  prop(17.526,15.1,.38,-14,1.22);
+  prop(17.39,35.99,.37,-19,1.08);
+  prop(17.526,15.1,.38,-19,1.22);
   save();
 }
 {
@@ -89,8 +89,10 @@ function scene(name,seconds,boost){
   // Four alternating strokes of the roller. The last wipe squeaks on Thursday.
   for(const [i,speed] of [1,.87,1.14,.94].entries()){
     const t=4+i*.92;
-    prop(t,30.46+i*.69,.92,i===1?-22:-19,speed,.16,.23);
-    prop(t,17.81+i*.54,.9,-26,speed*.8,.18,.16);
+    // Ease the brush back while Gary singles out Thursday.
+    const duck=i===0?2:6;
+    prop(t,30.46+i*.69,.92,(i===1?-22:-19)-duck,speed,.16,.23);
+    prop(t,17.81+i*.54,.9,-26-duck,speed*.8,.18,.16);
   }
   prop(7.615,33.967,.331,-14,1.09);
   prop(7.94,50.07,.26,-17,.95);

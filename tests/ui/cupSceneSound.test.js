@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { managerBeats } from "../../src/ui/managerShots.js";
 import { Howler } from "howler";
 import { audioStore } from "../../src/stores/audioStore.js";
 import { cupShots } from "../../src/ui/cupShots.js";
@@ -41,6 +43,38 @@ async function load(scene, context = {}) {
   await prepareCupVoices(shots, new AbortController().signal);
   return shots;
 }
+
+// Ogg Opus stores the final sample position and decoder pre-skip at 48 kHz.
+// Check the actual files too. Mocked decodeAudioData cannot detect a long
+// replacement take that would shift the next picture and its effects.
+function duration(name) {
+  const bytes = readFileSync("public/sounds/cup/" + name + ".opus");
+  const header = bytes.indexOf("OpusHead");
+  const last = bytes.lastIndexOf("OggS");
+  expect(header, name).toBeGreaterThan(0);
+  expect(bytes[last + 5] & 4, name).toBe(4);
+  return (Number(bytes.readBigUInt64LE(last + 6)) - bytes.readUInt16LE(header + 10)) / 48000;
+}
+
+it("fits the Chapter 1 dialogue and effects to the original picture on both podium branches", () => {
+  const scenes = [
+    ["opening", "orientation"], ["expression"], ["principle"], ["award"], ["road"],
+    ["travel", "lift"], ["refreshments"], ["gary", "dennis"], ["gary", "dennis", 2],
+    ["manager"], ["late"],
+  ];
+  const lines = new Set();
+  for (const [scene, track = scene, rank = 1] of scenes) {
+    const shots = scene === "manager" ? managerBeats() : cupShots(scene, { rank, levelId: "rooftop", imitation: 3 });
+    const total = shots.reduce((sum, shot) => sum + shot.duration, 0);
+    expect(duration(track + "-effects"), scene).toBeCloseTo(total, 5);
+    for (const shot of shots) {
+      if (!shot.line) continue;
+      lines.add(shot.line);
+      expect(shot.at + duration(shot.line) + .27, shot.line).toBeLessThanOrEqual(shot.duration);
+    }
+  }
+  expect(lines.size).toBe(34);
+});
 
 it("loads a single shared effects track only for the active Chapter 1 scene", async () => {
   for (const [scene, context, name] of [
