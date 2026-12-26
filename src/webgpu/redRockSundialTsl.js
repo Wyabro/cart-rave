@@ -935,7 +935,7 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
 // ===========================================================================
 
 /**
- * 6. Sundial Station animated sunset ocean with 6 crossing swells, shoreline pillar/booth
+ * 6. Sundial Station animated sunset ocean with curved wind swells, shoreline pillar/booth
  * wake foam, dusk Fresnel reflection, broken golden sun-path glint, AND integrated
  * 4-slot impact ripples (`waterDeathFx.js`).
  *
@@ -947,6 +947,7 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
  *   foamMap: THREE.Texture | null,
  *   skyMap: THREE.Texture,
  *   tuning: { waveScale: number, rippleStrength: number, glintIntensity: number },
+ *   swells: typeof import("../levels/zanzibarPlatform.js").SUNDIAL_SWELLS,
  *   boothLegs: THREE.Vector3,
  *   sunDistance: number,
  *   sunHeight: number,
@@ -977,30 +978,38 @@ export function createSundialOceanTsl(srcMat, opts) {
     uRipple3: uniform(new THREE.Vector4(0, 0, -1000, 0)),
   };
 
-  // * 4-wave Gerstner/trochoidal vertex displacement (local +Z maps to world +Y).
+  // Mirror sundialSwellsGLSL. Build the node graph once from the level's
+  // wavelengths, then bend the geometry and reflection field together.
+  /** @param {import("three/webgpu").Node<"vec2">} p */
+  const bendWaves = (p) => {
+    const bendPhase = vec2(
+      dot(p, vec2(0.074, 0.105)).sub(u.uOceanTime.mul(0.31)),
+      dot(p, vec2(-0.142, 0.047)).add(u.uOceanTime.mul(0.43)),
+    );
+    const pw = p.add(sin(bendPhase).mul(vec2(2.85, 2.15)));
+    return { pw, bendPhase };
+  };
+  /** @param {import("three/webgpu").Node<"vec2">} pw @param {typeof opts.swells[number]} wave */
+  const waveAt = (pw, wave) => {
+    const d = vec2(wave.dx, wave.dz);
+    const ph = dot(pw, d).mul(wave.k).sub(u.uOceanTime.mul(wave.speed)).add(wave.phase);
+    return { d, w: exp(sin(ph).sub(1.0)), cosine: cos(ph) };
+  };
   mat.positionNode = Fn(() => {
     const seaP = vec2(positionLocal.x, positionLocal.y.negate());
-    const seaDamp = float(1.0).sub(smoothstep(62.0, 132.0, length(seaP))).mul(u.uWaveScale);
-    const ph1 = dot(seaP, vec2(0.8480, 0.5300)).mul(0.165).add(u.uOceanTime.mul(1.05));
-    const ph2 = dot(seaP, vec2(-0.4650, 0.8853)).mul(0.275).sub(u.uOceanTime.mul(1.32));
-    const ph3 = dot(seaP, vec2(0.2420, -0.9703)).mul(0.460).add(u.uOceanTime.mul(1.72));
-    const ph4 = dot(seaP, vec2(-0.8750, -0.4841)).mul(0.780).sub(u.uOceanTime.mul(2.25));
-    const w1 = exp(sin(ph1).sub(1.0));
-    const w2 = exp(sin(ph2).sub(1.0));
-    const w3 = exp(sin(ph3).sub(1.0));
-    const w4 = exp(sin(ph4).sub(1.0));
-    const lift = w1.sub(0.5).mul(0.54)
-      .add(w2.sub(0.5).mul(0.34))
-      .add(w3.sub(0.5).mul(0.17))
-      .add(w4.sub(0.5).mul(0.08));
-    const pinch = vec2(0.8480, 0.5300).mul(cos(ph1).mul(0.16))
-      .add(vec2(-0.4650, 0.8853).mul(cos(ph2).mul(0.11)))
-      .add(vec2(0.2420, -0.9703).mul(cos(ph3).mul(0.05)));
-    return vec3(
-      positionLocal.x.sub(pinch.x.mul(seaDamp)),
-      positionLocal.y.add(pinch.y.mul(seaDamp)),
-      positionLocal.z.add(lift.mul(seaDamp)),
-    );
+    const radius = length(seaP);
+    const { pw } = bendWaves(seaP);
+    /** @type {import("three/webgpu").Node<"float">} */
+    let lift = float(0.0);
+    /** @type {import("three/webgpu").Node<"vec2">} */
+    let pinch = vec2(0.0, 0.0);
+    for (const wave of opts.swells) {
+      const { d, w, cosine } = waveAt(pw, wave);
+      const amplitude = float(1.0).sub(smoothstep(wave.start, wave.end, radius)).mul(wave.height);
+      lift = lift.add(w.sub(0.5).mul(amplitude));
+      pinch = pinch.add(d.mul(cosine.mul(amplitude).mul(0.27)));
+    }
+    return positionLocal.add(vec3(pinch.x.negate(), pinch.y, lift).mul(u.uWaveScale));
   })();
 
   const ggx = (/** @type {any} */ ndh, /** @type {any} */ alpha) => {
@@ -1009,7 +1018,7 @@ export function createSundialOceanTsl(srcMat, opts) {
     return a2.div(max(d.mul(d).mul(3.14159265), 1e-8));
   };
 
-  /** Shared 4-wave trochoidal + dual rotated spectral capillary detail + gated impact ripples. */
+  /** Wind swells, capillary detail and gated impact ripples. */
   const evalOcean = () => {
     const p = positionWorld.xz;
     const t = u.uOceanTime;
@@ -1021,49 +1030,30 @@ export function createSundialOceanTsl(srcMat, opts) {
     const midFade = float(1.0).sub(smoothstep(110.0, 365.0, camDist));
     const nearFade = float(1.0).sub(smoothstep(42.0, 240.0, camDist));
 
-    // Wave 1
-    const d1 = vec2(0.8480, 0.5300);
-    const ph1 = dot(p, d1).mul(0.165).add(t.mul(1.05));
-    const w1 = exp(sin(ph1).sub(1.0));
-    const s1 = d1.mul(cos(ph1).mul(w1).mul(0.235));
-    const pw1 = p.sub(s1.mul(1.35));
-
-    // Wave 2
-    const d2 = vec2(-0.4650, 0.8853);
-    const ph2 = dot(pw1, d2).mul(0.275).sub(t.mul(1.32));
-    const w2 = exp(sin(ph2).sub(1.0));
-    const s2 = d2.mul(cos(ph2).mul(w2).mul(0.195));
-    const pw2 = pw1.sub(s2.mul(1.15));
-
-    // Wave 3
-    const d3 = vec2(0.2420, -0.9703);
-    const ph3 = dot(pw2, d3).mul(0.460).add(t.mul(1.72));
-    const w3 = exp(sin(ph3).sub(1.0));
-    const s3 = d3.mul(cos(ph3).mul(w3).mul(0.150).mul(midFade));
-    const pw3 = pw2.sub(s3.mul(0.85));
-
-    // Wave 4
-    const d4 = vec2(-0.8750, -0.4841);
-    const ph4 = dot(pw3, d4).mul(0.780).sub(t.mul(2.25));
-    const w4 = exp(sin(ph4).sub(1.0));
-    const w4Fade = u.uOceanDetail.mul(midFade);
-    const s4 = d4.mul(cos(ph4).mul(w4).mul(0.108).mul(w4Fade));
-
-    let slope = /** @type {any} */ (s1.add(s2).add(s3).add(s4).mul(u.uWaveScale));
-    const crest = w1.sub(0.44).mul(0.72)
-      .add(w2.sub(0.44).mul(0.54))
-      .add(w3.sub(0.44).mul(0.36).mul(midFade))
-      .add(w4.sub(0.44).mul(0.22).mul(w4Fade));
+    const { pw, bendPhase } = bendWaves(p);
+    let slope = /** @type {any} */ (vec2(0.0, 0.0));
+    /** @type {import("three/webgpu").Node<"float">} */
+    let crest = float(0.0);
+    for (const [i, wave] of opts.swells.entries()) {
+      const { d, w, cosine } = waveAt(pw, wave);
+      const fade = i < 2 ? float(1.0) : i < 4 ? midFade : midFade.mul(u.uOceanDetail);
+      slope = slope.add(d.mul(cosine.mul(w).mul(wave.slope).mul(fade)));
+      crest = crest.add(w.sub(0.44).mul(wave.height).mul(fade));
+    }
+    const bendSlope = slope.mul(cos(bendPhase)).mul(vec2(2.85, 2.15));
+    slope = slope.add(vec2(0.074, 0.105).mul(bendSlope.x)).add(vec2(-0.142, 0.047).mul(bendSlope.y));
+    const detailP = pw.sub(slope.mul(1.25));
+    slope = slope.mul(u.uWaveScale);
 
     let microSlope = /** @type {any} */ (vec2(0.0, 0.0));
     let foamNoise = /** @type {any} */ (vec2(0.5, 0.5));
     if (opts.foamMap) {
-      const uvA = pw3.mul(0.063).add(vec2(-0.047, 0.028).mul(t));
+      const uvA = detailP.mul(0.063).add(vec2(-0.047, 0.028).mul(t));
       const detA = texture(opts.foamMap, uvA);
       const nA = detA.rg.sub(0.5).mul(2.0);
       const pRot = vec2(
-        pw3.x.mul(0.7986).sub(pw3.y.mul(0.6018)),
-        pw3.x.mul(0.6018).add(pw3.y.mul(0.7986)),
+        detailP.x.mul(0.7986).sub(detailP.y.mul(0.6018)),
+        detailP.x.mul(0.6018).add(detailP.y.mul(0.7986)),
       );
       const uvB = pRot.mul(0.192).add(nA.mul(0.034)).add(vec2(-0.062, -0.027).mul(t));
       const detB = texture(opts.foamMap, uvB);
@@ -1072,7 +1062,7 @@ export function createSundialOceanTsl(srcMat, opts) {
         nBrot.x.mul(0.7986).add(nBrot.y.mul(0.6018)),
         nBrot.x.mul(-0.6018).add(nBrot.y.mul(0.7986)),
       );
-      const fineUV = pw3.mul(0.46).add(nB.mul(0.025)).add(vec2(-0.12, 0.08).mul(t));
+      const fineUV = detailP.mul(0.46).add(nB.mul(0.025)).add(vec2(-0.12, 0.08).mul(t));
       const fine = texture(opts.foamMap, fineUV).rg.mul(2.0).sub(1.0);
       const capillary = float(1.0).sub(smoothstep(18.0, 90.0, camDist))
         .mul(detA.b.mul(0.5).add(0.75)).mul(u.uOceanDetail);
@@ -1111,7 +1101,7 @@ export function createSundialOceanTsl(srcMat, opts) {
     const totalSlope = slope.add(ripSlope);
     const baseN = normalize(vec3(totalSlope.x.negate(), float(1.0), totalSlope.y.negate()));
     const baseMicroN = normalize(baseN.add(vec3(microSlope.x.negate(), float(0.0), microSlope.y.negate())));
-    const crestFactor = smoothstep(-0.52, 0.68, crest);
+    const crestFactor = smoothstep(-0.52, 0.68, crest.add(foamNoise.x.sub(0.5).mul(0.48)));
 
     // * Fold 8 corner piles and 4 booth leg groups into one octant.
     const sector = vec2(max(abs(p.x), abs(p.y)), min(abs(p.x), abs(p.y)));

@@ -193,6 +193,26 @@ const OCEAN = {
   rippleStrength: 0.88,
   glintIntensity: 1.1,
 };
+// A spread of wavelengths travelling with the coastal breeze. Use the same
+// phase, height and outer fade for the mesh, its reflections and impact foam.
+// The short chop leaves the mesh first as vertex spacing grows offshore.
+export const SUNDIAL_SWELLS = [
+  // heading°, length m, phase, height m, normal strength, fade start/end m
+  [-16, 37.3, 0.83, 0.44, 0.184, 66, 132],
+  [-59, 27.1, 3.52, 0.35, 0.168, 60, 111],
+  [-34, 19.6, 5.77, 0.26, 0.148, 54,  94],
+  [  9, 14.2, 2.04, 0.16, 0.122, 47,  76],
+  [-73, 10.7, 4.31, 0.11, 0.104, 38,  62],
+  [-26,  8.3, 0.27, 0.07, 0.083, 29,  52],
+].map(([angle, wavelength, phase, height, slope, start, end]) => {
+  const k = 2 * Math.PI / wavelength;
+  const heading = angle * Math.PI / 180;
+  return {
+    dx: Math.cos(heading), dz: Math.sin(heading), k, speed: Math.sqrt(6.7 * k),
+    phase, height, slope, start, end,
+  };
+});
+
 const SUNSET = {
   key: 0xffa24b, intensity: 1.94, pulse: 0.14,
   sky: 0xffc08a, ground: 0x646d90, hemisphere: 0.86,
@@ -2116,6 +2136,34 @@ export function getZanzibarFloorColliderSpec(circumR) {
   };
 }
 
+// Expand the small wave table once at shader construction. Both stages sample
+// the same curved wavefronts. Only the surface lighting keeps offshore chop.
+function sundialSwellsGLSL(vertex) {
+  const chunks = [`
+    vec2 bendPhase = vec2(dot(p, vec2(0.074, 0.105)) - t * 0.31,
+                          dot(p, vec2(-0.142, 0.047)) + t * 0.43);
+    vec2 pw = p + sin(bendPhase) * vec2(2.85, 2.15);
+  `];
+  for (const [i, wave] of SUNDIAL_SWELLS.entries()) {
+    const { dx, dz, k, speed, phase, height, slope, start, end } = wave;
+    const lightFade = i < 2 ? "1.0" : i < 4 ? "midFade" : "midFade * detail";
+    const fade = vertex ? `1.0 - smoothstep(${start}.0, ${end}.0, radius)` : lightFade;
+    const accumulate = vertex
+      ? `lift += (w - 0.5) * ${height} * fade;
+         pinch += d * (cos(ph) * ${height} * 0.27 * fade);`
+      : `slope += d * (cos(ph) * w * ${slope} * fade);
+         crest += (w - 0.44) * ${height} * fade;`;
+    chunks.push(`{
+      vec2 d = vec2(${dx}, ${dz});
+      float ph = dot(pw, d) * ${k} - t * ${speed} + ${phase};
+      float w = exp(sin(ph) - 1.0);
+      float fade = ${fade};
+      ${accumulate}
+    }`);
+  }
+  return chunks.join("\n");
+}
+
 /**
  * Injects multi-directional crossing ocean swells, grazing golden-hour Fresnel sky
  * reflections, sparkling broken sun-path specular, and subtle waterline wave-lap foam
@@ -2174,26 +2222,18 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
       .replace(
         "#include <project_vertex>",
         [
-          // 4 physical Gerstner/trochoidal swells (local +Z maps to world +Y after -PI/2 X rotation).
-          "vec2 seaP = vec2(transformed.x, -transformed.y);",
-          "float seaDamp = uWaveScale * (1.0 - smoothstep(62.0, 132.0, length(seaP)));",
-          "if (seaDamp > 0.001) {",
-          "\tfloat ph1 = dot(seaP, vec2(0.8480, 0.5300)) * 0.165 + uOceanTime * 1.05;",
-          "\tfloat ph2 = dot(seaP, vec2(-0.4650, 0.8853)) * 0.275 - uOceanTime * 1.32;",
-          "\tfloat ph3 = dot(seaP, vec2(0.2420, -0.9703)) * 0.460 + uOceanTime * 1.72;",
-          "\tfloat ph4 = dot(seaP, vec2(-0.8750, -0.4841)) * 0.780 - uOceanTime * 2.25;",
-          "\tfloat w1 = exp(sin(ph1) - 1.0);",
-          "\tfloat w2 = exp(sin(ph2) - 1.0);",
-          "\tfloat w3 = exp(sin(ph3) - 1.0);",
-          "\tfloat w4 = exp(sin(ph4) - 1.0);",
-          "\tfloat lift = (w1 - 0.5) * 0.54 + (w2 - 0.5) * 0.34 + (w3 - 0.5) * 0.17 + (w4 - 0.5) * 0.08;",
-          "\tvec2 pinch = vec2(0.8480, 0.5300) * (cos(ph1) * 0.16)",
-          "\t\t+ vec2(-0.4650, 0.8853) * (cos(ph2) * 0.11)",
-          "\t\t+ vec2(0.2420, -0.9703) * (cos(ph3) * 0.05);",
-          "\ttransformed.x -= pinch.x * seaDamp;",
-          "\ttransformed.y += pinch.y * seaDamp;",
-          "\ttransformed.z += lift * seaDamp;",
-          "}",
+          // Local +Z maps to world +Y after the plane rotates by -PI/2.
+          `{
+            vec2 p = vec2(transformed.x, -transformed.y);
+            float radius = length(p);
+            if (radius < ${SUNDIAL_SWELLS[0].end}.0) {
+              float t = uOceanTime;
+              float lift = 0.0;
+              vec2 pinch = vec2(0.0);
+              ${sundialSwellsGLSL(true)}
+              transformed += vec3(-pinch.x, pinch.y, lift) * uWaveScale;
+            }
+          }`,
           "#include <project_vertex>",
           "\tvOceanWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
         ].join("\n"),
@@ -2223,53 +2263,19 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\tfloat d = ndh * ndh * ( a2 - 1.0 ) + 1.0;",
           "\treturn a2 / max( 3.14159265 * d * d, 1e-8 );",
           "}",
-          "// 4-wave trochoidal swells with wave-on-wave slope advection + dual rotated spectral detail.",
+          "// Bent wind swells with three scales of capillary detail.",
           "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail, out vec2 microSlope, out vec2 foamNoise ) {",
           "\tfloat farDamp = 1.0 - smoothstep( 145.0, 425.0, camDist );",
           "\tfloat midFade = 1.0 - smoothstep( 110.0, 365.0, camDist );",
           "\tfloat nearFade = 1.0 - smoothstep( 42.0, 240.0, camDist );",
-          "\tvec2 pw = p;",
-          "\tvec2 slope = vec2( 0.0 );",
-          "\tfloat crest = 0.0;",
-          "\t// Wave 1 — primary long golden-hour swell",
-          "\t{",
-          "\t\tvec2 d1 = vec2( 0.8480, 0.5300 );",
-          "\t\tfloat ph = dot( pw, d1 ) * 0.165 + t * 1.05;",
-          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
-          "\t\tvec2 s1 = d1 * ( cos( ph ) * w * 0.235 );",
-          "\t\tslope += s1;",
-          "\t\tcrest += ( w - 0.44 ) * 0.72;",
-          "\t\tpw -= s1 * 1.35;",
-          "\t}",
-          "\t// Wave 2 — oblique cross swell (creates crisp 3D diamond peaks)",
-          "\t{",
-          "\t\tvec2 d2 = vec2( -0.4650, 0.8853 );",
-          "\t\tfloat ph = dot( pw, d2 ) * 0.275 - t * 1.32;",
-          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
-          "\t\tvec2 s2 = d2 * ( cos( ph ) * w * 0.195 );",
-          "\t\tslope += s2;",
-          "\t\tcrest += ( w - 0.44 ) * 0.54;",
-          "\t\tpw -= s2 * 1.15;",
-          "\t}",
-          "\t// Wave 3 — medium wind swell",
-          "\t{",
-          "\t\tvec2 d3 = vec2( 0.2420, -0.9703 );",
-          "\t\tfloat ph = dot( pw, d3 ) * 0.460 + t * 1.72;",
-          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
-          "\t\tvec2 s3 = d3 * ( cos( ph ) * w * 0.150 * midFade );",
-          "\t\tslope += s3;",
-          "\t\tcrest += ( w - 0.44 ) * 0.36 * midFade;",
-          "\t\tpw -= s3 * 0.85;",
-          "\t}",
-          "\t// Wave 4 — brisk counter chop (skipped on Low)",
-          "\tif ( detail > 0.5 ) {",
-          "\t\tvec2 d4 = vec2( -0.8750, -0.4841 );",
-          "\t\tfloat ph = dot( pw, d4 ) * 0.780 - t * 2.25;",
-          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
-          "\t\tslope += d4 * ( cos( ph ) * w * 0.108 * midFade );",
-          "\t\tcrest += ( w - 0.44 ) * 0.22 * midFade;",
-          "\t}",
-          "\t// Dual rotated periodic Fourier capillary normals + reusable organic foam channels.",
+          "    vec2 slope = vec2(0.0);",
+          "    float crest = 0.0;",
+          sundialSwellsGLSL(false),
+          // Differentiate the bend too, so highlights turn with each crest.
+          "    vec2 bendSlope = slope * cos(bendPhase) * vec2(2.85, 2.15);",
+          "    slope += vec2(0.074, 0.105) * bendSlope.x + vec2(-0.142, 0.047) * bendSlope.y;",
+          "    pw -= slope * 1.25;",
+          "    slope *= uWaveScale;",
           "\tmicroSlope = vec2( 0.0 );",
           "\tfoamNoise = vec2( 0.5, 0.5 );",
           "\tif ( uHasOceanDetail > 0.5 ) {",
@@ -2296,11 +2302,11 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\t\t} else {",
           "\t\t\tmicroSlope = nA * ( 0.14 * midFade );",
           "\t\t}",
-          "\t\tslope = slope * uWaveScale + detailS * uRippleStrength;",
+          "\t\tslope += detailS * uRippleStrength;",
           "\t}",
           "\tmicroSlope *= uRippleStrength;",
           "\tfloat distScale = 0.30 + 0.70 * farDamp;",
-          "\treturn vec3( slope * distScale, crest );",
+          "\treturn vec3( slope * distScale, crest + (foamNoise.x - 0.5) * 0.48 );",
           "}",
         ].join("\n"),
       )
@@ -3636,15 +3642,21 @@ export function buildSundialShipGeometry() {
 
 // ===== Sub-builders =====
 
-// Match the four vertex swells for local splash geometry. The horizontal pinch
-// is sub-grid, so sample in world XZ and leave a few cm of clearance for foam.
+// The ripple and foam vertices only need height. As on the mesh, slowly
+// drifting currents bend the crests without frame-to-frame randomness.
 export function sundialWaveLift(x, z, t) {
-  const fade = 1 - THREE.MathUtils.smoothstep(Math.sqrt(x*x + z*z), 62, 132);
-  const w1 = Math.exp(Math.sin(( 0.8480*x + 0.5300*z)*0.165 + t*1.05) - 1);
-  const w2 = Math.exp(Math.sin((-0.4650*x + 0.8853*z)*0.275 - t*1.32) - 1);
-  const w3 = Math.exp(Math.sin(( 0.2420*x - 0.9703*z)*0.460 + t*1.72) - 1);
-  const w4 = Math.exp(Math.sin((-0.8750*x - 0.4841*z)*0.780 - t*2.25) - 1);
-  return fade * OCEAN.waveScale * ((w1-.5)*.54 + (w2-.5)*.34 + (w3-.5)*.17 + (w4-.5)*.08);
+  const radius = Math.sqrt(x*x + z*z);
+  if (radius >= SUNDIAL_SWELLS[0].end) return 0;
+  const px = x + 2.85 * Math.sin(0.074*x + 0.105*z - 0.31*t);
+  const pz = z + 2.15 * Math.sin(-0.142*x + 0.047*z + 0.43*t);
+  let lift = 0;
+  for (const wave of SUNDIAL_SWELLS) {
+    if (radius >= wave.end) continue;
+    const phase = (wave.dx*px + wave.dz*pz) * wave.k - wave.speed*t + wave.phase;
+    const fade = 1 - THREE.MathUtils.smoothstep(radius, wave.start, wave.end);
+    lift += (Math.exp(Math.sin(phase) - 1) - 0.5) * wave.height * fade;
+  }
+  return lift * OCEAN.waveScale;
 }
 
 /**
@@ -3683,14 +3695,14 @@ function buildSeascape(scene, circumR, booth) {
   // Shared live sun direction — mutated in place in update() and read by the ocean shader.
   const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
 
-  // Ocean plane — 4-wave Gerstner/trochoidal swells + packed spectral capillary detail atlas.
-  // Concentrate vertices in the near-field swell zone (0..120 m) while dropping ~44% of total tris.
+  // Keep the same triangle count but spend more of it on the first 55 m.
+  // Offshore the short waves are carried by the normal shading alone.
   const segments = lowQ ? 48 : 84;
   const waterGeo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, segments, segments);
   const positions = waterGeo.attributes.position;
   const stretch = (n) => {
     const t = n / (WATER_SIZE / 2);
-    return 78 * t + (WATER_SIZE / 2 - 78) * (t ** 5);
+    return 82 * t + (WATER_SIZE / 2 - 82) * (t ** 9);
   };
   for (let i = 0; i < positions.count; i++) {
     positions.setXY(i, stretch(positions.getX(i)), stretch(positions.getY(i)));
@@ -3721,7 +3733,7 @@ function buildSeascape(scene, circumR, booth) {
   const oceanOptions = {
     sunDir, detail: lowQ ? 0 : 1, stationRadius: circumR,
     foamMap, skyMap: skyTex, boothLegs: boothLegsVec,
-    sunDistance: SUN_DISTANCE, sunHeight: SUN_HEIGHT, tuning: OCEAN,
+    sunDistance: SUN_DISTANCE, sunHeight: SUN_HEIGHT, tuning: OCEAN, swells: SUNDIAL_SWELLS,
   };
   let waterMat;
   let oceanUniforms;
