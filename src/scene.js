@@ -5,6 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { syncHighAO } from "./highAmbientOcclusion.js";
 import { aimReflections, reflectionCapture } from "./graphics/arenaLighting.js";
+import "./graphics/fillLights.js";
 import { installLightingShaders } from "./graphics/lightingShaders.js";
 import { syncArenaLighting } from "./graphics/lightingPass.js";
 import { syncMotionBlur, wantsMotionBlur } from "./graphics/motionBlur.js";

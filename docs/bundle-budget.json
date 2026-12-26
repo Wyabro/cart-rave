@@ -1,19 +1,19 @@
 {
   "_doc": "Committed byte budget for the INITIAL DOWNLOAD SET (entry module + all modulepreloads) of dist/index.html. Keys are hash-stripped chunk names. gzip is a stable proxy only — Cloudflare serves brotli, so it is NOT wire bytes. Regenerate with `npm run size:update`. Tool + gate rules: tools/bundle-budget.mjs.",
   "_membership": "`deferredModules` is the membership gate: any of these appearing in the initial set is a re-eagering and fails. `entryFamily` is the entry chunk plus the shared chunks rolldown split out of it — compared as one total, so a rename/re-split is not a regression.",
-  "generatedAt": "2026-12-23T20:30:50.382Z",
+  "generatedAt": "2026-12-26T03:05:29.637Z",
   "toleranceFraction": 0.02,
   "toleranceFloorBytes": 20000,
   "initialSet": {
-    "count": 40,
-    "raw": 1398178,
-    "gzip": 423187
+    "count": 41,
+    "raw": 1431687,
+    "gzip": 436348
   },
   "entryFamily": {
     "keys": [
       "aiDifficulty",
       "arenaLighting",
-      "assets/three-CPvSK2dA.js",
+      "assets/three-BubvfKIn.js",
       "audioManager",
       "bootstrap",
       "cartThemeConfig",
@@ -30,6 +30,7 @@
       "modulepreload-polyfill",
       "npcNames",
       "preload-helper",
+      "publicUrl",
       "qualityMode",
       "qualityTiers",
       "rapierInstance",
@@ -39,105 +40,105 @@
       "uniform",
       "unlockConfig"
     ],
-    "raw": 825287,
-    "gzip": 250138
+    "raw": 831177,
+    "gzip": 256851
   },
   "chunks": {
-    "assets/three-CPvSK2dA.js": {
-      "raw": 411667,
-      "gzip": 98159
+    "assets/three-BubvfKIn.js": {
+      "raw": 394415,
+      "gzip": 95027
     },
     "three": {
-      "raw": 345645,
-      "gzip": 91397
+      "raw": 349037,
+      "gzip": 92368
     },
     "index": {
-      "raw": 126070,
-      "gzip": 43119
+      "raw": 135529,
+      "gzip": 47184
+    },
+    "scene": {
+      "raw": 72687,
+      "gzip": 22428
     },
     "gsap": {
       "raw": 69972,
       "gzip": 27193
     },
     "input": {
-      "raw": 53049,
-      "gzip": 16284
+      "raw": 56770,
+      "gzip": 17524
     },
     "errorReporter": {
-      "raw": 51961,
-      "gzip": 19968
+      "raw": 52423,
+      "gzip": 20227
     },
     "animejs": {
       "raw": 50467,
-      "gzip": 19449
-    },
-    "scene": {
-      "raw": 46758,
-      "gzip": 16919
+      "gzip": 19435
     },
     "howler": {
       "raw": 35909,
       "gzip": 9526
     },
     "bootstrap": {
-      "raw": 27456,
-      "gzip": 11413
+      "raw": 27488,
+      "gzip": 11428
     },
     "npcNames": {
-      "raw": 21601,
-      "gzip": 7078
-    },
-    "arenaLighting": {
-      "raw": 18092,
-      "gzip": 7220
+      "raw": 25137,
+      "gzip": 8686
     },
     "audioManager": {
       "raw": 17453,
-      "gzip": 6561
+      "gzip": 6564
+    },
+    "arenaLighting": {
+      "raw": 16551,
+      "gzip": 6725
     },
     "loadingScreen": {
-      "raw": 16326,
-      "gzip": 6964
+      "raw": 16383,
+      "gzip": 7008
+    },
+    "shiftCups": {
+      "raw": 14758,
+      "gzip": 6161
+    },
+    "qualityMode": {
+      "raw": 13989,
+      "gzip": 5113
     },
     "animations": {
       "raw": 12935,
-      "gzip": 4057
-    },
-    "shiftCups": {
-      "raw": 12142,
-      "gzip": 5040
-    },
-    "cartPatternConfig": {
-      "raw": 11144,
-      "gzip": 3591
+      "gzip": 4058
     },
     "config": {
       "raw": 9246,
-      "gzip": 4117
+      "gzip": 4116
     },
-    "qualityMode": {
-      "raw": 8422,
-      "gzip": 3076
+    "cartPatternConfig": {
+      "raw": 8538,
+      "gzip": 3177
     },
     "diagnostics": {
-      "raw": 8269,
-      "gzip": 3667
+      "raw": 8268,
+      "gzip": 3665
+    },
+    "sfxSynth": {
+      "raw": 6138,
+      "gzip": 2339
     },
     "gameStore": {
       "raw": 5704,
       "gzip": 1948
     },
-    "sfxSynth": {
-      "raw": 5695,
-      "gzip": 2205
-    },
     "unlockConfig": {
-      "raw": 5110,
-      "gzip": 1735
+      "raw": 4511,
+      "gzip": 1714
     },
     "aiDifficulty": {
-      "raw": 4136,
-      "gzip": 1523
+      "raw": 4006,
+      "gzip": 1484
     },
     "ruleset": {
       "raw": 3954,
@@ -145,11 +146,11 @@
     },
     "cartThemeConfig": {
       "raw": 3038,
-      "gzip": 1044
+      "gzip": 1046
     },
     "qualityTiers": {
       "raw": 2503,
-      "gzip": 848
+      "gzip": 847
     },
     "interfaceMotion": {
       "raw": 2284,
@@ -169,15 +170,15 @@
     },
     "utils": {
       "raw": 1246,
-      "gzip": 629
+      "gzip": 631
     },
     "rapierInstance": {
       "raw": 1144,
       "gzip": 631
     },
     "uniform": {
-      "raw": 780,
-      "gzip": 513
+      "raw": 916,
+      "gzip": 568
     },
     "rolldown-runtime": {
       "raw": 779,
@@ -189,7 +190,7 @@
     },
     "levelLod": {
       "raw": 532,
-      "gzip": 358
+      "gzip": 360
     },
     "eventIds": {
       "raw": 350,
@@ -197,7 +198,11 @@
     },
     "slickrockPreview": {
       "raw": 310,
-      "gzip": 239
+      "gzip": 237
+    },
+    "publicUrl": {
+      "raw": 288,
+      "gzip": 214
     },
     "cupPlayerName": {
       "raw": 120,
@@ -259,13 +264,14 @@
     "node_modules/quarks.core/dist/quarks.core.esm.js",
     "node_modules/three.quarks/dist/three.quarks.esm.js",
     "node_modules/three.quarks/dist/three.quarks.webgpu.esm.js",
-    "node_modules/three/build/three.tsl.js",
+    "node_modules/three/build/three.nodes.js",
     "node_modules/three/build/three.webgpu.js",
     "node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js",
     "node_modules/three/examples/jsm/geometries/TextGeometry.js",
     "node_modules/three/examples/jsm/loaders/DRACOLoader.js",
     "node_modules/three/examples/jsm/loaders/FontLoader.js",
     "node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+    "node_modules/three/examples/jsm/math/Halton.js",
     "node_modules/three/examples/jsm/objects/Reflector.js",
     "node_modules/three/examples/jsm/tsl/display/BloomNode.js",
     "node_modules/three/examples/jsm/tsl/display/FXAANode.js",
@@ -273,6 +279,7 @@
     "node_modules/three/examples/jsm/tsl/display/TRAANode.js",
     "node_modules/three/examples/jsm/tsl/utils/TAAUtils.js",
     "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+    "node_modules/three/examples/jsm/utils/Reprojection.js",
     "node_modules/three/examples/jsm/utils/SkeletonUtils.js",
     "shared/podiumReplay.js",
     "shared/protocol.js",
@@ -284,6 +291,13 @@
     "src/announcer/announcerStings.js",
     "src/announcer/announcerVoiceKeys.js",
     "src/audioSetup.js",
+    "src/bots/arenaMap.js",
+    "src/bots/avoidance.js",
+    "src/bots/boost.js",
+    "src/bots/brain.js",
+    "src/bots/cartPrediction.js",
+    "src/bots/driver.js",
+    "src/bots/goals.js",
     "src/cargoLoad.js",
     "src/cartShatter.js",
     "src/carts/cart.js",
@@ -294,6 +308,7 @@
     "src/carts/cartWear.js",
     "src/carts/cupActors.js",
     "src/carts/cupCast.js",
+    "src/carts/patternArt.js",
     "src/contactShadows.js",
     "src/dev/commandRegistry.js",
     "src/dev/devControl.js",
@@ -391,9 +406,12 @@
     "src/levels/managerPrint.js",
     "src/levels/managerProps.js",
     "src/levels/mirrorRows.js",
+    "src/levels/nightRoof.js",
+    "src/levels/nightShift.js",
     "src/levels/nightShiftCityPlan.js",
     "src/levels/nightShiftEffects.js",
     "src/levels/nightShiftMaterials.js",
+    "src/levels/nightShiftProps.js",
     "src/levels/nightShiftVisuals.js",
     "src/levels/opening-actor.js",
     "src/levels/opening-camera.js",
@@ -424,14 +442,24 @@
     "src/levels/sundialFinish.js",
     "src/levels/testArena.js",
     "src/levels/zanzibarPlatform.js",
+    "src/levels/zeroTolerance.js",
+    "src/levels/zeroToleranceProps.js",
     "src/levels/zoneCandidates.js",
     "src/loaders/sharedDracoLoader.js",
     "src/modes/blueLightSpecial.js",
     "src/modes/blueLightVisuals.js",
+    "src/modes/bossHud.js",
+    "src/modes/bossHull.js",
+    "src/modes/bossMotion.js",
+    "src/modes/bossRound.js",
     "src/modes/checkoutArt.js",
     "src/modes/checkoutRound.js",
     "src/modes/checkoutRush.js",
     "src/modes/checkoutVisuals.js",
+    "src/modes/earlDisplay.js",
+    "src/modes/earlFight.js",
+    "src/modes/earlRig.js",
+    "src/modes/earlRound.js",
     "src/modes/garyAisle.js",
     "src/modes/garyCombat.js",
     "src/modes/garyDebris.js",
@@ -440,6 +468,9 @@
     "src/modes/garyPeel.js",
     "src/modes/garyRound.js",
     "src/modes/garyVisuals.js",
+    "src/modes/staffRefreshments.js",
+    "src/modes/staffRefreshmentsRound.js",
+    "src/modes/staffRefreshmentsVisuals.js",
     "src/netcode.js",
     "src/netcode/binary.js",
     "src/netcode/displayPoseFollow.js",
@@ -454,11 +485,13 @@
     "src/orchestration/pauseInputLifecycle.js",
     "src/orchestration/roundLifecycle.js",
     "src/orchestration/simPresentation.js",
+    "src/physics/arenaHazards.js",
     "src/physics/boost.js",
     "src/physics/cartHeading.js",
     "src/physics/cartRaveCombat.js",
     "src/physics/deckSide.js",
     "src/physics/spill.js",
+    "src/physics/stepState.js",
     "src/progression/breakRoomDrive.js",
     "src/progression/cupRivals.js",
     "src/progression/roundEvents.js",
@@ -475,6 +508,7 @@
     "src/ui/boostDial.js",
     "src/ui/breakRoomView.js",
     "src/ui/cameraTuning.js",
+    "src/ui/cartMoves.js",
     "src/ui/cartPreview.js",
     "src/ui/cartPreviewGltf.js",
     "src/ui/centerStage.js",
@@ -492,12 +526,14 @@
     "src/ui/lateShots.js",
     "src/ui/liftDirection.js",
     "src/ui/lobbyRosterOrder.js",
+    "src/ui/lockerCamera.js",
     "src/ui/managerShots.js",
     "src/ui/matchTips.js",
     "src/ui/menuLogo3d.js",
     "src/ui/menuLogoGlyphs.js",
     "src/ui/modeMotion.js",
     "src/ui/neonConfetti.js",
+    "src/ui/nightShiftShots.js",
     "src/ui/patternSamples.js",
     "src/ui/pauseOverlay.js",
     "src/ui/principleShots.js",
@@ -507,6 +543,7 @@
     "src/ui/resultsOverlay.js",
     "src/ui/riveRuntime.js",
     "src/ui/roadShots.js",
+    "src/ui/sceneBeats.js",
     "src/ui/styles/announcer.css",
     "src/ui/styles/cupScene.css",
     "src/ui/styles/garyFight.css",
@@ -515,12 +552,14 @@
     "src/ui/styles/pauseOverlay.css",
     "src/ui/styles/results.css",
     "src/ui/styles/versusHud.css",
+    "src/ui/training/coach.js",
     "src/ui/training/course.js",
     "src/ui/training/guide.js",
     "src/ui/training/lessons.js",
     "src/ui/training/training.css",
     "src/ui/training/training.js",
     "src/ui/victoryOverlay.js",
+    "src/ui/zeroToleranceShots.js",
     "src/utils/aiStallWatchdog.js",
     "src/utils/cheapMirror.js",
     "src/utils/devLog.js",
@@ -539,8 +578,10 @@
     "src/webgpu/cartRaveUltraFx.js",
     "src/webgpu/koPulseTsl.js",
     "src/webgpu/lightingTsl.js",
+    "src/webgpu/motionBlurTsl.js",
     "src/webgpu/redRockSundialTsl.js",
     "src/webgpu/storeroomsNightShiftTsl.js",
+    "src/webgpu/threeCompat.js",
     "src/webgpu/webgpuBackend.js",
     "training.html"
   ]

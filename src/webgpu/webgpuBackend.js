@@ -1,5 +1,5 @@
 /**
- * webgpuBackend.js — Optional Three.js 0.187 WebGPU renderer & TSL RenderPipeline (M4 GFX-02).
+ * webgpuBackend.js — Optional Three.js 0.188 WebGPU renderer & TSL RenderPipeline (M4 GFX-02).
  *
  * Loaded strictly via dynamic `import()` when `?renderer=webgpu` is requested so
  * WebGL players pay 0 KB of WebGPU/TSL bundle cost (isolated in Vite's `three-webgpu` chunk).
@@ -13,6 +13,7 @@
  */
 
 import * as THREE from "three";
+import "./threeCompat.js";
 import { WebGPURenderer, RenderPipeline, PMREMGenerator, BlendMode, MeshBasicNodeMaterial } from "three/webgpu";
 import {
   pass,
