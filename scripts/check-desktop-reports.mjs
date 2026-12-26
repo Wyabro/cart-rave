@@ -2,7 +2,7 @@
 // Reports go to a server in this script. Pass --source to run the unpacked electron/ and dist/ folders.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { _electron } from "playwright";
@@ -22,7 +22,6 @@ const server = createServer((request, response) => {
     response.writeHead(204).end();
   });
 });
-await new Promise(done => server.listen(0, "127.0.0.1", done));
 
 async function arrives(label, test) {
   for (let i = 0; i < 100; i += 1) {
@@ -33,13 +32,15 @@ async function arrives(label, test) {
   throw new Error(label + " never arrived");
 }
 
-const app = await _electron.launch({
-  ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
-  args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low",
-    "--party=127.0.0.1:" + server.address().port],
-  env,
-});
+let app = null;
 try {
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  app = await _electron.launch({
+    ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
+    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low",
+      "--party=127.0.0.1:" + server.address().port],
+    env,
+  });
   const page = await app.firstWindow();
   const outside = [];
   page.on("request", request => { if (/glitch\.fun|cloudflareinsights/.test(request.url())) outside.push(request.url()); });
@@ -69,8 +70,9 @@ try {
   const crash = await arrives("The crash report", r => r.body.includes("Desktop page crash"));
   console.log("Desktop reports passed.", JSON.parse(crash.body).message);
 } finally {
-  await app.close();
+  if (app) await app.close();
   server.close();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
 }
 const quitReports = received.filter(r => r.body.includes("Desktop ")).length;
 assert.equal(quitReports, 1, "Closing the game must not look like a crash");

@@ -13,7 +13,7 @@ function canvas(w,h,paint){
   return sheet;
 }
 
-export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=true}){
+export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=true},tapeTitle=null){
   const stable=reducedMotion||!impactFlashesEnabled;
   const assets=[];
   const own=o=>(assets.push(o),o);
@@ -121,6 +121,7 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
       }
       c.fillStyle="#eedfff1a";c.fillRect(0,y+3,960,1);
     }
+    tapeTitle?.(c,s);
     c.drawImage(raster,0,0);
     for(let y=-(frame*19%128);y<720;y+=128)
       for(let x=-(frame*43%256);x<960;x+=256)c.drawImage(noise,x,y);

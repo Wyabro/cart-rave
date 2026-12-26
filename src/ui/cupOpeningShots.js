@@ -122,6 +122,14 @@ export function sampleMotion(t) {
   const clearance=footprint.radius-Math.sqrt(footprint.radius**2-offset**2);
   const press=Math.max(0,1-clearance/.15);
   const recheck=pulse(44.8,45.15,45.26,45.54)+pulse(45.58,45.83,46.28,46.63);
+  // He tries to hold the smile on the second read. Let it catch halfway,
+  // then lose it. The printer gives him one last, much shorter false hope.
+  const falter=.5*ease(45.18,45.67)-.12*pulse(45.67,45.84,45.84,46.08)
+    +.5*ease(46.08,46.68)-ease(51.04,51.48);
+  const letdown=.48*ease(53.71,54.02)+.52*ease(54.09,54.48)-ease(55,56);
+  const tilt=.47*pulse(45.07,45.38,45.76,46.3)-.43*pulse(46.2,46.61,46.61,47.15)
+    +.4*pulse(51.04,51.36,53.71,54.15)-.45*pulse(54.12,54.44,54.44,54.83);
+  const dip=pulse(46.35,46.77,46.77,47.32)+pulse(54.15,54.49,54.49,54.8);
   const printerFace=(t>=41.38&&t<42)||(t>=44.65&&t<50.67)||(t>=51.04&&t<51.78)||(t>=53.6&&t<55);
   const shot=printerFace?cut("alone"):t>=50.67&&t<51.04?cut("thanks"):s.beat;
   const paper=[position[0]+.53*Math.cos(yaw)-.26*Math.sin(yaw),.596,
@@ -141,5 +149,5 @@ export function sampleMotion(t) {
     pitch:.095*pulse(40.96,41.52,42,43)-.151*down-.14*recheck+.148*hope+.19*pulse(61,62.3,63.85,64.4)
       -.2*check-.12*buttonLook+.09*pulse(68.8,68.98,69,69.25)+.18*ease(70.46,70.95),
     roll:.09*recheck+.082*check-.101*leave+.064*pulse(51.08,51.45,51.5,51.87),
-    slump:Math.max(down,pulse(45.76,45.9,51.04,51.35)), lift:.035*hope-.034*down};
+    slump:falter+letdown, tilt, lift:.035*hope-.034*down-.045*dip};
 }

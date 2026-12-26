@@ -1244,7 +1244,8 @@ export function createSundialOceanTsl(srcMat, opts) {
     // Same dome and UV convention as WebGL. An explicit mip filters the longitude seam.
     const refl = reflect(vw.negate(), worldN);
     const ry = min(abs(refl.y), 1.0);
-    const skyUv = vec2(float(0.5).sub(atan(refl.z, refl.x.add(1e-6)).mul(0.15915494)), asin(ry).mul(0.31830989).add(0.5));
+    const reflAz = select(dot(refl.xz, refl.xz).greaterThan(1e-10), atan(refl.z, refl.x), float(0.0));
+    const skyUv = vec2(float(0.5).sub(reflAz.mul(0.15915494)), asin(ry).mul(0.31830989).add(0.5));
     const skyLod = materialRoughness.mul(6.0).add(0.8).add(smoothstep(40.0, 240.0, camDist));
     const sky = texture(opts.skyMap, skyUv).level(skyLod).rgb;
     const solar = max(dot(refl, sunL), 0.0);

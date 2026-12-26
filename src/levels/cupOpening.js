@@ -131,11 +131,11 @@ export function createOpeningStage(canvas,context){
     camera.lookAt(s.target[0],s.target[1],s.target[2]);
     camera.updateProjectionMatrix();
     world.clear();
+    const glint=decision.apply(s);
     surfaces.draw(world,s,renderer,group,(parent,p,yaw,k=1)=>{
       lighting.ground(parent,p,k,"press" in s?s.press:0);
       actor.place(parent,p,yaw,k,s,false);
     });
-    const glint=decision.apply(s);
     lighting.apply(world,s,renderer,tube,glint);
     finish.prepare(world,s,renderer);
     lens.draw(world,camera,s,viewport);

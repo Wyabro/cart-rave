@@ -3,7 +3,7 @@
 import {execFileSync} from "node:child_process";
 import sharp from "sharp";
 const root=".diag-captures/cine-ch1-s1-another-day-at-work/pass-05/";
-const marks="16.5 19.5 21.7 22.65 23.5 24.5 25.5 28.5 29.75 31.15 31.7 33.5 34.25 55.25 56.167 56.625 57.5 58.208 60.25".split(" ");
+const marks="16.5 19.5 21.7 22.65 23.25 23.5 24.5 25.5 28.5 29.75 31.15 31.7 31.9 32.125 33.5 34.25 55.25 56.167 56.625 57.5 58.208 60.25".split(" ");
 for(const stable of [false,true]){
   const variant=stable?"no-flashes":"standard";
   const args=["scripts/capture-opening.mjs","--finish","--vhs",...(stable?["--no-flashes"]:[]),...marks];

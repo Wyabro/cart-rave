@@ -3,6 +3,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { receipt, sign, studio, sundial, surface, title } from "./opening-prints.js";
+import { registrationSwitch } from "./opening-switch.js";
 
 // Material pass for the review stage. All resources belong to this preview.
 export async function createSurfaces(employee,finished=false){
@@ -137,6 +138,7 @@ export async function createSurfaces(employee,finished=false){
       box(roller,yellow,x,0,.054,.049,.018,.004);
     }
   }
+  const register=registrationSwitch({own,texture,coat,soft,box,disk,pic,steel,plate,rubber,coal});
   function staff(r,s,group,proxy){
     for(const k of [-1,1]){
       box(r,teal,0,2.78,k>0?6.18:-4.45,13,5.56,.14);
@@ -210,13 +212,7 @@ export async function createSurfaces(employee,finished=false){
       box(r,rust,-.49,2.14,z+.609,.118,.107,.01);
       for(const x of [-2.23,-.77])disk(r,steel,x,2.22,z,.44,.009);
     }
-    disk(r,rubber,-.78,-.011,1.733,1.41,.026);
-    disk(r,s.pressed?teal:yellow,s.button[0],s.button[1],s.button[2],1.26,.12-.1*s.press);
-    for(let i=0;i<32;i++){
-      const a=i*Math.PI/16;
-      box(r,i%2?coal:yellow,-.78+.673*Math.sin(a),.002,1.733+.673*Math.cos(a),.077,.004,.05).rotation.y=a;
-    }
-    pic(r,label("REGISTER"),-.78,.013,2.627,1.72,.373,true).rotation.z=-.32;
+    register(r,s);
     proxy(r,s.position,s.yaw);
     // Fold the leaflet across the rail between the two caster mounts.
     const rack=group(r,s.position,s.yaw);
@@ -288,19 +284,6 @@ export async function createSurfaces(employee,finished=false){
       pic(lift,label("CR-97","#24214f","#ffdc52",320),.38,.964,.624,.84,.244);
     }
     for(const x of [-1.88,0,1.88])proxy(r,[x,0,.96],Math.PI,.94);
-    if(s.photo){
-      const tilt=.067, w=3.12, h=.495;
-      const drop=(w*Math.sin(tilt)+h*Math.cos(tilt))/2;
-      // Keep both smiles and floor clear. Each support meets the tilted board.
-      const y=drop+.045;
-      for(const x of [-1.22,1.22]){
-        const post=y+x*Math.tan(tilt)-h/(2*Math.cos(tilt))+.035;
-        box(r,coal,x,post/2,2.203,.046,post,.04);
-        box(r,steel,x,.012,2.203,.24,.024,.16);
-      }
-      box(r,coal,0,y,2.197,w+.012,h+.012,.06).rotation.z=tilt;
-      pic(r,label("OUR FAMILY","#d52671","#fff4cd"),0,y,2.23,w,h).rotation.z=tilt;
-    }
   }
   return {
     screen:offer.map,

@@ -6,11 +6,12 @@ const path = require("node:path");
 const displaySettings = require("./displaySettings.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
-const { createSaves } = require("./saves.cjs");
+const { createSaves, LOCAL_ONLY } = require("./saves.cjs");
 const steamAdapter = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
 const APP_HOST = "cart-clash";
+const APP_ORIGIN_PREFIX = `${APP_SCHEME}://${APP_HOST}/`;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -63,6 +64,12 @@ let mainWindow = null;
 let display = displaySettings.normalize(null);
 /** A window size picked in fullscreen waits here until the window comes back. */
 let windowSizePending = false;
+const keepAwake = createKeepAwake(powerSaveBlocker);
+/** @type {ReturnType<typeof createReports> | null} */
+let reports = null;
+let quitting = false;
+let reportsFlushed = false;
+let flushingReports = false;
 
 function saveDisplay(patch) {
   display = displaySettings.normalize({ ...display, ...patch });
@@ -121,17 +128,21 @@ function getDistDir() {
   return path.resolve(__dirname, "..", "dist");
 }
 
-/** @param {ReturnType<typeof createReports>} reports */
-function registerAppProtocol(reports) {
+/** @param {ReturnType<typeof createReports>} reportBridge */
+function registerAppProtocol(reportBridge) {
   const distDir = getDistDir();
   protocol.handle(APP_SCHEME, async (request) => {
     try {
       const reqUrl = new URL(request.url);
+      if (reqUrl.hostname !== APP_HOST) {
+        return new Response("Forbidden", { status: 403 });
+      }
       let pathname = decodeURIComponent(reqUrl.pathname || "/");
-      if (reports.handles(pathname)) return await reports.forward(pathname, request);
+      if (reportBridge.handles(pathname)) return await reportBridge.forward(pathname, request);
       if (pathname === "" || pathname.endsWith("/")) pathname += "index.html";
       const filePath = path.resolve(distDir, `.${pathname}`);
-      if (!filePath.startsWith(distDir)) {
+      const rel = path.relative(distDir, filePath);
+      if (rel.startsWith("..") || path.isAbsolute(rel)) {
         return new Response("Forbidden", { status: 403 });
       }
       const data = await fs.readFile(filePath);
@@ -148,6 +159,33 @@ function registerAppProtocol(reports) {
       return new Response("Not Found", { status: 404 });
     }
   });
+}
+
+function getAllowedDevOrigin(flags) {
+  if (app.isPackaged || typeof flags.url !== "string" || !flags.url.trim()) return null;
+  try {
+    const target = new URL(flags.url.trim());
+    return target.protocol === "http:" || target.protocol === "https:" ? target.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedNavigation(url, allowedDevOrigin) {
+  try {
+    const target = new URL(url);
+    if (target.protocol === `${APP_SCHEME}:` && target.host === APP_HOST) return true;
+    if (allowedDevOrigin && (target.protocol === "http:" || target.protocol === "https:") && target.origin === allowedDevOrigin) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isTrustedAppFrame(event) {
+  return Boolean(event?.senderFrame?.url?.startsWith(APP_ORIGIN_PREFIX));
 }
 
 function buildStartUrl(flags) {
@@ -192,6 +230,15 @@ function createMainWindow(flags) {
     return { action: "deny" };
   });
 
+  const allowedDevOrigin = getAllowedDevOrigin(flags);
+  win.webContents.on("will-navigate", (event, url) => {
+    if (isAllowedNavigation(url, allowedDevOrigin)) return;
+    event.preventDefault();
+    if (/^(https?:\/\/|mailto:)/i.test(url)) {
+      void shell.openExternal(url);
+    }
+  });
+
   // Standard desktop fullscreen shortcuts (F11 / Alt+Enter).
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
@@ -212,8 +259,14 @@ function createMainWindow(flags) {
     win.webContents.send("desktop:focus-change", focused);
   }
   win.on("focus", () => reportFocus(!win.isMinimized()));
-  win.on("blur", () => reportFocus(false));
-  win.on("minimize", () => reportFocus(false));
+  win.on("blur", () => {
+    keepAwake.stop();
+    reportFocus(false);
+  });
+  win.on("minimize", () => {
+    keepAwake.stop();
+    reportFocus(false);
+  });
   win.on("restore", () => reportFocus(win.isFocused()));
   win.on("enter-full-screen", () => {
     win.webContents.send("desktop:fullscreen-change", true);
@@ -231,20 +284,38 @@ function createMainWindow(flags) {
   // Messages sent while a page unloads can be lost, so save first and then close.
   // A stuck page gets one second.
   let saved = false;
+  let closing = false;
+  /** @type {(() => void) | null} */
+  let flushCleanup = null;
   win.on("close", (event) => {
     if (saved || win.webContents.isCrashed()) return;
+    if (!win.webContents.getURL().startsWith(`${APP_SCHEME}:`)) return;
     event.preventDefault();
-    const finish = () => {
-      if (saved) return;
-      saved = true;
-      clearTimeout(timer);
-      if (!win.isDestroyed()) win.close();
+    if (closing) return;
+    closing = true;
+    const onFlushed = (flushEvent) => {
+      if (flushEvent.sender === win.webContents) finish();
     };
     const timer = setTimeout(finish, 1000);
-    ipcMain.once("save:flushed", finish);
+    flushCleanup = () => {
+      clearTimeout(timer);
+      ipcMain.removeListener("save:flushed", onFlushed);
+      flushCleanup = null;
+    };
+    function finish() {
+      if (saved) return;
+      saved = true;
+      closing = false;
+      flushCleanup?.();
+      if (!win.isDestroyed()) win.close();
+      if (quitting) app.quit();
+    }
+    ipcMain.on("save:flushed", onFlushed);
     win.webContents.send("save:flush");
   });
   win.on("closed", () => {
+    flushCleanup?.();
+    keepAwake.stop();
     mainWindow = null;
   });
 
@@ -308,10 +379,25 @@ function registerIpcHandlers() {
   });
   const saves = createSaves(app.getPath("userData"));
   // Synchronous, so the save is loaded before the game reads it and written before the window closes.
-  ipcMain.on("save:open", (event, data, id) => { event.returnValue = saves.open(data, id); });
-  ipcMain.on("save:write", (event, data, id) => { event.returnValue = saves.write(data, id); });
-  const keepAwake = createKeepAwake(powerSaveBlocker);
-  ipcMain.on("desktop:keep-awake", () => keepAwake.ping());
+  ipcMain.on("save:open", (event, data, id) => {
+    if (!isTrustedAppFrame(event)) {
+      event.returnValue = null;
+      return;
+    }
+    event.returnValue = { ...saves.open(data, id), localOnly: [...LOCAL_ONLY] };
+  });
+  ipcMain.on("save:write", (event, data, id) => {
+    if (!isTrustedAppFrame(event)) {
+      event.returnValue = null;
+      return;
+    }
+    event.returnValue = saves.write(data, id);
+  });
+  ipcMain.on("desktop:keep-awake", () => {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused() && !mainWindow.isMinimized()) {
+      keepAwake.ping();
+    }
+  });
   ipcMain.handle("desktop:quit", () => {
     app.quit();
   });
@@ -339,16 +425,34 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     const flags = parseCliFlags(process.argv.slice(1));
     steamAdapter.init();
-    const reports = createReports({
+    reports = createReports({
       server: serverFor({ party: flags.party, packaged: app.isPackaged }),
       fetch: (url, init) => net.fetch(url, init),
       build: readBuild(path.dirname(process.execPath)),
     });
-    app.on("render-process-gone", (_event, _contents, details) => reports.crash("page", details));
-    app.on("child-process-gone", (_event, details) => reports.crash(details.type, details));
+    app.on("render-process-gone", (_event, _contents, details) => {
+      keepAwake.stop();
+      reports?.crash("page", details);
+    });
+    app.on("child-process-gone", (_event, details) => reports?.crash(details.type, details));
     registerAppProtocol(reports);
     registerIpcHandlers();
     createMainWindow(flags);
+  });
+
+  app.on("before-quit", (event) => {
+    quitting = true;
+    keepAwake.stop();
+    if (reportsFlushed) return;
+    event.preventDefault();
+    if (flushingReports) return;
+    flushingReports = true;
+    const pending = reports ? reports.flush(1500) : Promise.resolve();
+    void pending.finally(() => {
+      reportsFlushed = true;
+      flushingReports = false;
+      app.quit();
+    });
   });
 
   app.on("window-all-closed", () => {

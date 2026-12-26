@@ -57,10 +57,10 @@ export function stepEarlFight(carts, dt) {
   if (!fight) return;
   fight.step(carts, dt, CONFIG.fall.entryYThreshold, recover);
   const earl = carts?.[1];
-  const grown = fight.phaseStart > 0 ? getEarlScale(fight.phase, fight.time-fight.phaseStart, !!fight.still) : fight.hullScale;
-  if (earl && (grown !== fight.colliderScale || fight.phase !== fight.colliderPhase)) {
-    fitEarlCollider(earl, fight.phase, grown);
-    fight.colliderScale = grown;
+  if (earl && fight.phase !== fight.colliderPhase) {
+    const colliderScale = getEarlScale(fight.phase);
+    fitEarlCollider(earl, fight.phase, colliderScale);
+    fight.colliderScale = colliderScale;
     fight.colliderPhase = fight.phase;
   }
 }
@@ -90,7 +90,6 @@ export function updateEarlRound(deps, carts, round, nowMs, durationMs) {
     fight = createEarlFight(cup.phase, cup.difficulty);
     fight.savedPhase = fight.phase;
     fight.feltImpact = 0;
-    fight.still = still;
     fight.hullScale = getEarlScale(fight.phase);
     fight.colliderScale = fight.hullScale;
     fight.colliderPhase = fight.phase;
@@ -98,7 +97,6 @@ export function updateEarlRound(deps, carts, round, nowMs, durationMs) {
     const scene = deps.getScene?.();
     if (scene && earl?.mesh) display = createEarlDisplay(scene, earl);
   }
-  fight.still = still;
   const grown = fight.phaseStart > 0 ? getEarlScale(fight.phase, fight.time-fight.phaseStart, still) : fight.hullScale;
   if (grown !== fight.hullScale || fight.phase !== fight.savedPhase) {
     scaleBoss(earl, grown);
