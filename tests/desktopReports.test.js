@@ -7,7 +7,8 @@ const require = createRequire(import.meta.url);
 const { createReports, serverFor } = require("../electron/reports.cjs");
 const { createKeepAwake, AWAKE_MS } = require("../electron/keepAwake.cjs");
 
-const post = body => new Request("https://game.test/api/log-error", { method: "POST", body });
+const post = (body, pathname = "/api/log-error", headers = {}) =>
+  new Request(`https://game.test${pathname}`, { method: "POST", body, headers });
 
 describe("desktop reports", () => {
   it("sends packaged builds to the game server and test runs nowhere else", () => {
@@ -17,21 +18,82 @@ describe("desktop reports", () => {
     expect(serverFor({ packaged: true, party: "evil.example:443" })).toBe(`https://${WORKER_PUBLIC_HOST}`);
   });
 
-  it("passes a report on and returns the server's answer", async () => {
+  it("passes a report on with redirect error + timeout signal and returns the server's answer", async () => {
     const fetch = vi.fn(async () => ({ status: 429 }));
     const reports = createReports({ server: "http://localhost:1234", fetch });
     expect(reports.handles("/api/log-error")).toBe(true);
+    expect(reports.handles("/api/analytics")).toBe(true);
     expect(reports.handles("/api/errors")).toBe(false);
     expect((await reports.forward("/api/log-error", post("{\"a\":1}"))).status).toBe(429);
-    expect(fetch).toHaveBeenCalledWith("http://localhost:1234/api/log-error", expect.objectContaining({ body: "{\"a\":1}" }));
+    expect(fetch).toHaveBeenCalledWith(
+      "http://localhost:1234/api/log-error",
+      expect.objectContaining({
+        body: "{\"a\":1}",
+        credentials: "omit",
+        redirect: "error",
+        signal: expect.any(AbortSignal),
+      }),
+    );
   });
 
-  it("refuses oversized reports and survives being offline", async () => {
+  it("enforces per-endpoint byte caps before buffering and survives being offline", async () => {
     const fetch = vi.fn(async () => { throw new Error("offline"); });
     const reports = createReports({ server: "http://localhost:1234", fetch });
     expect((await reports.forward("/api/log-error", post("x".repeat(100_001)))).status).toBe(413);
+    expect((await reports.forward("/api/analytics", post("x".repeat(64_001), "/api/analytics"))).status).toBe(413);
+    expect((await reports.forward(
+      "/api/analytics",
+      post("{}", "/api/analytics", { "content-length": "64001" }),
+    )).status).toBe(413);
     expect(fetch).not.toHaveBeenCalled();
+    expect((await reports.forward("/api/analytics", post("x".repeat(64_000), "/api/analytics"))).status).toBe(503);
     expect((await reports.forward("/api/log-error", post("{}"))).status).toBe(503);
+  });
+
+  it("enforces forward concurrency and per-minute rate limits", async () => {
+    /** @type {Array<(res: { status: number }) => void>} */
+    const resolvers = [];
+    const fetch = vi.fn(() => new Promise((resolve) => { resolvers.push(resolve); }));
+    const reports = createReports({ server: "http://localhost:1234", fetch });
+
+    const pending = Array.from({ length: 4 }, () => reports.forward("/api/analytics", post("{}", "/api/analytics")));
+    const fifth = await reports.forward("/api/analytics", post("{}", "/api/analytics"));
+    expect(fifth.status).toBe(429);
+
+    await vi.waitFor(() => expect(resolvers).toHaveLength(4));
+    for (const resolve of resolvers) resolve({ status: 204 });
+    expect((await Promise.all(pending)).map(r => r.status)).toEqual([204, 204, 204, 204]);
+
+    const fastFetch = vi.fn(async () => ({ status: 204 }));
+    const rateLimited = createReports({ server: "http://localhost:1234", fetch: fastFetch });
+    for (let i = 0; i < 30; i += 1) {
+      expect((await rateLimited.forward("/api/analytics", post("{}", "/api/analytics"))).status).toBe(204);
+    }
+    expect((await rateLimited.forward("/api/analytics", post("{}", "/api/analytics"))).status).toBe(429);
+  });
+
+  it("flushes in-flight posts and bounds waiting by timeoutMs", async () => {
+    let finishFirst;
+    const fetch = vi.fn(() => new Promise((resolve) => { finishFirst = () => resolve({ status: 204 }); }));
+    const reports = createReports({ server: "http://localhost:1234", fetch });
+
+    let settled = false;
+    const crashPromise = reports.crash("page", { reason: "crashed", exitCode: 1 });
+    const flushDone = reports.flush(500).then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    finishFirst();
+    await flushDone;
+    expect(settled).toBe(true);
+    expect(await crashPromise).toBe(204);
+
+    // A hung post does not block flush past timeoutMs.
+    const hungReports = createReports({ server: "http://localhost:1234", fetch: () => new Promise(() => {}) });
+    hungReports.crash("page", { reason: "crashed", exitCode: 1 });
+    const started = Date.now();
+    await hungReports.flush(30);
+    expect(Date.now() - started).toBeLessThan(300);
   });
 
   it("reports crashes, skips clean exits and stops after five", async () => {
@@ -82,5 +144,19 @@ describe("keep awake", () => {
     expect(blocker.stop).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(blocker.stop).toHaveBeenCalledWith(0);
+  });
+
+  it("releases immediately on stop() and stays idempotent", () => {
+    const blocker = { start: vi.fn(() => 7), stop: vi.fn() };
+    const awake = createKeepAwake(blocker);
+    awake.stop();
+    expect(blocker.stop).not.toHaveBeenCalled();
+    awake.ping();
+    awake.stop();
+    awake.stop();
+    expect(blocker.stop).toHaveBeenCalledTimes(1);
+    expect(blocker.stop).toHaveBeenCalledWith(7);
+    vi.advanceTimersByTime(AWAKE_MS * 2);
+    expect(blocker.stop).toHaveBeenCalledTimes(1);
   });
 });

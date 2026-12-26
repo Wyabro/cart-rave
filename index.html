@@ -54,7 +54,7 @@
   <!-- Optional analytics: enabled by default; all providers respect the saved opt-out. -->
   <script id="cc-analytics-loader">
     (function () {
-      if (location.protocol === "app:") return; // Website trackers stay off the desktop build.
+      if (location.protocol === "app:" || window.__cartClashDesktop?.runtime === "electron") return; // Website trackers stay off the desktop build.
       try {
         var q = new URLSearchParams(location.search).get("analytics");
         if (q === "off" || q === "0" || q === "false") return;

@@ -27,18 +27,39 @@ const LOCAL_ONLY = new Set([
   "cartRaveBootSeen", "cartRaveSoloNpcOmit", "cartRaveDevUnlocks", "cartRaveRapierSimd",
 ]);
 const MAX_BYTES = 2_000_000;
+const RETRY_CODES = new Set(["EBUSY", "EPERM", "EACCES"]);
+const RETRY_WAIT = new Int32Array(new SharedArrayBuffer(4));
+
+function withWindowsRetry(fn, attempts = 5, delayMs = 20) {
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return fn();
+    } catch (error) {
+      if (i === attempts - 1 || !RETRY_CODES.has(error?.code)) throw error;
+      Atomics.wait(RETRY_WAIT, 0, 0, delayMs);
+    }
+  }
+}
 
 /** @param {any} data @returns {Record<string, string>} */
 function progressOnly(data) {
-  return Object.fromEntries(Object.entries(data ?? {})
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  return Object.fromEntries(Object.entries(data)
     .filter(([key, value]) => key.startsWith("cartRave") && !LOCAL_ONLY.has(key) && typeof value === "string")
     .sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 function read(file) {
   try {
+    if (fs.statSync(file).size > MAX_BYTES) return null;
     const save = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (typeof save.id !== "string" || !save.id || !save.data || typeof save.data !== "object") return null;
+    if (
+      !save || typeof save !== "object" || Array.isArray(save) ||
+      typeof save.id !== "string" || !save.id ||
+      !save.data || typeof save.data !== "object" || Array.isArray(save.data)
+    ) {
+      return null;
+    }
     return { id: save.id, data: progressOnly(save.data) };
   } catch {
     return null; // Missing or damaged.
@@ -49,11 +70,26 @@ function read(file) {
 function createSaves(folder) {
   const file = path.join(folder, "saves", "progress.json");
   const backup = file + ".bak";
+  const tmp = file + ".tmp";
+
+  function repairFromBackup(save) {
+    const text = JSON.stringify({ id: save.id, savedAt: new Date().toISOString(), data: save.data }, null, 1);
+    if (Buffer.byteLength(text) > MAX_BYTES) return;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(tmp, text, { flush: true });
+      withWindowsRetry(() => fs.renameSync(tmp, file));
+    } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+    }
+  }
 
   /** Returns the id to remember: a new one, or the old one if nothing changed. Null means it failed. */
   function write(snapshot, id) {
+    id = typeof id === "string" && id ? id : null;
     const data = progressOnly(snapshot);
     const current = read(file);
+    if (current && current.id !== id) return null;
     if (current && current.id === id && JSON.stringify(current.data) === JSON.stringify(data)) return id;
     if (!current && Object.keys(data).length === 0) return id;
     const next = randomUUID();
@@ -61,11 +97,12 @@ function createSaves(folder) {
     if (Buffer.byteLength(text) > MAX_BYTES) return null;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file + ".tmp", text, { flush: true });
-      if (current) fs.copyFileSync(file, backup);
-      fs.renameSync(file + ".tmp", file);
+      fs.writeFileSync(tmp, text, { flush: true });
+      if (current) withWindowsRetry(() => fs.copyFileSync(file, backup));
+      withWindowsRetry(() => fs.renameSync(tmp, file));
       return next;
     } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
       return null; // Disk full or file locked. The page tries again.
     }
   }
@@ -81,9 +118,12 @@ function createSaves(folder) {
      *   `data` is null when localStorage is already right.
      */
     open(snapshot, id) {
+      id = typeof id === "string" && id ? id : null;
       const local = progressOnly(snapshot);
-      const save = read(file) ?? (id ? null : read(backup));
-      if (!save || save.id === id) return { id: write(snapshot, id), data: null, remove: [] };
+      const primary = read(file);
+      const recovered = !primary && (!id || Object.keys(local).length === 0) ? read(backup) : null;
+      const save = primary ?? recovered;
+      if (!save || (!recovered && save.id === id)) return { id: write(snapshot, id), data: null, remove: [] };
       if (!id && Object.keys(local).length > 0) {
         // Progress from before this file existed. Keep a copy, since the file replaces it.
         try {
@@ -92,9 +132,10 @@ function createSaves(folder) {
           return { id, data: null, remove: [] };
         }
       }
-      return { id: save.id, data: save.data, remove: Object.keys(local).filter((key) => !(key in save.data)) };
+      if (recovered) repairFromBackup(save);
+      return { id: save.id, data: save.data, remove: Object.keys(local).filter((key) => !Object.hasOwn(save.data, key)) };
     },
   };
 }
 
-module.exports = { createSaves, progressOnly };
+module.exports = { createSaves, progressOnly, LOCAL_ONLY, MAX_BYTES };

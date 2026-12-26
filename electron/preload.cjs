@@ -8,14 +8,20 @@ const { contextBridge, ipcRenderer } = require("electron");
  */
 const SAVE_ID = "cartClashSaveId";
 const SAVE_CHECK_MS = 5000;
+const TRUSTED_ORIGIN = location.protocol === "app:" && location.host === "cart-clash";
 
-function snapshot() {
-  /** @type {Record<string, string>} */
-  const data = {};
+/** @param {Set<string> | null} [localOnly] */
+function snapshot(localOnly) {
+  /** @type {string[]} */
+  const keys = [];
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
-    if (key?.startsWith("cartRave")) data[key] = localStorage.getItem(key) ?? "";
+    if (key?.startsWith("cartRave") && !localOnly?.has(key)) keys.push(key);
   }
+  keys.sort();
+  /** @type {Record<string, string>} */
+  const data = {};
+  for (const key of keys) data[key] = localStorage.getItem(key) ?? "";
   return data;
 }
 
@@ -23,80 +29,90 @@ function rememberSave(id) {
   if (id && id !== localStorage.getItem(SAVE_ID)) localStorage.setItem(SAVE_ID, id);
 }
 
-if (location.protocol === "app:") {
+if (TRUSTED_ORIGIN) {
   try {
-    const save = ipcRenderer.sendSync("save:open", snapshot(), localStorage.getItem(SAVE_ID));
-    for (const key of save.remove) localStorage.removeItem(key);
-    for (const [key, value] of Object.entries(save.data ?? {})) localStorage.setItem(key, value);
-    rememberSave(save.id);
+    const save = ipcRenderer.sendSync("save:open", snapshot(null), localStorage.getItem(SAVE_ID));
+    if (save && typeof save === "object") {
+      const localOnly = new Set(Array.isArray(save.localOnly) ? save.localOnly : []);
+      for (const key of save.remove ?? []) localStorage.removeItem(key);
+      for (const [key, value] of Object.entries(save.data ?? {})) localStorage.setItem(key, value);
+      rememberSave(save.id);
 
-    let last = save.id ? JSON.stringify(snapshot()) : null;
-    const saveChanges = () => {
-      const data = snapshot();
-      const text = JSON.stringify(data);
-      if (text === last) return;
-      const id = ipcRenderer.sendSync("save:write", data, localStorage.getItem(SAVE_ID));
-      if (!id) return;
-      rememberSave(id);
-      last = text;
-    };
-    setInterval(saveChanges, SAVE_CHECK_MS);
-    ipcRenderer.on("save:flush", () => {
-      saveChanges();
-      ipcRenderer.send("save:flushed");
-    });
+      let last = save.id ? JSON.stringify(snapshot(localOnly)) : null;
+      const saveChanges = () => {
+        const currentId = localStorage.getItem(SAVE_ID);
+        const data = snapshot(localOnly);
+        if (!currentId && Object.keys(data).length === 0) return;
+        const text = JSON.stringify(data);
+        if (text === last) return;
+        const id = ipcRenderer.sendSync("save:write", data, currentId);
+        if (!id) return;
+        rememberSave(id);
+        last = text;
+      };
+      setInterval(saveChanges, SAVE_CHECK_MS);
+      ipcRenderer.on("save:flush", () => {
+        try {
+          saveChanges();
+        } catch {
+          /* best effort before window closes */
+        } finally {
+          ipcRenderer.send("save:flushed");
+        }
+      });
+    }
   } catch (error) {
     console.warn("[CartClash] Save file unavailable. Progress stays in browser storage.", error);
   }
-}
 
-/**
- * Preload boundary — exposes only the minimal desktop + Steam interface to the
- * renderer process (`window.__cartClashDesktop`). No Node APIs or raw ipcRenderer
- * are exposed to game code.
- */
-contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
-  runtime: "electron",
-  getInfo: () => ipcRenderer.invoke("desktop:get-info"),
-  isFullscreen: () => ipcRenderer.invoke("desktop:is-fullscreen"),
-  setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
-  toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),
-  getDisplay: () => ipcRenderer.invoke("desktop:get-display"),
-  setWindowSize: (width, height) =>
-    ipcRenderer.invoke("desktop:set-window-size", { width: Number(width), height: Number(height) }),
-  setFullscreenHeight: (height) => ipcRenderer.invoke("desktop:set-fullscreen-height", Number(height)),
-  writeClipboardText: (text) => ipcRenderer.invoke("desktop:write-clipboard", String(text ?? "")),
-  keepAwake: () => ipcRenderer.send("desktop:keep-awake"),
-  quit: () => ipcRenderer.invoke("desktop:quit"),
-  onFocusChange: (callback) => {
-    if (typeof callback !== "function") return () => {};
-    const handler = (_event, focused) => {
-      try {
-        callback(Boolean(focused));
-      } catch {
-        /* isolate renderer callback errors */
-      }
-    };
-    ipcRenderer.on("desktop:focus-change", handler);
-    return () => ipcRenderer.removeListener("desktop:focus-change", handler);
-  },
-  onFullscreenChange: (callback) => {
-    if (typeof callback !== "function") return () => {};
-    const handler = (_event, isFullscreen) => {
-      try {
-        callback(Boolean(isFullscreen));
-      } catch {
-        /* isolate renderer callback errors */
-      }
-    };
-    ipcRenderer.on("desktop:fullscreen-change", handler);
-    return () => ipcRenderer.removeListener("desktop:fullscreen-change", handler);
-  },
-  steam: Object.freeze({
-    getStatus: () => ipcRenderer.invoke("steam:get-status"),
-    openInviteOverlay: (roomCode) =>
-      ipcRenderer.invoke("steam:open-invite-overlay", String(roomCode ?? "")),
-    setRichPresence: (patch) =>
-      ipcRenderer.invoke("steam:set-rich-presence", patch && typeof patch === "object" ? patch : {}),
-  }),
-}));
+  /**
+   * Preload boundary — exposes only the minimal desktop + Steam interface to the
+   * renderer process (`window.__cartClashDesktop`). No Node APIs or raw ipcRenderer
+   * are exposed to game code.
+   */
+  contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
+    runtime: "electron",
+    getInfo: () => ipcRenderer.invoke("desktop:get-info"),
+    isFullscreen: () => ipcRenderer.invoke("desktop:is-fullscreen"),
+    setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
+    toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),
+    getDisplay: () => ipcRenderer.invoke("desktop:get-display"),
+    setWindowSize: (width, height) =>
+      ipcRenderer.invoke("desktop:set-window-size", { width: Number(width), height: Number(height) }),
+    setFullscreenHeight: (height) => ipcRenderer.invoke("desktop:set-fullscreen-height", Number(height)),
+    writeClipboardText: (text) => ipcRenderer.invoke("desktop:write-clipboard", String(text ?? "")),
+    keepAwake: () => ipcRenderer.send("desktop:keep-awake"),
+    quit: () => ipcRenderer.invoke("desktop:quit"),
+    onFocusChange: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const handler = (_event, focused) => {
+        try {
+          callback(Boolean(focused));
+        } catch {
+          /* isolate renderer callback errors */
+        }
+      };
+      ipcRenderer.on("desktop:focus-change", handler);
+      return () => ipcRenderer.removeListener("desktop:focus-change", handler);
+    },
+    onFullscreenChange: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const handler = (_event, isFullscreen) => {
+        try {
+          callback(Boolean(isFullscreen));
+        } catch {
+          /* isolate renderer callback errors */
+        }
+      };
+      ipcRenderer.on("desktop:fullscreen-change", handler);
+      return () => ipcRenderer.removeListener("desktop:fullscreen-change", handler);
+    },
+    steam: Object.freeze({
+      getStatus: () => ipcRenderer.invoke("steam:get-status"),
+      openInviteOverlay: (roomCode) =>
+        ipcRenderer.invoke("steam:open-invite-overlay", String(roomCode ?? "")),
+      setRichPresence: (patch) =>
+        ipcRenderer.invoke("steam:set-rich-presence", patch && typeof patch === "object" ? patch : {}),
+    }),
+  }));
+}
