@@ -42,6 +42,30 @@ describe("Acting Manager",()=>{
       if(i)expect(b.startSec).toBeCloseTo(cuts[i-1].startSec+cuts[i-1].duration);
     }
   });
+  it("lets Gary glance, brace, nod and recover within the existing retry cut",()=>{
+    const motion=directManager(),steady=directManager(true);
+    try{
+      const approach=motion.renderAt(20.2);
+      expect(approach).toMatchObject({id:"manager",advance:1,appraise:1,brace:1});
+      expect(approach.glance).toBeLessThan(0);
+      expect(approach.toe).toBeGreaterThan(0);
+      expect(steady.renderAt(20.2)).toMatchObject({glance:approach.glance,toe:0});
+      expect(motion.renderAt(21.1).pitch).toBeLessThan(0);
+      const rest=motion.renderAt(22.34);
+      expect([rest.pitch,rest.toe,rest.glance].every(n=>n===0)).toBe(true);
+    }finally{motion.dispose();steady.dispose();}
+  });
+  it("finishes the check mark, clock ticks and replacement badge on their own cues",()=>{
+    const m=directManager();
+    try{
+      expect(m.renderAt(11.2).mark).toBeCloseTo(.4);
+      expect(m.renderAt(11.8)).toMatchObject({mark:1,give:0});
+      expect([16.6,17,18,19].map(t=>m.renderAt(t).tick)).toEqual([0,1,2,3]);
+      expect(m.renderAt(31.37).swing).toBeLessThan(0);
+      expect(m.renderAt(31.47).swing).toBeGreaterThan(0);
+      expect(m.renderAt(31.8)).toMatchObject({swing:0,badge:1});
+    }finally{m.dispose();}
+  });
   it.each([[1,"inspection",4.9],[2,"checklist",3],[4,"checklist",3],[5,"shutter",3],[9,"shutter",3],[10,"closing",3],[33,"closing",3]])("selects loss %i", (losses,id,duration)=>{
     expect(cupShots("loss",{losses})).toMatchObject([{id,duration}]);
   });
