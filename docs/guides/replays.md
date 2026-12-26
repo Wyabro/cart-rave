@@ -62,6 +62,16 @@ Launch with `npm run replay:record -- .diag-captures/unique-name.ccr classicReco
     npm run replay:verify -- .diag-captures/zone.ccr --ai
     npm run replay:verify -- .diag-captures/rush.ccr --ai
 
+For a Node-compatible fixture, add `--speeds` to inspect launches after verification.
+
+    npm run replay:fixture -- tests/replays/bots-storerooms.ccr --bots --speeds
+
+Each row covers consecutive ticks at or above the horizontal ram taper threshold (65 m/s).
+`before` and `after` measure the first tick in m/s. `queuedImpulse` is the horizontal ram
+impulse queued for that tick in N·s before tapering. `peak` covers the entire run.
+One tick lasts 1/60 s. Check the preceding contact before attributing a launch.
+Other forces can also change speed. See the [bot audit](../planning/bot-behavior.md).
+
 Checkout Rush recordings from `3f2d6419` onward store the delivery targets each bot read and the cart changes from each objective step. Older recordings lack those reads. Keep the original failed capture and record a new one under a different name. Input playback alone cannot check objective scoring. Use the [delivery tests](../../src/modes/README.md#checkout-rush--cart-rave-solo-test) too.
 
 Bot code lives in `src/bots/`. [bot-hooks.mjs](../../scripts/replay/bot-hooks.mjs) records every random draw, clock read and zone read there. If you move bot code, update it in the same change.

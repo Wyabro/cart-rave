@@ -1,0 +1,77 @@
+# BOT-03 · Bot behavior and speed spikes
+
+December 26, 2026 · Solo host simulation at `de9c6249`
+
+**Ram knockback explains the reported speed range.** Keep normal driving speed and the launch taper. The first change worth testing is a weaker shove when two carts travel together and barely touch. That affects every cart and needs a game-feel decision. This audit changes only replay diagnostics and documentation.
+
+## Where the speed comes from
+
+The original Cart Rave check sampled horizontal body velocity every 100 ms for 20 seconds. It kept maxima, with no per-hit history. Two new real-time runs used the same arena, Classic, Low WebGL, a stationary local player and Medium bots. All eight bot spikes in 1,250 ticks per run began with queued knockback. A typical sequence from the first run follows.
+
+| Cart 2 in Cart Rave | Speed in m/s |
+|---|---:|
+| Start of tick 963, after cart 3 hit it under nitro | 24.68 |
+| After the bot's steering and drive forces | 25.02 |
+| After the queued ram | 99.95 |
+| After Rapier resolved the step | 96.61 |
+
+The queued impulse measured 494.64 N·s on a 2.52 kg cart. Without the taper the combined velocity would have reached 221.52 m/s. The game applied 38.15% of the impulse. The cart stayed at or above 65 m/s for nine ticks, or 150 ms. The original individual hits cannot be identified retrospectively.
+
+1. [Driving](../../src/simulation.js#L857) accelerates toward a forward target. The [settings](../../src/config.js#L230) start at 23.5 m/s, with separate cargo and boost adjustments. The host processes a bot through the same movement function as a player.
+2. [Ram qualification](../../src/simulation.js#L1423) uses pre-step velocities. For an ordinary shove, [the force calculation](../../src/simulation.js#L1633) uses the attacker's speed after the collision as a minimum. The [base impulse](../../src/simulation.js#L1499) is limited to 200 N·s before a 2.55× nitro multiplier. A single boosted shove can therefore request 510 N·s. Head-on clashes have a separate rebound rule.
+3. The host combines hits and [applies the pending impulse](../../src/simulation.js#L2979) after driving on the next tick. [The taper](../../src/simulation.js#L224) progressively reduces added horizontal speed above 65 m/s toward 110 m/s. The physics solver runs afterward. A global clamp would also erase intended knockback and change knockouts.
+
+## How often it happened
+
+Count each uninterrupted stretch of post-step horizontal speed ≥65 m/s once, including air time and falls. The fixed-step sweep covered 350,988 ticks over 39 regulation-length runs. Classic and Blue Light each ran on all six arenas, once per difficulty. Checkout Rush used Cart Rave at all three difficulties. The [scripted local driver](../../scripts/replay/fast.mjs) chases the nearest rival, boosts and ignores edges. These are collision-heavy simulations. They cannot measure how fair the game feels.
+
+| Mode | Rounds | Bot spikes | Began with a queued ram | Peak m/s |
+|---|---:|---:|---:|---:|
+| Classic | 18 | 508 | 508 | 100.02 |
+| Blue Light Special | 18 | 705 | 703 | 99.74 |
+| Checkout Rush | 3 | 78 | 78 | 98.47 |
+| **Total** | **39** | **1,291** | **1,289** | **100.02** |
+
+- For 1,289 starts, speed was below 65 after controls and reached at least 65 as the ram was applied. A boosted attacker contributed to 765 starts. All 110 player-slot spikes began with a ram too.
+- Both exceptions occurred in The Storerooms on Hard Blue Light. At tick 995 a second cart hit the bot during the solver step, taking it from 50.17 to 66.14 before the next queued hit. At tick 1929 a bot inside a pit opening crossed back from 64.65 to 65.13 for one tick, ten ticks after a launch. Controls and arena forces share that measurement, so the last 0.48 m/s cannot be assigned to a single force.
+- The median was three ticks (50 ms), the 95th percentile was 11 ticks (183 ms) and the longest was 29 ticks (483 ms). Bots spent 0.50% of sampled time above the threshold. The highest active bot speed with no pending ram and no measured shove in the preceding second was 39.45 m/s.
+
+### Did the rewrite change it?
+
+Commit `31846964` exposed both drivers under one physics implementation. Eight Medium Classic rounds per driver per arena produced these counts. Plan updates confirmed which driver ran. The random draws differed, so the frequencies are descriptive.
+
+| Driver | Cart Rave spikes | Storerooms spikes | Peak m/s | Player-slot spikes | Bot falls without KO credit |
+|---|---:|---:|---:|---:|---:|
+| Old | 150 | 135 | 99.34 | 45 | 23 |
+| New | 214 | 206 | 99.37 | 42 | 2 |
+
+The new driver received more shoves in this sample, with 964 positive ram forces against bots versus 586. The peaks were nearly identical. All 705 bot spikes across the two drivers began with a queued ram. The [earlier GAME-05 check](review-evidence.md#L26) also recorded 96.5 m/s before the rewrite.
+
+## Follow-up in priority order
+
+1. **Check gentle rear contacts.** The [0.6 m/s setting](../../src/config.js#L244) describes relative speed. Qualification tests the attacker's own speed. When the victim travels in the same direction, the shove calculation still uses at least the attacker's post-contact speed. Two single-hit spikes had a pre-step horizontal velocity difference below 0.6 m/s. Night Shift Medium Classic tick 3855 reached 77.86 m/s and the same attacker received KO credit 68 ticks later. Sundial Medium Classic tick 3611 reached 81.73 on sustained contact. This rare case explains some surprising hits. Most launches occurred with larger velocity differences.
+2. **Stop selecting a player already falling.** In [the Storerooms replay](../../tests/replays/bots-storerooms.ccr), steps 473, 481, 485, 489, 500, 508 and 510 selected the player's height from −2.72 to −14.87 m. [Goal selection](../../src/bots/goals.js#L196) accepts the player until the death threshold, long after [rim entry](../../src/gameFlow.js#L293). The driver still clamps the goal to a safe spot. In Classic, 1,727 of 19,824 newly observed goal objects had a height below −2 m. The scripted player's frequent falls inflate this count. No active bot stayed below 1 m/s for two continuous seconds outside a scoring zone, excluding booths, respawns and heights below −1 m.
+3. **Check the nose direction on automatic boost release.** [Continuing a charge](../../src/bots/boost.js#L68) checks the route toward the target. [The burst](../../src/simulation.js#L574) follows the cart's nose. Two of six full releases failed the straight-ahead safety test. Neither established an unassisted fall. Test at release so a bot can still turn while charging.
+4. **Review Checkout Rush interception.** [The assignment](../../src/modes/checkoutRush.js#L148) can select a bot carrier. [The goal](../../src/bots/goals.js#L498) carries the intercept flag without the carrier slot. [Steering](../../src/bots/brain.js#L97) can then [penalize contact](../../src/bots/driver.js#L200) with the assigned carrier. Compare a human and bot carrier on the same route before changing priorities. The match-level effect remains unmeasured.
+
+### Controlled contact without bots
+
+Use the stock Rapier cart dimensions, mass override, baseline cargo and a flat floor. Place two upright carts facing −Z at X = 10, the front at Z = 0 and the rear 4 cm behind contact. Coast with neutral inputs at 22.6 m/s rear and 22.4 m/s front. At tick 9 the speed difference was 0.183 m/s. The front cart left contact at 17.74 m/s. Change only whether the pending ram is applied on tick 10.
+
+| Rear cart | Front speed with queued ram | Front speed with queued ram omitted |
+|---|---:|---:|
+| Normal | 71.60 m/s | 17.25 m/s |
+| Nitro active | 94.45 m/s | 17.25 m/s |
+
+With equal speeds or a widening gap neither cart queued a shove. Test a narrow change to the same-direction shove against this case, direct hits on stopped targets, head-on clashes, sustained pushing, reverse KO credit and spills. Keep the current rules until that comparison is reviewed.
+
+## Repeat the checks
+
+Run the [replay diagnostic](../guides/replays.md#d-check-npc-decisions) from the repository root.
+
+    npm run replay:fixture -- tests/replays/bots-storerooms.ccr --bots --speeds
+    npm run replay:fixture -- tests/replays/bots-cart-rave-zone.ccr --bots --speeds
+
+Storerooms step 444, slot 3, goes from 16.74 to 97.50 m/s with 454.63 N·s queued. The replay report shows the impulse entering the step, before tapering. It retains the normal AI, pose and state checks. The per-force measurements above came from an isolated browser probe.
+
+Open `.diag-captures/bot-audit-data/index.html` locally to inspect the first tick of each spike. The same folder holds the probe, raw runs, controlled pairs, summaries and verification logs. The comparison used local Solo with the standard Rapier build. Campaign rivals, bosses, remote players, packaged desktop, human balance and rendering performance were outside this test.
