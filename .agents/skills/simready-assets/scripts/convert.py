@@ -6,6 +6,7 @@ import struct
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Vector
 from pxr import Usd, UsdGeom, UsdPhysics
 
@@ -48,6 +49,92 @@ def glb_info(path):
     return doc
 
 
+def tiled_uv(mesh, node):
+    """Accept only an unmodified UV layer for UDIM tile assignment."""
+    socket = node.inputs["Vector"]
+    if socket.is_linked and socket.links[0].from_node.type == "MAPPING":
+        mapping = socket.links[0].from_node
+        for name, expected in (("Location", 0), ("Rotation", 0), ("Scale", 1)):
+            value = mapping.inputs[name]
+            if value.is_linked or any(v != expected for v in value.default_value):
+                raise ValueError(f"Unsupported UDIM transform on {mesh.name}")
+        socket = mapping.inputs["Vector"]
+    if not socket.is_linked:
+        return mesh.uv_layers.active
+    source = socket.links[0].from_node
+    if source.type != "UVMAP":
+        raise ValueError(f"Unsupported UDIM coordinates on {mesh.name}")
+    return mesh.uv_layers.get(source.uv_map) if source.uv_map else mesh.uv_layers.active
+
+
+def split_udim(meshes):
+    """Bake one material per UV tile. Blender's native GLB export can omit tiled faces."""
+    variants, images = {}, {}
+    for mesh in dict.fromkeys(o.data for o in meshes):
+        slots = list(mesh.materials)
+        tiled = {}
+        for index, mat in enumerate(slots):
+            if not mat or not mat.node_tree:
+                continue
+            maps = [n for n in mat.node_tree.nodes
+                    if n.type == "TEX_IMAGE" and n.image and n.image.source == "TILED"]
+            if maps:
+                tiled[index] = maps
+        if not tiled or not mesh.polygons:
+            continue
+        layers = {tiled_uv(mesh, node) for maps in tiled.values() for node in maps}
+        if None in layers or len(layers) != 1:
+            raise ValueError(f"Missing or mixed UDIM UV layers on {mesh.name}")
+        layer = layers.pop()
+        uv = np.empty((len(mesh.loops), 2), dtype=np.float32)
+        layer.uv.foreach_get("vector", uv.ravel())
+        starts = np.empty(len(mesh.polygons), dtype=np.int32)
+        indices = np.empty_like(starts)
+        mesh.polygons.foreach_get("loop_start", starts)
+        mesh.polygons.foreach_get("material_index", indices)
+        counts = np.diff(np.append(starts, len(uv)))
+        # A face touching the edge of a tile still belongs to its centre tile.
+        offsets = np.floor(np.add.reduceat(uv, starts, axis=0, dtype=np.float64) / counts[:, None])
+        used = np.isin(indices, list(tiled))
+        offsets[~used] = 0
+        uv -= np.repeat(offsets, counts, axis=0)
+        local = uv[np.repeat(used, counts)]
+        if not np.isfinite(local).all() or (local < -1e-5).any() or (local > 1.00001).any():
+            raise ValueError(f"UDIM face spans tiles or has invalid UVs on {mesh.name}")
+        for index in tiled:
+            use = indices == index
+            mat = slots[index]
+            for i, (x, y) in enumerate(np.unique(offsets[use], axis=0)):
+                if not 0 <= x < 10 or y < 0:
+                    raise ValueError(f"Invalid UDIM tile ({x}, {y}) on {mesh.name}")
+                number = 1001 + int(x) + 10 * int(y)
+                key = (mat, number)
+                if key not in variants:
+                    variant = mat.copy()
+                    variant.name = f"{mat.name}_tile{number}"
+                    for source in tiled[index]:
+                        path = bpy.path.abspath(source.image.filepath)
+                        if "<UDIM>" not in path:
+                            raise ValueError(f"Expected a <UDIM> texture path on {mat.name}: {path}")
+                        path = path.replace("<UDIM>", str(number))
+                        space = source.image.colorspace_settings.name
+                        if (path, space) not in images:
+                            image = bpy.data.images.load(path, check_existing=False)
+                            image.colorspace_settings.name = space
+                            images[path, space] = image
+                        variant.node_tree.nodes[source.name].image = images[path, space]
+                    variants[key] = variant
+                if i == 0:
+                    mesh.materials[index] = variants[key]
+                else:
+                    indices[use & (offsets[:, 0] == x) & (offsets[:, 1] == y)] = len(mesh.materials)
+                    mesh.materials.append(variants[key])
+        layer.uv.foreach_set("vector", uv.ravel())
+        mesh.polygons.foreach_set("material_index", indices)
+        mesh.update()
+    return sorted({number for _, number in variants})
+
+
 def convert(job):
     path, output = Path(job["path"]), Path(job["output"])
     report = inspect_usd(path)
@@ -71,6 +158,10 @@ def convert(job):
     size = [hi[i] - lo[i] for i in (0, 2, 1)]  # Blender Z up -> glTF Y up.
     if not all(math.isfinite(v) and v > 0 for v in size):
         raise ValueError(f"Invalid dimensions {size}")
+    triangles = sum(len(o.data.loop_triangles) for o in meshes)
+    tiles = split_udim(meshes)
+    if tiles:
+        report["udimTiles"] = tiles
     materials = {}
     images = {}
     warnings = []
@@ -123,9 +214,15 @@ def convert(job):
         exported.append({"name": material.get("name"), "maps": maps})
     if not gltf.get("meshes") or (images and not gltf.get("images")):
         raise ValueError("Export lost meshes or textures")
+    if tiles:
+        counts = sum(gltf["accessors"][p["indices"] if "indices" in p else p["attributes"]["POSITION"]]["count"]
+                     for node in gltf["nodes"] if "mesh" in node
+                     for p in gltf["meshes"][node["mesh"]]["primitives"] if p.get("mode", 4) == 4)
+        if counts != triangles * 3:
+            raise ValueError(f"UDIM export changed triangle count from {triangles} to {counts // 3}")
     if not any(s.get("extras", {}).get("attribution") == job["credit"] for s in gltf["scenes"]):
         raise ValueError("GLB lost attribution")
-    report.update(size=size, meshes=len(meshes), triangles=sum(len(o.data.loop_triangles) for o in meshes),
+    report.update(size=size, meshes=len(meshes), triangles=triangles,
                   materials=materials, textures=images, exported=exported, warnings=warnings)
     output.with_suffix(".json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
 
