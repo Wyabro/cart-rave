@@ -9,7 +9,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CONFIG, CART_COLORS } from "./config.js";
 import { sampleArenaReactive } from "./levels/arenaReactiveLights.js";
 import { isLowQualityMode } from "./utils.js";
-import { registerMirrorExclude } from "./utils/cheapMirror.js";
+import { registerMirrorExclude, unregisterMirrorExclude } from "./utils/cheapMirror.js";
+import { buildLampCarriage, buildLampRail } from "./effects/raveRig.js";
 import { getWebGpuTsl } from "./scene.js";
 
 /** Slow sky yaw (rad/s) — full turn ~7 min; reads as living void without spinning hard. */
@@ -987,9 +988,11 @@ function createUfos(ctx, hullTex) {
     ufoEntries.push({
       group: ufoGroup,
       ringMat,
-      orbitRadius: 100 + i * 26,
+      // Both lanes clear the mast stays at the bottom of the 8 m bob and
+      // stay inside the ringed planet, including near/mid sky parallax.
+      orbitRadius: 80 + i * 23,
       orbitSpeed: 0.03 + i * 0.014,
-      orbitHeight: 22 + i * 11,
+      orbitHeight: 54 + i * 8,
       phaseOffset: i * Math.PI * 0.9,
     });
 
@@ -1020,8 +1023,7 @@ function createUfos(ctx, hullTex) {
 }
 
 /**
- * Builds the merged overhead moving-head light fixture geometry (yoke + cylindrical barrel
- * + cooling fins + overhead drop pipe), oriented with its beam pointing along local -Y.
+ * Moving barrel only. The upright carriage follows the rail independently of beam tilt.
  * @returns {THREE.BufferGeometry}
  */
 function buildOverheadFixtureGeometry() {
@@ -1034,19 +1036,6 @@ function buildOverheadFixtureGeometry() {
   const cap = new THREE.CylinderGeometry(0.38, 0.48, 0.4, 12);
   cap.translate(0, 1.32, 0);
   parts.push(cap);
-  // * Dual yoke arms framing the barrel.
-  for (const sx of [-0.66, 0.66]) {
-    const arm = new THREE.BoxGeometry(0.16, 1.4, 0.28);
-    arm.translate(sx, 0.82, 0);
-    parts.push(arm);
-  }
-  // * Crossbar mounting bracket + vertical rigging drop bar up into the dark ceiling.
-  const bridge = new THREE.BoxGeometry(1.52, 0.24, 0.36);
-  bridge.translate(0, 1.56, 0);
-  parts.push(bridge);
-  const dropPipe = new THREE.CylinderGeometry(0.12, 0.12, 4.5, 8);
-  dropPipe.translate(0, 3.9, 0);
-  parts.push(dropPipe);
   // * Front bezel collar around the lens.
   const bezel = new THREE.CylinderGeometry(0.6, 0.58, 0.22, 14);
   bezel.translate(0, -0.24, 0);
@@ -1181,7 +1170,7 @@ function createVolumetricBeamMaterial(baseColor, baseOpacity) {
  * cones (5 draws vs old 15), instanced overhead fixture cans + emissive lenses (2 draws),
  * and soft gobo floor pools.
  *
- * @param {{ platformTopY: number, recordSurfaceGlowY: number }} yRefs
+ * @param {{ platformTopY: number, recordSurfaceGlowY: number, pitInnerRadius: number }} yRefs
  * @param {{ addToScene: Function, disposables: any[] }} ctx
  * @param {THREE.CanvasTexture} hullTex
  * @returns {{
@@ -1247,7 +1236,20 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
   registerMirrorExclude(lensMesh);
   ctx.disposables.push(fixtureMesh, lensMesh, fixtureGeo, fixtureMat, lensGeo, lensMat);
 
-  function positionSpotlightBeam(beamMesh, source, target, idx) {
+  const spotlightPositionRadius = CONFIG.record.radius * 0.74;
+  const spotlightHeight = 25.5;
+  const rail = buildLampRail(spotlightPositionRadius, spotlightHeight, yRefs.pitInnerRadius + 79.7, hullTex);
+  const carriage = new THREE.InstancedMesh(buildLampCarriage(), fixtureMat, spotlightConfigs.length);
+  carriage.name = "classicLampCarriages";
+  carriage.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  carriage.frustumCulled = false;
+  for (const mesh of [rail, carriage]) {
+    ctx.addToScene(mesh);
+    registerMirrorExclude(mesh);
+  }
+  ctx.disposables.push(rail.geometry, rail.material, carriage.geometry, carriage);
+
+  function positionSpotlightBeam(beamMesh, source, target, idx, lampAngle) {
     spotlightBeamDir.copy(source).sub(target);
     const len = Math.max(0.1, spotlightBeamDir.length());
     spotlightBeamDir.divideScalar(len);
@@ -1262,11 +1264,12 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
     fixtureDummy.updateMatrix();
     fixtureMesh.setMatrixAt(idx, fixtureDummy.matrix);
     lensMesh.setMatrixAt(idx, fixtureDummy.matrix);
+    fixtureDummy.rotation.set(0, Math.PI / 2 - lampAngle, 0);
+    fixtureDummy.updateMatrix();
+    carriage.setMatrixAt(idx, fixtureDummy.matrix);
   }
 
   const spotlightEntries = [];
-  const spotlightPositionRadius = CONFIG.record.radius * 0.74;
-  const spotlightHeight = 25.5;
   // * Compensate diagonal throw distance + wider penumbra so vinyl grooves catch rich colored sheen.
   const spotlightIntensity = 79.2;
   const spotlightDriftAmplitudeRad = (16 * Math.PI) / 180;
@@ -1299,7 +1302,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
     const beamMesh = new THREE.Mesh(sharedBeamGeo, beamMat);
     beamMesh.name = `classicSpotBeam_${i}`;
     beamMesh.renderOrder = 3;
-    positionSpotlightBeam(beamMesh, position, target, i);
+    positionSpotlightBeam(beamMesh, position, target, i, baseAngleRad);
     ctx.addToScene(beamMesh);
     registerMirrorExclude(beamMesh);
 
@@ -1342,6 +1345,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
   }
 
   fixtureMesh.instanceMatrix.needsUpdate = true;
+  carriage.instanceMatrix.needsUpdate = true;
   lensMesh.instanceMatrix.needsUpdate = true;
   if (lensMesh.instanceColor) lensMesh.instanceColor.needsUpdate = true;
 
@@ -1385,7 +1389,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
         entry.light.position.copy(spotlightLightPosScratch);
         entry.light.target.position.copy(spotlightTargetScratch);
         entry.light.target.updateMatrix();
-        positionSpotlightBeam(entry.beamMesh, spotlightLightPosScratch, spotlightTargetScratch, i);
+        positionSpotlightBeam(entry.beamMesh, spotlightLightPosScratch, spotlightTargetScratch, i, lampAngle);
         entry.glowMesh.position.set(
           spotlightTargetScratch.x,
           recordSurfaceGlowY,
@@ -1417,6 +1421,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
         }
       }
       fixtureMesh.instanceMatrix.needsUpdate = true;
+      carriage.instanceMatrix.needsUpdate = true;
       lensMesh.instanceMatrix.needsUpdate = true;
     },
   };
@@ -1585,7 +1590,7 @@ export function initSceneExtras(scene, pitInnerRadius, options = {}) {
   const recordSurfaceGlowY =
     platformTopY + CONFIG.record.surface.concentricRings.yOffset + 0.018;
 
-  const spotlights = createSpotlightSystem({ platformTopY, recordSurfaceGlowY }, ctx, hullTex);
+  const spotlights = createSpotlightSystem({ platformTopY, recordSurfaceGlowY, pitInnerRadius }, ctx, hullTex);
   const moatHaze = createMoatClubHaze(pitInnerRadius, ctx);
 
   return {
@@ -1637,7 +1642,10 @@ export function disposeSceneExtras(extras) {
   if (!extras || extras.disposed) return;
   extras.disposed = true;
   if (Array.isArray(extras.sceneRoots) && extras.scene) {
-    for (const root of extras.sceneRoots) extras.scene.remove(root);
+    for (const root of extras.sceneRoots) {
+      unregisterMirrorExclude(root);
+      extras.scene.remove(root);
+    }
     extras.sceneRoots.length = 0;
   }
   if (Array.isArray(extras.disposables)) {
