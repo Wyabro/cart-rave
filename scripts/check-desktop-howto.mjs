@@ -57,13 +57,15 @@ try {
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     }
   }, index);
-  const focus = () => page.evaluate(() => document.activeElement.dataset.action || document.activeElement.id);
-  for (let i = 0; i < 12 && await focus() !== "howto"; i++) {
-    await press(DOWN);
-    console.log("Down", await focus());
-  }
-  assert.equal(await focus(), "howto");
-  await press(A);
+  const focus = () => page.evaluate(() => document.activeElement.dataset.cmd || document.activeElement.id);
+  const openCommand = async command => {
+    for (let i = 0; i < 12 && await focus() !== command; i++) await press(DOWN);
+    assert.equal(await focus(), command);
+    await press(A);
+  };
+  await openCommand("solo-page");
+  await page.locator('[data-cmd="howto"]').waitFor();
+  await openCommand("howto");
   const screen = page.locator("#cr-howto-screen");
   await screen.waitFor();
   await page.locator("#cr-howto-back").click({ trial: true });
