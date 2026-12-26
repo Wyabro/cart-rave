@@ -9,7 +9,7 @@
 import TAAUNode from "three/examples/jsm/tsl/display/TAAUNode.js";
 import { clipAABB, flickerReduction, sampleCurrentDepth } from "three/examples/jsm/tsl/utils/TAAUtils.js";
 import {
-  context, float, Fn, ivec2, max, min, mix, OnAfterRenderPipeline, OnBeforeRenderPipeline, safeHalfFloat, uv, vec2, vec4,
+  context, float, Fn, ivec2, max, min, OnAfterRenderPipeline, OnBeforeRenderPipeline, safeHalfFloat, uv, vec2, vec4,
 } from "three/tsl";
 
 const node = (/** @type {any} */ value) => value;
@@ -47,8 +47,16 @@ function sharpSample(map, at) {
   return sum.div(total);
 }
 
-class SceneUpscaler extends /** @type {any} */ (TAAUNode) {
+// Its buffers are private in the bundled types.
+const Base = /** @type {any} */ (TAAUNode);
+
+class SceneUpscaler extends Base {
   static get type() { return "SceneUpscaler"; }
+
+  /** @param {any} color @param {any} depth @param {any} velocity @param {import("three").Camera} camera */
+  constructor(color, depth, velocity, camera) {
+    super(color, depth, velocity, camera);
+  }
 
   setup(builder) {
     this.depthNode.build(builder);
@@ -104,16 +112,16 @@ class SceneUpscaler extends /** @type {any} */ (TAAUNode) {
         first.addAssign(color);
         second.addAssign(color.mul(color));
       }
-      const covered = weight.greaterThan(1e-5);
+      const covered = node(weight.greaterThan(1e-5));
       const current = node(covered.select(sum.div(weight.max(1e-5)).clamp(low, high), centre));
 
       const mean = first.div(9);
       const motion = node(at.sub(last).mul(drawnSize).length().div(this.maxVelocityLength)).saturate();
-      const spread = second.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(mix(0.5, 1, motion.oneMinus().pow2()));
+      const spread = second.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(motion.oneMinus().pow2().mul(0.5).add(0.5));
       const kept = clipAABB(mean, safeHalfFloat(sharpSample(history, last)), mean.sub(spread), mean.add(spread));
 
       const share = node(covered.select(weight.mul(kernel.x).mul(kernel.y), 0)).mul(this.currentFrameWeight);
-      return flickerReduction(current, kept, usable.select(share.add(motion).saturate(), 1));
+      return flickerReduction(current, kept, node(usable).select(share.add(motion).saturate(), 1));
     });
 
     const shared = context(builder.getSharedContext());
