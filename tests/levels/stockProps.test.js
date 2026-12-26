@@ -115,20 +115,33 @@ describe("SimReady stock", () => {
     const credits = read("ATTRIBUTION.txt");
     const markdown = read("../../../docs/reference/CREDITS.md");
     const files = readdirSync(folder).filter(name => name.endsWith(".glb"));
-    expect(files.sort()).toEqual([
-      "berry", "bucket", "cabinet", "carton", "chair", "coffee", "cone", "cooler", "couch", "desk",
-      "flightcase", "headphones", "monitor", "pallet", "panel", "plant", "printer", "rotor", "speaker",
-      "tug", "vending", "vent",
-    ].map(name => name + ".glb"));
+    const receiving = [
+      "The Third Principle", "Employee of the Month", "Staff Refreshments", "Where’s Dennis?",
+      "Gary retry", "Refrigeration", "Dismissal (inspection)", "Dismissal (checklist)",
+      "Dismissal (shutter)", "Dismissal (closing)", "That Was Organic",
+    ];
     const uses = {
-      berry: ["The Last Checkout"], carton: ["The Last Checkout"],
-      cabinet: ["The Storerooms"], chair: ["The Storerooms"], couch: ["The Storerooms"], desk: ["The Storerooms"],
-      flightcase: ["Cart Rave"], headphones: ["Cart Rave"], speaker: ["Cart Rave"],
-      vent: ["Sundial Station"], panel: ["Sundial Station"], rotor: ["Night Shift", "Freight Elevator"],
-      coffee: ["Break Room"], cooler: ["Break Room"], vending: ["Break Room", "One Minute Late"],
-      monitor: ["Enhance", "The Binder", "Exit Footage"], plant: ["Stakeout"],
-      tug: ["Stakeout", "Exit Footage"], printer: ["Exit Footage"],
+      alarm: ["Freight Elevator"], bend: ["The Last Checkout"], berry: ["The Last Checkout"],
+      bin: ["Break Room"], binder: ["The Binder"], bucket: ["Freight Elevator"],
+      cabinet: ["The Storerooms"], carton: ["The Storerooms", ...receiving, "Do Not Move", "The Last Checkout"],
+      chair: ["The Storerooms"], coffee: ["Break Room"], cooler: ["Break Room"], couch: ["The Storerooms"],
+      cone: ["Zero Tolerance", "Enhance", "The Binder", "Do Not Move", "Stakeout", "Lockdown",
+        "Active Investigation", "Active Investigation (retry)", "Code Brown", "Escorted Out",
+        "Asked to Leave", "Exit Footage", "Chapter 2 travel"],
+      conveyor: ["The Last Checkout"], crate: [...receiving, "The Storerooms", "The Last Checkout"],
+      cup: ["Staff Refreshments", "Break Room"], desk: ["The Storerooms"],
+      duct: ["Night Shift"], elbow: ["Night Shift"], flightcase: ["Cart Rave"],
+      handtruck: ["The Last Checkout"], headphones: ["Cart Rave"], hose: ["Freight Elevator"],
+      jack: ["The Storerooms"], lifttruck: receiving, monitor: ["Enhance", "The Binder", "Exit Footage"],
+      pallet: ["The Storerooms"], panel: ["Sundial Station", "Night Shift"], plant: ["Stakeout"],
+      printer: ["Exit Footage"], rack: receiving, riser: ["Night Shift"], rotor: ["Night Shift", "Freight Elevator"],
+      scanner: ["The Storerooms", "The Last Checkout"], speaker: ["Cart Rave"], table: receiving,
+      terminal: ["The Storerooms", "The Last Checkout"], toolcart: ["Break Room"], trolley: ["Freight Elevator"],
+      tug: ["Stakeout", "Exit Footage"], vending: ["Break Room", "One Minute Late"],
+      vent: ["Sundial Station", "Night Shift"], wetfloor: ["Freight Elevator", "Break Room"],
     };
+    expect(files.sort()).toEqual(Object.keys(uses).sort().map(name => name + ".glb"));
+    const expected = [];
     for (const file of [...files, "../../../art/models/simready/forklift.glb"]) {
       const data = readFileSync(new URL(file, folder));
       const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
@@ -137,13 +150,20 @@ describe("SimReady stock", () => {
       expect(credit).toContain("CC-BY-4.0");
       expect(credits).toContain(source);
       expect(markdown).toContain(source);
-      for (const scene of uses[file.slice(0, -4)] ?? []) {
-        const rows = credits.split("\n").filter(line => line.includes(source) && line.includes(" · " + scene + " · "));
-        expect(rows, file + " in " + scene).toHaveLength(1);
-        expect(rows[0]).toContain("converted USD to GLB");
-      }
+      const scenes = file.includes("forklift")
+        ? ["Another Day at Work (standard tape)", "Another Day at Work (no-flashes tape)", "Another Day at Work (reduced-motion still)"]
+        : uses[file.slice(0, -4)];
+      for (const scene of scenes) expected.push([source, scene].join(" · "));
       expect(gltf.images.every(img => img.mimeType === "image/webp" && img.bufferView != null)).toBe(true);
       expect(gltf.extensionsRequired?.includes("KHR_draco_mesh_compression") ?? false).toBe(!file.includes("forklift"));
     }
+    // One source can have two distinct adaptations in the same scene (roof fan and rotor).
+    // Compare the whole list, including repeats, so one line cannot cover both uses.
+    const actual = credits.split("\n").filter(line => line.includes(" by NVIDIA · ")).map(line => {
+      const [, source, , scene, changes] = line.split(" · ");
+      expect(changes).toBeTruthy();
+      return [source, scene].join(" · ");
+    });
+    expect(actual.sort()).toEqual(expected.sort());
   });
 });

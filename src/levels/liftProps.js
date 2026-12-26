@@ -198,7 +198,44 @@ export function liftProps({own,box,group,signal},hall,button,set){
     cord(bucket,[[-.362,.57,0],[-.317,.371,.176],[0,.269,.286],[.317,.371,.176],[.362,.57,0]],.015,iron);
     tube(bucket,[-.119,.271,.289],[.119,.271,.289],.029,dark);
   });
-  const ready=Promise.all([cartReady,bucketReady]);
+  // Dress only the recycling bay, keeping the press and its moving face clear.
+  // Cabinet feet sit against the trim at z = -3.14, proud of the wall panels.
+  async function fixture(kind,x,y,z,w,h,d,yaw){
+    const model=await loadStockProp(kind,own,signal);
+    if(!model||signal.aborted)return;
+    model.position.set(x,y+h/2,z);
+    model.rotation.y=yaw;
+    model.scale.set(w,h,d);
+    // Preserve the hose decal on dark glass. The beacon stays lit without
+    // a transmission pass or a flashing light during the cart's reaction.
+    for(const part of model.children){
+      const m=part.material;
+      if(m.name.startsWith("trans__glass__firebox"))m.color.setHex(0x253547);
+      if(m.name.startsWith("opaque__metal__painted_red"))m.color.setHex(0xb4131c);
+      if(m.name.startsWith("trans__glass__red_firelamp")){
+        m.transmission=0;
+        m.emissive.setHex(0xff3114);
+      }
+      if(kind==="trolley"&&m.name.includes("__plastic__")){
+        m.metalness=0;
+        m.color.multiplyScalar(1.45);
+      }
+    }
+    hall.add(model);
+    if(kind==="alarm")tube(hall,[x,2.73,-3.21],[x,3.6,-3.21],.028,iron);
+    if(kind==="hose")pad(hall,x,y+h/2,-3.2,.72,1.42,.12,dark);
+    if(y===0){
+      const shade=box(hall,x,.018,z,w*.65,d*.65,1,dark,own(new T.CircleGeometry(1,48)));
+      shade.rotation.set(-Math.PI/2,yaw,0,"YXZ");
+      Object.assign(shade.material,{transparent:true,opacity:.39,depthWrite:false});
+    }
+  }
+  const ready=Promise.all([cartReady,bucketReady,
+    fixture("trolley",3.62,0,-2.27,.8,1.42,1.27,.48),
+    fixture("wetfloor",1.87,0,.09,.35,.92,.405,-Math.PI/2-.16),
+    fixture("hose",-3.96,.72,-2.88,.53,1.53,.8,-Math.PI/2),
+    fixture("alarm",-3.96,2.53,-3.075,.36,.29,.29,-Math.PI/2),
+  ]);
   function cord(parent,points,r,col){
     const path=new T.CatmullRomCurve3(points.map(point=>new T.Vector3(...point)));
     return box(parent,0,0,0,1,1,1,col,own(new T.TubeGeometry(path,16,r,7,false)));

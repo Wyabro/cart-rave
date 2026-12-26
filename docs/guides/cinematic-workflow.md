@@ -2,7 +2,7 @@
 
 **Start a new chat with this request.**
 
-> Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Reuse finished game assets. Check every sign and close-up prop at full size. Complete all eight passes and show me the final cut.
+> Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Reuse finished game assets and source missing props from NVIDIA SimReady when they fit. Check every sign and close-up prop at full size. Complete all eight passes and show me the final cut.
 
 Replace the scene in that example with any scene title, ID or screenplay path. If the chat already identifies the scene, say “Use the cinematic workflow for this scene.”
 
@@ -14,6 +14,7 @@ Direct, build, integrate and verify the requested scene in Three.js. Work throug
 2. Check the [story](../planning/shift-cups-story.md), [cast](../planning/shift-cups-cast.md), [production rules](../planning/shift-cups-production.md) and [art direction](../reference/art-direction.md). Use the [completed opening](../planning/produce-problems-opening.md#revision-2--pass-08) and its tools as the quality reference. Preserve approved scenes, including the opening printer revision.
 3. State the scene ID, runtime, entry, exit, retry behavior, files and brief plan. Start Pass 01 immediately. Give short progress updates. Do not ask for approval between passes. Resolve routine staging, timing, lighting, camera and sound choices yourself. Ask only if a real blocker or major decision remains.
 4. Keep each pass separate. Save its settings, measurements, captures and checks in `.diag-captures/cine-<scene-id>/pass-0N/`. Preserve approved versions. Inspect the results and fix problems before advancing. If a later check exposes an earlier fault, correct it and repeat affected checks. Keep the game buildable. Follow repository checkpoint rules. Do not push or deploy without approval.
+5. For a new cinematic or a revision, follow the [prop sourcing steps](#warehouse-equipment-and-stock) as soon as you know what the camera sees. Apply them to inserts, alternate takes and retries too. For an existing scene, compare the affected shots with the previous cut.
 
 ## Enhanced rendering is the default
 
@@ -39,14 +40,30 @@ Keep the player and rivals in-engine. Reserve recorded inserts for standalone co
 
 Use the Dennis model in [displayBananas.js](../../src/levels/displayBananas.js) for every whole banana, including trophies, cargo and replay props. Use the unlabelled geometry for batched fruit and the regular produce sticker for groceries. Only Dennis gets the name sticker. Preserve the organic sticker in Scene 9.
 
-1. **Find existing assets before building props.** List the props visible in each shot. Check the level, cart and grocery libraries first. Reuse the finished model, materials and textures. For example, use the [Storerooms crates and pine boards](../../src/levels/storeStaging.js) and the [basket soup can](../../public/models/groceries/soup.glb). Share the asset builder when necessary. Keep gameplay scale and collision unchanged.
+1. **Check each visible prop against the [game library](../../public/models/) and [SimReady catalog](#warehouse-equipment-and-stock).** Reuse finished models, materials, textures and shared builders. The [Storerooms crates and pine boards](../../src/levels/storeStaging.js) and the [basket soup can](../../public/models/groceries/soup.glb) are examples. Preserve gameplay scale and collision.
 2. **Judge each prop in its closest shot.** Use simple shapes for blockout. Replace exposed blocks, cylinders and flat placeholder labels before final review. When no suitable asset exists, model the silhouette, edge profile, joints and supports. Give each surface a material that responds to light. For example, Gary’s badge needs a metal rim, inset lettering, fasteners and a visible attachment to the cart.
 3. **Keep text crisp.** Check signs, badges, stickers and package labels at delivery resolution. Size the source artwork for the largest view. Use strong contrast, adequate margins and texture filtering for angled views. Check the full camera move for blur, shimmer, clipping and reversed text. Reframe or simplify text that the audience must read.
 4. **Save proof.** Capture the closest view and the steepest visible angle with final lighting. Check the exported video with subtitles. Fix visible placeholders and unreadable signs before delivery.
 
 ### Warehouse equipment and stock
 
-Search [NVIDIA SimReady](../../.agents/skills/simready-assets/SKILL.md) before modelling a new machine or warehouse prop. Describe the action and the silhouette in the search. Check the preview and moving parts before selection. A walk-behind stacker and a cabbed forklift can both match “forklift”.
+Use this order for any visible prop, from a paper cup to a moving machine. On revisions, include rough placeholders and newly exposed background objects. Preserve approved character models, artwork, labels and story actions.
+
+1. **Reuse what fits.** Check [game models](../../public/models/), [converted SimReady props](../../public/models/simready/), [offline masters](../../art/models/simready/), existing scene builders and the [equipment survey](../planning/simready-equipment.md). Match the closest camera, dimensions, moving parts and points of contact. For a parked forklift use `lifttruck.glb`. For moving forks use the articulated opening master.
+2. **Source missing props automatically.** Use the [SimReady skill](../../.agents/skills/simready-assets/SKILL.md). Search by silhouette and action, inspect thumbnails, and pin the selected model ID in the scene brief. A walk-behind stacker and a cabbed forklift can both match “forklift”. Use the shared cache. Run `plan`, then `build` to fetch only missing verified files, inspect the model and convert it. Keep raw files in the cache and put one optimized runtime copy in `public/models/simready/`. Never download from the catalog during playback.
+3. **Fit and verify.** Check materials, scale, joints, texture warnings, shadows and playback cost before adopting the result. If no suitable model fits, keep the working prop or build only the needed parts. Record the chosen source and changes with the shot notes. Use a distinct scene title for each use and update credits even when reusing a GLB.
+
+From the repository root, this example looks for an unmet prop and checks the plan before building. Use your scene's own brief, based on the [sample](../../.agents/skills/simready-assets/assets/storerooms.json). Set `collider` to `none` for visual-only props.
+
+```powershell
+$cli = ".agents/skills/simready-assets/scripts/simready.py"
+$shot = ".diag-captures/cine-<scene-id>/pass-01"
+python -B $cli search "low profile pallet jack" --limit 4
+python -B $cli plan "$shot/props.json"
+python -B $cli build "$shot/props.json" --out "$shot/models" --credits "$shot/conversion-notes.md"
+```
+
+The conversion notes cover the staged models. Copy each adopted use into the game section of the project credits with the final changes. Verify it against the shipped notice.
 
 - For a live shot, first check [the existing models](../../public/models/simready/). Call `loadStockProp(kind, own, signal)` from [stockProps.js](../../src/levels/stockProps.js) once per kind in the stage’s ready promise. Fit the centred unit model to the old prop envelope. Keep the original animated pivot, labels, contact shadows and gameplay colliders. Instance repeated objects and keep a fallback when loading fails. See [Produce Bay](../../src/levels/produceBay.js).
 - For an articulated machine, keep the named parts and pivots. Inspect every tile of the texture atlas and compare the triangle count before simplifying. Check wheel contact, fork travel and load support in forward and reverse seeks. The [opening rig](../../scripts/cine/opening-forklift.js) uses the [offline forklift](../../art/models/simready/forklift.glb). Regenerate the insert with `node scripts/render-orientation.mjs`. Check the normal and no-flashes tapes and the reduced-motion still.
@@ -79,10 +96,10 @@ Use the [full pass specifications](cup-cinematics.md#one-pass-per-review) for me
 
 | Pass | Build and verify |
 |---|---|
-| 01 · Stage and timeline | Block out the isolated stage with measured footprints, sightlines and prop positions. Build the beat table, GSAP labels, direct seeking and capture tool. Compare reverse seeks. Save stills and a contact sheet. |
+| 01 · Stage and timeline | Inventory visible props, reuse game assets and resolve gaps through SimReady. Block out the isolated stage with measured footprints, sightlines and prop positions. Build the beat table, GSAP labels, direct seeking and capture tool. Compare reverse seeks. Save stills and a contact sheet. |
 | 02 · Clay and acting | Use real silhouettes in neutral grey. Animate the complete physical performance. Watch the silent clay video. Fix timing, unclear reactions, sliding, collisions and unsupported props. |
 | 03 · Lighting | Keep the clay. Add key, rim, fill, practical fixtures and contact shadows. Check silhouettes and light changes against the action. |
-| 04 · Materials and live cast | Restore the actual rigs, materials, wardrobe and readable props. Test contrasting colors, outfits, short and long names and relevant imitation stages at 720p and 1080p. Preserve the clay performance. |
+| 04 · Materials and live cast | Restore the actual rigs, materials, wardrobe and readable props. Check the selected models at their closest framing and test failed loads. Test contrasting colors, outfits, short and long names and relevant imitation stages at 720p and 1080p. Preserve the clay performance. |
 | 05 · Atmosphere | Compare matching frames with Pass 04. Check exposure, reflections, surface detail and motivated effects. Set [focus distances](../../src/levels/cinematicLens.js) per shot. Keep important signs and faces sharp. Check glass and thin edges during focus changes. Check reduced motion and flashes off. Keep VHS effects inside the tape. |
 | 06 · Camera and editing | Refine camera tracks, holds and cuts. Check clearance on every frame. Check real subtitle bounds at 16:9, 4:3 and narrow widths. Compare steady and reduced-motion cuts. |
 | 07 · Continuity | Verify applicable progression and retry states. Test full playback, early, middle and final skips, hide and resume, and context loss. Confirm one exit, correct focus and identical intended save outcomes. |
@@ -90,7 +107,7 @@ Use the [full pass specifications](cup-cinematics.md#one-pass-per-review) for me
 
 ## Final review and delivery
 
-1. Run `npm run build`, `npx vitest run tests/ui/cupScene.test.js`, the scene-specific tests and other required repository checks. Inspect the final diff separately. For fixes, recapture the changed beat and compare the nearest locked frames on each side.
+1. Run `npm run build`, `npx vitest run tests/ui/cupScene.test.js`, the scene-specific tests and other required repository checks. Verify every new model use and change in the credits and packaged notices. Inspect the final diff separately. For fixes, recapture the changed beat and compare the nearest locked frames on each side.
 2. Export frame by frame at 24 or 30 fps, at least 1280×720, into `pass-08/`. Use [the opening exporter](../../scripts/export-opening.mjs) as a reference. Check duration, frame count, audio and subtitles. Review the complete sequence with sound and again silently. State any review limits.
 3. **Show Wyatt `full-mix.mp4` first.** Link the three local videos below. Keep intermediate evidence available without requesting intermediate reviews.
 

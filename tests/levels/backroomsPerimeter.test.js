@@ -111,6 +111,31 @@ describe("Storerooms perimeter, pit-ring, doorways & carpet upgrades (STORE-GFX-
     geoB.dispose();
   });
 
+  it("fits the register and scanner between the bag loop and belt, with independent fallbacks", () => {
+    const laneZ = -getBackroomsPitDressingSpec().out;
+    const cabinetX = -30;
+    for (const kinds of [["terminal", "scanner"], ["terminal"], ["scanner"]]) {
+      const placed = [];
+      const stock = Object.fromEntries(kinds.map(kind => [kind, (x, y, z, w, h, d, angle = 0) => {
+        const halfSpan = (w * Math.cos(angle) + d * Math.abs(Math.sin(angle))) / 2;
+        const halfDepth = (d * Math.cos(angle) + w * Math.abs(Math.sin(angle))) / 2;
+        expect(y - h / 2).toBeCloseTo(0.98);
+        expect(y + h / 2).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(z - laneZ) + halfDepth).toBeLessThan(0.39);
+        expect(x - halfSpan).toBeGreaterThan(cabinetX - 1.475);
+        expect(x + halfSpan).toBeLessThan(cabinetX - 0.60);
+        placed.push({ kind, left: x - halfSpan, right: x + halfSpan });
+      }]));
+      const geometry = buildStoreroomsPitDressingGeometry(stock);
+      try {
+        expect(placed.map(item => item.kind)).toEqual(kinds);
+        if (placed.length === 2) expect(placed[0].right).toBeLessThan(placed[1].left);
+      } finally {
+        geometry.dispose();
+      }
+    }
+  });
+
   it("synthesizes a deterministic, non-flat linear tangent-space carpet normal map", () => {
     const texA = buildCarpetNormalTexture();
     const texB = buildCarpetNormalTexture();

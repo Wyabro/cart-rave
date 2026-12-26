@@ -4,6 +4,7 @@ import {lettering} from "./produceProps.js";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {createBayScene} from "./principle.js";
+import {loadStockProp} from "./stockProps.js";
 import {directRefreshments,refreshmentBeats} from "../ui/refreshmentShots.js";
 
 export function createRefreshments(canvas,context={},pass=8){
@@ -11,7 +12,8 @@ export function createRefreshments(canvas,context={},pass=8){
     direct:steady=>directRefreshments(steady,!steady&&context.flashes!==false),build});
 }
 
-function build({world,box,group,cast,pass,own}){
+function build({world,box,group,cast,pass,own,signal}){
+  let ready;
   const ceiling=box(world,0,5.17,0,23,.14,18,0x384359);
   for(const x of [-3,0,3])for(const z of [-2,2]){
     box(world,x,4.94,z,.72,.13,2.18,0x1d3343);
@@ -74,14 +76,29 @@ function build({world,box,group,cast,pass,own}){
     }
     const brand=artwork(5.5,sleevePrint);
     const sleeve=own(new T.CylinderGeometry(.138,.116,.164,64,1,true));
-    const shell=own(new T.CylinderGeometry(.147,.103,.326,48));
-    const lip=own(new T.TorusGeometry(.147,.011,10,48));
+    const vessels=[];
+    ready=loadStockProp("cup",own,signal).then(model=>{
+      if(signal.aborted)return;
+      if(model){
+        // One shared paper shell. The hand-lettered sleeves stay right-side up
+        // on Wayne's tray and upside down on the last cup.
+        model.scale.set(.31,.346,.31);
+        for(const vessel of vessels)vessel.add(model.clone());
+        return;
+      }
+      const shell=own(new T.CylinderGeometry(.147,.103,.326,48));
+      const lip=own(new T.TorusGeometry(.147,.011,10,48));
+      const foot=own(new T.TorusGeometry(.099,.006,8,44));
+      for(const vessel of vessels){
+        box(vessel,0,0,0,1,1,1,cream,shell);
+        box(vessel,0,.163,0,1,1,1,cream,lip).rotation.x=Math.PI/2;
+        box(vessel,0,-.16,0,1,1,1,cream,foot).rotation.x=Math.PI/2;
+      }
+    });
     function cup(parent,x,y,z,inverted=false){
       const vessel=group(parent,x,y+.17,z);
       if(inverted)vessel.rotation.x=Math.PI;
-      box(vessel,0,0,0,1,1,1,cream,shell);
-      box(vessel,0,.163,0,1,1,1,cream,lip).rotation.x=Math.PI/2;
-      box(vessel,0,-.16,0,1,1,1,cream,own(new T.TorusGeometry(.099,.006,8,44))).rotation.x=Math.PI/2;
+      vessels.push(vessel);
       box(vessel,0,0,0,1,1,1,0xffffff,sleeve).material.map=brand;
       if(!inverted){
         const drink=box(vessel,0,.164,0,1,1,1,0x421901,own(new T.CylinderGeometry(.14,.14,.006,48)));
@@ -134,6 +151,7 @@ function build({world,box,group,cast,pass,own}){
   const aisle=new T.PointLight(0x70d4ff,pass>=3?6:0,4);
   aisle.position.set(1.48,2.84,1.08);world.add(aisle);
   return {
+    ready,
     dispose(){
       if(lift)lift.doors.group.add(lift.doors.left,lift.doors.right);
       lift?.dispose();

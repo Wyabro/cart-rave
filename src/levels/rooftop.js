@@ -1,7 +1,7 @@
 // rooftop.js - Night Shift: a square high-rise roof with corner spawn decks.
 
 import { arenaShadows } from "./arenaShadows.js";
-import { loadStockProp } from "./stockProps.js";
+import { loadStockBatches, loadStockProp } from "./stockProps.js";
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { shedFromDeckSide } from "../physics/deckSide.js";
@@ -20,6 +20,7 @@ import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getQualityTier } from "../utils/qualityMode.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
@@ -277,7 +278,41 @@ export function initRooftop(scene, world, config, options = {}) {
   if (!world || options.menuPreview || typeof document === "undefined") {
     return buildRooftop(scene, world, config, options);
   }
-  return loadRooftopRotor().then(rotor => buildRooftop(scene, world, config, options, rotor));
+  // The elevator sees the inner walls. Keep the outward-facing equipment
+  // exclusive to detailed gameplay, where the chase camera can see it.
+  const resources = [];
+  function ownEquipment(item) {
+    resources.push(item);
+    if (!item.isInstancedMesh) return;
+    const finish = item.material;
+    if (item.name === "StockProp:vent") {
+      // The black impellers disappear in the unlit service bays. Give
+      // them the zinc finish of the adjacent launcher fans.
+      if (finish.name.endsWith("painted_black_a")) {
+        finish.color.setHex(0x527597);
+        finish.metalness = 0.38;
+        finish.roughness = 0.72;
+      }
+    } else {
+      // Keep polished metal below the bloom threshold under the club lights.
+      finish.color.multiplyScalar(item.name === "StockProp:panel" ? 0.62 : 0.15);
+      finish.envMapIntensity = 0.22;
+      finish.metalness *= 0.52;
+      finish.roughness = 1;
+    }
+  }
+  const stock = ["high", "ultra"].includes(getQualityTier())
+    ? loadStockBatches(ownEquipment, ["vent", "panel", "riser", "duct", "elbow"])
+    : null;
+  return Promise.all([loadRooftopRotor(), stock]).then(([rotor, equipment]) => {
+    try {
+      return buildRooftop(scene, world, config, options, rotor, equipment, resources);
+    } catch (error) {
+      rotor?.dispose();
+      for (const resource of resources) resource.dispose();
+      throw error;
+    }
+  });
 }
 
 // Preload the same single-primitive impeller for gameplay and the elevator shot.
@@ -309,7 +344,7 @@ export function createRooftopScenery(scene, config, reducedMotion, rotor = null)
 
 /** @param {import("@dimforge/rapier3d").World | null} world
  * @param {{getMusicFrame?: typeof import("../audioManager.js").getRaveMusicFrame, detailedDeck?: boolean, webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
-function buildRooftop(scene, world, config, options = {}, rotor = null) {
+function buildRooftop(scene, world, config, options = {}, rotor = null, equipment = null, resources = []) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
   scene.add(root);
@@ -746,12 +781,14 @@ function buildRooftop(scene, world, config, options = {}, rotor = null) {
     root,
     plan,
     spawnPlatforms,
-    materialBundle.materials, options,
+    materialBundle.materials, options, equipment,
   );
   const arenaFinish = createNightShiftArenaFinish(
     root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms,
     { ...options, rotor, hardwareMetal: options.detailedDeck ? materialBundle.materials.mastMetal : undefined },
+    equipment,
   );
+  equipment?.addTo(root);
   const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, options);
   const atmosphere = createNightShiftAtmosphere(scene, root, options);
   const effects = typeof document === "undefined" ? null : createNightShiftEffects(
@@ -794,6 +831,7 @@ function buildRooftop(scene, world, config, options = {}, rotor = null) {
     arenaFinish.dispose();
     partyDressing.dispose();
     cityArchitecture.dispose();
+    for (const resource of resources) resource.dispose();
     acBases.dispose();
     scene.remove(root);
     if (world) {

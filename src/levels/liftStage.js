@@ -8,10 +8,10 @@ import {directLift} from "../ui/liftDirection.js";
 export function createLift(canvas,context={},pass=8){
   const sequence=buildElevatorTimeline({replay:context.retry,reducedMotion:context.steady||context.reducedMotion,
     impactFlashesEnabled:context.flashes,imitationStep:context.imitation});
-  return createBayScene(canvas,context,pass,{name:"lift",beats:sequence.beats,direct:()=>directLift(sequence),build:kit=>build(kit,sequence.reducedMotion)});
+  return createBayScene(canvas,context,pass,{name:"lift",beats:sequence.beats,direct:()=>directLift(sequence),build:kit=>build(kit,sequence)});
 }
 
-function build(kit,steady){
+function build(kit,{replay,reducedMotion}){
   const {world,group,box,pass}=kit;
   const cabin=group(world),roof=group(world),hall=group(cabin,0,0,-5.88);
   const set=buildCupFreightElevator();
@@ -27,7 +27,8 @@ function build(kit,steady){
   set.root.traverse(o=>{if(o.isMesh)o.receiveShadow=true;});
   set.corridor.dergSpot.visible=false;
   const button=group(cabin,2.48,0,-.566);
-  const act=pass>1?liftProps(kit,hall,button,set):null;
+  // A retry cuts straight to the roof, so no hall props need to load.
+  const act=pass>1&&!replay?liftProps(kit,hall,button,set):null;
   if(pass===1){
     box(button,0,.81,0,.5,1.62,.24,0x314251);
     box(button,0,.84,-.154,.37,.37,.16,0xff2200);
@@ -39,7 +40,7 @@ function build(kit,steady){
     box(hall,-.71,1,.34,.05,2,.05,0xffbf15).rotation.z=.27;
     box(hall,-.5,.09,.34,.56,.18,.39,0xf8f4cc);
   }
-  const storm=liftRoof(kit,roof,steady);
+  const storm=liftRoof(kit,roof,reducedMotion);
   const loading=group(cabin,0,0,-9);
   box(loading,0,2,0,14,4,.19,0x223447);
   for(let i=-7;i<=7;i++)box(loading,i*.83,2,.112,.12,4,.15,0x465869);

@@ -148,7 +148,7 @@ function addSkylight(roof, x, z, length, trim, lights, tint) {
 
 // Dress flat roofs along their longest axis so a narrow setback never gets
 // the same footprint as a full block. Keep the crane pad and landmarks clear.
-function addServiceRoof(building, roof, trim, tanks, lights) {
+function addServiceRoof(building, roof, trim, tanks, lights, equipment) {
   const seed = buildingHash(building);
   const long = roof.width >= roof.depth;
   const w = long ? roof.width : roof.depth;
@@ -245,6 +245,46 @@ function addServiceRoof(building, roof, trim, tanks, lights) {
       }
     }
   }
+  // A jump exposes the low service roofs across the nearest streets. Keep
+  // the simplified skyline trim for higher buildings and the distant rings.
+  if (equipment && building.roofY > -20 && Math.hypot(roof.x, roof.z) < 96) {
+    const frame = new THREE.Matrix4().makeRotationY(local.yaw)
+      .setPosition(local.x, building.roofY, local.z);
+    // The riser's upper outlet points down local +Z. Turn it into the
+    // plant room and keep the service door at the opposite end unobstructed.
+    const tall = h + 0.13;
+    equipment.riser?.(x + side * width * 0.29, tall / 2, z + depth / 2 + tall * 0.147,
+      tall * 0.26, tall, tall * 0.34, Math.PI, null, frame);
+    if (equipment.duct && (!z || equipment.elbow)) {
+      const run = (a, b, at, alongZ = false) => {
+        const distance = Math.abs(a - b);
+        const count = Math.ceil(distance / 1.9);
+        const length = distance / count;
+        for (let i = 0; i < count; i++) {
+          const t = a + (b - a) * (i + 0.5) / count;
+          equipment.duct(alongZ ? at : t, 0.55, alongZ ? t : at, length, 0.61, 1.1,
+            alongZ ? Math.PI / 2 : 0, null, frame);
+        }
+        box(alongZ ? at : (a + b) / 2, 0.125, alongZ ? (a + b) / 2 : at,
+          alongZ ? 0.92 : distance, 0.25, alongZ ? distance : 0.92, 0x142133);
+      };
+      // A 1.55 m elbow meets the straight sections 1.05 m either side
+      // of the centreline crossing, with the elbow centre inset by 0.275 m.
+      const first = x - side * (width / 2 - 0.04);
+      if (z) {
+        const sign = Math.sign(z);
+        const yaw = sign > 0 ? (side > 0 ? -Math.PI / 2 : 0) : (side > 0 ? Math.PI : Math.PI / 2);
+        run(first, cx + side * 1.05, z);
+        equipment.elbow(cx + side * 0.275, 0.55, z - sign * 0.275, 1.55, 0.60, 1.55, yaw, null, frame);
+        if (2 * Math.abs(z) > 1.05 + size / 2) {
+          run(z - sign * 1.05, cz + sign * (size / 2 - 0.04), cx, true);
+        }
+      } else {
+        run(first, cx + side * (size / 2 - 0.04), z);
+      }
+      return;
+    }
+  }
   if (near) {
     // Weatherproof collars on the insulated run between equipment pads.
     box(0, 0.09, z, Math.abs(x) * 2, 0.18, 1.4, 0x142133);
@@ -319,7 +359,7 @@ function addWallTrim(shaft, trim, building) {
 }
 
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
-function compileBuildingMasses(building, craneHost) {
+function compileBuildingMasses(building, craneHost, equipment) {
   const { x, z, width, depth, bottomY, roofY } = building;
   const totalHeight = roofY - bottomY;
   const shafts = [];
@@ -377,7 +417,7 @@ function compileBuildingMasses(building, craneHost) {
         );
       }
     } else if (!building.landmark && building !== craneHost) {
-      addServiceRoof(building, roof, trim, tanks, lights);
+      addServiceRoof(building, roof, trim, tanks, lights, equipment);
     }
   }
   const hash = buildingHash(building);
@@ -1227,7 +1267,7 @@ function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
  * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial, rotor?: { geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, dispose: () => void } }} [options]
  */
-export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
+export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}, equipment = null) {
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
@@ -1440,7 +1480,20 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY + 0.65, stage.z, accent);
     // Outer (cliff-facing) stage plinth service fascia: ballast ribs, cable box, and accent trim.
     const backFaceX = stage.x - inward * (stage.width / 2 + 0.025);
-    addPaintedBox(hardware, 0.09, 1.56, 9.2, backFaceX, plinthHeight * 0.54, stage.z, 0x161f2a);
+    // Keep the wall fixtures shallower than the corner bumpers. The three
+    // centre bays take fans and the two narrower ends house breaker panels.
+    const fitted = equipment?.vent || equipment?.panel;
+    addPaintedBox(hardware, fitted ? 0.036 : 0.09, 1.56, 9.2, backFaceX, plinthHeight * 0.54, stage.z, 0x161f2a);
+    if (fitted) {
+      const x = backFaceX - inward * 0.064;
+      const yaw = inward > 0 ? Math.PI : 0;
+      for (const z of [-2.4, 0, 2.4]) {
+        equipment.vent?.(x, panelY + 0.05, stage.z + z, 0.09, 1.35, 1.35, yaw);
+      }
+      for (const z of [-4.14, 4.14]) {
+        equipment.panel?.(x, panelY + 0.05, stage.z + z, 0.09, 1.34, 0.73, yaw);
+      }
+    }
     addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, plinthHeight * 0.84, stage.z, 0x566472);
     addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, 0.24, stage.z, 0x3b4856);
     for (const ribZ of [-3.6, -1.2, 1.2, 3.6]) {
@@ -2781,7 +2834,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
  *   roofDressing: THREE.Material, roofWet: THREE.Material }} materials
  * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
-export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, materials, options = {}) {
+export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, materials, options = {}, equipment = null) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
   // Keep tower facade shells strictly below the 0.6m main roof slab (-0.62) and inset east/west
@@ -2911,7 +2964,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const coreTrimSpecs = [];
   const extendedTrimSpecs = [];
   for (const building of plan.buildings) {
-    const { shafts, trim, tanks, lights } = compileBuildingMasses(building, craneHost);
+    const { shafts, trim, tanks, lights } = compileBuildingMasses(building, craneHost, equipment);
     windowBuffers[building.detail].push(...lights);
     if (building.detail === "core") {
       coreSpecs.push(...shafts);

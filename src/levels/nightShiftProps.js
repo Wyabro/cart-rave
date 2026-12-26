@@ -257,11 +257,36 @@ function binder(kit, cast) {
   const holder = group(cast.gary.body, 0, .1, -1.42);
   const arm = pad(group(cast.gary.body), 0, -.5, -1.12, .09, .07, .5, .02, steel);
   void arm;
-  pad(holder, 0, 0, 0, 1.02, .78, .13, .025, 0x20365f);
-  pad(holder, 0, 0, -.004, .94, .7, .15, .01, 0xf6f2e4);
-  for (const y of [-.24, 0, .24]) pin(holder, .43, y, -.075, .035, .05, steel);
   const cover = group(holder, .51, 0, -.08);
-  pad(cover, -.51, 0, 0, 1.02, .78, .03, .014, 0x20365f);
+  stock(kit, "binder", model => {
+    if (!model) {
+      pad(holder, 0, 0, 0, 1.02, .78, .13, .025, 0x20365f);
+      pad(holder, 0, 0, -.004, .94, .7, .15, .01, 0xf6f2e4);
+      for (const y of [-.24, 0, .24]) pin(holder, .43, y, -.075, .035, .05, steel);
+      pad(cover, -.51, 0, 0, 1.02, .78, .03, .014, 0x20365f);
+      return;
+    }
+    // Put the spine along the long edge. Gary's printed title stays on its original mark.
+    model.rotation.set(0, Math.PI / 2, -Math.PI / 2, "ZYX");
+    model.scale.set(.19, 1.07, .81);
+    for (const part of model.children) {
+      const mat = part.material;
+      if (mat.name.includes("cover")) {
+        mat.map = null;
+        mat.color.setHex(0x21467e);
+        mat.roughness = .74;
+        mat.metalness = 0;
+      }
+      if (mat.name.includes("glass")) {
+        mat.transparent = true;
+        mat.opacity = .16;
+        mat.depthWrite = false;
+      }
+    }
+    holder.add(model);
+    // Keep the three metal posts outside the title card on the left of the shot.
+    for (const y of [-.24, 0, .24]) pin(holder, .485, y, -.096, .023, .02, steel);
+  });
   plaque(kit, cover, -.51, 0, -.018, .92, .66, ["GARY", "MANAGER", "NIGHT TEMP"], "#f6f2e4", "#1c2a44", Math.PI, .16);
   const strike = pad(cover, -.51, -.012, -.022, .66, .024, .004, .001, 0xd8232f);
   strike.rotation.z = .05;

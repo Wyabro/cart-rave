@@ -157,6 +157,59 @@ function touchesFacade(point, building, tolerance = 0.35) {
 }
 
 describe("Night Shift city architecture", () => {
+  it("keeps the outer banks below the stage lights and inside the existing corner trim", () => {
+    const root = new THREE.Group();
+    const equipment = { vent: vi.fn(), panel: vi.fn() };
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, 3.4, 2.8, [], {}, equipment);
+    try {
+      expect(equipment.vent).toHaveBeenCalledTimes(6);
+      expect(equipment.panel).toHaveBeenCalledTimes(4);
+      for (const [x, y, z, w, h, d, yaw] of [...equipment.vent.mock.calls, ...equipment.panel.mock.calls]) {
+        expect(Math.abs(x) - w / 2).toBeGreaterThan(26.5);
+        expect(Math.abs(x) + w / 2).toBeLessThan(26.64);
+        expect(y + h / 2).toBeLessThan(2.8 * 0.78 - 0.025);
+        expect(Math.abs(z) + d / 2).toBeLessThan(4.6);
+        expect(Math.cos(yaw)).toBe(Math.sign(x));
+      }
+    } finally { finish.dispose(); }
+  });
+
+  it("routes insulated runs on the nearby roofs and retains metal trim if an elbow is unavailable", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const plan = createNightShiftCityPlan();
+    const equipment = { riser: vi.fn(), duct: vi.fn(), elbow: vi.fn() };
+    const city = createNightShiftCityArchitecture(root, plan, [], createTestMaterials(material), {}, equipment);
+    try {
+      expect(equipment.riser).toHaveBeenCalledTimes(5);
+      expect(equipment.elbow).toHaveBeenCalledTimes(4);
+      const runs = equipment.duct.mock.calls;
+      expect(runs.length).toBeGreaterThan(5);
+      for (const [x, y, z, w, h, d, yaw, tint, frame] of [...runs, ...equipment.riser.mock.calls]) {
+        const point = new THREE.Vector3(x, y, z).applyMatrix4(frame);
+        expect(Math.hypot(point.x, point.z)).toBeGreaterThan(48);
+        expect(point.y + h / 2).toBeLessThan(0);
+        expect(w).toBeGreaterThan(0);
+        expect(w).toBeLessThanOrEqual(1.9);
+      }
+      // Each elbow has a straight section meeting the incoming flange.
+      for (const [x, , z, , , , yaw, , frame] of equipment.elbow.mock.calls) {
+        const ends = [[-0.775, 0.275], [0.275, -0.775]].map(([dx, dz]) =>
+          new THREE.Vector3(dx, 0, dz).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+            .add(new THREE.Vector3(x, 0, z)));
+        const fits = runs.some(([u, , v, w, , , angle, , roof]) => roof === frame && angle === 0
+          && ends.some(end => Math.abs(end.z - v) < 0.001 && Math.abs(Math.abs(end.x - u) - w / 2) < 0.001));
+        expect(fits).toBe(true);
+      }
+    } finally { city.dispose(); }
+    const fallback = { duct: vi.fn() };
+    const partial = createNightShiftCityArchitecture(root, plan, [], createTestMaterials(material), {}, fallback);
+    try {
+      expect(fallback.duct.mock.calls.length).toBeGreaterThan(0);
+      expect(fallback.duct.mock.calls.every(([, , z]) => z === 0)).toBe(true);
+    } finally { partial.dispose(); material.dispose(); }
+  });
+
   it("compiles an identical building plan from the same seed", () => {
     expect(createNightShiftCityPlan()).toEqual(createNightShiftCityPlan(NIGHT_SHIFT_CITY_SEED));
     expect(createNightShiftCityPlan(12)).not.toEqual(createNightShiftCityPlan(13));

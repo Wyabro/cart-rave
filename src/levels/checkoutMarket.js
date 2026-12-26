@@ -278,9 +278,23 @@ export function market({part,batch,canvas,paint,shade,economy,stock}){
     if(display==="fruit"||display==="produce"){
       for(const side of [-1,1])for(let j=0;j<3;j++){
         const x=side*(3.2+j*2.32);
-        part(walls,s,x,1,2.36,2.25,1.9,2.26,0xa6582f);
-        for(const dy of [.4,1,1.6])part(walls,s,x,dy,3.51,2.12,.46,.13,0xe6a44b);
-        for(let k=-1;k<=1;k++)part(leaves,s,x+k*.62,2.13,2.73,.4,.38,.41,[red,gold,0x8cbc45][j]);
+        const color=[red,gold,0x8cbc45][j];
+        if(stock?.crate){
+          // Keep the slatted plinth and nest a vented produce tray on top.
+          part(walls,s,x,.7,2.36,2.25,1.4,2.26,0xa6582f);
+          for(const dy of [.37,.97])part(walls,s,x,dy,3.51,2.12,.46,.13,0xe6a44b);
+          part(walls,s,x,1.39,2.36,2.27,.12,2.39,cream);
+          stock.crate(x,1.77,2.36,2.22,.64,2.02,0,null,s.matrix);
+          for(let row=-1;row<=1;row++)for(let k=-1;k<=1;k++){
+            part(leaves,s,x+k*.65,1.89+.05*((k+row+j)&1),2.36+row*.58,.35,.39,.33,color);
+          }
+          part(walls,s,x,1.78,3.42,.85,.44,.07,cream);
+          part(walls,s,x,1.78,3.46,.54,.11,.04,red);
+        }else{
+          part(walls,s,x,1,2.36,2.25,1.9,2.26,0xa6582f);
+          for(const dy of [.4,1,1.6])part(walls,s,x,dy,3.51,2.12,.46,.13,0xe6a44b);
+          for(let k=-1;k<=1;k++)part(leaves,s,x+k*.62,2.13,2.73,.4,.38,.41,color);
+        }
       }
     }
     if(display==="flowers")for(const side of [-1,1])flowerBox(s,side*4,.42,2,4);
@@ -514,6 +528,42 @@ export function market({part,batch,canvas,paint,shade,economy,stock}){
       }else part(walls,depot,u,y,1.31,2.41,1.74,2.38,j%2?0xca7437:0xe5964d);
       part(walls,depot,u,y,2.54,.33,1.7,.1,0x8c4229);
       part(walls,depot,u+.64,y+.25,2.54,.7,.56,.1,cream);
+    }
+  }
+  // The short curve feeds three roller tables from the raised loading dock.
+  // With no curve, run a straight transfer line along the dock edge.
+  if(stock?.conveyor){
+    const surface=1.22, height=surface/.66, z=6.51;
+    if(stock.bend){
+      stock.bend(1,.92,5.67,3.78,1.84,3.74,Math.PI/2,null,depot.matrix);
+      shadow(depot,1,5.68,5.34,5.88);
+    }
+    for(let i=0;i<3;i++){
+      const x=4.67+i*3.6;
+      stock.conveyor(x,height/2,z,2.06,height,3.6,Math.PI/2,null,depot.matrix);
+      shadow(depot,x,z,6.13,4.57);
+      if(stock.carton){
+        const h=i===1?1.15:.86;
+        stock.carton(x,surface+h/2,z,1.47,h,1.23,0,new T.Color(0xffdbb4),depot.matrix);
+        part(walls,depot,x,surface+h/2,z+.62,.21,h,.04,0x994326);
+        part(walls,depot,x,surface+h+.01,z,.21,.04,1.25,0x994326);
+        part(walls,depot,x+.37,surface+.51,z+.62,.41,.29,.04,cream);
+      }
+    }
+    // Conveyor sections carry legs at their input only. Frame the free end.
+    const steel=0x1e5182;
+    for(const side of [-1,1]){
+      part(walls,depot,8.02,.055,z+side*.80,11.34,.11,.39,steel);
+      part(walls,depot,13.58,.68,z+side*.93,.15,1.36,.12,steel);
+      part(walls,depot,13.58,.045,z+side*.93,.42,.09,.29,slate);
+    }
+    part(walls,depot,13.58,.36,z,.12,.13,1.9,steel);
+    part(walls,depot,13.62,1.27,z,.11,.16,2.04,gold);
+  }
+  if(stock?.handtruck){
+    for(const [x,z,yaw] of [[-4.9,5.24,.39],[14.82,6.42,-.67]]){
+      stock.handtruck(x,1.84,z,1.37,3.68,1.30,yaw,null,depot.matrix);
+      shadow(depot,x,z,3.2,3.1);
     }
   }
   for(const x of [-12,-7]){
@@ -881,7 +931,7 @@ export function market({part,batch,canvas,paint,shade,economy,stock}){
       highClouds.rotation.y=sky.rotation.y*.36;
     }
   };
-  // Register wings sit outside the chute and carry stacked tins and cartons.
+  // The two Lane 06 wings sit outside the chute.
   for(const side of [-1,1]){
     const x=side*12.87;
     part(props,identity,x,-5.05,-40,3.68,13.8,6.8,teal);
@@ -893,7 +943,32 @@ export function market({part,batch,canvas,paint,shade,economy,stock}){
       for(const y of [-.52,-7.32])
         part(props,identity,x,y,z+.2*Math.sign(z+40),.96,.96,.16,gold,Math.PI/4);
     }
-    for(let j=0;j<3;j++){
+    if(side<0&&stock?.terminal&&stock.scanner){
+      // Face the till into the arena. The original sign post stays behind it.
+      stock.terminal(x-.53,3.205,-38.16,2.16,2.14,1.57,0);
+      stock.scanner(x+1.15,2.495,-38.13,.87,.72,2.28,0);
+      part(props,identity,x+1.15,2.16,-37.71,.96,.05,1.68,slate);
+      part(props,identity,x+1.15,2.17,-37.98,.96,.1,1.16,slate);
+      // Restore the thin steel drawer lost to mesh reduction. Its handle
+      // and indicator use the same rounded trim batch.
+      part(props,identity,x-.53,2.36,-38.16,2.19,.45,1.61,slate);
+      part(props,identity,x-.53,2.36,-37.34,2.09,.34,.06,red);
+      part(props,identity,x-.53,2.39,-37.29,.72,.09,.07,gold);
+      part(props,identity,x-1.34,2.39,-37.30,.13,.05,.06,0x84f8cb);
+      // A separate display leaves the main register's animated total intact.
+      const display=canvas(384,248,(c,w,h)=>{
+        c.fillStyle="#092d32";c.fillRect(0,0,w,h);
+        c.fillStyle="#147268";c.fillRect(0,0,w,64);
+        c.font="bold 32px monospace";c.fillStyle="#fff6cf";
+        c.fillText("LANE 06",20,42);c.fillText("OPEN",w-102,42);
+        c.textAlign="center";c.font="bold 53px monospace";
+        c.fillStyle="#a7ffdf";c.fillText("SCAN ITEM",w/2,142);
+        for(let i=0;i<45;i++)c.fillRect(36+i*7,178,1+i*3%5,42);
+      });
+      const screen=[];
+      part(screen,identity,x-.53,3.75,-37.393,1.30,.84,1,0xffffff);
+      batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:display,toneMapped:false}),screen);
+    }else for(let j=0;j<3;j++){
       const u=x+(j-1)*1.03,t=1.4+((j+side+2)%3)*.53;
       const tint=colors[(j+3+side)%5];
       if(side<0){

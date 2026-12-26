@@ -1,8 +1,25 @@
 # Cart Clash equipment survey
 
-This pass adds 18 game files (2,259,700 bytes). There are 24 new [model and scene credits](../reference/CREDITS.md#nvidia-simready-assets). The same wall fan supplies a complete assembly and a separate spinning rotor. The forklift supplies both the original opening insert and the new tow tractor. The depot reuses the warehouse carton.
+The game now ships 43 GLBs under [models/simready](../../public/models/simready/). The [scene credits](../reference/CREDITS.md#nvidia-simready-assets) give the original NVIDIA IDs, sources and adaptations. The same wall fan supplies a complete assembly and a separate spinning rotor. The C01 forklift supplies the opening insert, a parked truck and a tow tractor.
 
-## Arenas
+## Models to reuse in new shots
+
+Check the relevant builder before adding a prop. The names below are the runtime keys used with `loadStockProp` and `loadStockBatches`.
+
+| Scene or job | Available models and staging |
+| --- | --- |
+| Receiving bay | `lifttruck`, `rack`, `table`, `crate`, `carton`. [Produce Bay](../../src/levels/produceBay.js) parks the forklift clear of the actors and fits stacked rack units to four shelf heights. Only the [offline forklift](../../art/models/simready/forklift.glb) retains lift articulation. |
+| Loading and sorting | `jack`, `pallet`, `handtruck`, `conveyor`, `bend`. Use the [market depot](../../src/levels/checkoutMarket.js) for roller alignment and the [Storerooms](../../src/levels/backroomsSupermarket.js) for pallet orientation. |
+| Shop counters | `terminal`, `scanner`, `crate`, `berry`. Keep the display, price labels and scanning pad from each set. |
+| Maintenance | `trolley`, `wetfloor`, `bucket`, `hose`, `alarm`, `toolcart`, `bin`, `cone`. [Freight Elevator](../../src/levels/liftProps.js) omits the cleaning gear when retrying directly on the roof. The mop stays separate. |
+| Rooftops | `duct`, `elbow`, `riser`, `vent`, `panel`, `rotor`. Use the intact vent for a recessed grille and the rotor for moving launch fans. |
+| Offices and surveillance | `binder`, `monitor`, `printer`, `plant`, `tug`, `desk`, `chair`, `cabinet`, `couch`. [Night Shift props](../../src/levels/nightShiftProps.js) demonstrate the printer, animated tow tractor and Gary’s binder. |
+| Refreshments | `cup`, `vending`, `coffee`, `cooler`. [Staff Refreshments](../../src/levels/refreshments.js) shares the cup shell and adds sleeves and drinks. Keep the animated Break Room refrigerator and Dennis poster. |
+| Sound equipment | `flightcase`, `speaker`, `headphones`. [Stage gear](../../src/effects/stageGear.js) shares these meshes and preserves the original light cues. |
+
+The latest pass added 21 files (1,922,140 bytes) and 69 model uses. It also updated the existing pallet and depot carton notes. The roller conveyors retain the blue rubber finish with metalness 0 and roughness 0.72 where the USD shader referenced no texture. The crate uses a rebuilt lattice to keep repeated instances inexpensive.
+
+## Initial equipment pass
 
 | Arena | Replacements | Retained details |
 | --- | --- | --- |
@@ -32,4 +49,4 @@ The pack's short locker doors do not align with the animated tall lockers. The d
 
 Follow the [equipment workflow](../guides/cinematic-workflow.md#warehouse-equipment-and-stock) and [SimReady skill](../../.agents/skills/simready-assets/SKILL.md). Use `loadStockBatches(own, kinds)` for repeated fixed placements. Use `loadStockProp(kind, own, signal)` for film rigs. The four named axles in `tug.glb` and the rotor geometry metadata are required for animation. Preserve them during compression.
 
-Record each new scene use in the credits even if the GLB already exists. Run `node scripts/check-credits.mjs --write` and then `node scripts/check-credits.mjs`. Check the complete model directory with `tests/levels/stockProps.test.js`. The local comparison gallery is at `.diag-captures/simready-03/proof/index.html`.
+Record each new scene use in the credits even if the GLB already exists. Run `node scripts/check-credits.mjs --write` and then `node scripts/check-credits.mjs`. Update the expected scene uses in [the stock tests](../../tests/levels/stockProps.test.js). Local comparison galleries are at `.diag-captures/simready-03/proof/index.html` and `.diag-captures/simready-04/proof/index.html`.

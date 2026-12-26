@@ -33,6 +33,58 @@ async function stockCartons(world,own,signal,atlas,slots){
   batch(own(shippingLabelGeometry()),paper,"ShippingLabels");
 }
 
+// Stack a pair of frames per bay with decks under the existing parcel bases
+// (0.19, 1.19, 2.19, 3.19 m). The uprights alone touch the floor.
+async function stockRacks(world,own,signal,box,racks){
+  const rack=await loadStockProp("rack",own,signal);
+  if(signal.aborted)return;
+  if(!rack){
+    for(const frame of racks){
+      box(frame,-1.06,2,0,.087,4,.63,0x477593);
+      for(let j=0;j<4;j++)box(frame,0,.14+j,0,2.11,.095,.7,0xe07836);
+    }
+    return;
+  }
+  for(const part of rack.children){
+    const {geometry,material}=part;
+    geometry.computeBoundingBox();
+    const upright=geometry.boundingBox.min.y<-.49;
+    // Keep painted rails legible under the dim loading-bay lights.
+    material.metalness*=.48;
+    material.color.multiplyScalar(1.65);
+    // The model's two steel shelves are 62.3% of the unit height apart.
+    const height=upright?2:1/.623;
+    const base=upright?1:.19+.332*height;
+    const row=own(new T.InstancedMesh(geometry,material,racks.length*2));
+    row.name=rack.name;
+    const local=new T.Matrix4().makeScale(2.157,height,.69);
+    const placement=new T.Matrix4();
+    racks.forEach((frame,i)=>{
+      for(let j=0;j<2;j++){
+        local.setPosition(0,base+2*j,0);
+        row.setMatrixAt(2*i+j,placement.multiplyMatrices(frame.matrix,local));
+      }
+    });
+    world.add(row);
+  }
+}
+
+async function parkLift(world,own,signal,group,box,missing,sideAisle){
+  const truck=await loadStockProp("lifttruck",own,signal);
+  if(!truck||signal.aborted)return;
+  // Leave the tow route in front of the rear racks free for the finale.
+  // The award portrait and coffee queue use the corner beyond the soup.
+  const bay=missing?group(world,-3.85,0,-3.94)
+    :sideAisle?group(world,3.6,0,-2.86):group(world,-4.08,0,-2.77);
+  bay.rotation.y=missing?Math.PI:1.94;
+  const scale=missing ? .70 : .77;
+  truck.scale.set(3.73*scale,2.17*scale,1.36*scale);
+  truck.position.y=truck.scale.y/2;
+  bay.add(truck);
+  for(const side of [-1,1])box(bay,0,.004,.81*scale*side,4*scale,.004,.049,0xeaae39);
+  box(bay,-2*scale,.004,0,.049,.004,1.62*scale,0xeaae39);
+}
+
 export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false,refreshments=false,missing=false}){
   const navy=0x18334a,cream=0xffedb7,gold=0xeaa938,wood=0x986035;
   const floor=box(world,0,-.09,0,22,.18,20,0x59606e);
@@ -188,18 +240,33 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     if(!missing)for(const z of [-.986,.986])box(world,-3.94,.034,z,2.84,.009,.037,gold);
     if(!missing)sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
     const shelf=group(world,1.99,0,-3.31);
-    box(shelf,0,.435,0,.59,.87,1.46,wood);
-    board(shelf,0,.885,0,.65,.07,1.54);
-    for(let i=0;i<4;i++)board(shelf,0,.128+i*.21,.753,.61,.194,.041);
-    for(const x of [-.29,.29])box(shelf,x,.433,.764,.046,.84,.056,0x593c27);
-    for(let i=0;i<4;i++)board(shelf,-.307,.128+i*.21,0,.04,.194,1.46);
-    for(const z of [-.68,.68])box(shelf,-.337,.433,z,.044,.84,.07,0x593c27);
-    const slots=[],parcel=new T.Object3D();
+    const table=Promise.all(["table","crate"].map(kind=>loadStockProp(kind,own,signal))).then(([model,crate])=>{
+      if(signal.aborted)return;
+      if(model){
+        model.scale.set(1.69,.92,.67);
+        model.rotation.y=Math.PI/2;
+        model.position.y=.46;
+        shelf.add(model);
+        if(crate){
+          crate.scale.set(.62,.177,.424);
+          crate.rotation.y=Math.PI/2;
+          crate.position.set(0,.405,.391);
+          shelf.add(crate);
+        }
+        return;
+      }
+      box(shelf,0,.435,0,.59,.87,1.46,wood);
+      board(shelf,0,.885,0,.65,.07,1.54);
+      for(let i=0;i<4;i++)board(shelf,0,.128+i*.21,.753,.61,.194,.041);
+      for(const x of [-.29,.29])box(shelf,x,.433,.764,.046,.84,.056,0x593c27);
+      for(let i=0;i<4;i++)board(shelf,-.307,.128+i*.21,0,.04,.194,1.46);
+      for(const z of [-.68,.68])box(shelf,-.337,.433,z,.044,.84,.07,0x593c27);
+    });
+    const racks=[],slots=[],parcel=new T.Object3D();
     function stockRack(rack,i){
       rack.updateMatrix();
-      box(rack,-1.06,2,0,.087,4,.63,0x477593);
+      racks.push(rack);
       for(let j=0;j<4;j++){
-        box(rack,0,.14+j,0,2.11,.095,.7,0xe07836);
         for(let k=0;k<3;k++){
           const x=(k-1)*.66,h=.47+.13*((i+j+k+3)%3);
           const tint=[0xffead0,0xeec493,0xfff4e1][(i+j+k+3)%3];
@@ -219,7 +286,8 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
         stockRack(aisle,i);
       }
     }
-    ready=Promise.all([stockSoup(shelf,own,signal),stockCartons(world,own,signal,atlas,slots)]);
+    ready=Promise.all([table,parkLift(world,own,signal,group,box,missing,award||refreshments),stockRacks(world,own,signal,box,racks),
+      stockSoup(shelf,own,signal),stockCartons(world,own,signal,atlas,slots)]);
     box(world,-.49,3.14,-4.49,3.98,.7,.096,navy);
     box(world,-5.26,3.9,0,.274,.56,4.15,navy);
     sign(world,-.49,3.14,-4.44,3.92,.64,"RECEIVING   /   03",navy,cream,0,"dock");

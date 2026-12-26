@@ -7,7 +7,7 @@ vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-function build(tier = "high", tsl = null) {
+function build(tier = "high", tsl = null, stock = null) {
   getQualityTier.mockReturnValue(tier);
   const motion = { matches: false };
   vi.stubGlobal("window", { matchMedia: () => motion });
@@ -18,7 +18,7 @@ function build(tier = "high", tsl = null) {
   const root = new T.Group();
   const lanes = [-1, 1, -1, 1].map(outward => ({ belt: new T.Mesh(), outward }));
   for (const lane of lanes) root.add(lane.belt);
-  const fx = finishCheckout(root, lanes, tsl);
+  const fx = finishCheckout(root, lanes, tsl, stock);
   const carts = [0, 1, 2, 3].map(slotIndex => ({
     slotIndex, mesh: { position: new T.Vector3(slotIndex, 1, 16) }, body: {},
   }));
@@ -30,6 +30,42 @@ function build(tier = "high", tsl = null) {
 }
 
 describe("Checkout finish", () => {
+  it("seats the station gear, produce crates and parcel line on their supports", () => {
+    const stock = {
+      carton: vi.fn(), crate: vi.fn(), terminal: vi.fn(), scanner: vi.fn(),
+      conveyor: vi.fn(), bend: vi.fn(), handtruck: vi.fn(), addTo: vi.fn(),
+    };
+    const {root, fx} = build("high", null, stock);
+    try {
+      expect(stock.addTo).toHaveBeenCalledWith(root);
+      expect(stock.crate).toHaveBeenCalledTimes(12);
+      expect(stock.handtruck).toHaveBeenCalledTimes(2);
+      expect(stock.terminal).toHaveBeenCalledOnce();
+      expect(stock.scanner).toHaveBeenCalledOnce();
+      for (const [item, top] of [[stock.crate, 1.45], [stock.terminal, 2.135], [stock.scanner, 2.135],
+        [stock.handtruck, 0], [stock.conveyor, 0], [stock.bend, 0]]) {
+        for (const [, y, , , h] of item.mock.calls) expect(y - h / 2).toBeCloseTo(top);
+      }
+      const line = stock.conveyor.mock.calls;
+      expect(line).toHaveLength(3);
+      const [bendX, , , , , length] = stock.bend.mock.calls[0];
+      let end = bendX + length / 2;
+      for (const [x, , z, , height, length] of line) {
+        expect(x - length / 2).toBeCloseTo(end);
+        end = x + length / 2;
+        const parcel = stock.carton.mock.calls.find(([u,, v]) => u === x && z === v);
+        expect(parcel[1] - parcel[4] / 2).toBeCloseTo(height * .66);
+      }
+    } finally { fx.dispose(); }
+  });
+  it("keeps the original register display if the scanner is unavailable", () => {
+    const stock = { terminal: vi.fn(), carton: vi.fn(), addTo: vi.fn() };
+    const {fx} = build("high", null, stock);
+    try {
+      expect(stock.terminal).not.toHaveBeenCalled();
+      expect(stock.carton).toHaveBeenCalledTimes(9);
+    } finally { fx.dispose(); }
+  });
   it.each(["low", "high"])("shares and releases the market window atlas on %s", tier => {
     const {root, fx} = build(tier);
     const panes = root.getObjectsByProperty("name","checkout-windows");

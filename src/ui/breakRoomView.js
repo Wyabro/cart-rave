@@ -51,7 +51,7 @@ function addCart(scene, cart, look, id, progress) {
 
 export function createBreakRoomView(canvas, progress, actions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler"] });
+  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler", "cup", "bin", "toolcart", "wetfloor"] });
   const { scene } = room;
   const camera = new THREE.PerspectiveCamera(46, 1, .12, 60);
   const controls = new Set();

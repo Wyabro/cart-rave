@@ -83,7 +83,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     room.dispose();gen.dispose();world.environmentIntensity=.23;
     world.fog=new T.Fog(0x423448,7,25);
   }
-  const ready=pass===1?Promise.resolve():Promise.all([bay.ready,...Object.entries(cast).filter(([id])=>!manager||id==="gary").map(([id,a])=>
+  const ready=pass===1?Promise.resolve():Promise.all([bay.ready,staging?.ready,...Object.entries(cast).filter(([id])=>!manager||id==="gary").map(([id,a])=>
     dress(id,a,outfits[id],context,abort.signal))]).then(()=>{
       if(abort.signal.aborted)return;
       for(const pivot of cast.gary?.wheels??[]){

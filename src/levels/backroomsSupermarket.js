@@ -3218,8 +3218,15 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex, detailed 
           const base = boardY + boardThickness / 2;
           const skid = kind === "skid";
           const boxY = base + (skid ? 0.18 : 0);
-          // Keep the archive lids and clearance bins. The receiving and
-          // overstock bays share one batch of taped cartons with the booths.
+          // The open lattice replaces both the Clearance carton and its
+          // lid. Use the same local bay coordinates on both sparse walls.
+          if (kind === "tray" && stock.crate) {
+            const tint = new THREE.Color(color ? 0xb0d9f3 : 0xf6e1b9);
+            stock.crate(x, base + height / 2, z, width, height, depth, faceYaw + yaw, tint);
+            continue;
+          }
+          // Keep the archive lids. Receiving and Overstock share a batch
+          // of taped cartons with the booths.
           const carton = (w, h, d, y, angle) => {
             if (stock.carton && kind !== "file" && kind !== "tray") {
               const tint = new THREE.Color([0xe79785, 0x9ab9db, 0xfff3df][color]);
@@ -3814,11 +3821,23 @@ export function buildStoreroomsPitDressingGeometry(stock = {}) {
     }
     addPart(0.05, 0.05, 0.60, cx - 1.50, 1.40, cz, metalRgb);
 
-    // Pole-mounted CRT register: neck, CRT housing, keyboard deck, dark screen recess.
-    addPart(0.14, 0.26, 0.14, cx - 1.12, 1.10, cz - 0.10, metalRgb);
-    addPart(0.48, 0.42, 0.44, cx - 1.12, 1.42, cz - 0.10, registerRgb);
-    addPart(0.36, 0.28, 0.04, cx - 1.12, 1.44, cz + 0.11, beltRgb);
-    addPart(0.44, 0.09, 0.26, cx - 1.12, 1.03, cz + 0.18, registerRgb);
+    // Both units sit on the original bagging deck, between the bag
+    // loop and belt. The tilted customer display faces the floor.
+    if (stock.terminal) {
+      const tillX = cx - 1.17;
+      stock.terminal(tillX, 1.24, cz, 0.5, 0.52, 0.37);
+      // Carry the old checkout's brushed metal across the drawer and
+      // its recessed hand pull, hiding the simplified register fascia.
+      addPart(0.50, 0.13, 0.06, tillX, 1.045, cz + 0.166, beltRgb);
+      addPart(0.47, 0.098, 0.016, tillX, 1.045, cz + 0.199, metalRgb);
+      addPart(0.16, 0.022, 0.009, tillX, 1.062, cz + 0.21, beltRgb);
+    } else {
+      addPart(0.14, 0.26, 0.14, cx - 1.12, 1.10, cz - 0.10, metalRgb);
+      addPart(0.48, 0.42, 0.44, cx - 1.12, 1.42, cz - 0.10, registerRgb);
+      addPart(0.36, 0.28, 0.04, cx - 1.12, 1.44, cz + 0.11, beltRgb);
+      addPart(0.44, 0.09, 0.26, cx - 1.12, 1.03, cz + 0.18, registerRgb);
+    }
+    stock.scanner?.(cx - 0.75, 1.09, cz, 0.26, 0.22, 0.65, 0.05);
 
     // Dead supermarket lane-number pole + frosted cube beacon on top.
     addPart(0.06, 1.45, 0.06, cx - 1.46, 1.70, cz - 0.28, metalRgb);
@@ -5949,8 +5968,16 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
       1, v.dividerH, 1,
     );
 
-    // Slatted wooden shipping pallet under primary right-rear crate cluster.
-    addPallet(pw - 1.0, deckTopY, pd - 1.0, v.crateYaw * 0.45);
+    // Park the jacks on the two decks facing Receiving. The handle
+    // stays alongside the cartons, clear of the middle launch lane.
+    const jack = i < 2 && stock.pallet && stock.jack;
+    const skidYaw = v.crateYaw * 0.45;
+    // Pallet runners follow its X axis. Turn them parallel to the forks.
+    addPallet(pw - 1.0, deckTopY, pd - 1.0, skidYaw + (jack ? Math.PI / 2 : 0));
+    if (jack) {
+      jack(pw - 1.0 - 0.39 * Math.sin(skidYaw), deckTopY + 0.69,
+        pd - 1.0 - 0.39 * Math.cos(skidYaw), 0.82, 1.38, 1.98, skidYaw, null, boothMatrix);
+    }
 
     // Worn cardboard crates — count/placement varies, clear of center cart spawn.
     const crateLayouts = [
@@ -6552,7 +6579,7 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
   // On smaller GPUs reserve detailed props for the spawn platforms.
   const detailedStock = [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
   const kinds = ["carton", "pallet"];
-  if (detailedStock) kinds.push("chair", "desk", "couch", "cabinet");
+  if (detailedStock) kinds.push("chair", "desk", "couch", "cabinet", "jack", "crate", "terminal", "scanner");
   const stock = !menuPreview && world && typeof document !== "undefined"
     ? await loadStockBatches(resource => stockResources.add(resource), kinds) : {};
   const distantStock = detailedStock ? stock : {};

@@ -147,7 +147,7 @@ export async function loadLastCheckout(scene, world, config, options = {}) {
   try {
     const [berry, depot] = await Promise.all([
       loadStockProp("berry", own),
-      loadStockBatches(own, ["carton"]),
+      loadStockBatches(own, ["carton", "crate", "terminal", "scanner", "conveyor", "bend", "handtruck"]),
     ]);
     return initLastCheckout(scene, world, config, options, { assets, berry, depot });
   } catch (error) {

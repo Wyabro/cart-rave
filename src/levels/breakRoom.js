@@ -1340,7 +1340,7 @@ function buildStations(root,kit,p) {
   for(const x of [-.133,.133])box(arcade,coral,x,.84,.572,.095,.151,.028,0,"lamp");
 }
 
-function buildRefreshments(root,kit,vending,brewer) {
+function buildRefreshments(root,kit,vending,brewer,cups=null) {
   const {box,group,piece,drum,ball,ring,lathe,tube,art,label,decal,shadow}=kit;
   const vend=group(root,-7.24,0,.8,Math.PI/2);
   shadow(vend,0,0,3.2,1.89);
@@ -1496,11 +1496,17 @@ function buildRefreshments(root,kit,vending,brewer) {
     ring(coffee,ink,.19,1.43,.233,.105,.028,"metal",Math.PI*1.2).rotation.z=-Math.PI*.6;
     art(coffee,"decaf",-.29,1.87,-.182,.34,.17).rotation.z=-.08;
   }
-  // Paper cups nested rim over rim.
-  for(let i=0;i<5;i++){
-    const y=1.31+i*.064;
-    lathe(coffee,cream,.76,y,.18,[[0,-.09],[.086,-.09],[.11,.09],[0,.09]]);
-    ring(coffee,i===4?coral:0xf2d9a6,.76,y+.09,.18,.11,.012).rotation.x=Math.PI/2;
+  // These are the nested counter cups. The loose ones still belong to Free Drive.
+  if(cups){
+    cups.position.set(.76,1.356,.18);
+    coffee.add(cups);
+    ring(coffee,coral,.76,1.743,.18,.109,.009).rotation.x=Math.PI/2;
+  }else{
+    for(let i=0;i<5;i++){
+      const y=1.31+i*.064;
+      lathe(coffee,cream,.76,y,.18,[[0,-.09],[.086,-.09],[.11,.09],[0,.09]]);
+      ring(coffee,i===4?coral:0xf2d9a6,.76,y+.09,.18,.11,.012).rotation.x=Math.PI/2;
+    }
   }
   // Mug number three, the sugar caddy and yesterday's rings.
   lathe(coffee,mint,-.68,1.214,.3,[[0,0],[.1,0],[.112,.02],[.112,.23],[.094,.23],[.094,.04],[0,.04]]);
@@ -1519,6 +1525,41 @@ function buildRefreshments(root,kit,vending,brewer) {
     type(c,"MANAGEMENT IS AWARE",u/2,176,28,"#7a2638",u-38);
     type(c,"OF MUG #3.",u/2,222,32,"#7a2638",u-38);
   });
+}
+
+// The short side walls are outside the cart's 6.6 m driving envelope.
+function serviceProps(root,kit,bin,tools,sign){
+  const {shadow,box,group}=kit;
+  if(bin){
+    bin.scale.set(.82,1.14,.86);
+    bin.position.set(-7.26,.573,4.91);
+    bin.rotation.y=Math.PI/2-.26;
+    root.add(bin);
+    shadow(root,-7.26,4.91,1.42,1.45);
+  }
+  if(tools){
+    tools.scale.set(.56,1.08,1.24);
+    tools.position.set(7.37,.543,-2.40);
+    root.add(tools);
+    // The trolley under Customer Feedback holds spare copies of the pin-up forms.
+    const tray=group(root,7.37,1.005,-2.40,-Math.PI/2);
+    for(const side of [-1,1]){
+      const cards=group(tray,.234*side,0,0,.09*side);
+      for(let i=0;i<4;i++){
+        box(cards,[yellow,mint,coral,cream][i],0,.013+i*.026,0,.286,.026,.323,.006,"paint");
+      }
+      box(cards,coral,0,.106,-.104,.248,.004,.054,0,"paint");
+      for(let i=0;i<4;i++)box(cards,ink,-.021,.106,-.04+i*.047,i===3?.121:.198,.004,.009,0,"paint");
+    }
+    shadow(root,7.37,-2.4,1.07,1.86);
+  }
+  if(sign){
+    sign.scale.set(.312,.819,.364);
+    sign.rotation.y=Math.PI+.16;
+    sign.position.set(7.07,.413,-3.44);
+    root.add(sign);
+    shadow(root,7.07,-3.44,.81,.74);
+  }
 }
 
 function buildSides(root,kit,p) {
@@ -1838,7 +1879,7 @@ function buildLot(root,kit) {
 
 /**
  * @param {{chapter?:number, earlDefeated?:boolean, completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
- * @param {{stock?: string[]}} [options] Load only the appliances visible in the scene.
+ * @param {{stock?: string[]}} [options] Load only the props visible in the scene.
  */
 export function buildBreakRoom(progress={}, {stock=[]}={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
@@ -1862,15 +1903,31 @@ export function buildBreakRoom(progress={}, {stock=[]}={}) {
       waterCooler(set,kit);
       return;
     }
-    const [vending,coffee,cooler]=await Promise.all(["vending","coffee","cooler"].map(kind=>
-      stock.includes(kind)?loadStockProp(kind,resource=>assets.add(resource),abort.signal):null));
+    const loaded=await Promise.all([...new Set(stock)].map(async kind=>
+      [kind,await loadStockProp(kind,resource=>assets.add(resource),abort.signal)]));
     if(abort.signal.aborted)return;
-    models.push(...[vending,coffee,cooler].filter(Boolean));
+    const {vending,coffee,cooler,cup,toolcart,bin,wetfloor}=Object.fromEntries(loaded);
+    models.push(...loaded.map(([,model])=>model).filter(Boolean));
+    if(cup){
+      // One draw per material for all five, sharing the loader's geometry and maps.
+      for(const part of [...cup.children]){
+        const stack=new THREE.InstancedMesh(part.geometry,part.material,5);
+        for(let i=0;i<5;i++){
+          const matrix=new THREE.Matrix4().makeRotationY(.8*i)
+            .scale(new THREE.Vector3(.22,.28,.22)).setPosition(0,i*.062,0);
+          stack.setMatrixAt(i,matrix);
+        }
+        cup.remove(part);
+        cup.add(stack);
+        assets.add(stack);
+      }
+    }
     // The rest of the room was batched synchronously. Batch just these
     // fixtures' local artwork and any fallback geometry, keeping PBR maps.
     const fixtures=kit.group(set);
-    buildRefreshments(fixtures,kit,vending,coffee);
+    buildRefreshments(fixtures,kit,vending,coffee,cup);
     waterCooler(fixtures,kit,cooler);
+    serviceProps(fixtures,kit,bin,toolcart,wetfloor);
     kit.batch(fixtures);
   }
   const ready=refreshments();

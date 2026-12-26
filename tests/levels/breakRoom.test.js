@@ -52,6 +52,38 @@ describe("Employee break room", () => {
     for(const release of released)expect(release).toHaveBeenCalledOnce();
   });
 
+  it("keeps maintenance props behind the side rails and shares one cup stack",async()=>{
+    const load=vi.spyOn(stockProps,"loadStockProp").mockImplementation(async(kind,own)=>{
+      const model=new Group();
+      model.name=kind;
+      const mesh=new Mesh(new BoxGeometry(),new MeshStandardMaterial());
+      own({dispose(){mesh.geometry.dispose();mesh.material.dispose();}});
+      model.add(mesh);
+      return model;
+    });
+    const room=buildBreakRoom({},{stock:["cup","cup","toolcart","wetfloor","bin"]});
+    const release=vi.fn();
+    try{
+      await room.ready;
+      expect(load).toHaveBeenCalledTimes(4);
+      const stack=room.scene.getObjectByName("cup").children[0];
+      expect(stack.isInstancedMesh).toBe(true);
+      expect(stack.count).toBe(5);
+      stack.addEventListener("dispose",release);
+      room.scene.updateMatrixWorld(true);
+      for(const kind of ["toolcart","wetfloor","bin"]){
+        const bounds=new Box3().setFromObject(room.scene.getObjectByName(kind));
+        expect(kind==="bin"?-bounds.max.x:bounds.min.x).toBeGreaterThan(6.6);
+        expect(bounds.min.y).toBeCloseTo(.003,2);
+      }
+    }finally{
+      room.dispose();
+      room.dispose();
+      load.mockRestore();
+    }
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("cancels outstanding machines when leaving before the set is ready",async()=>{
     const signals=[];
     const load=vi.spyOn(stockProps,"loadStockProp").mockImplementation(async(kind,own,signal)=>{
