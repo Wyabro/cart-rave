@@ -2,6 +2,9 @@
 import { expect, it } from "vitest";
 import { cupLines, cupShots } from "../../src/ui/cupShots.js";
 import { sampleMotion, sampleState, openingTimeline, footprint, OPENING_LENGTH } from "../../src/ui/cupOpeningShots.js";
+import { frameOpening } from "../../src/levels/opening-camera.js";
+import { createOpeningDecision } from "../../src/levels/opening-decision.js";
+import { Group } from "three";
 
 const seek = t => sampleState(openingTimeline,t);
 
@@ -85,6 +88,52 @@ it("stops short of the rim and holds before pushing the switch", () => {
   expect(stop.position[0]+footprint.frontAxle).toBeCloseTo(stop.button[0]);
   expect(stop.position[2]+footprint.trackHalf).toBeCloseTo(stop.button[2]);
   expect(sampleMotion(74.9).cassette).toBe(1);
+});
+
+it("reflects the offer, looks down at the leaflet, then steadies the caster before the roll", () => {
+  const decision=createOpeningDecision(new Group(),null,false);
+  const marks=[52,62.1,62.5,63.2,64.4,65.2,66,69,70,72];
+  const sample=t=>decision.apply(sampleMotion(t));
+  const values=marks.map(sample);
+  expect(marks.toReversed().map(sample)).toEqual(values.toReversed());
+  expect(sample(62.5)).toBeGreaterThan(.9);
+  expect(sample(64.4)).toBe(0);
+  expect(sampleMotion(64.4).paperCut).toBe(true);
+  expect(sampleMotion(65.64).reaction).toBe(true);
+  expect(sampleMotion(69.08).steer).toBeCloseTo(sampleMotion(11.6).steer);
+  const still=sampleMotion(69.54);
+  expect(still).toMatchObject({steer:0,toe:0,press:0});
+  expect(still.position).toEqual(sampleMotion(70).position);
+  decision.dispose();
+});
+
+it("depresses the button only when the tread reaches it", () => {
+  expect(sampleMotion(70.1).press).toBe(0);
+  expect(sampleMotion(70.25).press).toBeGreaterThan(0);
+  expect(sampleMotion(70.4).press).toBe(1);
+  for(let i=0;i<24;i++){
+    const s=sampleMotion(70+i/24);
+    const dx=Math.max(0,s.position[0]+footprint.frontAxle-s.button[0]-.63);
+    const height=s.button[1]+.06-.05*s.press;
+    expect(Math.hypot(dx,footprint.radius-height)).toBeGreaterThan(footprint.radius-.005);
+  }
+});
+
+it("holds confirmation through the eject and lands on the door before the fade", () => {
+  const aim=(t,locked)=>{
+    const s=sampleMotion(t);
+    frameOpening(s,locked);
+    return s.target;
+  };
+  expect(sampleMotion(73.28).cassette).toBe(0);
+  expect(sampleMotion(73.8).cassette).toBe(1);
+  for(const locked of [true,false]){
+    expect(aim(73.81,locked)[0]).toBe(-1.5);
+    expect(aim(74.55,locked)[0]).toBeCloseTo(-5.96);
+    expect(aim(74.55,locked)).toEqual(aim(75,locked));
+  }
+  expect(aim(74,true)).toEqual(aim(74.55,true));
+  expect(aim(74,false)).not.toEqual(aim(74.55,false));
 });
 
 it("keeps later standings, complaints, losses and imitation out of the first shift", async () => {

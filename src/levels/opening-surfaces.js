@@ -160,11 +160,19 @@ export async function createSurfaces(employee,finished=false){
         for(const y of [.57,3.12])box(row,plate,x-.56,y,.596,.064,.27,.055);
       }
     }
-    const door=group(r,[-5.96,1.85,.86],Math.PI/2);
-    box(door,coal,0,0,0,2.82,3.76,.16);
-    box(door,blue,0,0,.1,2.65,3.6,.1);
-    box(door,plate,0,-.33,.19,2.4,.22,.09);
-    pic(door,label("BREAK ROOM"),0,.78,.16,1.97,.42);
+    // Reverse of the yellow slider in Personal Expression. Keep its rails,
+    // dark window and lintel at the same heights on both sides of the cut.
+    const door=group(r,[-5.96,0,.86],Math.PI/2);
+    box(door,coal,0,1.91,0,3.1,3.82,.16);
+    box(door,yellow,0,1.91,.1,2.96,3.82,.1);
+    for(const side of [-1,1]){
+      box(door,coal,side*1.47,1.91,.16,.14,3.82,.22);
+      box(door,bone,side*2.47,1.73,.05,1.86,.1,.13);
+    }
+    box(door,plate,0,2.52,.16,2.04,1.08,.04);
+    box(door,coal,0,2.52,.18,1.96,1,.04);
+    box(door,coal,0,4.05,.12,3.1,.54,.2);
+    pic(door,label("BREAK ROOM","#302542","#f8e5bf",174),0,4.05,.23,2.95,.5);
     const poster=group(r,[5.984,1.99,1.73],-Math.PI/2);
     poster.scale.setScalar(.83);
     box(poster,coal,0,0,0,2.48,2.31,.092);
@@ -202,11 +210,11 @@ export async function createSurfaces(employee,finished=false){
       box(r,rust,-.49,2.14,z+.609,.118,.107,.01);
       for(const x of [-2.23,-.77])disk(r,steel,x,2.22,z,.44,.009);
     }
-    disk(r,rubber,-.78,.012,1.733,1.41,.026);
-    disk(r,s.pressed?teal:yellow,s.button[0],s.button[1]+.034*s.press,s.button[2],1.26,.12-.1*s.press);
+    disk(r,rubber,-.78,-.011,1.733,1.41,.026);
+    disk(r,s.pressed?teal:yellow,s.button[0],s.button[1],s.button[2],1.26,.12-.1*s.press);
     for(let i=0;i<32;i++){
       const a=i*Math.PI/16;
-      box(r,i%2?coal:yellow,-.78+.673*Math.sin(a),.03,1.733+.673*Math.cos(a),.077,.018,.05).rotation.set(.73,a,0,"YXZ");
+      box(r,i%2?coal:yellow,-.78+.673*Math.sin(a),.002,1.733+.673*Math.cos(a),.077,.004,.05).rotation.y=a;
     }
     pic(r,label("REGISTER"),-.78,.013,2.627,1.72,.373,true).rotation.z=-.32;
     proxy(r,s.position,s.yaw);
@@ -295,6 +303,7 @@ export async function createSurfaces(employee,finished=false){
     }
   }
   return {
+    screen:offer.map,
     // Keep the paused TV on the same family and trophy as the new inserts.
     freezeTape(id,canvas){
       const m=id==="portrait"?portrait:offer;
