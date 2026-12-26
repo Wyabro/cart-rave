@@ -1,9 +1,9 @@
 /**
- * arena-perf-baseline.mjs — Repeatable five-arena performance baseline for ARENA-PERF-01.
+ * arena-perf-baseline.mjs — Repeatable six-arena performance baseline for ARENA-PERF-01.
  *
  * Serves a frozen Vite build (default: `.diag-captures/five/fog-build`) read-only over local HTTP,
  * runs a matched busy 4-cart Solo match (3 hard NPCs + deterministic drive/steer/hop workload)
- * across all five polished arenas (Cart Rave, Storerooms, Sundial Station, Night Shift, Red Rock Rim)
+ * across Cart Rave, Storerooms, Sundial Station, Night Shift, Red Rock Rim and Last Checkout
  * at both High and Low presets, and records frame times, draw calls, triangles, CPU/render breakdown,
  * memory, startup markers, long animation frames, and errors.
  *
@@ -26,6 +26,7 @@ const ALL_ARENAS = [
   { id: "zanzibar", name: "Sundial Station" },
   { id: "rooftop", name: "Night Shift" },
   { id: "slickrockDivide", name: "Red Rock Rim" },
+  { id: "lastCheckout", name: "Last Checkout" },
 ];
 
 const MIME = {
@@ -101,7 +102,7 @@ async function inspectBuild(distDir) {
   const assetFiles = await readdir(join(distDir, "assets"));
   /** @type {Record<string, { file: string, sha256: string }>} */
   const chunks = {};
-  for (const prefix of ["classicRecord", "backroomsSupermarket", "zanzibarPlatform", "rooftop", "slickrockDivide"]) {
+  for (const prefix of ["classicRecord", "backroomsSupermarket", "zanzibarPlatform", "rooftop", "slickrockDivide", "lastCheckout"]) {
     const found = assetFiles.find((f) => f.startsWith(`${prefix}-`) && f.endsWith(".js"));
     if (found) {
       chunks[prefix] = { file: `assets/${found}`, sha256: await sha256(join(distDir, "assets", found)) };
@@ -267,20 +268,32 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
     targetUrl.searchParams.set("level", arena.id);
     targetUrl.searchParams.set("preset", preset);
     targetUrl.searchParams.set("diag", "1");
+    targetUrl.searchParams.set("analytics", "off");
     targetUrl.searchParams.set("perfPump", "1");
 
     await page.goto(targetUrl.toString(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(
       () => {
         const d = /** @type {any} */ (window).__ccDiag;
-        return Boolean(d?.active && d.snapshot?.("round")?.phase === "running");
+        if (!d?.active || d.snapshot?.("round")?.phase !== "running") return false;
+        // Start on the first observed running frame. Keep the original drive
+        // window separate so old steady-state captures stay comparable.
+        const entry = window.__arenaEntry = { startMs: performance.now(), frames: [] };
+        let last = entry.startMs;
+        requestAnimationFrame(function tick() {
+          const now = performance.now();
+          entry.frames.push(now - last);
+          last = now;
+          if (now - entry.startMs < 1200) requestAnimationFrame(tick);
+        });
+        return true;
       },
       undefined,
       { timeout: 60000 },
     );
 
     const startup = await page.evaluate(() => {
-      const runningMs = performance.now();
+      const runningMs = window.__arenaEntry.startMs;
       const timeline = window.__ccDiag.snapshot("boot")?.timeline ?? [];
       const elapsed = (name) => {
         const marker = timeline.findLast((entry) => entry.name === name);
@@ -394,6 +407,7 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
           hitches: rec?.hitches,
         },
         longAnimationFrames: window.__arenaLongFrames,
+        entryFrames: window.__arenaEntry.frames,
         frames: rec?.frames ?? [],
         memory: {
           startHeapMB: rec?.startHeapMB ?? null,
@@ -418,6 +432,7 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       preset,
       durationMs,
       frameSummary: summary,
+      entrySummary: summarizeFrameTimes(captured.entryFrames),
       startup,
       botCount: captured.botCount,
       sample: captured.sample,
@@ -461,6 +476,9 @@ async function main() {
     ? new Set(args.arenas.split(",").map((s) => s.trim()).filter(Boolean))
     : null;
   const arenas = arenaFilter ? ALL_ARENAS.filter((a) => arenaFilter.has(a.id)) : ALL_ARENAS;
+  if (arenaFilter && arenas.length !== arenaFilter.size) {
+    throw new Error("Unknown arena in --arenas=" + args.arenas);
+  }
 
   await mkdir(dirname(outPath), { recursive: true });
   const buildBefore = await inspectBuild(distDir);
@@ -480,7 +498,8 @@ async function main() {
           `[arena-perf] ${preset.padEnd(4)} ${arena.id.padEnd(16)} `
           + `avg=${f?.avgMs}ms (${f?.avgFps}fps) p95=${f?.p95Ms} p99=${f?.p99Ms} 1%low=${f?.onePercentLowFps}fps max=${f?.maxHitchMs}ms `
           + `calls=${lr?.callsMean ?? "?"}/${lr?.callsMax ?? "?"} tris=${lr?.trianglesMean ?? "?"}/${lr?.trianglesMax ?? "?"} `
-          + `sim=${lr?.simMeanMs ?? "?"}ms vis=${lr?.visMeanMs ?? "?"}ms ren=${lr?.renderMeanMs ?? "?"}ms `
+          + `sim=${lr?.simMeanMs ?? "?"}ms vis=${lr?.visMeanMs ?? "?"}ms ren=${lr?.visRenderMeanMs ?? "?"}ms `
+          + `entryMax=${res.entrySummary?.maxHitchMs}ms `
           + `heap=${res.memory.peakHeapMB}MB errs=${res.errors.pageErrors.length}/${res.errors.asset404s.length}`,
         );
       }

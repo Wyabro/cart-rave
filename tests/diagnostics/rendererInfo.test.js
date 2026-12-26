@@ -66,6 +66,18 @@ describe("resetRendererInfoFrame", () => {
 });
 
 describe("readRendererInfo", () => {
+  it("reads per-frame WebGPU draws even when zero and reports active programs", () => {
+    const info = {
+      render: { calls: 54000, drawCalls: 63, triangles: 400 },
+      memory: { programs: 25 },
+      reset() { this.render.drawCalls = 0; },
+    };
+    setRendererRef({ info });
+    expect(readRendererInfo()).toMatchObject({ calls: 63, triangles: 400, programs: 25 });
+    resetRendererInfoFrame();
+    expect(readRendererInfo().calls).toBe(0);
+  });
+
   it("returns null before any ref is set (prod-null degradation)", () => {
     expect(readRendererInfo()).toBeNull();
   });

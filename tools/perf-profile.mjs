@@ -276,8 +276,8 @@ function measureInPage() {
             size: r
               ? { w: r.domElement?.width ?? 0, h: r.domElement?.height ?? 0 }
               : null,
-            programs: r?.info?.programs?.length ?? null,
-            drawCalls: info?.render?.calls ?? null,
+            programs: info?.programs?.length ?? info?.memory?.programs ?? null,
+            drawCalls: info?.render?.drawCalls ?? info?.render?.calls ?? null,
             triangles: info?.render?.triangles ?? null,
             geometries: info?.memory?.geometries ?? null,
             textures: info?.memory?.textures ?? null,

@@ -55,11 +55,15 @@ export function resetRendererInfoFrame() {
  */
 export function readRendererInfo() {
   if (!rendererRef?.info) return null;
-  const info = rendererRef.info;
+  // Three's common renderer counts render() calls over its lifetime. Only
+  // drawCalls resets each frame. WebGL exposes the frame count as calls.
+  const info = /** @type {typeof rendererRef.info & {
+   *   render: {drawCalls?: number}, memory: {programs?: number}
+   * }} */ (rendererRef.info);
   return {
-    calls: info.render?.calls ?? 0,
+    calls: info.render?.drawCalls ?? info.render?.calls ?? 0,
     triangles: info.render?.triangles ?? 0,
-    programs: Array.isArray(info.programs) ? info.programs.length : 0,
+    programs: Array.isArray(info.programs) ? info.programs.length : info.memory?.programs ?? 0,
     geometries: info.memory?.geometries ?? 0,
     textures: info.memory?.textures ?? 0,
   };

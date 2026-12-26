@@ -763,11 +763,11 @@ export function initPostFxDebugGui(deps) {
       stats.ms = dt;
     }
     const info = renderer.info;
-    stats.drawCalls = info?.render?.calls ?? 0;
+    stats.drawCalls = info?.render?.drawCalls ?? info?.render?.calls ?? 0;
     stats.triangles = info?.render?.triangles ?? 0;
     stats.geometries = info?.memory?.geometries ?? 0;
     stats.textures = info?.memory?.textures ?? 0;
-    stats.programs = info?.programs?.length ?? 0;
+    stats.programs = info?.programs?.length ?? info?.memory?.programs ?? 0;
     if (camera) {
       camera.getWorldDirection(_fwd);
       const p = camera.position;

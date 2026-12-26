@@ -82,11 +82,11 @@ export function installVisualHarness(dependencies) {
         frame: frameCount,
         ready: api.ready,
         worldReady: api.worldReady,
-        drawCalls: info?.render?.calls ?? null,
+        drawCalls: info?.render?.drawCalls ?? info?.render?.calls ?? null,
         triangles: info?.render?.triangles ?? null,
         geometries: info?.memory?.geometries ?? null,
         textures: info?.memory?.textures ?? null,
-        programs: info?.programs?.length ?? null,
+        programs: info?.programs?.length ?? info?.memory?.programs ?? null,
         pixelRatio: renderer?.getPixelRatio?.() ?? null,
         size: renderer
           ? { w: renderer.domElement?.width ?? 0, h: renderer.domElement?.height ?? 0 }
