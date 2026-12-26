@@ -38,8 +38,10 @@ if (!option("build")) await build({
         return 'import {getQualityTier as reviewTier} from "./utils/qualityMode.js";\n'
           + swap(hook, "window.reviewFrame?.({ composer: deps.composer, camera: deps.camera, carts: allCarts, round: roundState, slot: localSlotIndexThisFrame, tier: reviewTier(), now }); " + hook);
       }
-      if (id.endsWith("/src/webgpu/webgpuBackend.js")) return swap("forceWebGL: false,", "forceWebGL: false, trackTimestamp: Boolean(window.reviewTiming),")
-        .replace("  const composer = {", "  window.reviewPasses = { scenePass, temporal, upscaler: () => upscaler, upscalerInput: () => upscalerInput, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
+      if (id.endsWith("/src/orchestration/roundLifecycle.js")) {
+        return swap("function startCountdown(", "function startCountdown(...at) { window.reviewCountdown?.(); return startReviewedCountdown(...at); }\nfunction startReviewedCountdown(");
+      }
+      if (id.endsWith("/src/webgpu/webgpuBackend.js")) return 'import { GPUTimer as ReviewTimer } from "three/webgpu";\n' + swap("  const composer = {", "  window.reviewPasses = { timer: new ReviewTimer(renderer), scenePass, temporal, upscaler: () => upscaler, upscalerInput: () => upscalerInput, aoPass, lightingNode, blur: () => blur };\n  const composer = {");
     },
   }],
 });
@@ -121,8 +123,27 @@ function stage({ timing, level, scale }) {
   Date.now = () => epoch + Math.floor(clock);
   window.requestAnimationFrame = fn => { queue.set(++ids, fn); return ids; };
   window.cancelAnimationFrame = id => { queue.delete(id); };
+  // Loading takes a different time in each run. The countdown always starts from here.
+  Object.defineProperty(performance, "timeOrigin", { get: () => epoch });
+  const realTimeout = window.setTimeout.bind(window), realClear = window.clearTimeout.bind(window);
+  const timers = new Map();
+  let timerId = 1e9;
+  window.reviewCountdown = () => {
+    if (timerId > 1e9) return;
+    clock = 60000;
+    seed = 5;
+    timerId += 1;
+    window.setTimeout = (fn, wait = 0, ...rest) => {
+      timers.set(++timerId, { at: clock + wait, fn: () => fn(...rest) });
+      return timerId;
+    };
+    window.clearTimeout = id => { if (!timers.delete(id)) realClear(id); };
+  };
   const step = () => {
     clock += STEP;
+    for (const [id, { at, fn }] of [...timers].sort((a, b) => a[1].at - b[1].at || a[0] - b[0])) {
+      if (at <= clock && timers.delete(id)) fn();
+    }
     const now = [...queue.values()];
     queue = new Map();
     for (const fn of now) fn(clock);
@@ -231,14 +252,14 @@ process.exit(0);
 async function timeScales(page, scale) {
   return page.evaluate(async scale => {
     const { composer } = window.review.latest, { renderer } = composer, full = renderer.getPixelRatio();
-    const { scenePass } = window.reviewPasses, detail = scenePass.contextNode;
+    const { scenePass, timer } = window.reviewPasses, detail = scenePass.contextNode;
     const start = performance.now();
     const frame = async () => {
+      timer.begin();
       await new Promise(requestAnimationFrame);
-      const s = (performance.now() - start) / 1000;
+      const taken = timer.end(), s = (performance.now() - start) / 1000;
       window.reviewDrive(s, s % 12 < 6 ? "boost" : "drift");
-      await renderer.resolveTimestampsAsync("render");
-      return renderer.info.render.timestamp;
+      return (await taken).delta;
     };
     const setups = {
       full: [full, 1, detail], fullPlainTextures: [full, 1, null],
@@ -267,7 +288,7 @@ async function timeScales(page, scale) {
 /** Adds up pass timestamps for each frame. Blur flips every 30 frames, so both settings see the same round. */
 async function time(page) {
   return page.evaluate(async () => {
-    const { composer } = window.review.latest, { renderer } = composer;
+    const { composer } = window.review.latest;
     const blur = composer.motionBlur;
     const start = performance.now();
     const frame = async () => {
@@ -304,12 +325,13 @@ async function time(page) {
         blur.enabled = on;
         const t = await frame();
         const value = read ? await read() : t - last;
-        if (i % 30 > 4 && driving() && (!on || blur.state.scale > 0)) kept[on ? "on" : "off"].push(value);
+        if (i % 30 > 4 && value > 0 && driving() && (!on || blur.state.scale > 0)) kept[on ? "on" : "off"].push(value);
         last = t;
       }
       return { off: stats(kept.off), on: stats(kept.on) };
     }
-    const gpu = async () => { await renderer.resolveTimestampsAsync("render"); return renderer.info.render.timestamp; };
+    const { timer } = window.reviewPasses;
+    const gpu = async () => { timer.begin(); await frame(); return (await timer.end()).delta; };
     const frameMs = await compare(2100);
     const gpuMs = await compare(1200, gpu);
     // Longest allowed blur on every moving pixel, more than a real drive reaches.
