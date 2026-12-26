@@ -17,7 +17,7 @@ function sound(cue) {
     case "aim": playGrocerySpill(3); break;
     case "warning": playSfx("ventWhoosh", undefined, {rate: .7, volume: .45}); break;
     case "charge": playSfx("ventWhoosh", undefined, {rate: .55, volume: .6}); break;
-    case "slip": playSfx("hop", undefined, {rate: 1.8, volume: .9}); playSfx("ventWhoosh", undefined, {rate: 1.9, volume: .5}); break;
+    case "slip": playSfx("bananaSlip"); break;
     case "splat": playGrocerySpill(5, 1); playSfx("clang", undefined, {rate: .62, volume: .75}); break;
     case "shrug": playSfx("clang", undefined, {rate: .48, volume: .8}); break;
     case "litter": playSfx("hop", undefined, {rate: 1.35, volume: .35}); break;

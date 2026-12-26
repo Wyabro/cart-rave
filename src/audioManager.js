@@ -262,7 +262,13 @@ function applySfxVolumes() {
     // * _voiceVol, everything else follows _sfxVol (countdown, kill confirm,
     // * crash/boost/hop stay on SFX).
     const base = key.startsWith("announcer_") ? _voiceVol : _sfxVol;
-    sound.volume(_isMuted ? 0 : howlerVol(base * perVol));
+    const volume = _isMuted ? 0 : howlerVol(base * perVol);
+    sound.volume(volume);
+    // Changing a Howl's group volume also resets its active instances.
+    if (key === "cartRoll" && wheelId != null) {
+      if (!volume) updateWheelRoll(0);
+      else sound.volume(volume * wheelGain(wheelStep), wheelId);
+    }
   }
 }
 
@@ -497,6 +503,7 @@ function installPageVisibilityAudioGuard() {
     _tabHidden = document.hidden || _windowBlurred;
 
     if (_tabHidden) {
+      updateWheelRoll(0);
       updateFinishMusic(0);
       // * Remember intent even if decode hadn't started playing yet.
       _resumeMenuOnVisible = Boolean(_menuMusicShouldPlay && menuMusicTracks.length);
@@ -937,6 +944,7 @@ export function playGameMusic() {
 
 /** @returns {void} */
 export function stopGameMusic() {
+  updateWheelRoll(0);
   cancelGameMusicRetry();
   if (_duckTimer) {
     clearTimeout(_duckTimer);
@@ -1317,6 +1325,37 @@ export function playSfx(key, sprite, options = {}) {
   } catch {
     return null;
   }
+}
+
+let wheelId = null;
+let wheelStep = -1;
+const wheelGain = step => Math.min(1, .054 * step);
+
+// One local loop. Quantize the rate so Howler doesn't restart its loop timer
+// for every tiny change in velocity. The sample already has a crossfaded seam.
+export function updateWheelRoll(speed) {
+  const key = "cartRoll";
+  const sound = sfxRegistry[key];
+  if (!sound) return;
+  if (!(speed > (wheelId == null ? 1.3 : .7)) || _tabHidden || _isMuted || !_sfxVol) {
+    if (wheelId != null) fadeOutSfx(key, wheelId, 32);
+    wheelId = null;
+    wheelStep = -1;
+    return;
+  }
+  if (sound.state() !== "loaded") return;
+  const step = Math.min(36, Math.ceil(speed));
+  if (step === wheelStep) return;
+  const rate = .62 + .029 * step;
+  const volume = wheelGain(step);
+  if (wheelId == null) {
+    wheelId = playSfx(key, undefined, { rate, volume });
+    if (wheelId == null) return;
+  } else {
+    sound.rate(rate, wheelId);
+    sound.volume(sound.volume() * volume, wheelId);
+  }
+  wheelStep = step;
 }
 
 let windId = null;

@@ -90,6 +90,7 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 
 | File | Type | Source | License / notes |
 |---|---|---|---|
+| `gameplay/*.opus` | Rolling, jump and landing, grocery spill, banana slip, bag pickups, steal and checkout | OpenAI Sound effects and original project synthesis | Eleven edited, mixed clips. The cart impacts, charge and boost retain their original recordings. |
 | `stamp-*.opus` | Receipt, personal best, ready and chapter cues | Original synthesized stamp impacts and chimes | Rendered audio only. |
 | `unlock.opus` | Reward chime | Original Gold Shades preview cue, rendered with Tone.js | Audio file only. No music or Tone.js runtime. |
 | `menu.opus` | Music | Created with [Suno](https://suno.com/) | Wyatt confirmed Suno Pro. |

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks } from "../../src/effects/driftFeedback.js";
+import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks, wheelFeedback } from "../../src/effects/driftFeedback.js";
 import { playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
 
 vi.mock("../../src/audioManager.js", () => ({
@@ -31,6 +31,20 @@ function setup() {
     isChargingBoost: true, boostChargeStartedAtMs: 1000 };
   return { scene, wheel, cart, camera };
 }
+
+it("reports rolling speed only while a rear wheel touches the floor", () => {
+  const { cart, wheel } = setup();
+  const sample = () => wheelFeedback(cart, { x: 3, y: 7, z: 4 }, 1000);
+  expect(sample()).toBe(5);
+  cart.hopAwaitingLand = true;
+  expect(sample()).toBe(0);
+  cart.hopAwaitingLand = false;
+  wheel.position.y = 80;
+  expect(sample()).toBe(0);
+  wheel.position.y = 0;
+  cart.isSuddenDeathSpectator = true;
+  expect(sample()).toBe(0);
+});
 
 it("restores camera, wheel and cargo transforms and removes sparks after each render", () => {
   const { scene, wheel, cart, camera } = setup();

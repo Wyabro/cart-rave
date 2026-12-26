@@ -872,6 +872,7 @@ function stopAllChargeSfx() {
   // * Frozen-world / round-boundary ONLY — do not call this during an online mid-round
   // * pause; a global sweep would cut other carts' live charge loops.
   AudioManager.stopAllSfx?.("chargeUp");
+  AudioManager.updateWheelRoll(0);
 }
 
 function scheduleRespawn(cart, now) {
@@ -1328,13 +1329,7 @@ function triggerHop(cart, nowMs, { presentationOnly = false } = {}) {
   if (!presentationOnly) {
     cart.body.applyImpulse({ x: 0, y: CONFIG.cart.hop.impulse, z: 0 }, true);
   }
-  if (cart === localCartForConnId()) {
-    AudioManager.playSfx("hop");
-  } else {
-    // * Remote humans and NPCs hop audibly too (covers host-side sim hops AND the
-    // * non-host snap.h presentation, which skips the physics impulse).
-    AudioManager.playSfx("hop", undefined, { volume: 0.45 });
-  }
+  AudioManager.playSfx("cartHop", undefined, { volume: cart === localCartForConnId() ? 1 : .45 });
 }
 
 /**
@@ -1348,20 +1343,8 @@ function onHopLand(cart, intensity) {
   if (!cart) return;
   const i = Math.max(0, Math.min(1, Number(intensity) || 0.3));
   const isLocal = cart === localCartForConnId();
-  if (isLocal) {
-    // * Floor sample as a softer/lower "thud" so it reads differently from takeoff hop.
-    AudioManager.playSfx("floor", undefined, {
-      volume: 0.5 + i * 0.4,
-      rate: 0.78 + Math.random() * 0.08,
-    });
-    hapticPulse(0.18, 0.35, 28);
-  } else {
-    // * Remote / NPC: attenuated like boost so the field stays readable without spam.
-    AudioManager.playSfx("floor", undefined, {
-      volume: 0.22 + i * 0.12,
-      rate: 0.82,
-    });
-  }
+  AudioManager.playSfx("cartLand", undefined, { volume: isLocal ? .58 + i * .42 : .22 + i * .12 });
+  if (isLocal) hapticPulse(0.18, 0.35, 28);
   // * Light dust — reuse floor trash profile at low intensity (cheap pool particles).
   if (getSpawnTrashBurstRef() && cart.body && GameState.getRoundState().phase === "running") {
     const p = cart.body.translation();

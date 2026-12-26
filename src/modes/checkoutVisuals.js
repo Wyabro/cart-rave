@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
+import { playSfx } from "../audioManager.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
@@ -269,15 +269,15 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
   const local = state.slots[slot];
   if (local?.receipt && local.receipt !== markers.lastReceipt) {
     markers.lastReceipt = local.receipt;
-    playCheckoutBell(local.receipt.values.length);
+    playSfx("bank" + local.receipt.values.length);
   }
   if (local?.steal && local.steal !== markers.lastSteal) {
     markers.lastSteal = local.steal;
-    playCheckoutBag(.7, true);
+    playSfx("basketSteal");
   }
   if (local?.until > markers.lastCue) {
     markers.lastCue = local.until;
-    if (local.cue === "pickup") playCheckoutBag(.55);
+    if (local.cue === "pickup") playSfx(local.load > 1 ? "basketHeavy" : "basketLight");
   }
   const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
   scan(markers, state, reducedMotion, flashes);

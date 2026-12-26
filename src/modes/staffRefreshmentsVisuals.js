@@ -260,8 +260,7 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
         gentle: Boolean(reducedMotion),
       });
     } else if (ev.type === "slip") {
-      playSfx("hop", undefined, { rate: 1.8, volume: 0.85 });
-      playSfx("ventWhoosh", undefined, { rate: 1.9, volume: 0.45 });
+      playSfx("bananaSlip");
     } else if (ev.type === "closingShift") {
       playCheckoutBell();
     }

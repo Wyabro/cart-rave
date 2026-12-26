@@ -578,6 +578,12 @@ export function bootGameSystems(ctx) {
   AudioManager.registerSfx("boost", [soundUrl("Boost.opus")], { pool: 3 });
   AudioManager.registerSfx("hop", [soundUrl("Hop.opus")], { pool: 3 });
   AudioManager.registerSfx("floor", [soundUrl("Floor.opus")], { pool: 3 });
+  // Actual cart jumps have their own pair. Other effects still use Hop and Floor.
+  AudioManager.registerSfx("cartRoll", soundUrl("gameplay/cartRoll.opus"), { loop: true, pool: 1 });
+  for (const key of [
+    "cartHop", "cartLand", "grocerySpill", "bananaSlip",
+    "basketLight", "basketHeavy", "basketSteal", "bank1", "bank2", "bank3",
+  ]) AudioManager.registerSfx(key, soundUrl("gameplay/" + key + ".opus"));
   // * ZAN-BOLLARD-PT-1: dedicated edge-clang sample (Wyatt-supplied metal impact,
   // * 56254__qk__metal_04.wav → clang.opus). The floor thud was inaudible in the mix
   // * and the hop thump was a stopgap — the bollard/gnomon/booth clang now has its

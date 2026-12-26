@@ -41,12 +41,14 @@ const inverse = new THREE.Quaternion();
 
 export function wheelFeedback(cart, velocity, now) {
   if (!cart?.mesh?.visible || cart.isSuddenDeathSpectator || cart.isShattering
-    || cart.respawnAtMs) return;
-  const rate = wetRate(Math.hypot(velocity.x, velocity.z));
-  if (!rate && !hasSurfaceFx()) return;
+    || cart.respawnAtMs) return 0;
+  const speed = Math.hypot(velocity.x, velocity.z);
+  const rate = wetRate(speed);
+  if (!rate && !hasSurfaceFx() && (speed <= .7 || !hasSfx("cartRoll"))) return 0;
   const count = cart.hopAwaitingLand || cart.hopAirborne ? 0 : rearContacts(cart.mesh);
   if (rate > 0) sprayWater(cart.mesh, hubs, count, rate);
   if (hasSurfaceFx()) sampleSurface(cart, velocity, hubs, count, now);
+  return count ? speed : 0;
 }
 
 export function shoveHaze(cart, slot, now) {

@@ -140,6 +140,7 @@ import {
   registerFinishMusic,
   updateFinishMusic,
   updateFallAudio,
+  updateWheelRoll,
   resetFallAudio,
   loadMenuMusic,
   loadMenuPlaylist,
@@ -283,6 +284,57 @@ describe("cinematic sound timing", () => {
     expect(close.playCalls).toBe(2);
     stopGameMusic();
     expect([ten, close, sudden].every(s => !s.playing())).toBe(true);
+  });
+
+  it("keeps one wheel loop across speed changes and fades on liftoff or exit", () => {
+    registerSfx("cartRoll", "gameplay/cartRoll.opus", { loop: true, pool: 1 });
+    const roll = MockHowl.instances.at(-1);
+    vi.spyOn(roll, "volume").mockReturnValue(1);
+    const rate = vi.spyOn(roll, "rate");
+    updateWheelRoll(1);
+    expect(roll.playCalls).toBe(0);
+    updateWheelRoll(4.5);
+    updateWheelRoll(4.9);
+    updateWheelRoll(11);
+    updateWheelRoll(1);
+    expect(roll.playCalls).toBe(1);
+    expect(rate).toHaveBeenCalledTimes(3);
+    expect(roll.fadeCalls).toHaveLength(0);
+    updateWheelRoll(0);
+    updateWheelRoll(0);
+    expect(roll.fadeCalls).toHaveLength(1);
+    roll._emitOnce("fade");
+    expect(roll.playing()).toBe(false);
+    updateWheelRoll(12);
+    expect(roll.playCalls).toBe(2);
+    stopGameMusic();
+    expect(roll.fadeCalls).toHaveLength(2);
+    roll._emitOnce("fade");
+    expect(roll.playing()).toBe(false);
+  });
+
+  it("keeps slow wheels quiet across slider changes and stops on mute", () => {
+    const state = audioStore.getState();
+    registerSfx("cartRoll", "gameplay/cartRoll.opus", { loop: true });
+    const roll = MockHowl.instances.at(-1);
+    const volume = vi.spyOn(roll, "volume").mockImplementation((...args) => args.length === 1 && args[0] === 1 ? 0 : .5);
+    try {
+      updateWheelRoll(5);
+      state.setSfxVolume(.4);
+      expect(volume).toHaveBeenLastCalledWith(.4 * (.054 * 5), 1);
+      state.setMuted(true);
+      expect(roll.playing()).toBe(false);
+      updateWheelRoll(8);
+      expect(roll.playCalls).toBe(1);
+      state.setMuted(false);
+      expect(roll.playing()).toBe(false);
+      updateWheelRoll(5);
+      expect(roll.playCalls).toBe(2);
+    } finally {
+      updateWheelRoll(0);
+      state.setSfxVolume(state.sfxVolume);
+      state.setMuted(state.isMuted);
+    }
   });
 
   it("plays one wind, shatter and return for the local fall", () => {

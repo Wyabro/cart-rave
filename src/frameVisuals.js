@@ -35,7 +35,7 @@ import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { playBoostBleed } from "./sfxSynth.js";
 import { missedBoost, sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
-import { setSfxRate, updateFallAudio } from "./audioManager.js";
+import { setSfxRate, updateFallAudio, updateWheelRoll } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
 import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
@@ -347,6 +347,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // Sync render meshes from physics (or from net targets for remote non-host carts).
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
+  let rollSpeed = 0;
   const intro = deps.camera?.userData?.cinematicState?.intro;
   for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
     const c = allCarts[slotIndex];
@@ -456,7 +457,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
     if (inRunningPhase && slotIndex === localSlotIndexForFrame && !frameCtx.followSpectator) {
-      wheelFeedback(c, deps.cartLinvelScratch, now);
+      rollSpeed = wheelFeedback(c, deps.cartLinvelScratch, now);
     }
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {
@@ -472,6 +473,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     }
   }
 
+  updateWheelRoll(rollSpeed);
   if (missedBoost(allCarts[localSlotIndexForFrame], now, inRunningPhase && !frameCtx.followSpectator)) playBoostBleed();
   if (inRunningPhase && !hitStopActive) {
     for (let i = 0; i < allCarts.length; i++) shoveHaze(allCarts[i], i, now);

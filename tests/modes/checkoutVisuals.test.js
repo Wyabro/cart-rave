@@ -7,14 +7,12 @@ import { SCANNER_RIM } from "../../src/modes/checkoutArt.js";
 import { clearCheckoutVisuals, prepareCheckoutVisuals, resetCheckoutVisuals, showCheckoutImpact, updateCheckoutVisuals } from "../../src/modes/checkoutVisuals.js";
 import { createGroceryInstances } from "../../src/effects/groceryPool.js";
 import { spawnTrashBurst } from "../../src/effects.js";
-import { playGrocerySpill } from "../../src/sfxSynth.js";
+import { playSfx } from "../../src/audioManager.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 
 vi.mock("../../src/effects.js", () => ({ spawnTrashBurst: vi.fn() }));
 vi.mock("../../src/effects/groceryPool.js", () => ({ createGroceryInstances: vi.fn() }));
-vi.mock("../../src/sfxSynth.js", () => ({
-  playCheckoutBag: vi.fn(), playCheckoutBell: vi.fn(), playGrocerySpill: vi.fn(),
-}));
+vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn() }));
 
 let scene, state, source, material;
 const draw = (reduced = false) => {
@@ -93,6 +91,30 @@ it("keeps the scanner seam on the bank boundary and pulses only on a new deliver
   expect(sweep.scale.y).toBe(1);
 });
 
+it.each([1, 2, 3])("matches the receipt for %i bags and plays each local cue once", count => {
+  const cart = p => ({ body: { translation: () => ({ ...p, y: .6 }) } });
+  draw();
+  for (let i = 0; i < count; i++) {
+    state.step([cart(state.bags[i])], .1);
+    draw();
+    draw();
+  }
+  state.step([cart(state.checkout)], .1);
+  draw();
+  draw();
+  expect(playSfx.mock.calls.map(([key]) => key)).toEqual([
+    "basketLight", ...Array(count - 1).fill("basketHeavy"), "bank" + count,
+  ]);
+});
+
+it("plays one steal in place of the normal pickup", () => {
+  draw();
+  Object.assign(state.slots[0], { steal: { from: 1, value: 3, time: 0 }, cue: "steal", until: 1.35 });
+  draw();
+  draw();
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("basketSteal");
+});
+
 it("uses one Classic spill per loaded cart and leaves the real bags untouched", () => {
   const group = draw();
   const stock = itemCount(group);
@@ -105,8 +127,8 @@ it("uses one Classic spill per loaded cart and leaves the real bags untouched", 
   expect(spawnTrashBurst).toHaveBeenCalledTimes(4);
   expect(spawnTrashBurst).toHaveBeenCalledWith(
     expect.objectContaining({ x: 12, y: .7, z: -2 }), .95, "grocery");
-  expect(playGrocerySpill).toHaveBeenCalledTimes(4);
-  expect(playGrocerySpill).toHaveBeenCalledWith(6, .95);
+  expect(playSfx).toHaveBeenCalledTimes(4);
+  expect(playSfx).toHaveBeenCalledWith("grocerySpill", undefined, { volume: .52 + .95 * .48 });
   for (const mesh of group.children.filter(m => m.isInstancedMesh)) {
     expect(mesh.count).toBeLessThanOrEqual(mesh.instanceMatrix.count);
     expect(mesh.instanceMatrix.array.every(Number.isFinite)).toBe(true);
@@ -114,7 +136,7 @@ it("uses one Classic spill per loaded cart and leaves the real bags untouched", 
   state.time = .31;
   draw();
   expect(spawnTrashBurst).toHaveBeenCalledTimes(4);
-  expect(playGrocerySpill).toHaveBeenCalledTimes(4);
+  expect(playSfx).toHaveBeenCalledTimes(4);
   expect(itemCount(group)).toBeGreaterThan(stock);
   state.time = .8;
   draw();
@@ -132,7 +154,7 @@ it("plays the scaled Classic clatter only once on local bag loss", () => {
   showCheckoutImpact(state, 0, { x: 9, z: -2 }, 1);
   draw();
   draw();
-  expect(playGrocerySpill).toHaveBeenCalledExactlyOnceWith(3, .35 + .3 + 5 / 30);
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("grocerySpill", undefined, { volume: .52 + (.35 + .3 + 5 / 30) * .48 });
   expect(spawnTrashBurst).toHaveBeenCalledTimes(1);
 });
 
@@ -159,7 +181,7 @@ it("respects reduced motion and the impact flash setting", () => {
   vi.spyOn(settingsStore, "getState").mockReturnValue({ ...settingsStore.getState(), impactFlashesEnabled: false });
   showCheckoutImpact(state, 2, { x: 10, z: 1 }, 1);
   draw();
-  expect(playGrocerySpill).toHaveBeenCalledTimes(2);
+  expect(playSfx).toHaveBeenCalledTimes(2);
   expect(spawnTrashBurst).not.toHaveBeenCalled();
   expect(itemCount(group)).toBeGreaterThan(stock);
 });
