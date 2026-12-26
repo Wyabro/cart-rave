@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import * as THREE from "three";
+import { CONFIG } from "../../src/config.js";
 import { sundialFx } from "../../src/effects/sundialFx.js";
 import {
   clearSurfaceFx, prepareSurfaceFx, sampleSurface, setBeltMotion, stepSurfaceFx,
@@ -90,6 +91,59 @@ it("creates uncullable coastal batches before surface warmup", () => {
   }
 });
 
+it("breaks just outside each Sundial face with no continuous water layer", () => {
+  prepareSurfaceFx(scene, "zanzibar")();
+  const camera = new THREE.PerspectiveCamera();
+  const { geometry, material } = scene.getObjectByName("coastalWater");
+  const { position, uv } = geometry.attributes;
+  expect(material.blending).toBe(THREE.NormalBlending);
+  expect(material.depthWrite).toBe(false);
+  for (let wave = 0; wave < 8; wave++) {
+    stepSurfaceFx(wave*1250, true, camera);
+    const tail = geometry.drawRange.count;
+    stepSurfaceFx(wave*1250+300, true, camera);
+    expect(tail).toBeLessThan(geometry.drawRange.count / 3);
+    const angle = wave*5*Math.PI/4;
+    let closest = Infinity;
+    const tiles = new Set();
+    for (let i = 0; i < geometry.drawRange.count/6*4; i+=4) {
+      const x = (position.getX(i)+position.getX(i+3))*.5;
+      const z = (position.getZ(i)+position.getZ(i+3))*.5;
+      closest = Math.min(closest, x*Math.sin(angle)+z*Math.cos(angle));
+      tiles.add(uv.getX(i));
+    }
+    expect(closest).toBeGreaterThan(CONFIG.record.radiusByLevel.zanzibar);
+    expect(tiles.size).toBe(2); // Foam and droplets share one atlas and batch.
+  }
+});
+
+it("aligns Sundial streaks to the ballistic path even when the camera rolls", () => {
+  prepareSurfaceFx(scene, "zanzibar")();
+  const camera = new THREE.PerspectiveCamera();
+  camera.rotation.set(0, Math.PI, .7);
+  const { geometry } = scene.getObjectByName("coastalWater");
+  const { position, uv } = geometry.attributes;
+  function firstDrop(time) {
+    stepSurfaceFx(time, true, camera);
+    let i = 0;
+    while (i < geometry.drawRange.count/6*4 && uv.getX(i) !== 0) i+=4;
+    expect(i).toBeLessThan(geometry.drawRange.count/6*4);
+    const corner = n => new THREE.Vector3().fromBufferAttribute(position, i+n);
+    return {
+      center: corner(0).lerp(corner(3), .5),
+      axis: corner(2).sub(corner(0)).normalize(),
+      width: corner(1).distanceTo(corner(0)),
+    };
+  }
+  const a = firstDrop(450), b = firstDrop(500), c = firstDrop(550);
+  const acceleration = (a.center.y+c.center.y-2*b.center.y)/(.05*.05);
+  expect(acceleration).toBeLessThan(-10);
+  expect(acceleration).toBeGreaterThan(-25);
+  expect(c.width).toBeLessThan(a.width);
+  const velocity = c.center.sub(a.center).setZ(0).normalize();
+  expect(velocity.dot(b.axis)).toBeGreaterThan(.999);
+});
+
 it("limits Sundial sparks to seam landings and clears the coast for reduced motion", () => {
   const camera = new THREE.PerspectiveCamera();
   prepareSurfaceFx(scene, "zanzibar")();
@@ -109,7 +163,7 @@ it("limits Sundial sparks to seam landings and clears the coast for reduced moti
   tick(0, true);
   tick(400);
   expect(tick(480)).toBeLessThanOrEqual(.45);
-  expect(water.drawRange.count).toBeGreaterThan(54*8*6);
+  expect(water.drawRange.count).toBeGreaterThan(0);
   cart.mesh.position.z = 23.5;
   tick(800, true);
   tick(1200);
