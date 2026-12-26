@@ -119,4 +119,40 @@ describe("TOUCH-SLAB-1: mobile Fight Night slab controls", () => {
     expect(button.classList.contains("is-cancelled")).toBe(false);
     expect(button.classList.contains("is-release-pop")).toBe(true);
   });
+
+  it("forces a layout reflow between remove and add on rapid repeated boost cancel", () => {
+    vi.useFakeTimers();
+    try {
+      setupTouchControls({});
+      const button = /** @type {HTMLElement} */ (document.querySelector("#game-touch-controls .gtc-btn--boost"));
+      setTouchControlsVisible(true);
+
+      const statesAtReflow = [];
+      const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
+      Object.defineProperty(button, "offsetWidth", {
+        configurable: true,
+        get() {
+          statesAtReflow.push(button.classList.contains("is-cancelled"));
+          return desc?.get ? desc.get.call(this) : 0;
+        },
+      });
+
+      flashBoostCancel();
+      expect(button.classList.contains("is-cancelled")).toBe(true);
+
+      vi.advanceTimersByTime(60);
+      flashBoostCancel();
+      expect(statesAtReflow).toEqual([false, false]);
+      expect(button.classList.contains("is-cancelled")).toBe(true);
+
+      vi.advanceTimersByTime(180);
+      expect(button.classList.contains("is-cancelled")).toBe(true);
+      vi.advanceTimersByTime(50);
+      expect(button.classList.contains("is-cancelled")).toBe(false);
+
+      delete /** @type {any} */ (button).offsetWidth;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

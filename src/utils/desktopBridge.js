@@ -56,6 +56,7 @@
  *   setWindowSize?: (width: number, height: number) => Promise<DisplayState | null>,
  *   setFullscreenHeight?: (height: number) => Promise<DisplayState | null>,
  *   writeClipboardText?: (text: string) => Promise<boolean>,
+ *   keepAwake?: () => void,
  *   quit: () => Promise<void>,
  *   onFocusChange: (callback: (focused: boolean) => void) => () => void,
  *   onFullscreenChange?: (callback: (isFullscreen: boolean) => void) => () => void,

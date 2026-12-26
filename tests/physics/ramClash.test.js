@@ -28,13 +28,14 @@ function pair(a, b, liveA = 0, liveB = 0) {
   return [cart(0, a, liveA), cart(1, b, liveB)];
 }
 
-function hit([a, b], host = true, initial = true) {
-  const r = resolveCartRamCollision(a, b);
+function hit([a, b], host = true, initial = true, extra = {}) {
+  const r = resolveCartRamCollision(a, b, 1000);
   const onRamContact = vi.fn();
+  const onLocalHit = vi.fn();
   applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
-    { localCart: r.rammer, onRamContact }, host, 1000, initial);
+    { localCart: r.rammer, onRamContact, onLocalHit, ...extra }, host, 1000, initial);
   expect(onRamContact).toHaveBeenCalledOnce();
-  return r.rammer;
+  return Object.assign(r.rammer, { _testContact: onRamContact.mock.calls[0][0], _testLocalHit: onLocalHit });
 }
 
 it("subtracts solver transfer and never adds the full floor to a live shove", () => {
@@ -174,5 +175,72 @@ it("leaves slow taps and fully charged hits alone", () => {
   a._preStepLinvel.z = -30;
   a.boostChargeMultiplier = 1;
   applyTapShove(a, b, 1000);
+  expect(b.pendingRam).toBeUndefined();
+});
+
+it("emits boosted clash presentation when an unboosted faster rammer clashes with a boosting victim", () => {
+  const [a, b] = pair(20, 16);
+  b.ramBoostActiveUntilMs = 1100;
+  const r = resolveCartRamCollision(a, b, 1000);
+  expect(r.rammer).toBe(a);
+  expect(r.victim).toBe(b);
+  const onRamContact = vi.fn();
+  const onLocalHit = vi.fn();
+  applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
+    { localCart: r.rammer, onRamContact, onLocalHit }, true, 1000, true);
+  expect(onRamContact).toHaveBeenCalledOnce();
+  expect(onRamContact.mock.calls[0][0]).toMatchObject({ boosted: true, clash: true });
+  expect(onRamContact.mock.calls[0][0].intensity).toBeGreaterThan(1);
+  expect(drainHostCollisionBatch()).toMatchObject([{ isBoosting: true, clash: true }]);
+  expect(onLocalHit).toHaveBeenCalledWith(b.slotIndex, false, onRamContact.mock.calls[0][0].intensity);
+});
+
+it("breaks exact-speed head-on ties in favor of the boosting cart regardless of slot index", () => {
+  for (const boostSlot of [0, 1]) {
+    for (const reverse of [false, true]) {
+      const [a, b] = pair(18, 18);
+      (boostSlot === 0 ? a : b).ramBoostActiveUntilMs = 1100;
+      const r = resolveCartRamCollision(reverse ? b : a, reverse ? a : b, 1000);
+      expect(r.rammer.slotIndex).toBe(boostSlot);
+    }
+  }
+});
+
+it("guards zero and non-finite body mass or live velocity from producing NaN clash impulses", () => {
+  for (const badMass of [0, -2, NaN, Infinity]) {
+    const [a, b] = pair(16, 16);
+    a.body.mass = () => badMass;
+    b.body.mass = () => badMass;
+    const r = resolveCartRamCollision(a, b, 1000);
+    const onRamContact = vi.fn();
+    applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
+      { localCart: r.rammer, onRamContact }, true, 1000, true);
+    expect(Number.isFinite(a.pendingRam.impulse.z)).toBe(true);
+    expect(Number.isFinite(b.pendingRam.impulse.z)).toBe(true);
+    expect(Number.isFinite(onRamContact.mock.calls[0][0].intensity)).toBe(true);
+  }
+  clearHostCollisionBatch();
+  const [a, b] = pair(16, 16);
+  a.body.linvel = () => ({ x: 0, y: 0, z: NaN });
+  b.body.linvel = () => ({ x: 0, y: 0, z: NaN });
+  const r = resolveCartRamCollision(a, b, 1000);
+  const onRamContact = vi.fn();
+  applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
+    { localCart: r.rammer, onRamContact }, true, 1000, true);
+  expect(a.pendingRam).toBeUndefined();
+  expect(b.pendingRam).toBeUndefined();
+  expect(Number.isFinite(onRamContact.mock.calls[0][0].intensity)).toBe(true);
+  const events = drainHostCollisionBatch();
+  expect(events).toHaveLength(1);
+  expect(Number.isFinite(events[0].intensity)).toBe(true);
+});
+
+it("does not asymmetrically apply Cart Rave tap shove on a symmetric head-on clash", () => {
+  setLevelHazards(null, "classicRecord");
+  const [a, b] = pair(20, 20, -25, -25);
+  a.ramBoostActiveUntilMs = b.ramBoostActiveUntilMs = 1100;
+  a.boostChargeMultiplier = b.boostChargeMultiplier = .3;
+  hit([a, b], true, true);
+  expect(a.pendingRam).toBeUndefined();
   expect(b.pendingRam).toBeUndefined();
 });

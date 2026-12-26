@@ -458,7 +458,7 @@ export function createMenuPlayEntry(deps) {
   }
 
   function openEmployeeRoom(focus = "clock", replayId = "") {
-    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    if (!getMenuVisible() || playEntryInFlight || cupSceneActive() || !canPlayCheckout("classicRecord")) return;
     const model = getCupScreenModel();
     if (!replayId && (model.showLate || model.showNext || model.showAftermath)) return playBetweenShifts(focus);
     drawEmployeeRoom(focus,replayId);
@@ -491,8 +491,12 @@ export function createMenuPlayEntry(deps) {
   function drawEmployeeRoom(focus,replayId){
     showBreakRoom(getCupScreenModel(), focus, {
       schedule: openShiftCup,
-      locker: () => window.CartRave.openCustomize(() => openEmployeeRoom("locker")),
+      locker: () => {
+        if (cupSceneActive()) return;
+        window.CartRave.openCustomize(() => openEmployeeRoom("locker"));
+      },
       async replay({ cue, context, id }) {
+        if (cupSceneActive() || playEntryInFlight) return;
         stopMenuAttract();
         AudioManager.stopMenuMusic();
         await showCupScene(cue, context);
@@ -501,16 +505,19 @@ export function createMenuPlayEntry(deps) {
         openEmployeeRoom("clock", id);
       },
       play: index => {
+        if (cupSceneActive() || playEntryInFlight) return;
         const match = launchCupMatch(index);
         if (match) playSolo(match);
         else openShiftCup();
       },
       boss: () => {
+        if (cupSceneActive() || playEntryInFlight) return;
         const match = launchBoss();
         if (match) playSolo(match);
         else openShiftCup();
       },
       chapter(number) {
+        if (cupSceneActive() || playEntryInFlight) return;
         selectChapter(number);
         openEmployeeRoom("clock");
       },
@@ -518,7 +525,7 @@ export function createMenuPlayEntry(deps) {
   }
 
   function openShiftCup(rewards = [], chapterComplete = false) {
-    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    if (!getMenuVisible() || playEntryInFlight || cupSceneActive() || !canPlayCheckout("classicRecord")) return;
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const launch = start => {
       if (!dialog.open || !getMenuVisible() || playEntryInFlight || !window.__cartRaveBootstrapped) return;
@@ -682,6 +689,7 @@ export function createMenuPlayEntry(deps) {
         btn.className = "cr-btn";
         btn.dataset.action = "joinroom";
         btn.dataset.colorkey = "secondary";
+        btn.dataset.page = "home";
         btn.innerHTML =
           '<span class="cr-btn-inner"><span class="cr-btn-label">JOIN LOBBY</span></span>';
         btnRow.insertBefore(btn, btnRow.firstChild);

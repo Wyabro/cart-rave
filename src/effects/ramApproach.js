@@ -15,7 +15,7 @@ export function ramContactFeedback(rammer, victim, intensity, local, now, clash 
   // Both noses connected in a clash even though only one cart gets hit credit.
   const connected = local === rammer || (clash && local === victim);
   if (connected && intensity >= .20 && (local.ramBoostActiveUntilMs > now || local._boostFxUntil)) {
-    local._boostContactUntil = local.ramBoostActiveUntilMs;
+    local._boostContactUntil = local.ramBoostActiveUntilMs || local._boostFxUntil;
     local._boostHitLanded = true;
   }
   const other = local === rammer ? victim : local === victim ? rammer : null;
@@ -31,23 +31,23 @@ export function missedBoost(cart, now, running) {
   const until = hostEnded ? now : cart.ramBoostActiveUntilMs;
   if (!running || !cart.mesh?.visible || cart.respawnAtMs || cart.isShattering
     || cart.isSuddenDeathSpectator) {
-    cart._boostFxUntil = cart._bleedUntil = 0;
+    cart._boostFxUntil = cart._bleedUntil = cart._boostContactUntil = 0;
     return false;
   }
   if (!until && !hostEnded) {
-    cart._boostFxUntil = 0;
+    cart._boostFxUntil = cart._boostContactUntil = 0;
     return false;
   }
   if (until > now) {
     if (!cart._boostFxUntil) {
-      cart._boostHitLanded = cart._boostContactUntil === until;
+      cart._boostHitLanded = cart._boostContactUntil > now && cart._boostContactUntil <= until;
       cart._bleedUntil = 0;
     }
     cart._boostFxUntil = until;
     return false;
   }
   if (!cart._boostFxUntil) return false;
-  cart._boostFxUntil = 0;
+  cart._boostFxUntil = cart._boostContactUntil = 0;
   if (cart._boostHitLanded || now - until > 200) return false;
   cart._bleedUntil = now + 180;
   return true;

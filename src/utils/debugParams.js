@@ -138,7 +138,12 @@ let cached = null;
 function parseMotionBlur(raw) {
   const value = raw?.trim() ? Number(raw) : NaN;
   if (!Number.isFinite(value)) return null;
-  return { enabled: value > 0, strength: value > 1 ? Math.min(100, Math.round(value)) : null };
+  if (value <= 0) return { enabled: false, strength: null };
+  if (value === 1) return { enabled: true, strength: null };
+  const strength = value < 1
+    ? Math.max(1, Math.round(value * 100))
+    : Math.min(100, Math.round(value));
+  return { enabled: true, strength };
 }
 
 /**
@@ -194,6 +199,7 @@ function parseDebugParams(search) {
     ablate.add("arcade");
     ablate.add("fxaa");
     ablate.add("vhs");
+    ablate.add("motionblur");
   }
 
   const freeze =

@@ -811,7 +811,7 @@ function accessories(k, parts, isRave) {
   if (parts.includes("goldRim")) { goldRim(k, isRave); k.assemble("GoldRim"); }
   if (parts.includes("headset")) {
     const phones = headset(k, 0);
-    if (parts.some(p => ["parcels","bananas","dispenser"].includes(p))) phones.position.z = .58;
+    if (parts.some(p => ["parcels","bananas","dispenser","evidence","lunch","monitors"].includes(p))) phones.position.z = .58;
   }
   if (parts.includes("tie")) {
     const tie = necktie(k);

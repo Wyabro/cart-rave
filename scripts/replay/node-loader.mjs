@@ -11,7 +11,10 @@ export async function load(url, context, next) {
   ) {
     let source = String(result.source);
     if (url.includes("/src/bots/"))
-      source = instrumentBots(source, url, { from: new URL("./reads.mjs", import.meta.url).href });
+      source = instrumentBots(source, url, {
+        checkoutRush: "auto",
+        from: new URL("./reads.mjs", import.meta.url).href,
+      });
     result.source = "import.meta.env={DEV:false};\n" + source;
   }
   return result;

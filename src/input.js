@@ -302,6 +302,16 @@ function padBoostPressed(gp) {
   return Boolean(rt?.pressed || (rt?.value ?? 0) >= 0.25 || b?.pressed || (b?.value ?? 0) > 0.5);
 }
 
+let lastKeepAwakeAt = -Infinity;
+
+/** The desktop build holds the screen on for two minutes after each call. */
+function keepScreenAwake() {
+  const now = performance.now();
+  if (now - lastKeepAwakeAt < 30_000) return;
+  lastKeepAwakeAt = now;
+  getDesktopBridge().keepAwake?.();
+}
+
 // --- Gamepad polling ---
 function pollGamepad() {
   const gp = getActiveGamepad();
@@ -330,6 +340,7 @@ function pollGamepad() {
   const anyBtn = gp.buttons.some((b) => b && (b.pressed || b.value > 0.3));
   if (mag > 0.2 || anyBtn) {
     setInputMode("gamepad");
+    keepScreenAwake();
   }
 
   let f = -ly; // Push up = forward

@@ -96,7 +96,7 @@ function patchStationMaterial(mat,kind,sun){
           float blanket=low*(.48+.43*farFade)*coastFade;
           float opacity=1.-(1.-blanket)*(1.-depthMix);
           ${kind==="sky"?"opacity=low*.96+.04*high;":""}
-          ${kind==="water"?"opacity=smoothstep(78.,382.,range)*(.36+.64*low);":""}
+          ${kind==="water"?"opacity=smoothstep(95.,395.,range)*(.28+.72*low);":""}
           gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,clamp(opacity,0.,1.));
         }
       `);

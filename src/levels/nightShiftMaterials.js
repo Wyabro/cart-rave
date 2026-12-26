@@ -814,6 +814,33 @@ function buildPuddleTextures(seed) {
 }
 
 /**
+ * Creates only the Night Shift weathered main roof material and its 3 deck DataTextures
+ * (albedo, roughness, normal) without building skyline, masonry, facade, or puddle bundles.
+ * @param {boolean} [detailed]
+ */
+export function createNightShiftRoofMaterial(detailed = false) {
+  const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46, detailed);
+  const textures = Object.values(roofDeckSource);
+  const material = createPhysicalMaterial({
+    map: roofDeckSource.map,
+    roughnessMap: roofDeckSource.roughnessMap,
+    normalMap: roofDeckSource.normalMap,
+    color: 0xa8b6cd,
+    metalness: 0.11,
+    roughness: 0.84,
+    normalScale: detailed ? new THREE.Vector2(0.44, 0.44) : new THREE.Vector2(0.30, 0.30),
+  });
+  return {
+    material,
+    textures,
+    dispose() {
+      material.dispose();
+      for (const texture of textures) texture.dispose();
+    },
+  };
+}
+
+/**
  * Creates the full Night Shift surface palette. All hero materials are matte, worn, and
  * blue-charcoal; painted metal accents stay restrained so AC route colors remain dominant.
  * @param {boolean} [webgl]
@@ -821,7 +848,7 @@ function buildPuddleTextures(seed) {
  */
 export function createNightShiftMaterialBundle(webgl = false, detailed = false) {
   const roofSource = buildSurfaceTextures("roof", SURFACE_SEED);
-  const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46, detailed);
+  const roofPack = createNightShiftRoofMaterial(detailed);
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
   const metalSource = buildSurfaceTextures("metal", SURFACE_SEED ^ 0xbb67ae85);
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
@@ -845,7 +872,7 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   const mastMaps = cloneSurface(metalSource, 3, 10);
   const antennaMaps = cloneSurface(metalSource, 2, 3);
   const allTextures = [
-    ...Object.values(roofSource), ...Object.values(roofDeckSource),
+    ...Object.values(roofSource), ...roofPack.textures,
     ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
     ...Object.values(highRoofMaps), ...Object.values(deckMaps), ...Object.values(facadeMaps),
@@ -912,15 +939,7 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   });
 
   const materials = {
-    roof: createPhysicalMaterial({
-      map: roofDeckSource.map,
-      roughnessMap: roofDeckSource.roughnessMap,
-      normalMap: roofDeckSource.normalMap,
-      color: 0xa8b6cd,
-      metalness: 0.11,
-      roughness: 0.84,
-      normalScale: detailed ? new THREE.Vector2(0.44, 0.44) : new THREE.Vector2(0.30, 0.30),
-    }),
+    roof: roofPack.material,
     highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xc2d2ea, metalness: 0.12, roughness: 0.84, normalScale: new THREE.Vector2(0.32, 0.32) }),
     // * Cool-tinted so the brick generator reads as painted blockwork in the arena's palette
     // * rather than introducing the generator's warm base tone.

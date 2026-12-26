@@ -392,6 +392,7 @@ export const SYSTEMS = [
       "src/utils/devLog.js",
       "src/utils/diagnostics.js",
       "src/utils/errorReporter.js",
+      "src/utils/postReport.js",
       "src/utils/gameplayDiagnostics.js",
       "src/utils/invariants.js",
       "src/utils/longTaskProbe.js",

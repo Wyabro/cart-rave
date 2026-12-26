@@ -75,8 +75,21 @@ export function createCourse(scene) {
     const end = [30, 0, 10, 18, 6, 7, 0][index];
     for (let d = 5; d < end; d += 5) arrow(x, z - d, 0);
   }
+  function dispose() {
+    bars.clear();
+    gates.length = 0;
+    group.clear();
+    group.removeFromParent();
+    truss.dispose();
+    hardware.dispose();
+    leds.dispose();
+    arch.dispose();
+    line.dispose();
+    steel.dispose();
+    glow.dispose();
+  }
   return { reset, update({ cleared, bars: left }) {
     bars.forEach((obstacle, distance) => { obstacle.visible = left.includes(distance); });
     gates.forEach((gate, i) => { gate.visible = i >= cleared; });
-  } };
+  }, dispose };
 }

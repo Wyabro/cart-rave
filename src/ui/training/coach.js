@@ -102,7 +102,8 @@ export function createCoachDriver(cart) {
     },
     /** @returns {"Boost" | "Hop" | null} the sound of a move he makes on this step */
     update(player, now, dt) {
-      const p = cart.body.translation(), v = cart.body.linvel();
+      const p = cart.body.translation();
+      let v = cart.body.linvel();
       const q = player.body.translation(), w = player.body.linvel();
       const pace = Math.hypot(w.x, w.z);
       // A shove rolls out before he steers again. In the ram lesson he never does.
@@ -129,6 +130,7 @@ export function createCoachDriver(cart) {
         hops.shift();
         cart.lastHopAtMs = now;
         cart.body.applyImpulse({ x: 0, y: CONFIG.cart.hop.impulse, z: 0 }, true);
+        v = cart.body.linvel();
         move = "Hop";
       }
       const yaw = yawOf(cart.body.rotation());

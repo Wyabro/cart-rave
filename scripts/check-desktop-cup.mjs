@@ -61,7 +61,7 @@ try {
   await page.waitForTimeout(700);
   await shot("locker");
   await click('#cr-customize-screen [data-station="card"]');
-  assert.equal(await page.locator(".lk-stamps button").count(), 5);
+  assert.equal(await page.locator(".lk-stamps button").count(), 10);
   await click("#cr-customize-back");
   await click('#cr-break-room [data-action="back"]');
   await page.waitForSelector("#cr-break-room", { state:"hidden" });

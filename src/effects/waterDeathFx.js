@@ -606,6 +606,8 @@ const rippleDataVecs = [
  * } | null}
  */
 let waterRippleUniforms = null;
+/** True when the active water material owns its own ocean shader (skips legacy caustic diffuse wash). */
+let waterRippleHasOceanShader = false;
 
 /**
  * Injects concentric impact-ripple normal crests into a MeshPhysicalMaterial ocean.
@@ -616,10 +618,12 @@ let waterRippleUniforms = null;
  */
 function patchWaterMaterialForRipples(mat) {
   if (!mat) return;
+  waterRippleHasOceanShader = Boolean(mat.userData?.sundialOceanPatched);
+  const ambientCaustic = waterRippleHasOceanShader ? 0 : resolveAmbientCausticStrength();
   if (mat.userData?.waterRipplePatched) {
     if (mat.userData.waterRippleUniforms) {
       waterRippleUniforms = mat.userData.waterRippleUniforms;
-      waterRippleUniforms.uAmbientCaustic.value = resolveAmbientCausticStrength();
+      waterRippleUniforms.uAmbientCaustic.value = ambientCaustic;
     }
     return;
   }
@@ -628,7 +632,7 @@ function patchWaterMaterialForRipples(mat) {
   const localUniforms = {
     uRippleData: { value: rippleDataVecs },
     uRippleTime: { value: 0 },
-    uAmbientCaustic: { value: resolveAmbientCausticStrength() },
+    uAmbientCaustic: { value: ambientCaustic },
   };
   waterRippleUniforms = localUniforms;
   mat.userData.waterRippleUniforms = localUniforms;
@@ -637,8 +641,8 @@ function patchWaterMaterialForRipples(mat) {
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
 
-    // * Refresh caustic strength at compile time from current tier.
-    const causticStr = resolveAmbientCausticStrength();
+    // * Refresh caustic strength at compile time from current tier (0 for Sundial's ocean shader).
+    const causticStr = mat.userData?.sundialOceanPatched ? 0 : resolveAmbientCausticStrength();
     localUniforms.uAmbientCaustic.value = causticStr;
 
     shader.uniforms.uRippleData = localUniforms.uRippleData;
@@ -789,7 +793,7 @@ function updateRippleUniforms(nowMs) {
   if (!waterRippleUniforms) return;
   const nowSec = nowMs * 0.001;
   waterRippleUniforms.uRippleTime.value = nowSec;
-  waterRippleUniforms.uAmbientCaustic.value = resolveAmbientCausticStrength();
+  waterRippleUniforms.uAmbientCaustic.value = waterRippleHasOceanShader ? 0 : resolveAmbientCausticStrength();
   for (let i = 0; i < MAX_WATER_RIPPLES; i += 1) {
     const s = rippleSlots[i];
     const age = nowMs - s.startMs;
@@ -1346,6 +1350,7 @@ export function setWaterDeathEnvironment(params) {
   clearPendingSplashTimers();
   clearRippleSlots();
   waterRippleUniforms = null;
+  waterRippleHasOceanShader = false;
   if (!params) {
     env = null;
     return;

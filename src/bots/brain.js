@@ -23,19 +23,27 @@ import { canIdle, drive, pickRunUp } from "./driver.js";
 /** Checkout Rush: a bot carrying bags lets go of the pedal above this speed. */
 const LOADED_SPEED = Object.freeze({ easy: 13, medium: 19, hard: Infinity });
 
+const _ringScratch = {
+  zone: /** @type {any} */ (null),
+  classic: true,
+  distance: Infinity,
+  radius: 0,
+  holding: false,
+  preview: false,
+};
+
 /** Where a bot stands relative to the live scoring ring. */
 function readZone(cart, p, zone) {
   const classic = !zone?.count;
   const distance = classic ? Infinity : Math.hypot(p.x - zone.zoneX, p.z - zone.zoneZ);
   const radius = CONFIG.modes.blueLightSpecial.radiusM;
-  return {
-    zone,
-    classic,
-    distance,
-    radius,
-    holding: distance < radius * AI_ZONE_HOLD_FRACTION,
-    preview: !classic && cart.aiTarget?.preview && zone.warnRemainingMs != null,
-  };
+  _ringScratch.zone = zone;
+  _ringScratch.classic = classic;
+  _ringScratch.distance = distance;
+  _ringScratch.radius = radius;
+  _ringScratch.holding = distance < radius * AI_ZONE_HOLD_FRACTION;
+  _ringScratch.preview = Boolean(!classic && cart.aiTarget?.preview && zone.warnRemainingMs != null);
+  return _ringScratch;
 }
 
 /** Slows a bot so it stops inside the scoring ring instead of sliding through it. */
@@ -77,7 +85,7 @@ function takeRunUp(map, now, cart) {
 function driveToGoal(map, now, cart, allCarts, netSlots) {
   const p = _scratchPos;
   const ring = readZone(cart, p, _aiZoneObjective?.());
-  if (ring.classic) takeRunUp(map, now, cart);
+  if (ring.classic && !_aiDeliveryTarget && cart.aiTarget?.tactic !== "grudge") takeRunUp(map, now, cart);
   const target = cart.aiTarget;
   const guarding = target.tactic === "guard";
   const distance = Math.hypot(target.x - p.x, target.z - p.z);

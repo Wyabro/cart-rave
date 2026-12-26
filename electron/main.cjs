@@ -1,9 +1,12 @@
 "use strict";
 
-const { app, BrowserWindow, clipboard, ipcMain, protocol, screen, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, net, powerSaveBlocker, protocol, screen, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const displaySettings = require("./displaySettings.cjs");
+const { createKeepAwake } = require("./keepAwake.cjs");
+const { createReports, readBuild, serverFor } = require("./reports.cjs");
+const { createSaves } = require("./saves.cjs");
 const steamAdapter = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
@@ -35,6 +38,9 @@ const MIME_TYPES = {
   ".wav": "audio/wav",
 };
 
+// Laptops with two graphics chips can start the game on the weak one.
+app.commandLine.appendSwitch("force_high_performance_gpu");
+
 // Must be called before app.whenReady() so app:// gets full secure-context privileges
 // (ES modules, fetch, WASM, WebGL2, WebRTC, localStorage, history.replaceState).
 protocol.registerSchemesAsPrivileged([
@@ -46,6 +52,7 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true,
       stream: true,
+      codeCache: true,
     },
   },
 ]);
@@ -114,13 +121,15 @@ function getDistDir() {
   return path.resolve(__dirname, "..", "dist");
 }
 
-function registerAppProtocol() {
+/** @param {ReturnType<typeof createReports>} reports */
+function registerAppProtocol(reports) {
   const distDir = getDistDir();
   protocol.handle(APP_SCHEME, async (request) => {
     try {
       const reqUrl = new URL(request.url);
       let pathname = decodeURIComponent(reqUrl.pathname || "/");
-      if (pathname === "/" || pathname === "") pathname = "/index.html";
+      if (reports.handles(pathname)) return await reports.forward(pathname, request);
+      if (pathname === "" || pathname.endsWith("/")) pathname += "index.html";
       const filePath = path.resolve(distDir, `.${pathname}`);
       if (!filePath.startsWith(distDir)) {
         return new Response("Forbidden", { status: 403 });
@@ -219,6 +228,22 @@ function createMainWindow(flags) {
     if (windowSizePending) applyWindowSize(win);
     win.webContents.send("desktop:fullscreen-change", false);
   });
+  // Messages sent while a page unloads can be lost, so save first and then close.
+  // A stuck page gets one second.
+  let saved = false;
+  win.on("close", (event) => {
+    if (saved || win.webContents.isCrashed()) return;
+    event.preventDefault();
+    const finish = () => {
+      if (saved) return;
+      saved = true;
+      clearTimeout(timer);
+      if (!win.isDestroyed()) win.close();
+    };
+    const timer = setTimeout(finish, 1000);
+    ipcMain.once("save:flushed", finish);
+    win.webContents.send("save:flush");
+  });
   win.on("closed", () => {
     mainWindow = null;
   });
@@ -281,6 +306,12 @@ function registerIpcHandlers() {
       return false;
     }
   });
+  const saves = createSaves(app.getPath("userData"));
+  // Synchronous, so the save is loaded before the game reads it and written before the window closes.
+  ipcMain.on("save:open", (event, data, id) => { event.returnValue = saves.open(data, id); });
+  ipcMain.on("save:write", (event, data, id) => { event.returnValue = saves.write(data, id); });
+  const keepAwake = createKeepAwake(powerSaveBlocker);
+  ipcMain.on("desktop:keep-awake", () => keepAwake.ping());
   ipcMain.handle("desktop:quit", () => {
     app.quit();
   });
@@ -308,7 +339,14 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     const flags = parseCliFlags(process.argv.slice(1));
     steamAdapter.init();
-    registerAppProtocol();
+    const reports = createReports({
+      server: serverFor({ party: flags.party, packaged: app.isPackaged }),
+      fetch: (url, init) => net.fetch(url, init),
+      build: readBuild(path.dirname(process.execPath)),
+    });
+    app.on("render-process-gone", (_event, _contents, details) => reports.crash("page", details));
+    app.on("child-process-gone", (_event, details) => reports.crash(details.type, details));
+    registerAppProtocol(reports);
     registerIpcHandlers();
     createMainWindow(flags);
   });

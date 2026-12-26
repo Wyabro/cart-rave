@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { initRapier } from "../../src/physics/rapierInstance.js";
 import { setRoundPhase } from "../../src/stores/gameStore.js";
-import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
+import { runFixedPhysicsStep, setAiDeliveryTarget, setLevelHazards } from "../../src/simulation.js";
 import { getAiAxis } from "../../src/bots/brain.js";
 import { resolveNpcChargeHold } from "../../src/bots/boost.js";
 import { replayBots } from "./reads.mjs";
@@ -25,13 +25,31 @@ if (t.hazards !== undefined) {
   setLevelHazards(t.hazards, t.level);
 }
 const bots = process.argv.includes("--bots");
-play(
-  runFixedPhysicsStep,
-  { dt: CONFIG.fixedTimeStep, callbacks: {} },
-  t,
-  result,
-  bots ? replayBots(getAiAxis, resolveNpcChargeHold, 1e-9) : null,
-);
+if (bots && t.hazards === undefined && t.level !== "classicRecord") {
+  throw Error(
+    `Node --bots replay requires serialized hazards; "${t.level}" uses live arena functions (use replay:verify --ai in Chrome)`,
+  );
+}
+const checkoutRushBots = bots && t.rules === "checkoutRush";
+if (checkoutRushBots) {
+  const hasAi = t.frames.some((f) => f.ai?.length);
+  const hasDelivery = t.frames.some((f) => f.reads?.some(([kind]) => kind === "delivery"));
+  if (hasAi && !hasDelivery) {
+    throw Error("Checkout Rush --bots replay requires recorded delivery reads");
+  }
+  setAiDeliveryTarget(() => null);
+}
+try {
+  play(
+    runFixedPhysicsStep,
+    { dt: CONFIG.fixedTimeStep, callbacks: {} },
+    t,
+    result,
+    bots ? replayBots(getAiAxis, resolveNpcChargeHold, 1e-9) : null,
+  );
+} finally {
+  if (checkoutRushBots) setAiDeliveryTarget(null);
+}
 if (bots) result.botDecisions = t.frames.reduce((sum, f) => sum + f.ai.length, 0);
 if (
   t.multiplayer &&

@@ -72,10 +72,12 @@ export const keepsOldCubes = () => wallet.oldCubes;
 export function openWallet(points, oldCubes) {
   if (opened) return 0;
   opened = true;
+  const validPoints = count(points) ? points : 0;
+  const validOldCubes = Boolean(oldCubes);
   // A failed save still counts for this session, and the next payment retries it.
-  wallet = { ...wallet, earned: points, oldCubes };
+  wallet = { ...wallet, earned: validPoints, oldCubes: validOldCubes };
   commit(w => w);
-  return points;
+  return validPoints;
 }
 
 /**
@@ -89,17 +91,22 @@ export function buy(key) {
 }
 
 /**
- * @param {{ won: boolean, kos: number, spills: number }} round
+ * @param {{ won?: boolean, kos?: number, spills?: number }} [round]
  * @returns {number} Points paid.
  */
-export function payRound({ won, kos, spills }) {
-  const fight = Math.min(ROUND_PAY.fightCap, kos * ROUND_PAY.ko + spills * ROUND_PAY.spill);
+export function payRound({ won = false, kos = 0, spills = 0 } = {}) {
+  const clampStat = n => {
+    const v = Number(n);
+    return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  };
+  const fight = Math.min(ROUND_PAY.fightCap, clampStat(kos) * ROUND_PAY.ko + clampStat(spills) * ROUND_PAY.spill);
   const points = ROUND_PAY.finish + (won ? ROUND_PAY.win : 0) + fight;
   return commit(w => ({ ...w, earned: w.earned + points })) ? points : 0;
 }
 
 /** @param {string} receipt Challenge id plus its rotation. @param {number} points */
 export function payChallenge(receipt, points) {
+  if (typeof receipt !== "string" || receipt.length === 0 || !count(points) || points <= 0) return false;
   return commit(w => w.paid.includes(receipt) ? null
     : { ...w, earned: w.earned + points, paid: [...w.paid, receipt].slice(-PAID_KEPT) });
 }

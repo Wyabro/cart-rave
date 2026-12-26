@@ -84,6 +84,47 @@ describe("Store Credit wallet", () => {
     expect(w.payBosses({ gary: true, earl: true })).toBe(0);
     expect(w.getBalance()).toBe(800);
   });
+
+  it("clamps negative, float, NaN, Infinity, and undefined round stats without losing finish credit", async () => {
+    const { w } = await load();
+    expect(w.payRound({ won: false, kos: -5, spills: -10 })).toBe(40);
+    expect(w.payRound({ won: false, kos: NaN, spills: undefined })).toBe(40);
+    expect(w.payRound({ won: false, kos: Infinity, spills: -Infinity })).toBe(40);
+    expect(w.payRound({ won: true, kos: 2.9, spills: 1.8 })).toBe(105);
+    expect(w.payRound()).toBe(40);
+    expect(w.getBalance()).toBe(265);
+  });
+
+  it("rejects malformed challenge receipts and invalid point amounts", async () => {
+    const { w } = await load();
+    expect(w.payChallenge("", 100)).toBe(false);
+    expect(w.payChallenge(/** @type {any} */ (null), 100)).toBe(false);
+    expect(w.payChallenge(/** @type {any} */ (42), 100)).toBe(false);
+    expect(w.payChallenge("c:1", 0)).toBe(false);
+    expect(w.payChallenge("c:1", -50)).toBe(false);
+    expect(w.payChallenge("c:1", 12.5)).toBe(false);
+    expect(w.payChallenge("c:1", NaN)).toBe(false);
+    expect(w.payChallenge("c:1", Infinity)).toBe(false);
+    expect(w.payChallenge("c:1", /** @type {any} */ ("100"))).toBe(false);
+    expect(w.getBalance()).toBe(0);
+    // Valid call with the same receipt still succeeds because the rejected calls never recorded it.
+    expect(w.payChallenge("c:1", 100)).toBe(true);
+    expect(w.getBalance()).toBe(100);
+  });
+
+  it("validates openWallet inputs before mutating in-memory state", async () => {
+    for (const badPoints of [NaN, -100, 12.5, Infinity, undefined, /** @type {any} */ ("200")]) {
+      vi.resetModules();
+      localStorage.clear();
+      const w = await import("../../src/stores/wallet.js");
+      expect(w.openWallet(/** @type {any} */ (badPoints), /** @type {any} */ ("yes"))).toBe(0);
+      expect(w.getBalance()).toBe(0);
+      expect(w.getEarned()).toBe(0);
+      expect(w.keepsOldCubes()).toBe(true);
+      expect(w.payRound({ won: false, kos: 0, spills: 0 })).toBe(40);
+      expect(w.getBalance()).toBe(40);
+    }
+  });
 });
 
 describe("profiles from before the shop", () => {

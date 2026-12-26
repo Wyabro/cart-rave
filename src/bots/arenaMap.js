@@ -69,23 +69,32 @@ function crosses(shape, ax, az, bx, bz, margin) {
   const dx = bx - ax;
   const dz = bz - az;
   if (shape.kind === "disc") {
+    const radius = shape.radius + margin;
+    if (radius <= 0) return false;
     const lengthSq = dx * dx + dz * dz;
     const along = lengthSq > 1e-9
       ? Math.max(0, Math.min(1, ((shape.x - ax) * dx + (shape.z - az) * dz) / lengthSq)) : 0;
-    return Math.hypot(ax + dx * along - shape.x, az + dz * along - shape.z) < shape.radius + margin;
+    return Math.hypot(ax + dx * along - shape.x, az + dz * along - shape.z) < radius;
   }
+  const hx = shape.hx + margin;
+  const hz = shape.hz + margin;
+  if (hx <= 0 || hz <= 0) return false;
   let enter = 0;
   let leave = 1;
-  for (const [from, delta, center, half] of [
-    [ax, dx, shape.x, shape.hx + margin],
-    [az, dz, shape.z, shape.hz + margin],
-  ]) {
-    if (Math.abs(delta) < 1e-9) {
-      if (Math.abs(from - center) >= half) return false;
-      continue;
-    }
-    const a = (center - half - from) / delta;
-    const b = (center + half - from) / delta;
+  if (Math.abs(dx) < 1e-9) {
+    if (Math.abs(ax - shape.x) >= hx) return false;
+  } else {
+    const a = (shape.x - hx - ax) / dx;
+    const b = (shape.x + hx - ax) / dx;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+    if (enter >= leave) return false;
+  }
+  if (Math.abs(dz) < 1e-9) {
+    if (Math.abs(az - shape.z) >= hz) return false;
+  } else {
+    const a = (shape.z - hz - az) / dz;
+    const b = (shape.z + hz - az) / dz;
     enter = Math.max(enter, Math.min(a, b));
     leave = Math.min(leave, Math.max(a, b));
     if (enter >= leave) return false;
@@ -202,7 +211,7 @@ class ArenaMap {
    * @returns {(Point & { straight: boolean }) | null} `straight`: already lined up, so nothing is in the way.
    */
   wayUp(from, to) {
-    if (!this.ramps || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
+    if (!this.ramps?.length || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
     const ramp = this.ramps.reduce((a, b) => (Math.abs(to.x - b.x) < Math.abs(to.x - a.x) ? b : a));
     const run = Math.abs(ramp.crestZ - ramp.toeZ);
     const up = Math.sign(ramp.crestZ - ramp.toeZ);
@@ -248,7 +257,10 @@ class ArenaMap {
 
   /** When an end of the way already lies closer than the margin, the rest may not get closer still. */
   blocks(shape, from, to, margin) {
-    const room = Math.min(roomAt(shape, from), roomAt(shape, to));
+    const fromRoom = roomAt(shape, from);
+    const toRoom = roomAt(shape, to);
+    if (toRoom <= 0 && fromRoom > 0) return true;
+    const room = Math.min(fromRoom, toRoom);
     return crosses(shape, from.x, from.z, to.x, to.z, Math.min(this.clearance(shape, margin), room - 0.05));
   }
 
@@ -453,9 +465,9 @@ export function createArenaMap(hazards, record = CONFIG.record) {
   if (hazards?.isOctagon) {
     // The arena does not publish the blade on its podium or the bollard inside each corner.
     solids.push({ kind: "disc", x: 0, z: 0, radius: SUNDIAL_BLADE_RADIUS });
+    const reach = (hazards.circumRadius ?? hazards.arenaHalf / Math.cos(Math.PI / 8)) * SUNDIAL_BOLLARD_RING;
     for (let i = 0; i < 8; i += 1) {
       const angle = Math.PI / 8 + (i * Math.PI) / 4;
-      const reach = hazards.circumRadius * SUNDIAL_BOLLARD_RING;
       solids.push({
         kind: "disc", x: Math.cos(angle) * reach, z: Math.sin(angle) * reach,
         radius: SUNDIAL_BOLLARD_RADIUS, maxY: SUNDIAL_BOLLARD_HEIGHT,

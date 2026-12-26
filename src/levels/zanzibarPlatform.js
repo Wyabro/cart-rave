@@ -1458,104 +1458,138 @@ function buildSunsetEnvTexture() {
 }
 
 /**
- * Tileable water normal map derived from layered radial-bump height noise via a Sobel
- * pass with wrap-around sampling (keeps the tile seamless). Drifted in update() for slow
- * wave motion — no vertex animation, no extra draw calls.
- * @returns {THREE.CanvasTexture}
+ * Builds a deterministic 256×256 seamless RGBA ocean detail atlas (`DataTexture`, mipmapped):
+ * - R, G: Analytic wave slope (dh/dx, dh/dz) synthesized from 20 periodic wind-aligned
+ *   Fourier wave harmonics — crisp short-crested capillary & chop facets with zero tile seams.
+ * - B: 4-octave periodic domain-warped FBM turbulent sea-foam cloud density.
+ * - A: Organic lacy sea-foam web & aerated bubble breakup (replaces raw Voronoi polygons).
+ *
+ * Uses precomputed 1D sin/cos tables so generation runs in ~5 ms with zero per-pixel trig.
+ * @returns {THREE.DataTexture}
  */
-function buildWaterNormalTexture() {
-  const rand = makeCityRng(934);
+function buildOceanDetailTexture() {
+  const rand = makeCityRng(9351);
   const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const twoPiOverN = (Math.PI * 2) / size;
 
-  // Height field: mid-gray base + soft radial bumps (drawn wrapped at the borders).
-  ctx.fillStyle = "rgb(128,128,128)";
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 110; i += 1) {
-    const bx = rand() * size;
-    const by = rand() * size;
-    const r = 10 + rand() * 34;
-    const up = rand() < 0.5;
-    for (const [ox, oy] of [[0, 0], [-size, 0], [size, 0], [0, -size], [0, size]]) {
-      const g = ctx.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, r);
-      g.addColorStop(0, up ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.10)");
-      g.addColorStop(1, "rgba(128,128,128,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(bx + ox, by + oy, r, 0, Math.PI * 2);
-      ctx.fill();
+  // 20 periodic directional wave modes spanning medium wind chop to fine capillary ripples.
+  // Integer wave numbers (kx, ky) guarantee exact periodicity on [0, size).
+  const modes = [];
+  const windAngle = -0.57; // matches Sundial's coastal breeze (~(0.84, -0.54))
+  for (let i = 0; i < 20; i += 1) {
+    const tier = i / 19;
+    const radius = 2 + Math.round(tier * tier * 16 + rand() * 2.5);
+    // Anisotropic directional spread around wind axis + cross-wave scatter for diamond facets.
+    const spread = (i % 3 === 0 ? 1.35 : 0.65) * (rand() - 0.5) * 2.0;
+    const ang = windAngle + spread;
+    let kx = Math.round(Math.cos(ang) * radius);
+    let ky = Math.round(Math.sin(ang) * radius);
+    if (kx === 0 && ky === 0) kx = 2;
+    const kLen = Math.hypot(kx, ky);
+    // Phillips-inspired slope amplitude weighting: crisp mid-high facets without white noise.
+    const amp = (0.34 + 0.66 * rand()) / Math.pow(kLen, 0.72);
+    const phase = rand() * Math.PI * 2;
+    const cosX = new Float32Array(size);
+    const sinX = new Float32Array(size);
+    const cosY = new Float32Array(size);
+    const sinY = new Float32Array(size);
+    for (let p = 0; p < size; p += 1) {
+      const ax = kx * p * twoPiOverN + phase;
+      const ay = ky * p * twoPiOverN;
+      cosX[p] = Math.cos(ax);
+      sinX[p] = Math.sin(ax);
+      cosY[p] = Math.cos(ay);
+      sinY[p] = Math.sin(ay);
     }
+    modes.push({ sx: kx * amp, sy: ky * amp, cosX, sinX, cosY, sinY });
   }
 
-  // Sobel height→normal conversion with wrap-around sampling.
-  const src = ctx.getImageData(0, 0, size, size);
-  const out = ctx.createImageData(size, size);
-  const hAt = (x, y) => src.data[(((y + size) % size) * size + ((x + size) % size)) * 4];
-  const strength = 5.0;
+  // Periodic value-noise grids for organic turbulent sea-foam (B) and lacy breakup (A).
+  const makeGrid = (g) => Float32Array.from({ length: g * g }, () => rand());
+  const g8 = makeGrid(8);
+  const g16 = makeGrid(16);
+  const g32 = makeGrid(32);
+  const g64 = makeGrid(64);
+  const samplePeriodic = (grid, g, u, v) => {
+    const x = (((u % 1) + 1) % 1) * g;
+    const y = (((v % 1) + 1) % 1) * g;
+    const x0 = Math.floor(x) & (g - 1);
+    const y0 = Math.floor(y) & (g - 1);
+    const x1 = (x0 + 1) & (g - 1);
+    const y1 = (y0 + 1) & (g - 1);
+    const fx = x - Math.floor(x);
+    const fy = y - Math.floor(y);
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = grid[y0 * g + x0];
+    const b = grid[y0 * g + x1];
+    const c = grid[y1 * g + x0];
+    const d = grid[y1 * g + x1];
+    return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+  };
+  const fbm = (u, v) =>
+    samplePeriodic(g8, 8, u, v) * 0.46
+    + samplePeriodic(g16, 16, u + 0.17, v + 0.31) * 0.28
+    + samplePeriodic(g32, 32, u + 0.43, v + 0.11) * 0.17
+    + samplePeriodic(g64, 64, u + 0.71, v + 0.59) * 0.09;
+
+  const slopesX = new Float32Array(size * size);
+  const slopesY = new Float32Array(size * size);
+  let maxSlope = 1e-4;
   for (let y = 0; y < size; y += 1) {
+    const row = y * size;
     for (let x = 0; x < size; x += 1) {
-      const dx = (hAt(x + 1, y) - hAt(x - 1, y)) / 255;
-      const dy = (hAt(x, y + 1) - hAt(x, y - 1)) / 255;
-      const nx = -dx * strength;
-      const ny = -dy * strength;
-      const nz = 1;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      const idx = (y * size + x) * 4;
-      out.data[idx + 0] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-      out.data[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-      out.data[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
-      out.data[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(out, 0, 0);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(26, 26);
-  // * Higher than the file's usual 4: a 900 m plane seen from 2–6 m of eye height is the
-  // * most grazing-angle surface in the arena, which is exactly where anisotropy pays.
-  // * three clamps to the device max at upload, so 8 is safe on hardware that offers less.
-  tex.anisotropy = 8;
-  return tex;
-}
-
-// Periodic foam cells. Store the distance between the two closest bubble
-// centres in red and their radius in green. Mipmaps soften distant froth.
-function buildFoamTexture() {
-  const rand = makeCityRng(935);
-  const size = 128;
-  const seeds = Float32Array.from({ length: 16 * 16 * 2 }, () => 0.1 + rand() * 0.8);
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / 8, v = y / 8;
-      let first = Infinity, second = Infinity;
-      for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) {
-        for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
-          const k = ((j & 15) * 16 + (i & 15)) * 2;
-          const d = (i + seeds[k] - u) ** 2 + (j + seeds[k + 1] - v) ** 2;
-          if (d < first) {
-            second = first;
-            first = d;
-          } else if (d < second) second = d;
-        }
+      let gx = 0;
+      let gy = 0;
+      for (let m = 0; m < modes.length; m += 1) {
+        const md = modes[m];
+        // d/dx [cos(kx*x + ky*y + ph)] = -kx * sin(kx*x + ky*y + ph)
+        const s = md.sinX[x] * md.cosY[y] + md.cosX[x] * md.sinY[y];
+        gx -= md.sx * s;
+        gy -= md.sy * s;
       }
-      const index = (y * size + x) * 4;
-      data[index] = Math.min(255, 430 * (Math.sqrt(second) - Math.sqrt(first)));
-      data[index + 1] = Math.min(255, 290 * Math.sqrt(first));
-      data[index + 2] = rand() * 255;
-      data[index + 3] = 255;
+      const idx = row + x;
+      slopesX[idx] = gx;
+      slopesY[idx] = gy;
+      const mag = Math.max(Math.abs(gx), Math.abs(gy));
+      if (mag > maxSlope) maxSlope = mag;
     }
   }
+
+  const invScale = 0.48 / maxSlope;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    const row = y * size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const idx = row + x;
+      // Domain-warped organic sea-foam cloud (B).
+      const wx = samplePeriodic(g8, 8, u + 0.23, v + 0.61) - 0.5;
+      const wy = samplePeriodic(g8, 8, u + 0.79, v + 0.19) - 0.5;
+      const cloud = fbm(u + wx * 0.14, v + wy * 0.14);
+      // Soft wispy lacy sea-foam filaments via ridged domain-warped FBM + fine bubbles (A).
+      const n1 = samplePeriodic(g16, 16, u + wx * 0.22 + 0.37, v + wy * 0.22 + 0.13);
+      const n2 = samplePeriodic(g32, 32, u - wy * 0.15 + 0.51, v + wx * 0.15 + 0.67);
+      const n3 = samplePeriodic(g64, 64, u + 0.11, v + 0.83);
+      const ridge1 = 1 - Math.abs(n1 * 2 - 1);
+      const ridge2 = 1 - Math.abs(n2 * 2 - 1);
+      const lace = Math.min(1, Math.max(0, ridge1 * ridge1 * 0.56 + ridge2 * ridge2 * 0.32 + n3 * 0.24));
+
+      const o = idx * 4;
+      data[o] = Math.round(Math.min(1, Math.max(0, 0.5 + slopesX[idx] * invScale)) * 255);
+      data[o + 1] = Math.round(Math.min(1, Math.max(0, 0.5 + slopesY[idx] * invScale)) * 255);
+      data[o + 2] = Math.round(Math.min(1, Math.max(0, cloud)) * 255);
+      data[o + 3] = Math.round(lace * 255);
+    }
+  }
+
   const tex = new THREE.DataTexture(data, size, size);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.generateMipmaps = true;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -2100,6 +2134,7 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
     uOceanDetail: { value: detail },
     uOceanStationRadius: { value: stationRadius },
     uFoamCells: { value: foamMap ?? null },
+    uHasOceanDetail: { value: foamMap ? 1.0 : 0.0 },
     uBoothLegs: { value: boothLegs ?? new THREE.Vector3() },
   };
   mat.userData.sundialOceanPatched = true;
@@ -2110,6 +2145,7 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
     if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
 
     shader.uniforms.uFoamCells = oceanUniforms.uFoamCells;
+    shader.uniforms.uHasOceanDetail = oceanUniforms.uHasOceanDetail;
     shader.uniforms.uBoothLegs = oceanUniforms.uBoothLegs;
     shader.uniforms.uOceanTime = oceanUniforms.uOceanTime;
     shader.uniforms.uOceanSunDir = oceanUniforms.uOceanSunDir;
@@ -2124,12 +2160,26 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
       .replace(
         "#include <project_vertex>",
         [
-          // The plane's local +Z becomes world +Y. Match the two primary fragment swells.
+          // 4 physical Gerstner/trochoidal swells (local +Z maps to world +Y after -PI/2 X rotation).
           "vec2 seaP = vec2(transformed.x, -transformed.y);",
-          "vec2 seaWarp = seaP + 3.7 * vec2(sin(dot(seaP,vec2(0.041,0.085)) + uOceanTime * 0.42), cos(dot(seaP,vec2(0.078,-0.023)) - uOceanTime * 0.37));",
-          "float swell = 0.31 * sin(dot(seaWarp, vec2(0.8602, 0.5099)) * 0.19 + uOceanTime * 1.02)",
-          "            + 0.19 * sin(dot(seaWarp, vec2(-0.4195, 0.9078)) * 0.31 - uOceanTime * 1.24);",
-          "transformed.z += swell * (1.0 - smoothstep(52.0, 102.0, length(seaP)));",
+          "float seaDamp = 1.0 - smoothstep(62.0, 132.0, length(seaP));",
+          "if (seaDamp > 0.001) {",
+          "\tfloat ph1 = dot(seaP, vec2(0.8480, 0.5300)) * 0.165 + uOceanTime * 1.05;",
+          "\tfloat ph2 = dot(seaP, vec2(-0.4650, 0.8853)) * 0.275 - uOceanTime * 1.32;",
+          "\tfloat ph3 = dot(seaP, vec2(0.2420, -0.9703)) * 0.460 + uOceanTime * 1.72;",
+          "\tfloat ph4 = dot(seaP, vec2(-0.8750, -0.4841)) * 0.780 - uOceanTime * 2.25;",
+          "\tfloat w1 = exp(sin(ph1) - 1.0);",
+          "\tfloat w2 = exp(sin(ph2) - 1.0);",
+          "\tfloat w3 = exp(sin(ph3) - 1.0);",
+          "\tfloat w4 = exp(sin(ph4) - 1.0);",
+          "\tfloat lift = (w1 - 0.5) * 0.54 + (w2 - 0.5) * 0.34 + (w3 - 0.5) * 0.17 + (w4 - 0.5) * 0.08;",
+          "\tvec2 pinch = vec2(0.8480, 0.5300) * (cos(ph1) * 0.16)",
+          "\t\t+ vec2(-0.4650, 0.8853) * (cos(ph2) * 0.11)",
+          "\t\t+ vec2(0.2420, -0.9703) * (cos(ph3) * 0.05);",
+          "\ttransformed.x -= pinch.x * seaDamp;",
+          "\ttransformed.y += pinch.y * seaDamp;",
+          "\ttransformed.z += lift * seaDamp;",
+          "}",
           "#include <project_vertex>",
           "\tvOceanWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
         ].join("\n"),
@@ -2145,50 +2195,87 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "uniform float uOceanDetail;",
           "uniform float uOceanStationRadius;",
           "uniform sampler2D uFoamCells;",
+          "uniform float uHasOceanDetail;",
           "uniform vec3 uBoothLegs;",
           "varying vec3 vOceanWorldPos;",
-          "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail ) {",
-          "\t// Gentle domain warp bends linear wave fronts so open water never forms parallel zebra stripes.",
-          "\tvec2 pw = p + 3.7 * vec2(sin(dot(p,vec2(0.041,0.085)) + t*0.42), cos(dot(p,vec2(0.078,-0.023)) - t*0.37));",
-          "vec2 chop = texture2D(uFoamCells, (p + vec2(t * 0.7, -t * 0.31)) / 79.0).rg - 0.5;",
-          "pw += 1.35 * chop;",
+          "// Algebraic GGX normal distribution (zero pow(), 100% NaN-safe).",
+          "float sundialGgx( float ndh, float alpha ) {",
+          "\tfloat a2 = alpha * alpha;",
+          "\tfloat d = ndh * ndh * ( a2 - 1.0 ) + 1.0;",
+          "\treturn a2 / ( 3.14159265 * d * d + 1e-5 );",
+          "}",
+          "// 4-wave trochoidal swells with wave-on-wave slope advection + dual rotated spectral detail.",
+          "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail, out vec2 microSlope, out vec2 foamNoise ) {",
+          "\tfloat farDamp = 1.0 - smoothstep( 145.0, 425.0, camDist );",
+          "\tfloat midFade = 1.0 - smoothstep( 110.0, 365.0, camDist );",
+          "\tfloat nearFade = 1.0 - smoothstep( 42.0, 240.0, camDist );",
+          "\tvec2 pw = p;",
           "\tvec2 slope = vec2( 0.0 );",
           "\tfloat crest = 0.0;",
-          "\tfloat farDamp = 1.0 - smoothstep( 130.0, 420.0, camDist );",
+          "\t// Wave 1 — primary long golden-hour swell",
           "\t{",
-          "\t\tvec2 d1 = vec2( 0.8602, 0.5099 );",
-          "\t\tfloat ph1 = dot( pw, d1 ) * 0.19 + t * 1.02;",
-          "\t\tslope += d1 * ( cos( ph1 ) * 0.135 );",
-          "\t\tcrest += sin( ph1 ) * 0.42;",
+          "\t\tvec2 d1 = vec2( 0.8480, 0.5300 );",
+          "\t\tfloat ph = dot( pw, d1 ) * 0.165 + t * 1.05;",
+          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
+          "\t\tvec2 s1 = d1 * ( cos( ph ) * w * 0.235 );",
+          "\t\tslope += s1;",
+          "\t\tcrest += ( w - 0.44 ) * 0.72;",
+          "\t\tpw -= s1 * 1.35;",
           "\t}",
+          "\t// Wave 2 — oblique cross swell (creates crisp 3D diamond peaks)",
           "\t{",
-          "\t\tvec2 d2 = vec2( -0.4195, 0.9078 );",
-          "\t\tfloat ph2 = dot( pw, d2 ) * 0.31 - t * 1.24 + 1.6 * sin(dot(p, vec2(0.136, 0.047)) - t * 0.24);",
-          "\t\tslope += d2 * ( cos( ph2 ) * 0.115 );",
-          "\t\tcrest += sin( ph2 ) * 0.32;",
+          "\t\tvec2 d2 = vec2( -0.4650, 0.8853 );",
+          "\t\tfloat ph = dot( pw, d2 ) * 0.275 - t * 1.32;",
+          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
+          "\t\tvec2 s2 = d2 * ( cos( ph ) * w * 0.195 );",
+          "\t\tslope += s2;",
+          "\t\tcrest += ( w - 0.44 ) * 0.54;",
+          "\t\tpw -= s2 * 1.15;",
           "\t}",
+          "\t// Wave 3 — medium wind swell",
           "\t{",
-          "\t\t// Third oblique swell runs on every tier (incl. Low) to break 2-wave striping at grazing angles.",
-          "\t\tvec2 d3 = vec2( 0.2810, -0.9597 );",
-          "\t\tfloat ph3 = dot( pw, d3 ) * 0.54 + t * 1.56 + 2.5 * chop.x;",
-          "\t\tfloat midFade = 1.0 - smoothstep( 120.0, 340.0, camDist );",
-          "\t\tslope += d3 * ( cos( ph3 ) * 0.095 * midFade );",
-          "\t\tcrest += sin( ph3 ) * 0.22 * midFade;",
+          "\t\tvec2 d3 = vec2( 0.2420, -0.9703 );",
+          "\t\tfloat ph = dot( pw, d3 ) * 0.460 + t * 1.72;",
+          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
+          "\t\tvec2 s3 = d3 * ( cos( ph ) * w * 0.150 * midFade );",
+          "\t\tslope += s3;",
+          "\t\tcrest += ( w - 0.44 ) * 0.36 * midFade;",
+          "\t\tpw -= s3 * 0.85;",
           "\t}",
+          "\t// Wave 4 — brisk counter chop (skipped on Low)",
           "\tif ( detail > 0.5 ) {",
-          "\t\tfloat midFade = 1.0 - smoothstep( 110.0, 320.0, camDist );",
-          "\t\tfloat fineFade = 1.0 - smoothstep( 36.0, 165.0, camDist );",
-          "\t\tvec2 d4 = vec2( -0.8825, -0.4703 );",
-          "\t\tfloat ph4 = dot( pw, d4 ) * 1.12 - t * 2.04;",
-          "\t\tslope += d4 * ( cos( ph4 ) * 0.082 * midFade );",
-          "\t\tvec2 d5 = vec2( 0.6247, 0.7809 );",
-          "\t\tfloat ph5 = dot( pw, d5 ) * 2.28 + t * 2.72;",
-          "\t\tslope += d5 * ( cos( ph5 ) * 0.068 * fineFade );",
-          "\t\tvec2 d6 = vec2( -0.7141, 0.7000 );",
-          "\t\tfloat ph6 = dot( pw, d6 ) * 3.18 - t * 3.12;",
-          "\t\tslope += d6 * ( cos( ph6 ) * 0.054 * fineFade );",
+          "\t\tvec2 d4 = vec2( -0.8750, -0.4841 );",
+          "\t\tfloat ph = dot( pw, d4 ) * 0.780 - t * 2.25;",
+          "\t\tfloat w = exp( sin( ph ) - 1.0 );",
+          "\t\tslope += d4 * ( cos( ph ) * w * 0.108 * midFade );",
+          "\t\tcrest += ( w - 0.44 ) * 0.22 * midFade;",
           "\t}",
-          "\treturn vec3( slope * ( 0.32 + 0.68 * farDamp ), crest );",
+          "\t// Dual rotated periodic Fourier capillary normals + reusable organic foam channels.",
+          "\tmicroSlope = vec2( 0.0 );",
+          "\tfoamNoise = vec2( 0.5, 0.5 );",
+          "\tif ( uHasOceanDetail > 0.5 ) {",
+          "\t\tvec2 uvA = pw * 0.052 + vec2( 0.029, -0.017 ) * t;",
+          "\t\tvec4 detA = texture2D( uFoamCells, uvA );",
+          "\t\tvec2 nA = ( detA.rg - 0.5 ) * 2.0;",
+          "\t\tvec2 detailS = nA * ( 0.255 * midFade );",
+          "\t\tfoamNoise = detA.ba;",
+          "\t\tif ( detail > 0.5 ) {",
+          "\t\t\tvec2 pRot = vec2( pw.x * 0.7986 - pw.y * 0.6018, pw.x * 0.6018 + pw.y * 0.7986 );",
+          "\t\t\tvec2 uvB = pRot * 0.162 + vec2( -0.044, 0.031 ) * t;",
+          "\t\t\tvec4 detB = texture2D( uFoamCells, uvB );",
+          "\t\t\tvec2 nB_rot = ( detB.rg - 0.5 ) * 2.0;",
+          "\t\t\t// Rotate detail B gradient back to world XZ.",
+          "\t\t\tvec2 nB = vec2( nB_rot.x * 0.7986 + nB_rot.y * 0.6018, -nB_rot.x * 0.6018 + nB_rot.y * 0.7986 );",
+          "\t\t\tdetailS += nB * ( 0.195 * nearFade );",
+          "\t\t\tmicroSlope = nB * ( 0.25 * nearFade ) + nA * ( 0.14 * midFade );",
+          "\t\t\tfoamNoise = vec2( detA.b * 0.62 + detB.b * 0.38, detB.a * 0.65 + detA.a * 0.35 );",
+          "\t\t} else {",
+          "\t\t\tmicroSlope = nA * ( 0.14 * midFade );",
+          "\t\t}",
+          "\t\tslope += detailS;",
+          "\t}",
+          "\tfloat distScale = 0.30 + 0.70 * farDamp;",
+          "\treturn vec3( slope * distScale, crest );",
           "}",
         ].join("\n"),
       )
@@ -2197,14 +2284,18 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
         [
           "#include <normal_fragment_maps>",
           "vec3 sundialOceanWorldN = vec3( 0.0, 1.0, 0.0 );",
+          "vec3 sundialOceanMicroN = vec3( 0.0, 1.0, 0.0 );",
           "float sundialOceanCrest = 0.0;",
+          "vec2 sundialOceanFoamNoise = vec2( 0.5, 0.5 );",
           "{",
           "\tfloat oceanCamDist = length( cameraPosition - vOceanWorldPos );",
-          "\tvec3 oceanWave = evalSundialOceanWave( vOceanWorldPos.xz, uOceanTime, oceanCamDist, uOceanDetail );",
+          "\tvec2 oceanMicroSlope = vec2( 0.0 );",
+          "\tvec3 oceanWave = evalSundialOceanWave( vOceanWorldPos.xz, uOceanTime, oceanCamDist, uOceanDetail, oceanMicroSlope, sundialOceanFoamNoise );",
           "\tsundialOceanCrest = oceanWave.z;",
           "\tvec3 oceanWorldTilt = vec3( -oceanWave.x, 0.0, -oceanWave.y );",
           "\tnormal = normalize( normal + mat3( viewMatrix ) * oceanWorldTilt );",
-          "\tsundialOceanWorldN = transformDirectionByInverseViewMatrix(normal, viewMatrix);",
+          "\tsundialOceanWorldN = normalize( transformDirectionByInverseViewMatrix( normal, viewMatrix ) );",
+          "\tsundialOceanMicroN = normalize( sundialOceanWorldN + vec3( -oceanMicroSlope.x, 0.0, -oceanMicroSlope.y ) );",
           "}",
         ].join("\n"),
       )
@@ -2216,64 +2307,145 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, 
           "\tvec3 oceanToCam = cameraPosition - vOceanWorldPos;",
           "\tfloat oceanDist = length( oceanToCam );",
           "\tvec3 oceanVw = oceanToCam / max( oceanDist, 1e-4 );",
-          "\tfloat oceanNdotV = clamp( dot( sundialOceanWorldN, oceanVw ), 0.0, 1.0 );",
-          "\tfloat oceanFresnel = 0.02 + 0.98 * pow( 1.0 - oceanNdotV, 5.5 );",
-          "\tfloat crestFactor = smoothstep( -0.65, 0.65, sundialOceanCrest );",
-          "\tvec2 oceanSunXZ = normalize( uOceanSunDir.xz + vec2( 1e-5 ) );",
-          "\tvec3 oceanRefl = reflect( -oceanVw, sundialOceanWorldN );",
-          "\tfloat oceanSunAlign = clamp( dot( normalize( oceanRefl.xz + vec2( 1e-5 ) ), oceanSunXZ ), -1.0, 1.0 ) * 0.5 + 0.5;",
-          "\t// Deep glossy ocean trough absorption: darken troughs instead of lifting diffuse milky.",
-          "\treflectedLight.indirectDiffuse *= mix( 0.34, 0.68, oceanFresnel ) * mix( 0.55, 1.0, crestFactor );",
-          "\treflectedLight.indirectSpecular *= mix( 0.62, 1.05, crestFactor );",
-          "\t// Saturated grazing sunset reflection (deep plum off-axis, burnt amber toward sun).",
-          "\tvec3 duskSkyRefl = mix( vec3( 0.085, 0.066, 0.148 ), vec3( 0.58, 0.17, 0.05 ), pow( oceanSunAlign, 2.6 ) );",
-          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * ( 0.21 + 0.26 * crestFactor );",
-          "\t// Tight, crisp broken golden sun-path specular punching cleanly off dark water.",
-          "\tvec3 oceanSunL = normalize( uOceanSunDir * " + SUN_DISTANCE.toFixed(1) + " + vec3(0.0, " + SUN_HEIGHT.toFixed(1) + ", 0.0) - cameraPosition );",
-          "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
-          "\tfloat oceanNdotH = max( dot( sundialOceanWorldN, oceanH ), 0.0 );",
-          "\tfloat sunFade = 1.0 - smoothstep( 260.0, 445.0, oceanDist );",
-          "\tfloat broadGlint = pow( oceanNdotH, 80.0 ) * 0.15;",
-          "\tfloat sharpGlint = pow( oceanNdotH, 310.0 ) * ( 0.75 + 0.40 * uOceanDetail );",
-          "\tfloat microSpark = pow( oceanNdotH, 820.0 ) * ( 0.85 + 0.7 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
-          "\tvec3 sunSpecular = vec3( 1.0, 0.44, 0.10 ) * broadGlint",
-          "\t\t+ vec3( 1.0, 0.72, 0.30 ) * sharpGlint",
-          "\t\t+ vec3( 1.0, 0.90, 0.68 ) * microSpark;",
-          "\treflectedLight.directSpecular += sunSpecular * sunFade;",
-          "\t// Fold the eight corner piles and four groups of booth legs into one sector.",
           "\tvec2 p = vOceanWorldPos.xz;",
-          "\tvec2 sector = vec2(max(abs(p.x),abs(p.y)), min(abs(p.x),abs(p.y)));",
-          "\tvec2 axis = vec2(0.92387953, 0.38268343);",
-          "\tvec2 pile = vec2(dot(sector,axis) - (uOceanStationRadius - 1.8), dot(sector,vec2(-axis.y,axis.x)));",
-          "\tvec2 leg = vec2(abs(sector.x - uBoothLegs.x) - uBoothLegs.y, sector.y - uBoothLegs.z);",
-          "\tfloat d = min(length(max(abs(pile)-0.75,0.0)), 1.45 * length(max(abs(leg)-0.25,0.0)));",
-          "\tfloat shade = 1.0 - smoothstep(29.0, 33.0, sector.x);",
-          "\treflectedLight.indirectSpecular *= 1.0 - 0.68 * shade;",
-          "\treflectedLight.directSpecular *= 1.0 - 0.86 * shade;",
-          "\treflectedLight.indirectDiffuse += vec3(0.006,0.020,0.034) * (0.42 + crestFactor) * (1.0 - 0.64 * shade);",
-          "\tif (d < 8.0) {",
-          "\t\tvec2 flow = vec2(-0.33,0.21) * uOceanTime;",
-          "\t\tvec3 eddy = texture2D(uFoamCells, (p + flow + sundialOceanWorldN.xz) / 18.0).rgb;",
-          "\t\tvec3 bubbles = texture2D(uFoamCells, (p - flow * 0.55 + eddy.rg * 0.28) / 2.6).rgb;",
-          "\t\t// Stretch remnants down-current from the nearest solid face.",
-          "\t\tvec2 pileDelta = pile.x * axis + pile.y * vec2(-axis.y,axis.x);",
-          "\t\tvec2 legDelta = vec2(leg.x * sign(sector.x - uBoothLegs.x),leg.y);",
-          "\t\tvec2 local = length(pileDelta) < length(legDelta) ? pileDelta : legDelta;",
-          "\t\tlocal = (abs(p.x) > abs(p.y) ? local : local.yx) * sign(p);",
-          "\t\tfloat drift = dot(local,vec2(0.84,-0.54));",
-          "\t\tfloat across = dot(local,vec2(0.54,0.84)) + (eddy.g - 0.5) * 1.7;",
-          "\t\tfloat trail = smoothstep(0.0,1.5,drift) * (1.0 - smoothstep(1.4,5.4,drift));",
-          "\t\ttrail *= (1.0 - smoothstep(0.15,1.55,abs(across))) * (0.38 + eddy.r);",
-          "\t\tfloat breaker = 0.5 + 0.5 * sin(4.1*d - 2.65*uOceanTime + 3.4*eddy.g + sundialOceanCrest);",
-          "\t\tfloat reach = 1.1 + 2.8*crestFactor + 1.6*eddy.g;",
-          "\t\tfloat wake = (1.0 - smoothstep(0.0,reach,d)) * (0.24 + 0.70*breaker + 0.34*eddy.r);",
-          "\t\tfloat lace = 1.0 - smoothstep(0.05,0.54,bubbles.r);",
-          "\t\tfloat froth = smoothstep(0.31,1.18,wake + 0.60*exp(-3.8*d) + 0.24*lace + 0.74*trail);",
-          "\t\tfroth *= (0.22 + 0.39*lace + 0.39*bubbles.b) * (1.0 - smoothstep(5.6,8.0,d));",
-          "\t\treflectedLight.indirectDiffuse += vec3(0.026,0.060,0.072) * (wake + trail);",
-          "\t\treflectedLight.directSpecular *= 1.0 - froth;",
-          "\t\treflectedLight.indirectDiffuse += mix(vec3(0.94,0.69,0.48),vec3(0.34,0.31,0.39),shade) * froth;",
+          "\t// Fold the eight corner piles and four booth leg groups into one octant.",
+          "\tvec2 sector = vec2( max( abs( p.x ), abs( p.y ) ), min( abs( p.x ), abs( p.y ) ) );",
+          "\tvec2 axis = vec2( 0.92387953, 0.38268343 );",
+          "\tvec2 perpAxis = vec2( -0.38268343, 0.92387953 );",
+          "\tvec2 pile = vec2( dot( sector, axis ) - ( uOceanStationRadius - 1.8 ), dot( sector, perpAxis ) );",
+          "\tvec2 leg = vec2( abs( sector.x - uBoothLegs.x ) - uBoothLegs.y, sector.y - uBoothLegs.z );",
+          "\tfloat dPile = length( max( abs( pile ) - 0.78, 0.0 ) );",
+          "\tfloat dLeg = 1.38 * length( max( abs( leg ) - 0.28, 0.0 ) );",
+          "\tfloat dSolid = min( dPile, dLeg );",
+          "\t// Grounded octagonal deck shadow (slightly elongated away from the low sunset).",
+          "\tvec2 pShad = p + uOceanSunDir.xz * 4.2;",
+          "\tfloat octShad = max( max( abs( pShad.x ), abs( pShad.y ) ), ( abs( pShad.x ) + abs( pShad.y ) ) * 0.70710678 );",
+          "\tfloat shade = 1.0 - smoothstep( 29.5, 35.5, octShad );",
+          "\tfloat underDeck = 1.0 - smoothstep( 28.0, 32.5, max( sector.x, ( sector.x + sector.y ) * 0.70710678 ) );",
+          "\tshade = max( shade * 0.85, underDeck );",
+          "\t// Subtle concentric surge-wave normal tilt right around pilings & booth legs.",
+          "\tvec3 oceanN = sundialOceanWorldN;",
+          "\tvec3 microN = sundialOceanMicroN;",
+          "\tif ( dSolid < 4.5 ) {",
+          "\t\tfloat surgeEnv = ( 1.0 - smoothstep( 0.0, 4.5, dSolid ) ) * 0.24;",
+          "\t\tfloat surgeCos = cos( dSolid * 3.4 - uOceanTime * 2.5 + sundialOceanFoamNoise.x * 2.4 );",
+          "\t\tvec2 pileDelta = pile.x * axis + pile.y * perpAxis;",
+          "\t\tvec2 legDelta = vec2( leg.x * sign( sector.x - uBoothLegs.x ), leg.y );",
+          "\t\tvec2 nearD = dPile < dLeg ? pileDelta : legDelta;",
+          "\t\tnearD = ( abs( p.x ) > abs( p.y ) ? nearD : nearD.yx ) * sign( p );",
+          "\t\tvec2 rad = nearD / max( length( nearD ), 0.08 );",
+          "\t\tvec3 surgeTilt = vec3( rad.x, 0.0, rad.y ) * ( surgeCos * surgeEnv );",
+          "\t\toceanN = normalize( oceanN + surgeTilt );",
+          "\t\tmicroN = normalize( microN + surgeTilt );",
           "\t}",
+          "\tfloat oceanNdotV = clamp( dot( oceanN, oceanVw ), 0.0, 1.0 );",
+          "\tfloat fresPow = 1.0 - oceanNdotV;",
+          "\tfloat fresPow2 = fresPow * fresPow;",
+          "\tfloat oceanFresnel = 0.02 + 0.98 * fresPow2 * fresPow2 * fresPow;",
+          "\tfloat crestFactor = smoothstep( -0.52, 0.68, sundialOceanCrest );",
+          "\t// True directional sun vector aligned to Sundial's low sunset disc.",
+          "\tvec3 sunPosW = uOceanSunDir * " + SUN_DISTANCE.toFixed(1) + " + vec3( 0.0, " + SUN_HEIGHT.toFixed(1) + ", 0.0 );",
+          "\tvec3 oceanSunL = normalize( sunPosW - vOceanWorldPos );",
+          "\tvec2 oceanSunXZ = normalize( uOceanSunDir.xz + vec2( 1e-5 ) );",
+          "\t// Replace flat stock PBR wash with physically-grounded marine light transport.",
+          "\treflectedLight.indirectDiffuse *= 0.10;",
+          "\treflectedLight.directDiffuse *= 0.10;",
+          "\treflectedLight.indirectSpecular *= 0.16 * ( 1.0 - 0.65 * shade );",
+          "\treflectedLight.directSpecular *= 0.16 * ( 1.0 - 0.80 * shade );",
+          "\t// 1) Deep Beer-Lambert water absorption + backlit emerald-turquoise wave-crest SSS.",
+          "\tvec3 deepWater = mix( vec3( 0.0025, 0.012, 0.025 ), vec3( 0.009, 0.048, 0.068 ), crestFactor );",
+          "\tvec3 sssDir = normalize( oceanSunL + oceanN * 0.42 );",
+          "\tfloat sssBack = max( dot( oceanVw, -sssDir ), 0.0 );",
+          "\tsssBack = sssBack * sssBack * sssBack;",
+          "\tfloat sssSide = max( dot( oceanN, oceanSunL ), 0.0 ) * 0.38 + 0.20;",
+          "\tfloat sssDist = 1.0 - smoothstep( 130.0, 340.0, oceanDist );",
+          "\tfloat sssAmt = smoothstep( 0.22, 0.94, crestFactor ) * ( sssBack * 1.38 + sssSide * 0.34 ) * sssDist * ( 1.0 - 0.84 * shade );",
+          "\tvec3 sssTint = mix( vec3( 0.014, 0.175, 0.155 ), vec3( 0.090, 0.245, 0.145 ), sssBack );",
+          "\tvec3 waterBody = ( deepWater + sssTint * sssAmt ) * ( 1.0 - 0.56 * shade );",
+          "\treflectedLight.indirectDiffuse += waterBody * ( 1.0 - oceanFresnel * 0.86 );",
+          "\t// 2) Elevation-aware cinematic golden-hour sky & sunlit cloud reflection.",
+          "\tvec3 oceanRefl = reflect( -oceanVw, oceanN );",
+          "\tfloat ry = clamp( oceanRefl.y, 0.0, 1.0 );",
+          "\tfloat sunAlign = clamp( dot( normalize( oceanRefl.xz + vec2( 1e-5 ) ), oceanSunXZ ), -1.0, 1.0 ) * 0.5 + 0.5;",
+          "\tfloat sa2 = sunAlign * sunAlign;",
+          "\tfloat sunGlow = sa2 * sa2;",
+          "\tfloat sa8 = sunGlow * sunGlow;",
+          "\tfloat sunCore = sa8 * sa8 * sa2;",
+          "\tvec3 skyZenith = vec3( 0.022, 0.044, 0.120 );",
+          "\tvec3 skyMid = mix( vec3( 0.135, 0.072, 0.160 ), vec3( 0.50, 0.175, 0.105 ), sunGlow );",
+          "\tvec3 skyHoriz = mix( vec3( 0.42, 0.140, 0.100 ), vec3( 1.06, 0.37, 0.110 ), sunGlow )",
+          "\t\t+ vec3( 0.58, 0.24, 0.065 ) * sunCore * exp( -ry * 9.5 );",
+          "\tvec3 skyRefl = mix( skyHoriz, skyMid, smoothstep( 0.0, 0.18, ry ) );",
+          "\tskyRefl = mix( skyRefl, skyZenith, smoothstep( 0.14, 0.62, ry ) );",
+          "\t// Reflected warm sunlit stratocumulus bands across mid-sky (single sin/cos pair).",
+          "\tvec2 cloudUv = oceanRefl.xz / ( ry + 0.18 );",
+          "\tfloat cloudBand = sin( cloudUv.x * 1.25 + cloudUv.y * 0.45 ) * cos( cloudUv.y * 0.95 - 0.4 );",
+          "\tfloat cloudMask = smoothstep( 0.18, 0.78, cloudBand * 0.5 + 0.5 ) * smoothstep( 0.025, 0.14, ry ) * ( 1.0 - smoothstep( 0.34, 0.72, ry ) );",
+          "\tvec3 cloudTint = mix( vec3( 0.20, 0.10, 0.17 ), vec3( 0.90, 0.40, 0.15 ), sunGlow );",
+          "\tskyRefl = mix( skyRefl, cloudTint, cloudMask * 0.44 );",
+          "\t// Subtle golden perimeter-rim bounce reflection under the station edge.",
+          "\tfloat deckOct = max( sector.x, ( sector.x + sector.y ) * 0.70710678 );",
+          "\tfloat rimGlow = exp( -abs( deckOct - ( uOceanStationRadius * 0.9239 - 0.5 ) ) * 0.45 ) * ( 1.0 - smoothstep( 55.0, 115.0, oceanDist ) );",
+          "\tskyRefl += vec3( 0.32, 0.16, 0.032 ) * rimGlow * ( 0.45 + 0.55 * crestFactor );",
+          "\treflectedLight.indirectSpecular += skyRefl * oceanFresnel * ( 0.60 + 0.36 * crestFactor ) * ( 1.0 - 0.78 * shade );",
+          "\t// 3) Multi-lobe distance-AA GGX sun glitter column (broken liquid-gold wave facets + sparks).",
+          "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
+          "\tfloat oceanNdotH = max( dot( oceanN, oceanH ), 0.0 );",
+          "\tfloat microNdotH = max( dot( microN, oceanH ), 0.0 );",
+          "\tfloat sunFade = 1.0 - smoothstep( 295.0, 445.0, oceanDist );",
+          "\tfloat aBroad = clamp( 0.095 + oceanDist * 0.00020, 0.095, 0.20 );",
+          "\tfloat aSharp = clamp( 0.025 + oceanDist * 0.00012, 0.025, 0.082 );",
+          "\tfloat aSpark = clamp( 0.012 + oceanDist * 0.00006, 0.012, 0.038 );",
+          "\tfloat dBroad = sundialGgx( oceanNdotH, aBroad );",
+          "\tfloat dSharp = sundialGgx( microNdotH, aSharp );",
+          "\tfloat dSpark = uOceanDetail > 0.5 ? sundialGgx( microNdotH, aSpark ) : 0.0;",
+          "\tfloat crestGlint = 0.35 + 0.85 * crestFactor;",
+          "\tvec3 sunSpecular = vec3( 0.86, 0.27, 0.045 ) * ( dBroad * 0.055 )",
+          "\t\t+ vec3( 1.15, 0.58, 0.16 ) * ( dSharp * ( 0.028 + 0.018 * uOceanDetail ) * crestGlint )",
+          "\t\t+ vec3( 1.45, 1.12, 0.68 ) * ( dSpark * 0.0085 * crestGlint );",
+          "\tsunSpecular = min( sunSpecular, vec3( 2.45 ) );",
+          "\t// 4) Organic shoreline surge foam, grounded aerated wake & sparse open-sea whitecaps.",
+          "\tfloat totalFroth = 0.0;",
+          "\tfloat aeratedWake = 0.0;",
+          "\tif ( dSolid < 7.8 && uHasOceanDetail > 0.5 ) {",
+          "\t\tvec2 flow = vec2( -0.36, 0.23 ) * uOceanTime;",
+          "\t\tvec4 eddy = texture2D( uFoamCells, ( p + flow + oceanN.xz * 0.8 ) / 14.0 );",
+          "\t\tvec4 fineFoam = texture2D( uFoamCells, ( p - flow * 0.55 + ( eddy.rg - 0.5 ) * 1.4 ) / 3.8 );",
+          "\t\t// Advect feathery foam trails down-current from the nearest piling or booth leg.",
+          "\t\tvec2 pileDelta = pile.x * axis + pile.y * perpAxis;",
+          "\t\tvec2 legDelta = vec2( leg.x * sign( sector.x - uBoothLegs.x ), leg.y );",
+          "\t\tvec2 local = dPile < dLeg ? pileDelta : legDelta;",
+          "\t\tlocal = ( abs( p.x ) > abs( p.y ) ? local : local.yx ) * sign( p );",
+          "\t\tfloat drift = dot( local, vec2( 0.84, -0.54 ) );",
+          "\t\tfloat across = dot( local, vec2( 0.54, 0.84 ) ) + ( eddy.b - 0.5 ) * 1.8;",
+          "\t\tfloat trail = smoothstep( -0.1, 1.1, drift ) * ( 1.0 - smoothstep( 1.2, 5.4, drift ) );",
+          "\t\ttrail *= ( 1.0 - smoothstep( 0.10, 1.45, abs( across ) ) ) * ( 0.35 + 0.85 * eddy.b );",
+          "\t\tfloat breaker = 0.5 + 0.5 * sin( dSolid * 3.6 - uOceanTime * 2.5 + eddy.b * 3.6 + sundialOceanCrest );",
+          "\t\tfloat reach = 0.90 + 1.55 * crestFactor + 1.15 * eddy.b;",
+          "\t\tfloat surge = ( 1.0 - smoothstep( 0.0, reach, dSolid ) ) * ( 0.26 + 0.62 * breaker + 0.32 * eddy.b );",
+          "\t\tfloat collar = exp( -dSolid * 3.1 ) * ( 0.78 + 0.42 * fineFoam.a );",
+          "\t\tfloat organicBreakup = clamp( eddy.b * 0.45 + fineFoam.a * 0.70, 0.0, 1.0 );",
+          "\t\tfloat nearMask = 1.0 - smoothstep( 3.8, 7.4, dSolid );",
+          "\t\ttotalFroth = smoothstep( 0.30, 0.96, collar + surge * 0.74 + trail * 0.84 ) * smoothstep( 0.20, 0.88, organicBreakup + collar * 0.48 ) * nearMask;",
+          "\t\taeratedWake = clamp( ( surge * 0.65 + trail * 0.78 + exp( -dSolid * 1.4 ) * 0.45 ) * nearMask, 0.0, 1.0 );",
+          "\t}",
+          "\t// Sparse sunlit wind-blown whitecaps on only the steepest breaking wave ridges (High/Ultra).",
+          "\tfloat whitecap = 0.0;",
+          "\tif ( uOceanDetail > 0.5 ) {",
+          "\t\tfloat wcFade = 1.0 - smoothstep( 32.0, 145.0, oceanDist );",
+          "\t\twhitecap = smoothstep( 0.76, 1.06, crestFactor + ( sundialOceanFoamNoise.x - 0.5 ) * 0.36 )",
+          "\t\t\t* smoothstep( 0.56, 0.90, sundialOceanFoamNoise.y ) * wcFade * 0.22;",
+          "\t}",
+          "\ttotalFroth = clamp( totalFroth + whitecap * ( 1.0 - totalFroth ), 0.0, 0.92 );",
+          "\t// Grounded submerged aerated turbulence (heavily attenuated under deck shadow — never bioluminescent).",
+          "\treflectedLight.indirectDiffuse += vec3( 0.012, 0.068, 0.066 ) * aeratedWake * ( 1.0 - 0.86 * shade ) * ( 1.0 - totalFroth * 0.55 );",
+          "\t// Directional golden-hour foam shading (warm sunset cream vs cool shadow slate).",
+          "\tfloat foamSun = smoothstep( -0.25, 0.75, dot( oceanN, oceanSunL ) );",
+          "\tvec3 litFoam = mix( vec3( 0.58, 0.40, 0.34 ), vec3( 1.02, 0.75, 0.53 ), foamSun );",
+          "\tvec3 foamCol = mix( litFoam, vec3( 0.16, 0.19, 0.26 ), shade * 0.84 );",
+          "\treflectedLight.directSpecular += sunSpecular * sunFade * ( 1.0 - 0.88 * shade ) * ( 1.0 - totalFroth );",
+          "\treflectedLight.indirectSpecular *= 1.0 - totalFroth * 0.85;",
+          "\treflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, foamCol, totalFroth );",
           "}",
         ].join("\n"),
       );
@@ -3480,40 +3652,32 @@ function buildSeascape(scene, circumR, booth) {
   // Shared live sun direction — mutated in place in update() and read by the ocean shader.
   const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
 
-  // Ocean plane — multi-octave crossing swell shader + subtle drifting micro-normal texture.
-  // Concentrate vertices inside the tidal zone. Keep the distant horizon flat.
-  const segments = lowQ ? 64 : 112;
+  // Ocean plane — 4-wave Gerstner/trochoidal swells + packed spectral capillary detail atlas.
+  // Concentrate vertices in the near-field swell zone (0..120 m) while dropping ~44% of total tris.
+  const segments = lowQ ? 48 : 84;
   const waterGeo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, segments, segments);
   const positions = waterGeo.attributes.position;
   const stretch = (n) => {
     const t = n / (WATER_SIZE / 2);
-    return 65 * t + (WATER_SIZE / 2 - 65) * t ** 7;
+    return 78 * t + (WATER_SIZE / 2 - 78) * (t ** 5);
   };
   for (let i = 0; i < positions.count; i++) {
     positions.setXY(i, stretch(positions.getX(i)), stretch(positions.getY(i)));
     waterGeo.attributes.uv.setXY(i, positions.getX(i) / WATER_SIZE + 0.5, positions.getY(i) / WATER_SIZE + 0.5);
   }
-  const foamMap = buildFoamTexture();
+  const foamMap = buildOceanDetailTexture();
   ownedTextures.push(foamMap);
-  const waterNormalTex = buildWaterNormalTexture();
-  ownedTextures.push(waterNormalTex);
-  // * Deep ink ocean with a warm bias — pure teal under the platform read as a cold blue
-  // * ring against sunset fog; slight amber in the base color keeps near-water coherent.
-  // * Water is a DIELECTRIC. metalness 0.82 gave it F0 (0.0129, 0.0217, 0.0279) — below the
-  // * 0.04 dielectric floor in every channel, so it reflected less than glass while metalness
-  // * simultaneously killed its diffuse. ior 1.333 is water's real value (F0 ≈ 0.0203).
+  // * Dielectric deep marine ocean (F0 = 0.02 via IOR 1.333). No tangent-space normalMap on the
+  // * material: world-space capillary slopes come directly from `foamMap` in the ocean shader,
+  // * eliminating per-pixel dFdx/dFdy cotangent-frame overhead while raising ripple sharpness.
   const waterMatRaw = createPhysicalMaterial({
-    color: 0x071118,
-    // * Glossy wet ocean (tighter roughness on Low too so grazing reflections stay crisp, not milky).
-    roughness: lowQ ? 0.3 : 0.16,
-    metalness: 0.02,
+    color: 0x05141d,
+    roughness: lowQ ? 0.24 : 0.14,
+    metalness: 0.0,
     ior: 1.333,
-    envMapIntensity: getMaterialEnvMapIntensity() * 0.44,
-    // * Reduced normalScale (0.75 -> 0.22): analytic crossing swells now carry the main wave
-    // * structure without 26x26 repeating tile stripes, while waterNormalTex adds fine grain.
-    ...(waterNormalTex ? { normalMap: waterNormalTex, normalScale: new THREE.Vector2(0.22, 0.22) } : {}),
+    envMapIntensity: getMaterialEnvMapIntensity() * 0.22,
   });
-  waterMatRaw.userData.envMapIntensityScale = 0.44;
+  waterMatRaw.userData.envMapIntensityScale = 0.22;
   // * Own the envMap, the clampFloorEnv pattern from arena.js. Materials that merely inherit
   // * scene.environment ignore envMapIntensity (three r152+, see scene.js), so the 0.58 above
   // * was inert design intent. Assigning it here makes that scale a live knob.
@@ -4416,13 +4580,6 @@ function buildSeascape(scene, circumR, booth) {
     // * the steepest part, which staircases instead of breathing. One sin and one write.
     if (gateDotsMat) gateDotsMat.opacity = 0.45 + Math.sin(timeMs * 0.0009) * 0.2;
 
-    if (waterNormalTex) {
-      // * repeat 26 over WATER_SIZE 900 ⇒ one tile = 34.6 m, so an offset rate of 1e-6/ms is
-      // * 0.0346 m/s. These give 0.675 + 0.388 ⇒ 0.78 m/s, up from a near-static 0.19.
-      // * Rates stay non-harmonic so the two axes never re-phase into a visible pulse.
-      waterNormalTex.offset.x = (timeMs * 0.0000195) % 1;
-      waterNormalTex.offset.y = (timeMs * 0.0000112) % 1;
-    }
     for (let i = 0; i < rotors.length; i += 1) {
       const rotor = rotors[i];
       rotor.rotation.z = rotor.userData.phase + timeMs * rotor.userData.spin;

@@ -79,12 +79,12 @@ try {
   const pixels = () => page.locator("#cr-customize-pattern-row canvas").evaluateAll(tiles =>
     tiles.map(tile=>tile.toDataURL()));
   const pink = await pixels();
-  assert.equal(new Set(pink).size,9);
+  assert.equal(new Set(pink).size,12);
   await click('[data-tab="body"]');
   await click('[data-item="blue"]');
   await click('[data-tab="pattern"]');
   const blue = await pixels();
-  assert.equal(blue.length,9);
+  assert.equal(blue.length,12);
   assert.ok(blue.every((tile,i)=>tile!==pink[i]));
   await shot("blue");
   await click('[data-tab="body"]');

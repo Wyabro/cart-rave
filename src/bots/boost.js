@@ -36,8 +36,12 @@ export function npcBoostPathIsUnsafe(from, to) {
   const runwayEnd = npcBoostRunwayEndpoint(from, to);
   if (!runwayEnd) return true;
   const map = getArenaMap();
+  const y = from.y ?? 0;
   return map.outerFloorLeft(runwayEnd.x, runwayEnd.z) < BOOST_MARGIN_M
-    || !map.pathClear(from, runwayEnd, BOOST_MARGIN_M, from.y);
+    || map.holeLeft(runwayEnd.x, runwayEnd.z) < BOOST_MARGIN_M + map.pull
+    || map.solidLeft(runwayEnd.x, runwayEnd.z, y) < BOOST_MARGIN_M
+    || map.launches(runwayEnd.x, runwayEnd.z, y)
+    || !map.pathClear(from, runwayEnd, BOOST_MARGIN_M, y);
 }
 
 /** Would a hop right now come down past an edge? Neither pedal nor wheel does much in the air. */

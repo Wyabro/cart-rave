@@ -213,6 +213,17 @@ describe("pattern seam — registry coherence", () => {
     expect(new Set(keys).size).toBe(FOIL_PATTERN_IDS.length);
     expect(FOIL_GROOVES.cubes.angles.join(",")).not.toBe(FOIL_GROOVES.honeycomb.angles.join(","));
     expect(FOIL_GROOVES.cubes.angles.join(",")).not.toBe(FOIL_GROOVES.diamond.angles.join(","));
+    // Every foil pattern must define 3 distinct grating axes modulo PI (no antiparallel channel collapse).
+    for (const id of FOIL_PATTERN_IDS) {
+      const normalized = FOIL_GROOVES[id].angles.map((a) => (((a % Math.PI) + Math.PI) % Math.PI));
+      for (let i = 0; i < normalized.length; i += 1) {
+        for (let j = i + 1; j < normalized.length; j += 1) {
+          const diff = Math.abs(normalized[i] - normalized[j]);
+          const circularDiff = Math.min(diff, Math.PI - diff);
+          expect(circularDiff, `${id} axes ${i}/${j}`).toBeGreaterThan(0.1);
+        }
+      }
+    }
   });
 
   it("10b. steps the foil up with rarity", () => {

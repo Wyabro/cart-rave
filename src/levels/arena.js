@@ -3012,10 +3012,17 @@ export async function initArena(scene, world, config, options = {}) {
   shadowKey.position.set(-49, 53, 26);
   const shadows = arenaShadows("classicRecord", shadowKey, options);
   const shadowRing = new THREE.Mesh(vinylDetailGeo, new THREE.ShadowMaterial({
-    opacity: 0.56, depthWrite: false, fog: false,
+    opacity: 0.56,
+    depthWrite: false,
+    fog: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -5,
   }));
   shadowRing.rotation.x = -Math.PI / 2;
-  shadowRing.position.y = reflectorYOffset + 0.006;
+  // Sit above the opaque depth-writing recordLabelMesh (+0.022) so cart shadows land across
+  // the center label without clipping, while remaining below spindleRingMesh (+0.026).
+  shadowRing.position.y = visualRecordTopY + 0.025;
   shadowRing.receiveShadow = true;
   shadowRing.renderOrder = 2;
 
@@ -3107,8 +3114,10 @@ export async function initArena(scene, world, config, options = {}) {
     // * Dim label/spindle only on solid+postFx (Medium). Low is solid without bloom.
     const solidBloom = !visible && getQualityKnobs().postFx;
     if (recordLabelMat) {
-      // * Paper label interior stays opaque and depth-writing on every tier (R15).
+      // * Paper label stays an opaque alpha-cutout die-cut ring on every tier (R15).
       // * Never re-enable mirror bleed-through or lower floor overlays on quality toggles.
+      recordLabelMat.transparent = false;
+      recordLabelMat.alphaTest = 0.5;
       recordLabelMat.opacity = 1;
       recordLabelMat.depthWrite = true;
       recordLabelMat.color.setHex(solidBloom ? 0x9a9aa4 : 0xffffff);
@@ -3306,7 +3315,8 @@ export async function initArena(scene, world, config, options = {}) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
-    transparent: true,
+    transparent: false,
+    alphaTest: 0.5,
     depthWrite: true,
     opacity: 1,
     blending: THREE.NormalBlending,

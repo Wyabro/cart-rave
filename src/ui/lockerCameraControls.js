@@ -19,38 +19,66 @@ const DRAG_PITCH = 0.007;
  * }} options
  */
 export function wireLockerCamera({ root, holder, view, reset }) {
+  /** @type {Array<() => void>} */
+  const cleanups = [];
+  /** @type {Array<() => void>} */
+  const stopHolders = [];
+  /**
+   * @param {EventTarget} target
+   * @param {string} type
+   * @param {EventListenerOrEventListenerObject} listener
+   * @param {AddEventListenerOptions | boolean} [opts]
+   */
+  const listen = (target, type, listener, opts) => {
+    target.addEventListener(type, listener, opts);
+    cleanups.push(() => target.removeEventListener(type, listener, opts));
+  };
+
   for (const button of root.querySelectorAll("[data-yaw],[data-zoom]")) {
     if (!(button instanceof HTMLElement)) continue;
     const yaw = Number(button.dataset.yaw ?? 0);
     const zoom = Number(button.dataset.zoom ?? 0);
     let timer = 0;
     let held = false;
-    const stop = () => {
+    let suppressClick = false;
+    const stop = (fromPointerUp = false) => {
       clearTimeout(timer);
-      if (held) view()?.hold();
+      timer = 0;
+      if (held) {
+        held = false;
+        suppressClick = fromPointerUp;
+        view()?.hold();
+      } else if (!fromPointerUp) {
+        suppressClick = false;
+      }
     };
-    button.addEventListener("pointerdown", e => {
-      if (e.button) return;
+    stopHolders.push(() => stop(false));
+    listen(button, "pointerdown", e => {
+      if (/** @type {PointerEvent} */ (e).button) return;
       held = false;
+      suppressClick = false;
       clearTimeout(timer);
       timer = window.setTimeout(() => {
         held = true;
         view()?.hold({ yaw, zoom });
       }, HOLD_MS);
     });
-    for (const type of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(type, stop);
+    listen(button, "pointerup", () => stop(true));
+    listen(button, "pointerleave", () => stop(false));
+    listen(button, "pointercancel", () => stop(false));
     // A long touch opens a menu on phones and would swallow the release.
-    button.addEventListener("contextmenu", e => e.preventDefault());
-    button.addEventListener("click", e => {
+    listen(button, "contextmenu", e => e.preventDefault());
+    listen(button, "click", e => {
       // The click that ends a hold is not another step. Keyboard and controller clicks have no detail.
-      if (held && e.detail) {
-        held = false;
-        return;
+      if (suppressClick) {
+        suppressClick = false;
+        if (/** @type {MouseEvent} */ (e).detail) return;
       }
       view()?.move({ yaw: yaw * TURN_STEP, zoom: ZOOM_STEP ** zoom });
     });
   }
-  root.querySelector("[data-view-reset]")?.addEventListener("click", () => reset());
+  const resetButton = root.querySelector("[data-view-reset]");
+  if (resetButton) listen(resetButton, "click", () => reset());
 
   /** @type {Map<number, { x: number, y: number }>} */
   const fingers = new Map();
@@ -60,48 +88,57 @@ export function wireLockerCamera({ root, holder, view, reset }) {
   };
   let flick = 0;
   let lastMove = 0;
-  holder.addEventListener("pointerdown", e => {
-    if (e.button) return;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    holder.setPointerCapture(e.pointerId);
+  listen(holder, "pointerdown", e => {
+    const pe = /** @type {PointerEvent} */ (e);
+    if (pe.button) return;
+    fingers.set(pe.pointerId, { x: pe.clientX, y: pe.clientY });
+    try {
+      holder.setPointerCapture(pe.pointerId);
+    } catch {
+      // Synthetic or detached pointers can throw NotFoundError on capture.
+    }
     flick = 0;
-    lastMove = e.timeStamp;
+    lastMove = pe.timeStamp;
   });
-  holder.addEventListener("pointermove", e => {
-    const finger = fingers.get(e.pointerId);
+  listen(holder, "pointermove", e => {
+    const pe = /** @type {PointerEvent} */ (e);
+    const finger = fingers.get(pe.pointerId);
     if (!finger) return;
-    const dx = e.clientX - finger.x;
-    const dy = e.clientY - finger.y;
+    const dx = pe.clientX - finger.x;
+    const dy = pe.clientY - finger.y;
     const before = fingers.size === 2 ? spread() : 0;
-    finger.x = e.clientX;
-    finger.y = e.clientY;
-    if (before) {
-      view()?.move({ zoom: spread() / before, follow: true });
+    finger.x = pe.clientX;
+    finger.y = pe.clientY;
+    if (fingers.size === 2) {
+      const after = spread();
+      if (before > 0 && after > 0) view()?.move({ zoom: after / before, follow: true });
       return;
     }
     if (fingers.size > 1) return;
     const yaw = dx * DRAG_YAW;
     view()?.move({ yaw, pitch: dy * DRAG_PITCH, follow: true });
-    const dt = Math.max(e.timeStamp - lastMove, 1) / 1000;
-    flick += (yaw / dt - flick) * 0.4;
-    lastMove = e.timeStamp;
+    const dt = Math.max(pe.timeStamp - lastMove, 1) / 1000;
+    flick += (yaw / dt - flick) * (1 - Math.exp(-dt / 0.04));
+    lastMove = pe.timeStamp;
   });
   const lift = e => {
-    if (!fingers.delete(e.pointerId)) return;
+    const pe = /** @type {PointerEvent} */ (e);
+    if (!fingers.delete(pe.pointerId)) return;
     // Coast only if the pointer was still moving when it let go.
-    if (e.type === "pointerup" && !fingers.size && flick && e.timeStamp - lastMove < 60) view()?.release(flick);
+    if (pe.type === "pointerup" && !fingers.size && flick && pe.timeStamp - lastMove < 60) view()?.release(flick);
     flick = 0;
   };
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) holder.addEventListener(type, lift);
-  holder.addEventListener("dblclick", () => reset());
-  holder.addEventListener("wheel", e => {
-    e.preventDefault();
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) listen(holder, type, lift);
+  listen(holder, "dblclick", () => reset());
+  listen(holder, "wheel", e => {
+    const we = /** @type {WheelEvent} */ (e);
+    we.preventDefault();
     // Firefox can report lines instead of pixels.
-    const pixels = e.deltaY * (e.deltaMode ? 33 : 1);
+    const pixels = we.deltaY * (we.deltaMode ? 33 : 1);
     view()?.move({ zoom: Math.exp(-Math.max(-150, Math.min(150, pixels)) * 0.0016) });
   }, { passive: false });
 
-  root.addEventListener("locker-camera", e => {
+  listen(root, "locker-camera", e => {
     if (!(e instanceof CustomEvent)) return;
     const { yaw, pitch, zoom, reset: home, dt } = e.detail;
     if (home) reset();
@@ -109,4 +146,19 @@ export function wireLockerCamera({ root, holder, view, reset }) {
       view()?.move({ yaw: yaw * 3 * dt, pitch: pitch * 1.6 * dt, zoom: Math.exp(zoom * 1.3 * dt), follow: true });
     }
   });
+
+  const stop = () => {
+    for (const stopHold of stopHolders) stopHold();
+    fingers.clear();
+    flick = 0;
+  };
+  listen(window, "blur", stop);
+
+  return {
+    stop,
+    dispose() {
+      stop();
+      while (cleanups.length > 0) cleanups.pop()?.();
+    },
+  };
 }

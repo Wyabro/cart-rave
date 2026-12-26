@@ -4,6 +4,7 @@
 // cart.bossLean spin yaw. Releases every GPU resource and cart quaternion on dispose().
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CART_COLORS } from "../config.js";
 import { buildCart } from "../carts/cart.js";
 import { createCupActor } from "../carts/cupCast.js";
@@ -23,6 +24,96 @@ const UPRIGHT = new THREE.Vector3(0, 1, 0);
 const TWO_PI = Math.PI * 2;
 // Supervising Gary stands on an elevated perimeter shelf beyond the 38 m Storerooms wall.
 const GARY_WATCH_POS = new THREE.Vector3(0, 1.35, -42.5);
+// Pallet deck top rests at y = -0.005 in supervisor-local space; procedural buildCart() wheel
+// bottoms sit at y = -1.114 (CHASSIS_RAIL_Y -0.48 - rail 0.024 - drop 0.16 - stem 1.2*0.15 - r 0.27).
+const PALLET_TOP_Y = -0.005;
+const GARY_CART_DAIS_Y = 1.11;
+
+/** Procedural wood-grain albedo + roughness textures for the supervisor wooden pallet. */
+function createPalletWoodTextures() {
+  const size = 128;
+  const albedo = new Uint8Array(size * size * 4);
+  const rough = new Uint8Array(size * size * 4);
+  let seed = 0x50a11e7;
+  for (let y = 0; y < size; y += 1) {
+    const plankSeam = y % 32 < 2 || y % 32 === 31;
+    for (let x = 0; x < size; x += 1) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const noise = (seed >>> 24) / 255;
+      const grain = Math.sin(y * 0.62 + Math.sin(x * 0.09 + (y >> 5) * 2.1) * 2.6) * 0.5 + 0.5;
+      const streak = Math.sin(x * 0.05 + y * 0.35) * 0.5 + 0.5;
+      const tone = (plankSeam ? 0.42 : 0.78 + grain * 0.18 + streak * 0.06) + (noise - 0.5) * 0.09;
+      const r = Math.max(0, Math.min(255, Math.round(148 * tone)));
+      const g = Math.max(0, Math.min(255, Math.round(104 * tone)));
+      const b = Math.max(0, Math.min(255, Math.round(64 * tone)));
+      const roughVal = Math.max(0, Math.min(255, Math.round((plankSeam ? 0.96 : 0.84 - grain * 0.12 + (noise - 0.5) * 0.08) * 255)));
+      const idx = (y * size + x) * 4;
+      albedo[idx] = r;
+      albedo[idx + 1] = g;
+      albedo[idx + 2] = b;
+      albedo[idx + 3] = 255;
+      rough[idx] = roughVal;
+      rough[idx + 1] = roughVal;
+      rough[idx + 2] = roughVal;
+      rough[idx + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(albedo, size, size, THREE.RGBAFormat);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.DataTexture(rough, size, size, THREE.RGBAFormat);
+  for (const tex of [map, roughnessMap]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+  }
+  return { map, roughnessMap };
+}
+
+/** Slatted wooden warehouse pallet (3.8 x 0.35 x 3.2 m) with top deck flush at PALLET_TOP_Y. */
+function createPalletDaisGeometry() {
+  const slatTints = [0xc9925a, 0xb8814a, 0xd19c64, 0xaa733e];
+  const parts = [];
+  const addBoard = (w, h, d, x, y, z, hex) => {
+    const raw = new THREE.BoxGeometry(w, h, d);
+    const geo = raw.index ? raw.toNonIndexed() : raw;
+    if (geo !== raw) raw.dispose();
+    geo.translate(x, y, z);
+    const color = new THREE.Color(hex);
+    const count = geo.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) color.toArray(colors, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    parts.push(geo);
+  };
+
+  // 7 top deck slats (thickness 0.06 m -> top surface exact at PALLET_TOP_Y = -0.005).
+  const topThickness = 0.06;
+  const topY = PALLET_TOP_Y - topThickness * 0.5;
+  const slatCount = 7;
+  for (let i = 0; i < slatCount; i += 1) {
+    const z = -1.42 + (i * 2.84) / (slatCount - 1);
+    addBoard(3.8, topThickness, 0.36, 0, topY, z, slatTints[i % slatTints.length]);
+  }
+  // 3 heavy longitudinal stringers (height 0.23 m).
+  const stringerHeight = 0.23;
+  const stringerY = PALLET_TOP_Y - topThickness - stringerHeight * 0.5;
+  for (const [i, x] of [-1.55, 0, 1.55].entries()) {
+    addBoard(0.24, stringerHeight, 3.12, x, stringerY, 0, i === 1 ? 0x7a4e28 : 0x8a5a30);
+  }
+  // 3 bottom runner skids (thickness 0.06 m -> bottom at PALLET_TOP_Y - 0.35 = -0.355).
+  const bottomY = PALLET_TOP_Y - topThickness - stringerHeight - topThickness * 0.5;
+  for (const [i, z] of [-1.42, 0, 1.42].entries()) {
+    addBoard(3.8, topThickness, 0.34, 0, bottomY, z, slatTints[(i + 1) % slatTints.length]);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  return merged;
+}
 
 function spinAngleFor(spin, time, reducedMotion) {
   if (!spin || time >= spin.until || time < spin.from) return 0;
@@ -101,18 +192,29 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   // Crate smash wreckage pool (boards + rolling bananas).
   const wreck = createWreckage(root);
 
-  // Supervising Gary watching from a raised perimeter pallet outside the playable rim.
+  // Supervising Gary watching from a raised perimeter wooden pallet outside the playable rim.
   const supervisor = new THREE.Group();
   supervisor.name = "Supervising Gary";
   supervisor.position.copy(GARY_WATCH_POS);
+  const palletWood = createPalletWoodTextures();
+  own(palletWood.map);
+  own(palletWood.roughnessMap);
   const dais = new THREE.Mesh(
-    own(new THREE.BoxGeometry(3.8, 0.35, 3.2)),
-    own(new THREE.MeshStandardMaterial({ color: 0x4b3421, roughness: 0.85 })),
+    own(createPalletDaisGeometry()),
+    own(new THREE.MeshStandardMaterial({
+      map: palletWood.map,
+      roughnessMap: palletWood.roughnessMap,
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.04,
+    })),
   );
-  dais.position.y = -0.18;
+  dais.name = "SupervisorPalletDais";
   supervisor.add(dais);
   const garyBody = new THREE.Group();
+  garyBody.name = "SupervisingGaryBody";
   const garyCart = buildCart(CART_COLORS.green.hex);
+  garyCart.position.y = GARY_CART_DAIS_Y;
   const garyActor = createCupActor("gary", {
     reducedMotion: Boolean(opts.reducedMotion),
     isRave: false,
@@ -123,7 +225,6 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   root.add(supervisor);
 
   const ownedCartLeans = new Set();
-  let lastZoneIndex = -1;
   let closingPulseT = 0;
 
   function playEventAudio(ev, reducedMotion) {
@@ -219,24 +320,25 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
       }
     }
 
-    // Step debris wreckage with live carts kicking loose fruit/planks.
-    wreck.update(Math.min(0.05, Math.max(0, dt)), movers);
+    const safeDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
 
-    // Supervising Gary turns toward the active zone and hops excitedly on Closing Shift.
+    // Step debris wreckage with live carts kicking loose fruit/planks.
+    wreck.update(safeDt, movers);
+
+    // Supervising Gary turns toward the active zone (cart front is -Z) and hops excitedly on Closing Shift.
     const dx = state.zoneX - supervisor.position.x;
     const dz = state.zoneZ - supervisor.position.z;
-    garyBody.rotation.y = Math.atan2(dx, dz);
+    garyBody.rotation.y = Math.atan2(-dx, -dz);
     if (state.closingShift && !reducedMotion) {
-      closingPulseT += dt;
+      closingPulseT += safeDt;
       garyBody.position.y = Math.abs(Math.sin(closingPulseT * 6.5)) * 0.28;
     } else {
       garyBody.position.y = 0;
     }
+    const garyTime = reducedMotion ? 0 : (Number.isFinite(state.time) ? state.time : 0);
+    garyActor?.update?.(safeDt, garyTime, state.closingShift ? "win" : "idle");
 
     // Produce lamp warmth intensifies gently in Closing Shift.
-    if (state.zoneIndex !== lastZoneIndex) {
-      lastZoneIndex = state.zoneIndex;
-    }
     if (closingLight) {
       if (state.closingShift) {
         closingLight.position.set(state.zoneX, 10.5, state.zoneZ);
@@ -257,16 +359,26 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
     ownedCartLeans.clear();
     wreck.dispose();
     garyActor?.dispose?.();
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
     garyCart.traverse((obj) => {
       const mesh = /** @type {any} */ (obj);
-      if (mesh.geometry) mesh.geometry.dispose?.();
+      if (mesh.geometry && !mesh.userData?.isSharedGeometry && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
+        mesh.geometry.dispose?.();
+      }
       if (mesh.material) {
-        if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose?.());
-        else mesh.material.dispose?.();
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m && !m.userData?.isSharedMaterial && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose?.();
+          }
+        }
       }
     });
     root.removeFromParent();
-    for (const item of resources) item.dispose?.();
+    for (const item of new Set(resources)) item.dispose?.();
     resources.length = 0;
   }
 

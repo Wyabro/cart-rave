@@ -3,10 +3,12 @@ import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decode } from "../../scripts/replay/tape.mjs";
 import { yawFromQuaternion } from "../../src/physics/cartHeading.js";
-import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot } from "../../src/physics/stepState.js";
+import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot, setStepRoundNowMs } from "../../src/physics/stepState.js";
 import { getEdgeVictimBias, setLevelHazards } from "../../src/simulation.js";
 import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import { checkoutLaneVelocity, resolveCheckoutRoundSeconds } from "../../src/levels/lastCheckout.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
+import { gameStore } from "../../src/stores/gameStore.js";
 import { advanceMotion, createMotion, followFloor, timeToLand } from "../../src/bots/cartPrediction.js";
 import { getAiAxis } from "../../src/bots/brain.js";
 import { getArenaMap } from "../../src/bots/arenaMap.js";
@@ -26,6 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  setStepRoundNowMs(undefined);
   setLevelHazards(null);
 });
 
@@ -99,6 +102,28 @@ describe("cart prediction", () => {
     for (let t = 0; t < 1; t += 0.05) advanceMotion(m, -1, 0, false);
     expect(m.y).toBeLessThan(0.5);
     expect(m.vz).toBeGreaterThan(5);
+  });
+
+  it("restores grip on a landing frame (y <= REST_Y, vy <= -GRIP_VY) without inventing grip below the floor", () => {
+    // Landing on the floor with sharp downward velocity still steers and brakes immediately.
+    const landed = Object.assign(createMotion(), { y: 0.36, vy: -6, vz: -12 });
+    advanceMotion(landed, -1, 1, false);
+    expect(landed.vy).toBe(0);
+    expect(landed.yaw).toBeGreaterThan(0);
+    expect(-landed.vz).toBeLessThan(12);
+
+    // followFloor zeroes downward velocity when clamping a falling cart onto a higher deck.
+    const clamped = Object.assign(createMotion(), { floor: 0, y: 1.2, vy: -5 });
+    followFloor(clamped, 1.0);
+    expect(clamped.y).toBe(0.5);
+    expect(clamped.vy).toBe(0);
+
+    // A cart already falling past the rim below y=0 stays airborne with no phantom floor grip.
+    const falling = Object.assign(createMotion(), { y: -2.5, vy: -10, vz: -12 });
+    advanceMotion(falling, -1, 1, false);
+    expect(falling.vy).toBe(-10);
+    expect(falling.yaw).toBe(0);
+    expect(falling.vz).toBe(-12);
   });
 });
 
@@ -284,6 +309,24 @@ describe("boosts and hops", () => {
     expect(npcHopIsUnsafe({ x: 28, z: 0 }, { x: 20, z: 0 })).toBe(true);
     expect(npcHopIsUnsafe({ x: 28, z: 0 }, { x: -20, z: 0 })).toBe(false);
   });
+
+  it("rejects boosts whose 18.9 m runway lands inside a hole, suction band, solid plinth, or launcher", () => {
+    // Cart Rave: runwayEnd lands inside the center hole (0, 0).
+    setLevelHazards(null, "classicRecord");
+    expect(open([18.9, 0], [12, 0])).toBe(false);
+
+    // Storerooms: runwayEnd lands inside the (20, 20) pit, its suction band, or the center furniture pile.
+    setLevelHazards(STOREROOMS, "backrooms");
+    expect(open([1.1, 20], [8, 20])).toBe(false);
+    expect(open([-4.5, 20], [5, 20])).toBe(false);
+    expect(open([18.9, 0], [12, 0])).toBe(false);
+
+    // Night Shift: runwayEnd lands inside the east stage plinth or on the center launcher on the deck.
+    setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
+    expect(open([4.1, 0], [12, 0], FLOOR_Y)).toBe(false);
+    expect(open([4.1, 0], [12, 0], 4.1)).toBe(true);
+    expect(open([-18.9, 0], [-10, 0], FLOOR_Y)).toBe(false);
+  });
 });
 
 describe("Night Shift", () => {
@@ -374,6 +417,66 @@ describe("The Last Checkout", () => {
       }
     }
   });
+
+  it("plans with finite outputs when the step round clock is undefined", () => {
+    const startedAtMs = 1_000_000;
+    gameStore.setState({ roundStartedAtMs: startedAtMs });
+    setStepRoundNowMs(undefined);
+    const seen = [];
+    setLevelHazards({
+      isSquareArena: true,
+      arenaHalf: 27,
+      floorVelocity: (x, z, atMs) => {
+        seen.push(atMs);
+        if (x > 6 && Math.abs(z) <= 6) {
+          const seconds = resolveCheckoutRoundSeconds(startedAtMs, atMs, 0);
+          return { x: checkoutLaneVelocity(seconds, 1), z: 0 };
+        }
+        return null;
+      },
+    }, "lastCheckout");
+    const cart = { slotIndex: 1, aiTarget: { x: -10, z: 10 }, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
+    setScratch(Object.assign(createMotion(), { x: 16, z: 0, vx: 6, yaw: 0 }));
+    const move = drive(getArenaMap(), 1100, cart, [], () => true, false);
+    expect(seen.every((v) => v === undefined)).toBe(true);
+    expect(Number.isFinite(move.forward)).toBe(true);
+    expect(Number.isFinite(move.turn)).toBe(true);
+    expect(Number.isFinite(cart.aiPlanYaw)).toBe(true);
+    gameStore.getState().resetRoundToLobby();
+  });
+});
+
+describe("Sundial Station", () => {
+  const SUNDIAL = {
+    isOctagon: true,
+    arenaHalf: 31.7,
+    circularKeepOuts: [{ x: 0, z: 0, radius: 7.4, margin: 1.2, solid: true, wall: false }],
+  };
+  beforeEach(() => setLevelHazards(SUNDIAL, "zanzibar"));
+
+  it("recovers when shoved toward both flat and diagonal octagon edges", () => {
+    const flat = trip({ x: 24, z: 0, vx: 18, yaw: 0 }, { x: 0, z: 10 });
+    expect(flat.least).toBeGreaterThan(0.2);
+    const diag = trip({ x: 17, z: 17, vx: 13, vz: 13, yaw: 0 }, { x: -8, z: -8 });
+    expect(diag.least).toBeGreaterThan(0.2);
+  });
+
+  it("drives across the non-wall podium while clearing corner bollards and center blade", () => {
+    const map = getArenaMap();
+    expect(map.solidLeft(4, 0)).toBeGreaterThan(3);
+    const across = trip({ x: -14, z: 2, yaw: -Math.PI / 2 }, { x: 14, z: 2 });
+    expect(across.seconds).toBeLessThan(4);
+    expect(across.least).toBeGreaterThan(0.5);
+    const rimCorner = trip({ x: 20, z: 15, yaw: 0 }, { x: 15, z: 20 });
+    expect(rimCorner.seconds).toBeLessThan(4);
+    expect(rimCorner.least).toBeGreaterThan(0.5);
+  });
+
+  it("blocks boosts off flat and diagonal octagon rims while allowing inward boosts", () => {
+    expect(npcBoostPathIsUnsafe({ x: 20, y: FLOOR_Y, z: 0 }, { x: 26, z: 0 })).toBe(true);
+    expect(npcBoostPathIsUnsafe({ x: 15, y: FLOOR_Y, z: 15 }, { x: 20, z: 20 })).toBe(true);
+    expect(npcBoostPathIsUnsafe({ x: 20, y: FLOOR_Y, z: 5 }, { x: 10, z: 5 })).toBe(false);
+  });
 });
 
 describe("Red Rock Rim", () => {
@@ -381,6 +484,7 @@ describe("Red Rock Rim", () => {
     isRoundArena: true, arenaHalf: 27, isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap,
     sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,
     sampleDriveSurface: sampleSlickrockCapSurface,
+    circularKeepOuts: [{ x: 9, z: -10, radius: 0.65, margin: 2.1, wall: true }],
   }, "slickrockDivide"));
 
   it("does not take the raised shoulder for a spawn booth", () => {
@@ -391,5 +495,14 @@ describe("Red Rock Rim", () => {
     setScratch(Object.assign(createMotion(), { x: 28, z: 0, yaw: Math.PI, floor: y, y: 0.9 }));
     getAiAxis(1000, cart, [], []);
     expect(cart.aiTarget).toEqual({ x: 28, z: 8 });
+  });
+
+  it("drives across the mesa safely and gates boosts against the uneven rim and keep-out", () => {
+    const cross = trip({ x: -16, z: 4, yaw: -Math.PI / 2 }, { x: 16, z: -4 });
+    expect(cross.seconds).toBeLessThan(6);
+    expect(cross.least).toBeGreaterThan(0.5);
+    expect(npcBoostPathIsUnsafe({ x: 18, y: FLOOR_Y, z: 0 }, { x: 24, z: 0 })).toBe(true);
+    expect(npcBoostPathIsUnsafe({ x: 14, y: FLOOR_Y, z: 0 }, { x: 4, z: 0 })).toBe(false);
+    expect(npcBoostPathIsUnsafe({ x: 9, y: FLOOR_Y, z: -20 }, { x: 9, z: -14 })).toBe(true);
   });
 });
