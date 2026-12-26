@@ -5,7 +5,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {build,preview} from "vite";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
-const dir=".diag-captures/cine-ch1-s1-another-day-at-work/offscreen/pass-08/";
+const dir=".diag-captures/cine-ch1-s1-another-day-at-work/revision-3/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-export"};
 if(!process.argv.includes("--encode-only")){
@@ -37,6 +37,7 @@ try{
     const mix=createCupSceneSound();
     for(const shot of shots){
       mix.cue(shot.id,0,shot);
+      if(!shot.foley || (shot.id==="confirmed" && (!shot.hall || !shot.score))) throw Error("Missing audio for "+shot.id);
       if(shot.line){
         if(!shot.voice||!shot.score)throw Error("Missing "+shot.line);
         mix.voice(shot.voice);
@@ -96,9 +97,9 @@ try{
 function encode(args){
   execFileSync("ffmpeg",["-y","-v","error",...args],{stdio:"inherit"});
 }
-const cards=["orientation","family","transfer","portrait","offer"];
-encode([...cards.flatMap((name,i)=>["-loop","1","-framerate","24","-t",String([3,7,6,4,7][i]),"-i","public/cinematics/"+name+".webp"]),
-  "-filter_complex","[0:v][1:v][2:v][3:v][4:v]concat=n=5:v=1:a=0[out]","-map","[out]","-pix_fmt","yuv420p","-crf","14",dir+"cards.mp4"]);
+const cards=["orientation","family","transfer","portrait","team","offer"];
+encode([...cards.flatMap((name,i)=>["-loop","1","-framerate","24","-t",String([3,7,6,4,77/24,91/24][i]),"-i","public/cinematics/"+name+".webp"]),
+  "-filter_complex","[0:v][1:v][2:v][3:v][4:v][5:v]concat=n=6:v=1:a=0[out]","-map","[out]","-pix_fmt","yuv420p","-crf","14",dir+"cards.mp4"]);
 for(const name of ["full-mix","muted-gag","reduced-motion"]){
   const reduced=name==="reduced-motion",mute=name==="muted-gag";
   const filter=[
@@ -117,10 +118,10 @@ for(const name of ["full-mix","muted-gag","reduced-motion"]){
       "[l2][4:v]overlay=0:626:enable='gte(t,55)*lt(t,62)'[sub]");
   }
   encode(["-i",dir+(reduced?"reduced":"standard")+"-room.mp4","-i",reduced?dir+"cards.mp4":"public/cinematics/orientation.mp4",
-    ...(mute?[]:[...cards.filter(n=>!["orientation","portrait"].includes(n)).flatMap(n=>["-i",dir+n+".png"]),
+    ...(mute?[]:[...["family","transfer","offer"].flatMap(n=>["-i",dir+n+".png"]),
       "-f","f32le","-ar","48000","-ac","1","-i",dir+"mix.f32"]),
     "-filter_complex",filter.join(";"),"-map",mute?"[cut]":"[sub]",
-    ...(mute?["-an"]:["-map","5:a","-af","volume=6dB","-c:a","aac","-b:a","160k"]),
+    ...(mute?["-an"]:["-map","5:a","-af","volume=4dB,alimiter=limit=0.90:level=disabled:latency=1","-c:a","aac","-b:a","160k"]),
     "-r","24","-c:v","libx264","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"]);
   console.log(name);
 }

@@ -84,14 +84,22 @@ try {
   for(const b of openingTimeline)assert.equal((await seek(b.startSec)).state.beat.id,b.id);
   if(finish && reducedMotion){
     for(const b of openingTimeline.filter(b=>b.set==="tape")){
-      const first=await seek(b.startSec);
-      const last=await seek(b.startSec+b.duration-1/24);
-      assert.equal(first.sha256,last.sha256,b.id+" moved during a reduced-motion hold");
+      const split=b.id==="offer"?[b.startSec+77/24]:[];
+      const cuts=[b.startSec,...split,b.startSec+b.duration];
+      let previous;
+      for(let i=1;i<cuts.length;i++){
+        const first=await seek(cuts[i-1]);
+        const last=await seek(cuts[i]-1/24);
+        assert.equal(first.sha256,last.sha256,b.id+" moved during a reduced-motion hold");
+        assert.notEqual(previous,first.sha256,b.id+" missed a reduced-motion cut");
+        previous=first.sha256;
+      }
     }
   }
   for(const f of frames.toReversed()) {
     const again=await seek(f.state.t);
     assert.deepEqual(again.state,f.state);
+    if(again.sha256!==f.sha256)await writeFile(dir+"reverse-"+f.name,again.bytes);
     assert.equal(again.sha256,f.sha256,f.name+" changed on reverse seek");
   }
   const vhs=finish&&process.argv.includes("--vhs");

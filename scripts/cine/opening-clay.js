@@ -5,10 +5,36 @@ import { createLighting } from "../../src/levels/opening-light.js";
 import * as T from "three";
 import { createStage } from "./opening-blockout.js";
 import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
-import { sampleMotion } from "../../src/ui/cupOpeningShots.js";
+import { openingTimeline, sampleMotion } from "../../src/ui/cupOpeningShots.js";
 import { loadPlayerCustomization } from "../../src/carts/customization.js";
 import { createFinish } from "../../src/levels/opening-finish.js";
 import { frameOpening } from "../../src/levels/opening-camera.js";
+import { gsap } from "gsap";
+import { addTeamBuilding } from "./team-building.js";
+
+// The center cart makes room twice, but its friend only peeks out once.
+// Keep the camera on the empty space and hold both poses for the shutter.
+function photoActing(){
+  const pose={lean:0,peek:0};
+  const timeline=gsap.timeline({paused:true,defaults:{ease:"sine.inOut"}});
+  for(const beat of openingTimeline)timeline.addLabel(beat.id,beat.startSec);
+  timeline.to(pose,{lean:1,duration:.53},"family+=3.97")
+    .to(pose,{peek:1,duration:.43},"family+=4.32")
+    .to(pose,{lean:0,peek:0,duration:.46},"transfer")
+    .to(pose,{lean:1,duration:.53},"portrait+=.19");
+  return {
+    mark(s){
+      const t=s.stillTime??s.t;
+      timeline.totalTime(t,true);
+      s.eye=[0,1.45,9.3];
+      s.target=[0,1.78,0];
+      s.fov=34;
+      s.lean=pose.lean;
+      s.peek=pose.peek;
+    },
+    dispose(){timeline.kill();},
+  };
+}
 
 export async function createClay(width,height,lit=false,dressed=false,options=null){
   const look=loadPlayerCustomization();
@@ -21,8 +47,10 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
     }
     const surfaces=dressed?await createSurfaces(cupPlayerName(),!!options):null;
     const finish=options?createFinish(height,options):null;
+    if(finish)await addTeamBuilding(finish,width,height);
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});
     const lighting=lit?createLighting():null;
+    const photo=photoActing();
     const sky=new T.HemisphereLight(0xffffff,0x333333,4.4);
     sky.position.set(-.58,1,.32);
     let state, index;
@@ -35,12 +63,13 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
         world.overrideMaterial=dressed?null:material;
         if(!lighting)world.add(sky);
         state=sampleMotion(t);
-        // The reduced-motion tape uses one held photograph per shot.
+        // Two separate holds inside the offer keep both the gag and prize.
         if(options?.reducedMotion && state.beat.set==="tape"){
-          const still={orientation:16.5,family:23.5,transfer:28.5,portrait:33.5,offer:55};
+          const still={orientation:16.5,family:23.5,transfer:28.5,portrait:33.5,offer:t<55+77/24?57.5:58.208};
           const stillTime=still[state.beat.id];
           state={...sampleMotion(stillTime), stillTime, t, elapsed:state.elapsed, tapeSec:state.tapeSec};
         }
+        if(["family","transfer","portrait"].includes(state.beat.id))photo.mark(state);
         if(options?.camera)frameOpening(state,options.steadyCamera||options.reducedMotion);
         if(dressed)state.profile={...look,name:cupPlayerName()};
         index=state.beat.set==="tape"?(dressed&&!state.load?4:1):0;
@@ -48,10 +77,16 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       },
       place(parent,p,yaw,k,rear){
         lighting?.ground(parent,p,k,state.press);
-        return actors[index++].place(parent,p,yaw,k,state,rear);
+        const actor=actors[index++];
+        if(state.lean===undefined)return actor.place(parent,p,yaw,k,state,rear);
+        const t=state.stillTime??state.t;
+        const photoLean=rear ? (p[0]===0?-.32:p[0]<0?-.05:0)*state.peek
+          : (p[0]===0?.335:p[0]>0?.04:0)*state.lean;
+        const photoFrown=rear ? p[0]!==0||t<22.44||t>=25.52 : p[0]===0&&t>=31.91;
+        return actor.place(parent,p,yaw,k,{...state,photoLean,photoFrown},rear);
       },
       light:lighting?.apply,
-      dispose(){finish?.dispose();surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
+      dispose(){photo.dispose();finish?.dispose();surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
     });
   }catch(error){actors.forEach(a=>a.dispose());throw error;}
 }
