@@ -424,7 +424,8 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
             const visible = [];
             piece.traverseVisible(node => { if (node.isMesh) visible.push(node); });
             expect(visible.length).toBeGreaterThan(0);
-            expect(visible.some(node => node.name.startsWith("Fx"))).toBe(false);
+            const kept = { "rocket-fuel": "FxFlame", "triple-scoop": "FxBeam" }[id];
+            expect(visible.some(node => node.name.startsWith("Fx") && node.name !== kept)).toBe(false);
             expect(visible[0].geometry.attributes.position.count).toBeGreaterThan(0);
             expect(piece.position.toArray().every(Number.isFinite)).toBe(true);
           }

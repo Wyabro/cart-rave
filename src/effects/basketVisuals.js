@@ -39,6 +39,9 @@ import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
 import { scatterLooseItem } from "./spillScatter.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
+import {
+  BASKET_REACTIONS, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
+} from "./basketReactions.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 /** @type {GLTFLoader | null} */
@@ -163,6 +166,8 @@ let _spillWorldRef = null;
  *   kinVel: THREE.Vector3,
  *   kinAngVel: THREE.Vector3,
  *   kinFloorY: number,
+ *   gravity?: number,
+ *   bounce?: number,
  * }>}
  */
 let _themedSpillPool = [];
@@ -1177,11 +1182,17 @@ export function triggerThemedBasketSpill({
   if (liveState?.root && liveState.basketId === resolvedId) {
     copyPoseHierarchy(liveState.root, detachedRoot);
   }
+  // * Lights go out in a spill, except the few a toy keeps in the air (a rocket's flame).
   /** @type {THREE.Object3D[]} */
   const lights = [];
-  detachedRoot.traverse((node) => {
-    if (node.name.startsWith(LIGHT_PREFIX)) lights.push(node);
-  });
+  for (const toy of getThemedBasketItemNodes(detachedRoot)) {
+    const keep = toyFeel(resolvedId, toy).light;
+    toy.traverse((node) => {
+      if (!node.name.startsWith(LIGHT_PREFIX)) return;
+      if (node.name === keep) node.scale.set(1.3, 1.3, 1.3);
+      else lights.push(node);
+    });
+  }
   for (const node of lights) node.removeFromParent();
 
   // * Spill only the stage's currently loaded items (never the decorative base).
@@ -1205,6 +1216,7 @@ export function triggerThemedBasketSpill({
   /** @type {BasketSpillDiagItem[]} */
   const detachedItems = [];
   const itemCount = loadedNodes.length;
+  const loft = BASKET_REACTIONS[resolvedId]?.loft ?? 1;
 
   for (let idx = 0; idx < itemCount; idx += 1) {
     const itemNode = loadedNodes[idx];
@@ -1261,10 +1273,15 @@ export function triggerThemedBasketSpill({
     const dz = _spillItemCenter.z - originZ;
     const radialAngle = (dx * dx + dz * dz) > 0.0025 ? Math.atan2(dz, dx) : ringAngle;
     const angle = radialAngle + (Math.random() - 0.5) * 0.55;
-    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
+    const toss = spillVelocity(lvX, lvZ, angle);
+    const feel = toyFeel(resolvedId, itemNode);
+    const spread = feel.spread ?? 1;
+    const velX = toss.x * spread;
+    const velY = feel.rise ?? toss.y * loft;
+    const velZ = toss.z * spread;
 
     // * Snappy end-over-end tumble spin matching GroceryPool.
-    const spinMag = 9 + Math.random() * 6;
+    const spinMag = (9 + Math.random() * 6) * (feel.spin ?? 1);
     const angX = (Math.random() - 0.5) * 2 * spinMag;
     const angY = (Math.random() - 0.5) * 2 * spinMag;
     const angZ = (Math.random() - 0.5) * 2 * spinMag;
@@ -1282,12 +1299,17 @@ export function triggerThemedBasketSpill({
     slot.baseScale = 1;
     slot.fadePoseCached = false;
     slot.hadInitialSync = false;
+    slot.gravity = feel.gravity ?? 1;
+    slot.bounce = feel.bounce ?? THEMED_SPILL_RESTITUTION;
 
     if (slot.body && slot.collider) {
       try {
         slot.collider.setHalfExtents({ x: hx, y: hy, z: hz });
+        slot.collider.setRestitution(slot.bounce);
+        slot.body.setGravityScale(slot.gravity, true);
+        slot.body.setLinearDamping(feel.damping ?? 0);
       } catch {
-        // Ignore if mock collider omits setHalfExtents.
+        // Ignore if a mock omits these setters.
       }
       slot.body.setTranslation({ x: _spillItemCenter.x, y: spawnY, z: _spillItemCenter.z }, true);
       slot.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -1316,6 +1338,7 @@ export function triggerThemedBasketSpill({
   const fxPos = { x: originX, y: originY, z: originZ };
   const feedbackCount = detachedItems.length > 0 ? detachedItems.length : count;
   playSpillFeedback(fxPos, feedbackCount, impactSpeed);
+  spillFlecks(resolvedId, fxPos, effectiveFillLevel / 3);
 
   return true;
 }
@@ -1422,14 +1445,14 @@ function updateThemedSpillSlots(slots, safeDt, now, scatter) {
       }
     } else if (safeDt > 0) {
       // * Kinematic fallback for unit tests without Rapier WASM.
-      slot.kinVel.y -= THEMED_SPILL_KINEMATIC_GRAVITY * safeDt;
+      slot.kinVel.y -= THEMED_SPILL_KINEMATIC_GRAVITY * (slot.gravity ?? 1) * safeDt;
       slot.group.position.x += slot.kinVel.x * safeDt;
       slot.group.position.y += slot.kinVel.y * safeDt;
       slot.group.position.z += slot.kinVel.z * safeDt;
       if (slot.group.position.y < slot.kinFloorY) {
         slot.group.position.y = slot.kinFloorY;
         if (slot.kinVel.y < 0) {
-          slot.kinVel.y = -slot.kinVel.y * THEMED_SPILL_RESTITUTION;
+          slot.kinVel.y = -slot.kinVel.y * (slot.bounce ?? THEMED_SPILL_RESTITUTION);
           slot.kinVel.x *= 0.78;
           slot.kinVel.z *= 0.78;
           slot.kinAngVel.multiplyScalar(0.8);
@@ -1469,10 +1492,15 @@ export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
     for (let i = 0; i < allCarts.length; i += 1) {
       const cart = allCarts[i];
       const state = cart?.mesh?.userData?.themedBasketState;
-      if (state?.mixer && state.wrapper?.visible && cart.mesh.visible) {
-        state.mixer.update(safeDt);
+      if (state?.mixer) {
+        const toys = getThemedBasketItemNodes(state.root);
+        if (state.wrapper?.visible && cart.mesh.visible) stepBasket(state, toys, safeDt);
+        else settleBasket(state, toys);
+      } else {
+        stepGroceryBay(cart?.cargoBay, safeDt);
       }
     }
+    stepFlecks(safeDt);
   }
 
   if (_activeThemedSpillCount <= 0) return;

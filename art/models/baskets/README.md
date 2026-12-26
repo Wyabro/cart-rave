@@ -20,17 +20,19 @@ The game reads them through the [basket definitions](../../../shared/baskets.js)
 
 ## Effects by rarity
 
-| Rarity | Effect |
-|---|---|
-| Free | Still |
-| Common | Toys jiggle |
-| Rare | The star of the basket acts |
-| Epic | Lights and one moving showpiece |
-| Legendary | A working machine with a win |
+| Rarity | While driving | On a hit | In a spill |
+|---|---|---|---|
+| Free | Still | The pile rocks | Groceries tumble out |
+| Common | Toys jiggle | Toys lean and hop | Toys bounce, bubbles float |
+| Rare | The star of the basket acts | The star does a stunt | Higher, with flecks |
+| Epic | Lights and one moving showpiece | The showpiece goes off | The rocket launches, the saucer flies away |
+| Legendary | A working machine with a win | The machine runs or pays out | Highest, with the most flecks |
+
+Hits and spills are set in [basketReactions.js](../../../src/effects/basketReactions.js). They are visual only.
 
 ## Rules for the game
 
 - Twelve slots per basket. The first 4, 8 and 12 show as the cart fills.
-- Name lights, beams and flying coins `Fx…`. They vanish when the toy spills.
+- Name lights, beams and flying coins `Fx…`. They vanish when the toy spills unless its `light` setting keeps one.
 - Baskets are only visual. They never change collision, mass or handling.
 - Keep the saved ids: Got Milk? is `splash-pack` and Alien Abduction is `triple-scoop`.

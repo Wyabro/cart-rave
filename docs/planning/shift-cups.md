@@ -189,7 +189,7 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 
 **Feats and prices.** Claw Machine and Jackpot stay feats. The other nine baskets cost [Store Credit](#store-credit). Claw Machine tracks a single round. Jackpot counts 7 wins, 7 knockouts and 7 spills caused across rounds, and stops each reel at 7. The optional 10-stamp campaign basket would be an additional collection.
 
-**Basket set.** Wyatt asked on December 25, 2026 for one cohesive set, as if one artist made it, that gets cooler with rarity. The favorites are Got Milk?, Rave Crew, Alien Abduction and Claw Machine. Every toy is chunky vinyl with rounded edges, one palette and the same glossy-eyed face. Groceries sits still. Common toys jiggle. In Rare the star of the basket acts. Epic adds lights and one moving showpiece. Legendary baskets are working machines: the claw grabs a star, and the slots land on 777. Build new ones with the [basket kit](../../art/models/baskets/README.md).
+**Basket set.** Wyatt asked on December 25, 2026 for one cohesive set, as if one artist made it, that gets cooler with rarity. The favorites are Got Milk?, Rave Crew, Alien Abduction and Claw Machine. Every toy is chunky vinyl with rounded edges, one palette and the same glossy-eyed face. Groceries sits still. Common toys jiggle. In Rare the star of the basket acts. Epic adds lights and one moving showpiece. Legendary baskets are working machines: the claw grabs a star, and the slots land on 777. Hits and spills follow the same ladder. Build new ones with the [basket kit](../../art/models/baskets/README.md).
 
 ### Store Credit
 

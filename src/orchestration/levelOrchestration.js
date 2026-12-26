@@ -29,6 +29,7 @@ import * as Simulation from "../simulation.js";
 import * as Effects from "../effects.js";
 import * as GroceryPool from "../effects/groceryPool.js";
 import { initBasketSpillPool, prefetchBasketModels } from "../effects/basketVisuals.js";
+import { prepareBasketFlecks } from "../effects/basketReactions.js";
 import { loadPlayerCustomization } from "../carts/customization.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import * as AudioManager from "../audioManager.js";
@@ -656,6 +657,7 @@ export function createLevelOrchestration(deps) {
       let compiling = null;
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
+        prepareBasketFlecks(scene);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
         // * colors (`#define USE_INSTANCING_COLOR`) and start at `im.count = 0`, so Three.js
         // * skips them during warm.render.default. On the first live-play KO/score gain,

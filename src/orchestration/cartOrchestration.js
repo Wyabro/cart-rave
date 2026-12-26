@@ -52,6 +52,7 @@ import {
 } from "../carts/customization.js";
 import { isGlbBasket } from "../../shared/baskets.js";
 import { syncThemedBasketOnCart } from "../effects/basketVisuals.js";
+import { hitBasket } from "../effects/basketReactions.js";
 // * BUNDLE-1 Lever E: the three slot-identity helpers moved to the leaf module
 // * cartIdentity.js so main.js can import them WITHOUT pulling this module's heavy
 // * graph (simulation/entities/hud/effects) onto the eager side of the gameBoot split.
@@ -574,6 +575,9 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ
   }
   flexCart(victimCart?.mesh, Math.min(intensity * 1.1, 1.2), fromX, fromZ);
   flexCart(rammerCart?.mesh, intensity * 0.6, fromX, fromZ);
+  // Loose cargo keeps going: toward the rammer in the cart that was shoved, forward in the other.
+  hitBasket(victimCart?.mesh, intensity, fromX, fromZ);
+  hitBasket(rammerCart?.mesh, intensity * 0.8, -fromX, -fromZ);
   const local = localCartForConnId();
   if (!local?.body || (local !== rammerCart && local !== victimCart)) return;
   if (rammerCart && victimCart) {
