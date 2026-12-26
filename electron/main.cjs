@@ -6,6 +6,7 @@ const path = require("node:path");
 const displaySettings = require("./displaySettings.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
+const { createSaves } = require("./saves.cjs");
 const steamAdapter = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
@@ -227,6 +228,22 @@ function createMainWindow(flags) {
     if (windowSizePending) applyWindowSize(win);
     win.webContents.send("desktop:fullscreen-change", false);
   });
+  // Messages sent while a page unloads can be lost, so save first and then close.
+  // A stuck page gets one second.
+  let saved = false;
+  win.on("close", (event) => {
+    if (saved || win.webContents.isCrashed()) return;
+    event.preventDefault();
+    const finish = () => {
+      if (saved) return;
+      saved = true;
+      clearTimeout(timer);
+      if (!win.isDestroyed()) win.close();
+    };
+    const timer = setTimeout(finish, 1000);
+    ipcMain.once("save:flushed", finish);
+    win.webContents.send("save:flush");
+  });
   win.on("closed", () => {
     mainWindow = null;
   });
@@ -289,6 +306,10 @@ function registerIpcHandlers() {
       return false;
     }
   });
+  const saves = createSaves(app.getPath("userData"));
+  // Synchronous, so the save is loaded before the game reads it and written before the window closes.
+  ipcMain.on("save:open", (event, data, id) => { event.returnValue = saves.open(data, id); });
+  ipcMain.on("save:write", (event, data, id) => { event.returnValue = saves.write(data, id); });
   const keepAwake = createKeepAwake(powerSaveBlocker);
   ipcMain.on("desktop:keep-awake", () => keepAwake.ping());
   ipcMain.handle("desktop:quit", () => {
