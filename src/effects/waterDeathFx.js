@@ -1874,6 +1874,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   bubbleGeo.setAttribute("position", new THREE.BufferAttribute(bubblePositions, 3));
   const bubbleMat = makeBubbleMaterial(lowQ);
   const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+  bubbles.frustumCulled = false;
   group.add(bubbles);
   disposables.push(bubbleMat, bubbleGeo);
 

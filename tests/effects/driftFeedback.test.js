@@ -2,16 +2,17 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks, wheelFeedback } from "../../src/effects/driftFeedback.js";
-import { playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
+import { hasSfx, playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
 import { setContactShadowHazards } from "../../src/contactShadows.js";
 
 vi.mock("../../src/audioManager.js", () => ({
-  hasSfx: () => true, playSfx: vi.fn(() => 19), fadeOutSfx: vi.fn(), registerSfx: vi.fn(), stopSfx: vi.fn(),
+  hasSfx: vi.fn(() => true), playSfx: vi.fn(() => 19), fadeOutSfx: vi.fn(), registerSfx: vi.fn(), stopSfx: vi.fn(),
 }));
 
 afterEach(() => {
   beginDriftFeedback(null, null, 0, 0, 1500, false);
   vi.clearAllMocks();
+  vi.mocked(hasSfx).mockReturnValue(true);
 });
 
 function setup() {
@@ -73,6 +74,16 @@ it("reports rolling speed only while a rear wheel touches the floor", () => {
   wheel.position.y = 0;
   cart.isSuddenDeathSpectator = true;
   expect(sample()).toBe(0);
+});
+
+it("still populates grounded wheel footprint on dry arenas when cartRoll SFX is unregistered (S14)", () => {
+  const { cart } = setup();
+  vi.mocked(hasSfx).mockReturnValue(false);
+  const footprint = { grounded: 0, overVoid: 0 };
+  expect(wheelFeedback(cart, { x: 3, y: 0, z: 4 }, 1000, footprint)).toBe(5);
+  expect(footprint.grounded).toBeGreaterThan(0);
+  // Without footprint requested, unregistered cartRoll still early-outs on dry arenas.
+  expect(wheelFeedback(cart, { x: 3, y: 0, z: 4 }, 1000, null)).toBe(0);
 });
 
 it("restores camera, wheel and cargo transforms and removes sparks after each render", () => {

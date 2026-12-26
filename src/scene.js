@@ -368,13 +368,20 @@ export function setupSceneEnvironment(renderer, scene, { preview = false, warmCa
   scene.environmentIntensity = environmentIntensity;
   refreshSceneEnvironmentMaterials(scene);
 
+  let disposed = false;
   return {
     envTexture,
     releaseWarmup,
     dispose() {
+      if (disposed) return;
+      disposed = true;
       releaseWarmup();
       if (roomEnvTexture === envTexture) roomEnvTexture = null;
-      envTexture?.dispose?.();
+      if (typeof roomTarget?.dispose === "function") {
+        roomTarget.dispose();
+      } else {
+        envTexture?.dispose?.();
+      }
     },
   };
 }

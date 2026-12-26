@@ -46,7 +46,7 @@ export function wheelFeedback(cart, velocity, now, footprint = null) {
     || cart.respawnAtMs) return 0;
   const speed = Math.hypot(velocity.x, velocity.z);
   const rate = wetRate(speed);
-  if (!rate && !hasSurfaceFx() && (speed <= .7 || !hasSfx("cartRoll"))) return 0;
+  if (!rate && !hasSurfaceFx() && (speed <= .7 || (!footprint && !hasSfx("cartRoll")))) return 0;
   const count = cart.hopAwaitingLand || cart.hopAirborne ? 0 : rearContacts(cart.mesh, footprint);
   if (rate > 0) sprayWater(cart.mesh, hubs, count, rate);
   if (hasSurfaceFx()) sampleSurface(cart, velocity, hubs, count, now);

@@ -174,6 +174,38 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     expect(tslSrc).not.toMatch(/atan\s*\([^)]*\.add\s*\(\s*1e-6\s*\)/);
   });
 
+  it("samples opts.foamMap with explicit LOD inside non-uniform If() in redRockSundialTsl", async () => {
+    const foamBranch = tslSrc.slice(
+      tslSrc.indexOf("If(dSolid.lessThan(7.8)"),
+      tslSrc.indexOf("const wcFade"),
+    );
+    const foamSamples = foamBranch.match(/texture\(opts\.foamMap,[^\n]+/g) || [];
+    expect(foamSamples).toHaveLength(2);
+    for (const call of foamSamples) {
+      expect(call).toContain(".level(float(0.0))");
+    }
+
+    const { createSundialOceanTsl } = await import("../../src/webgpu/redRockSundialTsl.js");
+    const sunDir = new THREE.Vector3(1, 0, 0);
+    const source = new THREE.MeshPhysicalMaterial();
+    const skyMap = new THREE.Texture();
+    const foamMap = new THREE.Texture();
+    const { material } = createSundialOceanTsl(source, {
+      sunDir, detail: 1, stationRadius: 34.3, foamMap, skyMap,
+      tuning: { waveScale: 1, rippleStrength: 1, glintIntensity: 1 },
+      swells: SUNDIAL_SWELLS, boothLegs: new THREE.Vector3(), sunDistance: 430, sunHeight: 14,
+    });
+    try {
+      expect(material.roughnessNode).toBeTruthy();
+      expect(material.emissiveNode).toBeTruthy();
+    } finally {
+      material.dispose();
+      foamMap.dispose();
+      skyMap.dispose();
+      source.dispose();
+    }
+  });
+
   it("builds a symmetric V-wing gull silhouette with positive dihedral lift", () => {
     const geo = buildSundialGullGeometry();
     const pos = geo.getAttribute("position");

@@ -31,6 +31,21 @@ function sceneUsesModuleEnvironment(scene, roomEnvTexture) {
 const arenaCapture = { level: null, cfg: null };
 
 /**
+ * Resolves the desired arena capture config for `levelId`, or `null` when arena IBL is
+ * disabled by quality tier, debug ablation, or missing config.
+ * @param {string | null | undefined} levelId
+ */
+function resolveWantedCapture(levelId) {
+  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] ?? reflectionCapture(levelId) : undefined;
+  if (!cfg) return null;
+  const { ablate } = getDebugParams();
+  const wanted = getQualityKnobs().arenaEnvironment
+    && !ablate.has("arenaenv")
+    && !ablate.has("all");
+  return wanted ? cfg : null;
+}
+
+/**
  * Restores the RoomEnvironment probe and frees the arena capture. Call right after a
  * level is disposed, before the next level saves `scene.environment` for its own restore.
  *
@@ -68,11 +83,7 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!renderer || !scene || !roomEnvTexture) return false;
   if (!sceneUsesModuleEnvironment(scene, roomEnvTexture)) return false;
   const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] ?? reflectionCapture(levelId) : undefined;
-  const { ablate } = getDebugParams();
-  const wanted = Boolean(cfg)
-    && getQualityKnobs().arenaEnvironment
-    && !ablate.has("arenaenv")
-    && !ablate.has("all");
+  const wanted = Boolean(resolveWantedCapture(levelId));
 
   // * The capture itself is lit by the neutral probe, so repeat captures are identical.
   scene.environment = roomEnvTexture;
@@ -131,6 +142,7 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
  * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene @param {string | null} levelId
  */
 export function syncArenaCapture(renderer, scene, levelId) {
+  if (!scene) return;
   const { roomEnvTexture, webgpuBackendModule } = getArenaEnvironmentInputs();
   const { level, cfg } = arenaCapture;
   if (!level) {
@@ -139,6 +151,7 @@ export function syncArenaCapture(renderer, scene, levelId) {
     }
     return;
   }
-  if (CONFIG.postFx.arenaEnvironment?.[level] || reflectionCapture(level) === cfg) return;
+  const wanted = resolveWantedCapture(level);
+  if (wanted === cfg) return;
   captureArenaEnvironment(renderer, scene, level);
 }

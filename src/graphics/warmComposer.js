@@ -103,8 +103,12 @@ export async function compileColdScene(renderer, scene, camera, isStale) {
   const uploads = maps.values();
   const pending = [];
   const gl = renderer.getContext();
+  const hasTargetApi = typeof renderer.getRenderTarget === "function"
+    && typeof renderer.setRenderTarget === "function";
+  const target = hasTargetApi ? renderer.getRenderTarget() : null;
   let next = 0;
   while (next < objects.length && !isStale()) {
+    if (hasTargetApi) renderer.setRenderTarget(target);
     const first = next;
     const start = renderer.info.programs.length;
     const batch = new THREE.Group();

@@ -5,8 +5,18 @@ import * as THREE from "three";
 import { BASKET_COLLECTION_IDS } from "../../shared/baskets.js";
 import { BASKET_UNLOCKS, rarityRank } from "../../src/unlockConfig.js";
 import {
-  BASKET_REACTIONS, hitBasket, prepareBasketFlecks, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
+  BASKET_REACTIONS, hitBasket, prepareBasketFlecks, resetBasketFlecks, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
 } from "../../src/effects/basketReactions.js";
+import {
+  __setBasketCacheForTest,
+  prefetchBasketModels,
+  resetBasketSpills,
+  syncThemedBasketOnCart,
+  updateBasketVisuals,
+} from "../../src/effects/basketVisuals.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { vi } from "vitest";
 
 function cart(basketId, loop = 6) {
   const mesh = new THREE.Group();
@@ -115,6 +125,104 @@ describe("basket hit reactions", () => {
     expect(bay.position.y).toBe(.3);
     expect(bay.quaternion.w).toBe(1);
   });
+
+  it("guards zero-duration clips against NaN rush in hitBasket (S12)", () => {
+    const { mesh, state, toys } = cart("jackpot", 0);
+    const updateSpy = vi.spyOn(state.mixer, "update");
+    hitBasket(mesh, 1, 1, 0);
+    expect(state.hit).toBeTruthy();
+    expect(Number.isFinite(state.hit.rush)).toBe(true);
+    expect(Number.isFinite(state.hit.rushRate)).toBe(true);
+    expect(state.hit.rush).toBe(0);
+    stepBasket(state, toys, 1 / 60);
+    expect(updateSpy).toHaveBeenCalledWith(1 / 60);
+    expect(Number.isFinite(updateSpy.mock.calls[0][0])).toBe(true);
+  });
+
+  it("settles cargoBay rest pose and clears stale hit when switching to a themed basket mid-jolt (N8)", () => {
+    const mesh = new THREE.Group();
+    const bay = new THREE.Group();
+    bay.name = "cargoBay";
+    bay.position.set(0, 0.3, 0);
+    mesh.add(bay);
+
+    hitBasket(mesh, 1, 1, 0);
+    for (let i = 0; i < 5; i += 1) stepGroceryBay(bay, 1 / 60);
+    expect(bay.userData.hit).toBeTruthy();
+    expect(bay.quaternion.w).toBeLessThan(1);
+
+    const fakeScene = new THREE.Group();
+    fakeScene.add(new THREE.Group());
+    __setBasketCacheForTest("rave-crew", { scene: fakeScene, animations: [], layout: null, baseBatches: null });
+    try {
+      syncThemedBasketOnCart(mesh, "rave-crew", { visible: true, fillLevel: 3 });
+      expect(bay.userData.hit).toBeNull();
+      expect(bay.position.y).toBeCloseTo(0.3, 5);
+      expect(bay.quaternion.w).toBeCloseTo(1, 5);
+
+      // Also verify updateBasketVisuals clears a stale hit if set on cart.cargoBay.
+      bay.userData.hit = { age: 0.1, posed: true, power: 1, soft: false, dx: 1, dz: 0, rush: 0, rushRate: 0 };
+      updateBasketVisuals([{ mesh, cargoBay: bay }], 1 / 60, performance.now());
+      expect(bay.userData.hit).toBeNull();
+    } finally {
+      __setBasketCacheForTest("rave-crew", null);
+    }
+  });
+
+  it("guards null/array materials and disposes all texture slots in shareToyMaterials (S13)", async () => {
+    const firstRoot = new THREE.Group();
+    const sharedMat = new THREE.MeshStandardMaterial({
+      name: "SharedToyMat_S13",
+      map: new THREE.Texture(),
+      normalMap: new THREE.Texture(),
+    });
+    firstRoot.add(new THREE.Mesh(new THREE.BoxGeometry(), sharedMat));
+
+    const dupMap = new THREE.Texture();
+    const dupNormal = new THREE.Texture();
+    const dupAo = new THREE.Texture();
+    const disposeMap = vi.spyOn(dupMap, "dispose");
+    const disposeNormal = vi.spyOn(dupNormal, "dispose");
+    const disposeAo = vi.spyOn(dupAo, "dispose");
+    const dupMat = new THREE.MeshStandardMaterial({
+      name: "SharedToyMat_S13",
+      map: dupMap,
+      normalMap: dupNormal,
+      aoMap: dupAo,
+    });
+    const disposeDupMat = vi.spyOn(dupMat, "dispose");
+
+    const secondRoot = new THREE.Group();
+    const dupMesh = new THREE.Mesh(new THREE.BoxGeometry(), dupMat);
+    const arrayMesh = new THREE.Mesh(new THREE.BoxGeometry(), [new THREE.MeshStandardMaterial({ name: "SharedToyMat_S13" })]);
+    const nullMatMesh = new THREE.Mesh(new THREE.BoxGeometry(), /** @type {any} */ (null));
+    secondRoot.add(dupMesh, arrayMesh, nullMatMesh);
+
+    const preloadSpy = vi.spyOn(DRACOLoader.prototype, "preload").mockImplementation(() => /** @type {any} */ ({}));
+    const loadSpy = vi.spyOn(GLTFLoader.prototype, "loadAsync")
+      .mockResolvedValueOnce(/** @type {any} */ ({ scene: firstRoot, animations: [] }))
+      .mockResolvedValueOnce(/** @type {any} */ ({ scene: secondRoot, animations: [] }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(/** @type {any} */ ({ ok: true, json: async () => null }));
+
+    try {
+      await prefetchBasketModels(["clean-up"]);
+      await prefetchBasketModels(["night-shift"]);
+
+      expect(dupMesh.material).toBe(sharedMat);
+      expect(disposeDupMat).toHaveBeenCalledOnce();
+      expect(disposeMap).toHaveBeenCalledOnce();
+      expect(disposeNormal).toHaveBeenCalledOnce();
+      expect(disposeAo).toHaveBeenCalledOnce();
+      expect(Array.isArray(arrayMesh.material)).toBe(true);
+      expect(nullMatMesh.material).toBeNull();
+    } finally {
+      preloadSpy.mockRestore();
+      loadSpy.mockRestore();
+      fetchSpy.mockRestore();
+      __setBasketCacheForTest("clean-up", null);
+      __setBasketCacheForTest("night-shift", null);
+    }
+  });
 });
 
 describe("basket spill flavor", () => {
@@ -163,6 +271,26 @@ describe("basket spill flavor", () => {
     stepFlecks(.001);
     expect(biggest()).toBeLessThan(.01);
     for (let i = 0; i < 100; i += 1) stepFlecks(.02);
+    expect(flecks.count).toBe(0);
+  });
+
+  it("clears live flecks immediately via resetBasketFlecks and resetBasketSpills (S12)", () => {
+    spillFlecks("jackpot", { x: 0, y: 1, z: 0 }, 1);
+    stepFlecks(.02);
+    expect(flecks.count).toBeGreaterThan(0);
+
+    resetBasketFlecks();
+    expect(flecks.count).toBe(0);
+    stepFlecks(.02);
+    expect(flecks.count).toBe(0);
+
+    spillFlecks("jackpot", { x: 0, y: 1, z: 0 }, 1);
+    stepFlecks(.02);
+    expect(flecks.count).toBeGreaterThan(0);
+
+    resetBasketSpills();
+    expect(flecks.count).toBe(0);
+    stepFlecks(.02);
     expect(flecks.count).toBe(0);
   });
 });

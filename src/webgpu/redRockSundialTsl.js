@@ -1152,8 +1152,8 @@ export function createSundialOceanTsl(srcMat, opts) {
     if (opts.foamMap) {
       If(dSolid.lessThan(7.8), () => {
         const flow = vec2(-0.36, 0.23).mul(t);
-        const eddy = texture(opts.foamMap, p.add(flow).add(worldN.xz.mul(0.8)).div(14.0));
-        const fineFoam = texture(opts.foamMap, p.sub(flow.mul(0.55)).add(eddy.rg.sub(0.5).mul(1.4)).div(3.8));
+        const eddy = texture(opts.foamMap, p.add(flow).add(worldN.xz.mul(0.8)).div(14.0)).level(float(0.0));
+        const fineFoam = texture(opts.foamMap, p.sub(flow.mul(0.55)).add(eddy.rg.sub(0.5).mul(1.4)).div(3.8)).level(float(0.0));
         const pileDelta = axis.mul(pile.x).add(perpAxis.mul(pile.y));
         const legDelta = vec2(leg.x.mul(sign(sector.x.sub(u.uBoothLegs.x))), leg.y);
         const local0 = select(dPile.lessThan(dLeg), pileDelta, legDelta);

@@ -41,7 +41,7 @@ import { raveGltfTuning } from "../stores/cartTuningStore.js";
 import { scatterLooseItem } from "./spillScatter.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import {
-  BASKET_REACTIONS, burstMachine, CHUNK_FEEL, settleBasket, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
+  BASKET_REACTIONS, burstMachine, CHUNK_FEEL, resetBasketFlecks, settleBasket, settleGroceryBay, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
 } from "./basketReactions.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
@@ -611,13 +611,16 @@ export async function prefetchBasketModels(basketIds) {
  */
 function shareToyMaterials(root) {
   root.traverse((child) => {
-    if (!(child instanceof THREE.Mesh) || !child.material.name) return;
+    if (!(child instanceof THREE.Mesh) || !child.material || Array.isArray(child.material) || !child.material.name) return;
     const own = /** @type {THREE.MeshStandardMaterial} */ (child.material);
     const shared = _toyMaterials.get(own.name);
     if (!shared) {
       _toyMaterials.set(own.name, own);
     } else if (shared !== own) {
-      for (const map of [own.map, own.emissiveMap, own.roughnessMap, own.metalnessMap]) map?.dispose();
+      const sharedTextures = new Set(Object.values(shared).filter((v) => v?.isTexture));
+      for (const v of Object.values(own)) {
+        if (v?.isTexture && !sharedTextures.has(v)) v.dispose();
+      }
       own.dispose();
       child.material = shared;
     }
@@ -707,6 +710,7 @@ function attachCachedGlbBasket(cartMesh, basketId, cached, fillLevel = null) {
   if (!parentNode) return null;
 
   removeThemedBasketFromCart(cartMesh);
+  settleGroceryBay(cartMesh.getObjectByName?.("cargoBay"));
 
   const wrapper = new THREE.Group();
   wrapper.name = "themedBasket";
@@ -794,6 +798,7 @@ export function syncThemedBasketOnCart(cartMesh, basketId, opts = {}) {
     if (current) removeThemedBasketFromCart(cartMesh);
     return;
   }
+  settleGroceryBay(cartMesh.getObjectByName?.("cargoBay"));
 
   // Respawn replaces the model under the same cart root. Reuse the live
   // basket and its GPU resources even if its old model is now detached.
@@ -1395,6 +1400,7 @@ export function resetBasketSpills() {
     }
   }
   _activeThemedSpillCount = 0;
+  resetBasketFlecks();
 }
 
 /**
@@ -1511,6 +1517,7 @@ export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
         const toys = getThemedBasketItemNodes(state.root);
         if (state.wrapper?.visible && cart.mesh.visible) stepBasket(state, toys, safeDt);
         else settleBasket(state, toys);
+        if (cart?.cargoBay?.userData?.hit) settleGroceryBay(cart.cargoBay);
       } else {
         stepGroceryBay(cart?.cargoBay, safeDt);
       }

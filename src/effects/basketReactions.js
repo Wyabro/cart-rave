@@ -206,7 +206,7 @@ export function hitBasket(mesh, intensity, x = 0, z = 0, soft = false) {
   const reaction = BASKET_REACTIONS[state.basketId];
   if (!reaction || soft) return;
   const clip = state.loopAction?.getClip();
-  if (reaction.show && clip) {
+  if (reaction.show && clip && clip.duration > 0) {
     const at = state.loopAction.time / clip.duration;
     // Leave a show that is already running alone.
     if (at < reaction.show[0] || at > reaction.show[1]) {
@@ -291,6 +291,16 @@ export function stepGroceryBay(bay, dt) {
     return;
   }
   jolt(bay, hit, hit.age, LEAN * .3, HOP * 1.6);
+}
+
+/**
+ * Puts a grocery bay back to its rest pose and clears any active hit.
+ * @param {THREE.Object3D | null | undefined} bay
+ */
+export function settleGroceryBay(bay) {
+  if (!bay?.userData?.hit) return;
+  restore(bay);
+  bay.userData.hit = null;
 }
 
 /**
@@ -441,6 +451,17 @@ export function spillFlecks(basketId, pos, share) {
   const reaction = BASKET_REACTIONS[basketId];
   if (!reaction?.flecks || _reducedMotion?.matches) return;
   throwFlecks(reaction, pos.x, pos.y + .5, pos.z, Math.round(reaction.flecks * share), 1);
+}
+
+/**
+ * Immediately clears all live basket flecks (level swap / rematch / teardown).
+ */
+export function resetBasketFlecks() {
+  _live = 0;
+  _next = 0;
+  _eyeCount = 0;
+  for (const f of _fleck) f.age = Infinity;
+  if (_flecks) _flecks.count = 0;
 }
 
 /** @param {number} dt */

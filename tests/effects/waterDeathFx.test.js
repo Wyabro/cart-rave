@@ -267,6 +267,15 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     expect(arcMesh.count).toBe(28);
     expect(arcMesh.instanceColor).toBeTruthy();
 
+    // Rising bubble Points cloud mutates positions dynamically and must disable frustum culling (N9).
+    /** @type {THREE.Points | null} */
+    let bubblePoints = null;
+    geyserMesh.parent?.traverse((obj) => {
+      if (obj instanceof THREE.Points) bubblePoints = obj;
+    });
+    expect(bubblePoints).toBeInstanceOf(THREE.Points);
+    expect(bubblePoints?.frustumCulled).toBe(false);
+
     // * Advance mid-burst & assert live uniforms and finite instance matrices.
     updateWaterDeathFx([], now0 + 180, 0.016);
     expect(geyserMat.uniforms.uProgress.value).toBeGreaterThan(0);
