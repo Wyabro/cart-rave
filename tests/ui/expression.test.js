@@ -63,3 +63,15 @@ it("holds the welcome and lets Kevin copy the player a beat late",()=>{
   expect(renderAt(13.55).copy).toBe(renderAt(13.55).tilt);
   dispose();
 });
+
+it("turns a fresh sheet twice and gives the straw time to spring back",()=>{
+  const {renderAt,dispose}=choreography({});
+  try{
+    expect(renderAt(8).page).toBe(0);
+    expect(renderAt(9).page).toBe(1);
+    expect(renderAt(18.68).page).toBe(2);
+    expect(renderAt(18.55).tug).toBeLessThan(0);
+    expect(renderAt(19.68).tug).toBeGreaterThan(renderAt(18.3).tug);
+    expect(renderAt(18.9).tug).toBe(0);
+  }finally{dispose();}
+});

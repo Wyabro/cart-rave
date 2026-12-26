@@ -56,6 +56,9 @@ export function choreography({steady=false,reducedMotion=false}) {
   track("dolly",0,[10,3.95,calm?0:1]);
   track("sip",0,[6.6,.21,1],[7,.22,0],[18,.26,1],[18.38,.26,0],[19.45,.27,1]);
   track("check",0,[18.45,.43,1],[19.33,.3,0]);
+  // Wayne lets the empty straw spring back, then tries one harder pull.
+  track("tug",0,[18.18,.11,1],[18.37,.18,-.46],[18.55,.16,.18],[18.71,.12,0],
+    [19.45,.23,1.25],[19.68,.15,.72],[19.83,.14,1]);
   track("drain",1,[6.6,.52,0]);
   track("push",0,[3,1.68,calm?0:1],[18,2,0]);
   const wide=[-1,2.35,7.7,-.88,1.08,-.42,35];
