@@ -35,7 +35,10 @@ function build(kit,context){
     portrait:props?.portrait,
     lighting:props?.lighting,
     poses(s){return {gary:[-2,s.z,Math.PI+s.yaw,s.pitch]};},
-    acting(id,s){return {travel:s.z,glance:s.glance,adjust:-.038*s.read};},
+    acting(id,s){
+      // The Phase 3 transport locks the casters behind its front tires.
+      return {travel:s.z,glance:s.glance,adjust:s.adjust,toe:context.phase===3?0:s.toe};
+    },
     pose(s,rim){
       const {id,t}=s;
       const chill=id==="refrigeration",retry=id==="manager",win=t>=22.35;

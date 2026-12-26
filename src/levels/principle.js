@@ -1,6 +1,6 @@
 import {createLens} from "./cinematicLens.js";
 import {voiceCenter,shotAspect} from "./shotTiming.js";
-import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
+import {bakeWeight,faceAt,loudness,visorAt} from "../ui/cupActing.js";
 import * as T from "three";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {looks} from "../ui/cupLooks.js";
@@ -131,7 +131,7 @@ export function createBayScene(canvas,context,pass,scene=null){
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
       const pose=staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0};
       const talk=heard?Math.min(1,9*loudness(samples,center,2400,6)):0;
-      actor.apply?.(pose,faceAt(title,id,clock,Math.max(talk,pose.chew??0)));
+      actor.apply?.(pose,faceAt(title,id,clock,Math.max(talk,pose.chew??0)),visorAt(title,id,clock));
     });
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;

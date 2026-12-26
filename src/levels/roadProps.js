@@ -146,6 +146,10 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
   }
   // A cantilever holds the scanner above the route between the axles.
   trim(scanner,0,.036,-.44,.54,.072,.39,ink);
+  trim(scanner,0,.076,-.44,.46,.022,.32,metal,.009);
+  trim(scanner,0,.103,-.47,.17,.056,.19,ink);
+  for(const x of [-.174,.174])for(const z of [-.54,-.34])
+    box(scanner,x,.094,z,.63,.72,.63,ink,bolt);
   trim(scanner,0,.89,-.47,.113,1.74,.122,metal);
   trim(scanner,0,.77,-.24,.16,.19,.48,ink);
   trim(scanner,0,.825,0,.906,.609,.269,orange,.061);
@@ -155,34 +159,71 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
   const list=group(scanner,0,1.608,-.22);
   trim(list,0,0,0,.959,.926,.093,ink,.048);
   trim(list,0,0,.048,.902,.86,.028,metal);
-  trim(list,0,.429,.09,.27,.093,.075,orange);
-  const flip=group(scanner,0,.789,.17);
-  trim(flip,0,0,0,.709,.33,.022,ink);
-  const face=print(1024,420,(g,w,h)=>{
-    g.fillStyle="#102536";g.fillRect(0,0,w,h);
-    g.font="900 258px Arial";g.textAlign="center";g.fillStyle="#ffeeac";
-    g.fillText("SOUP",512,313);
+  trim(list,0,.429,.09,.285,.093,.075,metal);
+  trim(list,0,.415,.128,.221,.044,.015,orange,.006);
+  for(const x of [-.084,.084])box(list,x,.417,.14,.34,.34,.34,ink,bolt).rotation.x=Math.PI/2;
+  const flip=group(scanner,0,.789,.194);
+  const face=print(1024,268,(g,w,h)=>{
+    g.fillStyle="#fea637";g.fillRect(0,0,w,h);
+    g.strokeStyle="#351f22";g.lineWidth=12;g.strokeRect(12,12,w-24,h-24);
+    g.font="900 222px Arial Black, Arial";g.textAlign="center";g.fillStyle="#182938";
+    g.fillText("SOUP",512,210,866);
   });
-  page(scanner,0,1.062,.165,.541,.098,face);
+  page(scanner,0,1.037,.166,.411,.103,face);
+  // A recessed split-flap counter with a brushed lip, hinge pins and a
+  // separate telltale. The casing stays still while the card flips.
+  trim(scanner,0,.789,.154,.756,.367,.039,metal,.017);
+  trim(scanner,0,.789,.169,.731,.346,.018,ink,.008);
+  const pilot=trim(scanner,.292,1.034,.168,.082,.037,.021,orange,.009);
+  for(let i=0;i<4;i++)trim(scanner,-.344+i*.03,1.034,.168,.012,.067,.016,metal,.005);
+  for(const x of [-.385,.385])for(const y of [.61,1.045]){
+    box(scanner,x,y,.168,.47,.58,.47,metal,bolt).rotation.x=Math.PI/2;
+    box(scanner,x,y,.176,.023,.004,.004,ink).rotation.z=6*x+y;
+  }
   const digits=(n,color)=>print(960,440,(g,w,h)=>{
-    g.fillStyle="#0b1721";g.fillRect(0,0,w,h);
-    g.fillStyle=color;g.textAlign="center";g.font="900 517px Arial";
-    g.fillText(n,480,406,763);
-    g.fillStyle="#0c1421";g.fillRect(0,216,w,8);
+    const plate=g.createLinearGradient(0,0,0,h);
+    for(const [v,col] of [[0,"#0c1620"],[.09,"#374759"],[.49,"#202e3c"],[.51,"#101b28"],[.9,"#23323d"],[1,"#08121b"]])
+      plate.addColorStop(v,col);
+    g.fillStyle=plate;g.fillRect(0,0,w,h);
+    g.fillStyle=color;g.textAlign="center";g.font="900 468px Arial Black, Arial";
+    for(let i=0;i<2;i++)g.fillText(n[i],240+480*i,390,357);
+    g.fillStyle="#070f19";g.fillRect(0,214,w,12);g.fillRect(474,0,12,h);
+    g.fillStyle="#8296ac";g.fillRect(0,226,w,3);
+    for(const x of [0,446,926])g.fillRect(x,196,34,48);
   });
-  page(flip,0,0,.012,.703,.324,digits("46","#ffce63"));
-  page(flip,0,0,-.012,.703,.324,digits("47","#8bffab")).rotation.x=Math.PI;
-  for(const side of [-1,1])trim(scanner,side*.382,.79,.178,.041,.062,.051,metal);
+  // The top of 46 swings down to uncover 47. Its reverse carries the
+  // bottom of 47, so the moving leaf never cuts through the housing.
+  function half(p,y,z,map,top){
+    const leaf=page(p,0,y,z,.703,.162,map);
+    const uv=leaf.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setY(i,(uv.getY(i)+(top?1:0))/2);
+    return leaf;
+  }
+  const before=digits("46","#ffce63"),after=digits("47","#8bffab");
+  half(scanner,.87,.181,after,true);
+  half(scanner,.708,.181,before,false);
+  half(flip,.081,.001,before,true);
+  half(flip,.081,-.001,after,false).rotation.x=Math.PI;
+  for(const side of [-1,1]){
+    trim(scanner,side*.382,.79,.178,.041,.083,.051,metal);
+    trim(scanner,side*.381,.79,.204,.024,.039,.008,ink,.004);
+  }
   const roster=print(1200,1120,(g,w,h)=>{
     g.fillStyle="#fff5da";g.fillRect(0,0,w,h);g.fillStyle="#17334d";g.fillRect(0,0,w,245);
-    g.font="900 148px Arial";g.textAlign="center";g.fillStyle="#fff7d2";g.fillText("MANIFEST",600,187,1090);
+    g.font="900 141px Arial Black, Arial";g.textAlign="center";g.fillStyle="#fff7d2";g.fillText("MANIFEST",600,188,982);
+    g.fillStyle="#ef8022";g.fillRect(0,243,w,19);
+    g.strokeStyle="#936539";g.lineWidth=3;g.beginPath();g.moveTo(88,266);g.lineTo(88,h);g.stroke();
     const names=[cupPlayerName(), "KAREN","WAYNE","KEVIN"];
     names.forEach((name,i)=>{
       const y=280+i*203;
       g.fillStyle=i===3?"#ffdb80":"#eae3ce";g.fillRect(24,y,1152,184);
-      g.fillStyle="#142d45";g.textAlign="left";g.font="900 135px Arial";g.fillText(name,68,y+141,795);
+      g.fillStyle="#384555";g.beginPath();g.arc(52,y+94,17,0,Math.PI*2);g.fill();
+      g.fillStyle="#142d45";g.textAlign="left";g.font="900 135px Arial";g.fillText(name,124,y+141,790);
       g.strokeStyle="#234255";g.lineWidth=10;g.strokeRect(987,y+32,118,118);
-      if(i<3){g.fillStyle="#0b7049";g.font="bold 170px Arial";g.fillText("✓",970,y+155);}
+      if(i<3){
+        g.strokeStyle="#0b7049";g.lineWidth=23;g.lineCap=g.lineJoin="round";
+        g.beginPath();g.moveTo(990,y+79+i*8);g.lineTo(1037,y+129);g.lineTo(1116-i*7,y+17);g.stroke();
+      }
     });
   });
   page(list,0,0,.064,.864,.808,roster);
@@ -196,10 +237,11 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
   trim(cast.kevin.base,0,.316,-.246,.938,.055,.048,metal);
   for(const x of [-.38,.38])trim(cast.kevin.base,x,.379,-.225,.052,.167,.045,metal);
   const loose=group(cast.kevin.body,-.49,.8,-.47);
-  const check=group(list,.327,-.291,.07);
-  for(const [x,y,w,r] of [[-.025,0,.062,-.81],[.016,.017,.117,.93]]){
-    trim(check,x,y,0,w,.025,.013,0x13734a,.005).rotation.z=r;
-  }
+  // Draw Kevin's tick from the left edge of the box in two pen strokes.
+  const tickStart=group(list,.278,-.286,.07),tickEnd=group(list,.312,-.32,.07);
+  tickStart.rotation.z=-Math.PI/4;tickEnd.rotation.z=.955;
+  trim(tickStart,.024,0,0,.049,.019,.006,0x0b7049,.003);
+  trim(tickEnd,.052,0,0,.105,.019,.006,0x0b7049,.003);
   for(const side of [-1,1]){
     const edge=side*4.17;
     box(world,edge,2.5,1.24,2.11,5,.31,0x254965);
@@ -241,8 +283,13 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
       beam.material.opacity=.42*crossing;
       glow.intensity=pass>=3?.195*crossing:0;
       emitter.material.emissive.setHex(s.t<7.5?0xde2032:0x37ff75);
-      flip.rotation.x=-Math.PI*s.flip;
-      check.scale.setScalar(s.tick);
+      flip.rotation.x=Math.PI*s.flip;
+      pilot.material.emissive.setHex(s.tally===47?0x37ff75:0xf16c13);
+      pilot.material.color.copy(pilot.material.emissive);
+      tickStart.scale.x=Math.min(1,3*s.tick);
+      tickEnd.scale.x=Math.max(0,(3*s.tick-1)/2);
+      tickStart.visible=tickStart.scale.x>0;
+      tickEnd.visible=tickEnd.scale.x>0;
       loose.rotation.z=.33*s.rattle;
       if(pass>=3){
         bayLight.intensity=9+1.24*s.door;

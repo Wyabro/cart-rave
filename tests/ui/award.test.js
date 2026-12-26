@@ -10,7 +10,7 @@ vi.mock("howler",()=>({Howler:{ctx:{state:"running",decodeAudioData:async durati
 
 it.each([true,false])("seeks each cut and the reveal in reverse, steady %s",steady=>{
   const stage=directAward(steady);
-  const times=[0,.7,2.12,4,4.53,5,5.19,6.04,7.57,8,8.56,9.55,10.98,12];
+  const times=[0,.7,2.12,4,4.53,5,5.19,5.7,6.04,6.82,7.57,8,8.56,9.55,10.98,12];
   const states=times.map(stage.renderAt);
   for(const state of states.reverse()){
     const fresh=directAward(steady);
@@ -22,6 +22,10 @@ it.each([true,false])("seeks each cut and the reveal in reverse, steady %s",stea
   expect(stage.renderAt(8.1).react).toBeGreaterThan(.9);
   expect(stage.renderAt(8.44).back).toBe(0);
   expect(stage.renderAt(9.55).back).toBe(1.93);
+  expect(stage.renderAt(5.7).falter).toBe(steady?0:1);
+  expect(stage.renderAt(6.82).buff).toBeCloseTo(steady?0:.032);
+  expect(stage.renderAt(7.91).startle).toBe(steady?0:1);
+  expect(stage.renderAt(8.44)).toMatchObject({buff:0,startle:0,falter:0});
   stage.dispose();
 });
 

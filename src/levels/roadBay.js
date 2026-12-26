@@ -51,9 +51,10 @@ function build({world,own,group,box,cast,pass,signal}){
   return {ready,
     poses:s=>({
       player:[-1.31,-2.57,Math.PI,0],karen:[1.34,-2.89,Math.PI,0],
-      wayne:[1.57,-.47,Math.PI,s.check],kevin:[-1.48,s.z,Math.PI,s.duck+.028*s.rattle],
+      wayne:[1.57,-.47,Math.PI,s.check-.049*s.tap],kevin:[-1.48,s.z,Math.PI,s.duck+.028*s.rattle],
     }),
-    acting:(id,s)=>({travel:id==="kevin"?-s.enter:0,glance:id==="wayne"?s.eyes:id==="kevin"?s.sway*3:0}),
+    acting:(id,s)=>({travel:id==="kevin"?-s.enter:0,glance:id==="wayne"?s.eyes:id==="kevin"?s.sway*3:0,
+      adjust:id==="wayne"?.045*s.tap:0}),
     pose(s,rim){
       props?.pose(s,rim);
       door.position.y=s.door;truck.rotation.z=s.tip;

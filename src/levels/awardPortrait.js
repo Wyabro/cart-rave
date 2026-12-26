@@ -12,19 +12,33 @@ export function awardPortrait({frame,cast,rig,mount,own,renderer}){
   const canvas=document.createElement("canvas");
   canvas.width=1800;canvas.height=1200;
   const g=canvas.getContext("2d");
-  g.fillStyle="#123754";g.fillRect(0,0,1800,1200);
-  for(let i=0;i<32;i++){
-    g.save();g.translate(950,675);g.rotate(i*Math.PI/16);
-    g.beginPath();g.moveTo(0,0);g.lineTo(1700,-90);g.lineTo(1700,90);
-    g.fillStyle="#1e5170";g.fill();g.restore();
+  const halo=g.createRadialGradient(1130,770,60,1130,770,1140);
+  halo.addColorStop(0,"#17818e");halo.addColorStop(.58,"#14456d");halo.addColorStop(1,"#101f45");
+  g.fillStyle=halo;g.fillRect(0,0,1800,1200);
+  for(let i=0;i<28;i++){
+    g.save();g.translate(1130,770);g.rotate(i*Math.PI/14);
+    g.beginPath();g.moveTo(0,0);g.lineTo(1700,-94);g.lineTo(1700,94);
+    g.fillStyle="#60ede31f";g.fill();g.restore();
   }
-  g.fillStyle="#09243b";g.fillRect(0,0,1800,213);
-  g.fillStyle="#ffca61";g.fillRect(0,206,1800,9);
-  g.textAlign="center";g.font="900 124px Arial";
-  g.fillText("EMPLOYEE OF THE MONTH",900,157,1660);
-  for(const x of [210,1470]){
-    g.font="bold 116px Arial";g.fillText("★",x,500);
-    g.font="bold 56px Arial";g.fillText("★",x-117,402);g.fillText("★",x+117,402);
+  const foil=g.createLinearGradient(0,0,0,197);
+  foil.addColorStop(0,"#d79439");foil.addColorStop(.27,"#fff4be");
+  foil.addColorStop(.55,"#ffdb72");foil.addColorStop(.76,"#f6ac37");foil.addColorStop(1,"#ffe48a");
+  g.fillStyle="#0d2343";g.fillRect(0,0,1800,198);
+  g.fillStyle=foil;
+  for(const y of [10,181])g.fillRect(0,y,1800,7);
+  g.textAlign="center";g.font="900 130px Arial Black, Arial";
+  g.save();g.transform(1,0,-.095,1,11,0);
+  g.fillStyle="#692b28";g.fillText("EMPLOYEE OF THE MONTH",904,154,1510);
+  g.fillStyle=foil;g.fillText("EMPLOYEE OF THE MONTH",900,146,1510);g.restore();
+  for(const [x,y,r] of [[68,97,48],[1732,97,48],[195,339,26],[1195,355,43],
+    [1285,290,19],[1711,609,32],[1658,684,14],[1138,943,22]]){
+    g.fillStyle=foil;
+    g.beginPath();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,k=i%2?r*.28:r;
+      g.lineTo(x+k*Math.cos(a),y+k*Math.sin(a));
+    }
+    g.closePath();g.fill();
   }
   const backdrop=own(new T.CanvasTexture(canvas));
   backdrop.colorSpace=T.SRGBColorSpace;

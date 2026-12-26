@@ -1,10 +1,11 @@
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {awardPortrait,awardGlass} from "./awardPortrait.js";
-import {lettering} from "./produceProps.js";
+import {fruitNest,lettering} from "./produceProps.js";
 import * as T from "three";
 import {createBayScene} from "./principle.js";
 import {directAward,awardBeats} from "../ui/awardShots.js";
 import {displayBananas} from "./displayBananas.js";
+import {surface} from "./opening-prints.js";
 
 export function createAward(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass,{name:"award",direct:directAward,beats:awardBeats,build});
@@ -25,14 +26,62 @@ function build({world,own,group,box,cast,pass}){
   }
   const cream=0xffe9be,black=0x231921;
   rounded(frame,0,0,0,1.38,.95,.082,.035,brass);
-  rounded(frame,0,0,.042,1.29,.86,.022,.01,0x553129);
+  const backing=rounded(frame,0,0,.042,1.29,.86,.022,.01,0x654439);
+  if(pass>=4){
+    const board=document.createElement("canvas");
+    board.width=board.height=768;
+    surface(board.getContext("2d"),"paint");
+    backing.material.map=backing.material.bumpMap=lettering(board,own);
+    backing.material.bumpScale=.002;
+  }
   for(const x of [-.52,.52])for(const y of [-.38,.38]){
     rounded(frame,x,y,.058,.052,.09,.012,.005,black);
     drum(frame,x,y,.065,.012,.008,brass).rotation.x=Math.PI/2;
+    rounded(frame,x,y,.069,.016,.003,.002,.0008,black).rotation.z=x+y;
   }
   rounded(frame,0,-.28,.071,.19,.29,.046,.02,navy);
   rounded(frame,0,-.34,.1,.15,.045,.035,.015,brass);
   rounded(frame,0,0,-.043,1.302,.873,.026,.012,navy);
+  if(pass>=3){
+    // Beaded champagne-gold trim inside the brushed outer frame.
+    for(const side of [-1,1]){
+      rounded(frame,0,side*.422,-.056,1.274,.009,.011,.004,brass);
+      rounded(frame,side*.631,0,-.056,.009,.845,.011,.004,brass);
+    }
+    // A pleated prize ribbon pinned to the left rail, in front of the glass.
+    const prize=group(frame,.623,.032,-.068);
+    prize.rotation.y=Math.PI;
+    const tail=new T.Shape();
+    tail.moveTo(-.03,0);tail.lineTo(-.03,-.205);tail.lineTo(0,-.176);
+    tail.lineTo(.03,-.205);tail.lineTo(.03,0);tail.closePath();
+    const satin=own(new T.ShapeGeometry(tail));
+    for(const side of [-1,1]){
+      const ribbon=box(prize,side*.012,0,side*.001,1,1,1,side>0?0xc21b48:0xa0103e,satin);
+      ribbon.material.side=T.DoubleSide;
+      ribbon.rotation.z=side*.26;
+    }
+    const pleats=[];
+    for(let i=0;i<40;i++){
+      pleats.push(0,0,.02);
+      for(const j of [i,i+1]){
+        const angle=Math.PI*j/20,r=j%2?.091:.101;
+        pleats.push(r*Math.cos(angle),r*Math.sin(angle),j%2?.004:.013);
+      }
+    }
+    const silk=own(new T.BufferGeometry());
+    silk.setAttribute("position",new T.Float32BufferAttribute(pleats,3));silk.computeVertexNormals();
+    box(prize,0,0,0,1,1,1,0xe72051,silk).material.side=T.DoubleSide;
+    drum(prize,0,0,.021,.061,.01,brass).rotation.x=Math.PI/2;
+    drum(prize,0,0,.026,.051,.006,navy).rotation.x=Math.PI/2;
+    const star=new T.Shape();
+    star.moveTo(0,.045);
+    for(let i=1;i<10;i++){
+      const a=i*Math.PI/5,r=i%2?.02:.045;
+      star.lineTo(r*Math.sin(a),r*Math.cos(a));
+    }
+    star.closePath();
+    box(prize,0,0,.03,1,1,1,0xffce50,own(new T.ShapeGeometry(star)));
+  }
   box(frame,0,-.59,0,.079,.92,.079,navy);
   box(frame,0,-1.03,0,.72,.08,.43,navy);
   const clipboard=group(world,.614,.81,1.55);
@@ -51,6 +100,12 @@ function build({world,own,group,box,cast,pass}){
   for(const y of [-.72,-.17,-.5])drum(stand,0,y,0,.112,.041,brass);
   drum(stand,0,-.094,0,.236,.098,brass);
   drum(stand,0,-.026,0,.215,.063,0x124337);
+  if(pass>=2){
+    stand.add(fruitNest(own));
+    for(const y of [-.135,-.06,-.016]){
+      drum(stand,0,y,0,y===-.016?.221:.244,.011,y===-.06?navy:brass);
+    }
+  }
   const mount=group(stand);
   mount.rotation.y=Math.PI/2;
   const fruit=displayBananas(mount,own,group,pass);
@@ -73,6 +128,11 @@ function build({world,own,group,box,cast,pass}){
       drum(roller,0,side*.151,0,.112,.023,0x16939a);
       drum(roller,0,side*.169,0,.065,.015,brass);
       drum(fork,0,side*.226,0,.024,.012,black);
+      drum(fork,0,side*.234,0,.018,.007,brass);
+      rounded(fork,0,side*.238,0,.029,.002,.005,.001,navy).rotation.y=side*.71;
+      drum(fork,0,side*.174,0,.054,.009,navy);
+      drum(carriage,0,side*.089,0,.068,.023,brass);
+      drum(carriage,0,side*.104,0,.066,.01,black);
     }
     rounded(fork,0,0,.463,.085,.39,.085,.024,navy);
     drum(fork,0,0,0,.031,.406,black);
@@ -99,6 +159,12 @@ function build({world,own,group,box,cast,pass}){
     for(const y of [-.173,.173]){
       drum(fork,0,y,.463,.064,.026,brass);
     }
+    drum(rig,-1.425,1.646,-.729,.067,.038,navy);
+    drum(rig,-1.425,1.67,-.729,.05,.016,brass);
+    for(const side of [-1,1]){
+      drum(clipboard,.080*side,.26,.057,.008,.015,brass).rotation.x=Math.PI/2;
+      rounded(clipboard,.080*side,.26,.065,.011,.002,.002,.0005,navy).rotation.z=side*.45;
+    }
   }
   const light=new T.SpotLight(0x168fff,0,6,.37,.76);
   light.position.set(-1.2,2.9,3.45);
@@ -114,8 +180,11 @@ function build({world,own,group,box,cast,pass}){
     g.fillText("PERFORMANCE",512,219,910);
     for(let i=0;i<5;i++){
       g.fillStyle="#b0c6be";g.fillRect(92,320+107*i,830,9);
-      g.fillStyle="#168066";g.fillRect(100,351+107*i,435+65*i,47);
-      g.font="bold 80px Arial";g.fillText("✓",864,404+107*i);
+      const y=352+107*i;
+      g.fillStyle="#dfcda5";g.fillRect(100,y,652,47);
+      g.fillStyle="#168066";g.fillRect(100,y,389+65*i,47);
+      g.strokeStyle="#305271";g.lineWidth=6;g.strokeRect(818,y-9,66,66);
+      g.font="bold 86px Arial";g.fillText("✓",866,y+50);
     }
     const map=lettering(paper,own);
     for(const side of [-1,1]){
@@ -130,15 +199,18 @@ function build({world,own,group,box,cast,pass}){
     },
     poses:s=>({
       gary:[0,-s.back,Math.PI,.045+s.read*.089],
-      player:[3.24,1.79,1.37,.106-.17*s.raise+.05*s.follow],
+      player:[3.24,1.79,1.37,.106-.17*s.raise+.05*s.follow+.065*s.falter],
       wayne:[-2.51,-.13,3.35,.124-.23*s.react],
     }),
-    acting:(id,s)=>({travel:id==="gary"?-s.back:0,glance:id==="player"?.45*s.follow:id==="gary"?-.26*s.read:.35*s.react}),
+    acting:(id,s)=>({travel:id==="gary"?-s.back:0,
+      glance:id==="player"?.45*s.follow:id==="gary"?-.26*s.read:.35*s.react,
+      adjust:id==="wayne"?.029*s.startle:id==="player"?-.046*s.falter:0}),
     pose(s,rim){
       if(glass)glass.offset.x=.89-1.78*s.shine;
       carriage.position.y=1.196+.255*s.stroke;
       fork.position.x=-.019-.018*s.stroke;
       rig.position.x=-.15*Math.min(1,s.back*6);
+      fruit[4].rotation.z=-s.buff;
 
       roller.rotation.y=s.turn;
       rim.position.set(-2.6+3.8*s.sweep,1.9,2.85);

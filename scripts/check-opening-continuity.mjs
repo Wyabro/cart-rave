@@ -2,6 +2,8 @@ import {build,preview} from "vite";
 import {chromium} from "playwright";
 import {mkdir,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
+import {createCupRun} from "../src/progression/cupRun.js";
+import {createCupMemories} from "../src/progression/cupMemories.js";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
@@ -57,17 +59,28 @@ async function run(mode){
         if(mode==="second")for(const result of profile.run.results)result.order=["wayne","player","karen","kevin"];
         if(!first||mode==="retry")profile.gary={starts:1,phase:1,losses:1,wins:0,active:false,cleanWin:false,bananaKO:false};
       }
-      if((zeroTolerance||late)&&mode!=="return")profile.lateSeen=true;
+      if(zeroTolerance&&mode!=="return")profile.lateSeen=true;
+      // A Gary win now starts two consecutive scenes. For a shelf replay
+      // use a returning employee who has already seen both, still on Ch. 1.
+      if(manager&&(cue==="victory"||late&&mode!=="return")){
+        profile.lateSeen=true;
+        profile.chapter=1;
+        profile.second={openingSeen:true,run:createCupRun("roof","medium","greg"),memories:createCupMemories("greg")};
+      }
       const raw=JSON.stringify({version:2,revision:3,data:profile});
       await p.evaluate(raw=>localStorage.cartRaveCupSaveA=raw,raw);
       await enter();
       if(late&&mode==="return"){
         await p.waitForSelector('#cr-cup-scene[data-shot="trophy"]');
         await p.keyboard.press("Escape");
+        await p.waitForSelector('#cr-cup-scene[data-scene="zeroTolerance"]');
+        await p.keyboard.press("Escape");
         await p.waitForSelector("#cr-break-room[open]");
+        await p.click('[data-chapter="1"]');
+        await p.waitForSelector('[data-chapter="2"]');
         await p.click("[data-cinematics]");
         await p.waitForSelector('[data-replay="late"]');
-        assert.equal(await p.evaluate(()=>window.opens),1);
+        assert.equal(await p.evaluate(()=>window.opens),2);
         assert.deepEqual(errors,[]);
         console.log("return passed");return {first:true};
       }

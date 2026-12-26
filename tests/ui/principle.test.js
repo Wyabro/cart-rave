@@ -42,10 +42,17 @@ it("waits for bumper contact before Dennis moves",()=>{
   const stage=directPrinciple();
   for(let i=0;i<=600;i++){
     const s=stage.renderAt(i/30);
-    if(s.settle>0)expect(s.compression).toBeGreaterThan(0);
+    if(s.settle>0||s.rock!==0)expect(s.compression).toBeGreaterThan(0);
     expect(s.x+.98).toBeLessThanOrEqual(1.25+s.compression+.00001);
   }
   expect(stage.renderAt(20).settle).toBe(1);
+  expect(stage.renderAt(18.2).rock).toBe(0);
+  expect(stage.renderAt(17.81).rock).toBeLessThan(0);
+  expect(stage.renderAt(17.59).rock).toBeGreaterThan(0);
+  const steady=directPrinciple(true);
+  expect(steady.renderAt(17.59).rock).toBe(0);
+  expect(steady.renderAt(17.87).settle).toBe(1);
+  steady.dispose();
   stage.dispose();
 });
 it("unlocks the replay after Match 1 and keeps the short retry",()=>{

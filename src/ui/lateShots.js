@@ -9,7 +9,7 @@ export function lateShots(){
 }
 
 export function directLate(steady=false){
-  const tl=gsap.timeline({paused:true}),beats=lateShots(),c={drop:0,rock:0,pan:0,feed:0,look:0,sink:0,tick:0,turn:0,shine:0};
+  const tl=gsap.timeline({paused:true}),beats=lateShots(),c={drop:0,rock:0,pan:0,feed:0,look:0,sink:0,tick:0,turn:0,shine:0,settle:0};
   for(const b of beats)tl.addLabel(b.id,b.startSec);
   function track(k,start,duration,ease="sine.inOut"){
     c[k]=0;
@@ -19,6 +19,8 @@ export function directLate(steady=false){
   track("pan",1.85,2.15);track("feed",4.04,.87);
   track("look",6.21,.41);track("sink",7.11,.71);track("tick",8.82,.078);
   track("turn",9.37,.53,"power2.inOut");track("shine",0,1.79);
+  // Kevin rolls back first. Only the basket takes a second to catch up.
+  if(!steady)track("settle",7.42,.56,"back.out(2.2)");
   function renderAt(time){
     const t=Math.max(0,Math.min(10,time));tl.totalTime(t,true);
     const {_gsap,...state}=/** @type {typeof c & {_gsap?:unknown}} */(c);

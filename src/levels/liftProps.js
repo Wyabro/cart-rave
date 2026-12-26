@@ -2,6 +2,7 @@ import {loadPreviewCartGltf,preparePreviewCartGltf,disposePreviewCartGltf} from 
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {lettering} from "./produceProps.js";
+import {bindStageFace} from "../carts/cartFace.js";
 
 export function liftProps({own,box,group,signal},hall,button,set){
   const dark=0x152235,iron=0x65788a,orange=0xff7327,cream=0xffefbf;
@@ -16,41 +17,77 @@ export function liftProps({own,box,group,signal},hall,button,set){
     if(col===iron){mesh.material.metalness=.63;mesh.material.roughness=.28;}
     return mesh;
   }
-  function print(p,x,y,z,w,h,text,bg,fg){
+  function print(p,x,y,z,w,h,text,bg,fg,caution=false){
     const c=document.createElement("canvas");c.width=1024;c.height=Math.round(1024*h/w);
     const g=c.getContext("2d");g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
-    g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";g.font="900 "+c.height*.73+"px Arial";
-    g.fillText(text,512,c.height*.54,940);
+    const enamel=g.createLinearGradient(0,0,0,c.height);
+    enamel.addColorStop(0,"#ffffff52");enamel.addColorStop(.48,"#fff0");enamel.addColorStop(.5,"#12093124");enamel.addColorStop(1,"#18081158");
+    g.fillStyle=enamel;g.fillRect(0,0,1024,c.height);
+    if(caution){
+      g.fillStyle="#ffcb42";
+      for(const x of [0,938]){
+        g.fillRect(x,0,86,c.height);
+        g.fillStyle="#151824";
+        for(let i=-1;i<4;i++){
+          const y=i*78;
+          g.beginPath();g.moveTo(x,y);g.lineTo(x+86,y-44);g.lineTo(x+86,y-5);g.lineTo(x,y+39);g.fill();
+        }
+        g.fillStyle="#ffcb42";
+      }
+      g.strokeStyle="#fff1c8";g.lineWidth=4;g.strokeRect(97,10,830,c.height-20);
+    }else{
+      g.strokeStyle="#fffbdf99";g.lineWidth=9;g.strokeRect(15,15,994,c.height-30);
+    }
+    g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";g.font="900 "+c.height*(caution?.59:.66)+"px Arial Black, Arial";
+    g.fillText(text,512,c.height*.54,caution?785:906);
     const plane=box(p,x,y,z,w,h,1,0xffffff,own(new T.PlaneGeometry()));
     plane.material.map=lettering(c,own);
     plane.material.emissiveMap=plane.material.map;
     plane.material.emissive.setHex(0xffffff);
-    plane.material.emissiveIntensity=.58;
+    plane.material.emissiveIntensity=caution?.24:.48;
     return plane;
   }
   // Bumper-height assistance station. The original lift switch sits in a sprung bezel.
   button.rotation.y=Math.PI;
   pad(button,0,.105,0,.68,.21,.53,iron,.06);
   pad(button,0,.67,0,.25,1.21,.22,dark);
-  pad(button,0,1,0,.58,.92,.26,orange,.036);
+  const shell=pad(button,0,1,0,.58,.92,.26,orange,.036);
+  shell.material.roughness=.36;shell.material.metalness=.22;
   pad(button,0,1,.115,.506,.83,.053,dark);
-  const legend=group(button,-.292,1.26,0);
-  legend.rotation.y=-Math.PI/2;
-  const help=print(legend,0,0,.002,.198,.103,"HELP","#ac1521","#ffffff");
-  for(const x of [-.21,.21])for(const y of [.64,1.106])tube(button,[x,y,.14],[x,y,.158],.022,iron);
-  tube(button,[0,.866,.14],[0,.866,.183],.212,iron);
-  tube(button,[0,.866,.181],[0,.866,.195],.18,0xffd642);
-  const call=set.panel.emergencyButton;
-  button.add(call);call.scale.set(1.74,1.46,1.74);
-  const status=pad(button,0,1.475,0,.27,.076,.119,0xee3311);
-  const shut=print(legend,0,0,.002,.21,.105,"CLOSE","#054448","#ffffff");
-  for(const y of [.637,1.395]){
-    for(const x of [-.109,.109])tube(button,[-.291,y,x],[-.305,y,x],.015,iron);
+  // A stamped service panel with a rubber gasket and raised louvers.
+  // Both sides of the upright are visible across the two close-ups.
+  pad(button,-.29,1,0,.015,.835,.218,dark,.007);
+  pad(button,-.298,1,0,.011,.814,.198,iron,.005);
+  pad(button,-.306,.859,0,.011,.29,.164,dark,.005);
+  for(let j=0;j<5;j++){
+    const fin=pad(button,-.312,.752+j*.052,0,.019,.028,.146,iron,.007);
+    fin.rotation.z=-.29;fin.material.metalness=.55;
   }
-  for(let j=0;j<5;j++)pad(button,-.293,.769+j*.047,0,.014,.021,.143,dark,.006);
+  const legend=group(button,-.32,1.26,0);
+  legend.rotation.y=-Math.PI/2;
+  const help=print(legend,0,0,.002,.21,.099,"HELP","#ae1021","#ffffff");
+  for(const x of [-.21,.21])for(const y of [.64,1.106])tube(button,[x,y,.14],[x,y,.158],.022,iron);
+  tube(button,[0,.866,.14],[0,.866,.186],.212,iron);
+  tube(button,[0,.866,.182],[0,.866,.201],.181,0xffd642);
+  const call=set.panel.emergencyButton;
+  own(call.geometry);own(call.material);
+  button.add(call);call.scale.set(1.74,1.46,1.74);
+  const grip=group(button,0,.866,0);
+  for(const z of [-.027,-.012,.003,.018]){
+    tube(grip,[0,0,z],[0,0,z+.006],.169,dark);
+  }
+  pad(button,0,1.461,0,.336,.039,.16,dark);
+  const status=pad(button,0,1.494,0,.27,.062,.119,0xee3311);
+  const shut=print(legend,0,0,.002,.21,.099,"CLOSE","#006255","#ffffff");
+  for(const y of [.637,1.382])for(const z of [-.065,.065]){
+    tube(button,[-.302,y,z],[-.311,y,z],.019,dark);
+    tube(button,[-.311,y,z],[-.315,y,z],.014,iron);
+    box(button,-.316,y,z,.003,.004,.022,dark).rotation.x=.54+y+z;
+  }
   for(const z of [.148,.184])tube(button,[0,.866,z],[0,.866,z+.008],.201,dark);
-  pad(button,-.294,1.26,0,.008,.15,.247,dark);
-  legend.position.x=-.301;
+  pad(button,-.308,1.26,0,.025,.144,.243,dark,.012);
+  pad(button,-.309,1.098,0,.019,.062,.166,dark,.009);
+  const indicator=pad(button,-.321,1.098,0,.007,.027,.125,0x181c2e,.003);
   // Recessed service bay behind the press. Keep the floor clear of extra controls.
   pad(hall,0,1.8,-3.44,13,3.6,.16,0x243348);
   for(let j=-6;j<=6;j++){
@@ -64,7 +101,7 @@ export function liftProps({own,box,group,signal},hall,button,set){
     box(hall,x,.009,-1.54,.077,.016,3.09,0xe9ae42);
   }
   const opposite=legend.clone();
-  opposite.position.x=.301;
+  opposite.position.x=-legend.position.x;
   opposite.rotation.y=Math.PI/2;
   button.add(opposite);
   for(const child of [...button.children]){
@@ -82,14 +119,15 @@ export function liftProps({own,box,group,signal},hall,button,set){
   pad(press,0,2.585,.14,3.36,.65,1.89,0xb31e2b);
   pad(press,0,1.91,0,2.643,.216,1.94,dark);
   pad(press,0,.14,0,2.72,.28,2.22,iron);
-  print(press,0,2.585,1.093,3.13,.54,"CART RECYCLING","#991423","#fff7e0");
+  pad(press,0,2.585,1.094,3.19,.584,.059,dark,.026);
+  print(press,0,2.585,1.126,3.077,.477,"CART RECYCLING","#92121d","#fff7e0",true);
   const glow=new T.PointLight(0xffcf92,3.7,3);
   glow.position.set(0,1.68,1.28);
   press.add(glow);
   for(const side of [-1,1]){
     const x=side*1.486;
     pad(press,x,1.29,1,.184,1.88,.04,dark);
-    for(const y of [.21,2.15,2.82])tube(press,[x,y,.982],[x,y,1.123],.049,iron);
+    for(const y of [.21,2.15])tube(press,[x,y,.982],[x,y,1.123],.049,iron);
     for(let j=0;j<5;j++)pad(press,x,1.26+j*.142,1.03,.11,.069,.032,iron,.011);
     pad(press,x,.774,1.033,.088,.593,.042,0xff3817).material.emissive.setHex(0xff2112);
     tube(press,[side*.99,2.09,.72],[side*.99,2.39,.72],.162,dark);
@@ -101,15 +139,33 @@ export function liftProps({own,box,group,signal},hall,button,set){
     for(let j=-5;j<=5;j++)box(press,j*.228,y,z+.017,.121,.186,.015,dark).rotation.z=-.49;
   }
   for(let j=-4;j<=4;j++)tube(press,[-1.3,.243,j*.21],[1.3,.243,j*.21],.066,iron);
-  let cart;
+  // The captive cart stays on its rollers. Paint all four contact points
+  // and the basket shadow onto one surface aligned with its wheelbase.
+  const yaw=2.14,falloff=document.createElement("canvas");
+  falloff.width=512;falloff.height=384;
+  const paint=falloff.getContext("2d"),shadow=paint.createRadialGradient(0,0,.14,0,0,1);
+  shadow.addColorStop(0,"#070916ee");shadow.addColorStop(1,"#07091600");
+  function ground(x,z,w,d){
+    paint.save();paint.translate(256+200*x,192+200*z);paint.scale(w*100,d*100);
+    paint.fillStyle=shadow;paint.fillRect(-1,-1,2,2);paint.restore();
+  }
+  ground(0,0,2.42,1.84);
+  for(const x of [-.509,.509])for(const z of [-.393,.366])
+    ground(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),.42,.42);
+  const contact=box(press,0,.313,0,2.56,1.92,1,0xffffff,own(new T.PlaneGeometry()));
+  contact.rotation.x=-Math.PI/2;
+  Object.assign(contact.material,{transparent:true,depthWrite:false,map:lettering(falloff,own)});
+  let cart,react;
   const ready=loadPreviewCartGltf("rave","silverMirror").then(model=>{
     if(signal.aborted)return disposePreviewCartGltf(model);
     cart=model;
     preparePreviewCartGltf(model,"rave",0xf7c344,"classic");
     model.scale.setScalar(.546);
-    model.position.set(0,.28+1.26*.546,0);
-    model.rotation.y=2.14;
+    model.position.set(0,.309+1.26*.546,0);
+    model.rotation.y=yaw;
     press.add(model);
+    model.updateMatrixWorld(true);
+    react=bindStageFace(model);
   });
   const bucket=group(hall,-1.14,0,.083);
   const drum=box(bucket,0,.363,0,1,1,1,0xffb619,own(new T.CylinderGeometry(.35,.269,.606,40,1,true)));
@@ -159,8 +215,12 @@ export function liftProps({own,box,group,signal},hall,button,set){
     help.visible=opposite.children[0].visible=!closing;
     shut.visible=opposite.children[1].visible=closing;
     call.position.set(0,.866,.279-Math.max(0,s.press+s.shut-.31));
+    grip.position.z=call.position.z;
     call.material.color.setHex(closing?0x17b799:0xd62828);
     call.material.emissive.setHex(closing?0x13ffc1:0xff2218);
     status.material.emissive.setHex(closing?(s.close>.8?0x49ff8d:0x082726):s.elevator.emergencyLit?0xff3912:0x300000);
+    indicator.material.emissive.copy(status.material.emissive);
+    // The trapped employee notices the open doors. The press never moves.
+    if(hall.visible)react?.({fall:s.realization},.44-s.realization*.76);
   }};
 }

@@ -44,6 +44,12 @@ it("rolls one can through the reader before Wayne signs off",()=>{
   expect(at(13).camera).toEqual(at(11.23).camera);
   expect(at(7.5)).toMatchObject({canX:0,tally:46});
   expect(at(7.66)).toMatchObject({tally:47,tick:0});
+  expect(at(7.66).flip).toBeCloseTo(.5);
+  expect(at(7.865).flip).toBeLessThan(at(7.81).flip);
+  expect(at(8.04)).toMatchObject({flip:1,tap:0});
+  expect(at(8.136).tap).toBe(1);
+  expect(at(8.267).tap).toBeLessThan(0);
+  expect(at(8.53).tap).toBe(0);
   expect(at(9.41).tick).toBe(1);
   expect(at(12.25).door).toBe(0);
   stage.dispose();

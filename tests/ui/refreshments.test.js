@@ -12,7 +12,7 @@ vi.mock("howler",()=>({Howler:{ctx:{state:"running",decodeAudioData:async durati
 
 it.each([[false,true],[false,false],[true,false]])("seeks the tray and focus in either direction, steady %s flashes %s",(steady,flashes)=>{
   const stage=directRefreshments(steady,flashes);
-  const times=[0,.01,1.05,4,4.43,5,5.54,6.72,6.8,8,8.78,9.35,9.69,10.55,11.52,12];
+  const times=[0,.01,1.05,4,4.24,4.43,5,5.26,5.54,6.72,6.8,8,8.21,8.78,9.35,9.69,10.55,11.52,12];
   const frames=times.map(stage.renderAt);
   for(const f of frames.reverse()){
     const fresh=directRefreshments(steady,flashes);
@@ -28,6 +28,13 @@ it.each([[false,true],[false,false],[true,false]])("seeks the tray and focus in 
   }
   expect(at(6.8).camera).not.toEqual(at(4.43).camera);
   expect(at(5.54).serve).toBeGreaterThan(0);
+  expect(at(5.26).tray).toBeCloseTo(steady?0:-.058);
+  expect(at(5.56).tray).toBeCloseTo(steady?0:.024);
+  expect(at(6.8).tray).toBe(0);
+  expect(at(4.24).doubleTake).toBeGreaterThan(0);
+  expect(at(8).doubleTake).toBeLessThan(0);
+  expect(at(8.21).doubleTake).toBeGreaterThan(0);
+  expect(at(8.78).doubleTake).toBe(0);
   expect(at(6.8).serve).toBeGreaterThan(5);
   expect(at(8.75).look).toBeGreaterThan(0);
   expect(focusMark("refreshments",at(8.78))[0]).toBeLessThan(focusMark("refreshments",at(9.67))[0]);

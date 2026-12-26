@@ -29,7 +29,7 @@ function build(kit){
   }
   return {
     poses(s){
-      return {gary:[-2,s.z,Math.PI,s.pride+s.shock],
+      return {gary:[-2,s.z,Math.PI,s.pride+s.shock+s.recoil],
         kevin:[-1.23+.19*s.nudge,3.88-.26*s.nudge+s.escape,-.16-.22*s.nudge,s.chew*.034-s.gulp*.093],
         player:[1.1,3.75,0,s.down],wayne:[-4,2.95,-.32,0],karen:[4.04,3.75,.19,0]};
     },
