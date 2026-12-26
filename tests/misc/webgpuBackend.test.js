@@ -445,4 +445,108 @@ it("requests warm-up pipelines together and waits for all of them", async () => 
   releases[1]();
   await compiling;
   expect(done).toBe(true);
+  composer.dispose();
+});
+
+it("handles compilePipelines fallback, empty pending, and rejected pipelines safely", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const baseOpts = {
+    width: 1280, height: 720, pixelRatio: 1, fxaaEnabled: false,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 1.05 },
+    bloomScale: 0.5, bloomStrengthMul: 1,
+    arcadeCfg: { aberration: 0, scanlineDensity: 0, vignette: 0 },
+    bloomEnabled: true, arcadeEnabled: true,
+  };
+
+  // Fallback when private Three.js internals are missing.
+  const minimalRenderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    getDrawingBufferSize: size => size.set(1280, 720),
+    setSize: vi.fn(),
+    setPixelRatio: vi.fn(),
+    dispose: vi.fn(),
+  };
+  const fallbackPipe = createWebGpuPipeline(minimalRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(), baseOpts);
+  const ran = vi.fn();
+  await expect(fallbackPipe.composer.compilePipelines([ran, ran])).resolves.toBeUndefined();
+  expect(ran).toHaveBeenCalledTimes(2);
+  fallbackPipe.composer.dispose();
+
+  // Empty pending returns immediately without creating a 60s timeout.
+  const emptyCreate = vi.fn();
+  const emptyRenderer = {
+    ...minimalRenderer,
+    backend: { createRenderPipeline: emptyCreate },
+    _nodes: { nodeFrame: { update: vi.fn() } },
+  };
+  const emptyPipe = createWebGpuPipeline(emptyRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(), baseOpts);
+  const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
+  try {
+    await expect(emptyPipe.composer.compilePipelines([() => emptyRenderer.backend.createRenderPipeline({}, null)])).resolves.toBeUndefined();
+    expect(timeoutSpy).not.toHaveBeenCalled();
+  } finally {
+    timeoutSpy.mockRestore();
+    emptyPipe.composer.dispose();
+  }
+
+  // One rejected pipeline must not abort waiting for the rest or throw.
+  let releaseSecond;
+  let callIndex = 0;
+  const partialRenderer = {
+    ...minimalRenderer,
+    backend: {
+      createRenderPipeline: vi.fn((_obj, promises) => {
+        callIndex += 1;
+        promises?.push(callIndex === 1
+          ? Promise.reject(new Error("shader failed"))
+          : new Promise(resolve => { releaseSecond = resolve; }));
+      }),
+    },
+    _nodes: { nodeFrame: { update: vi.fn() } },
+  };
+  const partialPipe = createWebGpuPipeline(partialRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(), baseOpts);
+  let settled = false;
+  const draw = () => partialRenderer.backend.createRenderPipeline({}, null);
+  const compiling = partialPipe.composer.compilePipelines([draw, draw]).then(() => { settled = true; });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(settled).toBe(false);
+  releaseSecond();
+  await expect(compiling).resolves.toBeUndefined();
+  expect(settled).toBe(true);
+  partialPipe.composer.dispose();
+});
+
+it("resets motion blur history on composer setSize and setPixelRatio", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const renderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    getDrawingBufferSize: size => size.set(1280, 720),
+    setSize: vi.fn(),
+    setPixelRatio: vi.fn(),
+    dispose: vi.fn(),
+  };
+  const { composer } = createWebGpuPipeline(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), {
+    width: 1280, height: 720, pixelRatio: 1, fxaaEnabled: false, motionBlur: true,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 1.05 },
+    bloomScale: 0.5, bloomStrengthMul: 1,
+    arcadeCfg: { aberration: 0, scanlineDensity: 0, vignette: 0 },
+    bloomEnabled: true, arcadeEnabled: true,
+  });
+  try {
+    composer.motionBlur.state.ready = true;
+    composer.motionBlur.state.scale = 1.5;
+    composer.setSize(1920, 1080);
+    expect(composer.motionBlur.state.ready).toBe(false);
+    expect(composer.motionBlur.state.scale).toBe(0);
+
+    composer.motionBlur.state.ready = true;
+    composer.motionBlur.state.scale = 1.5;
+    composer.setPixelRatio(2);
+    expect(composer.motionBlur.state.ready).toBe(false);
+    expect(composer.motionBlur.state.scale).toBe(0);
+  } finally {
+    composer.dispose();
+  }
 });

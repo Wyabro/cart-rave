@@ -80,17 +80,26 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     expect(fakeShader.uniforms.uOceanSunDir).toBe(oceanUniforms.uOceanSunDir);
     expect(fakeShader.uniforms.uOceanDetail).toBe(oceanUniforms.uOceanDetail);
     expect(fakeShader.uniforms.uOceanStationRadius).toBe(oceanUniforms.uOceanStationRadius);
+    expect(fakeShader.uniforms.uHasOceanDetail).toBe(oceanUniforms.uHasOceanDetail);
     expect(fakeShader.uniforms.uRippleData).toBeDefined();
     expect(fakeShader.uniforms.uRippleTime).toBeDefined();
+    // Legacy global ambient caustic diffuse wash stays disabled on Sundial's ocean shader.
+    expect(waterMat.userData.waterRippleUniforms.uAmbientCaustic.value).toBe(0);
 
     // Distinct varyings — no redefinition collision in GLSL.
     expect(fakeShader.vertexShader).toContain("varying vec3 vOceanWorldPos;");
     expect(fakeShader.vertexShader).toContain("varying vec3 vWaterWorldPos;");
     expect(fakeShader.fragmentShader).toContain("evalSundialOceanWave");
+    expect(fakeShader.fragmentShader).toContain("sundialGgx");
     expect(fakeShader.fragmentShader).toContain("sundialOceanWorldN");
     expect(fakeShader.fragmentShader).toContain("uRippleData");
     expect(fakeShader.fragmentShader).toContain("reflectedLight.directSpecular");
     expect(fakeShader.fragmentShader).toContain("reflectedLight.indirectSpecular");
+
+    // NaN-safety: every pow() in the combined ocean + ripple fragment shader must guard its base with max().
+    for (const call of fakeShader.fragmentShader.match(/\bpow\s*\([^)]+\)/g) || []) {
+      expect(call).toMatch(/\bpow\s*\(\s*max\s*\(/);
+    }
 
     waterMat.dispose();
   });

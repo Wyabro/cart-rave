@@ -8,9 +8,9 @@ export function applyCartRaveHit(attacker, target, now, clash = false) {
   if (!attacker?.body || !target?.body) return;
   correctAngle(attacker, target);
   const impulse = target.pendingRam?.impulse;
-  if (!impulse) {
+  if (!impulse && !clash) {
     applyTapShove(attacker, target, now);
-  } else if (!clash && Math.hypot(impulse.x, impulse.z) >= 20 * bodyMass(target.body)) {
+  } else if (impulse && !clash && Math.hypot(impulse.x, impulse.z) >= 20 * bodyMass(target.body)) {
     target.raveRecoverySteps = 12; // 200 ms at 60 Hz
   }
 }

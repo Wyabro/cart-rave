@@ -797,7 +797,7 @@ function buildShell(root,ceiling,kit,progress) {
   const floorText = label(root,0,.022,-4.95,3.45,.78,"#253744","#ecbc66","WHEELS ONLY");
   floorText.rotation.x=-Math.PI/2;
   // Deadpan corporate safety sign raised cleanly beside the Punch Clock (clear of clock & stripe).
-  decal(back,-7.38,3.12,.03,.88,1.06,(c,u,v)=>{
+  const safetySign = decal(back,-7.38,3.12,.03,.84,1.06,(c,u,v)=>{
     c.fillStyle="#f7eed6"; c.fillRect(0,0,u,v);
     c.strokeStyle="#232238"; c.lineWidth=14; c.strokeRect(10,10,u-20,v-20);
     c.fillStyle="#c93a32"; c.fillRect(18,18,u-36,86);
@@ -810,6 +810,7 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,progress.dennisMissing?"0":"31",u/2,386,184,"#b82936",220);
     type(c,"KEEP FLOORS DRY",u/2,556,30,"#495266",u-54);
   });
+  safetySign.name="Safety sign";
   if(progress.chapter===2) {
     // Earl's camera over the lockers. It has never blinked either.
     const camera=group(root,4.42,3.78,-5.32);
@@ -825,9 +826,10 @@ function buildShell(root,ceiling,kit,progress) {
     kit.ball(head,coral,.12,.08,.32,.026,"lamp");
   }
   if(progress.earlDefeated) {
-    const copy=group(root,7.94,0,.72,-Math.PI/2);
+    // Positioned in the open wall bay between Trophy Shelf / CHAMPION plaque and Microwave Rules.
+    const copy=group(root,7.94,0,2.87,-Math.PI/2);
     copy.name="Photocopied log";
-    decal(copy,0,2.2,.03,.86,1.12,(c,u,v)=>{
+    decal(copy,0,2.77,.03,.8,1.04,(c,u,v)=>{
       c.fillStyle="#f3f1ea"; c.fillRect(0,0,u,v);
       c.fillStyle="#3b3d44"; c.fillRect(0,0,u,18); c.fillRect(0,0,12,v);
       type(c,"RECYCLING LOG",u/2,92,54,"#2a2c33",u-70);
@@ -838,7 +840,7 @@ function buildShell(root,ceiling,kit,progress) {
       c.beginPath(); c.ellipse(u/2,486,190,62,-.05,0,Math.PI*2); c.stroke();
       type(c,"COPY",u/2,602,40,"#8b8d93",u-160);
     }).rotation.z=.04;
-    box(copy,steel,0,2.74,.05,.16,.07,.03,.008);
+    box(copy,steel,0,3.27,.05,.16,.07,.03,.008);
   }
   const left=group(root,-7.94,0,5.15,Math.PI/2);
   decal(left,0,2.43,.03,1.42,1.8,progress.chapter===2?drawBreakPolicy:(c,u,v)=>{
@@ -1170,9 +1172,9 @@ function buildStations(root,kit,p) {
   const {group,box,drum,ball,lathe,profile,tube,ring,art,decal,label}=kit;
   // A wall time clock: the card rack on the left, the recorder and its card slot on the right.
   const clock=group(root,-5.9,0,-5.4);
-  box(clock,0x34435a,0,1.93,-.5,2.2,2.75,.08,.04);
-  for(const y of [.62,3.24]) box(clock,0x232c40,0,y,-.45,2.2,.09,.03);
-  for(const x of [-1.03,1.03]) for(const y of [.76,3.1]) ball(clock,steel,x,y,-.45,.03);
+  box(clock,0x34435a,0,1.93,-.5,2.04,2.75,.08,.04);
+  for(const y of [.62,3.24]) box(clock,0x232c40,0,y,-.45,2.04,.09,.03);
+  for(const x of [-.96,.96]) for(const y of [.76,3.1]) ball(clock,steel,x,y,-.45,.03);
   label(clock,0,3.02,-.45,1.5,.32,"#ffbf40","#321f32","PUNCH IN",true);
   box(clock,0x718292,-.52,1.75,-.44,.9,1.9,.04,.02);
   decal(clock,-.52,2.56,-.415,.78,.13,(c,u,v)=>{
@@ -1627,15 +1629,16 @@ function buildMicrowave(root,kit,p) {
     if(!open && opened>=0) { opened=-1; started=elapsed; }
     const swing=open ? -1.9 : 0;
     door.rotation.y=p.reducedMotion || !elapsed ? swing : THREE.MathUtils.damp(door.rotation.y,swing,11,dtSeconds);
-    lunch.visible=!open;
-    if(!open && !p.reducedMotion) plate.rotation.y=elapsed*1.4;
+    const shut=!open && Math.abs(door.rotation.y)<.15;
+    lunch.visible=shut;
+    if(shut && !p.reducedMotion) plate.rotation.y+=dtSeconds*1.4;
     const left=Math.max(0,47*60-Math.floor(elapsed-started));
-    if(open) show("DING!","0:00");
+    if(!shut) show("DING!","0:00");
     else show("REHEATING",`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`);
-    glow.material.color.setHex(open ? 0xfff0cc : 0xffb45e);
+    glow.material.color.setHex(shut ? 0xffb45e : 0xfff0cc);
     // Foil in a microwave. The sparks respect both comfort settings.
     const beat=elapsed%1.9;
-    sparks.visible=elapsed>0 && !open && !p.reducedMotion && !!p.flashes && beat<.16;
+    sparks.visible=elapsed>0 && shut && !p.reducedMotion && !!p.flashes && beat<.16;
     if(sparks.visible) scatter(sparks,i=>{
       const a=i*2.4+Math.floor(elapsed/1.9)*1.7+Math.floor(beat*30);
       dummy.position.set(-.2+Math.cos(a)*.27,1.53+Math.abs(Math.sin(a*1.7))*.2,.22+Math.sin(a)*.16);
@@ -1644,7 +1647,7 @@ function buildMicrowave(root,kit,p) {
       dummy.scale.set(.3,.8+Math.abs(Math.sin(a*3))*1.3,.3);
     });
     const age=open ? elapsed-opened : Infinity;
-    steam.visible=!p.reducedMotion && age<1.6;
+    steam.visible=!p.reducedMotion && age<1.95;
     if(steam.visible) scatter(steam,i=>{
       const t=Math.max(0,age-i*.07);
       dummy.position.set(-.2+(i%3-1)*.22+Math.sin(t*4+i)*.05,1.72+t*(.55+(i%2)*.2),.56+t*.28);

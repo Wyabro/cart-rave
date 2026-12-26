@@ -208,3 +208,33 @@ Wyatt approved the final models. ART-IMG3 supersedes the first spectator cart. S
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | TREE-12 | Codex | Passed | Retired 79 audited worktrees, matching the 12 requested survivors. Local archive .diag-captures/retired-wave2 contains inventory.csv, 404 loose path records, patches, ignored artifacts and a verified 34-ref Git bundle relative to 2f0f3b5a. Kept branches. W3 app.asar was locked during removal. Restored all 78 package files at the historical release path and checked hashes. Verified BFRn3dA6 ZIP and executable presence. No game code changes. |
+
+## December 26 · Completed work and superseded trials
+
+### Passed
+
+REPLAY-02 covers both playback startup and Spill Bonus. UI-RIVE covers desktop boost only. Live Friends checks stay with UI-RIVE-2 and UI-RIVE-3.
+
+REPLAY-02 · Claude · Passed · [Spill Bonus reload](../../docs/guides/replays.md#b-record-a-local-match) was missing from recordings. scripts/replay/{driver,play,tape}. wyatt-grip-1791d770.ccr failed at step 3827 before and now matches all 8,999 steps with and without --ai. Four earlier Wyatt recordings and three new 4,500-step recordings match. QA 4161 and replay regression passed. Independent review complete (Gemini 4-agent sweep): fixed Format 1–3 multi-spill double-grant in scripts/replay/play.mjs.
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| TECH-DEBT-W1 | Gemini + Codex | Passed | Wave 1 (`QUAT-NORM-1`, `BACKLOG-GATE-2`, `LATE-BIND-1`, `COMPOSER-ORDER-1`) fast-forward merged into local `cart-clash` at `1d8dd5f8` (base `2f698e87`). `QUAT-NORM-1` closed (`f82d909e`), `BACKLOG-GATE-2` promoted to error (`681a5c31`, comment fix `73863dae`), `COMPOSER-ORDER-1` test-only pin (`9e784b57`), `LATE-BIND-1` syntax-aware audit + review fix (`4275236e`, no runtime changes). Full QA (`382` files / `3,981` tests, `knip`, `typecheck`, `health:check`, replays 200/600/9,000) and `dashboard` passed on `cart-clash` with concurrent edits preserved. Not pushed or deployed. |
+| UI-RIVE | Codex | Passed | Approved B on desktop boost. Owned hud.js, boostDial.js, boost.riv, versusHud.css, package files, test and file map. Original touch, reduced motion, powered drift and fallback paths retained. Self-review, Chrome Solo High charge, fire and motion toggle, shared build, 3945 tests and both replay checks passed. Player cards, locker and menu approved in UI-RIVE-2. Independent code review passed (`REVIEW-HARDEN`). |
+| REPLAY-02 | Codex | Passed | [Chrome replay startup](../../docs/planning/presentation-integration.md#replay-02). Solo, NPC, local Friends, concurrent playback and QA passed. Independent code review passed (`REVIEW-HARDEN`). |
+| CC-02 | Codex | Passed | [Steam dashboard](../../docs/guides/observability.md#3-steam-dashboard), tracking docs, tools and tests. Codex self-review at 139d58cf plus final checks. QA passed 3,189 tests across 318 files and replay checks. Verified 152 measurements in 98 sets, six browser widths, missing reports and automatic reload. Local proof in .diag-captures/cc02-qa.log and cc02-overview.png. Independent code review passed. No game or release changes. |
+| GFX-5 | Codex | Passed | [Six approved grades](../../docs/planning/night-shadow-pass.md#six-arena-color-checks) default on High and Ultra. All 18 Solo checks and QA passed. Independent review passed. |
+
+### Superseded
+
+RAM-20 replaced the speed trial. Check retained mutual feedback, rim feel and independent review under RAM-20.
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| RAM-25 | Codex + Wyatt | Superseded | Prior 25 m/s trial superseded by RAM-20. Host batch, netcode, simPresentation and ramApproach mark both sides of a clash without extra credit. Rooftop Solo four contacts silent at expiry, clean miss played. See .diag-captures/ram-cues/Boost-Comparison-25.mp4. Self-review, build, QA 4,166, Classic 200 before/after, host 600, Blue Light 9,000 and Chrome battery 8/8 passed. Wyatt checks rim feel and two PCs. Independent review open. |
+
+### Browser engineering
+
+RAM-ARREST-1 shipped in 6c5c139b per [status](../../docs/STATUS.md). All six optimisticLocalHitFx tests passed at 7f17d7d2. The two-PC retest stays open under SNAP-FINITE-PT-1.
+
+**Filed 09-14 from SNAP-FINITE-PT-1 FAIL** (silent non-host rams ~50%, no SFX). Lever: presentation fallback from pre-step closing when live post-collision reads ~0 (`simulation.js` `applyRammingImpulse` + `ramKnockbackForClosing` + `fireRamContactPresentation`). Physics (`pendingRam`), combo tier, host tail stay live-gated (AI-1). Tests: `tests/effects/optimisticLocalHitFx.test.js` +3. Retest: **SNAP-FINITE-PT-1** `[2pc]` + F8 both machines (owed — no F8 rig this wave).

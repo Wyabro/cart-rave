@@ -251,6 +251,46 @@ describe("Officer Earl · live host rules", () => {
     const yaw = spawnYawForSlot(1);
     expect((hero.x-earl.x)*-Math.sin(yaw) + (hero.z-earl.z)*-Math.cos(yaw)).toBeLessThan(0);
   });
+
+  it("caps both clash rebounds on victim 0 and clears player rebound before an armored block launch on victim 1", () => {
+    // victim === 0 during an armored rush: both player pendingRam and Earl's counter pendingRam are capped.
+    const rushCase = roof(1, "medium");
+    rushCase.hero.pos.z = -10;
+    rushCase.until(() => rushCase.fight.move === "rush");
+    rushCase.hero.vel.z = 16;
+    rushCase.earl.vel.z = -16;
+    rushCase.tick();
+    rushCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    rushCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    rushCase.fight.ram(0);
+    expect(Math.hypot(rushCase.hero.pendingRam.impulse.x, rushCase.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(8.8);
+    expect(Math.hypot(rushCase.earl.pendingRam.impulse.x, rushCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 while Earl is armored (in the light): clear hero.pendingRam before launch() so impulses never stack.
+    const blockCase = roof(1, "medium");
+    blockCase.hero.pos.z = -10;
+    blockCase.until(() => blockCase.fight.alarms === 1);
+    blockCase.hero.vel.z = 20;
+    blockCase.tick();
+    blockCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    blockCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    blockCase.hero.body.applyImpulse.mockClear();
+    blockCase.fight.ram(1);
+    expect(blockCase.hero.pendingRam).toBeNull();
+    expect(blockCase.hero.body.applyImpulse).toHaveBeenCalledOnce();
+    expect(Math.hypot(blockCase.earl.pendingRam.impulse.x, blockCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.01);
+
+    // victim === 1 on a valid strike: cap hero's counter pendingRam by Earl's safe player slam cap.
+    const openCase = roof(1, "medium");
+    openCase.tick(5);
+    openCase.hero.vel.z = -20;
+    openCase.tick();
+    openCase.hero.pendingRam = { impulse: { x: 0, y: 0, z: 40 }, moment: 10 };
+    openCase.earl.pendingRam = { impulse: { x: 0, y: 0, z: -40 }, moment: 10 };
+    openCase.fight.ram(1);
+    expect(Math.hypot(openCase.hero.pendingRam.impulse.x, openCase.hero.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(5.5);
+    expect(Math.hypot(openCase.earl.pendingRam.impulse.x, openCase.earl.pendingRam.impulse.z) / 2).toBeLessThanOrEqual(13.01);
+  });
 });
 
 describe("Officer Earl's equipment", () => {

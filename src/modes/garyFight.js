@@ -248,15 +248,18 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
   // Credited rams, reported by the simulation before the objective step.
   function ram(victim) {
     if (state.terminal || !carts) return;
+    const slamCap = level.slam * soft() * (state.move === "rush" ? 1.6 : 1);
+    const solid = closing >= SOLID_HIT;
+    const open = isOpen();
+    const bossCap = !solid ? 8 : state.phase === 1 && !open ? 5 : state.phase < 3 ? 20 : open ? 70 : 24;
     if (victim === 0) {
-      capRam(carts[0], level.slam * soft() * (state.move === "rush" ? 1.6 : 1));
+      capRam(carts[0], slamCap);
+      if (carts[1]?.pendingRam) capRam(carts[1], bossCap);
       if (state.move === "rush") gloat();
       contact = state.move !== "gloat";
       return;
     }
     if (victim !== 1) return;
-    const solid = closing >= SOLID_HIT;
-    const open = isOpen();
     if (solid && state.volley && !state.volley.sure) {
       // Hit him mid wind-up and the throw is gone. Lean on him for too long
       // and he stops caring.
@@ -271,7 +274,8 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       if (state.phase > 1) drop({ x:b.x-x, z:b.z-z });
     }
     // His armor and size soak up a hit until something staggers him.
-    capRam(carts[1], !solid ? 8 : state.phase === 1 && !open ? 5 : state.phase < 3 ? 20 : open ? 70 : 24);
+    capRam(carts[1], bossCap);
+    if (carts[0]?.pendingRam) capRam(carts[0], slamCap);
     if (state.move !== "rush" && state.move !== "wind" && state.move !== "repair") contact = true;
     hit("ram", solid);
   }
@@ -292,6 +296,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
         // On his feet he does not budge, and you bounce off. Trip him first.
         if (state.time < shrugReady) return;
         shrugReady = state.time + .8;
+        carts[0].pendingRam = null;
         const a = carts[0].body.translation(), b = carts[1].body.translation();
         launch(carts[0].body, a.x-b.x, a.z-b.z, gentle(a, a.x-b.x, a.z-b.z, 7), 1);
         if (++shrugs === 2) say("Do not squeeze the management.");

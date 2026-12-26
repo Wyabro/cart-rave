@@ -77,8 +77,9 @@ function loadInitialSettings() {
   // ?motionBlur= starts this visit with other values. Nothing is saved until the player changes them.
   const blurTest = getDebugParams().motionBlur;
   const motionBlur = blurTest ? blurTest.enabled : storageGet(STORAGE_KEYS.motionBlur) !== "off";
+  const savedBlurStrength = storageGet(STORAGE_KEYS.motionBlurStrength);
   const motionBlurStrength = blurTest?.strength
-    ?? normalizeBlur(Number(storageGet(STORAGE_KEYS.motionBlurStrength) ?? NaN));
+    ?? normalizeBlur(savedBlurStrength?.trim() ? Number(savedBlurStrength) : NaN);
   const fightHints = storageGet(STORAGE_KEYS.fightHints) !== "off";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
