@@ -1157,7 +1157,11 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       btn.setAttribute("aria-pressed", String(enabled));
       btn.onclick = () => { set(!enabled); showControlOptions(true); };
     };
-    bind("cr-steady", prefs.steadyCamera, prefs.setSteadyCamera);
+    bind("cr-steady", prefs.steadyCamera, (next) => {
+      prefs.setSteadyCamera(next);
+      applyMotionBlur();
+      syncMotionBlurUi();
+    });
     bind("cr-fight-hints", prefs.fightHints, prefs.setFightHints);
     bind("cr-flashes", prefs.impactFlashesEnabled, prefs.setImpactFlashesEnabled);
     bind("cr-voice", prefs.announcerVoiceEnabled, prefs.setAnnouncerVoiceEnabled);
@@ -1172,6 +1176,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     showSettingsTab("audio");
     syncDisplaySettings();
     syncSettingsAudioUi();
+    syncGfxButtonStates();
     updateSettingsControlsUI();
     syncSettingsRumbleUi();
     // Some pads only become visible after the first input in a focused window.
@@ -1802,9 +1807,9 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     const button = /** @type {HTMLButtonElement | null} */ ($("cr-blur-btn"));
     const strength = /** @type {HTMLInputElement | null} */ ($("cr-blur-strength"));
     if (!button || !strength) return;
-    const { motionBlur, motionBlurStrength } = settingsStore.getState();
+    const { motionBlur, motionBlurStrength, steadyCamera } = settingsStore.getState();
     const { reduced } = motionBlurChoice();
-    const available = getQualityTier() === "ultra" && !reduced;
+    const available = getQualityTier() === "ultra" && !reduced && !steadyCamera;
     const on = available && motionBlur;
     button.disabled = !available;
     button.setAttribute("aria-pressed", String(on));
@@ -1813,7 +1818,13 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     strength.disabled = !on;
     strength.value = String(motionBlurStrength);
     $("cr-blur-value").textContent = motionBlurStrength + "%";
-    $("cr-blur-status").textContent = reduced ? "OFF WITH REDUCED MOTION" : available ? "" : "ULTRA ONLY";
+    $("cr-blur-status").textContent = reduced
+      ? "OFF WITH REDUCED MOTION"
+      : steadyCamera
+        ? "OFF WITH STEADY CAMERA"
+        : available
+          ? ""
+          : "ULTRA ONLY";
   }
 
   $("cr-blur-btn")?.addEventListener("click", () => {
@@ -1853,6 +1864,10 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 
   syncGfxButtonStates();
   wireDisplaySettings();
+  globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", () => {
+    applyMotionBlur();
+    syncGfxButtonStates();
+  });
 
   // ─── Button clicks ────────────────────────────────────────────────────────
   document.querySelectorAll('.cr-btn').forEach(btn => {

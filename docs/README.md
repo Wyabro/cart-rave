@@ -136,7 +136,7 @@ Use `npm run NAME` with a name below. Check [package.json](../package.json) for 
 | Check release state and bundle size | `release:check`, `verify:head`, `size:check` |
 | Check generated documents | `status:size`, `briefing:check`, `arch:check`, `backlog:check`, `backlog:audit` |
 | Update generated files or size limits | `briefing`, `arch`, `backlog`, `size:update` |
-| Set up tools and prepare assets | `setup`, `skills:sync`, `fonts:fetch`, `compress:rave-gltf`, `compress:groceries` |
+| Set up tools and prepare assets | `setup`, `skills:sync`, `fonts:fetch`, `compress:rave-gltf`, `compress:groceries`, `build:baskets`, `bake:basket-icons` |
 | Fetch remote data | `refresh`, `captures:pull`, `analytics:pull`, `analytics` |
 | **Publish externally** | `ship`, `ship:glitch`, `glitch:deploy` |
 

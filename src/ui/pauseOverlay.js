@@ -17,6 +17,7 @@ import { settingsStore, TURN_MIN, TURN_STEP } from "../stores/settingsStore.js";
 import { getInputMode, onInputModeChange } from "../input.js";
 import { svgIcon } from "./icons.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
+import { applyMotionBlur } from "./graphicsToggles.js";
 
 
 /** Cancels in-flight Esc overlay entrance animations when reopening or closing. */
@@ -955,6 +956,7 @@ export function init(options = {}, hudContext = {}) {
   syncSteadyCameraButtonState();
   steady.addEventListener("click", () => {
     settingsStore.getState().setSteadyCamera(!settingsStore.getState().steadyCamera);
+    applyMotionBlur();
     syncSteadyCameraButtonState();
     syncFightHintsButtonState();
   });

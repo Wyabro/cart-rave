@@ -963,27 +963,46 @@ export function createSundialOceanTsl(srcMat, opts) {
     uBoothLegs: uniform(opts.boothLegs ? opts.boothLegs.clone() : new THREE.Vector3()),
     // * Integrated waterDeathFx impact-ripple uniforms (4 slots: xy=origin, z=startSec, w=strength).
     uRippleTime: uniform(0.0),
-    uAmbientCaustic: uniform(0.65),
+    uAmbientCaustic: uniform(0.0),
     uRipple0: uniform(new THREE.Vector4(0, 0, -1000, 0)),
     uRipple1: uniform(new THREE.Vector4(0, 0, -1000, 0)),
     uRipple2: uniform(new THREE.Vector4(0, 0, -1000, 0)),
     uRipple3: uniform(new THREE.Vector4(0, 0, -1000, 0)),
   };
 
-  // * Vertex swell displacement (plane's local +Z becomes world +Y).
+  // * 4-wave Gerstner/trochoidal vertex displacement (local +Z maps to world +Y).
   mat.positionNode = Fn(() => {
     const seaP = vec2(positionLocal.x, positionLocal.y.negate());
-    const seaWarp = seaP.add(vec2(
-      sin(dot(seaP, vec2(0.041, 0.085)).add(u.uOceanTime.mul(0.42))),
-      cos(dot(seaP, vec2(0.078, -0.023)).sub(u.uOceanTime.mul(0.37))),
-    ).mul(3.7));
-    const swell = sin(dot(seaWarp, vec2(0.8602, 0.5099)).mul(0.19).add(u.uOceanTime.mul(1.02))).mul(0.31)
-      .add(sin(dot(seaWarp, vec2(-0.4195, 0.9078)).mul(0.31).sub(u.uOceanTime.mul(1.24))).mul(0.19));
-    const damp = float(1.0).sub(smoothstep(52.0, 102.0, length(seaP)));
-    return vec3(positionLocal.x, positionLocal.y, positionLocal.z.add(swell.mul(damp)));
+    const seaDamp = float(1.0).sub(smoothstep(62.0, 132.0, length(seaP)));
+    const ph1 = dot(seaP, vec2(0.8480, 0.5300)).mul(0.165).add(u.uOceanTime.mul(1.05));
+    const ph2 = dot(seaP, vec2(-0.4650, 0.8853)).mul(0.275).sub(u.uOceanTime.mul(1.32));
+    const ph3 = dot(seaP, vec2(0.2420, -0.9703)).mul(0.460).add(u.uOceanTime.mul(1.72));
+    const ph4 = dot(seaP, vec2(-0.8750, -0.4841)).mul(0.780).sub(u.uOceanTime.mul(2.25));
+    const w1 = exp(sin(ph1).sub(1.0));
+    const w2 = exp(sin(ph2).sub(1.0));
+    const w3 = exp(sin(ph3).sub(1.0));
+    const w4 = exp(sin(ph4).sub(1.0));
+    const lift = w1.sub(0.5).mul(0.54)
+      .add(w2.sub(0.5).mul(0.34))
+      .add(w3.sub(0.5).mul(0.17))
+      .add(w4.sub(0.5).mul(0.08));
+    const pinch = vec2(0.8480, 0.5300).mul(cos(ph1).mul(0.16))
+      .add(vec2(-0.4650, 0.8853).mul(cos(ph2).mul(0.11)))
+      .add(vec2(0.2420, -0.9703).mul(cos(ph3).mul(0.05)));
+    return vec3(
+      positionLocal.x.sub(pinch.x.mul(seaDamp)),
+      positionLocal.y.add(pinch.y.mul(seaDamp)),
+      positionLocal.z.add(lift.mul(seaDamp)),
+    );
   })();
 
-  /** Shared analytic 6-wave + impact-ripple normal & crest evaluator. */
+  const ggx = (/** @type {any} */ ndh, /** @type {any} */ alpha) => {
+    const a2 = alpha.mul(alpha);
+    const d = ndh.mul(ndh).mul(a2.sub(1.0)).add(1.0);
+    return a2.div(d.mul(d).mul(3.14159265).add(1e-5));
+  };
+
+  /** Shared 4-wave trochoidal + dual rotated spectral capillary detail + gated impact ripples. */
   const evalOcean = () => {
     const p = positionWorld.xz;
     const t = u.uOceanTime;
@@ -991,105 +1010,171 @@ export function createSundialOceanTsl(srcMat, opts) {
     const camDist = length(toCam);
     const vw = toCam.div(max(camDist, float(1e-4)));
 
-    let pw = /** @type {any} */ (p.add(vec2(
-      sin(dot(p, vec2(0.041, 0.085)).add(t.mul(0.42))),
-      cos(dot(p, vec2(0.078, -0.023)).sub(t.mul(0.37))),
-    ).mul(3.7)));
+    const farDamp = float(1.0).sub(smoothstep(145.0, 425.0, camDist));
+    const midFade = float(1.0).sub(smoothstep(110.0, 365.0, camDist));
+    const nearFade = float(1.0).sub(smoothstep(42.0, 240.0, camDist));
 
-    let chop = /** @type {any} */ (vec2(0.0, 0.0));
+    // Wave 1
+    const d1 = vec2(0.8480, 0.5300);
+    const ph1 = dot(p, d1).mul(0.165).add(t.mul(1.05));
+    const w1 = exp(sin(ph1).sub(1.0));
+    const s1 = d1.mul(cos(ph1).mul(w1).mul(0.235));
+    const pw1 = p.sub(s1.mul(1.35));
+
+    // Wave 2
+    const d2 = vec2(-0.4650, 0.8853);
+    const ph2 = dot(pw1, d2).mul(0.275).sub(t.mul(1.32));
+    const w2 = exp(sin(ph2).sub(1.0));
+    const s2 = d2.mul(cos(ph2).mul(w2).mul(0.195));
+    const pw2 = pw1.sub(s2.mul(1.15));
+
+    // Wave 3
+    const d3 = vec2(0.2420, -0.9703);
+    const ph3 = dot(pw2, d3).mul(0.460).add(t.mul(1.72));
+    const w3 = exp(sin(ph3).sub(1.0));
+    const s3 = d3.mul(cos(ph3).mul(w3).mul(0.150).mul(midFade));
+    const pw3 = pw2.sub(s3.mul(0.85));
+
+    // Wave 4
+    const d4 = vec2(-0.8750, -0.4841);
+    const ph4 = dot(pw3, d4).mul(0.780).sub(t.mul(2.25));
+    const w4 = exp(sin(ph4).sub(1.0));
+    const w4Fade = u.uOceanDetail.mul(midFade);
+    const s4 = d4.mul(cos(ph4).mul(w4).mul(0.108).mul(w4Fade));
+
+    let slope = /** @type {any} */ (s1.add(s2).add(s3).add(s4));
+    const crest = w1.sub(0.44).mul(0.72)
+      .add(w2.sub(0.44).mul(0.54))
+      .add(w3.sub(0.44).mul(0.36).mul(midFade))
+      .add(w4.sub(0.44).mul(0.22).mul(w4Fade));
+
+    let microSlope = /** @type {any} */ (vec2(0.0, 0.0));
+    let foamNoise = /** @type {any} */ (vec2(0.5, 0.5));
     if (opts.foamMap) {
-      chop = texture(opts.foamMap, p.add(vec2(t.mul(0.7), t.mul(-0.31))).div(79.0)).rg.sub(0.5);
-      pw = pw.add(chop.mul(1.35));
+      const uvA = pw3.mul(0.052).add(vec2(0.029, -0.017).mul(t));
+      const detA = texture(opts.foamMap, uvA);
+      const nA = detA.rg.sub(0.5).mul(2.0);
+      const pRot = vec2(
+        pw3.x.mul(0.7986).sub(pw3.y.mul(0.6018)),
+        pw3.x.mul(0.6018).add(pw3.y.mul(0.7986)),
+      );
+      const uvB = pRot.mul(0.162).add(vec2(-0.044, 0.031).mul(t));
+      const detB = texture(opts.foamMap, uvB);
+      const nBrot = detB.rg.sub(0.5).mul(2.0);
+      const nB = vec2(
+        nBrot.x.mul(0.7986).add(nBrot.y.mul(0.6018)),
+        nBrot.x.mul(-0.6018).add(nBrot.y.mul(0.7986)),
+      );
+      slope = slope.add(nA.mul(midFade.mul(0.255))).add(nB.mul(nearFade.mul(0.195).mul(u.uOceanDetail)));
+      microSlope = nB.mul(nearFade.mul(0.25).mul(u.uOceanDetail)).add(nA.mul(midFade.mul(0.14)));
+      foamNoise = vec2(
+        mix(detA.b, detA.b.mul(0.62).add(detB.b.mul(0.38)), u.uOceanDetail),
+        mix(detA.a, detB.a.mul(0.65).add(detA.a.mul(0.35)), u.uOceanDetail),
+      );
     }
 
-    const farDamp = float(1.0).sub(smoothstep(130.0, 420.0, camDist));
-    const midFade = float(1.0).sub(smoothstep(120.0, 340.0, camDist));
-    const fineFade = float(1.0).sub(smoothstep(36.0, 165.0, camDist));
+    slope = slope.mul(float(0.30).add(farDamp.mul(0.70)));
 
-    const d1 = vec2(0.8602, 0.5099);
-    const ph1 = dot(pw, d1).mul(0.19).add(t.mul(1.02));
-    const d2 = vec2(-0.4195, 0.9078);
-    const ph2 = dot(pw, d2).mul(0.31).sub(t.mul(1.24)).add(sin(dot(p, vec2(0.136, 0.047)).sub(t.mul(0.24))).mul(1.6));
-    const d3 = vec2(0.2810, -0.9597);
-    const ph3 = dot(pw, d3).mul(0.54).add(t.mul(1.56)).add(chop.x.mul(2.5));
-
-    let slope = d1.mul(cos(ph1).mul(0.135))
-      .add(d2.mul(cos(ph2).mul(0.115)))
-      .add(d3.mul(cos(ph3).mul(0.095).mul(midFade)));
-    const crest = sin(ph1).mul(0.42).add(sin(ph2).mul(0.32)).add(sin(ph3).mul(0.22).mul(midFade));
-
-    const d4 = vec2(-0.8825, -0.4703);
-    const ph4 = dot(pw, d4).mul(1.12).sub(t.mul(2.04));
-    const d5 = vec2(0.6247, 0.7809);
-    const ph5 = dot(pw, d5).mul(2.28).add(t.mul(2.72));
-    const d6 = vec2(-0.7141, 0.7000);
-    const ph6 = dot(pw, d6).mul(3.18).sub(t.mul(3.12));
-    const hiSlope = d4.mul(cos(ph4).mul(0.082).mul(midFade))
-      .add(d5.mul(cos(ph5).mul(0.068).mul(fineFade)))
-      .add(d6.mul(cos(ph6).mul(0.054).mul(fineFade)));
-    slope = slope.add(hiSlope.mul(u.uOceanDetail)).mul(float(0.32).add(farDamp.mul(0.68)));
-
-    // * Stack 4 live waterDeathFx impact-ripple crests directly onto ocean slope.
+    // * Gated 4-slot live waterDeathFx impact ripples (zero ALU cost when idle).
     const rippleSlots = [u.uRipple0, u.uRipple1, u.uRipple2, u.uRipple3];
-    let ripSlope = /** @type {any} */ (vec2(0.0, 0.0));
+    const ripSlope = vec2(0.0, 0.0).toVar();
     for (const rSlot of rippleSlots) {
-      const age = u.uRippleTime.sub(rSlot.z);
-      const active = step(float(0.0), age).mul(step(age, float(4.2))).mul(step(float(0.001), rSlot.w));
-      const delta = p.sub(rSlot.xy);
-      const dist = length(delta);
-      const radDir = delta.div(max(dist, float(1e-4)));
-      const front = age.mul(9.5);
-      const diff = dist.sub(front);
-      const env = exp(diff.mul(diff).mul(-0.18)).mul(exp(age.mul(-0.85))).mul(rSlot.w).mul(active);
-      const wave = cos(dist.mul(1.65).sub(age.mul(12.0))).mul(env).mul(0.26);
-      ripSlope = ripSlope.add(radDir.mul(wave));
+      If(rSlot.w.greaterThan(0.001), () => {
+        const age = u.uRippleTime.sub(rSlot.z);
+        If(age.greaterThanEqual(0.0).and(age.lessThanEqual(4.2)), () => {
+          const delta = p.sub(rSlot.xy);
+          const dist = length(delta);
+          const radDir = delta.div(max(dist, float(1e-4)));
+          const front = age.mul(9.5);
+          const diff = dist.sub(front);
+          const env = exp(diff.mul(diff).mul(-0.18)).mul(exp(age.mul(-0.85))).mul(rSlot.w);
+          const wave = cos(dist.mul(1.65).sub(age.mul(12.0))).mul(env).mul(0.26);
+          ripSlope.addAssign(radDir.mul(wave));
+        });
+      });
     }
 
     const totalSlope = slope.add(ripSlope);
-    const worldN = normalize(vec3(totalSlope.x.negate(), float(1.0), totalSlope.y.negate()));
-    const crestFactor = smoothstep(-0.65, 0.65, crest);
+    const baseN = normalize(vec3(totalSlope.x.negate(), float(1.0), totalSlope.y.negate()));
+    const baseMicroN = normalize(baseN.add(vec3(microSlope.x.negate(), float(0.0), microSlope.y.negate())));
+    const crestFactor = smoothstep(-0.52, 0.68, crest);
 
-    // * Platform corner-pile & booth-leg wake distance + deck shadow.
+    // * Fold 8 corner piles and 4 booth leg groups into one octant.
     const sector = vec2(max(abs(p.x), abs(p.y)), min(abs(p.x), abs(p.y)));
     const axis = vec2(0.92387953, 0.38268343);
-    const pile = vec2(dot(sector, axis).sub(u.uOceanStationRadius.sub(1.8)), dot(sector, vec2(-0.38268343, 0.92387953)));
+    const perpAxis = vec2(-0.38268343, 0.92387953);
+    const pile = vec2(dot(sector, axis).sub(u.uOceanStationRadius.sub(1.8)), dot(sector, perpAxis));
     const leg = vec2(abs(sector.x.sub(u.uBoothLegs.x)).sub(u.uBoothLegs.y), sector.y.sub(u.uBoothLegs.z));
-    const dPile = length(max(abs(pile).sub(0.75), vec2(0.0, 0.0)));
-    const dLeg = length(max(abs(leg).sub(0.25), vec2(0.0, 0.0))).mul(1.45);
+    const dPile = length(max(abs(pile).sub(0.78), vec2(0.0, 0.0)));
+    const dLeg = length(max(abs(leg).sub(0.28), vec2(0.0, 0.0))).mul(1.38);
     const dSolid = min(dPile, dLeg);
-    const shade = float(1.0).sub(smoothstep(29.0, 33.0, sector.x));
 
-    let froth = /** @type {any} */ (float(0.0));
-    let wakeTotal = /** @type {any} */ (float(0.0));
-    if (opts.foamMap) {
-      const flow = vec2(-0.33, 0.21).mul(t);
-      const eddy = texture(opts.foamMap, p.add(flow).add(worldN.xz).div(18.0)).rgb;
-      const bubbles = texture(opts.foamMap, p.sub(flow.mul(0.55)).add(eddy.rg.mul(0.28)).div(2.6)).rgb;
-      // * Stretch remnants down-current from the nearest solid face (SZ-01 exact WebGL parity).
-      const perpAxis = vec2(-0.38268343, 0.92387953);
+    // * Grounded octagonal deck shadow (slightly elongated away from the low sunset).
+    const pShad = p.add(u.uOceanSunDir.xz.mul(4.2));
+    const octShad = max(max(abs(pShad.x), abs(pShad.y)), abs(pShad.x).add(abs(pShad.y)).mul(0.70710678));
+    const deckOct = max(sector.x, sector.x.add(sector.y).mul(0.70710678));
+    const shade = max(
+      float(1.0).sub(smoothstep(29.5, 35.5, octShad)).mul(0.85),
+      float(1.0).sub(smoothstep(28.0, 32.5, deckOct)),
+    );
+
+    const worldN = baseN.toVar();
+    const microN = baseMicroN.toVar();
+    const totalFroth = float(0.0).toVar();
+    const aeratedWake = float(0.0).toVar();
+
+    If(dSolid.lessThan(4.5), () => {
+      const surgeEnv = float(1.0).sub(smoothstep(0.0, 4.5, dSolid)).mul(0.24);
+      const surgeCos = cos(dSolid.mul(3.4).sub(t.mul(2.5)).add(foamNoise.x.mul(2.4)));
       const pileDelta = axis.mul(pile.x).add(perpAxis.mul(pile.y));
       const legDelta = vec2(leg.x.mul(sign(sector.x.sub(u.uBoothLegs.x))), leg.y);
-      const local0 = select(length(pileDelta).lessThan(length(legDelta)), pileDelta, legDelta);
-      const localOriented = select(abs(p.x).greaterThan(abs(p.y)), local0, vec2(local0.y, local0.x)).mul(sign(p));
-      const drift = dot(localOriented, vec2(0.84, -0.54));
-      const across = dot(localOriented, vec2(0.54, 0.84)).add(eddy.g.sub(0.5).mul(1.7));
-      const trail = smoothstep(0.0, 1.5, drift)
-        .mul(float(1.0).sub(smoothstep(1.4, 5.4, drift)))
-        .mul(float(1.0).sub(smoothstep(0.15, 1.55, abs(across))))
-        .mul(float(0.38).add(eddy.r));
+      const nearD0 = select(dPile.lessThan(dLeg), pileDelta, legDelta);
+      const nearD = select(abs(p.x).greaterThan(abs(p.y)), nearD0, vec2(nearD0.y, nearD0.x)).mul(sign(p));
+      const rad = nearD.div(max(length(nearD), float(0.08)));
+      const surgeTilt = vec3(rad.x, float(0.0), rad.y).mul(surgeCos.mul(surgeEnv));
+      worldN.assign(normalize(worldN.add(surgeTilt)));
+      microN.assign(normalize(microN.add(surgeTilt)));
+    });
 
-      const breaker = float(0.5).add(float(0.5).mul(sin(dSolid.mul(4.1).sub(t.mul(2.65)).add(eddy.g.mul(3.4)).add(crest))));
-      const reach = float(1.1).add(crestFactor.mul(2.8)).add(eddy.g.mul(1.6));
-      const wake = float(1.0).sub(smoothstep(float(0.0), reach, dSolid)).mul(float(0.24).add(breaker.mul(0.70)).add(eddy.r.mul(0.34)));
-      const lace = float(1.0).sub(smoothstep(0.05, 0.54, bubbles.r));
-      const nearMask = float(1.0).sub(smoothstep(5.6, 8.0, dSolid));
-      froth = smoothstep(0.31, 1.18, wake.add(exp(dSolid.mul(-3.8)).mul(0.60)).add(lace.mul(0.24)).add(trail.mul(0.74)))
-        .mul(float(0.22).add(lace.mul(0.39)).add(bubbles.b.mul(0.39)))
-        .mul(nearMask);
-      wakeTotal = wake.add(trail).mul(nearMask);
+    if (opts.foamMap) {
+      If(dSolid.lessThan(7.8), () => {
+        const flow = vec2(-0.36, 0.23).mul(t);
+        const eddy = texture(opts.foamMap, p.add(flow).add(worldN.xz.mul(0.8)).div(14.0));
+        const fineFoam = texture(opts.foamMap, p.sub(flow.mul(0.55)).add(eddy.rg.sub(0.5).mul(1.4)).div(3.8));
+        const pileDelta = axis.mul(pile.x).add(perpAxis.mul(pile.y));
+        const legDelta = vec2(leg.x.mul(sign(sector.x.sub(u.uBoothLegs.x))), leg.y);
+        const local0 = select(dPile.lessThan(dLeg), pileDelta, legDelta);
+        const localOriented = select(abs(p.x).greaterThan(abs(p.y)), local0, vec2(local0.y, local0.x)).mul(sign(p));
+        const drift = dot(localOriented, vec2(0.84, -0.54));
+        const across = dot(localOriented, vec2(0.54, 0.84)).add(eddy.b.sub(0.5).mul(1.8));
+        const trail = smoothstep(-0.1, 1.1, drift)
+          .mul(float(1.0).sub(smoothstep(1.2, 5.4, drift)))
+          .mul(float(1.0).sub(smoothstep(0.10, 1.45, abs(across))))
+          .mul(float(0.35).add(eddy.b.mul(0.85)));
+        const breaker = float(0.5).add(float(0.5).mul(sin(dSolid.mul(3.6).sub(t.mul(2.5)).add(eddy.b.mul(3.6)).add(crest))));
+        const reach = float(0.90).add(crestFactor.mul(1.55)).add(eddy.b.mul(1.15));
+        const surge = float(1.0).sub(smoothstep(float(0.0), reach, dSolid)).mul(float(0.26).add(breaker.mul(0.62)).add(eddy.b.mul(0.32)));
+        const collar = exp(dSolid.mul(-3.1)).mul(float(0.78).add(fineFoam.a.mul(0.42)));
+        const organicBreakup = clamp(eddy.b.mul(0.45).add(fineFoam.a.mul(0.70)), 0.0, 1.0);
+        const nearMask = float(1.0).sub(smoothstep(3.8, 7.4, dSolid));
+        totalFroth.assign(
+          smoothstep(0.30, 0.96, collar.add(surge.mul(0.74)).add(trail.mul(0.84)))
+            .mul(smoothstep(0.20, 0.88, organicBreakup.add(collar.mul(0.48))))
+            .mul(nearMask),
+        );
+        aeratedWake.assign(
+          clamp(surge.mul(0.65).add(trail.mul(0.78)).add(exp(dSolid.mul(-1.4)).mul(0.45)).mul(nearMask), 0.0, 1.0),
+        );
+      });
     }
 
-    return { worldN, vw, camDist, crest, crestFactor, shade, froth, wakeTotal };
+    const wcFade = float(1.0).sub(smoothstep(32.0, 145.0, camDist)).mul(u.uOceanDetail);
+    const whitecap = smoothstep(0.76, 1.06, crestFactor.add(foamNoise.x.sub(0.5).mul(0.36)))
+      .mul(smoothstep(0.56, 0.90, foamNoise.y))
+      .mul(wcFade).mul(0.22);
+    const froth = clamp(totalFroth.add(whitecap.mul(float(1.0).sub(totalFroth))), 0.0, 0.92);
+
+    return { worldN, microN, vw, camDist, crestFactor, shade, deckOct, froth, aeratedWake };
   };
 
   /** @type {ReturnType<typeof evalOcean> | null} */
@@ -1101,49 +1186,89 @@ export function createSundialOceanTsl(srcMat, opts) {
     return normalize(mat3(cameraViewMatrix).mul(worldN));
   })();
 
-  mat.colorNode = Fn(() => {
-    const { crestFactor, shade, froth } = getOcean();
-    const deepTrough = vec3(srcMat.color.r, srcMat.color.g, srcMat.color.b)
-      .mul(mix(float(0.42), float(0.88), crestFactor))
-      .mul(float(1.0).sub(shade.mul(0.35)));
-    return deepTrough.mul(float(1.0).sub(clamp(froth, 0.0, 1.0)));
-  })();
+  mat.colorNode = Fn(() => vec3(0.002, 0.006, 0.010))();
 
   mat.roughnessNode = Fn(() => {
     const { froth } = getOcean();
-    return mix(float(srcMat.roughness), float(0.82), clamp(froth, 0.0, 1.0));
+    return mix(float(0.18), float(0.88), froth);
   })();
 
   mat.emissiveNode = Fn(() => {
-    const { worldN, vw, camDist, crest, crestFactor, shade, froth, wakeTotal } = getOcean();
+    const { worldN, microN, vw, camDist, crestFactor, shade, deckOct, froth, aeratedWake } = getOcean();
     const ndv = clamp(dot(worldN, vw), 0.0, 1.0);
-    const fresnel = float(0.02).add(pow(max(float(1.0).sub(ndv), float(1e-5)), float(5.5)).mul(0.98));
-    const sunXZ = normalize(u.uOceanSunDir.xz.add(vec2(1e-5, 1e-5)));
-    const refl = reflect(vw.negate(), worldN);
-    const sunAlign = clamp(dot(normalize(refl.xz.add(vec2(1e-5, 1e-5))), sunXZ), -1.0, 1.0).mul(0.5).add(0.5);
-
-    const duskSkyRefl = mix(vec3(0.085, 0.066, 0.148), vec3(0.58, 0.17, 0.05), pow(max(sunAlign, float(1e-5)), float(2.6)));
-    const skyTerm = duskSkyRefl.mul(fresnel).mul(float(0.21).add(crestFactor.mul(0.26))).mul(float(1.0).sub(shade.mul(0.68)));
+    const f1 = float(1.0).sub(ndv);
+    const f2 = f1.mul(f1);
+    const fresnel = float(0.02).add(f2.mul(f2).mul(f1).mul(0.98));
 
     const sunPosWorld = u.uOceanSunDir.mul(opts.sunDistance).add(vec3(0.0, opts.sunHeight, 0.0));
-    const sunL = normalize(sunPosWorld.sub(cameraPosition));
-    const oceanH = normalize(sunL.add(vw));
-    const ndh = max(dot(worldN, oceanH), float(1e-5));
-    const sunFade = float(1.0).sub(smoothstep(260.0, 445.0, camDist));
-    const broadGlint = pow(ndh, float(80.0)).mul(0.15);
-    const sharpGlint = pow(ndh, float(310.0)).mul(float(0.75).add(u.uOceanDetail.mul(0.40)));
-    const microSpark = pow(ndh, float(820.0)).mul(float(0.85).add(max(crest, float(0.0)).mul(0.7))).mul(u.uOceanDetail);
-    const sunSpec = vec3(1.0, 0.44, 0.10).mul(broadGlint)
-      .add(vec3(1.0, 0.72, 0.30).mul(sharpGlint))
-      .add(vec3(1.0, 0.90, 0.68).mul(microSpark))
-      .mul(sunFade).mul(float(1.0).sub(shade.mul(0.86))).mul(float(1.0).sub(froth));
+    const sunL = normalize(sunPosWorld.sub(positionWorld));
+    const sunXZ = normalize(u.uOceanSunDir.xz.add(vec2(1e-5, 1e-5)));
 
-    // * GFX-07-QA (SZ-01): WebGL added shoreline foam directly to `reflectedLight.indirectDiffuse`
-    // * (radiance, unaffected by grazing 4° sunset N·L). Emit foam radiance here for 1:1 parity.
-    const foamRadiance = mix(vec3(0.94, 0.69, 0.48), vec3(0.34, 0.31, 0.39), shade).mul(froth);
-    const wakeGlow = vec3(0.026, 0.060, 0.072).mul(wakeTotal)
-      .add(vec3(0.006, 0.020, 0.034).mul(float(0.42).add(crestFactor)).mul(float(1.0).sub(shade.mul(0.64))));
-    return skyTerm.add(sunSpec).add(wakeGlow).add(foamRadiance);
+    // 1) Deep Beer-Lambert water absorption + backlit emerald-turquoise SSS.
+    const deepWater = mix(vec3(0.0025, 0.012, 0.025), vec3(0.009, 0.048, 0.068), crestFactor);
+    const sssDir = normalize(sunL.add(worldN.mul(0.42)));
+    const sssBack0 = max(dot(vw, sssDir.negate()), float(0.0));
+    const sssBack = sssBack0.mul(sssBack0).mul(sssBack0);
+    const sssSide = max(dot(worldN, sunL), float(0.0)).mul(0.38).add(0.20);
+    const sssDist = float(1.0).sub(smoothstep(130.0, 340.0, camDist));
+    const sssAmt = smoothstep(0.22, 0.94, crestFactor)
+      .mul(sssBack.mul(1.38).add(sssSide.mul(0.34)))
+      .mul(sssDist).mul(float(1.0).sub(shade.mul(0.84)));
+    const sssTint = mix(vec3(0.014, 0.175, 0.155), vec3(0.090, 0.245, 0.145), sssBack);
+    const waterBody = deepWater.add(sssTint.mul(sssAmt)).mul(float(1.0).sub(shade.mul(0.56)))
+      .mul(float(1.0).sub(fresnel.mul(0.86)));
+
+    // 2) Elevation-aware cinematic golden-hour sky & sunlit cloud reflection.
+    const refl = reflect(vw.negate(), worldN);
+    const ry = clamp(refl.y, 0.0, 1.0);
+    const sunAlign = clamp(dot(normalize(refl.xz.add(vec2(1e-5, 1e-5))), sunXZ), -1.0, 1.0).mul(0.5).add(0.5);
+    const sa2 = sunAlign.mul(sunAlign);
+    const sunGlow = sa2.mul(sa2);
+    const sa8 = sunGlow.mul(sunGlow);
+    const sunCore = sa8.mul(sa8).mul(sa2);
+    const skyZenith = vec3(0.022, 0.044, 0.120);
+    const skyMid = mix(vec3(0.135, 0.072, 0.160), vec3(0.50, 0.175, 0.105), sunGlow);
+    const skyHoriz = mix(vec3(0.42, 0.140, 0.100), vec3(1.06, 0.37, 0.110), sunGlow)
+      .add(vec3(0.58, 0.24, 0.065).mul(sunCore).mul(exp(ry.mul(-9.5))));
+    let skyRefl = mix(skyHoriz, skyMid, smoothstep(0.0, 0.18, ry));
+    skyRefl = mix(skyRefl, skyZenith, smoothstep(0.14, 0.62, ry));
+
+    const cloudUv = refl.xz.div(ry.add(0.18));
+    const cloudBand = sin(cloudUv.x.mul(1.25).add(cloudUv.y.mul(0.45))).mul(cos(cloudUv.y.mul(0.95).sub(0.4)));
+    const cloudMask = smoothstep(0.18, 0.78, cloudBand.mul(0.5).add(0.5))
+      .mul(smoothstep(0.025, 0.14, ry)).mul(float(1.0).sub(smoothstep(0.34, 0.72, ry)));
+    const cloudTint = mix(vec3(0.20, 0.10, 0.17), vec3(0.90, 0.40, 0.15), sunGlow);
+    skyRefl = mix(skyRefl, cloudTint, cloudMask.mul(0.44));
+
+    const rimGlow = exp(abs(deckOct.sub(u.uOceanStationRadius.mul(0.9239).sub(0.5))).mul(-0.45))
+      .mul(float(1.0).sub(smoothstep(55.0, 115.0, camDist)));
+    skyRefl = skyRefl.add(vec3(0.32, 0.16, 0.032).mul(rimGlow).mul(float(0.45).add(crestFactor.mul(0.55))));
+    const skyTerm = skyRefl.mul(fresnel).mul(float(0.60).add(crestFactor.mul(0.36)))
+      .mul(float(1.0).sub(shade.mul(0.78))).mul(float(1.0).sub(froth.mul(0.85)));
+
+    // 3) Multi-lobe distance-AA GGX sun glitter column (broken liquid-gold wave facets + sparks).
+    const oceanH = normalize(sunL.add(vw));
+    const ndh = max(dot(worldN, oceanH), float(0.0));
+    const microNdh = max(dot(microN, oceanH), float(0.0));
+    const sunFade = float(1.0).sub(smoothstep(295.0, 445.0, camDist));
+    const aBroad = clamp(float(0.095).add(camDist.mul(0.00020)), 0.095, 0.20);
+    const aSharp = clamp(float(0.025).add(camDist.mul(0.00012)), 0.025, 0.082);
+    const aSpark = clamp(float(0.012).add(camDist.mul(0.00006)), 0.012, 0.038);
+    const crestGlint = float(0.35).add(crestFactor.mul(0.85));
+    const sunSpecRaw = vec3(0.86, 0.27, 0.045).mul(ggx(ndh, aBroad).mul(0.055))
+      .add(vec3(1.15, 0.58, 0.16).mul(ggx(microNdh, aSharp).mul(float(0.028).add(u.uOceanDetail.mul(0.018))).mul(crestGlint)))
+      .add(vec3(1.45, 1.12, 0.68).mul(ggx(microNdh, aSpark).mul(u.uOceanDetail.mul(0.0085)).mul(crestGlint)));
+    const sunSpec = min(sunSpecRaw, vec3(2.45, 2.45, 2.45))
+      .mul(sunFade).mul(float(1.0).sub(shade.mul(0.88))).mul(float(1.0).sub(froth));
+
+    // 4) Grounded submerged aerated turbulence + directional golden-hour foam shading.
+    const wakeCol = vec3(0.012, 0.068, 0.066).mul(aeratedWake)
+      .mul(float(1.0).sub(shade.mul(0.86))).mul(float(1.0).sub(froth.mul(0.55)));
+    const foamSun = smoothstep(-0.25, 0.75, dot(worldN, sunL));
+    const litFoam = mix(vec3(0.58, 0.40, 0.34), vec3(1.02, 0.75, 0.53), foamSun);
+    const foamCol = mix(litFoam, vec3(0.16, 0.19, 0.26), shade.mul(0.84));
+    const diffuseBase = mix(waterBody.add(wakeCol), foamCol, froth);
+    return diffuseBase.add(skyTerm).add(sunSpec);
   })();
 
   const oceanUniforms = makeUniformProxy(u);
@@ -1413,7 +1538,7 @@ export function finishStationTsl(src,kind,direction){
     const blanket=low.mul(far.mul(.43).add(.48)).mul(coast);
     const depth=far.mul(.17).add(coast.mul(.07));
     const opacity=kind==="sky"?low.mul(.96).add(exp(abs(height).mul(-7.5)).mul(.04)):
-      kind==="water"?smoothstep(78,382,range).mul(low.mul(.64).add(.36)):
+      kind==="water"?smoothstep(95,395,range).mul(low.mul(.72).add(.28)):
         float(1).sub(float(1).sub(blanket).mul(float(1).sub(depth)));
     return vec4(mix(color,veil,clamp(opacity,0,1)),output.a);
   })();

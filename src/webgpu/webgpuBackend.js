@@ -822,9 +822,13 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
      * @param {Array<() => void>} draws
      */
     async compilePipelines(draws) {
-      const backend = /** @type {any} */ (renderer.backend);
-      const nodeFrame = /** @type {any} */ (renderer)._nodes.nodeFrame;
-      const create = backend.createRenderPipeline;
+      const backend = /** @type {any} */ (renderer?.backend);
+      const nodeFrame = /** @type {any} */ (renderer)?._nodes?.nodeFrame;
+      const create = backend?.createRenderPipeline;
+      if (typeof create !== "function" || !nodeFrame) {
+        for (const draw of draws) draw();
+        return;
+      }
       /** @type {Promise<unknown>[]} */
       const pending = [];
       backend.createRenderPipeline = function (renderObject, promises) {
@@ -844,11 +848,16 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
           if (light.castShadow && light.shadow) light.shadow.needsUpdate = true;
         });
       }
+      if (pending.length === 0) {
+        nodeFrame.update();
+        return;
+      }
       // A stalled device must not hold the loading screen indefinitely.
+      // allSettled keeps one rejected pipeline from aborting the rest or leaking an unhandled rejection.
       let timer;
       try {
         await Promise.race([
-          Promise.all(pending),
+          Promise.allSettled(pending),
           new Promise((resolve) => { timer = setTimeout(resolve, 60000); }),
         ]);
       } finally {
@@ -877,6 +886,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     },
     setPixelRatio(pr) {
       renderer.setPixelRatio(pr);
+      blur?.state.reset();
     },
     /** Whether `setSceneScale` can draw the scene smaller than the output. */
     upscales: Boolean(temporal) && opts.upscaler !== false,
@@ -901,6 +911,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     },
     setSize(w, h) {
       renderer.setSize(w, h);
+      blur?.state.reset();
     },
     dispose() {
       pipeline.dispose();

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Object3D } from "three";
+import { Box3, InstancedMesh, Object3D, Vector3 } from "three";
 import { buildBreakRoom } from "../../src/levels/breakRoom.js";
 
 function meshData(scene) {
@@ -116,5 +116,91 @@ describe("Employee break room", () => {
     for (const call of calls) expect(call).toHaveBeenCalledOnce();
     expect(actor.parent).toBe(room.scene);
     expect(meshData(room.scene)).toHaveLength(0);
+  });
+
+  it("keeps the photocopied log and safety sign clear of shelf and punch clock geometry", () => {
+    const room = buildBreakRoom({ chapter: 2, completed: 5, champion: true, earlDefeated: true, dennisMissing: true });
+    room.scene.updateMatrixWorld(true);
+
+    const logBox = new Box3().setFromObject(room.scene.getObjectByName("Photocopied log"));
+    const shelfCanopy = new Box3(new Vector3(7.535, 1.94, -1.46), new Vector3(7.915, 2.04, 2.66));
+    const shelfBackboard = new Box3(new Vector3(7.855, 1.12, -1.38), new Vector3(7.895, 1.94, 2.58));
+    const championPlaque = new Box3(new Vector3(7.89, 2.818, 0.07), new Vector3(7.93, 3.432, 2.35));
+    const microwaveRules = new Box3(new Vector3(7.87, 2.66, 3.39), new Vector3(7.91, 3.44, 4.77));
+    expect(logBox.min.y).toBeGreaterThan(2.1);
+    expect(logBox.intersectsBox(shelfCanopy)).toBe(false);
+    expect(logBox.intersectsBox(shelfBackboard)).toBe(false);
+    expect(logBox.intersectsBox(championPlaque)).toBe(false);
+    expect(logBox.intersectsBox(microwaveRules)).toBe(false);
+
+    const safetyBox = new Box3().setFromObject(room.scene.getObjectByName("Safety sign"));
+    const clockBackboard = new Box3(new Vector3(-6.92, 0.555, -5.94), new Vector3(-4.88, 3.305, -5.86));
+    expect(safetyBox.max.x).toBeLessThan(clockBackboard.min.x);
+    expect(safetyBox.intersectsBox(clockBackboard)).toBe(false);
+    room.dispose();
+  });
+
+  it("gates microwave burrito, turntable, sparks and steam fade cleanly on door state", () => {
+    const room = buildBreakRoom({ flashes: true, reducedMotion: false });
+    const door = room.scene.getObjectByName("Microwave door");
+    const plate = room.scene.getObjectByName("Turntable");
+    const burrito = room.scene.getObjectByName("Burrito");
+    const sparks = room.scene.getObjectByName("Foil sparks");
+    const steam = room.scene.getObjectByName("Microwave steam");
+
+    // Door starts shut: turntable integrates by dt and sparks fire on the beat.
+    room.update(0.05, 0.05, false, false);
+    expect(burrito.visible).toBe(true);
+    expect(sparks.visible).toBe(true);
+    expect(plate.rotation.y).toBeCloseTo(0.07, 5);
+
+    // Opening the door hides the burrito and sparks; steam fades smoothly past 1.6s and stops by 2.0s.
+    room.update(0.1, 1.0, false, true);
+    expect(burrito.visible).toBe(false);
+    expect(sparks.visible).toBe(false);
+    room.update(0.25, 2.75, false, true); // age = 1.75
+    expect(steam.visible).toBe(true);
+    room.update(0.25, 3.0, false, true); // age = 2.0
+    expect(steam.visible).toBe(false);
+
+    // Closing the door keeps burrito/sparks/turntable paused while the door is still swinging shut.
+    const angleBeforeClose = plate.rotation.y;
+    room.update(0.05, 3.85, false, false); // elapsed % 1.9 = 0.05 (spark beat window), door still wide open
+    expect(Math.abs(door.rotation.y)).toBeGreaterThanOrEqual(0.15);
+    expect(burrito.visible).toBe(false);
+    expect(sparks.visible).toBe(false);
+    expect(plate.rotation.y).toBeCloseTo(angleBeforeClose, 5);
+
+    // Once the door settles near shut, burrito reappears and turntable integrates from previous angle (no jump to elapsed*1.4).
+    for (let i = 0; i < 12; i += 1) room.update(0.05, 3.9 + i * 0.05, false, false);
+    expect(Math.abs(door.rotation.y)).toBeLessThan(0.15);
+    expect(burrito.visible).toBe(true);
+    expect(plate.rotation.y).toBeGreaterThan(angleBeforeClose);
+    expect(plate.rotation.y).toBeLessThan(2);
+
+    // InstancedMesh.dispose() is invoked on room.dispose().
+    const instancedDispose = vi.spyOn(InstancedMesh.prototype, "dispose");
+    try {
+      room.dispose();
+      expect(instancedDispose).toHaveBeenCalledTimes(2);
+    } finally {
+      instancedDispose.mockRestore();
+    }
+  });
+
+  it("gates microwave sparks and steam under flashes=false and reducedMotion=true", () => {
+    const noFlash = buildBreakRoom({ flashes: false, reducedMotion: false });
+    noFlash.update(0.05, 0.05, false, false);
+    expect(noFlash.scene.getObjectByName("Foil sparks").visible).toBe(false);
+    noFlash.update(0.05, 1.0, false, true);
+    expect(noFlash.scene.getObjectByName("Microwave steam").visible).toBe(true);
+    noFlash.dispose();
+
+    const reduced = buildBreakRoom({ flashes: true, reducedMotion: true });
+    reduced.update(0.05, 0.05, false, false);
+    expect(reduced.scene.getObjectByName("Foil sparks").visible).toBe(false);
+    reduced.update(0.05, 1.0, false, true);
+    expect(reduced.scene.getObjectByName("Microwave steam").visible).toBe(false);
+    reduced.dispose();
   });
 });

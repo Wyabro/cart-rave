@@ -1782,16 +1782,17 @@ export function applySnapshotToCartBody(cart, snap) {
       400,
       (Number(rb?.durationSec) || 1.7) * 1.5 * 1000,
     );
+    const prevBoostUntil = Number(cart.ramBoostActiveUntilMs) || 0;
     if (!cart._localHostBoostLatched) {
       // Keep the predicted meter independent of propulsion and host keep-alives.
-      const predicted = cart.ramBoostActiveUntilMs > nowBoostMs && cart.ramBoostDurationMs > 0;
+      const predicted = prevBoostUntil > nowBoostMs && cart.ramBoostDurationMs > 0;
       cart.boostHudDurationMs = predicted ? cart.ramBoostDurationMs : fullWindowMs * estimated;
       // A late acknowledgement must not refill a meter that already drained.
-      const expired = !convertingCharge && cart.ramBoostActiveUntilMs > 0 && cart.ramBoostActiveUntilMs <= nowBoostMs;
-      cart.boostHudUntilMs = predicted || expired ? cart.ramBoostActiveUntilMs : nowBoostMs + cart.boostHudDurationMs;
+      const expired = !convertingCharge && prevBoostUntil > 0 && prevBoostUntil <= nowBoostMs;
+      cart.boostHudUntilMs = predicted || expired ? prevBoostUntil : nowBoostMs + cart.boostHudDurationMs;
       cart._localHostBoostLatched = true;
       cart.ramBoostActiveUntilMs = Math.max(
-        Number(cart.ramBoostActiveUntilMs) || 0,
+        prevBoostUntil,
         nowBoostMs + fullWindowMs,
       );
       // Keep the local strength while its predicted window is still active.
@@ -1804,9 +1805,12 @@ export function applySnapshotToCartBody(cart, snap) {
       }
     } else {
       cart.ramBoostActiveUntilMs = Math.max(
-        Number(cart.ramBoostActiveUntilMs) || 0,
+        prevBoostUntil,
         nowBoostMs + keepAliveMs,
       );
+    }
+    if (cart._boostContactUntil > nowBoostMs && cart._boostContactUntil === prevBoostUntil) {
+      cart._boostContactUntil = cart.ramBoostActiveUntilMs;
     }
     cart.isRamBoosting = true;
     cart.isBoosting = true;

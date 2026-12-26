@@ -29,6 +29,7 @@ import * as Simulation from "../simulation.js";
 import * as Effects from "../effects.js";
 import * as GroceryPool from "../effects/groceryPool.js";
 import { initBasketSpillPool, prefetchBasketModels } from "../effects/basketVisuals.js";
+import { prepareBasketFlecks } from "../effects/basketReactions.js";
 import { loadPlayerCustomization } from "../carts/customization.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import * as AudioManager from "../audioManager.js";
@@ -152,6 +153,7 @@ export function createLevelOrchestration(deps) {
   let raveJuiceJustBuilt = false;
   let sceneEnvironmentDispose = null;
   let vfxProgramAnchorsInstalled = false;
+  let warmupGen = 0;
   /** @type {string | null} */
   let pendingArenaRotationLevelId = null;
   let arenaRotationInFlight = false;
@@ -487,6 +489,13 @@ export function createLevelOrchestration(deps) {
    */
   async function warmupActiveSceneShaders(opts = {}) {
     const forPlay = opts.forPlay !== false;
+    const myGen = ++warmupGen;
+    const myLevelId = getCurrentLevelId();
+    const startedWithMenuHidden = deps.getMenuVisible?.() === false;
+    const isStale = () =>
+      myGen !== warmupGen
+      || getCurrentLevelId() !== myLevelId
+      || (forPlay && startedWithMenuHidden && deps.getMenuVisible?.() === true);
     const juiceFresh = opts.juiceFresh === true;
     // * Short budget only when warm AND juice was already live (not first-built here).
     const useWarmBudget = opts.warm === true && !juiceFresh;
@@ -600,15 +609,23 @@ export function createLevelOrchestration(deps) {
         await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
-        if (!compileInParallel) captureProbe();
+        if (!compileInParallel && !isStale()) captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT.dispose();
       }
+      if (isStale()) return;
       // * WebGPU compiles the probe's own pipelines before it captures. A second
       // * capture after the arena compiles would rebuild materials on the first frame.
+      // * Always recapture on error (when still current) so a blank uncompiled PMREM
+      // * target is never left bound on scene.environment.
       if (compileInParallel) {
-        await composer.compilePipelines([captureProbe]);
+        try {
+          await composer.compilePipelines([captureProbe]);
+        } catch (probeErr) {
+          console.warn("[CartRave] parallel probe pipeline compile failed:", probeErr);
+        }
+        if (isStale()) return;
         captureProbe();
       }
       if (audioWarmPromises.length) {
@@ -618,6 +635,7 @@ export function createLevelOrchestration(deps) {
           console.warn("[CartRave] play-entry audio warm failed:", err);
         }
       }
+      if (isStale()) return;
       // * compileAsync covers SCENE programs only. The composer passes (bloom
       // * bright/blur, arcade, FXAA, output) and their render targets initialize on
       // * the first composer.render(). Play-entry used to be the only prime site;
@@ -629,24 +647,27 @@ export function createLevelOrchestration(deps) {
       const revealedWarmupAnchors = [];
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
-      const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
-      const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
-      const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
-      const finishBay = forPlay && composer?.isWebGpuPipeline ? GroceryPool.prepareSpareBay(scene) : null;
-      const finishDrift = forPlay ? prepareDriftSparks(scene) : null;
-      const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
-        id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
-        axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
-      }) : null;
-      const finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
-      const finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
-      const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
-      const finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
-        ? prepareReflectedStreaks(scene) : null;
-      // On Ultra each seated frame can need its own main and mirror
-      // pipeline. Include off-screen frames in the existing hidden render.
-      const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
-        && Entities.shouldWarmCartFrames();
+      /** @type {(() => void) | null} */
+      let finishKoWarmup = null;
+      /** @type {(() => void) | null} */
+      let finishPulse = null;
+      /** @type {(() => void) | null} */
+      let finishSparks = null;
+      /** @type {(() => void) | null} */
+      let finishBay = null;
+      /** @type {(() => void) | null} */
+      let finishDrift = null;
+      /** @type {(() => void) | null} */
+      let finishContact = null;
+      /** @type {(() => void) | null} */
+      let finishSilhouettes = null;
+      /** @type {(() => void) | null} */
+      let finishSurface = null;
+      /** @type {(() => void) | null} */
+      let finishImpacts = null;
+      /** @type {(() => void) | null} */
+      let finishStreaks = null;
+      let groceriesRevealed = false;
       /** @type {THREE.Object3D[]} */
       const warmMeshes = [];
       /** @type {THREE.Object3D[]} */
@@ -654,90 +675,113 @@ export function createLevelOrchestration(deps) {
       const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
       /** @type {Promise<void> | null} */
       let compiling = null;
-      if (forPlay) {
-        GroceryPool.setPoolMeshesVisibleForWarmup(true);
-        // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
-        // * colors (`#define USE_INSTANCING_COLOR`) and start at `im.count = 0`, so Three.js
-        // * skips them during warm.render.default. On the first live-play KO/score gain,
-        // * compiling the 111 KB `Material_tripo_part_0` USE_INSTANCING_COLOR variant for
-        // * both main + Reflector mirror passes stalled Chrome Trial 1 for 1,315 ms.
-        // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
-        scene.traverse((obj) => {
-          // Warm mounted cargo even when the loading camera faces another booth.
-          const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
-          // A low fill level hides whole slot groups. Disabling frustum culling
-          // alone still skips their materials until a pickup or spill.
-          if (composer?.isWebGpuPipeline && obj.name === "themedBasket") {
-            obj.traverse(part => {
-              if (!part.visible) hiddenBasketParts.push(part);
-            });
-          }
-          // The first turn brings the marquee and tank steel into view together.
-          const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
-          // The opening pan reaches the transparent floor arrows just after digit 3.
-          const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
-          // The stage sits behind both loading cameras. Its speaker grille needs a
-          // main-pass pipeline that froze Ultra when the stage first came into view.
-          const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
-          if (obj.frustumCulled && (floorArrow || skyline || stage || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
-            warmMeshes.push(obj);
-          }
-          // Empty receipt and cardboard pools need the same first draw as cargo.
-          const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
-          if (!Array.isArray(slots) || slots.length === 0) return;
-          /** @type {Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }>} */
-          const savedIms = [];
-          for (const slot of slots) {
-            const im = slot?.im;
-            if (!im) continue;
-            savedIms.push({ im, count: im.count, visible: im.visible });
-            if (im.count === 0) im.count = 1;
-            im.visible = true;
-          }
-          if (savedIms.length === 0) return;
-          revealedCargoBays.push({
-            obj,
-            visible: obj.visible,
-            scale: obj.scale.clone(),
-            ims: savedIms,
-          });
-          obj.scale.setScalar(0);
-          obj.visible = true;
-        });
-        // * PORT-02B-SHADER: VFX program warmup groups are parked invisible at y=-500 so
-        // * compileAsync compiles them for the main RT, but warm.render.default skipped
-        // * them — leaving BOTH onFirstUse() and Reflector mirror-pass shader variants
-        // * uncompiled until the first live-play KO/shatter (1.6–1.9s freeze). Temporarily
-        // * reveal them at scale 0 with frustumCulled=false so main + mirror passes pre-warm
-        // * every shader under the loading overlay with zero visible pixels.
-        for (const groupName of [
-          "shatterProgramWarmup",
-          "cartProgramWarmup",
-          "koHitmarkerProgramWarmup",
-          "waterFxProgramWarmup",
-          "ramStreakProgramWarmup",
-          "replayProgramWarmup",
-        ]) {
-          const group = scene.getObjectByName(groupName);
-          if (!group) continue;
-          const savedChildren = [];
-          group.traverse((child) => {
-            if (child !== group) {
-              savedChildren.push({ obj: child, frustumCulled: child.frustumCulled });
-              child.frustumCulled = false;
-            }
-          });
-          revealedWarmupAnchors.push({
-            obj: group,
-            visible: group.visible,
-            scale: group.scale.clone(),
-            children: savedChildren,
-          });
-          group.scale.setScalar(0);
-          group.visible = true;
-        }
-      }
       try {
+        finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
+        if (isStale()) return;
+        finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
+        if (isStale()) return;
+        finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+        finishBay = forPlay && composer?.isWebGpuPipeline ? GroceryPool.prepareSpareBay(scene) : null;
+        finishDrift = forPlay ? prepareDriftSparks(scene) : null;
+        finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
+          id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
+          axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
+        }) : null;
+        if (isStale()) return;
+        finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
+        finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
+        finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
+        finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
+          ? prepareReflectedStreaks(scene) : null;
+        // On Ultra each seated frame can need its own main and mirror
+        // pipeline. Include off-screen frames in the existing hidden render.
+        const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
+          && Entities.shouldWarmCartFrames();
+        if (forPlay) {
+          GroceryPool.setPoolMeshesVisibleForWarmup(true);
+          groceriesRevealed = true;
+          prepareBasketFlecks(scene);
+          // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
+          // * colors (`#define USE_INSTANCING_COLOR`) and start at `im.count = 0`, so Three.js
+          // * skips them during warm.render.default. On the first live-play KO/score gain,
+          // * compiling the 111 KB `Material_tripo_part_0` USE_INSTANCING_COLOR variant for
+          // * both main + Reflector mirror passes stalled Chrome Trial 1 for 1,315 ms.
+          // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
+          scene.traverse((obj) => {
+            // Warm mounted cargo even when the loading camera faces another booth.
+            const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
+            // A low fill level hides whole slot groups. Disabling frustum culling
+            // alone still skips their materials until a pickup or spill.
+            if (composer?.isWebGpuPipeline && obj.name === "themedBasket") {
+              obj.traverse(part => {
+                if (!part.visible) hiddenBasketParts.push(part);
+              });
+            }
+            // The first turn brings the marquee and tank steel into view together.
+            const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
+            // The opening pan reaches the transparent floor arrows just after digit 3.
+            const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
+            // The stage sits behind both loading cameras. Its speaker grille needs a
+            // main-pass pipeline that froze Ultra when the stage first came into view.
+            const stage = composer?.isWebGpuPipeline && obj.parent?.name === "classicMainStageGroup";
+            if (obj.frustumCulled && (floorArrow || skyline || stage || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+              warmMeshes.push(obj);
+            }
+            // Empty receipt and cardboard pools need the same first draw as cargo.
+            const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
+            if (!Array.isArray(slots) || slots.length === 0) return;
+            /** @type {Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }>} */
+            const savedIms = [];
+            for (const slot of slots) {
+              const im = slot?.im;
+              if (!im) continue;
+              savedIms.push({ im, count: im.count, visible: im.visible });
+              if (im.count === 0) im.count = 1;
+              im.visible = true;
+            }
+            if (savedIms.length === 0) return;
+            revealedCargoBays.push({
+              obj,
+              visible: obj.visible,
+              scale: obj.scale.clone(),
+              ims: savedIms,
+            });
+            obj.scale.setScalar(0);
+            obj.visible = true;
+          });
+          // * PORT-02B-SHADER: VFX program warmup groups are parked invisible at y=-500 so
+          // * compileAsync compiles them for the main RT, but warm.render.default skipped
+          // * them — leaving BOTH onFirstUse() and Reflector mirror-pass shader variants
+          // * uncompiled until the first live-play KO/shatter (1.6–1.9s freeze). Temporarily
+          // * reveal them at scale 0 with frustumCulled=false so main + mirror passes pre-warm
+          // * every shader under the loading overlay with zero visible pixels.
+          for (const groupName of [
+            "shatterProgramWarmup",
+            "cartProgramWarmup",
+            "koHitmarkerProgramWarmup",
+            "waterFxProgramWarmup",
+            "ramStreakProgramWarmup",
+            "replayProgramWarmup",
+          ]) {
+            const group = scene.getObjectByName(groupName);
+            if (!group) continue;
+            const savedChildren = [];
+            group.traverse((child) => {
+              if (child !== group) {
+                savedChildren.push({ obj: child, frustumCulled: child.frustumCulled });
+                child.frustumCulled = false;
+              }
+            });
+            revealedWarmupAnchors.push({
+              obj: group,
+              visible: group.visible,
+              scale: group.scale.clone(),
+              children: savedChildren,
+            });
+            group.scale.setScalar(0);
+            group.visible = true;
+          }
+        }
         for (const part of hiddenBasketParts) part.visible = true;
         for (const mesh of warmMeshes) mesh.frustumCulled = false;
         const renderDefault = () => {
@@ -789,12 +833,14 @@ export function createLevelOrchestration(deps) {
             ch.obj.frustumCulled = ch.frustumCulled;
           }
         }
-        if (forPlay) GroceryPool.setPoolMeshesVisibleForWarmup(false);
+        if (groceriesRevealed) GroceryPool.setPoolMeshesVisibleForWarmup(false);
       }
       if (compiling) {
         await compiling;
+        if (isStale()) return;
         mark(`warm.render.default${warmTag}`, renderView);
       }
+      if (isStale()) return;
 
       // * MENU-WARM-1: the default gameplay camera does not cover the menu's
       // * shot-list. Compile/render each attract framing while world-ready is
@@ -843,23 +889,24 @@ export function createLevelOrchestration(deps) {
         try {
           seatWarmupPose();
           // * PORT-02B-SHADER: keep the flyover compileAsync on the same RT color-space
-          // * path as the composer (PROBE-WARM-RT-1). Running compileAsync with null RT
-          // * compiled 92 duplicate canvas-RT programs (6.6s budget-expired settle) and
-          // * overwrote currentProgram on invisible pooled meshes (groceryPool InstancedMesh),
-          // * causing ~490ms synchronous getProgramInfoLog stalls on first spill.
-          if (!isComposerBypassActive()) {
-            const flyPrevTarget = renderer.getRenderTarget();
-            const flyScratchRT = new THREE.WebGLRenderTarget(1, 1);
-            try {
-              renderer.setRenderTarget(flyScratchRT);
+          // * path as the composer (PROBE-WARM-RT-1). On WebGPU (`compileInParallel`),
+          // * the flyover pose was already compiled above — skip redundant RT churn.
+          if (!compileInParallel) {
+            if (!isComposerBypassActive()) {
+              const flyPrevTarget = renderer.getRenderTarget();
+              const flyScratchRT = new THREE.WebGLRenderTarget(1, 1);
+              try {
+                renderer.setRenderTarget(flyScratchRT);
+                await compileSceneAsync();
+              } finally {
+                renderer.setRenderTarget(flyPrevTarget);
+                flyScratchRT.dispose();
+              }
+            } else {
               await compileSceneAsync();
-            } finally {
-              renderer.setRenderTarget(flyPrevTarget);
-              flyScratchRT.dispose();
             }
-          } else {
-            await compileSceneAsync();
           }
+          if (isStale()) return;
           seatWarmupPose();
           mark(`warm.render.flyover${warmTag}`, () => {
             if (isComposerBypassActive()) renderer.render(scene, camera);
@@ -953,6 +1000,7 @@ export function createLevelOrchestration(deps) {
     setReflectorVisible = null;
     levelApplyQualityTier = null;
     levelTriggerLauncherPulse = null;
+    warmupGen += 1;
     releaseArenaEnvironment(scene);
     lap("dispose");
     // * Let the menu UI / attract hold paint once after dispose so the main thread
