@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { showBreakRoom } from "../../src/ui/breakRoomScreen.js";
 import { createBreakRoomView } from "../../src/ui/breakRoomView.js";
+import { playSfx, fadeOutSfx } from "../../src/audioManager.js";
+
+vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn(), fadeOutSfx: vi.fn() }));
 
 vi.mock("../../src/ui/menuAttract.js", () => ({ startMenuAttract: vi.fn(), stopMenuAttract: vi.fn() }));
 vi.mock("../../src/ui/breakRoomView.js", () => ({ createBreakRoomView: vi.fn() }));
@@ -14,6 +17,8 @@ const button = id => room.querySelector(`[data-station="${id}"]`);
 const back = () => room.querySelector('[data-action="back"]').click();
 
 beforeEach(() => {
+  playSfx.mockReset();
+  fadeOutSfx.mockClear();
   document.body.innerHTML = '<dialog id="cr-break-room"></dialog>';
   room = document.getElementById("cr-break-room");
   actions = { play: vi.fn(), schedule: vi.fn(), locker: vi.fn(), boss: vi.fn(), replay: vi.fn() };
@@ -39,6 +44,7 @@ it("resumes at the first unplayed match and disposes the room when play starts",
   expect(button("clock").textContent).toContain("Play match 3");
   button("clock").click();
   expect(actions.play).toHaveBeenCalledExactlyOnceWith(2);
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("punchIn", undefined, { volume: .86 });
   expect(view.dispose).toHaveBeenCalledOnce();
   expect(room.open).toBe(false);
 });
@@ -72,6 +78,7 @@ it("keeps the opening available after a skip and restores the selected tape on r
   cinema.click();
   document.activeElement.click();
   expect(actions.replay).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cue: "opening", context: {} }));
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("playHead", undefined, { volume: .86 });
   expect(room.open).toBe(false);
   expect(view.dispose).toHaveBeenCalledOnce();
   expect(actions.play).not.toHaveBeenCalled();
@@ -111,6 +118,18 @@ it("offers full cuts after their milestones without starting a match or boss fig
   back();
 });
 
+it("alternates arcade attempts, interrupts the previous sound and stops on exit", () => {
+  showBreakRoom(model, "arcade", actions);
+  expect(playSfx).not.toHaveBeenCalled();
+  playSfx.mockReturnValueOnce(7).mockReturnValueOnce(42);
+  button("arcade").click();
+  button("arcade").click();
+  expect(playSfx.mock.calls.map(([key]) => key)).toEqual(["refund", "badCredit"]);
+  expect(fadeOutSfx).toHaveBeenCalledExactlyOnceWith("refund", 7, 30);
+  back();
+  expect(fadeOutSfx).toHaveBeenLastCalledWith("badCredit", 42, 30);
+});
+
 it("routes all four stations without awarding the championship for qualification", () => {
   model.matches.forEach(m => { m.place = 1; });
   model.qualified = true;
@@ -131,6 +150,7 @@ it("routes all four stations without awarding the championship for qualification
   button("clock").click();
   expect(actions.schedule).toHaveBeenCalledOnce();
   expect(actions.boss).toHaveBeenCalledOnce();
+  expect(playSfx).toHaveBeenLastCalledWith("punchIn", undefined, { volume: .86 });
   expect(actions.play).not.toHaveBeenCalled();
 });
 
@@ -141,6 +161,7 @@ it("returns to the standings if five finishes left the player outside the top tw
   button("clock").click();
   expect(actions.schedule).toHaveBeenCalledOnce();
   expect(actions.boss).not.toHaveBeenCalled();
+  expect(playSfx).not.toHaveBeenCalled();
 });
 
 it("waits for the player cart, then parks and returns focus to the selected station", async () => {

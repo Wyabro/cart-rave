@@ -35,7 +35,7 @@ import { togglePostFx, applyQualityTier, applyMotionBlur } from "./graphicsToggl
 import { showSettingsTab, syncDisplaySettings, wireDisplaySettings } from "./displaySettings.js";
 import { motionBlurChoice } from "../graphics/motionBlur.js";
 import { setAllAudioMuted, setMusicGainValue, setSfxSliderVolume, setVoiceSliderVolume } from "./audioControls.js";
-import { playUiClick } from "../sfxSynth.js";
+import { playMenuSound } from "./menuSounds.js";
 import {
   testControllerRumble,
   setControllerRumbleStrength,
@@ -101,14 +101,11 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 (function () {
   'use strict';
 
-  // * Subtle UI click on any game-menu button (class contains "cr-"); Tweakpane debug
-  // * buttons (tp-*) are excluded. One delegated listener beats wiring ~20 handlers.
-  // * playUiClick is mute/volume-guarded and silent until the AudioContext is unlocked.
-  document.addEventListener('click', (e) => {
-    const btn = /** @type {HTMLElement | null} */ (e.target)?.closest?.('button');
-    if (!btn) return;
-    const cls = typeof btn.className === 'string' ? btn.className : '';
-    if (cls.includes('cr-')) playUiClick();
+  // Steppers and the locker action have their own cues. Settings forwards mute to the main button.
+  document.addEventListener("click", (e) => {
+    const btn = e.target instanceof Element ? e.target.closest("button") : null;
+    if (!btn || btn.matches(".cr-step-arrow, #cr-customize-done, #cr-settings-mute-btn")) return;
+    if (btn.className.includes("cr-")) playMenuSound("scanBeep");
   }, { passive: true });
 
   // ─── Palettes ─────────────────────────────────────────────────────────────
@@ -1961,14 +1958,6 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
 
   let cmdButtons = [];
   let cmdIndex = 0;
-  let lastNavTick = 0;
-
-  function playNavTick() {
-    const now = performance.now();
-    if (now - lastNavTick < 55) return;
-    lastNavTick = now;
-    playUiClick();
-  }
 
   // The URL holds the Solo mode and variation, the same as a deep link. Shared rooms
   // resolve their own rules.
@@ -1998,7 +1987,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     const next = stepValue(soloModes(), soloMode(), direction);
     writeUrlParam("rules", next.url);
     syncSetup();
-    playUiClick();
+    playMenuSound("dialTick");
   });
   wireStepper($("cr-step-variation"), (direction) => {
     const mode = soloMode();
@@ -2006,13 +1995,13 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     if (!current) return;
     writeUrlParam(mode.key, stepValue(list, current, direction)[0]);
     syncSetup();
-    playUiClick();
+    playMenuSound("dialTick");
   });
   wireStepper($("cr-step-arena"), (direction) => pageArena(direction));
   wireStepper($("cr-step-bots"), (direction) => {
     settingsStore.getState().setAiDifficulty(stepValue(DIFFICULTIES, currentDifficulty(), direction));
     syncSetup();
-    playUiClick();
+    playMenuSound("dialTick");
   });
 
   function syncSetup() {
@@ -2133,7 +2122,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     cmdButtons.forEach((b, idx) => b.classList.toggle("is-selected", idx === next));
     if (changed) accentCommand(cmdButtons[next].querySelector(".cr-btn-label"), "focus");
     updateContextLine();
-    if (changed && !opts.silent) playNavTick();
+    if (changed && !opts.silent) playMenuSound("dialTick");
   }
 
   function activateMenuSelection() {
@@ -2165,6 +2154,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     // * hole in the list.
     const next = btns[(((idx + dir) % n) + n) % n];
     const nextId = next.dataset.level || "";
+    if (nextId !== current) playMenuSound("cardFlip", dir > 0 ? "next" : "previous");
     if (isLevelUnlocked(nextId)) {
       // * Unlocked: commit as before. selectLevel clears the cursor for us.
       selectLevel(nextId);
@@ -2310,7 +2300,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
         }
       });
       btn.addEventListener("click", () => accentCommand(label, "press"));
-      btn.addEventListener("focus", () => setMenuSelection(cmdButtons.indexOf(btn), { silent: true }));
+      btn.addEventListener("focus", () => setMenuSelection(cmdButtons.indexOf(btn)));
     });
     $("cr-quit")?.addEventListener("click", () => void getDesktopBridge().quit());
     showMenuPage("home");
