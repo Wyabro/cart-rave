@@ -1,6 +1,6 @@
 # Cart Clash equipment survey
 
-The game now ships 43 GLBs under [models/simready](../../public/models/simready/). The [scene credits](../reference/CREDITS.md#nvidia-simready-assets) give the original NVIDIA IDs, sources and adaptations. The same wall fan supplies a complete assembly and a separate spinning rotor. The C01 forklift supplies the opening insert, a parked truck and a tow tractor.
+The game now ships 43 GLBs under [models/simready](../../public/models/simready/). The [scene credits](../reference/CREDITS.md#nvidia-simready-assets) give the original NVIDIA IDs, sources and adaptations. The same wall fan supplies a complete assembly and a separate spinning rotor. The C01 forklift supplies the opening insert, a parked truck, a tow tractor and the wheels on the red cart pusher.
 
 ## Models to reuse in new shots
 
@@ -17,7 +17,7 @@ Check the relevant builder before adding a prop. The names below are the runtime
 | Refreshments | `cup`, `vending`, `coffee`, `cooler`. [Staff Refreshments](../../src/levels/refreshments.js) shares the cup shell and adds sleeves and drinks. Keep the animated Break Room refrigerator and Dennis poster. |
 | Sound equipment | `flightcase`, `speaker`, `headphones`. [Stage gear](../../src/effects/stageGear.js) shares these meshes and preserves the original light cues. |
 
-The latest pass added 21 files (1,922,140 bytes) and 69 model uses. It also updated the existing pallet and depot carton notes. The roller conveyors retain the blue rubber finish with metalness 0 and roughness 0.72 where the USD shader referenced no texture. The crate uses a rebuilt lattice to keep repeated instances inexpensive.
+SIMREADY-04 added 21 files (1,922,140 bytes) and 69 model uses. It also updated the existing pallet and depot carton notes. The roller conveyors retain the blue rubber finish with metalness 0 and roughness 0.72 where the USD shader referenced no texture. The crate uses a rebuilt lattice to keep repeated instances inexpensive.
 
 ## Initial equipment pass
 
@@ -37,6 +37,8 @@ High and Ultra request the furniture, stage kit, station equipment and market pr
 | Set | Changes |
 | --- | --- |
 | Break Room | The coffee machine, snack machine and cooler fit the old spaces. The lit signs, sold-out slot and Dennis poster still belong to the game. |
+| Break Room Free Drive | The counter lends its paper cup and maps to the flying cups. The shell and Cart Café sleeve each use one draw for up to 32 cups. Keep the old takeaway cup as the loading fallback. |
+| That Was Organic, loading docks and Break Room | [The red cart pusher](../../src/levels/redPusher.js) takes only the four C01 wheels from `tug.glb`. Its red hood, controls, lamps, rollers and fleet plates stay with the game. Use distance for wheel rotation so seeking remains repeatable. The smaller parking lot version leads the carts and carries a sandwich during the secret lunch break. |
 | One Minute Late | Only the snack cabinet reaches the wide shot. The coffee machine and water cooler use the lightweight versions. |
 | Freight Elevator | The roof reveal shares the Night Shift rotor. The earlier mop bucket stays in the elevator. |
 | Enhance, The Binder and Exit Footage | Two office monitors flank the surveillance tube. Each has a green raster and a status light. The main footage still plays on the tube. |

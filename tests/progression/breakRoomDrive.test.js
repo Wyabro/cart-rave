@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { Scene, Group } from "three";
+import { Scene, Group, Matrix4, Mesh, Vector3 } from "three";
 import { createBreakRoomDrive, staffParking } from "../../src/progression/breakRoomDrive.js";
 
-function room(extra = {}) {
+function room(extra = {}, stock) {
   const scene = new Scene();
   const progress = Object.freeze({
     completed: 5, wins: 2, places: Object.freeze([2, 1, 3, 1, 4]), reducedMotion: false, ...extra,
   });
-  const drive = createBreakRoomDrive(scene, progress);
+  const drive = createBreakRoomDrive(scene, progress, [], stock);
   const props = scene.getObjectByName("BreakRoomProps").children;
   const advance = (ticks, throttle = 0, steer = 0, boost = false) => {
     for (let i = 0; i < ticks; i++) drive.step(1 / 120, { throttle, steer, boost });
@@ -178,6 +178,58 @@ describe("break room drive", () => {
     expect(drive.mini.x).toBeGreaterThan(start + 1);
     expect(drive.mini.y).toBe(0);
     expect(Math.abs(drive.mini.x)).toBeLessThanOrEqual(6.25);
+  });
+
+  it.each([false, true])("borrows the counter cup for a pooled spill, late load %s", late => {
+    const template = new Mesh();
+    const geometry = vi.spyOn(template.geometry, "dispose");
+    const material = vi.spyOn(template.material, "dispose");
+    const counter = { coffeeCup: late ? undefined : template };
+    const { scene, drive, props, advance } = room({ completed: 0, reducedMotion: late }, counter);
+    Object.assign(drive.step(0), { x: -5.4, z: 3.3, yaw: Math.PI / 2 });
+    for (let i = 0; i < 54 && !props.length; i++) advance(1, 1);
+    if (late) {
+      const previous = props[0].position.clone();
+      counter.coffeeCup = template;
+      drive.step(0);
+      const moved = new Vector3().setFromMatrixPosition(new Matrix4().fromArray(props[0].instanceMatrix.array));
+      expect(moved.distanceTo(previous)).toBeLessThan(.00001);
+    }
+    const [shells, sleeves] = props;
+    expect(shells.isInstancedMesh).toBe(true);
+    expect(shells.geometry).toBe(template.geometry);
+    expect(shells.material).toBe(template.material);
+    expect(sleeves.instanceMatrix).toBe(shells.instanceMatrix);
+    const pose = new Matrix4();
+    shells.getMatrixAt(0, pose);
+    const origin = new Vector3().setFromMatrixPosition(pose);
+    expect(origin.x).toBeCloseTo(-6.65, 2);
+    expect(origin.y - .14).toBeGreaterThan(1.213);
+    expect(origin.z).toBeCloseTo(3.3, 1);
+    advance(30, 1);
+    shells.getMatrixAt(0, pose);
+    expect(pose.elements[12]).toBeGreaterThan(origin.x);
+    expect(shells.count).toBe(1);
+    for (const count of [5, 17, 32, 32]) {
+      advance(40, -1);
+      advance(105, 1);
+      expect(shells.count).toBe(count);
+      expect(sleeves.count).toBe(count);
+      expect(props).toHaveLength(2);
+    }
+    advance(440);
+    for (let i = 0; i < shells.count; i++) {
+      shells.getMatrixAt(i, pose);
+      expect(pose.elements[13]).toBeCloseTo(.117, 2);
+    }
+    const releases = [shells, sleeves, sleeves.geometry, sleeves.material].map(o => vi.spyOn(o, "dispose"));
+    drive.dispose();
+    expect(scene.children).toHaveLength(0);
+    for (const release of releases) expect(release).toHaveBeenCalledOnce();
+    expect(geometry).not.toHaveBeenCalled();
+    expect(material).not.toHaveBeenCalled();
+    template.geometry.dispose();
+    template.material.dispose();
   });
 
   it("requires separate coffee orders, reuses cups and clears them on exit", () => {

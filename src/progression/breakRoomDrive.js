@@ -1,4 +1,5 @@
 import {bananaGeometry} from "../levels/displayBananas.js";
+import {sleevePrint} from "../levels/refreshmentPrint.js";
 // Local break room only. The shelf displays copies of completed rounds.
 // Neither a collision nor disposal writes to the Cup save.
 import { CONFIG } from "../config.js";
@@ -20,7 +21,7 @@ const MAX_CUPS = 32;
 const METALS = [0xffbf32, 0xc7e4fa, 0xe3864a, 0x89d6b5];
 const clamp = THREE.MathUtils.clamp;
 
-// One draw per loose prop. Cast the wear into vertex colors so the little
+// One draw per loose procedural prop. Cast the wear into vertex colors so the little
 // chipped rims also read in a room without an environment texture.
 function propGeometry(place) {
   const pieces = [];
@@ -111,14 +112,17 @@ export function burritoGeometry() {
 /**
  * @param {THREE.Scene} scene
  * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean, chapter?: number }} progress
+ * @param {any[]} [toys]
+ * @param {{ coffeeCup?: THREE.Mesh }} [room] Room-owned model, available after the counter loads.
  */
-export function createBreakRoomDrive(scene, progress, toys = []) {
+export function createBreakRoomDrive(scene, progress, toys = [], room) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
   const props = new THREE.Group();
   props.name = "BreakRoomProps";
   scene.add(props);
   const trophies = [];
   const cups = [];
+  let cupBatch;
   const geometry = new Map();
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.31, metalness: 0.44 });
   const paper = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
@@ -129,13 +133,19 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
   let vx = 0, vz = 0, hitSide = 0;
 
   function addProp(place) {
-    if (!geometry.has(place)) geometry.set(place, propGeometry(place));
     const lunch = place === "lunch", award = !!place && !lunch;
-    const mesh = new THREE.Mesh(geometry.get(place), award ? metal : paper);
+    let mesh;
+    if (!place && room?.coffeeCup) {
+      // Only the transform is needed. The batch draws the entire pool.
+      mesh = new THREE.Object3D();
+    } else {
+      if (!geometry.has(place)) geometry.set(place, propGeometry(place));
+      mesh = new THREE.Mesh(geometry.get(place), award ? metal : paper);
+      mesh.castShadow = true;
+      props.add(mesh);
+    }
     mesh.name = lunch ? "FlyingBurrito" : award ? "RoundTrophy" : "CoffeeCup";
     mesh.rotation.order = "YXZ";
-    mesh.castShadow = true;
-    props.add(mesh);
     return { mesh, h: lunch ? 0.09 : award ? 0.36 : 0.14, r: lunch ? 0.09 : award ? 0.211 : 0.117,
       vx: 0, vy: 0, vz: 0, spin: 0, loose: false };
   }
@@ -177,6 +187,58 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
     if (dropped) announce(dropped > 1 ? "CLEANUP IN THE HALL OF FAME" : "TROPHY DOWN · STILL YOURS");
   }
 
+  // Two draws even for a full spill. Keep the rolled lip and hollow shell
+  // exposed above the same Cart Café sleeve as Staff Refreshments.
+  function batchCoffee(template) {
+    const shells = new THREE.InstancedMesh(template.geometry, template.material, MAX_CUPS);
+    const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
+    let print = null;
+    if (canvas) {
+      canvas.width = 768;
+      canvas.height = 140;
+      const c = canvas.getContext("2d");
+      if (c) {
+        c.scale(.5,.5);
+        sleevePrint(c,1536,280);
+        print = new THREE.CanvasTexture(canvas);
+        print.colorSpace = THREE.SRGBColorSpace;
+        print.anisotropy = 4;
+      }
+    }
+    // Allow 1.6 mm for the sleeve over the normalized shell at both edges.
+    const sleeves = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(.441, .377, .38, 64, 1, true),
+      new THREE.MeshStandardMaterial({ color: print ? 0xffffff : 0xbd2130, map: print, roughness: .8 }), MAX_CUPS);
+    shells.name = "CoffeeCup";
+    sleeves.name = "CoffeeSleeve";
+    shells.castShadow = true;
+    shells.frustumCulled = sleeves.frustumCulled = false;
+    shells.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    sleeves.instanceMatrix = shells.instanceMatrix;
+    props.add(shells, sleeves);
+    // A customer can hit the counter before the GLB finishes loading.
+    for (const { mesh } of cups) mesh.removeFromParent();
+    return {
+      update() {
+        shells.count = sleeves.count = cups.length;
+        for (let i = 0; i < cups.length; i++) {
+          const { mesh, h, r } = cups[i];
+          mesh.scale.set(2*r, 2*h, 2*r);
+          mesh.updateMatrix();
+          shells.setMatrixAt(i, mesh.matrix);
+        }
+        shells.instanceMatrix.needsUpdate = true;
+      },
+      dispose() {
+        shells.dispose();
+        sleeves.dispose();
+        sleeves.geometry.dispose();
+        sleeves.material.dispose();
+        print?.dispose();
+      },
+    };
+  }
+
   function orderCoffee() {
     const batch = [1, 4, 12, 23][Math.min(coffeeOrders++, 3)];
     for (let i = 0; i < batch; i++) {
@@ -184,7 +246,8 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
       const c = cups.length < MAX_CUPS ? addProp(0) : cups.shift();
       cups.push(c);
       c.loose = true;
-      c.mesh.position.set(-6.43, 1.18, 3.3);
+      // Clear the brewer face and the worktop before tumbling into the aisle.
+      c.mesh.position.set(-6.67, 1.39, 3.3);
       c.mesh.rotation.set(0, n * 2.4, 0);
       c.vx = 2.5 + (n * 7 % 11) * 0.45;
       c.vy = gentle ? 0.4 : 1 + (n * 3 % 8) * 0.43;
@@ -397,10 +460,15 @@ export function createBreakRoomDrive(scene, progress, toys = []) {
         tick(clamp(throttle, -1, 1), clamp(steer, -1, 1), boost, hop);
         accumulator -= DT;
       }
+      if (cups.length && room?.coffeeCup) {
+        cupBatch ??= batchCoffee(room.coffeeCup);
+        cupBatch.update();
+      }
       return state;
     },
     dispose() {
       props.removeFromParent();
+      cupBatch?.dispose();
       for (const g of geometry.values()) g.dispose();
       metal.dispose();
       paper.dispose();

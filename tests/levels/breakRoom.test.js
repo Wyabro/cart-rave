@@ -69,6 +69,8 @@ describe("Employee break room", () => {
       const stack=room.scene.getObjectByName("cup").children[0];
       expect(stack.isInstancedMesh).toBe(true);
       expect(stack.count).toBe(5);
+      expect(room.coffeeCup.geometry).toBe(stack.geometry);
+      expect(room.coffeeCup.material).toBe(stack.material);
       stack.addEventListener("dispose",release);
       room.scene.updateMatrixWorld(true);
       for(const kind of ["toolcart","wetfloor","bin"]){

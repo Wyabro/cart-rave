@@ -51,7 +51,7 @@ function addCart(scene, cart, look, id, progress) {
 
 export function createBreakRoomView(canvas, progress, actions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler", "cup", "bin", "toolcart", "wetfloor"] });
+  const room = buildBreakRoom(progress, { stock: ["vending", "coffee", "cooler", "cup", "bin", "toolcart", "wetfloor", "tug"] });
   const { scene } = room;
   const camera = new THREE.PerspectiveCamera(46, 1, .12, 60);
   const controls = new Set();
@@ -67,7 +67,7 @@ export function createBreakRoomView(canvas, progress, actions) {
   const toys = [];
   const assets = new Set();
   const abort = new AbortController();
-  let drive = createBreakRoomDrive(scene, progress, toys);
+  let drive = createBreakRoomDrive(scene, progress, toys, room);
   let lunches = 0;
 
   function stock(owner, model, index, x, y, z, h, r) {
@@ -273,7 +273,7 @@ export function createBreakRoomView(canvas, progress, actions) {
           toy.mesh.rotation.set(0,toy.yaw,0);
           toy.loose=false;
         }
-        drive = createBreakRoomDrive(scene, progress, toys);
+        drive = createBreakRoomDrive(scene, progress, toys, room);
         gary?.dispose();
         gary = null;
         loadingGary = false;

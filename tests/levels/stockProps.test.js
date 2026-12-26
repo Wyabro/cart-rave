@@ -129,7 +129,7 @@ describe("SimReady stock", () => {
         "Active Investigation", "Active Investigation (retry)", "Code Brown", "Escorted Out",
         "Asked to Leave", "Exit Footage", "Chapter 2 travel"],
       conveyor: ["The Last Checkout"], crate: [...receiving, "The Storerooms", "The Last Checkout"],
-      cup: ["Staff Refreshments", "Break Room"], desk: ["The Storerooms"],
+      cup: ["Staff Refreshments", "Break Room", "Break Room Free Drive"], desk: ["The Storerooms"],
       duct: ["Night Shift"], elbow: ["Night Shift"], flightcase: ["Cart Rave"],
       handtruck: ["The Last Checkout"], headphones: ["Cart Rave"], hose: ["Freight Elevator"],
       jack: ["The Storerooms"], lifttruck: receiving, monitor: ["Enhance", "The Binder", "Exit Footage"],
@@ -137,7 +137,8 @@ describe("SimReady stock", () => {
       printer: ["Exit Footage"], rack: receiving, riser: ["Night Shift"], rotor: ["Night Shift", "Freight Elevator"],
       scanner: ["The Storerooms", "The Last Checkout"], speaker: ["Cart Rave"], table: receiving,
       terminal: ["The Storerooms", "The Last Checkout"], toolcart: ["Break Room"], trolley: ["Freight Elevator"],
-      tug: ["Stakeout", "Exit Footage"], vending: ["Break Room", "One Minute Late"],
+      tug: ["Stakeout", "Exit Footage", "That Was Organic", "Travel (The Storerooms)", "Travel (Cart Rave)",
+        "Break Room (cart return)", "Break Room (lunch break)"], vending: ["Break Room", "One Minute Late"],
       vent: ["Sundial Station", "Night Shift"], wetfloor: ["Freight Elevator", "Break Room"],
     };
     expect(files.sort()).toEqual(Object.keys(uses).sort().map(name => name + ".glb"));

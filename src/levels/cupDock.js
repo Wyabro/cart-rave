@@ -1,6 +1,7 @@
 // A miniature soundstage. No gameplay geometry, lights or cameras are shared
 // with the arena loading behind the scene.
 import * as T from "three";
+import { createRedPusher } from "./redPusher.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const ink = 0x17162a, steel = 0x627292, cream = 0xf9e6b6, amber = 0xffad28;
@@ -61,27 +62,6 @@ function makeCupStageKit() {
     return obj;
   }
   return { box, disk, sign, shape };
-}
-
-export function createRedPusher(parent, { box, disk }) {
-  const p = group(parent);
-  box(p,red,0,.57,0,1.72,.83,.94,.18);
-  box(p,ink,0,.31,0,1.88,.21,.99,.07);
-  box(p,steel,-.42,1.1,0,.11,.99,.57,.04);
-  box(p,0xff7017,-.39,1.25,0,.39,.62,.77,.09);
-  box(p,ink,-.39,1.601,0,.19,.088,.68,.03);
-  box(p,ink,-.39,1.524,.385,.101,.054,.072);
-  box(p,cream,-.39,1.27,0,.401,.104,.779,.035);
-  box(p,ink,.21,.79,.454,.84,.24,.09,.04);
-  for (const x of [.034,.39]) box(p,cream,x,.79,.507,.19,.05,.02,0,true);
-  for (const x of [-.55,.55]) {
-    disk(p,ink,x,.24,0,.25,1.02);
-    disk(p,steel,x,.24,.515,.14,.054);
-    disk(p,ink,x,.24,.55,.063,.033);
-  }
-  for (let i=0;i<3;i++) box(p,ink,-.66+i*.09,.63,.463,.048,.22,.017);
-  box(p,cream,.854,.63,.12,.052,.19,.44,.02,true);
-  return { p };
 }
 
 function street(parent, { box, disk, sign }) {
@@ -193,11 +173,16 @@ export function createCupDock(levelId) {
   const root = new T.Group();
   const kit = makeCupStageKit();
   const bay = dock(root,kit,levelId);
-  const actor = createRedPusher(root,kit);
+  const assets = new Set(), abort = new AbortController();
+  const p = group(root);
+  const actor = createRedPusher(p, asset => { assets.add(asset); return asset; }, abort.signal);
   const streetView = levelId !== "backrooms" ? street(root,kit) : null;
   return {
-    root, ...bay, ...actor, streetView,
+    root, ...bay, p, ready:actor.ready, roll:actor.roll, streetView,
     dispose() {
+      abort.abort();
+      actor.p.removeFromParent();
+      for (const asset of assets) asset.dispose();
       const resources = new Set();
       root.traverse(obj => {
         if (obj instanceof T.Mesh) {
