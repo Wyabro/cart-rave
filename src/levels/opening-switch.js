@@ -54,7 +54,8 @@ export function registrationSwitch({own,texture,coat,soft,box,disk,pic,steel,pla
   turn(base,steel,[[.79,-.003],[.787,.003],[.777,.009],[.769,.01],
     [.762,.01],[.76,.007],[.697,.007],[.691,.012],[.684,.012],[.678,.006],[.677,0]]);
   const lamp=coat(0xffab24,"paint",.26);
-  turn(base,lamp,[[.678,.005],[.675,.009],[.653,.009],[.648,.004],[.646,.001]]);
+  // Clear the two contact shadow planes at y=.009 as the caster arrives.
+  turn(base,lamp,[[.678,.005],[.675,.011],[.653,.011],[.648,.004],[.646,.001]]);
   function fasten(x,z,y){
     disk(base,coal,x,y,z,.053,.003);
     disk(base,steel,x,y+.002,z,.043,.005);

@@ -22,7 +22,7 @@ Complete the Chapter 1 test first. Then resume the numbered Steam order. Start t
 
 Prepare hardware now. Repeat affected checks after a build change. No external sessions scheduled. The December 22 comparison build 82dd17c3 / BFRn3dA6 supersedes 48f8d3cf / BB4YfLfh. Neither covers the latest changes.
 
-**CH1-FILM · In progress · Codex + Wyatt.** Outcome | Refine the [family portrait, reactions and register switch](docs/planning/produce-problems-opening.md#revision-4--ch1-film). Owned files | Opening actors, shots, surfaces, switch, tape art and assets, capture and export scripts, shot tests and opening notes. Invariants | 75 seconds, current sound, custom cart, wheel contact, replay and accessibility. Proof | Compare the two portraits, animated reactions and press in the three exports. Check live playback, build and QA.
+**CH1-FILM · Review · Codex + Wyatt.** Outcome | Refine the [family portrait, reactions and register switch](docs/planning/produce-problems-opening.md#revision-4--ch1-film). Owned files | Opening actors, shots, surfaces, switch, tape art and assets, capture and export scripts, shot tests and opening notes. Invariants | 75 seconds, current sound, custom cart, wheel contact, replay and accessibility. Proof | Three 1,800-frame cuts, full play, skip, resume, reduced-motion custom cart, build index-C5nHQhKg.js, typecheck, 4,496 tests and four replays. Open | Wyatt’s review. Offline reverse seek at 70.25 s failed exact comparison on the standard cart (16 pixels by one level around the wheel).
 
 ### Current work
 

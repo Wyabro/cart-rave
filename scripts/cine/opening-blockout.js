@@ -355,16 +355,16 @@ export function createStage(width, height, clay=null) {
     if(clay?.checkLens)s.clearance=clay.checkLens(world,camera,s);
     if(inspect)return s;
     renderer.render(world,camera);
-    if(freeze){
-      clay.surfaces.freezeTape(s.beat.id,renderer.domElement);
-      return;
-    }
     pen.drawImage(renderer.domElement,0,0);
     pen.save();
     pen.beginPath();pen.rect(inset,0,viewport,height);pen.clip();
     if(clay?.finish && s.beat.set==="tape")clay.finish.tape(pen,renderer.domElement,s,inset,viewport);
     for(const draw of guides)draw();
     pen.restore();
+    if(freeze){
+      clay.surfaces.freezeTape(s.beat.id,out);
+      return;
+    }
     if(drawOnly)return out;
     return { png:out.toDataURL(), state:s, verticalFov:camera.fov };
   }
