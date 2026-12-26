@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
   setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
   toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),
   writeClipboardText: (text) => ipcRenderer.invoke("desktop:write-clipboard", String(text ?? "")),
+  keepAwake: () => ipcRenderer.send("desktop:keep-awake"),
   quit: () => ipcRenderer.invoke("desktop:quit"),
   onFocusChange: (callback) => {
     if (typeof callback !== "function") return () => {};

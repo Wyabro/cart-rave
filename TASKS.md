@@ -24,6 +24,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**DESK-01 · Review · Claude.** Outcome: error reports, stats and crash reports leave the desktop app. It asks for the stronger graphics chip, caches compiled code, holds the screen on for two minutes after controller input and no longer loads the website trackers. The privacy page opens on desktop. Owned files: electron/reports.cjs, keepAwake.cjs, main.cjs, preload.cjs, postReport.js, errorReporter.js, analytics.js, glitchPlatform.js, input.js, index.html, privacy page, tests. Invariants: physics, netcode, saves and the browser build's reports unchanged. Proof: `node scripts/check-desktop-reports.mjs` after packing. Wyatt checks a two-GPU laptop and launch time. Independent review open.
+
 **PLAYTEST-01.** Start with the [Windows build](docs/planning/windows-playtest.md) and [grouped checks](PLAYTEST.md#group-the-next-review-by-setup). Review [Produce Problems and Gary](PLAYTEST.md#h--shift-cups) before starting CAMP-06. [Completed work and earlier branch results](docs/planning/tasks-archive.md#windows-playtest--december-19-2026) are archived.
 
 | Order | ID | Owner | Action | Finish when |

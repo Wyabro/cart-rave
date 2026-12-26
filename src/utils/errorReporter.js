@@ -2,6 +2,7 @@
 
 import { recordDiagEvent } from "./diagnostics.js";
 import { readBuildInfo } from "./buildInfo.js";
+import { postReport } from "./postReport.js";
 import { trackEvent } from "../analytics/analytics.js";
 
 /**
@@ -35,16 +36,7 @@ function sendErrorLog(error, context = {}) {
     // * Worker, so the beacon lands and persists (party/index.ts → errorLog.ts).
     if (import.meta.env.DEV) return;
 
-    if (navigator.sendBeacon) {
-      const blob = new Blob([body], { type: "application/json" });
-      if (navigator.sendBeacon(endpoint, blob)) return;
-    }
-    fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      keepalive: true,
-    }).catch(() => {});
+    postReport(endpoint, body);
   } catch {
     // * Never throw from the error reporter itself.
   }
