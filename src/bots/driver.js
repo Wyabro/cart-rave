@@ -255,7 +255,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
 
   const rivals = [];
   for (const other of allCarts ?? []) {
-    if (other === cart || !other?.body || other.respawnAtMs != null) continue;
+    if (other === cart || !other?.body || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
     const op = other.body.translation();
     const gap = Math.hypot(op.x - p.x, op.z - p.z);
     const prey = isPrey(other);
@@ -265,7 +265,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     // Never follow a cart that is already on its way down.
     if (map.floorLeft(op.x, op.z) < 0) continue;
     const ov = other.body.linvel();
-    rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.min(HIT_M, gap - 0.1) ** 2 });
+    rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2 });
   }
 
   const climb = map.wayUp(p, goal);

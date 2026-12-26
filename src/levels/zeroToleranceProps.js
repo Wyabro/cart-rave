@@ -343,8 +343,10 @@ export function buildEarlRig(kit, actor, pass) {
       stage3.position.y = 0.04 + 0.52 * a2;
       // Slight whip oscillation on the tip when extending (suppressed in steady).
       stage3.rotation.z = s.antenna > 0.02 ? 0.06 * Math.sin(s.t * 14) * Math.max(0, 1 - Math.abs(s.t - 19.2) * 0.9) : 0;
-      beaconDome.material.emissiveIntensity = s.t >= 20.8 ? 0.4 + 2.6 * s.alarm : 0.45;
-      lampHead.rotation.y = s.t < 13.5 ? 0.25 * Math.sin(s.t * 2.2) : 0.08;
+      const beaconOn = s.beacon ?? (s.t >= 20.8);
+      const sweepLamp = s.sweep ?? (s.t < 13.5);
+      beaconDome.material.emissiveIntensity = beaconOn ? 0.4 + 2.6 * s.alarm : 0.45;
+      lampHead.rotation.y = sweepLamp ? 0.25 * Math.sin(s.t * 2.2) : 0.08;
       // Keep cream/brass referenced cleanly (used on cap & monitor).
       void cream;
     },
@@ -391,6 +393,7 @@ export function buildCheckpointProps(kit, pass) {
   glass.material.transparent = true;
   glass.material.opacity = 0.22;
   glass.material.roughness = 0.1;
+  glass.userData.noShadow = true;
   // Unattended mug + stacked policy binders on interior sill.
   pad(booth, -0.55, 1.18, 0.65, 0.42, 0.12, 0.34, 0.015, red);
   pad(booth, -0.52, 1.3, 0.65, 0.4, 0.11, 0.32, 0.015, 0x265985);
@@ -475,7 +478,8 @@ export function buildCheckpointProps(kit, pass) {
     pose(s) {
       // Barrier starts upright (+1.35 rad) and slams horizontal (0 rad) at lockdown.
       armPivot.rotation.z = -1.35 * (1 - s.barrier);
-      boothBeacon.material.emissiveIntensity = s.t >= 20.8 ? 0.5 + 3.0 * s.alarm : 0.75;
+      const beaconOn = s.beacon ?? (s.t >= 20.8);
+      boothBeacon.material.emissiveIntensity = beaconOn ? 0.5 + 3.0 * s.alarm : 0.75;
       void brass;
     },
   };

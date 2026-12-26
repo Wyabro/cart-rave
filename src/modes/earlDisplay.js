@@ -167,7 +167,8 @@ export function createEarlDisplay(scene, cart, hero = null) {
     for (const cue of state.cues) {
       sound(cue);
       if (cue === "strike" || cue === "promote") {
-        for (let i=0; i<(gentle ? 1 : 3); i++) wreck.clipboard({ x, y:2+i*.3, z, vx:Math.sin(i*2.1)*3, vz:Math.cos(i*2.1)*3, gentle });
+        wreck.clipboard({ x, y: 2.2, z, vx: 2.6, vz: -1.5, gentle });
+        if (!gentle) wreck.dust(x, z, 2);
       }
     }
     state.cues.length = 0;

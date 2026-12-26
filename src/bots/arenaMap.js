@@ -211,7 +211,7 @@ class ArenaMap {
    * @returns {(Point & { straight: boolean }) | null} `straight`: already lined up, so nothing is in the way.
    */
   wayUp(from, to) {
-    if (!this.ramps || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
+    if (!this.ramps?.length || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
     const ramp = this.ramps.reduce((a, b) => (Math.abs(to.x - b.x) < Math.abs(to.x - a.x) ? b : a));
     const run = Math.abs(ramp.crestZ - ramp.toeZ);
     const up = Math.sign(ramp.crestZ - ramp.toeZ);

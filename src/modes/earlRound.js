@@ -20,10 +20,14 @@ export function clearEarlFight() {
   fight = null;
 }
 
-function resize(cart, phase, scale) {
-  if (!scaleBoss(cart, scale)) return;
+function fitEarlCollider(cart, phase, scale) {
   const side = phase === 3 ? 1.16 : CONFIG.cart.size.x/2;
   fitBossHull(cart, side, side, CONFIG.cart.size.z/2, scale);
+}
+
+function resize(cart, phase, scale) {
+  if (!scaleBoss(cart, scale)) return;
+  fitEarlCollider(cart, phase, scale);
 }
 
 export function prepareEarl(cart) {
@@ -50,7 +54,15 @@ function recover(cart, p) {
 }
 
 export function stepEarlFight(carts, dt) {
-  fight?.step(carts, dt, CONFIG.fall.entryYThreshold, recover);
+  if (!fight) return;
+  fight.step(carts, dt, CONFIG.fall.entryYThreshold, recover);
+  const earl = carts?.[1];
+  const grown = fight.phaseStart > 0 ? getEarlScale(fight.phase, fight.time-fight.phaseStart, !!fight.still) : fight.hullScale;
+  if (earl && (grown !== fight.colliderScale || fight.phase !== fight.colliderPhase)) {
+    fitEarlCollider(earl, fight.phase, grown);
+    fight.colliderScale = grown;
+    fight.colliderPhase = fight.phase;
+  }
 }
 
 /** The fixed step only decides gameplay. Report from the host frame. */
@@ -78,14 +90,18 @@ export function updateEarlRound(deps, carts, round, nowMs, durationMs) {
     fight = createEarlFight(cup.phase, cup.difficulty);
     fight.savedPhase = fight.phase;
     fight.feltImpact = 0;
+    fight.still = still;
     fight.hullScale = getEarlScale(fight.phase);
+    fight.colliderScale = fight.hullScale;
+    fight.colliderPhase = fight.phase;
     resize(earl, fight.phase, fight.hullScale);
     const scene = deps.getScene?.();
     if (scene && earl?.mesh) display = createEarlDisplay(scene, earl);
   }
+  fight.still = still;
   const grown = fight.phaseStart > 0 ? getEarlScale(fight.phase, fight.time-fight.phaseStart, still) : fight.hullScale;
   if (grown !== fight.hullScale || fight.phase !== fight.savedPhase) {
-    resize(earl, fight.phase, grown);
+    scaleBoss(earl, grown);
     fight.hullScale = grown;
   }
   if (fight.impact.count !== fight.feltImpact) {

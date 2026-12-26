@@ -225,7 +225,6 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
   root.add(supervisor);
 
   const ownedCartLeans = new Set();
-  let lastZoneIndex = -1;
   let closingPulseT = 0;
 
   function playEventAudio(ev, reducedMotion) {
@@ -340,9 +339,6 @@ export function createStaffRefreshmentsVisuals(scene, opts = {}) {
     garyActor?.update?.(safeDt, garyTime, state.closingShift ? "win" : "idle");
 
     // Produce lamp warmth intensifies gently in Closing Shift.
-    if (state.zoneIndex !== lastZoneIndex) {
-      lastZoneIndex = state.zoneIndex;
-    }
     if (closingLight) {
       if (state.closingShift) {
         closingLight.position.set(state.zoneX, 10.5, state.zoneZ);
