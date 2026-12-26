@@ -4,27 +4,34 @@
 
 **Another Day at Work · CH1-FILM.** The [three narrator lines](produce-problems-opening.md#recording-and-playback) now use OpenAI Sound performances. The processed takes run 5.50, 4.53 and 6.38 seconds from 18, 25 and 55 seconds. The score and effects also use original Sound recordings. Keep the score, effects and speech independently adjustable. The brochure motif, reversing beeps and confirmation tones remain in the game mixer.
 
-The game and review export read the committed Opus files. To recut the three background tracks, run `node scripts/render-orientation-score.mjs <master-directory>` with FFmpeg and the local WAVs listed in that script. The session masters are under `.diag-captures/ch1film-main/.diag-captures/source/`. The original narrator take and processing notes are under `.diag-captures/ch1film-vo/.diag-captures/narrator/`. Keep them outside the build. The music edit uses clean instrumental sections. Rebuild the hallway mix when replacing the two temporary Scene 2 lines `BR_KAREN_02` and `BR_KEVIN_01`.
+The game and review export read the committed Opus files. To recut the three background tracks, run `node scripts/render-orientation-score.mjs <master-directory>` with FFmpeg and the local WAVs listed in that script. The session masters are under `.diag-captures/ch1film-main/.diag-captures/source/`. The original narrator take and processing notes are under `.diag-captures/ch1film-vo/.diag-captures/narrator/`. Keep them outside the build. The music edit uses clean instrumental sections. The hallway mix uses filtered excerpts of the updated Scene 2 lines `BR_KAREN_02` and `BR_KEVIN_01`.
 
-**Recording inventory update.** The December 23 audit below predates this revision. It counted 34 active Windows timing takes, including the three replaced here. That leaves 31 active temporary Chapter 1 character lines. The opening score and narration await Wyatt’s listening review.
+## Chapter 1 voice and effects pass
 
-**Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate. The local cut uses Microsoft Zira Desktop for BR_KAREN_01, BR_KAREN_02 and BR_KAREN_03. It uses Microsoft David Desktop for BR_KEVIN_01 and BR_KEVIN_02. Replace all five temporary Opus files before release. The refrigerator, straw, pages and suspension use synthesized sound.
+All 34 active lines now use prerecorded OpenAI Sound voices. The original three narrator takes remain in the 75-second opening. The other 31 lines use four distinct VoiceCaster performances. Gary has 15 lines, Kevin seven, Wayne five and Karen four. This includes both podium results, all four dismissals and Gary’s rematch. Scene 10 plays without speech. Five unused or fallback Windows prototypes remain outside the Chapter 1 cut.
 
-**Match 1.** The six PP03 takes use temporary Microsoft David Desktop speech with separate pitch and timing for Kevin, Wayne and Gary. Replace them before release. Generate the temporary original score with `node scripts/cine/principle-score.mjs`. The fanfare stops at 14.65 seconds. Keep the display squeak for the later callback.
+| Scene | Effects and timing |
+|---|---|
+| [Personal Expression](produce-problems-break-room.md#recording-cues) | Refrigerator, straw, pages and matching suspension movements. The opening door cue leads into the argument. |
+| The Third Principle | Wheels and paper give way to Gary’s address. The existing fanfare cuts off for Dennis. The squeak returns under the apology. |
+| Employee of the Month | The roller drops under “Thursday” and comes up for the last squeak. |
+| On the Road | A loose can rolls past the scanner, hits a tire and stops before Wayne signs. |
+| Freight Elevator | Brake, doors, switch and a quiet pause before closing. The short retry starts at 24.9 seconds in the sound tracks. |
+| Staff Refreshments | Elevator mechanism, wheels, cup and temptation cue. Keep the reveal clear of speech. |
+| Where’s Dennis? | Page, bite, clipboard snap at 20.45 seconds and the existing title chord. Both ranks use the same effects. |
+| Manager scenes | Refrigeration, four dismissal inserts, retry, banana and classified file use their original positions in the 37.35-second review timeline. |
+| One Minute Late | Trophy, printer, clock and security camera. |
 
-**Match 2.** Replace the temporary Microsoft David Desktop takes for `PP04_GARY_01` and `PP04_GARY_02` before release. Keep the recording IDs. Leave space for the player to straighten between sentences. Time “Thursday” to Wayne’s reaction. The roller, suspension, wheel sounds and award chime use Web Audio.
+The game loads one effects track per scene. The SFX slider controls the physical sounds and electronic signals. Music and voices stay separate. If an effects track fails to load in Scenes 2–10, the original synthesized cues remain available. The chapter uses the existing fanfare and ascent music.
 
-**Match 3.** Replace the temporary Microsoft David Desktop take for Wayne (`PP05_WAYNE_01`) before release. Keep the lower pitch and matter-of-fact delivery. The basket rattle, scanner chirp, tire impact, latch and engine use Web Audio. Leave the count change free of dialogue.
+### Recut from private WAV masters
 
-**Match 4.** Keep the existing five temporary takes. Four have shorter trailing silence to fit the 27.6-second picture. Generate the original temporary score with `node scripts/cine/lift-score.mjs`. Cut the music at the brake and return on the roof. Hold silence after the doors open until the CLOSE switch clicks.
+Run these commands from the main checkout with FFmpeg installed. Adjust the paths if the session folders move. Source WAVs and matching continuation files stay out of the game.
 
-**Match 2 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
-
-**Match 5.** Keep `PP07_GARY_01` for “Refreshments are provided for qualifying employees.” Replace the temporary Microsoft David Desktop take before release. Start at 0.66 seconds. Leave the cup reveal without dialogue. The elevator bell, wheels, cup cue, Dennis chime and blue light use Web Audio.
-
-**First challenge.** Keep GARY_006 for first and GARY_007 for second. Cut the Scene 3 fanfare at 9 seconds. Replace the two temporary Microsoft David Desktop takes before release. Keep `PP08_GARY_01` for “Where's Dennis?” at 11 seconds and `PP08_KEVIN_01` for “I'm just as disgusted as you are.” at 15 seconds. Web Audio supplies the page, bite, wheels, clipboard crack at 20.45 seconds and title chord.
-
-**Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
+1. Run `node scripts/cine/chapter-voices.mjs .diag-captures/ch1film-main/.diag-captures/cast`. The selected reels are `karen3`, `kevin2`, `wayne3` and `gary`. A second read from `kevin` supplies the ending of the Dennis denial. The script trims, levels and fits the lines to the original reaction windows.
+2. Run `node scripts/render-orientation-score.mjs .diag-captures/ch1film-main/.diag-captures/source` after changes to the hallway lines. The script also regenerates the opening score and effects.
+3. Run `node scripts/cine/early-foley.mjs .diag-captures/ch1film-tape/.diag-captures/foley-early` for Scenes 2–5 and `node scripts/cine/late-foley.mjs .diag-captures/ch1film-vo/.diag-captures/foley-late` for Scenes 6–10. Both combine new Sound prop recordings with original opening effects.
+4. Run `npx vitest run tests/ui/cupSceneSound.test.js` to verify clip lengths against the shot tables. Use the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for dialogue direction. The older audit below describes the pre-recording build.
 
 ## Record and replace
 
@@ -103,7 +110,7 @@ Use 6.7 seconds, two bars, once. Leave the first 1.6 seconds of the reaction cle
 
 Use a 16-bar, 32-second source. Cut a short opening to the assembly and badge shots. Loop bars 5–12 for travel only if needed. Crossfade to the arena track as the delivery doors open. Keep the whistle away from dialogue. The four notes are the draft reference for the attendant. Reuse them later in the store speakers, orchestra and acoustic guitar.
 
-## Temporary sound cues
+## Sound controls
 
 | Event | Sound and timing | Setting |
 |---|---|---|
@@ -112,7 +119,7 @@ Use a 16-bar, 32-second source. Cut a short opening to the assembly and badge sh
 | Wheel, badge and registration | Squeak, wrench tap, snap and approval chime | SFX |
 | Manager entrance, promotion and defeat | Short D minor chord. The hydraulic rise plays at promotion. | Music and SFX |
 | Banana reaches the wheel | Soft impact before the line | SFX |
-| Spoken lines | Individual mono Opus files, 48 kHz, 48 kbps target. One file per cue. | Voice |
+| Spoken lines | Individual mono Opus files, 48 kHz, 96 kbps target. One file per cue. | Voice |
 
 The master mute covers all three groups. All scene cues play once. The game fades them on skip and stops them when the page hides. Subtitles stay visible with audio off.
 
@@ -120,7 +127,7 @@ The master mute covers all three groups. All scene cues play once. The game fade
 
 All 42 `.opus` files in `public/sounds/cup/` were verified against active shot tables in `src/ui/cupShots.js` and `src/ui/*Shots.js`, and all 10 live scenes were verified in Chrome WebGL GPU playback (`.diag-captures/ch1-cut/report.json`). The standalone `public/cinematics/identity-theft.mp4` prototype film was retired on Wyatt’s approval (2026-12-23); Scene 2 (*Personal Expression*) and Scene 6 (*Freight Elevator*) carry Kevin’s copying gag while the Identity Theft stamp and headset/glasses rewards remain unchanged.
 
-### Remaining temporary audio
+### Temporary audio at the time of the audit
 
 - **34 active temporary TTS voice takes** (`public/sounds/cup/`):
   - Scene 1 (`opening`): `VHS_001`, `VHS_002`, `VHS_003` (3 · Microsoft Zira).

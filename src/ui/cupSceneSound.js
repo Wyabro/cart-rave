@@ -7,6 +7,10 @@ import { publicUrl } from "../utils/publicUrl.js";
 // Two reusable cues for Chapter 2. A scene names one and where it starts.
 const NIGHT_SCORES={night:"sounds/cup/UB02-night.opus",brown:"sounds/cup/UB02-brown.opus",code:"sounds/cup/UB02-code.opus"};
 
+// Chapter 1 shot flags name scene-length effects beds. Travel and the opening
+// use different flags, and an individual manager cut keeps its source marks.
+const EFFECT_SCENES = ["expression", "principle", "award", "road", "refreshments", "dennis", "manager", "late"];
+
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
@@ -15,6 +19,7 @@ export async function prepareCupVoices(shots, signal) {
   const night=NIGHT_SCORES[shots[0]?.music?.[0]];
   const lift=shots[0]?.timeline?.destination==="rooftop";
   const opening=shots[0]?.opening;
+  const effects = opening ? "orientation" : lift ? "lift" : EFFECT_SCENES.find(scene => shots[0]?.[scene]);
   const score = night || (lift ? "sounds/cup/PP06-ascent.opus" : patrol ? "sounds/cup/UB01-patrol.opus"
     : fanfare ? "sounds/cup/PP03-fanfare.opus" : opening ? "sounds/cup/orientation-score.opus" : null);
   async function stem(path, field, applies) {
@@ -30,10 +35,8 @@ export async function prepareCupVoices(shots, signal) {
   }
   const stems = [stem(score, "score", shot => lift || night || shot.zeroTolerance || shot.principle
     || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
-  if (opening) {
-    stems.push(stem("sounds/cup/orientation-effects.opus", "foley", () => true),
-      stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
-  }
+  if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
+  if (opening) stems.push(stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
   await Promise.all([...stems, ...shots.map(async shot => {
     if (!shot.line) return;
     try {
@@ -43,6 +46,7 @@ export async function prepareCupVoices(shots, signal) {
       if (signal.aborted) return;
       shot.voice = buffer;
       // Longer deliveries hold the shot. Short takes keep the reaction beat.
+      if (effects) shot.pictureDuration ??= shot.duration;
       shot.duration = Math.max(shot.duration, shot.at + buffer.duration + .27);
     } catch (error) {
       if (!signal.aborted) console.warn("[Shift Cups] Subtitles only", shot.line, error);
@@ -94,26 +98,27 @@ export function createCupSceneSound() {
       const picture = shot?.pictureDuration ?? shot?.duration;
       // The previous picture can hold for a longer take. Seek each cut from
       // its own mark, including a resume in the middle of a recorded effect.
+      const mark = shot?.timeline?.replay ? 24.9 : shot?.startSec;
+      const segment = (buffer, bus, origin, delay = 0) => {
+        const start = Math.max(offset, delay);
+        const from = origin + start - delay;
+        const length = Math.min(picture - start, (buffer?.duration ?? 0) - from);
+        if (!buffer || length <= 0) return;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        const at = ctx.currentTime + start - offset;
+        const edge = Math.min(.006, length / 2);
+        const gain = ctx.createGain();
+        gain.connect(bus);
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(1, at + edge);
+        gain.gain.setValueAtTime(1, at + length - edge);
+        gain.gain.linearRampToValueAtTime(0, at + length);
+        play(source, gain, at, from);
+        source.stop(at + length);
+      };
+      if (shot?.foley) segment(shot.foley, groups.sfx, mark);
       if (shot?.opening) {
-        const segment = (buffer, bus, mark, delay = 0) => {
-          const start = Math.max(offset, delay);
-          const from = mark + start - delay;
-          const length = Math.min(picture - start, (buffer?.duration ?? 0) - from);
-          if (!buffer || length <= 0) return;
-          const source = ctx.createBufferSource();
-          source.buffer = buffer;
-          const at = ctx.currentTime + start - offset;
-          const edge = Math.min(.006, length / 2);
-          const gain = ctx.createGain();
-          gain.connect(bus);
-          gain.gain.setValueAtTime(0, at);
-          gain.gain.linearRampToValueAtTime(1, at + edge);
-          gain.gain.setValueAtTime(1, at + length - edge);
-          gain.gain.linearRampToValueAtTime(0, at + length);
-          play(source, gain, at, from);
-          source.stop(at + length);
-        };
-        segment(shot.foley, groups.sfx, shot.startSec);
         if (shot.score) segment(shot.score, groups.music, shot.tape ?? 27);
         if (shot.hall) segment(shot.hall, groups.voice, 0, 1.65);
         // Retain the brochure motif and the store's electronic signals.
@@ -129,7 +134,7 @@ export function createCupSceneSound() {
         }
         return;
       }
-      const musicAt=shot?.night&&shot.music?shot.music[1]+shot.startSec:shot?.timeline?.replay?24.9:shot?.timeline||shot?.zeroTolerance||shot?.principle||shot?.dennis?shot.startSec:shot?.tape;
+      const musicAt = shot?.night && shot.music ? shot.music[1] + mark : mark;
       if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
@@ -143,12 +148,15 @@ export function createCupSceneSound() {
         play(source, bus, ctx.currentTime, musicAt + offset);
         source.stop(ctx.currentTime + picture - offset);
       }
-      const fx = (at, hz, duration, level, end = hz) => {
+      const tone = (at, hz, duration, level, end = hz) => {
         if (at >= offset) note(hz, duration, level, at - offset, end);
       };
+      // Electronic signals and music still play alongside the recordings.
+      // Use the old synthesized physical effects only when the track is unavailable.
+      const fx = shot?.foley ? () => {} : tone;
       // Seed each transient separately for repeatable seeks and offline mixes.
       const scrape = (at, duration, level, damping) => {
-        if (offset >= at+duration) return;
+        if (shot?.foley || offset >= at+duration) return;
         const source=ctx.createBufferSource();
         source.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
         const data=source.buffer.getChannelData(0);
@@ -204,13 +212,13 @@ export function createCupSceneSound() {
       }
       if(shot?.late){
         if(id==="trophy"){
-          fx(.51,124,.19,.13,54);fx(.52,1246,.84,.064);fx(.69,852,.53,.034);
+          fx(.51,124,.19,.13,54);tone(.52,1246,.84,.064);tone(.69,852,.53,.034);
         }
         if(id==="missingPoster")fx(.04,61,2,.027,63);
         if(id==="assignment"){
           scrape(.04,.88,.13,.67);
           for(let i=0;i<12;i++)fx(.05+.07*i,301,.045,.042,189);
-          fx(.93,760,.18,.062);
+          tone(.93,760,.18,.062);
         }
         if(id==="overtimeClock"){
           fx(.98,730,.062,.062,260);fx(1.98,730,.062,.062,260);
@@ -224,7 +232,7 @@ export function createCupSceneSound() {
         if(id==="refrigeration"){
           fx(.17,115,.28,.17,37);scrape(.42,1.79,.25,.89);
           fx(.8,49,1.94,.12,121);fx(2.79,168,.23,.12,35);
-          for(const at of [2.93,3.4])fx(at,1024,.095,.039,949);
+          for(const at of [2.93,3.4])tone(at,1024,.095,.039,949);
         }
         if(id==="inspection")fx(.13,134,.42,.053,81);
         if(id==="checklist"){
@@ -262,7 +270,7 @@ export function createCupSceneSound() {
           }
           scrape(.13,1.47,.137,.74);
           for(let i=0;i<19;i++)fx(.16+i*.076,298,.052,.027,206);
-          fx(1.61,671,.16,.064,507);
+          tone(1.61,671,.16,.064,507);
           fx(4.07,178,.23,.129,39);fx(4.1,1207,.24,.071,1022);
           scrape(6.29,.94,.198,.63);fx(7.24,547,.094,.057,93);
           fx(7.49,87,1.32,.07,141);scrape(8.36,.65,.235,.89);
@@ -303,7 +311,7 @@ export function createCupSceneSound() {
       }
       if (shot?.refreshments) {
         if(id==="policy"){
-          fx(0,880,.41,.08);fx(.14,659,.39,.064);
+          tone(0,880,.41,.08);tone(.14,659,.39,.064);
           scrape(0,.86,.17,.89);fx(.81,118,.15,.08,42);
         }
         if(id==="service"){
@@ -314,17 +322,17 @@ export function createCupSceneSound() {
         }
         if(id==="empty")fx(.035,432,.24,.052,256);
         if(id==="temptation"){
-          fx(.4,704,.095,.053,864);
-          fx(1.66,1046,.67,.062);fx(1.73,1568,.61,.035);
+          tone(.4,704,.095,.053,864);
+          tone(1.66,1046,.67,.062);tone(1.73,1568,.61,.035);
         }
         if(id==="blue"){
           scrape(.09,1.34,.11,.85);
-          fx(.49,432,.41,.071,731);fx(.9,731,.51,.082,432);
+          tone(.49,432,.41,.071,731);tone(.9,731,.51,.082,432);
         }
         return;
       }
       if (shot?.road) {
-        const chirp=at=>{fx(at,988,.107,.13,1319);fx(at+.077,1568,.132,.077,1568);};
+        const chirp=at=>{tone(at,988,.107,.13,1319);tone(at+.077,1568,.132,.077,1568);};
         if(id==="manifest"){
           scrape(0,1.12,.137,.87);
           for(let i=0;i<9;i++)fx(.12+i*.096,145,.068,.031,67);
@@ -382,6 +390,8 @@ export function createCupSceneSound() {
         return;
       }
       if (shot?.expression) {
+        if (id === "argument" && !offset) note(330,1.2,.034,0,327,true);
+        if (shot.foley) return;
         // The refrigerator runs through the silent welcome. Resume at the same phase.
         const hum=ctx.createBufferSource();
         hum.buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
@@ -399,10 +409,7 @@ export function createCupSceneSound() {
             fx(at+[0,.086,.13,.22,.26,.345][i],hz,.085,.145,hz*1.83);
           });
         };
-        if(id==="argument"){
-          fx(0,136,.21,.07,59);
-          if(!offset)note(330,1.2,.034,0,327,true);
-        }
+        if(id==="argument")fx(0,136,.21,.07,59);
         if(id==="defense"){scrape(1.21,.76,.09,.87);fx(1.86,845,.12,.043,1100);}
         if(id==="welcome"){straw(1.61);fx(2.52,730,.28,.047,488);}
         if(id==="inspection"){scrape(.19,.36,.18,.41);fx(.54,232,.1,.08,88);}
@@ -419,11 +426,11 @@ export function createCupSceneSound() {
           scrape(0,2.23,.131,.9);scrape(1.96,.82,.146,.88);fx(2.72,128,.21,.145,46);
         }
         if(id==="karen_emergency"){
-          fx(.36,146,.135,.134,54);fx(.41,783,.134,.082);fx(.55,1047,.236,.063);
+          fx(.36,146,.135,.134,54);tone(.41,783,.134,.082);tone(.55,1047,.236,.063);
         }
         if(id==="kevin_style")scrape(.01,.78,.12,.83);
         if(id==="glasses_sync")for(const at of [.171,.731]){
-          fx(at,1572,.092,.049,2016);fx(at+.185,706,.065,.062,422);
+          tone(at,1572,.092,.049,2016);tone(at+.185,706,.065,.062,422);
         }
         if(id==="elevator_jolt"){
           fx(0,146,.46,.24,30);scrape(.05,.54,.23,.83);fx(.39,221,.31,.089,72);
