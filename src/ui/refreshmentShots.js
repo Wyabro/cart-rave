@@ -14,7 +14,7 @@ export const refreshmentBeats=[
 export function directRefreshments(steady=false,flashes=true){
   const timeline=gsap.timeline({paused:true});
   for(const b of refreshmentBeats)timeline.addLabel(b.id,b.startSec);
-  const c={door:0,push:0,pride:0,leave:0,look:0,serve:0,check:0,focus:0,turn:0,drift:0,sweep:0};
+  const c={door:0,push:0,pride:0,leave:0,look:0,serve:0,check:0,focus:0,turn:0,drift:0,sweep:0,tray:0,doubleTake:0};
   function track(key,...steps){
     let value=0;
     for(const [at,duration,next] of steps){
@@ -27,6 +27,9 @@ export function directRefreshments(steady=false,flashes=true){
   track("pride",[.76,.48,.085],[1.48,.34,0],[2.52,.42,.095],[3.4,.52,0]);
   track("leave",[4,2.31,5.08]);
   track("serve",[5,2.91,8.15]);
+  if(!steady)track("tray",[5,.26,-.058],[5.26,.3,.024],[5.56,.37,0]);
+  // Kevin perks up for the tray, then peers down at the upside-down cup.
+  track("doubleTake",[4,.24,.07],[4.24,.34,0],[7.62,.38,-.093],[8,.21,.036],[8.21,.27,0]);
   track("check",[4.09,.36,-.47],[5.04,1.31,.58],[6.97,.27,0]);
   track("look",[7.95,.3,-.55],[8.36,.34,.57]);
   track("focus",[8.99,.78,1]);

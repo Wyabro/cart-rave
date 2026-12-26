@@ -1,4 +1,5 @@
 import {buildCupFreightElevator} from "./cupFreightElevator.js";
+import {counterSign,policySign,sleevePrint,laminate} from "./refreshmentPrint.js";
 import {lettering} from "./produceProps.js";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -57,40 +58,21 @@ function build({world,box,group,cast,pass,own}){
       draw(canvas.getContext("2d"),canvas.width,canvas.height);
       return lettering(canvas,own);
     }
-    function plaque(parent,x,y,z,w,h,lines,background){
+    function plaque(parent,x,y,z,w,h,print){
       const face=box(parent,x,y,z,w,h,1,0xffffff,own(new T.PlaneGeometry()));
       face.rotation.y=-Math.PI/2;
-      face.material.map=artwork(w/h,(g,W,H)=>{
-        g.fillStyle=background;g.fillRect(0,0,W,H);
-        g.strokeStyle=g.fillStyle="#fff1cb";g.lineWidth=9;
-        g.strokeRect(22,22,W-44,H-44);
-        g.textAlign="center";g.textBaseline="middle";
-        const step=(H-84)/lines.length;
-        lines.forEach((line,i)=>{
-          if(i===0&&lines.length>1){
-            g.fillRect(41,40,W-82,step);
-            g.fillStyle=background;
-          }else g.fillStyle="#fff1cb";
-          g.font="900 "+step*.88+"px Arial";
-          g.fillText(line,W/2,42+(i+.55)*step,W-139);
-        });
-      });
+      face.material.map=artwork(w/h,print);
       face.material.emissiveMap=face.material.map;
       face.material.emissive.setHex(0x999999);
-    }
-    const brand=artwork(5.5,(g,W,H)=>{
-      g.fillStyle="#b01d35";g.fillRect(0,0,W,H);
-      g.fillStyle="#ffcf60";
-      for(const y of [8,H-18])g.fillRect(0,y,W,10);
-      for(const x of [W/4,3*W/4]){
-        g.fillStyle="#fff2ce";g.textAlign="center";g.font="900 78px Arial";
-        g.fillText("CART",x,125);g.fillText("CAFÉ",x,209);
-        for(const side of [-1,1]){
-          g.fillStyle="#ffca52";
-          for(let i=-1;i<=1;i++)g.fillRect(x+side*140,131+i*25,side*(112-i*17),12);
-        }
+      const head=own(new T.CylinderGeometry(.021,.025,.012,16));
+      for(const side of [-1,1])for(const end of [-1,1]){
+        const a=y+side*(h/2-.055),b=z+end*(w/2-.062);
+        const stud=box(parent,x-.006,a,b,1,1,1,steel,head);
+        stud.rotation.z=Math.PI/2;stud.material.metalness=.64;
+        box(parent,x-.013,a,b,.003,.006,.03,ink).rotation.x=.42*side*end;
       }
-    });
+    }
+    const brand=artwork(5.5,sleevePrint);
     const sleeve=own(new T.CylinderGeometry(.138,.116,.164,64,1,true));
     const shell=own(new T.CylinderGeometry(.147,.103,.326,48));
     const lip=own(new T.TorusGeometry(.147,.011,10,48));
@@ -108,7 +90,12 @@ function build({world,box,group,cast,pass,own}){
       }
     }
     pad(stand,0,.91,0,.78,.12,.97,ink);
-    pad(stand,0,.99,0,.8,.06,1,0xa1967f);
+    const top=pad(stand,0,.99,0,.8,.06,1,0xffffff);
+    const {position,uv}=top.geometry.attributes;
+    for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getZ(i),.5+position.getX(i)/.8);
+    top.material.map=artwork(1.25,laminate);
+    top.receiveShadow=true;
+    for(const z of [-.44,.44])pad(stand,-.39,.91,z,.037,.083,.08,steel,.008);
     for(const x of [-.28,.28])for(const z of [-.38,.38]){
       pad(stand,x,.44,z,.074,.88,.074,steel);
       pad(stand,x,.037,z,.085,.074,.085,ink);
@@ -116,9 +103,12 @@ function build({world,box,group,cast,pass,own}){
     pad(stand,0,.25,0,.71,.072,.91,steel);
     cup(stand,0,1.02,0,true);
     pad(stand,.43,1.21,-.31,.085,2.42,.077,steel);
+    for(const y of [.25,.91,2.1])pad(stand,.431,y,-.31,.137,.074,.127,ink,.014);
+    pad(stand,.43,.049,-.31,.125,.098,.119,ink);
+    pad(stand,.437,2.032,.4,.095,.062,2.33,steel);
     pad(stand,.41,2.29,.4,.112,.474,2.53,ink,.047);
     pad(cart,0,0,0,1.55,.065,.843,steel);
-    plaque(stand,.348,2.29,.4,2.475,.433,["STAFF REFRESHMENTS"],"#104839");
+    plaque(stand,.348,2.29,.4,2.475,.433,counterSign);
     pad(stand,0,.874,0,.736,.046,.951,0xe3a547);
     for(const side of [-1,1]){
       pad(cart,side*.763,.122,0,.039,.026,.87,0xeaad44);
@@ -132,10 +122,11 @@ function build({world,box,group,cast,pass,own}){
     for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18])cup(cart,x,.033,z);
     const board=group(policy,0,1.37,0);
     pad(board,0,0,0,.11,1.49,2.02,red,.052);
-    plaque(board,-.059,0,0,1.985,1.445,["UNAUTHORIZED","PRODUCE","CONSUMPTION IS A","DISCIPLINARY","OFFENSE"],"#9e1827");
+    plaque(board,-.059,0,0,1.985,1.445,policySign);
     for(const z of [-.72,.72]){
       pad(board,.024,-.94,z,.086,.86,.085,steel);
       pad(board,0,-1.326,z,.75,.088,.136,ink);
+      for(const y of [-1.249,-.78])pad(board,.024,y,z,.145,.071,.151,red,.012);
     }
   }
   const wash=new T.PointLight(0xffcd8c,pass>=3?7:0,5);
@@ -149,16 +140,18 @@ function build({world,box,group,cast,pass,own}){
     },
     poses(s){
       return {gary:[-.35-s.leave,1.38,Math.PI/2,s.pride],
-        wayne:[-.82,-2.96+s.serve,Math.PI,0],kevin:[-3.48+s.drift,-.67+s.drift*.26,-1.42-s.turn*.44,0],
+        wayne:[-.82,-2.96+s.serve,Math.PI,0],kevin:[-3.48+s.drift,-.67+s.drift*.26,-1.42-s.turn*.44,-s.doubleTake],
         karen:[-7.68,1.55,-Math.PI/2,0],player:[-7.68,-.83,-Math.PI/2,0]};
     },
     acting(id,s){
-      if(id==="kevin")return {travel:s.drift*1.033,glance:s.check+s.look,steer:-.39*s.turn};
+      if(id==="kevin")return {travel:s.drift*1.033,glance:s.check+s.look,steer:-.39*s.turn,adjust:s.doubleTake*.39};
       if(id==="wayne")return {travel:s.serve,glance:-.28};
       return {travel:id==="gary"?s.leave:0};
     },
     pose(s,rim){
       ceiling.castShadow=false;
+      // The front edge of the loaded tray dips as Wayne starts to roll.
+      cart.rotation.x=s.tray;
       doors.forEach((door,i)=>door.position.z=1.83+(2*i-1)*(1.3+s.door*2.57));
       rim.color.setHex(0x006aff);
       rim.position.set(-1,2.2,-2+4*s.sweep);
