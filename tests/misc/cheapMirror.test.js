@@ -89,6 +89,36 @@ describe("cheapMirror (cart-first, no skip)", () => {
     expect(getMirrorExcludeCount()).toBe(0);
   });
 
+  it("keeps the same light count without illuminating reflected geometry, even on failure", () => {
+    const scene = new THREE.Scene();
+    const spot = new THREE.SpotLight(0xff8800, 3);
+    const billboard = new THREE.Group();
+    const panel = new THREE.Mesh();
+    const lamp = new THREE.PointLight(0x33aadd, 2.36);
+    const off = new THREE.PointLight();
+    off.visible = false;
+    billboard.add(panel, lamp, off);
+    scene.add(billboard, spot);
+    registerMirrorExclude(spot);
+    registerMirrorExclude(billboard);
+    registerMirrorExclude(lamp);
+    const reflector = new THREE.Mesh();
+    reflector.onBeforeRender = () => {
+      const lights = [];
+      scene.traverseVisible((node) => { if (node.isLight) lights.push(node.intensity); });
+      expect(lights).toEqual([0, 0]);
+      expect(panel.visible).toBe(false);
+      throw new Error("mirror failure");
+    };
+    installCheapMirrorPass(reflector);
+    for (const brightness of [3, 6, 0]) {
+      spot.intensity = brightness;
+      expect(() => reflector.onBeforeRender({}, scene, {})).toThrow("mirror failure");
+      expect([spot.intensity, lamp.intensity, off.intensity]).toEqual([brightness, 2.36, 1]);
+      expect([panel.visible, off.visible]).toEqual([true, false]);
+    }
+  });
+
   it("keeps live shaft and label exclusions when the crowd loads after the arena", () => {
     const scene = new THREE.Scene();
     const record = new THREE.Group();

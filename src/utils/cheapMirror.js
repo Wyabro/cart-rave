@@ -13,6 +13,7 @@
 
 /** @type {import("three").Object3D[]} */
 const mirrorExcludeRoots = [];
+const groupsWithLights = new WeakSet();
 
 /**
  * Registers a root that must not appear in the Classic floor reflection.
@@ -23,6 +24,10 @@ export function registerMirrorExclude(obj) {
   if (!obj) return;
   if (mirrorExcludeRoots.includes(obj)) return;
   mirrorExcludeRoots.push(obj);
+  // The billboard groups its geometry and two point lights together.
+  if ("isGroup" in obj && obj.children.some((child) => "isLight" in child)) {
+    groupsWithLights.add(obj);
+  }
 }
 
 /**
@@ -75,30 +80,54 @@ export function installCheapMirrorPass(reflector, cartReflections) {
   if (!reflector || typeof reflector.onBeforeRender !== "function") return reflector;
 
   const baseOnBeforeRender = reflector.onBeforeRender.bind(reflector);
+  /** @type {import("three").Object3D[]} */
+  const hidden = [];
+  /** @type {import("three").Light[]} */
+  const muted = [];
+  /** @type {number[]} */
+  const intensities = [];
+
+  /** @param {import("three").Object3D} obj */
+  function exclude(obj) {
+    if (!obj.visible) return;
+    // Removing lights changes the shader key. Keep the same light slots as
+    // the outer render so the first reflection can reuse its PBR programs.
+    const light = /** @type {import("three").SpotLight} */ (obj);
+    if (("isPointLight" in obj || light.isSpotLight) && !light.castShadow && !light.map && !light.children.length) {
+      if (!light.intensity) return;
+      muted.push(light);
+      intensities.push(light.intensity);
+      light.intensity = 0;
+    } else {
+      obj.visible = false;
+      hidden.push(obj);
+    }
+  }
 
   reflector.onBeforeRender = function cartFirstMirrorOnBeforeRender(renderer, scene, camera) {
-    /** @type {import("three").Object3D[]} */
-    const hidden = [];
-    for (let i = 0; i < mirrorExcludeRoots.length; i += 1) {
-      const root = mirrorExcludeRoots[i];
-      if (!root || !root.visible) continue;
-      root.visible = false;
-      hidden.push(root);
-    }
-
     // The outer render just updated world matrices. The mirror only changes
     // visibility and instance buffers. Its camera still updates independently.
     const autoUpdate = scene?.matrixWorldAutoUpdate;
     try {
+      for (const root of mirrorExcludeRoots) {
+        if (!root.visible) continue;
+        if (groupsWithLights.has(root)) {
+          for (const child of root.children) exclude(child);
+        } else exclude(root);
+      }
       if (autoUpdate) scene.matrixWorldAutoUpdate = false;
       cartReflections?.begin();
       baseOnBeforeRender(renderer, scene, camera);
     } finally {
       if (autoUpdate) scene.matrixWorldAutoUpdate = true;
-      cartReflections?.end();
       for (let i = 0; i < hidden.length; i += 1) {
         hidden[i].visible = true;
       }
+      for (let i = 0; i < muted.length; i += 1) {
+        muted[i].intensity = intensities[i];
+      }
+      hidden.length = muted.length = intensities.length = 0;
+      cartReflections?.end();
     }
   };
 

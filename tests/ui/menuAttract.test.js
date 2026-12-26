@@ -71,6 +71,18 @@ afterEach(() => {
 });
 
 describe("menu attract overlay pass", () => {
+  it("pauses hidden draws while carts compile and resumes on loading dismissal", () => {
+    let loading = true;
+    const composer = { render: vi.fn() };
+    init({ composer, isModeEntryVisible: () => loading });
+    attract.startMenuAttract();
+    tick(100);
+    expect(composer.render).not.toHaveBeenCalled();
+    loading = false;
+    tick(200);
+    expect(composer.render).toHaveBeenCalledOnce();
+  });
+
   it("suspends draws and idle warm-up under a panel without releasing an arena swap", () => {
     const composer = { render: vi.fn() };
     init({ composer });

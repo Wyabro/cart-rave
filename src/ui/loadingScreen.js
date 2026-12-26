@@ -44,6 +44,7 @@ let modeMetaEl = null;
 let modeSubtitleEl = null;
 let modeVisualSlot = null;
 let modeEntryVisible = false;
+export const isModeEntryVisible = () => modeEntryVisible;
 /** Resolvers waiting for the mode-entry overlay to finish dismissing. */
 let modeEntryHiddenWaiters = [];
 let bootDismissed = false;

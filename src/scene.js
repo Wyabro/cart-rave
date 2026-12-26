@@ -308,10 +308,9 @@ export function setEnvironmentIntensity(scene, intensity) {
  *
  * @param {THREE.WebGLRenderer} renderer
  * @param {THREE.Scene} scene
- * @param {{ preview?: boolean }} [options] A menu preview owns a separate renderer and probe.
- * @returns {{ envTexture: THREE.Texture, dispose: () => void }}
+ * @param {{ preview?: boolean, warmCart?: boolean }} [options] A menu preview owns a separate renderer and probe.
  */
-export function setupSceneEnvironment(renderer, scene, { preview = false } = {}) {
+export function setupSceneEnvironment(renderer, scene, { preview = false, warmCart = false } = {}) {
   const isWebGpu = isWebGpuRenderer(renderer);
   if (!isWebGpu) {
     // * Suppress ANGLE/HLSL X4122 precision warnings from the PMREM convolution shader.
@@ -333,15 +332,31 @@ export function setupSceneEnvironment(renderer, scene, { preview = false } = {})
     }
   }
 
-  const pmremGenerator = isWebGpu && webgpuBackendModule
+  let pmremGenerator = isWebGpu && webgpuBackendModule
     ? webgpuBackendModule.createPmremGenerator(renderer)
     : new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader?.();
+  const reuse = warmCart && !isWebGpu && !preview;
+  if (!reuse) pmremGenerator.compileEquirectangularShader?.();
 
   const roomEnvironment = new RoomEnvironment();
-  const envTexture = pmremGenerator.fromScene(roomEnvironment).texture;
+  const roomTarget = pmremGenerator.fromScene(roomEnvironment);
+  const envTexture = roomTarget.texture;
   roomEnvironment.dispose();
-  pmremGenerator.dispose();
+  const releaseWarmup = () => {
+    pmremGenerator?.dispose();
+    pmremGenerator = null;
+  };
+  if (reuse) {
+    // The visor's first envMap lookup runs an offscreen conversion during
+    // compile(). Keep the room's convolution programs alive for that lookup.
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(/** @type {THREE.WebGLCubeRenderTarget} */ (roomTarget));
+      pmremGenerator.compileEquirectangularShader();
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  } else releaseWarmup();
 
   // Opening or disposing a cart preview must not replace the gameplay probe.
   if (!preview) {
@@ -356,7 +371,9 @@ export function setupSceneEnvironment(renderer, scene, { preview = false } = {})
 
   return {
     envTexture,
+    releaseWarmup,
     dispose() {
+      releaseWarmup();
       if (roomEnvTexture === envTexture) roomEnvTexture = null;
       envTexture?.dispose?.();
     },
@@ -1021,7 +1038,6 @@ export function patchSafeCompileAsync(renderer) {
   const compile = renderer.compile.bind(renderer);
   const properties = renderer.properties;
   const extensions = renderer.extensions;
-  const gl = renderer.getContext();
 
   renderer.compileAsync = function safeCompileAsync(scene, camera, targetScene = null, opts = null) {
     /** @type {Set<THREE.Material>} */
@@ -1131,16 +1147,10 @@ export function patchSafeCompileAsync(renderer) {
                 if (ready.get(program)) materials.delete(material);
                 return;
               }
-              // * Drop materials whose GL program was deleted mid-poll. This happens when a
-              // * menu-preview warm-up is still polling and play entry's disposeLevel() frees
-              // * the preview arena's programs (guaranteed on slow GPUs, where the parallel-
-              // * compile poll window stays open for seconds). isReady() would then call
-              // * getProgramParameter(deletedProgram, COMPLETION_STATUS_KHR) → GL_INVALID_VALUE
-              // * "glGetProgramiv: Program object expected" console spam. isProgram() reports
-              // * the freed handle as false WITHOUT emitting a GL error of its own.
+              // Three's WebGLProgram.destroy() clears the handle synchronously.
+              // gl.isProgram() can flush hundreds of ms of queued shader work.
               const rawProgram = /** @type {{ program?: WebGLProgram } } */ (program).program;
-              const deleted = rawProgram && typeof gl.isProgram === "function" && !gl.isProgram(rawProgram);
-              const done = deleted || program.isReady();
+              const done = !rawProgram || program.isReady();
               ready.set(program, done);
               if (done) materials.delete(material);
             });

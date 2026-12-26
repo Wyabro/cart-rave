@@ -298,6 +298,15 @@ export class ArenaLightingPass extends Pass {
     this.quad = new FullScreenQuad(this.march);
   }
 
+  /** @param {boolean} blend */
+  warmupMaterials(blend) {
+    const on = activeLighting();
+    if (!on.haze && !on.gloss) return [];
+    readArenaLights();
+    this.select(on);
+    return [this.march, this.blur, blend ? this.blend : this.copy];
+  }
+
   /** @param {number} width @param {number} height */
   setSize(width, height) {
     const w = Math.max(1, Math.ceil(width / 2)), h = Math.max(1, Math.ceil(height / 2));

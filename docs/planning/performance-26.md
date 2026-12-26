@@ -8,7 +8,7 @@
 | Arena driving | All 30 arena and preset combinations passed. Six extra Low runs confirmed faster loading. |
 | Full rounds | Ten minutes, including Play Again on two arenas. One 50.9 ms frame. No frame over 100 ms. |
 | Campaign | All 21 High cases passed. All 18 handoffs reached the expected arena and accepted input. |
-| Remaining risks | Two cold High menu pauses of about 1.6 s, loading-screen delays, brief input latency during the opening video and performance on less powerful hardware. |
+| Follow-up | [Cold High menu](#cold-high-menu-follow-up) covers the two 1.6 s stalls and time to first drive. Shorter construction hitches, training load, opening video latency and less powerful hardware remain open. |
 
 The local interactive results are in `.diag-captures/perf26/index.html`. The tables below retain the results if local captures are removed.
 
@@ -41,8 +41,49 @@ I paused the background title, cart and arena while full-screen panels cover the
 These are single samples. The earlier High run predates the panel change. The Low comparison starts at `5dbabc11`. I added a trip through Challenges inside the locker for the later High run and both Low runs. Opening time measures the panel appearing, not the fully rendered cart.
 
 - The earlier High Settings screen hid 494 title clears, 494 cart clears and 1,380 game clears in 2.4 seconds. Training hid 403 menu cart clears and 1,120 game clears in 1.96 seconds. Both final samples recorded zero background clears there. The menu resumed drawing on return.
-- The first attempt at suspending work caused an 11.37-second frozen frame on exit from Customize. Finishing in-flight preparation brought the exit frame down to 182 ms. **High can still freeze while the locker is open.** A trace split a 3.24-second pause into 1.64 seconds capturing reflections and 1.59 seconds drawing the arena. I let the browser paint and process input in between, so a Cup click can also cancel the next draw. The follow-up showed two separate delays of 1.64 and 1.61 seconds. Total preparation time barely changed. The remaining cold-menu delay is the first thing I would profile next. Low peaked at 102 ms inside the locker.
+- The first attempt at suspending work caused an 11.37-second frozen frame on exit from Customize. Finishing in-flight preparation brought the exit frame down to 182 ms. **At the end of PERF-26, High could still freeze while the locker was open.** A trace split a 3.24-second pause into 1.64 seconds capturing reflections and 1.59 seconds drawing the arena. I let the browser paint and process input in between, so a Cup click can also cancel the next draw. The follow-up showed two separate delays of 1.64 and 1.61 seconds. Total preparation time barely changed. Low peaked at 102 ms inside the locker.
 - Pause, resume, exit and reentry all worked. The cart moved after each start and resume. Four player labels appeared during each match and all cleared on exit. A separate delayed-import test confirmed the camera and network hooks were ready on the first ready signal, even when their chunks arrived 450 ms late.
+
+## Cold High menu follow-up
+
+**PERF-27. The two 1.6 s stalls are gone in the tested High runs.** Cart Rave became ready about three seconds sooner. The first drive started another two seconds sooner after clicking Solo. The local timeline at `.diag-captures/perf26/cold-menu.html` compares three matched routes. Each orange interval shows a frame gap over 50 ms.
+
+| Fresh High session | Original | Updated |
+| --- | ---: | ---: |
+| Menu buttons available | 1.06 s | 1.12 s |
+| Arena backdrop ready | 8.49 s | 5.52 s |
+| Biggest gap from menu buttons to Solo click | 1,695 ms | 270 ms |
+| Last two gaps in backdrop preparation | 1,695 / 1,607 ms | 156 / 80 ms |
+| Solo click to carts ready | 3.44 s | 1.09 s |
+| Biggest gap from Solo click to GO | 2,575 ms | 127 ms |
+| Solo click to GO | 9.35 s | 7.00 s |
+| Launch to first drive, menu route | 19.95 s | 14.61 s |
+| Launch to first drive, via Customize | 20.47 s | 15.41 s |
+| Launch to first drive, immediate Solo | 16.31 s | 10.43 s |
+
+The first eight rows use the same menu run. Reversing the run order gave **8.49 → 5.51 s** to the backdrop, **1,669 → 264 ms** for the worst menu gap, and **19.74 → 14.67 s** to driving. With Customize open, the two big gaps fell from **1,681 / 1,632 ms** to **153 / 78 ms**. Clicking Solo immediately bypasses the idle backdrop. Its longest loading gap fell from **4,526 ms** to **280 ms** and measured **327 ms** on repeat. The flyover and countdown still took about 2.0 and 3.6 seconds.
+
+### Where the time went
+
+- **Reflections.** Hiding five spotlights and two billboard lamps changed the light count. The driver compiled another set of surface shaders during both the first environment capture and the first full draw. The floor mirror now mutes the excluded lights for its draw and restores their live intensity in a cleanup block. It still renders the scene at the same resolution and cadence.
+- **Shader submission.** The initial High warm-up submits about four new scene programs per frame and lets their compilation overlap. It prepares the visor before the arena queue, reuses the room's reflection conversion shaders and compiles the enabled full-screen passes with the correct geometry and render targets. Three clears a deleted program's handle, so readiness polling can skip the synchronous driver query that used to check it.
+- **Starting Solo.** The hidden menu used to render newly spawned carts before their shaders finished compiling. The menu now holds its last frame under the loading overlay. The normal game warm-up, camera moves and countdown still run.
+
+### Checks and limits
+
+Fresh Chrome 159 processes on Windows, RTX 4090, ANGLE D3D11, 1920 × 1080, High at 100% render scale. These are local production bundles with the prior game's code at `37172cca`. A new browser profile does not clear system or driver caches. The menu route waits two seconds after backdrop readiness before selecting Solo. The Customize route opens the locker two seconds after the buttons appear. The timing runs record animation callbacks, loading marks and actual input. Separate diagnostic runs inspect driver calls. Local evidence is under `.diag-captures/perf26/` in `ctrl-menu*.json`, `new-menu*.json`, `ctrl-custom1.json`, `new-custom1.json`, `old-quick.json`, `new-quick*.json` and `cold-finalpair.json`.
+
+I compared the old and new reflection draws at identical camera, cart and light positions twice in the menu and twice while driving. Across four 512 × 512 HDR buffers, 31 of 3,145,728 RGB samples differed. The maximum absolute difference was 0.0000153, within repeat-draw variation. No nonfinite samples or leaked light state appeared. A separate 10-second drive showed the crowd, floor, lighting, spill effects and respawns with High active throughout.
+
+Two 15-second High driving runs per build gave 7.1 / 7.1 ms at the 95th percentile originally and 7.1 / 7.2 ms after. Both builds measured 7.2 ms at the 99th percentile. Average rates were lower in the updated samples (254 and 244 FPS versus 262 and 259). The bot encounters and visible geometry varied. These short runs cannot establish equal GPU cost, particularly on integrated graphics.
+
+I also timed both mirror draws within the same frames, alternating their order. In two 48-pair driving samples the median per-pair GPU difference was 0.000 and +0.008 ms. The two menu samples gave +0.013 and +0.020 ms. The diagnostic deliberately includes the old shader variants and had timing outliers, including a 1.38 s old-path draw. Use these medians only to gauge typical mirror cost. See `cold-gpu.json` for the raw pairs.
+
+**Navigation and input.** The extended route opened Customize, Challenges, graphics settings and training, then entered Solo, paused, resumed, quit and entered again. One endpoint-only measurement found the cart back at its start after 3.6 seconds. A rerun sampled position every 65 ms and confirmed movement up to 34.0 m on the first drive, 19.4 m after resume and 33.6 m on reentry. The first run did not record enough positions to establish why the endpoints matched.
+
+Starting Solo while the idle shaders were linking also reached GO and accepted input. That run had a 331 ms gap before the click and a 175 ms maximum during loading. The cart moved 24.5 m. On High the five other arenas each completed a six-second driving check with zero reported errors. The longest driving frame across those five checks was 28.6 ms. Cart Rave also completed short Low and Ultra checks with zero reported errors.
+
+**Still visible.** Arena construction can hold a frame for roughly 270 ms before the shader batches start. The separate training screen still took about 4.3 seconds to open. These results cover the local browser build. Packaged Electron and lower-end hardware need separate measurements for this follow-up.
 
 ## What changed
 

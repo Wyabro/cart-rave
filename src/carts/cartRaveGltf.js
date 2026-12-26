@@ -3723,9 +3723,10 @@ let _cartProgramWarmupGroup = null;
  * rematches and level swaps — zero growth in geometries, textures, or scene nodes.
  *
  * @param {THREE.Scene | null | undefined} scene
+ * @param {(anchor: THREE.Mesh) => void} [primeLens] Prepare the visor's equirectangular map.
  * @returns {boolean} True when the anchor group is installed in `scene`.
  */
-export function installCartProgramWarmup(scene) {
+export function installCartProgramWarmup(scene, primeLens) {
   if (!scene) return false;
   if (_cartProgramWarmupGroup) {
     if (_cartProgramWarmupGroup.parent !== scene) scene.add(_cartProgramWarmupGroup);
@@ -3799,5 +3800,10 @@ export function installCartProgramWarmup(scene) {
   if (group.children.length === 0) return false;
   _cartProgramWarmupGroup = group;
   scene.add(group);
+  if (primeLens) {
+    const lens = group.children.find((child) =>
+      /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>} */ (child).material.envMap);
+    if (lens) primeLens(/** @type {THREE.Mesh} */ (lens));
+  }
   return true;
 }

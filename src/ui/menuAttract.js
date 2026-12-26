@@ -47,6 +47,7 @@ import { getSessionRenderScaleMul } from "../utils/qualityTiers.js";
  * @property {{ render: () => void }} composer
  * @property {() => boolean} isWorldBootstrapped
  * @property {() => boolean} getMenuVisible
+ * @property {() => boolean} [isModeEntryVisible]
  * @property {() => number} getArenaRadius
  * @property {() => string} [getLevelId] Loaded arena id — per-arena camera clamps.
  * @property {(timeMs: number) => void} [onAnimationTick]
@@ -307,8 +308,9 @@ function step(now) {
     return;
   }
 
-  // * Swap-in-progress hold: keep the last frame on the canvas, render nothing.
-  if (renderHold || covered) return;
+  // A hidden attract draw can force the newly spawned carts to link
+  // synchronously while the play warm-up is still compiling them.
+  if (renderHold || covered || d.isModeEntryVisible?.()) return;
 
   const reduced = reducedMotionQuery?.matches === true;
   const interval = reduced ? REDUCED_MOTION_INTERVAL_MS : FRAME_INTERVAL_MS;

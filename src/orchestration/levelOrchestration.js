@@ -10,6 +10,7 @@ import { prepareContactFx } from "../effects/contactFx.js";
 // Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
 
 import * as THREE from "three";
+import { warmComposer, compileColdScene } from "../graphics/warmComposer.js";
 import {
   applyComposerQualityTier,
   applySceneTextureAnisotropy,
@@ -570,6 +571,9 @@ export function createLevelOrchestration(deps) {
         : useWarmBudget
           ? COMPILE_ASYNC_WARM_PLAY_MAX_WAIT_MS
           : undefined;
+    const coldHigh = !vfxProgramAnchorsInstalled && scratchRT && !compileInParallel
+      && /** @type {{ isWebGLRenderer?: boolean }} */ (renderer).isWebGLRenderer
+      && getQualityTier() === "high" && maxWaitMs == null;
     // * 4th-arg opts is our patchSafeCompileAsync extension (not in three's types).
     const compileSceneAsync = () =>
       maxWaitMs != null
@@ -588,7 +592,9 @@ export function createLevelOrchestration(deps) {
           // * every play-entry (forPlay). Names it in longframe.spans if it's the cost.
           mark("warm.anchors", () => {
             installShatterProgramWarmup(scene);
-            installCartProgramWarmup(scene);
+            // The first visor envMap conversion issues real draws. Submit it
+            // before the long scene link queue so it can't block behind it.
+            installCartProgramWarmup(scene, coldHigh ? (lens) => renderer.compile(lens, camera, scene) : undefined);
             installKoHitmarkerProgramWarmup(scene);
             installWaterFxProgramWarmup(scene);
             Effects.installRamStreakProgramWarmup(scene);
@@ -623,13 +629,19 @@ export function createLevelOrchestration(deps) {
             );
           });
         }
-        await compileSceneAsync();
+        if (coldHigh && composer?.passes) {
+          await Promise.all([
+            compileColdScene(renderer, scene, camera, isStale),
+            warmComposer(renderer, composer, camera),
+          ]);
+        } else await compileSceneAsync();
         // * After compile: the probe renders into a render target, so it reuses the
         // * programs just linked. Recaptured per warm-up so play entry sees its juice.
         if (!compileInParallel && !isStale()) didCapture = captureProbe();
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT?.dispose();
+        sceneEnvironmentDispose?.releaseWarmup?.();
       }
       // On a cold menu the reflection capture and the first composer draw
       // can each block for over a second. Paint after restoring the target.
@@ -657,8 +669,7 @@ export function createLevelOrchestration(deps) {
         }
       }
       if (isStale()) return;
-      // * compileAsync covers SCENE programs only. The composer passes (bloom
-      // * bright/blur, arcade, FXAA, output) and their render targets initialize on
+      // * The composer still initializes its render targets and OutputPass on
       // * the first composer.render(). Play-entry used to be the only prime site;
       // * menu attract then paid multi-s longtasks on the first post-world-ready
       // * frame (Run-7 caps 45–51: LT start ≈ world-ready + 5ms). Always prime here.
@@ -1136,7 +1147,7 @@ export function createLevelOrchestration(deps) {
 
   async function bootstrapWorldCore(levelIdOverride) {
     if (!sceneEnvironmentDispose) {
-      sceneEnvironmentDispose = setupSceneEnvironment(renderer, scene);
+      sceneEnvironmentDispose = setupSceneEnvironment(renderer, scene, { warmCart: getQualityTier() === "high" });
       await yieldForPaint();
     }
     await swapLoadedLevel(
