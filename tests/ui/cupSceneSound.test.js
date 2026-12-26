@@ -1,0 +1,144 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Howler } from "howler";
+import { audioStore } from "../../src/stores/audioStore.js";
+import { cupShots } from "../../src/ui/cupShots.js";
+import { createCupSceneSound, prepareCupVoices } from "../../src/ui/cupSceneSound.js";
+
+vi.mock("howler", () => ({ Howler: {} }));
+
+const param = () => ({
+  setTargetAtTime: vi.fn(), setValueAtTime: vi.fn(),
+  exponentialRampToValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(),
+});
+const node = () => ({ start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn() });
+const outputs = fn => fn.mock.results.map(r => r.value);
+const original = audioStore.getState();
+let mix;
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async url => ({ ok: true, arrayBuffer: async () => url })));
+  Howler.ctx = {
+    currentTime: 10, state: "running", sampleRate: 48000,
+    decodeAudioData: async url => ({
+      url, duration: url.includes("BR_KEVIN_01") ? 3 : url.includes("effects") || url.includes("ascent") ? 40 : .5,
+    }),
+    createGain: vi.fn(() => ({ ...node(), gain: param() })),
+    createBufferSource: vi.fn(node),
+    createOscillator: vi.fn(() => ({ ...node(), frequency: param() })),
+    createBuffer: vi.fn((_, length) => ({ getChannelData: () => new Float32Array(length) })),
+  };
+  mix = createCupSceneSound();
+});
+afterEach(() => {
+  mix?.stop();
+  audioStore.setState(original);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function load(scene, context = {}) {
+  const shots = cupShots(scene, context);
+  await prepareCupVoices(shots, new AbortController().signal);
+  return shots;
+}
+
+it("loads a single shared effects track only for the active Chapter 1 scene", async () => {
+  for (const [scene, context, name] of [
+    ["expression"], ["principle"], ["award"], ["road"], ["travel", { levelId: "rooftop" }, "lift"],
+    ["refreshments"], ["gary", { rank: 2 }, "dennis"], ["refrigeration", {}, "manager"], ["late"],
+  ]) {
+    fetch.mockClear();
+    const shots = await load(scene, context);
+    const tracks = fetch.mock.calls.map(([url]) => url).filter(url => url.endsWith("-effects.opus"));
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0]).toContain("/sounds/cup/" + (name ?? scene) + "-effects.opus");
+    expect(shots.every(s => s.foley === shots[0].foley && s.foley.url === tracks[0])).toBe(true);
+  }
+  fetch.mockClear();
+  await load("travel", { levelId: "backrooms", retry: true });
+  await load("zeroTolerance");
+  expect(fetch.mock.calls.some(([url]) => url.endsWith("-effects.opus"))).toBe(false);
+});
+
+it("keeps the recording out of a long speech hold and the following shot", async () => {
+  const [, defense, welcome] = await load("expression");
+  expect(defense.duration).toBeCloseTo(3.27);
+  mix.cue(defense.id, .5, defense);
+  mix.cue(defense.id, 2.5, defense);
+  mix.cue(welcome.id, 0, welcome);
+  const ctx = Howler.ctx;
+  const sources = outputs(ctx.createBufferSource);
+  expect(sources).toHaveLength(2);
+  expect(sources[0].start).toHaveBeenCalledWith(10, 3.5);
+  expect(sources[0].stop).toHaveBeenCalledWith(11.5);
+  expect(sources[1].start).toHaveBeenCalledWith(10, 5);
+  expect(ctx.createBuffer).not.toHaveBeenCalled();
+  expect(ctx.createOscillator).not.toHaveBeenCalled();
+});
+
+it("seeks to the rooftop drop in both tracks on a short retry, preserving the separate controls", async () => {
+  const [retry] = await load("travel", { levelId: "rooftop", retry: true });
+  mix.cue(retry.id, .5, retry);
+  const ctx = Howler.ctx;
+  const [fx, score] = outputs(ctx.createBufferSource);
+  const [, , music, sfx] = outputs(ctx.createGain);
+  expect(fx.buffer).toBe(retry.foley);
+  expect(fx.connect.mock.calls[0][0].connect).toHaveBeenCalledWith(sfx);
+  expect(score.connect).toHaveBeenCalledWith(music);
+  for (const source of [fx, score]) {
+    expect(source.start).toHaveBeenCalledWith(10, 25.4);
+    expect(source.stop).toHaveBeenCalledWith(11.1);
+  }
+  audioStore.setState({ sfxVolume: 0, musicVolume: .4, isMuted: false });
+  expect(sfx.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 10, .008);
+  expect(music.gain.setTargetAtTime).toHaveBeenLastCalledWith(.4, 10, .008);
+});
+
+it("keeps Gary's original source marks across all partial cuts", async () => {
+  for (const [scene, context, start] of [
+    ["loss", { losses: 1 }, 5.5], ["loss", { losses: 2 }, 10.4], ["loss", { losses: 5 }, 13.4],
+    ["loss", { losses: 10 }, 16.4], ["gary", { retry: true, phase: 3 }, 19.4], ["victory", {}, 22.35],
+  ]) {
+    const [shot] = await load(scene, context);
+    mix.cue(shot.id, .2, shot);
+    const source = outputs(Howler.ctx.createBufferSource).at(-1);
+    expect(source.buffer.url).toContain("manager-effects.opus");
+    expect(source.start.mock.calls[0][1]).toBeCloseTo(start + .2);
+    expect(source.stop.mock.calls[0][0]).toBeCloseTo(10 + shot.pictureDuration - .2);
+  }
+});
+
+it("retains the scanner and only synthesizes tire impacts if the recorded track fails", async () => {
+  const ctx = Howler.ctx;
+  const [, , scan] = await load("road");
+  mix.cue(scan.id, 0, scan);
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  expect(ctx.createBuffer).not.toHaveBeenCalled();
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const decode = ctx.decodeAudioData;
+  ctx.decodeAudioData = async url => {
+    if (url.endsWith("road-effects.opus")) throw Error("decode failed");
+    return decode(url);
+  };
+  const [, , fallback] = await load("road");
+  expect(warn).toHaveBeenCalledOnce();
+  mix.cue(fallback.id, 0, fallback);
+  expect(ctx.createBuffer).toHaveBeenCalledTimes(2);
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(7);
+});
+
+it("discards recordings still loading at skip and fades playing effects on stop", async () => {
+  const shots = cupShots("late", {});
+  const skip = new AbortController();
+  const pending = prepareCupVoices(shots, skip.signal);
+  skip.abort();
+  await pending;
+  expect(shots.every(s => !s.foley)).toBe(true);
+  const [trophy] = await load("late");
+  mix.cue(trophy.id, 0, trophy);
+  const [source] = outputs(Howler.ctx.createBufferSource);
+  mix.stop();
+  mix = null;
+  expect(source.stop).toHaveBeenLastCalledWith(10.07);
+});
