@@ -308,9 +308,10 @@ export function setEnvironmentIntensity(scene, intensity) {
  *
  * @param {THREE.WebGLRenderer} renderer
  * @param {THREE.Scene} scene
+ * @param {{ preview?: boolean }} [options] A menu preview owns a separate renderer and probe.
  * @returns {{ envTexture: THREE.Texture, dispose: () => void }}
  */
-export function setupSceneEnvironment(renderer, scene) {
+export function setupSceneEnvironment(renderer, scene, { preview = false } = {}) {
   const isWebGpu = isWebGpuRenderer(renderer);
   if (!isWebGpu) {
     // * Suppress ANGLE/HLSL X4122 precision warnings from the PMREM convolution shader.
@@ -342,9 +343,12 @@ export function setupSceneEnvironment(renderer, scene) {
   roomEnvironment.dispose();
   pmremGenerator.dispose();
 
-  roomEnvTexture = envTexture;
+  // Opening or disposing a cart preview must not replace the gameplay probe.
+  if (!preview) {
+    roomEnvTexture = envTexture;
+    environmentIntensity = CONFIG.postFx.environment.intensity;
+  }
   scene.environment = envTexture;
-  environmentIntensity = CONFIG.postFx.environment.intensity;
   // * Drive the scene-level IBL multiplier (see setEnvironmentIntensity). Without this,
   // * CONFIG.postFx.environment.intensity only mutated a module var that never reached GL.
   scene.environmentIntensity = environmentIntensity;
@@ -432,7 +436,12 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   aimReflections(null);
   const reflects = cfg && reflectionCapture(levelId) === cfg;
   webgpuBackendModule?.setArenaEnvironment(scene, reflects ? roomEnvTexture : null);
-  if (arenaEnvTarget) {
+  // The cart pass follows the arena pass with the same PMREM dimensions.
+  // WebGPU bind groups from the first pass can still hold that texture.
+  // Refill it in place. A different arena or a disabled probe releases it.
+  const reuse = wanted && isWebGpuRenderer(renderer) && arenaCapture.level === levelId
+    ? arenaEnvTarget : null;
+  if (arenaEnvTarget && !reuse) {
     arenaEnvTarget.dispose();
     arenaEnvTarget = null;
   }
@@ -447,10 +456,14 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   try {
     _arenaProbePosition.set(0, cfg.probeHeight, 0);
     arenaEnvTarget = mark("warm.arenaEnv", () =>
-      generator.fromScene(scene, 0, 0.1, cfg.far, { position: _arenaProbePosition }),
+      generator.fromScene(scene, 0, 0.1, cfg.far, {
+        position: _arenaProbePosition,
+        ...(reuse && { renderTarget: /** @type {import("three/webgpu").CubeRenderTarget} */ (reuse) }),
+      }),
     );
   } catch (err) {
     console.warn("[CartRave] arena environment capture failed:", err);
+    reuse?.dispose();
     arenaEnvTarget = null;
   } finally {
     generator.dispose();

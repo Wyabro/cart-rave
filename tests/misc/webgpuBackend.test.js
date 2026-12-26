@@ -13,6 +13,46 @@ const {
 } = await import("../../src/scene.js");
 
 describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
+  it.each([false, true])("keeps the Ultra probe alive across warm draws and releases it on exit (preview %s)", async preview => {
+    vi.resetModules();
+    const env = await import("../../src/scene.js");
+    const { setSessionQualityTier } = await import("../../src/utils/qualityMode.js");
+    setSessionQualityTier("ultra");
+    const gpu = { _isCartClashWebGpu: true, getRenderTarget: () => null, setRenderTarget: vi.fn() };
+    const targets = [];
+    const fromScene = vi.fn((_scene, _sigma, _near, _far, opts) => {
+      if (opts?.renderTarget) return opts.renderTarget;
+      const target = { texture: new THREE.Texture(), dispose: vi.fn() };
+      targets.push(target);
+      return target;
+    });
+    await env.createRendererAsync(document.createElement("canvas"), {
+      requestedBackend: "webgpu",
+      loadWebGpuBackend: async () => ({
+        createWebGpuRenderer: async () => gpu,
+        createPmremGenerator: () => ({ fromScene, dispose: vi.fn() }),
+        setArenaEnvironment: vi.fn(),
+      }),
+    });
+    const world = new THREE.Scene();
+    const room = env.setupSceneEnvironment(gpu, world);
+    try {
+      if (preview) env.setupSceneEnvironment(gpu, new THREE.Scene(), { preview: true }).dispose();
+      expect(env.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
+      const capture = targets.at(-1);
+      expect(env.captureArenaEnvironment(gpu, world, "classicRecord")).toBe(true);
+      expect(capture.dispose).not.toHaveBeenCalled();
+      expect(world.environment).toBe(capture.texture);
+      env.releaseArenaEnvironment(world);
+      expect(world.environment).toBe(room.envTexture);
+      expect(capture.dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      env.releaseArenaEnvironment(world);
+      room.dispose();
+      setSessionQualityTier(null);
+    }
+  });
+
   it("parses ?renderer=webgpu and defaults to webgl in debugParams", async () => {
     vi.resetModules();
     window.history.replaceState({}, "", "/?renderer=webgpu");

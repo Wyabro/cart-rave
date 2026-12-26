@@ -358,7 +358,7 @@ export class CartPreview {
     // * the customize preview and gameplay.
     applyRendererColorGrading(this.renderer);
 
-    const env = setupSceneEnvironment(this.renderer, this.scene);
+    const env = setupSceneEnvironment(this.renderer, this.scene, { preview: true });
     this._disposeEnvironment = env.dispose;
 
     this.renderer.domElement.classList.add("cr-cart-preview-canvas");
