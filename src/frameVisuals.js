@@ -34,10 +34,13 @@ import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { playBoostBleed } from "./sfxSynth.js";
-import { missedBoost, sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
+import { missedBoost, sampleRamApproach, updateFlyby, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio, updateWheelRoll } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
 import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
+import { resetCartSounds, updateCartSounds } from "./effects/cartSounds.js";
+import { getLastForwardAxis } from "./input.js";
+import { cargoFillLevelFor } from "./physics/spill.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { settingsStore } from "./stores/settingsStore.js";
@@ -128,6 +131,7 @@ export function prepareLocalCartDisplayPose(cart, alpha, visualOffset, dt, predi
 
 // * Living Cargo per-frame context scratch (no per-frame object literal).
 const _cargoCtx = { localSlotIndex: -1, netSlots: /** @type {Array<any>} */ ([]), roundPhase: "" };
+const wheelFootprint = { grounded: 0, overVoid: 0 };
 
 // * Arcade-pass Sudden Death juice smoothing — avoids hard on/off pops.
 let _arcadeSuddenDeathSmoothed = 0;
@@ -347,6 +351,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // Sync render meshes from physics (or from net targets for remote non-host carts).
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
+  const driver = inRunningPhase && !frameCtx.followSpectator ? allCarts[localSlotIndexForFrame] : null;
+  const driving = driver?.mesh?.visible && !driver.isShattering && !driver.respawnAtMs && !driver.isSuddenDeathSpectator;
+  if (!driving) resetCartSounds();
   let rollSpeed = 0;
   const intro = deps.camera?.userData?.cinematicState?.intro;
   for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
@@ -456,8 +463,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
     if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
-    if (inRunningPhase && slotIndex === localSlotIndexForFrame && !frameCtx.followSpectator) {
-      rollSpeed = wheelFeedback(c, deps.cartLinvelScratch, now);
+    if (driving && c === driver) {
+      rollSpeed = wheelFeedback(c, deps.cartLinvelScratch, now, wheelFootprint);
+      const load = getCheckoutRush()?.slots[slotIndex]?.load ?? cargoFillLevelFor(c.lifeCargoPoints);
+      updateCartSounds(c, deps.cartLinvelScratch, _visAngvel.y, getLastForwardAxis(), load, wheelFootprint, now);
     }
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {
@@ -474,6 +483,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
 
   updateWheelRoll(rollSpeed);
+  updateFlyby(driving ? localSlotIndexForFrame : -1, now);
   if (missedBoost(allCarts[localSlotIndexForFrame], now, inRunningPhase && !frameCtx.followSpectator)) playBoostBleed();
   if (inRunningPhase && !hitStopActive) {
     for (let i = 0; i < allCarts.length; i++) shoveHaze(allCarts[i], i, now);

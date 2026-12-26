@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fadeOutSfx, playRamRise } from "../../src/audioManager.js";
-import { missedBoost, ramContactFeedback, clearRamRise, sampleRamApproach, updateRamRise } from "../../src/effects/ramApproach.js";
+import { fadeOutSfx, playRamRise, playSfx } from "../../src/audioManager.js";
+import { missedBoost, ramContactFeedback, clearRamRise, sampleRamApproach, updateRamRise, updateFlyby } from "../../src/effects/ramApproach.js";
 import { applySnapshotToCartBody } from "../../src/netcode.js";
 
 vi.mock("../../src/audioManager.js", () => ({
   playRamRise: vi.fn(() => 41),
+  playSfx: vi.fn(() => 42),
   fadeOutSfx: vi.fn(),
 }));
 
@@ -19,6 +20,52 @@ function pair(now, { x = 0, y = 0, z = 9.6, speed = 20, stale = false } = {}) {
   sampleRamApproach(0, { x, y, z }, { x: 0, y: 0, z: 0 }, stale ? now - 16 : now);
   updateRamRise(2, now);
 }
+
+describe("close flybys", () => {
+  function crossing(now, x = -5.3, z = 3, speed = 20, y = 0) {
+    const origin = { x: 0, y: 0, z: 0 };
+    sampleRamApproach(0, origin, origin, now);
+    sampleRamApproach(1, { x, y, z }, { x: speed, y: 0, z: 0 }, now);
+    updateFlyby(0, now);
+  }
+
+  it("plays once for a fast pass, then gives the tail room to finish", () => {
+    crossing(100);
+    crossing(230, -2.7, 4.8);
+    crossing(370, 0);
+    crossing(900);
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("flyby", "pass", { volume: .94 });
+    expect(fadeOutSfx).not.toHaveBeenCalled();
+  });
+
+  it("ignores head-ons, distant, high, slow, departing and stale carts", () => {
+    crossing(50, -12);
+    crossing(100, -5, 1);
+    crossing(200, -5, 7);
+    crossing(300, -5, 3, 20, 4);
+    crossing(400, -2.5, 3, 10);
+    crossing(450, -5, 3, NaN);
+    crossing(500, 12);
+    updateFlyby(0, 510);
+    expect(playSfx).not.toHaveBeenCalled();
+  });
+
+  it("fades the lead-in if the other cart veers away", () => {
+    crossing(10);
+    crossing(130, -3, 7);
+    expect(fadeOutSfx).toHaveBeenCalledExactlyOnceWith("flyby", 42, 40);
+  });
+
+  it("cuts an approach if it turns into a collision or the player disappears", () => {
+    const local = { slotIndex: 0 };
+    crossing(10);
+    ramContactFeedback({ slotIndex: 1 }, local, 1, local, 150);
+    expect(fadeOutSfx).toHaveBeenCalledExactlyOnceWith("flyby", 42, 40);
+    crossing(2000);
+    updateFlyby(-1, 2016);
+    expect(fadeOutSfx).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("Power Surge approach", () => {
   it("fades a pass once, but lets a confirmed contact resolve", () => {

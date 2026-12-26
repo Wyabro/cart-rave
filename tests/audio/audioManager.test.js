@@ -156,7 +156,6 @@ import {
   playRamRise,
   playRamSurge,
   getSfxPlayDiagnostics,
-  getSfxPerVolume,
   registerAmbience,
   prefetchSfxByPrefix,
   prefetchSfxByPrefixAsync,
@@ -338,6 +337,10 @@ describe("cinematic sound timing", () => {
   });
 
   it("plays one wind, shatter and return for the local fall", () => {
+    registerSfx("death", "gameplay/scrapHeap.opus");
+    const wreck = MockHowl.instances.at(-1);
+    registerSfx("respawn", "gameplay/respawn.opus");
+    const respawn = MockHowl.instances.at(-1);
     registerSfx("canyonFall", "canyon-fall.opus");
     const fall = MockHowl.instances.at(-1);
     vi.spyOn(fall, "volume").mockReturnValue(1);
@@ -349,14 +352,19 @@ describe("cinematic sound timing", () => {
     expect(fall.fadeCalls).toHaveLength(1);
     playCartDeath();
     updateFallAudio(falling, true, -61);
+    expect(wreck.playCalls).toBe(1);
+    expect(respawn.playCalls).toBe(0);
     updateFallAudio({}, false, -61);
     updateFallAudio({}, false, -61);
-    expect(play.mock.calls).toEqual([["wind"], ["slam"], ["lift"]]);
+    expect(play.mock.calls).toEqual([["wind"]]);
+    expect(respawn.playCalls).toBe(1);
     resetFallAudio();
     expect(fall.playing()).toBe(false);
   });
 
   it("does not play a respawn for a recovery, a spectator or a new round", () => {
+    registerSfx("respawn", "gameplay/respawn.opus");
+    const respawn = MockHowl.instances.at(-1);
     registerSfx("canyonFall", "canyon-fall.opus");
     const play = vi.spyOn(MockHowl.instances.at(-1), "play");
     const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -2 } };
@@ -367,25 +375,27 @@ describe("cinematic sound timing", () => {
     playCartDeath();
     updateFallAudio(null, true, -15);
     updateFallAudio({}, false, -15);
-    expect(play.mock.calls).toEqual([["wind"], ["wind"], ["slam"]]);
+    expect(play.mock.calls).toEqual([["wind"], ["wind"]]);
+    expect(respawn.playCalls).toBe(0);
   });
 });
 
 describe("cart death audio layer", () => {
-  it("plays the base death sound and explosion layer together", () => {
-    MockHowl.instances.length = 0;
-    registerSfx("death", ["Death.opus"], { pool: 3 });
-    registerSfx("explosionAdd", ["explosion-add.opus"], { pool: 3 });
-
-    const death = MockHowl.instances.at(-2);
-    const explosion = MockHowl.instances.at(-1);
+  it("arms one real return even on short falls with no wind and uses only the mixed destruction clip", () => {
+    resetFallAudio();
+    registerSfx("death", "gameplay/scrapHeap.opus");
+    registerSfx("explosionAdd", "explosion-add.opus");
+    registerSfx("respawn", "gameplay/respawn.opus");
+    const [death, explosion, respawn] = MockHowl.instances.slice(-3);
+    updateFallAudio({}, false, -15);
+    expect(respawn.playCalls).toBe(0);
     playCartDeath();
-
     expect(death.playCalls).toBe(1);
-    expect(explosion.playCalls).toBe(1);
-    expect(getSfxPerVolume("death")).toBeCloseTo(1);
-    expect(getSfxPerVolume("explosionAdd")).toBeCloseTo(0.7);
-    expect(explosion.opts.volume / death.opts.volume).toBeCloseTo(0.7);
+    expect(explosion.playCalls).toBe(0);
+    updateFallAudio({}, true, -15);
+    updateFallAudio({}, false, -15);
+    updateFallAudio({}, false, -15);
+    expect(respawn.playCalls).toBe(1);
   });
 });
 

@@ -235,7 +235,6 @@ const sfxRegistry = {};
 const _DEFAULT_SFX_VOLUMES = {
   cartCrash: 1.0,
   death: 1.0,
-  explosionAdd: 0.7,
   boost: 1.0,
   hop: 1.0,
   floor: 1.0,
@@ -1388,7 +1387,7 @@ export function updateFallAudio(follow, dead, deathY) {
   }
   if (!follow.falling || !follow.fall) {
     stopWind();
-    if (awaitingReturn) playSfx("canyonFall", "lift");
+    if (awaitingReturn) playSfx("respawn");
     descending = awaitingReturn = false;
     return;
   }
@@ -1411,20 +1410,15 @@ export function updateFallAudio(follow, dead, deathY) {
 }
 
 /**
- * Play the cart death sound and its supporting explosion layer together.
- * @returns {number | null} Sound ID for the base death sound
+ * Scrap heap already contains the impact and explosion. Short falls can skip
+ * the wind entirely, so arm the return from the confirmed local death.
+ * @returns {number | null} Sound ID for the destruction sound
  */
 export function playCartDeath() {
   // Host and guest already call this once for their own confirmed death.
   stopWind();
-  awaitingReturn = descending;
-  if (sfxRegistry.canyonFall?.state() === "loaded") {
-    fallAudioActive = true;
-    playSfx("canyonFall", "slam");
-  }
-  const deathId = playSfx("death");
-  playSfx("explosionAdd");
-  return deathId;
+  awaitingReturn = true;
+  return playSfx("death", undefined, { volume: .967 });
 }
 
 /**
