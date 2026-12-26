@@ -15,6 +15,7 @@ import { Quaternion } from "three";
 // * gameplayAnalytics never static-imports this file (CHUNK-MEMBER-1 L1 re-eager cut).
 import { recordMatchFrameForTelemetry } from "./analytics/matchFrameTelemetry.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
+import { createFrameLimiter } from "./utils/frameLimit.js";
 
 export { updateVisualsAndEffects, armRoundStartRenderProbe, prepareLocalCartDisplayPose } from "./frameVisuals.js";
 
@@ -844,6 +845,7 @@ export function runGameLoop(loopState, callbacks) {
   // * Consecutive over-RESUME_GAP frames. 0→1 is a genuine resume (drop debt); ≥2 means
   // * the device is chronically slow and the sim must keep stepping (see RESUME_GAP_S).
   let overGapStreak = 0;
+  const frameDue = createFrameLimiter();
   /** @type {number | null} */
   let animationFrameId = null;
   /** @type {MessageChannel | null} */
@@ -921,7 +923,8 @@ export function runGameLoop(loopState, callbacks) {
     if (animationFrameId == null) {
       animationFrameId = requestAnimationFrame((now) => {
         animationFrameId = null;
-        step(now);
+        if (frameDue(now)) step(now);
+        else scheduleNextFrame();
       });
     }
   }

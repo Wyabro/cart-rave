@@ -11,6 +11,7 @@
  * here instead of riding one all-or-nothing boolean.
  */
 
+import { settingsStore } from "../stores/settingsStore.js";
 import { getQualityTier } from "./qualityMode.js";
 
 /**
@@ -248,9 +249,18 @@ function softwareMaxDrawLongEdge() {
   return value;
 }
 
+/** Fullscreen resolution picked in Settings, as a drawing-buffer height. 0 = native. */
+let outputHeightCap = 0;
+
+/** @param {number} height */
+export function setOutputHeightCap(height) {
+  outputHeightCap = height > 0 ? height : 0;
+}
+
 /**
  * Effective drawing-buffer pixel ratio for the in-game renderer. Caps DPR to the
- * tier, folds in sub-native renderScale (tier × the watchdog session mul), then —
+ * tier, folds in sub-native renderScale (tier × the watchdog session mul), applies the
+ * player's fullscreen resolution and render scale, then —
  * only when a software rasterizer is driving — clamps to {@link softwareMaxDrawLongEdge}
  * so a large display cannot hand the CPU a multi-megapixel buffer. Shared by all
  * three apply sites (createRenderer, tier re-apply, resize) so they never diverge.
@@ -265,6 +275,8 @@ export function effectivePixelRatio(cssW, cssH, softwareActive = false, knobs = 
   const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
   let pixelRatio =
     Math.min(dpr, knobs.pixelRatioCap) * (knobs.renderScale ?? 1) * getSessionRenderScaleMul();
+  if (outputHeightCap && cssH > 0) pixelRatio = Math.min(pixelRatio, outputHeightCap / cssH);
+  pixelRatio *= settingsStore.getState().renderScale / 100;
   if (softwareActive) {
     const longEdge = Math.max(cssW || 1, cssH || 1);
     const cap = softwareMaxDrawLongEdge() / longEdge;

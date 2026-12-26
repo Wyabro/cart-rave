@@ -116,8 +116,10 @@ await launch(async page => {
     assert.ok(Math.abs(Number(expected[channel]) - target) <= 1, channel + " volume " + expected[channel]);
     assert.notEqual(Number(expected[channel]), before);
   }
+  await page.click('[data-settings-tab="graphics"]');
   expected.tier = await page.locator('#cr-quality-seg [data-tier="low"]').getAttribute("aria-checked") === "true" ? "medium" : "low";
   await page.click('#cr-quality-seg [data-tier="' + expected.tier + '"]');
+  await page.click('[data-settings-tab="audio"]');
   await page.click("#cr-settings-mute-btn");
   await page.click("#cr-settings-done");
   console.log("Saved", expected);

@@ -421,3 +421,32 @@ describe("PERF-WATCH-1 wave 2 tier-up", () => {
     expect(getQualityTier()).toBe("medium");
   });
 });
+
+describe("frame limit", () => {
+  beforeEach(() => {
+    resetAutoQualityForTests();
+    setQualityTier("high");
+  });
+
+  const paced = (limit, frames) => {
+    let now = 1000;
+    let steps = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const ms = frames[i % frames.length];
+      if (tickAutoQuality(ms / 1000, now, "game", limit)) steps += 1;
+      now += ms;
+    }
+    return steps;
+  };
+
+  it("keeps quality when the player asked for the long frames", () => {
+    expect(paced(30, [33.4])).toBe(0);
+    expect(paced(60, [13.9, 20.9])).toBe(0);
+  });
+
+  it("still steps down when the computer misses the limit", () => {
+    expect(paced(30, [50])).toBeGreaterThan(0);
+    resetAutoQualityForTests();
+    expect(paced(0, [33.4])).toBeGreaterThan(0);
+  });
+});

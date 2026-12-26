@@ -82,6 +82,7 @@ export const SYSTEMS = [
       "src/directives/",
       "src/modes/",
       "src/utils/frameBudget.js",
+      "src/utils/frameLimit.js",
       "src/utils/podiumEndLatch.js",
     ],
     notes: [

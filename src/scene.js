@@ -14,6 +14,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { CONFIG } from "./config.js";
+import { settingsStore } from "./stores/settingsStore.js";
 import { QUALITY_KNOBS, getQualityKnobs, effectivePixelRatio } from "./utils/qualityTiers.js";
 import { setSessionQualityTier, getQualityTier } from "./utils/qualityMode.js";
 import { setAutoQualitySoftwareFloor } from "./utils/autoQuality.js";
@@ -851,7 +852,21 @@ const ArcadeFxShader = {
 export function applyRendererColorGrading(renderer, levelId, baseExposure = resolveArenaExposure(levelId)) {
   const grade = resolveColorGrade(getDebugParams().tonemap, baseExposure);
   renderer.toneMapping = grade.toneMapping;
-  renderer.toneMappingExposure = grade.toneMappingExposure;
+  baseExposures.set(renderer, grade.toneMappingExposure);
+  applyBrightness(renderer);
+}
+
+/** Exposure of each renderer before the player's brightness. */
+const baseExposures = new WeakMap();
+
+/**
+ * Scales the arena's exposure by the Brightness setting. Both renderers read it every frame.
+ * @param {{ toneMappingExposure: number }} renderer
+ */
+export function applyBrightness(renderer) {
+  const base = baseExposures.get(renderer);
+  if (base === undefined) return;
+  renderer.toneMappingExposure = base * settingsStore.getState().brightness / 100;
 }
 
 /**

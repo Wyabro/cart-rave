@@ -327,9 +327,10 @@ function ratchetAfterDown(nowMs, from, to, isScaleDown) {
  *   "attract" (menu render cost). The two measure DIFFERENT quantities against one
  *   threshold (see main.js onRenderCost); recording it is how we tell a menu-side
  *   demotion from a real in-round one without guessing.
+ * @param {number} [frameLimit] The player's frames per second cap, 0 for none.
  * @returns {boolean} true if this call applied a session step (caller should re-apply quality live)
  */
-export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game") {
+export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game", frameLimit = 0) {
   // * An explicit ?preset= is a QA pin (tools/perf-profile.mjs measures fixed tiers;
   // * visual-QA shots must be reproducible) — the watchdog shares the same session
   // * override slot and would silently relabel the cell. The software-GL hard floor
@@ -388,13 +389,15 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
 
   const sorted = samples.slice().sort((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
-  if (p95 > BAD_FRAME_MS) {
+  // * A frame limit makes frames long on purpose. Allow one uneven monitor refresh on top.
+  const limitMs = frameLimit ? 1000 / frameLimit : 0;
+  if (p95 > Math.max(BAD_FRAME_MS, limitMs + 8)) {
     badWindows += 1;
   } else {
     badWindows = Math.max(0, badWindows - 1);
   }
   // * Attract must not build step-up progress — menu cost is not in-game headroom.
-  if (p95 > GOOD_FRAME_MS) {
+  if (p95 > Math.max(GOOD_FRAME_MS, limitMs + 5)) {
     goodWindows = 0;
   } else if (source === "game") {
     goodWindows += 1;

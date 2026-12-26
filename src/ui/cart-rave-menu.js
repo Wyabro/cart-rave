@@ -31,6 +31,7 @@ import { recordDiagEvent } from "../utils/diagnostics.js";
 import { settingsStore, TURN_MIN, TURN_STEP } from "../stores/settingsStore.js";
 import { DEFAULT_SOLO, normalizeDifficulty } from "../aiDifficulty.js";
 import { togglePostFx, applyQualityTier, applyMotionBlur } from "./graphicsToggles.js";
+import { showSettingsTab, syncDisplaySettings, wireDisplaySettings } from "./displaySettings.js";
 import { motionBlurChoice } from "../graphics/motionBlur.js";
 import { setAllAudioMuted, setMusicGainValue, setSfxSliderVolume, setVoiceSliderVolume } from "./audioControls.js";
 import { playUiClick } from "../sfxSynth.js";
@@ -1172,6 +1173,8 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
     if (!settingsScreen) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
+    showSettingsTab("audio");
+    syncDisplaySettings();
     syncSettingsAudioUi();
     syncGfxButtonStates();
     updateSettingsControlsUI();
@@ -1786,6 +1789,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
       const postFxOn = getPostFxEnabled();
       gfxBtn.querySelector(".cr-btn-label").textContent = postFxOn ? "ON" : "OFF";
       gfxBtn.classList.toggle("cr-btn--gfx-off", !postFxOn);
+      $("cr-quality-custom").textContent = postFxOn ? "" : "CUSTOM";
     }
     const seg = document.getElementById("cr-quality-seg");
     if (seg) {
@@ -1859,6 +1863,7 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
   }
 
   syncGfxButtonStates();
+  wireDisplaySettings();
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", () => {
     applyMotionBlur();
     syncGfxButtonStates();

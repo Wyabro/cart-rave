@@ -406,6 +406,11 @@ function updateNav(now = performance.now()) {
     scope.dispatchEvent(new CustomEvent("locker-camera", { detail: { ...camera, dt } }));
     lastStickTime = now;
   }
+  if (pageStep && scope instanceof HTMLElement && scope.id === "cr-settings-screen") {
+    const tabs = /** @type {HTMLElement[]} */ (Array.from(scope.querySelectorAll('[role="tab"]')));
+    const tab = tabs[(tabs.findIndex(el => el.getAttribute("aria-selected") === "true") + pageStep + tabs.length) % tabs.length];
+    if (tab) { tab.click(); tab.focus(); }
+  }
   // * LB/RB keep the established arena pager contract. The normal D-pad ring
   // * still reaches setup controls; overlays never page menu controls behind
   // * their active layer.
