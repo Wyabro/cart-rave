@@ -679,6 +679,12 @@ export function resetCartTransientState(cart) {
   cart.aiChaseUntilMs = 0;
   cart.aiChanceRolls = null;
   cart.aiZonePlan = null;
+  cart.aiPlanMadeAtMs = null;
+  cart.aiPlanYaw = cart.spawnYaw ?? 0;
+  cart.aiPlanPedal = 0;
+  cart.aiPlanEscaping = false;
+  cart.aiRunUpUntilMs = 0;
+  cart.lastRamTimeMs = 0;
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;
   cart._acLauncherState = null;

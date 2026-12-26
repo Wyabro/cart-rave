@@ -177,6 +177,36 @@ describe("Officer Earl · live host rules", () => {
     expect(Math.hypot(bent.x, bent.z)).toBeCloseTo(1);
   });
 
+  it("returns a unit knockLine vector when Earl is within 1.9 m of a stage", () => {
+    // East stage spans x: 19.5..26.5, z: -24..5 — x=18.5 lies inside the 1.9 m pad.
+    const nearEast = knockLine({ x: 18.5, z: 0 }, 3, 4);
+    expect(Math.hypot(nearEast.x, nearEast.z)).toBeCloseTo(1, 6);
+    expect(nearEast.x).toBeCloseTo(0.6, 6);
+    expect(nearEast.z).toBeCloseTo(0.8, 6);
+
+    // West stage spans x: -26.5..-19.5, z: -5..24 — x=-18.5 lies inside the 1.9 m pad.
+    const nearWest = knockLine({ x: -18.5, z: 0 }, -0.1, 0.2);
+    expect(Math.hypot(nearWest.x, nearWest.z)).toBeCloseTo(1, 6);
+    expect(nearWest.x).toBeCloseTo(-0.1 / Math.hypot(0.1, 0.2), 6);
+    expect(nearWest.z).toBeCloseTo(0.2 / Math.hypot(0.1, 0.2), 6);
+
+    // Phase 3 slide() impulse must not scale up by the unnormalized cart separation.
+    const { hero, earl, tick, hit } = roof(3);
+    earl.pos.x = 18.5;
+    earl.pos.z = 0;
+    hero.pos.x = 14.5;
+    hero.pos.z = 0;
+    tick(100);
+    hit();
+    const push = earl.body.applyImpulse;
+    push.mockClear();
+    tick();
+    const [{ x, z }] = push.mock.lastCall;
+    // clamp(short, 0, 4) * mass(2) <= 8 N·s for a unit direction vector.
+    expect(Math.hypot(x, z)).toBeLessThanOrEqual(8.01);
+    expect(Math.hypot(x, z)).toBeGreaterThan(5);
+  });
+
   it("lets a hit during a stun pass without a block", () => {
     const { fight, hero, hit, hide, tick } = roof(1, "easy");
     hit();

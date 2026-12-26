@@ -153,4 +153,38 @@ describe("arena shapes", () => {
     setLevelHazards(null, "classicRecord");
     expect(getArenaMap().holes).toEqual([expect.objectContaining({ kind: "disc" })]);
   });
+
+  it("defaults missing octagon circumRadius cleanly and excludes non-wall podiums", () => {
+    const inferred = createArenaMap({
+      isOctagon: true,
+      arenaHalf: 31.7,
+      circularKeepOuts: [{ x: 0, z: 0, radius: 7.4, margin: 1.2, solid: true, wall: false }],
+    });
+    const explicit = createArenaMap(HAZARDS.zanzibar());
+    // Center blade + 8 corner bollards only; the climbable non-wall podium is excluded.
+    expect(inferred.solids).toHaveLength(9);
+    expect(inferred.solids).toEqual(explicit.solids);
+    for (const solid of inferred.solids) {
+      expect(Number.isFinite(solid.x)).toBe(true);
+      expect(Number.isFinite(solid.z)).toBe(true);
+      expect(Number.isFinite(solid.radius)).toBe(true);
+    }
+    // A wall: true keep-out (Storerooms center pile) remains a solid obstacle.
+    const backrooms = createArenaMap(HAZARDS.backrooms());
+    expect(backrooms.solids).toEqual([expect.objectContaining({ kind: "disc", x: 0, z: 0, radius: 3.4 })]);
+  });
+
+  it("blocks paths ending inside holes or solids without forming inverted negative box slabs", () => {
+    const rave = createArenaMap(null);
+    expect(rave.pathClear(point(18, 0), point(0, 0), 1.5)).toBe(false);
+
+    const storerooms = createArenaMap(HAZARDS.backrooms());
+    expect(storerooms.pathClear(point(5, 20), point(20, 20), 1.5)).toBe(false);
+    expect(storerooms.pathClear(point(10, 0), point(0, 0), 1.5)).toBe(false);
+    // Deep inside a box hole, roomAt is -4.25 so hx + (room - 0.05) <= 0; escaping outward must not invert the slab.
+    expect(storerooms.blocks(storerooms.holes[0], point(20, 20), point(20, 10), 1.5)).toBe(false);
+
+    const rooftop = createArenaMap(HAZARDS.rooftop());
+    expect(rooftop.pathClear(point(4, 0), point(23, 0), 1.5, 0.4)).toBe(false);
+  });
 });

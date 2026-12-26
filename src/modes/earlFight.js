@@ -136,7 +136,7 @@ export function knockLine(from, dx, dz) {
     const end = { x:from.x+x*50, z:from.z+z*50 };
     if (!solids.some(r => crosses(from, end, r, 1.9))) return { x, z };
   }
-  return { x:dx, z:dz };
+  return { x: Math.sin(yaw), z: Math.cos(yaw) };
 }
 
 // A checkpoint retry owes the same hits as getting there in one go.

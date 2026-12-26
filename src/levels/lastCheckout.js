@@ -78,7 +78,8 @@ export function resolveCheckoutRoundSeconds(
   hostClockOffsetMs = 0,
 ) {
   const offset = Number.isFinite(hostClockOffsetMs) ? hostClockOffsetMs : 0;
-  return (getRoundElapsedMs(startedAtMs, nowRoundClockMs - offset) ?? 0) / 1000;
+  const now = Number.isFinite(nowRoundClockMs) ? nowRoundClockMs : getRoundClockNowMs();
+  return (getRoundElapsedMs(startedAtMs, now - offset) ?? 0) / 1000;
 }
 
 function addCheckoutBumpers(world, body, lanes, registerZ) {
@@ -431,7 +432,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   function elapsed(nowRoundClockMs) {
     return resolveCheckoutRoundSeconds(
       gameStore.getState().roundStartedAtMs,
-      nowRoundClockMs ?? getRoundClockNowMs(),
+      Number.isFinite(nowRoundClockMs) ? nowRoundClockMs : getRoundClockNowMs(),
       hostClockOffsetMs(),
     );
   }

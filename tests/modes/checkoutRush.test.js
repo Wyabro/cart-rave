@@ -10,6 +10,9 @@ import { normalizeRulesetId } from "../../shared/rulesets.js";
 import {
   initCheckoutRush, getCheckoutRush, onCheckoutRam, stepCheckoutRush,
 } from "../../src/modes/checkoutRound.js";
+import {
+  getCupScreenModel, launchCupMatch, leaveCupMatch, recordCupPodium,
+} from "../../src/progression/shiftCups.js";
 
 const layout = cartRaveCheckout();
 const fresh = () => createCheckoutRush(layout);
@@ -492,6 +495,42 @@ describe("local Solo round", () => {
     window.history.replaceState({}, "", "/?rules=blueLight");
     setRoundPhase("running");
     expect(getCheckoutRush()).toBeNull();
+  });
+
+  it("ignores ?rushTrial= during a Campaign Cup match while honoring it in Solo", () => {
+    window.history.replaceState({}, "", "/?rules=checkoutRush&rushTrial=pineapple");
+    unsubscribe = initCheckoutRush({
+      isHost: () => true, getSession: () => "solo", getLevel: () => "classicRecord",
+      setBotTarget: vi.fn(), clearVisuals: vi.fn(),
+    });
+    setRoundPhase("running");
+    expect(getCheckoutRush()?.bags.some(b => b.pineapple)).toBe(true);
+
+    setRoundPhase("lobby");
+    localStorage.clear();
+    getCupScreenModel();
+    const slots = [
+      { kind: "human" }, { kind: "npc", name: "Karen" },
+      { kind: "npc", name: "Kevin" }, { kind: "npc", name: "Wayne" },
+    ];
+    try {
+      for (let i = 0; i < 2; i += 1) {
+        const prior = launchCupMatch(i);
+        recordCupPodium({
+          attemptId: prior.id, mode: "solo", slots, levelId: prior.levelId,
+          playerSlot: 0, scores: [8, 3, 2, 1], winner: 0,
+        });
+        leaveCupMatch();
+      }
+      const cupRush = launchCupMatch(2);
+      expect(cupRush?.rules).toBe("checkoutRush");
+      setRoundPhase("running");
+      expect(getCheckoutRush()).not.toBeNull();
+      expect(getCheckoutRush()?.bags.some(b => b.pineapple)).toBe(false);
+    } finally {
+      leaveCupMatch();
+      localStorage.clear();
+    }
   });
 });
 

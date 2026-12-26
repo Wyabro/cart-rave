@@ -187,14 +187,57 @@ describe("AI-QA-1 regressions", () => {
     }
   });
 
-  it("resetCartTransientState clears ring plans and chance rolls", () => {
+  it("resetCartTransientState clears ring plans, chance rolls, and bot plan/run-up fields", () => {
     const cart = makeFakeNpc();
+    cart.spawnYaw = 1.25;
     cart.aiZonePlan = { index: 0, madeAtMs: 100, awayUntilMs: 6000, breakAtMs: null };
     cart.aiChanceRolls = { chase: { atMs: 100, value: .2 } };
+    cart.aiPlanMadeAtMs = 4500;
+    cart.aiPlanYaw = -2.1;
+    cart.aiPlanPedal = 3;
+    cart.aiPlanEscaping = true;
+    cart.aiRunUpUntilMs = 9200;
+    cart.lastRamTimeMs = 5400;
 
     resetCartTransientState(cart);
 
     expect(cart.aiZonePlan).toBeNull();
     expect(cart.aiChanceRolls).toBeNull();
+    expect(cart.aiPlanMadeAtMs).toBeNull();
+    expect(cart.aiPlanYaw).toBe(1.25);
+    expect(cart.aiPlanPedal).toBe(0);
+    expect(cart.aiPlanEscaping).toBe(false);
+    expect(cart.aiRunUpUntilMs).toBe(0);
+    expect(cart.lastRamTimeMs).toBe(0);
+  });
+
+  it("skips post-ram takeRunUp in Checkout Rush and during Karen's grudge, while keeping it in Classic", () => {
+    const goal = { x: 12, z: -12, aiDriveIntent: "chase" };
+
+    // Checkout Rush: post-ram must not overwrite delivery target or lock decisions for 2.6–4.0 s.
+    setAiDeliveryTarget(() => ({ x: 12, z: -12 }));
+    const rushNpc = makeFakeNpc({ x: 14, z: 0, vz: -10 });
+    rushNpc.aiTarget = { ...goal };
+    rushNpc.lastRamTimeMs = 1000;
+    sampleAxis(rushNpc, 1000);
+    expect(rushNpc.aiTarget).toEqual(goal);
+    expect(rushNpc.aiRunUpUntilMs ?? 0).toBe(0);
+
+    // Karen's active grudge in Classic: must stay locked on grudge target after a ram.
+    setAiDeliveryTarget(null);
+    const grudgeNpc = makeFakeNpc({ x: 14, z: 0, vz: -10 });
+    grudgeNpc.aiTarget = { ...goal, tactic: "grudge" };
+    grudgeNpc.lastRamTimeMs = 1000;
+    sampleAxis(grudgeNpc, 1000);
+    expect(grudgeNpc.aiTarget.tactic).toBe("grudge");
+    expect(grudgeNpc.aiRunUpUntilMs ?? 0).toBe(0);
+
+    // Standard Classic: post-ram still triggers takeRunUp.
+    const classicNpc = makeFakeNpc({ x: 14, z: 0, vz: -10 });
+    classicNpc.aiTarget = { ...goal };
+    classicNpc.lastRamTimeMs = 1000;
+    sampleAxis(classicNpc, 1000);
+    expect(classicNpc.aiRunUpUntilMs).toBeGreaterThan(1000);
+    expect(classicNpc.aiTarget.aiDriveIntent).toBe("patrol");
   });
 });
