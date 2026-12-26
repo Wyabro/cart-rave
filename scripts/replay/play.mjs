@@ -10,7 +10,7 @@ import {
   clearActiveCartContactsForCart,
   applyCartFrictionMode,
 } from "../../src/simulation.js";
-import { methods, check, pose, fingerprint, missingAwards } from "./tape.mjs";
+import { methods, colliderMethods, check, pose, fingerprint, missingAwards } from "./tape.mjs";
 
 const SPILL_BONUS = Object.values(DIRECTIVES).find((d) => d.spillBonusPoints).spillBonusPoints;
 
@@ -31,8 +31,10 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
       ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
     );
   function apply([slot, name, params, kind]) {
-    if (kind === "shape" && name === "setHalfExtents")
-      return world.getCollider(slot).setHalfExtents(...params);
+    if (kind === "shape") {
+      if (!colliderMethods.includes(name)) throw Error("Unexpected collider operation");
+      return world.getCollider(slot)[name](...params);
+    }
     if (kind === "prop" && methods.includes(name))
       return world.getRigidBody(slot)[name](...params);
     if (!methods.includes(name)) throw Error("Unexpected body operation");
@@ -78,7 +80,7 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
 
 export function play(run, args, t, api, ai) {
   if (
-    ![1, 2, 3, 4, 5].includes(t.format) ||
+    ![1, 2, 3, 4, 5, 6].includes(t.format) ||
     !t.frames.length ||
     t.variant !== getRapierBuild() ||
     t.version !== RAPIER.version() ||
