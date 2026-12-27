@@ -1,9 +1,10 @@
 /**
- * Launch a loopback-only copy of the room Worker. Use the runtime bundled
- * with Wrangler, without its dev proxy, separate port or persistent state.
+ * Launch a loopback-only copy of the room Worker. Use Miniflare
+ * without the Wrangler dev proxy, separate port or persistent state.
  * No assets, remote bindings, environment secrets or live TURN provider.
  */
-import { createRequire } from "node:module";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { build } from "esbuild";
 import { freemem } from "node:os";
 import { optionsFor, runLoad } from "./netload.mjs";
 
@@ -13,9 +14,6 @@ if (args.some(x => x === "--port" || x.startsWith("--port="))) {
   throw new Error("The embedded Worker picks a free port. Use net:load for an existing service.");
 }
 
-const require = createRequire(import.meta.resolve("wrangler"));
-const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
-const { build } = require("esbuild");
 const { outputFiles } = await build({
   entryPoints: ["party/index.ts"], format: "esm", write: false, bundle: true,
   platform: "neutral", mainFields: ["module", "main"], conditions: ["workerd", "worker", "browser"],

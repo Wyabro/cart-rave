@@ -47,6 +47,7 @@ import {
   CLIENT_PORT,
   killDevStack,
 } from "./lib/harness.mjs";
+import { quickplayRegion } from "../shared/roomCodes.js";
 import { classifyGpuRendererString, readRendererString } from "../src/utils/gpuCaps.js";
 
 const nlog = (...a) => console.log("[netharness]", ...a);
@@ -2118,6 +2119,59 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
   await host.context.close();
 }
 
+// Exercise the default menu search in an otherwise empty local region. The
+// lobby scale rig cannot catch missing DataChannels or broken host migration.
+async function scenarioRegionalQuickplay(browserHost, browserJoiner, baseUrl) {
+  const players = [];
+  const roomOf = c => new URL(c.page.url()).searchParams.get("room");
+  const live = c => waitForState(c.page, s => s.phase === "running" && s.localSlotIndex >= 0,
+    { timeout: 60_000, label: c.label + "-running" });
+
+  async function checkPlay(group, label) {
+    const states = await Promise.all(group.map(live));
+    const host = states.findIndex(s => s.isHost);
+    check(label + " has one host", states.filter(s => s.isHost).length === 1);
+    check(label + " has distinct human seats", new Set(states.map(s => s.localSlotIndex)).size === group.length);
+    await Promise.all(group.map(async (c, i) => {
+      if (i === host) return;
+      const start = states[i].latestSnapSeq ?? 0;
+      const end = await waitForState(c.page,
+        s => !s.isHost && s.phase === "running" && (s.latestSnapSeq ?? 0) > start + 5,
+        { timeout: 25_000, label: label + "-" + c.label + "-snapshots" });
+      check(label + " sends new host snapshots to " + c.label, end.latestSnapSeq > start,
+        `seq ${start} → ${end.latestSnapSeq}`);
+    }));
+    return group[host];
+  }
+
+  try {
+    for (let i = 0; i < 5; i++) {
+      const player = await makeClient(i % 2 ? browserJoiner : browserHost, {
+        username: "Seat" + i, label: "player" + i, baseUrl,
+      });
+      players.push(player);
+      await live(player);
+      nlog(player.label, "playing in", roomOf(player));
+    }
+    const full = players.slice(0, 4);
+    const room = roomOf(full[0]);
+    const other = roomOf(players[4]);
+    check("four fresh searches fill the regional room",
+      Boolean(quickplayRegion(room)) && full.every(c => roomOf(c) === room), room);
+    check("fifth search opens a separate room in the same region",
+      other !== room && quickplayRegion(other) === quickplayRegion(room), other);
+    const host = await checkPlay(full, "full game");
+    await host.context.close();
+    const survivors = full.filter(c => c !== host);
+    await waitForState(survivors[0].page, s => s.isHost, { timeout: 30_000, label: "oldest-survivor" });
+    await checkPlay(survivors, "after host migration");
+    const separate = await live(players[4]);
+    check("fifth player keeps hosting their own game", separate.isHost && roomOf(players[4]) === other);
+  } finally {
+    await Promise.allSettled(players.map(c => c.context.close()));
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const baseUrl = str(args.url) || `http://127.0.0.1:${CLIENT_PORT}/`;
@@ -2161,6 +2215,7 @@ async function main() {
     hostReload: scenarioHostReload,
     teardownRejoin: scenarioTeardownRejoin,
     shardOverflow: scenarioShardOverflow,
+    regionalQuickplay: scenarioRegionalQuickplay,
     sundialCamera: (a, b, url) => scenarioFriendsLobby(a, b, url, false, { steady: args.steady === true, delayMs: Number(args.delayMs ?? 0) }),
     friendsLobby: scenarioFriendsLobby,
     friendsBlueLight: (a, b, url) => scenarioFriendsLobby(a, b, url, true),
