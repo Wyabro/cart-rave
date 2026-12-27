@@ -1710,17 +1710,6 @@
   font-size: 0.8em;
 }
 
-/* Slot identity mark — the colorblind secondary channel. Small and flush:
-   the phone feed's rigid width is scarce (KILLFEED-PHONE-1), so this must not
-   add its own gap. Tint is inline (var(--c) / var(--c2)). */
-#hud .hud-feed-slot {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.7em;
-  flex-shrink: 0;
-  filter: drop-shadow(1px 1px 0 var(--color-ink-deep));
-}
-
 /* ── Connection pill — a solid warning sticker, only while reconnecting ─── */
 #hud .hud-conn {
   display: none;

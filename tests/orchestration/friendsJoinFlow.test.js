@@ -183,10 +183,47 @@ describe("stranded-in-an-empty-room banner", () => {
     expect(lane?.querySelector(".hud-lobby-emblem")?.style.color).toBe("#ff7a22");
     expect(lane?.querySelector(".hud-lobby-slotGlyph")?.style.color).toBe("#ff7a22");
 
-    pump(slots, "pal", "running");
+    pump(slots, "pal", "countdown");
     const scoreBox = document.querySelector(".hud-scoreBox");
-    expect(scoreBox?.style.getPropertyValue("--hud-glow")).toBe("#ff7a22");
     expect(scoreBox?.querySelector(".hud-scoreSlot")?.style.color).toBe("#ff7a22");
+    expect(scoreBox?.querySelector(".hud-scoreSlot")?.style.display).toBe("inline-flex");
+    expect(document.querySelectorAll(".hud-scoreBadge svg")).toHaveLength(4);
+
+    pump(slots, "pal", "running");
+    expect(scoreBox?.style.getPropertyValue("--hud-glow")).toBe("#ff7a22");
+    for (const mark of document.querySelectorAll(".hud-scoreBadge, .hud-scoreSlot")) {
+      expect(mark.style.display).toBe("none");
+    }
+  });
+
+  it("drops seat marks at GO even when all four ready values equal the starting scores", () => {
+    const slots = aloneSlots.map((slot, i) => ({ ...slot, kind: "human", isReady: false, connId: "p" + i }));
+    const marks = () => [...document.querySelectorAll(".hud-scoreSlot")].map(mark => mark.style.display);
+    pump(slots, "p0", "countdown");
+    expect(marks()).toEqual(Array(4).fill("inline-flex"));
+    pump(slots, "p0", "running");
+    expect(marks()).toEqual(Array(4).fill("none"));
+    expect(document.querySelector(".hud-scoreValue")?.textContent).toBe("0");
+    pump(slots, "p0", "countdown");
+    expect(marks()).toEqual(Array(4).fill("inline-flex"));
+  });
+
+  it("keeps the online host marker on the score and in KO messages without seat shapes", () => {
+    __netcodeTestHooks.setHostIdForTest("pal");
+    __netcodeTestHooks.setHostStateForTest({ netSlots: withFriendSlots });
+    try {
+      pump(withFriendSlots, "me", "running");
+      const hosts = [...document.querySelectorAll(".hud-scoreHost")].filter(el => el.style.display !== "none");
+      expect(hosts).toHaveLength(1);
+      expect(hosts[0].parentElement.textContent).toContain("PAL");
+      HUD.addKillFeedEntry("ME", "#ffffff", "BOOTED", "PAL", "#ffffff", 1, 1.5, 0, 1);
+      expect(document.querySelectorAll(".hud-feed-row .hud-feed-host")).toHaveLength(1);
+      expect(document.querySelector(".hud-feed-row .hud-feed-slot")).toBeNull();
+      expect(document.querySelector(".hud-feed-row .hud-feed-pip")?.textContent).toBe("1.5X");
+    } finally {
+      __netcodeTestHooks.setHostIdForTest(null);
+      __netcodeTestHooks.setHostStateForTest({ netSlots: [] });
+    }
   });
 
   it("lists humans first in joinOrder, even when a bot holds seat 0", () => {

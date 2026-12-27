@@ -72,8 +72,7 @@ export function killFeedReactor(koEvent, ctx) {
   const victimSlot = ctx.netSlots[koEvent.victimSlotIndex];
   const targetName = victimSlot?.name || `P${koEvent.victimSlotIndex + 1}`;
   const targetColor = colorForSlot(ctx, victimSlot);
-  // * Slot identity marks ride the feed for human slots only (NPCs carry their
-  // * personality emblem in the nameplate, so no shape needed here).
+  // The feed still needs human slot indices to identify the online host.
   const victimSlotIndex = victimSlot?.kind === "human" ? koEvent.victimSlotIndex : null;
 
   // * Cartoon dizzy-stars dip on the victim's score chip (every client).

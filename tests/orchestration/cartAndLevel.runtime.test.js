@@ -87,6 +87,22 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     expect(tag.element.isConnected).toBe(false);
   });
 
+  it("replaces the bot introduction with its name and cargo at GO", () => {
+    vi.mocked(Netcode.getNetSlots).mockReturnValue([
+      { slotIndex: 0, kind: "npc", colorIndex: 0, name: "Karen" },
+    ]);
+    orch.getAllCarts().push(cart);
+    GameState.setRoundPhase("countdown");
+    orch.updateNameLabels();
+    const label = orch.getNameLabels()[0].element;
+    expect(label.querySelector('svg[aria-label="AGGRESSOR"]')).not.toBeNull();
+    GameState.setRoundPhase("running");
+    orch.updateNameLabels();
+    expect(label.textContent).toContain("Karen");
+    expect(label.querySelector('svg[aria-label="AGGRESSOR"]')).toBeNull();
+    expect(label.querySelector(".cart-nametag-cargo")).not.toBeNull();
+  });
+
   it("applies initial slots without a competing compile and still warms live edits", () => {
     vi.useFakeTimers();
     try {

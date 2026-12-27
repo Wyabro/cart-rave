@@ -101,22 +101,6 @@ function makeHostGlyph() {
   return glyph;
 }
 
-// * Slot identity mark — the colorblind secondary channel. Inline before the
-// * name (never inside it: the name spans ellipsize on phones), tinted by the
-// * name's color. Kept small and flush — the row's rigid width is the phone
-// * feed's scarce resource (KILLFEED-PHONE-1).
-function makeSlotGlyph(slotIndex, colorVar) {
-  if (slotIndex == null) return null;
-  const info = slotGlyphForIndex(slotIndex);
-  if (!info) return null;
-  const glyph = document.createElement("span");
-  glyph.className = "hud-feed-slot";
-  glyph.innerHTML = svgIcon(info.icon, { label: info.label });
-  glyph.style.color = `var(${colorVar})`;
-  glyph.title = info.label.charAt(0) + info.label.slice(1).toLowerCase();
-  return glyph;
-}
-
 /**
  * Applies HUD score-box glow from resolveCartNeonCss (synced lookHex for all humans).
  *
@@ -300,6 +284,7 @@ const MISSED_COUNTDOWN_CATCHUP_MS = 220;
 let _lastBannerKey = null;
 /** Slot index of the local human player from the last score update. */
 let _lastLocalIdx = null;
+let _lastIsLobbyRoster = false;
 /** Cached score rows in display order (local → humans → NPCs); rebuilt when scores or slot metadata change. */
 let _sortedScoreRows = null;
 /** Last rendered scores per slot — shallow compare avoids per-frame string allocation. */
@@ -1448,7 +1433,10 @@ function updateScores(roundState, netSlots, youConnId) {
     setHudDisplay(elements.scores, "flex", "scores");
     const localIdx = netSlots ? netSlots.findIndex((s) => s && s.kind === "human" && s.connId === youConnId) : -1;
 
-    let dataChanged = false;
+    // Ready values can equal the starting scores. Refresh roster icons and
+    // numeric labels at GO even when no slot or score changed.
+    let dataChanged = isLobbyRoster !== _lastIsLobbyRoster;
+    _lastIsLobbyRoster = isLobbyRoster;
     for (let i = 0; i < 4; i += 1) {
       const score = isLobbyRoster
         ? (netSlots?.[i]?.kind === "human" ? (netSlots[i].isReady ? 1 : 0) : -1)
@@ -1495,9 +1483,8 @@ function updateScores(roundState, netSlots, youConnId) {
         entry.label.textContent = row.slotName;
 
         const slot = netSlots?.[row.slotIndex];
-        // * One resolver for everyone: NPCs get their personality emblem, humans
-        // * get the cart-color shopper glyph, empty slots get nothing.
-        const info = emblemForSlot(slot);
+        // Keep the identity stickers and seat shapes on the pre-game roster.
+        const info = isLobbyRoster ? emblemForSlot(slot) : null;
         if (info) {
           if (entry.badge.dataset.icon !== info.icon) {
             entry.badge.dataset.icon = info.icon;
@@ -1512,10 +1499,7 @@ function updateScores(roundState, netSlots, youConnId) {
           entry.badge.style.display = "none";
         }
 
-        // * Slot identity mark rides beside the emblem for humans only — the
-        // * scoreboard re-sorts by rank every frame, so the glyph follows the
-        // * PLAYER (row.slotIndex), never the row position.
-        const slotMark = row.kind === "human" ? slotGlyphForIndex(row.slotIndex) : null;
+        const slotMark = isLobbyRoster && row.kind === "human" ? slotGlyphForIndex(row.slotIndex) : null;
         if (slotMark) {
           if (entry.slotGlyph.dataset.slot !== String(row.slotIndex)) {
             entry.slotGlyph.dataset.slot = String(row.slotIndex);
@@ -1621,6 +1605,7 @@ function updateScores(roundState, netSlots, youConnId) {
     _lastSlotMeta = ["", "", "", ""];
     _sortedScoreRows = null;
     _lastLocalIdx = null;
+    _lastIsLobbyRoster = false;
     for (let i = 0; i < 4; i += 1) {
       const entry = elements.scoreBoxes[i];
       if (entry) {
@@ -1831,9 +1816,8 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
       cell.emblem.style.display = "none";
     }
 
-    // * Slot identity mark beside the emblem for humans only — same resolver
-    // * as the scoreboard, so seat shape is consistent before and during the
-    // * round. Display lane i is not the seat (FRIENDS-LOBBY-ORDER-1).
+    // Keep seat shapes consistent between the lobby and countdown.
+    // Display lane i is not the seat (FRIENDS-LOBBY-ORDER-1).
     const lobbySlotMark = row.kind === "human" ? slotGlyphForIndex(seat) : null;
     if (lobbySlotMark) {
       if (cell.slotGlyph.dataset.slot !== String(seat)) {
@@ -1962,6 +1946,7 @@ export function init(options) {
   _lastSlotMeta = ["", "", "", ""];
   _sortedScoreRows = null;
   _lastLocalIdx = null;
+  _lastIsLobbyRoster = false;
   _lastCountdownN = null;
   _lastBannerKey = null;
   _prevRoundPhase = null;
@@ -3742,8 +3727,8 @@ function clearKillFeedRows() {
  * @param {string|null} targetColor
  * @param {number} [comboTier=0]
  * @param {number} [comboMultiplier=1.0]
- * @param {number|null} [actorSlotIndex=null] Slot identity mark for the actor (human slots only).
- * @param {number|null} [victimSlotIndex=null] Slot identity mark for the victim (human slots only).
+ * @param {number|null} [actorSlotIndex=null] Human slot for the online host marker.
+ * @param {number|null} [victimSlotIndex=null] Human slot for the online host marker.
  */
 export function addKillFeedEntry(actorName, actorColor, verb, targetName, targetColor, comboTier = 0, comboMultiplier = 1.0, actorSlotIndex = null, victimSlotIndex = null) {
   if (!elements.feed) return;
@@ -3778,9 +3763,6 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   icon.innerHTML = knockoutIcon(actorName ? "burst" : "dizzy");
   icon.style.color = actorName ? "var(--c)" : "var(--c2)";
 
-  const actorSlot = makeSlotGlyph(actorSlotIndex, "--c");
-  const victimSlot = makeSlotGlyph(victimSlotIndex, "--c2");
-
   if (actorName) {
     const actor = document.createElement("span");
     actor.className = "hud-feed-actor";
@@ -3792,12 +3774,10 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
     target.className = "hud-feed-target";
     target.textContent = targetName;
     row.appendChild(icon);
-    if (actorSlot) row.appendChild(actorSlot);
     if (isHostSlotIndex(actorSlotIndex)) row.appendChild(makeHostGlyph());
     row.appendChild(actor);
     row.appendChild(v);
     if (comboPip) row.appendChild(comboPip);
-    if (victimSlot) row.appendChild(victimSlot);
     if (isHostSlotIndex(victimSlotIndex)) row.appendChild(makeHostGlyph());
     row.appendChild(target);
   } else {
@@ -3808,7 +3788,6 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
     v.className = "hud-feed-verb";
     v.textContent = displayVerb;
     row.appendChild(icon);
-    if (victimSlot) row.appendChild(victimSlot);
     if (isHostSlotIndex(victimSlotIndex)) row.appendChild(makeHostGlyph());
     row.appendChild(target);
     row.appendChild(v);

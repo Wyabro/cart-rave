@@ -108,7 +108,7 @@ describe("localDoomedReactor", () => {
 });
 
 describe("killFeedReactor", () => {
-  it("renders an attributed kill with attacker, verb, combo and both slot marks", () => {
+  it("passes the attacker, verb, combo and both human slot indices to the feed", () => {
     const { ctx, calls } = makeCtx();
     killFeedReactor(KILL, ctx);
     expect(calls.killFeed).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("killFeedReactor", () => {
     expect(calls.killFeed[0][8]).toBeNull();
   });
 
-  it("omits slot marks for NPC participants", () => {
+  it("omits feed slot indices for NPC participants", () => {
     const { ctx, calls } = makeCtx({
       netSlots: [
         { name: "A", kind: "npc" },

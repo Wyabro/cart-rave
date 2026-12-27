@@ -911,6 +911,7 @@ function makeNameLabel(contentHtml, color) {
 
 function updateNameLabels() {
   const leaderSlot = HUD.getLeaderSlotIndex();
+  const phase = GameState.getRoundState().phase;
   // In a two-cart duel the player's tag hides Gary's launchers. The
   // phase strip identifies Gary and already points toward him.
   const duel = !!getCupMatch()?.boss;
@@ -931,9 +932,10 @@ function updateNameLabels() {
     const name = slot.name || `P${i + 1}`;
     const colorCSS = displayCssColorForSlot(slot);
 
-    const personality = cart.aiPersonality || (slot.kind === "npc" ? getNpcPersonality(name) : null);
+    const personality = phase === "running" ? null :
+      cart.aiPersonality || (slot.kind === "npc" ? getNpcPersonality(name) : null);
     const meta = personality ? (PERSONALITY_META[personality.name] || null) : null;
-    const introMode = meta && GameState.getRoundState().phase === "countdown" ? "intro" : "normal";
+    const introMode = meta && phase === "countdown" ? "intro" : "normal";
     // * Host glyph only means something online — solo/testdrive is always "host".
     const mode = Netcode.detectGameMode();
     const hostGlyphEligible = mode !== "solo" && mode !== "testdrive";
