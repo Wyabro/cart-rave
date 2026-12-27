@@ -67,6 +67,62 @@ describe("Chapter 2 scenes", () => {
     dir.dispose();
   });
 
+  it("drops the disguise into the box, holds the bare face, then fits a different one", async () => {
+    const { nightProps } = await import("../../src/levels/nightShiftProps.js");
+    const body = new THREE.Group(), owned = new Set();
+    const kit = {
+      own(item) { owned.add(item); return item; },
+      group(parent, x, y, z) {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, y, z);
+        parent.add(pivot);
+        return pivot;
+      },
+    };
+    const prop = nightProps.disguise(kit, { greg: { body } }, "stakeout");
+    for (const still of [false, true]) {
+      const dir = directNight("stakeout", still, !still, still);
+      function visible(time) {
+        prop.pose({ ...dir.renderAt(time), still });
+        return body.children.filter(part => part.visible);
+      }
+      try {
+        expect(dir.length).toBeCloseTo(26);
+        const [first] = visible(12);
+        const start = first.position.y;
+        expect(visible(13.1)[0].position.y).toBeLessThan(start - .2);
+        expect(visible(13.4)).toHaveLength(0);
+        expect(visible(14.9)).toHaveLength(0);
+        const fitted = visible(16.4);
+        expect(fitted).toHaveLength(1);
+        expect(fitted[0]).not.toBe(first);
+        expect(fitted[0].position.y).toBeCloseTo(start);
+        expect(visible(23.5)).toEqual(fitted);
+        expect(visible(6)).toEqual([first]);
+      } finally { dir.dispose(); }
+    }
+    for (const item of owned) item.dispose();
+  });
+
+  it("shows Greg approaching before the gate shuts and hits the rail on all three cues", () => {
+    const dir = directNight("lockdown");
+    try {
+      expect(dir.length).toBeCloseTo(25.8);
+      const early = dir.renderAt(18.4), late = dir.renderAt(20.7);
+      expect(early.barrier).toBe(0);
+      expect(late.barrier).toBe(1);
+      expect(early.poses.greg[1]).toBeGreaterThan(late.poses.greg[1]);
+      const shot = dir.shots.find(s => s.id === "wrongSide");
+      const taps = shot.fx.filter(([kind]) => kind === "tone");
+      expect(taps).toHaveLength(3);
+      for (const [, at] of taps) {
+        const { poses } = dir.renderAt(shot.startSec + at);
+        // The face sits 1.1 m ahead of the axle centre. Rail centre is at Z = 1.85.
+        expect(poses.greg[1] - 1.1).toBeCloseTo(1.85 + .04, 1);
+      }
+    } finally { dir.dispose(); }
+  });
+
   it("gives every line a voice file, a speaker on stage and a place in the script", () => {
     const script = readFileSync("docs/planning/unauthorized-break-screenplay.md", "utf8");
     const used = new Set();
