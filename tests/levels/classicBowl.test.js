@@ -304,6 +304,10 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(crowdSrc).not.toContain("0xe0d5fa");
     expect(crowdSrc).not.toContain("#2a2438");
     expect(crowdSrc).not.toContain("#3d3450");
+    expect(crowdSrc).not.toContain("#d8d4e2");
+    expect(crowdSrc).not.toContain("0x201d30");
+    expect(crowdSrc).not.toContain("0x1e1930");
+    expect(crowdSrc).not.toContain("0x161224");
 
     const pitR = 44.3;
     const scene = new THREE.Scene();
@@ -344,6 +348,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     const stageHalfDepth = 5.2;
     const stageFrontR = stageCenterR - stageHalfDepth;
     const stageBackR = stageCenterR + stageHalfDepth;
+    const stageBackCornerR = Math.hypot(stageBackR + 0.15, stageHalfWidth + 0.45);
     const wedgeHalf = Math.atan2(stageHalfWidth + 2.4, stageCenterR);
     const lowerR0 = pitR + 2.7, lowerR1 = pitR + 28.7;
     const lowerTopY = -3.0 + (lowerR1 - lowerR0) * 0.4;
@@ -352,7 +357,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     // Expected bay floor profile and cheek top profile (kept in lockstep with crowd.js).
     const bayPts = [
       [lowerR0, -3.0], [lowerR0 + 0.6, -2.92], [stageFrontR - 0.35, -2.92],
-      [stageFrontR, -1.52], [stageBackR, -1.52], [lowerR1, lowerTopY - 0.06],
+      [stageFrontR, -1.52], [stageBackCornerR, -1.52], [lowerR1, lowerTopY - 0.06],
       [midR0, midFrontY - 0.06],
     ];
     const interp = (pts, r) => {
@@ -404,13 +409,40 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       }
     }
 
-    // 4. Nothing in the stadium shell intrudes into the stage box lateral envelope above its deck.
+    // 4. Nothing in the stadium shell intrudes into the full rectangular stage deck envelope
+    // (including rear outer corners where r = hypot(stageBackR, stageHalfWidth) > stageBackR).
     for (const sign of [-1, 1]) {
-      for (let x = stageFrontR + 0.4; x <= stageBackR - 0.4; x += 1.0) {
-        ray.set(new THREE.Vector3(x, -1.3, 0), new THREE.Vector3(0, 0, sign));
+      for (let x = stageFrontR + 0.1; x <= stageBackR - 0.05; x += 0.8) {
+        ray.set(new THREE.Vector3(x, -1.38, 0), new THREE.Vector3(0, 0, sign));
         ray.far = stageHalfWidth - 0.05;
         expect(ray.intersectObject(stadiumGroup, true).filter(h => h.object.visible)).toHaveLength(0);
       }
+    }
+
+    // 5. Lower-bowl spectators (3D carts & fan silhouettes) stay clear of the stage cheek walls.
+    const pose = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    for (const layer of crowdLayers) {
+      for (let i = 0; i < layer.fullCount; i += 1) {
+        layer.mesh.getMatrixAt(i, pose);
+        pos.setFromMatrixPosition(pose);
+        const r = Math.hypot(pos.x, pos.z);
+        if (r > lowerR1) continue;
+        const a = Math.abs(Math.atan2(pos.z, pos.x));
+        expect(a).toBeGreaterThan(wedgeHalf + 0.02);
+      }
+    }
+    const fans = stadiumGroup.getObjectByName("classicCrowdSilhouettes");
+    expect(fans && "geometry" in fans).toBe(true);
+    const fanPos = /** @type {THREE.Mesh} */ (fans).geometry.getAttribute("position");
+    const fanCount = /** @type {THREE.Mesh} */ (fans).geometry.index.count / 6;
+    for (let f = 0; f < fanCount; f += 1) {
+      const vi = f * 4;
+      const cx = (fanPos.getX(vi) + fanPos.getX(vi + 1)) * 0.5;
+      const cz = (fanPos.getZ(vi) + fanPos.getZ(vi + 1)) * 0.5;
+      if (Math.hypot(cx, cz) > lowerR1) continue;
+      const a = Math.abs(Math.atan2(cz, cx));
+      expect(a).toBeGreaterThan(wedgeHalf + 0.02);
     }
 
     disposeObject3D(scene);
