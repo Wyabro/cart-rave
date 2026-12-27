@@ -27,6 +27,9 @@ const signalingChains = new Map();
  * @type {Map<string, ReturnType<typeof setTimeout>>}
  */
 const iceDisconnectGraceTimers = new Map();
+/** @type {Map<string, ReturnType<typeof setTimeout>>} */
+const relayRenewalTimers = new Map();
+const DIRECT_CANDIDATE_TYPES = new Set(["host", "srflx", "prflx"]);
 /** @type {Map<string, number>} connId → Date.now() when the RTCPeerConnection was created. */
 const peerCreatedAtMs = new Map();
 const STUN_FALLBACK = [{ urls: "stun:stun.l.google.com:19302" }];
@@ -178,19 +181,63 @@ function scheduleTurnRefresh(refreshInMs, available) {
   }, delay);
 }
 
+/** @param {string} connId */
+function cancelRelayRenewal(connId) {
+  clearTimeout(relayRenewalTimers.get(connId));
+  relayRenewalTimers.delete(connId);
+}
+
 // An existing relay allocation can expire even after setConfiguration. Ask
 // both sides to gather fresh candidates in-place, keeping the DataChannel.
+// Leave headroom within the server's 60s renewal window for the last handshake.
 /** @param {string} connId @param {RTCPeerConnection} pc */
-async function renewRelay(connId, pc) {
+function renewRelay(connId, pc) {
   const gen = sessionGeneration;
-  const current = () => hostSessionStillValid(gen) && peerConnections.get(connId) === pc;
-  if (!relayOnly && !(await getPeerTransportStats(connId))?.relay) return;
-  if (!current() || pc.signalingState !== "stable") return;
-  const offer = await pc.createOffer({ iceRestart: true });
-  if (!current()) return;
-  await pc.setLocalDescription(offer);
-  if (!current()) return;
-  signalingSend?.({ type: MSG.sdpOffer, targetConnId: connId, iceRestart: true, sdp: pc.localDescription });
+  const lease = iceServers;
+  const current = () => hostSessionStillValid(gen) && peerConnections.get(connId) === pc && lease === iceServers;
+  const deadline = Date.now() + 45_000;
+  let delay = 1000;
+  let configured = false;
+  let localOfferSet = false;
+  function retry() {
+    if (!current()) return;
+    if (Date.now() + delay >= deadline) {
+      console.warn("[p2p] Relay restart retries exhausted, retaining current connection");
+      return;
+    }
+    relayRenewalTimers.set(connId, setTimeout(attempt, delay));
+    delay = Math.min(delay * 2, 8000);
+  }
+  async function attempt() {
+    if (!current()) return;
+    relayRenewalTimers.delete(connId);
+    if (Date.now() >= deadline) return;
+    try {
+      if (!configured) {
+        pc.setConfiguration(iceConfiguration());
+        configured = true;
+      }
+      if (!localOfferSet) {
+        if (pc.signalingState !== "stable") return retry();
+        // The RTT sample can be missing even when both candidate types are known.
+        // Only skip a proven direct connection. Empty or failed stats still renew.
+        const pair = relayOnly ? null : await selectedPair(pc).catch(() => null);
+        if (!current() || (pair && DIRECT_CANDIDATE_TYPES.has(pair.localCandidateType)
+          && DIRECT_CANDIDATE_TYPES.has(pair.remoteCandidateType))) return;
+        if (pc.signalingState !== "stable") return retry();
+        const offer = await pc.createOffer({ iceRestart: true });
+        if (!current()) return;
+        await pc.setLocalDescription(offer);
+        localOfferSet = true;
+      }
+      // A failed send leaves a pending local offer. Retry that exact offer.
+      if (!current() || pc.signalingState !== "have-local-offer") return;
+      await signalingSend?.({ type: MSG.sdpOffer, targetConnId: connId, iceRestart: true, sdp: pc.localDescription });
+    } catch {
+      retry();
+    }
+  }
+  void attempt();
 }
 
 /**
@@ -200,10 +247,18 @@ async function renewRelay(connId, pc) {
  */
 export function setTurnServers(servers, refreshInMs = 0) {
   const available = Array.isArray(servers) && servers.length > 0;
-  iceServers = available ? servers : STUN_FALLBACK;
   scheduleTurnRefresh(refreshInMs, available);
   settleIceServersWait();
+  // Duplicate replies can race a timeout retry. Keep the in-flight restart.
+  const relay = available && servers.find(s => s.credential);
+  if (relay && iceServers.some(s => s.username === relay.username && s.credential === relay.credential)) return;
+  iceServers = available ? servers : STUN_FALLBACK;
   for (const [connId, pc] of peerConnections.entries()) {
+    cancelRelayRenewal(connId);
+    if (available && isHost && pc.remoteDescription && dataChannels.get(connId)?.readyState === "open") {
+      renewRelay(connId, pc);
+      continue;
+    }
     try {
       pc.setConfiguration(iceConfiguration());
     } catch {
@@ -211,11 +266,7 @@ export function setTurnServers(servers, refreshInMs = 0) {
       continue;
     }
     if (!available || !isHost || !pc.remoteDescription) continue;
-    if (dataChannels.get(connId)?.readyState === "open") {
-      void renewRelay(connId, pc).catch(() => {
-        console.warn("[p2p] Relay refresh failed, retaining current connection");
-      });
-    } else if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") {
+    if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") {
       // Late TURN after an initial STUN-only negotiation with no data channel.
       cleanupPeer(connId);
       void initiateP2PConnection(connId).catch((e) => {
@@ -310,6 +361,7 @@ function scheduleIceDisconnectCleanup(connId, pc) {
  */
 function cleanupPeer(connId, { keepSignalingChain = false } = {}) {
   clearIceDisconnectGrace(connId);
+  cancelRelayRenewal(connId);
   peerCreatedAtMs.delete(connId);
   const pc = peerConnections.get(connId);
   if (pc) {
@@ -827,6 +879,8 @@ export function closeAllConnections() {
     clearTimeout(timer);
   }
   iceDisconnectGraceTimers.clear();
+  for (const timer of relayRenewalTimers.values()) clearTimeout(timer);
+  relayRenewalTimers.clear();
   peerCreatedAtMs.clear();
   for (const pc of peerConnections.values()) {
     try { pc.close(); } catch (e) {}
@@ -892,8 +946,15 @@ export function hasPeerConnection(connId) {
  */
 export async function getPeerTransportStats(connId) {
   const pc = peerConnections.get(connId);
-  if (!pc || typeof pc.getStats !== "function") return null;
+  const selected = await selectedPair(pc);
+  if (!selected || !Number.isFinite(selected.rttSeconds)) return null;
+  const { rttSeconds, ...types } = selected;
+  return { rttMs: Math.max(0, rttSeconds * 1000), ...types };
+}
 
+/** @param {RTCPeerConnection} pc */
+async function selectedPair(pc) {
+  if (!pc || typeof pc.getStats !== "function") return null;
   const report = await pc.getStats();
   let pair = null;
   for (const stat of report.values()) {
@@ -914,14 +975,14 @@ export async function getPeerTransportStats(connId) {
       }
     }
   }
-  if (!pair || !Number.isFinite(pair.currentRoundTripTime)) return null;
+  if (!pair) return null;
 
   const local = pair.localCandidateId ? report.get(pair.localCandidateId) : null;
   const remote = pair.remoteCandidateId ? report.get(pair.remoteCandidateId) : null;
   const localCandidateType = typeof local?.candidateType === "string" ? local.candidateType : null;
   const remoteCandidateType = typeof remote?.candidateType === "string" ? remote.candidateType : null;
   return {
-    rttMs: Math.max(0, pair.currentRoundTripTime * 1000),
+    rttSeconds: pair.currentRoundTripTime,
     localCandidateType,
     remoteCandidateType,
     relay: localCandidateType === "relay" || remoteCandidateType === "relay",
