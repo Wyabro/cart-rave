@@ -18,13 +18,15 @@ Complete the Chapter 1 test before resuming the numbered Steam order. Start the 
 
 **CH1-EXT · Review · Codex + Wyatt.** Private Windows test pending. Follow the [Chapter 1 milestone](ROADMAP.md#chapter-1-proof) before the Steam queue. Use the [session sheet](PLAYTEST.md#chapter-1-private-test) for evidence.
 
+**CH1-BUILD · Review · Codex.** Outcome | Verify the Windows build `86a7ee6e / BvYrf4mG`. Owned files | Desktop package checks, focused tests, this board and Windows playtest instructions. Invariants | Keep earlier builds, profiles and Earl’s checkpoint intact. Proof | [Windows package checks](docs/planning/windows-playtest.md#chapter-1-package-checks) covered the ZIP, Chapter 1 entry, nine staged visits, live reduced motion, six lessons and saves. The first drive failed. The isolated retry passed. All 4,848 tests and four replays passed. Repeat on later integrations before distribution.
+
 | Order | Owner and task | What closes it |
 |---|---|---|
-| 1 | CH1-W3 · Review | Labels, lighting, Locker focus, difficulty persistence and prop resets passed. Follow PT2-ROOM and PT2-MENU. The independent CH1-BUILD check below covers reduced motion and staged Chapter 1 room states. Repeat on the chosen Windows candidate. |
+| 1 | CH1-W3 · Review | Labels, lighting, Locker focus, difficulty persistence and prop resets passed. Follow PT2-ROOM and PT2-MENU. Live reduced motion and nine staged room visits passed on the Windows candidate. |
 | 2 | [CH1-W4](docs/planning/shift-cups-work.md#ch1-w4) · Review | Wyatt understood stealing and banking. Address the Match 5 freeze, repeated hits near checkout and passive ring behavior. First-time teaching checks remain open. |
 | 3 | [CH1-W5](docs/planning/shift-cups-work.md#ch1-w5) · Review | Wyatt beat Gary and liked the Part-Time fight, transformation and ending. Perfect Attendance visible. Keep other difficulties, camera comfort, checkpoint paths and the banana stamp open. |
 | 4 | [CH1-CUT](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) · Review | Audio replay, Gary’s badge, Kevin’s imitation and both Identity Theft rewards passed. Check remaining skips, subtitle and reduced-motion coverage and Freight Elevator. Keep Chapter 2 notes separate. |
-| 5 | Codex · CH1-BUILD | Run QA and client build on the integrated commit. Package a fresh Windows build. Match manifest, executable and bundle. Repeat the chapter, training and save checks on that package. Keep the old comparison build separate. |
+| 5 | Codex · CH1-BUILD · Review | Verified `release/CH1_ROOM.json`. Keep this package separate. Repeat the [build and checks](docs/planning/windows-playtest.md#package-and-verify) for any newer client. |
 | 6 | Codex + Wyatt · CH1-LAB | Use PORT-03B and Sessions A, C, G. Verify a second PC, four human slots, relay, recovery, 20 consecutive matches and the hardware target on the candidate. Record independent review and outstanding risks. |
 | 7 | Wyatt + Codex · CH1-EXT | Wyatt approves the exact build and private distribution. Run three groups, individual campaigns and next-day follow-up. Record all nine measures. Fix and retest misses before Wyatt decides on CAMP-06. |
 
@@ -146,7 +148,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | PT2-EARL | Wyatt + Codex | Deferred | Parked by Wyatt at Phase 2. Poor attack pressure and unclear camera objective. Keep the checkpoint. When resumed, check both cameras, final knockout and ending. |
 | PLAYTEST-02 | Codex + Wyatt | Passed | Guided feedback collection complete on December 27. [Results and limits](docs/planning/playtest-02.md#closeout). Fixes and release checks tracked separately. |
 | CH1-EXT | Codex + Wyatt | Review | Follow the Chapter 1 order above. Record the approved package before invitations. |
-| CH1-BUILD | Codex | Ready | After creative checks, freeze and verify a new Windows package. |
+| CH1-BUILD | Codex | Review | Windows `86a7ee6e / BvYrf4mG` passed on retry. Keep first-drive reliability, creative review and later packages open. |
 | CH1-LAB | Codex + Wyatt | Blocked | Requires the matching package and second PC. |
 | PLAYTEST-01 | Codex + Wyatt | Review | [Grouped checks](#remaining-checks) and [individual handoffs](docs/planning/open-reviews.md). Keep outstanding independent reviews open. |
 | GFX-6 | Codex | Review | [Intro and in-round results](docs/planning/night-shadow-pass.md#gfx-6-intro-and-in-round-investigation). Fixed countdown, combo and first-use rendering stalls. Retained basket bases on respawn. Six High runs below 40 ms. Three Ultra outliers below 50 ms on repeat. Codex to check sustained play on midrange hardware and Friends. Independent findings tracked in GFX-REVIEW. |

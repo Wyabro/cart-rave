@@ -1,11 +1,12 @@
 // Run after npm run desktop:pack. Use the same isolated profile across real process exits.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const manifest = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild({ options: { "early-panels": { type: "boolean" } } });
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-saves-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -20,8 +21,7 @@ async function launch(check, earlyPanel = null) {
     const page = await app.firstWindow();
     page.setDefaultTimeout(12000);
     await page.waitForFunction(() => window.__cartRaveBootstrapped);
-    assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
-    assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+    await checkDesktopPage(page, manifest);
     if (earlyPanel) {
       // Click in the renderer during the 420 ms fade. A late click would
       // miss the startup race and give a false pass.

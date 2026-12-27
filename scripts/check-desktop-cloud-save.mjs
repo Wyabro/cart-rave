@@ -5,21 +5,22 @@ import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const source = process.argv.includes("--source");
-const manifest = source ? null : JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild({ options: { source: { type: "boolean" } } });
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 
 async function launch(profile, run) {
   const app = await _electron.launch({
     ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
-    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low", "--party=127.0.0.1:8899"],
+    args: [...(manifest ? [] : [".", "--no-sandbox"]), "--user-data-dir=" + profile, "--mute-audio", "--preset=low", "--party=127.0.0.1:8899"],
     env,
   });
   try {
     const page = await app.firstWindow();
     await page.waitForFunction(() => window.__cartRaveBootstrapped, null, { timeout: 90000 });
+    if (manifest) await checkDesktopPage(page, manifest);
     await run(page);
   } finally {
     await app.close();
@@ -63,7 +64,7 @@ try {
     assert.equal(state.score, "77", "The first PC must pick up the newer save");
     assert.equal(state.volume, "11", "Volume stays with the PC");
   });
-  console.log("Desktop cloud save passed.");
+  console.log("Desktop save transfer passed", manifest?.gitSha ?? "source", manifest?.bundle ?? "");
 } finally {
   await Promise.allSettled([
     rm(pc1, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),

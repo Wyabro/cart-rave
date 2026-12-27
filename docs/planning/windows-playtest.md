@@ -6,32 +6,56 @@
 
 Use `release/PT2_MERGED.json` for the [combined Windows playtest](playtest-02.md#combined-windows-playtest) on `3188a116 / 9UYlrN9m`. The dashboard compares the latest browser build with the original frozen manifest. Keep `release/PT2_SAVE.json` for the approved save controls, `release/PT2_CANDIDATE.json` for the first gameplay fixes and `release/FROZEN_COMPARISON.json` for the original comparison.
 
+**CH1-BUILD · Local Windows candidate.** Use `release/CH1_ROOM.json` for [the Chapter 1 package checks](#chapter-1-package-checks) on `86a7ee6e / BvYrf4mG`. It includes the combined build changes and the live reduced-motion fix in the Break Room. For a matching browser run use `.diag-captures/ch1-build-dec27/dist/` from the main checkout. UI-CLARITY and the parallel pacing, training and roster changes require a separate build. This candidate has no distribution approval.
+
 1. Open the executable listed in `artifacts.executable` in the selected manifest. Match `gitSha` and `bundle` to the adjacent `BUILD_INFO.json`. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
 2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.
 3. Select focused [Session H](../../PLAYTEST.md#h--campaign) retests from the [board](../../TASKS.md#next). Compare the Staff Refreshments finish with Match 2, Checkout Rush on Part-Time in both chapters, and contested Blue Light rings. Verify only the routes affected by a change.
 4. Identity Theft, the headset and sports glasses survived a restart. After save or inventory edits, repeat the unlock, equip, reload and duplicate-reward checks. Keep other stamps and input paths separate.
 5. Use the [grouped checklist](../../PLAYTEST.md#group-the-next-review-by-setup) for device, multiplayer and performance tests. The Last Checkout is available in Solo and Friends after unlocking it. Quickplay rotates through the other five arenas. Record the build, device, settings, arena and first failed step.
 
+## Chapter 1 package checks
+
+December 27 · Windows x64 · `86a7ee6e / BvYrf4mG` · `release/CH1_ROOM.json`. Earlier packages and Wyatt’s profile stayed separate. The ZIP, executable, build record, client, notices and 393 shipped media files matched. The copy under `release/` matched all 76 files and the ZIP digest from the isolated build.
+
+The build and size checks passed. Two three-worker QA runs hit five-second timeouts in the Git hook, source scan and Storerooms floor tests. All three passed separately. With one worker and unchanged limits, full QA passed all 4,848 tests in 452 files, typecheck, Knip, generated indexes, health and four replay fixtures. See `qa-serial.log` in the evidence folder below. The checks apply to this candidate and its verification scripts.
+
+| Check | Result on this package |
+|---|---|
+| Chapter 1 | Free Drive, schedule, standings, stamps and Locker opened. The first match loaded four carts. The first driving check recorded no meaningful movement. The isolated retry recorded focus, full forward input, 33.63 m of travel and a clean quit. The first failure remains unexplained. |
+| Staged room visits | Nine temporary checkpoints showed the correct next action for matches 1–5, failed qualification, Challenge Gary, the Phase 2 retry and Rematch Gary. Fridge contents, props, camera and Arcade focus passed. Neither campaign record changed during the visits. |
+| Reduced motion | Switching it on parked the train and stopped the camera. Switching it off in Free Drive restored movement. On return, Locker focus and both save records were unchanged. |
+| How to Play | A virtual controller skipped all six lessons, retried them and earned six passes. Solo driving, disconnect, reconnect and boost release passed. |
+| Saves | Autosave, manual save, load, failed write, retry and restart passed. Equipment, volume and mute survived restarts. A copied save moved between two temporary profiles on one PC. |
+
+Local logs and screenshots are under `.diag-captures/ch1-build-dec27/.diag-captures/`. Compare `room-cup.log` with `room-cup-retry.log`. The staged results are in `room-proof/windows/report.json` and the motion check is in `room-proof/electron/report.json`. The muted driving check covers the opening route and first match. Keep the natural Match 5 finish, listening, creative review, hardware and separate-PC checks open.
+
 ## Package and verify
 
-Run from the repository root on Windows. The freeze command names the output after the client bundle. Choose a new manifest for each new candidate. Preserve the folder and ZIP before reusing a bundle ID. To check an existing package, skip the packaging block and use the same manifest in the loop.
+Run from the repository root on Windows. To package a new candidate, choose a new manifest and use a clean worktree. The packager names the folder and ZIP after the client bundle and can replace an earlier copy of the same bundle. Skip this block for an existing package.
 
 ```powershell
 npm run qa
 if ($LASTEXITCODE) { throw "QA failed" }
-$manifest = "release/PT2_MERGED.json"
-if (!(Test-Path -LiteralPath $manifest)) {
-  npm run desktop:pack -- --freeze "--manifest=$manifest"
-  if ($LASTEXITCODE) { throw "Packaging failed" }
-}
-foreach ($check in @("notices", "campaign-save", "cup")) {
+$manifest = "release/CH1_$(git rev-parse --short HEAD).json"
+if (Test-Path -LiteralPath $manifest) { throw "Manifest already exists" }
+npm run desktop:pack -- --freeze "--manifest=$manifest"
+if ($LASTEXITCODE) { throw "Packaging failed" }
+```
+
+For the December 27 package, set `$manifest = "release/CH1_ROOM.json"`. For a fresh build, keep the value from the packaging step.
+
+```powershell
+foreach ($check in @("notices", "campaign-save", "cup", "howto", "saves", "cloud-save")) {
   node "scripts/check-desktop-$check.mjs" $manifest
   if ($LASTEXITCODE) { throw "Failed $check" }
 }
 npm run dashboard
 ```
 
-The campaign checks use temporary profiles. The separate comparison checks for How to Play, saves, cloud saves, display, focus, updates and reports target the original frozen manifest by default. The reports check deliberately crashes its test renderer and verifies the report locally. For the human session, open the packaged game normally. Keep the package, test saves and reports local. The [private test](../../PLAYTEST.md#chapter-1-private-test) still needs human review, separate PCs and approval for distribution.
+Pass the same manifest to every command. Each check compares the package record with the manifest. Each launch verifies the loaded client. How to Play uses a virtual controller to skip, retry and complete all six lessons before Solo. Keep the window visible. Save transfer uses two temporary profiles on one PC. Use `--source` alone to test an unpackaged transfer. The settings check also accepts `--early-panels` alongside the manifest.
+
+The separate display, focus, update and report checks still target the original comparison by default. The reports check deliberately crashes its test renderer and verifies the report locally. Keep the package, test saves and reports local. The [private test](../../PLAYTEST.md#chapter-1-private-test) still needs human review, separate PCs and approval for distribution.
 
 ## December 19 comparison only
 

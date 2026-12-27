@@ -42,7 +42,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Chapter 1 private test
 
-Use the executable listed in `release/FROZEN_COMPARISON.json`. Match its commit and bundle with `BUILD_INFO.json` beside the executable. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
+Use the Chapter 1 candidate in the [Windows guide](docs/planning/windows-playtest.md#start-here). Match the selected manifest’s commit and bundle with `BUILD_INFO.json` beside the executable. Reserve `release/FROZEN_COMPARISON.json` for comparisons. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
 
 **Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). Keep earlier packages for comparison. Follow the [Windows guide](docs/planning/windows-playtest.md#start-here) for the current build. Record results below under [Results](#results).
 
