@@ -54,7 +54,7 @@ function configureRepeat(map, rx, ry) {
 
 // Bake broad contact shadows and colored light into a single floor atlas.
 // One drawing unit equals a metre. Grout and normal maps still repeat per four tiles.
-function floorFinish(tile) {
+function floorFinish(tile, parking) {
   if (!tile) return null;
   const floor=paintMap(1536,1152,c=>{
     c.scale(96,96);
@@ -85,7 +85,7 @@ function floorFinish(tile) {
       for(const z of [-4,-1,2,5])wash(side*7,z,2.25,4,"#0d1025f5");
       for(const x of [3.1,5.9])wash(side*x,-5.33,2.24,2.1,"#100d24ea");
     }
-    for(const {x,z} of staffParking)wash(x,z,1.36,1.42,"#111228d9");
+    for(const {x,z} of parking)wash(x,z,1.36,1.42,"#111228d9");
     c.globalCompositeOperation="screen";
     /** @type {Array<[number, number, string]>} */
     const pools=[
@@ -261,7 +261,7 @@ function scaleUV(geo, u, v) {
   for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*u,uv.getY(i)*v);
 }
 
-function surfaceMaps(style) {
+function surfaceMaps(style, parking = []) {
   if (style === "wood") {
     const map = paintMap(512, 512, (ctx, w, h) => {
       const rand = seeded(913);
@@ -367,7 +367,7 @@ function surfaceMaps(style) {
       }
     }, true);
     return {
-      map: floorFinish(map),
+      map: floorFinish(map, parking),
       roughnessMap: configureRepeat(roughnessMap, 4, 3),
       normalMap: configureRepeat(normalMap, 4, 3),
     };
@@ -516,13 +516,13 @@ function type(ctx, text, x, y, size, color, maxWidth) {
   ctx.fillText(text,x,y,maxWidth);
 }
 
-function makeKit() {
+function makeKit(parking) {
   const wallMaps = surfaceMaps("wall");
   const wood = surfaceMaps("wood");
   const atlas = artAtlas();
   const paint = surfaceMaps("paint");
   const metal = surfaceMaps("metal");
-  const tiles = surfaceMaps("tiles");
+  const tiles = surfaceMaps("tiles", parking);
   const acoustic = surfaceMaps("ceiling");
   const surfaces = {
     wall: new THREE.MeshStandardMaterial({
@@ -1193,11 +1193,11 @@ function buildStaffFridge(root,kit,p) {
 
 function staffCorner(root,kit,p) {
   const {group,box,label}=kit;
-  for(const {id,x,z} of staffParking) {
+  for(const {id,x,z} of staffParking(p.chapter)) {
     const space=group(root,x,0,z);
     // Gary lost his office. He parks where Wayne used to.
-    const demoted=id==="wayne"&&p.chapter===2;
-    const paint=demoted?0x35b457:id==="kevin"?0xffcf51:id==="wayne"?0xf88b5e:0xeb6583;
+    const demoted=id==="gary";
+    const paint=demoted?0x35b457:0xffcf51;
     for(const side of [-1,1]) {
       box(space,paint,side*.84,.025,0,.046,.012,1.88,0,"paint");
       box(space,paint,side*.66,.025,-.94,.4,.012,.05,0,"paint");
@@ -2043,7 +2043,7 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x141528);
-  const kit=makeKit();
+  const kit=makeKit(staffParking(p.chapter));
   const set=kit.group(scene);
   const ceiling=kit.group(scene);
   ceiling.name="Ceiling";

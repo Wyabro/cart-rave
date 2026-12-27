@@ -67,6 +67,7 @@ export function createBreakRoomView(canvas, progress, actions) {
   const pointer = new THREE.Vector2();
   const outfits = looks(progress.imitation);
   const staff = new Map();
+  const parking = staffParking(progress.chapter);
   const toys = [];
   const assets = new Set();
   const abort = new AbortController();
@@ -108,11 +109,10 @@ export function createBreakRoomView(canvas, progress, actions) {
   const pose = { x: 0, y: 4.1, z: 10.5, tx: 0, ty: 1.25, tz: -2.5, fov: 46 };
 
   async function loadCart(id, session = driveSession) {
-    // Chapter 2 gives Wayne's space to Gary. The mini Gary toy keeps its own ID.
-    const who = id === "wayne" && progress.chapter === 2 ? "gary" : id;
+    const who = id === "miniGary" ? "gary" : id;
     const look = outfits[who];
     const cart = await loadPreviewCartGltf("rave", look.sunglassesStyle);
-    if (disposed || (id === "gary" && (!driving || session !== driveSession))) {
+    if (disposed || (id === "miniGary" && (!driving || session !== driveSession))) {
       disposePreviewCartGltf(cart);
       return;
     }
@@ -128,8 +128,8 @@ export function createBreakRoomView(canvas, progress, actions) {
     }
     const actor = addCart(scene, cart, look, who, progress);
     if (id === "player") player = actor;
-    else if (id !== "gary") {
-      const space = staffParking.find(s=>s.id===id);
+    else if (id !== "miniGary") {
+      const space = parking.find(s=>s.id===id);
       actor.hub.position.set(space.x,.01,space.z);
       actor.hub.scale.setScalar(.49);
       actor.hub.rotation.y=space.yaw;
@@ -146,7 +146,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     room.ready,
     loadCart("player"),
     stockRoom().catch(error => console.warn("[Break room] soup unavailable", error)),
-    ...staffParking.map(space=>loadCart(space.id)),
+    ...parking.map(space=>loadCart(space.id)),
   ]);
 
   function stationAt(event) {
@@ -206,7 +206,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     activeButton = interact;
     if (state.miniGary && !loadingGary) {
       loadingGary = true;
-      loadCart("gary").catch(error => console.error("[Break room] vending cart", error));
+      loadCart("miniGary").catch(error => console.error("[Break room] vending cart", error));
     }
     if (player) {
       player.hub.position.set(state.x, .01, driving ? state.z : .85);
@@ -223,7 +223,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       gary.hub.rotation.y = mini.yaw;
       gary.actor.update(dt, elapsed, "idle");
     }
-    for (const space of staffParking) {
+    for (const space of parking) {
       const rival = staff.get(space.id);
       if (!rival) continue;
       const watching = space.id==="kevin" && progress.completed>=4 && !progress.dennisMissing;
