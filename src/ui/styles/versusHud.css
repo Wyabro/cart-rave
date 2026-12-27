@@ -94,11 +94,26 @@ html:root {
     .hud-region-standings { max-width:none; justify-content:start; transform:none; right:auto }
     .hud-scores { gap:0; width:100%; padding:0; justify-content:start }
     .hud-scoreBox { gap:.4em; flex-wrap:nowrap; flex-direction:row; font-size:var(--label-size) }
+    .hud-scorePlayer { flex:1 1 0; min-width:0; container-type:inline-size }
     .hud-scoreLabel {
       display:block !important; font:400 var(--label-size)/1.18 var(--hud-face);
       color:inherit; text-align:left; letter-spacing:.01em; min-width:0;
-      max-width:none; width:auto; flex:1 1 0; order:0; text-shadow:none;
+      max-width:none; width:auto; text-shadow:none;
     }
+    /* Let names use the space left by the score and optional host marker.
+       The countdown still has its own compact labels beside the badges. */
+    .hud-scores.is-playing .hud-scoreLabel {
+      font-size:clamp(12px,10.6cqi,clamp(14px,1.25vw,28px)); line-height:1.1;
+    }
+    .hud-scoreCargo:not([hidden]) {
+      --load:var(--hud-info); --full:#ff8a3d;
+      display:flex; width:min(100%,4em); height:clamp(4px,.32vw,7px); gap:3px; margin-top:5px;
+      i { flex:1; background:currentColor; opacity:.24; border-radius:1px }
+      &[aria-valuenow="1"] i:first-child,
+      &[aria-valuenow="2"] i:nth-child(-n+2) { background:var(--load); opacity:1 }
+      &[aria-valuenow="3"] i { background:var(--full); opacity:1 }
+    }
+    .isLocal .hud-scoreCargo:not([hidden]) { --load:#00788b; --full:#b64600 }
     .hud-scoreValueWrap { flex:none; order:2; margin:0 }
     .hud-scoreValue {
       font:400 var(--digit-size)/1 var(--hud-face); font-variant-numeric:tabular-nums;
@@ -364,10 +379,15 @@ html:root {
       .hud-scoreBox {
         flex-wrap:wrap; justify-content:center; padding:2px 4px 3px; gap:0 4px;
         height:46px;
-        .hud-scoreLabel { text-align:center; flex:0 0 100%; order:4; font-size:10px }
+        .hud-scorePlayer { flex:0 0 100%; order:4 }
+        .hud-scoreLabel { text-align:center; font-size:10px }
+        .hud-scoreCargo:not([hidden]) { width:min(80%,3em); margin:2px auto 0; height:3px; gap:2px }
         .hud-scoreBadge { height:21px; font-size:19px; width:20px }
         .hud-scoreCrown,.hud-scoreYou,.hud-scorePip { padding:2px 4px; font-size:10px }
         &.isLeader .hud-scorePip { right:1.9em }
+      }
+      .hud-scores.is-playing .hud-scoreLabel {
+        font-size:clamp(10px,11cqi,12px); letter-spacing:-.01em; line-height:1;
       }
     }
     /* Keep the host wheel, slot glyph and three digits on one line even

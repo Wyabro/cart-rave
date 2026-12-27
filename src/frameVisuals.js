@@ -640,6 +640,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   deps.HUD.update({
     youConnId: deps.getYouConnId(),
     netSlots: netSlotsForFrame,
+    allCarts,
     roundState,
     menuVisible: deps.isMenuVisible(),
   });
