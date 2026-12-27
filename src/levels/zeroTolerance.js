@@ -84,7 +84,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   // Lighting & atmosphere per pass.
   world.background = new T.Color(pass <= 2 ? 0x202634 : 0x0b1630);
   if (pass === 2 || pass === 3) world.overrideMaterial = own(new T.MeshStandardMaterial({ color: 0x8a8a8a }));
-  const { spotlight, strobeLight } = lightNightRoof(kit, renderer);
+  const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
 
   const ready = pass === 1 ? Promise.resolve() : Promise.all([
     ...kit.pending,
@@ -96,7 +96,9 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   ]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
-      if (o instanceof T.Mesh && o !== floor) o.castShadow = true;
+      if (o instanceof T.Mesh && o !== floor && !o.userData.noShadow && !o.material.transparent) {
+        o.castShadow = o.receiveShadow = true;
+      }
     });
   });
 
@@ -191,6 +193,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     }
 
     const rigState = { ...s, still: steady, steady };
+    skyAt(steady ? 0 : s.t);
     gregRig.pose(rigState);
     earlRig.pose(rigState);
     checkpoint.pose(rigState);
@@ -212,7 +215,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     if (pass === 6) {
       const bounds = new T.Box3();
       world.traverseVisible(o => {
-        if (!(o instanceof T.Mesh)) return;
+        if (!(o instanceof T.Mesh) || o.userData.backdrop) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
         clearance = Math.min(clearance, bounds.distanceToPoint(camera.position));

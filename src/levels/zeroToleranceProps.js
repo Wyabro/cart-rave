@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { lettering } from "./produceProps.js";
 import { produceHardware } from "./dennisProps.js";
 import { loadStockProp } from "./stockProps.js";
-import { breakRoomRecording, prepareSecurityFrames } from "./securityCamera.js";
+import { breakRoomRecording, prepareSecurityFrames, securityCart } from "./securityCamera.js";
+import { makeRng } from "./nightShiftCityPlan.js";
 
 function makeCanvas(w, h, draw, own) {
   const c = document.createElement("canvas");
@@ -336,7 +337,7 @@ export function buildEarlRig(kit, actor, pass) {
 /** Rooftop security checkpoint set pieces: booth, ZERO TOLERANCE policy sign, motorized barrier arm, distant neon skyline + moon. */
 export function buildCheckpointProps(kit, pass, returnLane = false) {
   const { world, box, group, own } = kit;
-  const { brass, steel, ink, red, cream, pad, disc } = produceHardware(kit);
+  const { steel, ink, red, cream, pad, disc, pin } = produceHardware(kit);
 
   // 1. Freestanding ZERO TOLERANCE policy sign on left of elevator exit.
   const signPost = group(world, returnLane ? -7.4 : -3.75, 0, -4.35);
@@ -360,9 +361,33 @@ export function buildCheckpointProps(kit, pass, returnLane = false) {
   }
   const booth = group(world, returnLane ? 7.4 : 5.85, 0, returnLane ? -2.55 : -3.15);
   booth.rotation.y = -0.34;
-  const boothBase = pad(booth, 0, 0.56, 0, 2.65, 1.12, 2.35, 0.04, 0x2a3b58);
+  const boothBase = pad(booth, 0, 0.56, 0, 2.65, 1.12, 2.35, 0.04, 0xabbdd1);
   if (wallTex) { boothBase.material.map = wallTex; boothBase.material.roughness = 0.78; }
   pad(booth, 0, 2.58, 0, 2.95, 0.24, 2.65, 0.05, 0x142238);
+  pad(booth, 0, 1.10, 0, 2.78, .08, 2.45, .03, steel);
+  pad(booth, 0, 1.78, -1.12, 2.48, 1.36, .06, .02, 0x25405c);
+  pad(booth, 0, 2.39, .6, 2, .055, .2, .022, cream).material.emissive.setHex(0xffdfa9);
+  pad(booth, .31, 1.71, -.36, 1.4, .85, .21, .048, ink);
+  if (pass >= 4) prepareSecurityFrames(kit, atlas => {
+    const feed = makeCanvas(512, 288, g => {
+      g.fillStyle = "#041c20";
+      g.fillRect(0, 0, 512, 288);
+      for (let i = 0; i < 4; i++) {
+        const x = (i % 2)*256, y = i < 2 ? 0 : 144;
+        g.fillStyle = "#155054";
+        g.fillRect(x+4, y+4, 248, 136);
+        g.fillStyle = "#0c363d";
+        g.fillRect(x+4, y+104, 248, 36);
+        g.fillStyle = "#fb5a39";
+        g.fillRect(x+16, y+16, 12, 12);
+        if (i < 2) securityCart(g, atlas, i+1, x+151-i*38, y+134, 122);
+      }
+    }, own);
+    const screen = box(booth, .31, 1.71, -.25, 1.28, .73, 1, 0xffffff, own(new T.PlaneGeometry()));
+    screen.material.map = screen.material.emissiveMap = feed;
+    screen.material.emissive.setHex(0xbcffec);
+  });
+  pad(booth, .31, 1.23, -.36, .2, .19, .12, .015, steel);
   for (const x of [-1.22, 1.22]) {
     for (const z of [-1.06, 1.06]) {
       pad(booth, x, 1.8, z, 0.16, 1.38, 0.16, 0.02, steel);
@@ -377,7 +402,7 @@ export function buildCheckpointProps(kit, pass, returnLane = false) {
   // Unattended mug + stacked policy binders on interior sill.
   pad(booth, -0.55, 1.18, 0.65, 0.42, 0.12, 0.34, 0.015, red);
   pad(booth, -0.52, 1.3, 0.65, 0.4, 0.11, 0.32, 0.015, 0x265985);
-  disc(booth, 1.22, 0.08, 0.18, cream).position.set(0.45, 1.22, 0.72);
+  disc(booth, 1.23, 0.08, 0.18, cream).position.set(0.45, 1.23, 0.72);
   plaque(kit, booth, 0, 2.58, 1.34, 2.65, 0.24, ["SECURITY CHECKPOINT"], "#0c1b33", "#67ecff", 0, 0.45);
   const boothBeacon = box(booth, 0, 2.86, 0.2, 1, 1, 1, 0xff9b18, own(new T.CylinderGeometry(0.11, 0.14, 0.26, 20)));
   boothBeacon.material.emissive.setHex(0xff8400);
@@ -389,6 +414,12 @@ export function buildCheckpointProps(kit, pass, returnLane = false) {
   pad(barrierPost, 0, 0.1, 0, 0.62, 0.2, 0.62, 0.03, ink);
   pad(barrierPost, 0, 1.26, 0, 0.5, 0.12, 0.5, 0.03, ink);
   const armPivot = group(barrierPost, 0, 1.06, 0);
+  for (const side of [-1, 1]) {
+    pin(barrierPost, 0, 1.06, side*.24, .14, .045, ink);
+    pin(barrierPost, 0, 1.06, side*.27, .085, .027, steel);
+    pad(barrierPost, 0, .6, side*.232, .33, .49, .025, .01, 0x976319);
+    for (const y of [.48, .59, .70]) pad(barrierPost, 0, y, side*.25, .24, .042, .026, .009, ink);
+  }
   for (let i = 0; i < 8; i++) {
     pad(armPivot, -0.35 - i * 0.55, 0, 0, 0.54, 0.13, 0.075, 0.016, i % 2 ? 0xf5f5ff : 0xdf2032);
   }
@@ -397,59 +428,77 @@ export function buildCheckpointProps(kit, pass, returnLane = false) {
   armLed.material.emissive.setHex(0xff1e12);
   armLed.material.emissiveIntensity = 1.4;
 
-  // 4. Rooftop parapet & distant Night Shift neon city skyline + moon backdrop (Pass 3+).
+  // 4. Rooftop parapet and the towers nearest this checkpoint. The distant
+  // district, weather and moon come from Night Shift's sky in lightNightRoof.
   const skyline = group(world);
-  // Concrete rooftop parapet along back (+Z) and left (-X) edges.
-  const pBack = pad(world, 0, 0.52, 9.4, 21.5, 1.04, 0.42, 0.04, 0x3b4860);
-  const pLeft = pad(world, -9.2, 0.52, 2.0, 0.42, 1.04, 15.2, 0.04, 0x3b4860);
+  const pBack = pad(world, 0, 0.52, 9.4, 21.5, 1.04, 0.42, 0.04, 0x9aaeca);
+  const pLeft = pad(world, -9.2, 0.52, 2.0, 0.42, 1.04, 15.2, 0.04, 0x9aaeca);
+  // Leave the crossways tug routes open at z = -4.75 and +5.5.
+  const pRight = pad(world, 10.4, .52, .35, .42, 1.04, 8.2, .04, 0x9aaeca);
   if (wallTex) {
-    for (const m of [pBack, pLeft]) { m.material.map = wallTex; m.material.roughness = 0.86; }
+    for (const m of [pBack, pLeft, pRight]) { m.material.map = wallTex; m.material.roughness = 0.86; }
   }
   const neonStrip = box(world, 0, 1.08, 9.18, 20.6, 0.08, 0.08, 0x38e2ff);
   neonStrip.material.emissive.setHex(0x28d6ff);
   neonStrip.material.emissiveIntensity = 1.1;
 
   if (pass >= 3) {
-    // Stylized Night Shift towers around the horizon with warm/cyan window bands.
-    const winMap = makeCanvas(256, 512, (g, W, H) => {
-      g.fillStyle = "#10192e";
+    // Occupied offices, blinds and mullions baked together. Vary the UV
+    // phase per building so reverse angles don't reveal repeated windows.
+    const rng = makeRng(901);
+    const winMap = makeCanvas(512, 512, (g, W, H) => {
+      g.fillStyle = "#1b263f";
       g.fillRect(0, 0, W, H);
-      let seed = 901;
-      for (let y = 18; y < H - 18; y += 22) {
-        for (let x = 14; x < W - 14; x += 26) {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          const v = seed % 11;
-          if (v < 4) continue;
-          g.fillStyle = v > 8 ? "#6ceeff" : v > 6 ? "#ffcf78" : "#3a5680";
-          g.fillRect(x, y, 16, 11);
+      for (let y = 0; y < H; y += 32) {
+        g.fillStyle = "#0c1529";
+        g.fillRect(0, y, W, 4);
+        const tint = rng() < .56 ? "#8ddcff" : "#ffca8c";
+        for (let x = 0; x < W; x += 32) {
+          const lit = rng() < .34;
+          g.fillStyle = lit ? tint : "#334a6a";
+          g.fillRect(x + 3, y + 6, 26, 19);
+          g.fillStyle = "rgba(9,17,33,.58)";
+          g.fillRect(x + 3, y + 6, 26, rng() < .62 ? 4 : 11);
+          g.fillRect(x + 3, y + 20, 26, 6);
+          g.fillRect(x + 15, y + 6, 2, 20);
+          if (lit) {
+            g.fillStyle = "#fff6cd";
+            g.fillRect(x + 6, y + 10, 8, 2);
+          }
         }
       }
     }, own);
+    winMap.wrapS = winMap.wrapT = T.RepeatWrapping;
     const towers = [
-      [-26, 22, 14, 46, 12, 0x36d8e8],
-      [-10, 29, 16, 38, 12, 0xa45cff],
-      [9, 28, 18, 52, 14, 0xff3fa4],
-      [28, 22, 14, 42, 12, 0x4aa8ff],
-      [-28, -2, 12, 36, 14, 0x36d8e8],
-      [-24, -18, 14, 44, 12, 0xa45cff],
-      [26, -4, 14, 40, 14, 0x4aa8ff],
+      [-26, 22, 14, 24, 12, 0x36d8e8],
+      [-11, 31, 12, 17, 12, 0xa45cff],
+      [10, 28, 13, 26, 14, 0xff3fa4],
+      [28, 22, 14, 18, 12, 0x4aa8ff],
+      [-28, -2, 12, 19, 14, 0x36d8e8],
+      [-24, -18, 14, 28, 12, 0xa45cff],
+      [26, -4, 14, 20, 14, 0x4aa8ff],
+      [31, -25, 16, 29, 12, 0x36d8e8],
     ];
     for (const [tx, tz, tw, th, td, accent] of towers) {
-      const m = box(skyline, tx, th * 0.5 - 12, tz, tw, th, td, 0x16223c);
+      const facade = own(new T.BoxGeometry());
+      const uv = facade.attributes.uv;
+      const offset = Math.floor(rng()*16)/16;
+      for (let i=0; i<uv.count; i++) {
+        uv.setXY(i, uv.getX(i)*tw/19 + offset, uv.getY(i)*th/22);
+      }
+      const m = box(skyline, tx, th * 0.5 - 12, tz, tw, th, td, 0x16223c, facade);
       m.material.map = winMap;
       m.material.emissiveMap = winMap;
-      m.material.emissive.setHex(0x9ac8ff);
-      m.material.emissiveIntensity = 0.55;
+      m.material.emissive.setHex(0xc7dcff);
+      m.material.emissiveIntensity = 0.86;
       m.material.roughness = 0.82;
-      const crown = box(skyline, tx, th - 11.7, tz, tw + 0.25, 0.35, td + 0.25, accent);
+      const crown = box(skyline, tx, th - 11.92, tz, tw + 0.25, 0.16, td + 0.25, accent);
       crown.material.emissive.setHex(accent);
-      crown.material.emissiveIntensity = 1.25;
+      crown.material.emissiveIntensity = .68;
+      const cap = box(skyline, tx, th - 11.18, tz, tw*.64, 1.38, td*.6, 0x101e39);
+      cap.material.map = winMap;
+      for (const mesh of [m, crown, cap]) mesh.userData.noShadow = true;
     }
-    // Luminous Night Shift moon in the upper-left sky vista.
-    const moon = box(skyline, -16, 15.5, 34, 1, 1, 1, 0xfff5da, own(new T.SphereGeometry(2.8, 24, 18)));
-    moon.material.emissive.setHex(0xe8f0ff);
-    moon.material.emissiveIntensity = 1.3;
-    moon.material.fog = false;
   }
 
   return {
@@ -460,7 +509,6 @@ export function buildCheckpointProps(kit, pass, returnLane = false) {
       armPivot.rotation.z = -1.35 * (1 - s.barrier);
       const beaconOn = s.beacon ?? (s.t >= 20.8);
       boothBeacon.material.emissiveIntensity = beaconOn ? 0.5 + 3.0 * s.alarm : 0.75;
-      void brass;
     },
   };
 }

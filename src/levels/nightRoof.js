@@ -5,6 +5,9 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { buildCupFreightElevator } from "./cupFreightElevator.js";
 import { createNightShiftRoofMaterial } from "./nightShiftMaterials.js";
 import { concreteWallMap, plaque } from "./zeroToleranceProps.js";
+import { createCartContact } from "./expressionCast.js";
+import { produceHardware } from "./dennisProps.js";
+import { makeRng } from "./nightShiftCityPlan.js";
 
 /** Dress a Chapter 2 character cart directly on the rave GLTF hull with detached wheel pivots & visor/mouth acting. */
 export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, signal) {
@@ -18,6 +21,7 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
     actor.base.attach(c.swivelPivot);
     return { c, home: c.swivelPivot.quaternion.clone() };
   });
+  const contact = createCartContact(actor.base, wheels);
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
   const visor = mesh.getObjectByName("SunglassesVisor");
   const rest = visor?.position.clone();
@@ -32,6 +36,7 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
   }
   const axis = new T.Vector3(0, 1, 0);
   actor.apply = (s, face) => {
+    contact.update();
     const travel = s.travel ?? 0;
     const steer = s.steer ?? 0;
     for (const { c, home } of wheels) {
@@ -54,9 +59,50 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
     }
   };
   actor.dispose = () => {
+    contact.dispose();
     for (const { c } of wheels) mesh.attach(c.swivelPivot);
     disposePreviewCartGltf(mesh);
   };
+}
+
+// The inspection lane ends at the barrier. Draw worn paint into one map so
+// the rubber-rut detail on the arena deck can show through both stripes.
+function lanePaint({ own, world }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const g = canvas.getContext("2d");
+  const random = makeRng(8201);
+  g.fillStyle = "#efd8a2";
+  for (const x of [91, 922]) {
+    g.fillRect(x, 90, 11, 858);
+    for (let y = 90; y < 864; y += 110) g.fillRect(x < 512 ? x+20 : x-14, y, 5, 63);
+  }
+  g.fillRect(91, 948, 842, 22);
+  g.fillStyle = "#161e2d";
+  g.fillRect(293, 0, 438, 42);
+  g.fillStyle = "#ffbb41";
+  for (let x = 293; x < 715; x += 48) {
+    g.beginPath();
+    g.moveTo(x, 0); g.lineTo(x+22, 0);
+    g.lineTo(x+46, 42); g.lineTo(x+24, 42);
+    g.fill();
+  }
+  g.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 10000; i++) {
+    g.globalAlpha = random();
+    g.fillRect(random()*1024, random()*1024, 1 + random()*7, 1 + random()*17);
+  }
+  const map = own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  const paint = new T.Mesh(own(new T.PlaneGeometry(8, 7.2)), own(new T.MeshStandardMaterial({
+    map, roughness: .78, transparent: true, opacity: .52, depthWrite: false,
+  })));
+  paint.position.set(0, .002, -1.55);
+  paint.rotation.x = -Math.PI/2;
+  paint.receiveShadow = true;
+  paint.renderOrder = -1;
+  world.add(paint);
 }
 
 /** Roof deck, elevator penthouse and its doors. */
@@ -69,11 +115,7 @@ export function buildNightRoof(kit) {
   floor.position.set(0, -0.1, 1.2);
   floor.receiveShadow = true;
   world.add(floor);
-
-  // Hazard threshold stripes outside the freight elevator doors.
-  for (let i = -4; i <= 4; i++) {
-    box(world, i * 0.42, 0.008, -4.95, 0.24, 0.016, 0.48, i % 2 ? 0x161a24 : 0xf4b622);
-  }
+  if (pass >= 4) lanePaint(kit);
 
   // Freight elevator penthouse wall + sliding doors (reusing cupFreightElevator!).
   const shaft = group(world, 0, 0, -5.6);
@@ -88,19 +130,20 @@ export function buildNightRoof(kit) {
     return m;
   };
   for (const side of [-1, 1]) {
-    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, 0x3a4a64);
-    box(shaft, side * 1.76, 1.65, 0.16, 0.18, 3.3, 0.16, 0xf0ad28);
+    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, 0xbacde7);
   }
-  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, 0x3a4a64);
+  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, 0xbacde7);
   // Lit interior cab behind the doors so Karen, Player, and Kevin stand completely behind closed doors.
-  wallBox(0, 0.01, -2.8, 4.6, 0.04, 5.6, 0x3f4a5e);
-  for (const side of [-1, 1]) wallBox(side * 2.25, 1.85, -2.8, 0.12, 3.7, 5.6, 0x42546f);
-  wallBox(0, 1.85, -5.55, 4.6, 3.7, 0.12, 0x35465e);
+  wallBox(0, -.022, -2.8, 4.6, .04, 5.6, 0x8998ac);
+  for (const side of [-1, 1]) wallBox(side * 2.25, 1.85, -2.8, 0.12, 3.7, 5.6, 0xadbace);
+  wallBox(0, 1.85, -5.55, 4.6, 3.7, 0.12, 0x9199ab);
   box(shaft, 0, 3.65, -2.8, 4.6, 0.12, 5.6, 0x202b3d);
   box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material.emissive.setHex(0xffdfa6);
 
-  const doors = [-1, 1].map(() => group(shaft, 0, 0, 0.02));
-  for (const d of doors) box(d, 0, 1.65, 0, 1.72, 3.3, 0.12, 0x4b5a70);
+  // Recess the cage rails behind the concrete face as the doors slide apart.
+  const doors = [-1, 1].map(() => group(shaft, 0, 0, -.01));
+  const { pad, pin, steel, ink } = produceHardware(kit);
+  for (const d of doors) box(d, 0, 1.65, 0, 1.72, 3.3, 0.12, 0x263956);
   const lift = pass === 1 ? null : buildCupFreightElevator();
   if (lift) {
     for (const [i, leaf] of [lift.doors.left, lift.doors.right].entries()) {
@@ -109,8 +152,45 @@ export function buildNightRoof(kit) {
       doors[i].add(leaf);
     }
   }
+  // Paint the fluorescent spill on the wall instead of adding four lights.
+  const glow = document.createElement("canvas");
+  glow.width = glow.height = 128;
+  const g = glow.getContext("2d");
+  const halo = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  halo.addColorStop(0, "#7be9ff");
+  halo.addColorStop(.44, "#5ddcff5a");
+  halo.addColorStop(1, "#56bfff00");
+  g.fillStyle = halo;
+  g.fillRect(0, 0, 128, 128);
+  const spill = own(new T.CanvasTexture(glow));
+  spill.colorSpace = T.SRGBColorSpace;
+  const wash = own(new T.MeshBasicMaterial({
+    map: spill, blending: T.AdditiveBlending, opacity: .35, transparent: true, depthWrite: false,
+  }));
+  const wallPlane = own(new T.PlaneGeometry(2.84, 2.22));
+  for (const side of [-1, 1]) {
+    const x = side * 1.79;
+    pad(shaft, x, 1.68, .23, .24, 3.36, .22, .035, ink);
+    pad(shaft, x, 1.68, .35, .15, 3.31, .09, .018, 0xe4a72c);
+    for (const y of [.2, 1.2, 2.2, 3.12]) pin(shaft, x, y, .395, .032, .016, steel);
+    for (const y of [.36, 3.94]) pad(shaft, side*5.88, y, .18, 8, .09, .12, .022, 0x485677);
+    for (const i of [3.2, 7.6]) {
+      const at = side * i;
+      pad(shaft, at, 3.56, .23, 1.79, .2, .33, .045, ink);
+      const tube = pad(shaft, at, 3.51, .37, 1.54, .092, .12, .032, 0xd1f4ff);
+      tube.material.emissive.setHex(0x84d8ff).multiplyScalar(1.9);
+      if (pass >= 4) {
+        const pool = new T.Mesh(wallPlane, wash);
+        pool.position.set(at, 3.45, .144);
+        shaft.add(pool);
+      }
+    }
+  }
+  pad(shaft, 0, 4.7, 0, 20.1, .16, .62, .036, 0x354863);
+  pad(shaft, 0, 3.35, .27, 3.86, .15, .3, .028, 0x324566);
+  pad(shaft, 0, 3.66, .17, 1.21, .56, .16, .038, ink);
   // Floor indicator "PH" above the elevator doors.
-  plaque(kit, shaft, 0, 3.66, 0.18, 1.05, 0.44, ["PH"], "#0c1322", "#ffd04d", 0, 0.65);
+  plaque(kit, shaft, 0, 3.66, .253, 1.05, 0.44, ["PH"], "#0c1322", "#ffd04d", 0, 0.65);
 
   function disposeRoof() {
     if (lift) {
@@ -128,20 +208,20 @@ export function lightNightRoof(kit, renderer) {
   const hemi = new T.HemisphereLight(pass === 2 ? 0xffffff : 0x9ec4ff, pass === 2 ? 0x333333 : 0x1e1d34, pass === 2 ? 4.4 : 1.15);
   world.add(hemi);
 
-  const key = new T.DirectionalLight(0xd9e8ff, pass >= 3 ? 2.15 : 0);
+  const key = new T.DirectionalLight(0xfff1d9, pass >= 3 ? 1.86 : 0);
   key.position.set(-5.5, 9.5, 6.5);
   world.add(key);
 
-  const backNeon = new T.DirectionalLight(0x4fd6ff, pass >= 3 ? 1.15 : 0);
+  const backNeon = new T.DirectionalLight(0x4fd6ff, pass >= 3 ? 1.5 : 0);
   backNeon.position.set(5, 4.5, -7);
   world.add(backNeon);
 
-  const cabLight = new T.PointLight(0xffe0a8, pass >= 3 ? 14 : 0, 10);
-  cabLight.position.set(0, 3.1, -6.8);
+  const cabLight = new T.PointLight(0xffc88b, pass >= 3 ? 31 : 0, 7);
+  cabLight.position.set(0, 3.28, -4.3);
   world.add(cabLight);
 
-  const neonFill = new T.PointLight(0xb25cff, pass >= 3 ? 12 : 0, 14);
-  neonFill.position.set(-5.5, 3.4, 3.5);
+  const neonFill = new T.PointLight(0xc75cff, pass >= 3 ? 28 : 0, 12);
+  neonFill.position.set(-5.5, 3.4, 2.5);
   world.add(neonFill);
 
   const strobeLight = new T.PointLight(0xff8e1c, 0, 13);
@@ -160,9 +240,13 @@ export function lightNightRoof(kit, renderer) {
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 30 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.bias = -.00025;
+    key.shadow.radius = 2.5;
     key.shadow.normalBias = 0.012;
     own(key.shadow);
   }
+  let weather;
   if (pass >= 5) {
     const envScene = new RoomEnvironment();
     const pmrem = new T.PMREMGenerator(renderer);
@@ -170,7 +254,23 @@ export function lightNightRoof(kit, renderer) {
     pmrem.dispose();
     envScene.dispose();
     world.environmentIntensity = 0.24;
-    world.fog = new T.Fog(0x0d1b38, 13, 56);
+    // Reuse only the arena's weather and distant district. The sky shader
+    // reads absolute scene time and has no physical footprint on this set.
+    world.fog = new T.Fog(0x233864, 12, 48);
+    kit.pending.push(import("./nightShiftVisuals.js").then(({ createNightShiftAtmosphere }) => {
+      if (kit.signal.aborted) return;
+      const sky = new T.Group();
+      world.add(sky);
+      const fog = world.fog;
+      weather = own(createNightShiftAtmosphere(world, sky, { webgl: true }));
+      world.fog = fog;
+      sky.traverse(o => {
+        o.userData.noShadow = true;
+        o.userData.backdrop = true;
+      });
+    }, error => {
+      if (!kit.signal.aborted) console.warn("Night Shift sky unavailable", error);
+    }));
   }
-  return { spotlight, strobeLight };
+  return { spotlight, strobeLight, skyAt: t => weather?.update(t * 1000) };
 }

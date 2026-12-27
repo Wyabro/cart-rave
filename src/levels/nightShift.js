@@ -96,7 +96,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     plaque(kit, cast.player.body, 0, .23, .994, 1.16, .23, [cupPlayerName()], "#162945", "#ffedb7", 0, .15);
   }
   world.background = new T.Color(0x0b1630);
-  const { spotlight, strobeLight } = lightNightRoof(kit, renderer);
+  const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
 
   const length = motion.length;
   const props = (scene.props ?? []).filter(name => name !== "barrier").map(name => {
@@ -116,7 +116,9 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const ready = Promise.all([...kit.pending, ...actors]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
-      if (o instanceof T.Mesh && o !== floor && !o.userData.noShadow) o.castShadow = true;
+      if (o instanceof T.Mesh && o !== floor && !o.userData.noShadow && !o.material.transparent) {
+        o.castShadow = o.receiveShadow = true;
+      }
     });
   });
 
@@ -151,6 +153,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });
     // Pass continuous scene time with explicit alarm/sweep flags so lamps never snap at t = 13 s.
     const lampTime = steady ? 0 : s.t;
+    skyAt(lampTime);
     const beacon = Boolean(s.alarm);
     greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0, still: steady, steady });
     earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm, beacon, sweep: !beacon, still: steady, steady });
