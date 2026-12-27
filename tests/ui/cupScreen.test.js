@@ -3,115 +3,225 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderCupScreen } from "../../src/ui/cupScreen.js";
 
 let dialog, model, actions;
+const find = selector => dialog.querySelector(selector);
+const all = selector => Array.from(dialog.querySelectorAll(selector));
+const primary = () => find("[autofocus]");
+const click = selector => find(selector).click();
+const draw = () => renderCupScreen(dialog, model, actions);
+
+function finish(places, qualified = true) {
+  model.matches.forEach((m, i) => { m.place = places[i] ?? null; m.available = i <= places.length; });
+  model.qualified = qualified;
+  model.boss.available = qualified;
+}
 
 beforeEach(() => {
+  localStorage.clear();
   dialog = document.createElement("dialog");
   dialog.id = "cr-cup-screen";
   document.body.append(dialog);
-  actions = { play: vi.fn(), back: vi.fn(), difficulty: vi.fn() };
+  actions = { play:vi.fn(), boss:vi.fn(), back:vi.fn(), difficulty:vi.fn(), chapter:vi.fn() };
   model = {
-    difficulty: "medium",
-    rows: ["karen", "player", "kevin", "wayne"].map(id => ({ id, label: id, points: 0, wins: 0 })),
-    matches: Array.from({ length: 5 }, (_, i) => ({
-      arena: "The Storerooms", mode: "Classic", place: null, available: i === 0,
+    chapter:1, title:"Produce Problems", difficulty:"medium",
+    chapters:[
+      { number:1, title:"Produce Problems", unlocked:true, current:true },
+      { number:2, title:"Unauthorized Break", unlocked:false, current:false },
+    ],
+    rows:["karen","player","kevin","wayne"].map(id => ({ id, label:id, points:0, wins:0 })),
+    matches:Array.from({ length:5 }, (_, i) => ({
+      arena:"The Storerooms", mode:"Classic", place:null, available:i === 0,
     })),
-    qualified: false, message: "", reaction: null,
+    qualified:false, message:"", reaction:null,
+    boss:{ id:"gary", name:"Gary", available:false, phase:1, starts:0, losses:0, wins:0,
+      stamps:[{ id:"clean", earned:false }, { id:"banana", earned:false }] },
   };
 });
-afterEach(() => dialog.remove());
+afterEach(() => {
+  dialog.remove();
+  localStorage.clear();
+});
 
-it("offers the next unplayed match and a return to the Break Room", () => {
-  model.matches[0].place=4;
-  model.matches[1].available=true;
-  renderCupScreen(dialog,model,actions);
-  const next=dialog.querySelector("[autofocus]");
-  expect(next.textContent).toContain("NEXT MATCH");
-  next.click();
-  expect(actions.play).toHaveBeenCalledWith(1);
-  const back=dialog.querySelector('[data-action="back"]');
-  expect(back.textContent).toContain("BREAK ROOM");
-  back.click();
+it("shows one chapter title, one playable match and no switch until another chapter opens", () => {
+  draw();
+  expect(find(".shift-main").textContent.match(/Produce Problems/g)).toHaveLength(1);
+  expect(find("[data-panel=chapters]").hidden).toBe(true);
+  expect(find(".shift-paper").hidden).toBe(true);
+  expect(all("[data-cup-round]")).toHaveLength(5);
+  expect(all("[autofocus]")).toEqual([find("[data-cup-round]")]);
+  click('[data-cup-round="3"]');
+  expect(actions.play).not.toHaveBeenCalled();
+  primary().click();
+  expect(actions.play).toHaveBeenCalledExactlyOnceWith(0);
+  expect(all("tbody td:first-child").map(td => td.textContent)).toEqual(["–","–","–","–"]);
+  click('[data-action="back"]');
   expect(actions.back).toHaveBeenCalledOnce();
 });
 
-it("labels the chapter schedule with the menu mode", () => {
-  renderCupScreen(dialog, model, actions);
-  expect(dialog.querySelector(".cup-kicker").textContent).toBe("CAMPAIGN CHAPTER 1");
+it("keeps best places and routes each retry and the next match to the latest actions", () => {
+  draw();
+  finish([4, 2], false);
+  const previous = actions.play;
+  actions.play = vi.fn();
+  draw();
+  expect(all(".shift-place").map(el => el.textContent)).toEqual(["4th","2nd","","",""]);
+  expect(primary().dataset.cupRound).toBe("2");
+  expect(primary().getAttribute("aria-label")).toContain("Match 3");
+  for (const b of all("[data-cup-round]").slice(0,3)) b.click();
+  expect(actions.play.mock.calls).toEqual([[0],[1],[2]]);
+  expect(previous).not.toHaveBeenCalled();
 });
 
-it("moves focus to the saved boss phase and offers a separate fresh fight for the stamp", () => {
-  model.qualified = true;
-  model.matches.forEach(m => { m.place = 2; m.available = true; });
-  const stamps = [["clean", false], ["banana", false]].map(([id, earned]) => ({ id, hint: id, earned }));
-  model.boss = { id: "gary", name: "Gary", arena: "The Storerooms", available: true, phase: 3, losses: 5, wins: 0, stamps };
-  actions.boss = vi.fn();
-  renderCupScreen(dialog, model, actions);
-  expect(dialog.querySelector("[autofocus]").textContent).toContain("Retry phase 3");
-  dialog.querySelector("[data-fight]").click();
-  dialog.querySelector("[data-restart]").click();
-  expect(actions.boss.mock.calls).toEqual([[false], [true]]);
-  stamps[0].earned = true;
-  model.boss = { ...model.boss, wins: 1, phase: 1 };
-  renderCupScreen(dialog, model, actions);
-  expect(dialog.querySelector("[data-restart]").hidden).toBe(true);
-  expect(dialog.querySelectorAll("[data-earned]")).toHaveLength(1);
-  expect(dialog.querySelector("[data-fight]").textContent).toContain("Rematch");
+it("focuses the saved difficulty, then returns to the same picker after a selection", () => {
+  actions.difficulty.mockImplementation(value => { model.difficulty = value; draw(); });
+  draw();
+  dialog.showModal();
+  const source = find("[data-panel=difficulty]");
+  source.click();
+  expect(document.activeElement.dataset.cupDifficulty).toBe("medium");
+  expect(all("[data-cup-difficulty]").map(b => b.textContent)).toEqual(["Part-Time","Full-Time","Overtime"]);
+  click('[data-cup-difficulty="hard"]');
+  expect(actions.difficulty).toHaveBeenCalledExactlyOnceWith("hard");
+  expect(source.textContent).toBe("Overtime");
+  expect(document.activeElement).toBe(source);
+  expect(find(".shift-paper").hidden).toBe(true);
+  expect(primary().dataset.cupRound).toBe("0");
 });
 
-it("leaves the opening table unranked and only starts an available round", () => {
-  renderCupScreen(dialog, model, actions);
-  const rounds = dialog.querySelectorAll("[data-cup-round]");
-  expect(rounds).toHaveLength(5);
-  expect(dialog.querySelector("[autofocus]")).toBe(rounds[0]);
-  expect([...dialog.querySelectorAll("tbody td:first-child")].map(td => td.textContent)).toEqual(["–", "–", "–", "–"]);
-  rounds[3].click();
-  expect(actions.play).not.toHaveBeenCalled();
-  rounds[0].click();
-  expect(actions.play).toHaveBeenCalledWith(0);
+it("suggests the most improvable finish when qualification fails, without restricting other retries", () => {
+  finish([1,3,4,3,2], false);
+  draw();
+  expect(primary().dataset.cupRound).toBe("2");
+  expect(find(".shift-note").textContent).toContain("Retry a match");
+  expect(find("[data-fight]").hidden).toBe(true);
+  expect(all("[data-cup-round]:disabled")).toHaveLength(0);
 });
 
-it("keeps difficulty focus and routes each retry to its own round after a redraw", () => {
-  renderCupScreen(dialog, model, actions);
-  const hard = dialog.querySelector('[data-cup-difficulty="hard"]');
-  hard.focus();
-  hard.click();
-  expect(actions.difficulty).toHaveBeenCalledWith("hard");
-  model.difficulty = "hard";
-  model.matches[0].place = 2;
-  model.matches[1].available = true;
-  model.rows[1].points = 7;
-  const replay = vi.fn();
-  renderCupScreen(dialog, model, { ...actions, play: replay });
-  expect(document.activeElement).toBe(hard);
-  expect(hard.getAttribute("aria-pressed")).toBe("true");
-  expect(dialog.querySelector("[autofocus]").dataset.cupRound).toBe("1");
-  expect(dialog.querySelector('[data-cart="player"] td:last-child').textContent).toBe("7");
-  const first = dialog.querySelector("[data-cup-round]");
-  expect(first.textContent).toContain("RETRY");
-  first.click();
-  expect(replay).toHaveBeenCalledExactlyOnceWith(0);
-  expect(actions.play).not.toHaveBeenCalled();
+it("preserves challenges, checkpoint retries and a separate fresh start", () => {
+  finish([1,2,1,3,1]);
+  draw();
+  expect(primary().textContent).toBe("Challenge Gary");
+  expect(find("[data-restart]").hidden).toBe(true);
+  model.boss.phase = 3;
+  draw();
+  expect(primary().textContent).toBe("Retry phase 3");
+  primary().click();
+  click("[data-restart]");
+  expect(actions.boss.mock.calls).toEqual([[false],[true]]);
 });
 
-it("shows the qualification result, renders messages as text, and cancels through Back once", () => {
-  model.matches.forEach(m => { m.place = 3; m.available = true; });
-  model.reaction = { speaker: "Karen", text: "I have documented everything." };
+it.each(["showLate","showNext"])("respects the story gate %s on a first win", flag => {
+  finish([1,1,3,2,1]);
+  model.boss.wins = 1;
+  model[flag] = true;
+  draw();
+  expect(primary().textContent).toContain("Unauthorized Break");
+  expect(find("[data-panel=chapters]").hidden).toBe(true);
+  primary().click();
+  expect(actions.chapter).not.toHaveBeenCalled();
+  expect(actions.back).toHaveBeenCalledOnce();
+  expect(find("[data-fight]").textContent).toBe("Rematch Gary");
+  click("[data-fight]");
+  expect(actions.boss).toHaveBeenCalledWith(false);
+});
+
+it("opens an unlocked chapter directly and focuses its playable match on redraw", () => {
+  finish([1,1,3,2,1]);
+  model.boss.wins = 1;
+  model.chapters[1].unlocked = true;
+  draw();
+  dialog.showModal();
+  expect(all("[autofocus]")).toEqual([find("[data-next]")]);
+  primary().click();
+  expect(actions.chapter).toHaveBeenCalledExactlyOnceWith(2);
+  model.chapter = 2;
+  model.title = model.chapters[1].title;
+  model.chapters.forEach(c => { c.current = c.number === 2; });
+  model.boss = { ...model.boss, id:"earl", name:"Officer Earl", wins:0, stamps:[] };
+  finish([],false);
+  draw();
+  expect(primary().dataset.cupRound).toBe("0");
+  expect(document.activeElement).toBe(primary());
+  click("[data-panel=chapters]");
+  expect(document.activeElement.textContent).toContain("Unauthorized Break");
+  click('[data-sheet="chapters"] button');
+  expect(actions.chapter).toHaveBeenLastCalledWith(1);
+  expect(actions.back).not.toHaveBeenCalled();
+});
+
+it("shows all five objectives, earned parts and an earned seal, without granting anything", () => {
+  finish([1,1,3,2,1]);
+  model.boss.wins = 1;
+  model.boss.stamps[0].earned = true;
+  localStorage.setItem("cartRaveStaff", '{"identity":true}');
+  draw();
+  expect(find('[data-stamp="clean"][data-earned]').textContent).toBe("Perfect Attendance");
+  click("[data-panel=stamps]");
+  const sheet = find('[data-sheet="stamps"]');
+  expect(sheet.hidden).toBe(false);
+  expect(sheet.querySelectorAll("[data-stamp]")).toHaveLength(5);
+  expect(sheet.querySelectorAll("[data-earned]")).toHaveLength(2);
+  expect(sheet.querySelector('[data-stamp="identity"]').textContent).toContain("Headset");
+  expect(sheet.querySelector('[data-stamp="banana"]').textContent).toContain("Knock Gary out");
+  expect(localStorage.getItem("cartRaveStaff")).toBe('{"identity":true}');
+});
+
+it("keeps progress messages safe, puts scoring and dialogue on demand and backs out one layer", () => {
   model.message = "<b>Save unavailable</b>";
-  renderCupScreen(dialog, model, actions);
-  expect(dialog.textContent).toContain("Retry a round");
-  expect(dialog.textContent).toContain(model.reaction.text);
-  expect(dialog.textContent).toContain(model.message);
-  model.qualified = true;
-  model.message = "";
-  model.reaction = null;
-  renderCupScreen(dialog, model, actions);
-  expect(dialog.textContent).toContain("QUALIFIED");
-  expect(dialog.textContent).not.toContain("documented");
-  expect(dialog.querySelector("[role=alert]").textContent).toBe("");
-  const cancel = new Event("cancel", { cancelable: true });
+  model.reaction = { speaker:"Karen", text:"I have documented everything." };
+  model.rows[1].points = 7;
+  draw();
+  dialog.showModal();
+  expect(find("[role=alert]").textContent).toBe(model.message);
+  expect(find("[role=alert] b")).toBeNull();
+  const source = find("[data-panel=standings]");
+  source.click();
+  expect(find(".shift-main").hidden).toBe(true);
+  expect(find(".shift-paper").textContent).toContain("10 points");
+  expect(find(".shift-quote").textContent).toContain(model.reaction.text);
+  expect(find('[data-cart="player"] td:last-child').textContent).toBe("7");
+  const escape = new KeyboardEvent("keydown", { key:"Escape", bubbles:true, cancelable:true });
+  dialog.dispatchEvent(escape);
+  expect(escape.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(source);
+  expect(actions.back).not.toHaveBeenCalled();
+  const cancel = new Event("cancel", { cancelable:true });
   dialog.dispatchEvent(cancel);
   expect(cancel.defaultPrevented).toBe(true);
-  expect(actions.back).toHaveBeenCalledTimes(1);
-  dialog.querySelector('[data-action="back"]').click();
-  expect(actions.back).toHaveBeenCalledTimes(2);
+  expect(actions.back).toHaveBeenCalledOnce();
+});
+
+it("does not present a playable match or fake qualification when the save is unavailable", () => {
+  model.matches[0].available = false;
+  model.message = "Update the game to open this save.";
+  draw();
+  expect(primary()).toBeNull();
+  expect(find("[role=alert]").textContent).toBe(model.message);
+  expect(find("[data-fight]").hidden).toBe(true);
+});
+
+it("keeps the unlocked route focused when a later retry changes the qualifying order", () => {
+  finish([2,1,3,2,3], false);
+  model.boss.wins = 1;
+  model.chapters[1].unlocked = true;
+  draw();
+  expect(all("[autofocus]")).toEqual([find("[data-next]")]);
+  expect(find("[data-fight]").hidden).toBe(true);
+  primary().click();
+  expect(actions.chapter).toHaveBeenCalledExactlyOnceWith(2);
+});
+
+it("keeps the end of Chapter 2 and its rematch separate", () => {
+  finish([1,1,4,3,1]);
+  model.chapter = 2;
+  model.title = model.chapters[1].title;
+  model.boss = { ...model.boss, name:"Officer Earl", wins:1, stamps:[] };
+  model.showAftermath = true;
+  draw();
+  expect(primary().textContent).toBe("Continue");
+  primary().click();
+  expect(actions.back).toHaveBeenCalledOnce();
+  model.showAftermath = false;
+  draw();
+  expect(primary().textContent).toBe("Rematch Officer Earl");
+  expect(find(".shift-seal").hidden).toBe(true);
 });

@@ -139,6 +139,8 @@ try {
     window.showSchedule();
     document.querySelector("[data-cup-round][autofocus]").focus();
   });
+  await click('#cr-cup-screen [data-panel="standings"]');
+  await page.waitForSelector('#cr-cup-screen [data-sheet="standings"]');
   await shot("standings");
   assert.equal(await page.locator("[data-ranked] tr").count(),4);
  }

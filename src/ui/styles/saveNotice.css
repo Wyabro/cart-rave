@@ -13,7 +13,21 @@
 #cr-save-status:is([data-state="error"],[data-state="file-error"]) { color:var(--color-yellow); }
 #cr-save-status:is([data-state="error"],[data-state="file-error"]) .save-error { display:block; }
 body:has(#cr-break-room[open]) #cr-save-status { bottom:calc(5rem + 12vh); }
-body:has(#cr-cup-screen[open]) #cr-save-status { bottom:calc(4rem + 6vh + 16px); }
+/* Leave the last match and chapter actions clear. Compact schedules have
+   room between the footer buttons, alongside any active reward. */
+body:has(#cr-cup-screen[open]) {
+  #cr-save-status { inset:auto auto 15dvh 3vw; max-width:28vw; }
+  @media (max-aspect-ratio:17/10), (max-width:880px), (max-height:460px) {
+    #cr-save-status {
+      left:43vw; bottom:max(20px,5dvh); translate:-50% 50%;
+      font-size:12px; padding:.35em .6em; max-width:40vw;
+    }
+    @media (min-width:601px) {
+      &:has(#cr-reward:not([hidden])) #cr-save-status { left:54vw; max-width:23vw; }
+    }
+    @media (max-aspect-ratio:6/5) { #cr-save-status { bottom:24px; } }
+  }
+}
 @media (prefers-reduced-motion:no-preference) {
   #cr-save-status .save-tick { stroke-dasharray:14; animation:cr-save-check .28s ease-out; }
   @keyframes cr-save-check { from { stroke-dashoffset:14; } to { stroke-dashoffset:0; } }

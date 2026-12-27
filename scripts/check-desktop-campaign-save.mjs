@@ -60,6 +60,7 @@ await launch(async page => {
   await page.locator("#cr-save-status").waitFor({ state: "hidden" });
   const initial = await checkpoint(page);
   const difficulty = initial.data.run.difficulty === "easy" ? "hard" : "easy";
+  await page.click(schedule + ' [data-panel="difficulty"]');
   await page.evaluate(() => {
     // Sample visible frames, not two mutations in the same JS task.
     window.saveStates = [];
@@ -122,6 +123,7 @@ await launch(async page => {
 await launch(async page => {
   await page.click("#cr-cup-open");
   await page.click(room + " [data-station=schedule]");
+  await page.click(schedule + ' [data-panel="difficulty"]');
   await page.waitForSelector(schedule + ' [data-cup-difficulty="' + saved.data.run.difficulty + '"][aria-pressed=true]');
   assert.deepEqual(await checkpoint(page), saved, "Restart changed campaign progress");
 });
