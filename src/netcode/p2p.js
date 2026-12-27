@@ -29,7 +29,13 @@ const signalingChains = new Map();
 const iceDisconnectGraceTimers = new Map();
 /** @type {Map<string, number>} connId → Date.now() when the RTCPeerConnection was created. */
 const peerCreatedAtMs = new Map();
-let iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+const STUN_FALLBACK = [{ urls: "stun:stun.l.google.com:19302" }];
+/** @type {RTCIceServer[]} */
+let iceServers = STUN_FALLBACK;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let turnRefreshTimer = null;
+let turnRetryDelayMs = 5000;
+let relayOnly = false;
 let signalingSend = null;
 let onInputCallback = null;
 let onStateCallback = null;
@@ -79,6 +85,8 @@ let sessionGeneration = 0;
  */
 export function initP2P({ localId, host, hostId = null, sendSignal, onInput, onState, onPeerOpen = null }) {
   isHost = host;
+  // Test both endpoints with ?relayOnly=1. Never pass this setting to invitees.
+  relayOnly = new URLSearchParams(globalThis.location?.search).get("relayOnly") === "1";
   p2pHostId = typeof hostId === "string" && hostId ? hostId : null;
   signalingSend = sendSignal;
   onInputCallback = onInput;
@@ -128,11 +136,7 @@ export function beginIceServersWait(timeoutMs = 2500) {
     const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 2500;
     iceServersReadyTimeout = setTimeout(() => {
       iceServersReadyTimeout = null;
-      if (!iceServersReadySettled) {
-        iceServersReadySettled = true;
-        iceServersReadyResolve = null;
-        resolve();
-      }
+      if (!iceServersReadySettled) setTurnServers([], 5000);
     }, ms);
   });
 }
@@ -145,40 +149,80 @@ export function waitForIceServers() {
   return iceServersReady;
 }
 
-/**
- * Set the ICE/TURN servers and push them onto any already-created peer connections.
- * @param {any[]} servers
- */
-export function setTurnServers(servers) {
-  if (servers && servers.length > 0) {
-    iceServers = servers;
-    /** @type {string[]} */
-    const peersToReoffer = [];
-    for (const [connId, pc] of peerConnections.entries()) {
-      try {
-        if (typeof pc.setConfiguration === "function") {
-          pc.setConfiguration({ iceServers });
-        }
-        // * pc.restartIce() alone is a silent no-op without a subsequent offer/answer
-        // * exchange. If TURN arrived late after a STUN-only negotiation already set
-        // * remoteDescription without opening the DataChannel, trigger a host re-offer.
-        const dc = dataChannels.get(connId);
-        const iceUp = pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed";
-        if (isHost && pc.remoteDescription && dc?.readyState !== "open" && !iceUp) {
-          peersToReoffer.push(connId);
-        }
-      } catch (e) {
-        console.warn("[p2p] setConfiguration failed", e);
-      }
+/** @returns {RTCConfiguration} */
+function iceConfiguration() {
+  return relayOnly ? { iceServers, iceTransportPolicy: "relay" } : { iceServers };
+}
+
+/** @param {number} refreshInMs @param {boolean} available */
+function scheduleTurnRefresh(refreshInMs, available) {
+  clearTimeout(turnRefreshTimer);
+  turnRefreshTimer = null;
+  if (available) turnRetryDelayMs = 5000;
+  // A room without relay bindings explicitly sends zero. Don't poll it.
+  if (!Number.isFinite(refreshInMs) || refreshInMs <= 0) return;
+  // Give guests a head start updating their configuration before a relay restart.
+  let delay = Math.max(1000, refreshInMs) + (isHost ? 2000 : 0);
+  if (!available) {
+    delay = Math.max(delay, turnRetryDelayMs) + Math.random() * 2000;
+    turnRetryDelayMs = Math.min(turnRetryDelayMs * 2, 60_000);
+  }
+  turnRefreshTimer = setTimeout(() => {
+    turnRefreshTimer = null;
+    beginIceServersWait();
+    try {
+      signalingSend?.({ type: MSG.requestTurnCredentials });
+    } catch {
+      setTurnServers([], 5000);
     }
-    for (const connId of peersToReoffer) {
+  }, delay);
+}
+
+// An existing relay allocation can expire even after setConfiguration. Ask
+// both sides to gather fresh candidates in-place, keeping the DataChannel.
+/** @param {string} connId @param {RTCPeerConnection} pc */
+async function renewRelay(connId, pc) {
+  const gen = sessionGeneration;
+  const current = () => hostSessionStillValid(gen) && peerConnections.get(connId) === pc;
+  if (!relayOnly && !(await getPeerTransportStats(connId))?.relay) return;
+  if (!current() || pc.signalingState !== "stable") return;
+  const offer = await pc.createOffer({ iceRestart: true });
+  if (!current()) return;
+  await pc.setLocalDescription(offer);
+  if (!current()) return;
+  signalingSend?.({ type: MSG.sdpOffer, targetConnId: connId, iceRestart: true, sdp: pc.localDescription });
+}
+
+/**
+ * Apply a room lease or clear stale credentials on fallback.
+ * @param {RTCIceServer[]} servers
+ * @param {number} [refreshInMs]
+ */
+export function setTurnServers(servers, refreshInMs = 0) {
+  const available = Array.isArray(servers) && servers.length > 0;
+  iceServers = available ? servers : STUN_FALLBACK;
+  scheduleTurnRefresh(refreshInMs, available);
+  settleIceServersWait();
+  for (const [connId, pc] of peerConnections.entries()) {
+    try {
+      pc.setConfiguration(iceConfiguration());
+    } catch {
+      console.warn("[p2p] setConfiguration failed");
+      continue;
+    }
+    if (!available || !isHost || !pc.remoteDescription) continue;
+    if (dataChannels.get(connId)?.readyState === "open") {
+      void renewRelay(connId, pc).catch(() => {
+        console.warn("[p2p] Relay refresh failed, retaining current connection");
+      });
+    } else if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") {
+      // Late TURN after an initial STUN-only negotiation with no data channel.
       cleanupPeer(connId);
       void initiateP2PConnection(connId).catch((e) => {
         console.warn("[p2p] Late-TURN re-offer failed", e);
       });
     }
   }
-  settleIceServersWait();
 }
 
 /**
@@ -187,7 +231,7 @@ export function setTurnServers(servers) {
  * @returns {RTCPeerConnection}
  */
 function createPeerConnection(connId) {
-  const pc = new RTCPeerConnection({ iceServers });
+  const pc = new RTCPeerConnection(iceConfiguration());
   peerConnections.set(connId, pc);
   peerCreatedAtMs.set(connId, Date.now());
 
@@ -500,7 +544,7 @@ async function handleSignalingMessageInner(msg) {
     if (!isValidSdp(msg.sdp, "offer")) return;
     // * Mid-match host re-offer: tear down any stale PC on the non-host cleanly
     // * without deleting the active signaling chain, then build a fresh PC.
-    if (pc) {
+    if (pc && !(msg.iceRestart === true && pc.signalingState === "stable")) {
       cleanupPeer(fromConnId, { keepSignalingChain: true });
       pc = undefined;
     }
@@ -794,8 +838,11 @@ export function closeAllConnections() {
   p2pHostId = null;
   pendingInputPayload = null;
   pendingInputTarget = null;
-  // * Leave iceServers as-is (credentials still valid); settle any in-flight wait
-  // * so a subsequent initiate is not stuck behind a closed session's promise.
+  // Never carry a room's credential or renewal timer across a reconnect.
+  clearTimeout(turnRefreshTimer);
+  turnRefreshTimer = null;
+  turnRetryDelayMs = 5000;
+  iceServers = STUN_FALLBACK;
   settleIceServersWait();
   iceServersReady = Promise.resolve();
 }
