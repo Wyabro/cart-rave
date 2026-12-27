@@ -4,9 +4,19 @@ body { margin:0; overflow:hidden; touch-action:none; user-select:none }
 #deck { position:fixed; inset:0; width:100%; height:100%; outline:none }
 main { position:fixed; inset:max(12px,env(safe-area-inset-top)) var(--pad) max(12px,env(safe-area-inset-bottom)); pointer-events:none }
 section,aside,#prompt,#loading,#status { background:var(--panel); border-radius:9px; padding:.8em 1.1em; width:fit-content }
-#card { border-left:6px solid var(--accent); max-width:58vw }
+#card { position:relative; border-left:5px solid var(--accent); max-width:46vw; overflow:hidden; border-top-left-radius:0; border-bottom-left-radius:0 }
+#card::after { content:""; position:absolute; top:0; right:0; width:2.7em; height:.6em;
+  background:repeating-linear-gradient(-55deg,var(--accent) 0 .35em,transparent .35em .57em) }
 small { display:block; color:var(--accent); letter-spacing:.07em }
-h1,h2 { font:inherit; font-size:2em; margin:.06em 0 }
+h1,h2 { font:inherit; font-size:2em; margin:.06em 0; letter-spacing:.02em }
+h1 { font-family:Bungee,"Russo One",sans-serif; line-height:1.12; margin:.14em 0 }
+#number { padding-right:2.2em }
+#goal { font-size:.95em }
+#boost-reps { display:flex; gap:.55em; margin-top:.6em; font-size:.9em; text-transform:uppercase }
+#boost-reps span { flex:1; display:flex; justify-content:space-between; gap:.4em; align-items:center;
+  background:#ffffff13; border-bottom:3px solid var(--accent); padding:.3em .45em; border-radius:4px 4px 0 0 }
+#boost-reps b { color:var(--accent); font-weight:400 }
+#boost-reps .complete { --accent:#54ffbc; background:#54ffbc20; color:var(--accent) }
 aside { position:absolute; right:0; top:0; width:min(16em,34vw); font-size:.95em }
 #steps { display:flex; gap:4px; margin-top:.6em }
 #steps i { flex:1; height:.45em; background:#42415a; border-radius:2px }
@@ -16,11 +26,12 @@ aside { position:absolute; right:0; top:0; width:min(16em,34vw); font-size:.95em
 #status:empty { display:none }
 #prompt,#loading,#finish { position:absolute; left:50%; transform:translateX(-50%); text-align:center }
 #loading,#finish { top:40%; max-width:90vw }
-#prompt { bottom:3vh; display:flex; align-items:center; gap:.85em; font-size:1.14em; border-bottom:3px solid var(--accent); max-width:58vw }
+#prompt { bottom:2.4vh; display:flex; align-items:center; gap:.6em; font-size:1.14em; border-bottom:3px solid var(--accent); max-width:58vw }
 #keys { display:flex; gap:.4em }
 #prompt { flex-wrap:wrap; justify-content:center }
-#coach { flex-basis:100%; color:white; font-size:1rem; font-weight:400 }
-#coach b { color:#5cb3ff; font-weight:400; letter-spacing:.07em; margin-right:.6em }
+#coach { flex-basis:100%; color:white; font-size:.95rem; font-weight:400; line-height:1.5 }
+#coach b { display:inline-block; background:#69c3ff; color:#09091a; transform:skew(-10deg); padding:0 .55em;
+  font-size:.86em; font-weight:400; letter-spacing:.07em; margin-right:.7em }
 kbd,button { font:inherit; font-size:.85em; border:0; border-radius:5px; color:#09091a; background:white; padding:.5em .8em; white-space:nowrap; text-transform:uppercase }
 kbd { box-shadow:0 4px #686678; min-width:2.2em }
 kbd.down,#solo { background:var(--accent) }
@@ -32,6 +43,10 @@ button:is(:hover,:focus-visible) { outline:2px solid var(--accent); outline-offs
 #finish { padding:1.25em 2em; border-top:4px solid var(--accent) }
 #finish button { margin-top:1em }
 #prompt.success { color:#54ffbc; border-color:#54ffbc; font-size:1.4em }
+@media(prefers-reduced-motion:no-preference) {
+  #boost-reps .complete,#prompt.success { animation:stamp .22s ease-out }
+  @keyframes stamp { from { scale:1.06; opacity:.75 } to { scale:1; opacity:1 } }
+}
 @media(max-width:850px),(max-height:500px) {
   #prompt { bottom:48px; max-width:86vw; width:max-content; font-size:1em }
   section,aside,#prompt,#status { padding:.5em .7em }
@@ -57,6 +72,13 @@ button:is(:hover,:focus-visible) { outline:2px solid var(--accent); outline-offs
   nav { flex-direction:column; top:6em; bottom:auto }
   #prompt { flex-flow:column nowrap; gap:.5em }
   #coach { flex-basis:auto }
+}
+@media(max-width:540px),(max-height:500px) {
+  #number { padding-right:0 }
+  #card::after { display:none }
+  #boost-reps { font-size:.85em; gap:.3em }
+  #boost-reps span { padding:.25em; gap:.25em }
+  #dial { display:none }
 }
 
 #hud { --hud-face:"Russo One",sans-serif; --color-cyan:#22e6ff }

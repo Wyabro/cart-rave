@@ -15,6 +15,7 @@ import { updateBlueLightVisuals } from "../../modes/blueLightVisuals.js";
 import { updateCheckoutVisuals, clearCheckoutVisuals } from "../../modes/checkoutVisuals.js";
 import { STORAGE_KEYS } from "../../utils/storage.js";
 import { audioStore } from "../../stores/audioStore.js";
+import { settingsStore } from "../../stores/settingsStore.js";
 import { advanceLesson, beginLesson, lessons } from "./lessons.js";
 import { createCourse } from "./course.js";
 import { startCard, guide, endCard, showCoach, showResult } from "./guide.js";
@@ -174,7 +175,7 @@ async function start() {
   let state, active, outcome, resultTime, finished, hop, now = 2000, accumulator = 0;
   const chase = new T.Vector3(), aim = new T.Vector3(), heading = new T.Euler(0, 0, 0, "YXZ");
   const velocity = new T.Vector3();
-  let cameraYaw = 0;
+  let cameraYaw = 0, reveal = 0;
 
   function reset(index, recover = false) {
     if (!recover) state = beginLesson(index);
@@ -186,6 +187,7 @@ async function start() {
     hop = false;
     accumulator = 0;
     cameraYaw = 0;
+    reveal = recover ? 0 : 1;
     const axis = getAxis();
     state.waiting = Math.abs(axis.forward) > .05 || Math.abs(axis.turn) > .05 || axis.boostHeld;
     const kevin = coached(index);
@@ -337,10 +339,13 @@ async function start() {
     const yaw = heading.setFromQuaternion(player.mesh.quaternion).y;
     cameraYaw += Math.atan2(Math.sin(yaw - cameraYaw), Math.cos(yaw - cameraYaw)) * (1 - Math.exp(-10 * delta));
     const p = player.mesh.position;
-    const distance = camera.aspect < 1 ? 10 : 7.1;
+    // Settle onto the driving line as each lesson opens, with no input lock.
+    const steady = reduced.matches || settingsStore.getState().steadyCamera;
+    reveal = steady ? 0 : reveal * Math.exp(-5 * delta);
+    const distance = (camera.aspect < 1 ? 10 : 7.1) + 1.5 * reveal;
     chase.set(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
     camera.position.copy(p).addScaledVector(chase, distance);
-    camera.position.y = 4.15 + (p.y - 1.2) * .3;
+    camera.position.y = 4.15 + (p.y - 1.2) * .3 + 1.1 * reveal;
     aim.copy(p).addScaledVector(chase, -4);
     aim.y = 1.1 + (p.y - 1.2) * .2;
     camera.lookAt(aim);

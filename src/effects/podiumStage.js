@@ -453,9 +453,9 @@ function cornerBeams() {
   const positions = [], uv = [], indices = [];
   for (const [x,z] of SOCKETS) {
     const i = positions.length / 3;
-    const endX = x * (z > 0 ? 1.44 : .52);
-    const endY = z > 0 ? 4.2 : 5.8;
-    positions.push(x-.22,LENS_Y,z, x+.22,LENS_Y,z, endX-1,endY,z, endX+1,endY,z);
+    // Diffuse upright cones. Leave more headroom behind the carts than in front.
+    const endY = z > 0 ? 3.8 : 5.4;
+    positions.push(x-.25,LENS_Y,z, x+.25,LENS_Y,z, x-1.15,endY,z, x+1.15,endY,z);
     uv.push(0,0, 1,0, 0,1, 1,1);
     indices.push(i,i+1,i+2, i+2,i+1,i+3);
   }
@@ -504,15 +504,19 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   const shaft = paint(128, 256, ctx => {
     const fade = ctx.createLinearGradient(0, 0, 0, 256);
     fade.addColorStop(0, "#ffffff00");
-    fade.addColorStop(.45, "#ffffff1c");
-    fade.addColorStop(.82, "#ffffff6a");
-    fade.addColorStop(.97, "#ffffffae");
-    fade.addColorStop(1, "#ffffffff");
+    fade.addColorStop(.45, "#ffffff12");
+    fade.addColorStop(.82, "#ffffff48");
+    fade.addColorStop(.97, "#ffffff91");
+    fade.addColorStop(1, "#ffffffcf");
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, 128, 256);
     const edge = ctx.createLinearGradient(0, 0, 128, 0);
     edge.addColorStop(0, "#ffffff00");
+    edge.addColorStop(.17, "#ffffff18");
+    edge.addColorStop(.35, "#ffffffa8");
     edge.addColorStop(.5, "#ffffffff");
+    edge.addColorStop(.65, "#ffffffa8");
+    edge.addColorStop(.83, "#ffffff18");
     edge.addColorStop(1, "#ffffff00");
     ctx.globalCompositeOperation = "destination-in";
     ctx.fillStyle = edge;

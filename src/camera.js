@@ -692,9 +692,13 @@ export function presentVictoryStage(camera, stage, lift, seconds, still, results
   stage.localToWorld(s.pos);
   stage.localToWorld(s.aim);
   present(camera, 0, Math.min(fov, 115), still ? 0 : -.032 * (1 - pan));
-  if (results && (orbit.rail !== rail || orbit.shiftY !== shiftY || orbit.aspect !== camera.aspect)) {
-    camera.setViewOffset(camera.aspect, 1, camera.aspect * rail / 2, -shiftY, camera.aspect, 1);
-    Object.assign(orbit, { rail, shiftY, aspect: camera.aspect });
+  // A lens reset can clear the offset without changing the requested framing.
+  // Use the actual view as our cache so a reset cannot strand fourth behind the receipt.
+  const view = camera.view;
+  const offsetX = camera.aspect * rail / 2;
+  if (results && (!view?.enabled || view.fullWidth !== camera.aspect ||
+      view.offsetX !== offsetX || view.offsetY !== -shiftY)) {
+    camera.setViewOffset(camera.aspect, 1, offsetX, -shiftY, camera.aspect, 1);
   }
 }
 

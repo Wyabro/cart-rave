@@ -68,7 +68,8 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       hopPassed = true;
       if (celebrate && !still && !skipped && t < .89) hopSound = playSfx("victoryHop");
     }
-    const progress = MathUtils.smoothstep(elapsed / 1000, end - .12, end + .38);
+    // Finish the slide before the receipt covers the right side or bottom of the frame.
+    const progress = MathUtils.smoothstep(t, end - .5, end);
     const results = skipped ? 1 : still ? Number(t >= end) : progress;
     presentVictoryStage(camera, podium.stage, lift, seconds, still || draw, results);
     if (finished) return;
