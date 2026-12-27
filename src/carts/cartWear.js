@@ -19,6 +19,7 @@
  */
 
 import * as THREE from "three";
+import { shaderTrial } from "../graphics/shaderTrial.js";
 
 /**
  * @typedef {object} CartWearProfile
@@ -38,6 +39,29 @@ const CART_WEAR_PROFILES = Object.freeze({
   fork: { grime: 0.2, scuff: 0.22, scratch: 0.18, grimeHeight: 0.5, chip: 0, bump: 0 },
   handle: { grime: 0.12, scuff: 0.25, scratch: 0.12, grimeHeight: 0.8, chip: 0, bump: 0 },
 });
+
+// Both renderers use the same physical material inputs. Only the basket
+// receives a custom coat response. No new lights, emissive tint or draw.
+/** @param {THREE.MeshPhysicalMaterial} mat @param {string} role */
+function applyCartFinish(mat, role) {
+  if (mat.userData.raveGltfPartRole !== role || !shaderTrial("materials")) return;
+  if (role === "body") {
+    // Powder-coated paint over steel. The grazing lobe tightens at the lip.
+    mat.setValues({ metalness: .32, roughness: .29, clearcoat: .95, clearcoatRoughness: .11 });
+    mat.defines.CART_ENAMEL = 1;
+  } else if (role === "wheel") {
+    // The GLB packs the hub and tyre into one grayscale palette. The same
+    // mask that isolates the metal keeps the tight reflection off the tread.
+    mat.setValues({ roughness: .61, clearcoat: mat.metalnessMap ? .94 : .06,
+      clearcoatMap: mat.metalnessMap, clearcoatRoughness: .13 });
+  } else if (role === "fork") {
+    // Broaden the steel reflection enough to read on the tiny swivel arms.
+    mat.setValues({ roughness: .235, clearcoat: .12, clearcoatRoughness: .19 });
+  } else if (role === "handle") {
+    // Moulded plastic has a broad satin base and a polished grip.
+    mat.setValues({ metalness: 0, roughness: .45, clearcoat: .74, clearcoatRoughness: .23 });
+  }
+}
 
 /** customProgramCacheKey fragment; cartPatterns.js appends it to its own key. */
 export const CART_WEAR_CACHE_KEY = "cartWear:3";
@@ -171,6 +195,16 @@ const WEAR_METALNESS = /* glsl */ `
 
 const WEAR_CLEARCOAT = /* glsl */ `
 	#ifdef USE_CLEARCOAT
+		#ifdef CART_ENAMEL
+			// Rub marks follow the basket in metres. Fade the fine streaks
+			// before they alias on distant carts. Match upgradeCartMaterialToTsl.
+			float stroke = dot(vWearPos, vec3(5.0, 94.0, -7.0));
+			float grain = cos(stroke + sin(stroke * .41 + vWearPos.x * 16.0));
+			float satin = .5 + .5 * grain * (1.0 - smoothstep(.65, 2.5, fwidth(stroke)));
+			float facing = smoothstep(.12, .88, abs(dot(normal, normalize(vViewPosition))));
+			material.clearcoatRoughness = min(1.0, material.clearcoatRoughness + facing * (.07 + satin * .12));
+			material.clearcoat *= 1.0 - facing * (.18 + satin * .22);
+		#endif
 		material.clearcoat *= 1.0 - clamp( wearScuff * 0.3 + wearGrime * 0.2 + wearChip * 0.35 + wearBump * 0.25, 0.0, 0.55 );
 		material.clearcoatRoughness = clamp( material.clearcoatRoughness + wearScuff * 0.22, 0.0325, 1.0 );
 	#endif
@@ -205,6 +239,7 @@ export function applyCartWear(mat, role, geometry, modelScale) {
   if (!profile || !mat || /** @type {any} */ (mat).isMeshPhysicalMaterial !== true) return false;
   const ud = /** @type {Record<string, unknown>} */ (mat.userData);
   if (ud.cartWear === true) return false;
+  applyCartFinish(mat, role);
 
   const boxMin = new THREE.Vector3(-0.5, -0.5, -0.5);
   const boxMax = new THREE.Vector3(0.5, 0.5, 0.5);
