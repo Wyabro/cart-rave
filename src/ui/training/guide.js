@@ -1,4 +1,4 @@
-import { boostHint, boostReps, lessons } from "./lessons.js";
+import { boostHint, boostReps, isShortBurst, lessons } from "./lessons.js";
 import { showRing } from "../modeMotion.js";
 import { enabled } from "../interfaceMotion.js";
 import { CONFIG } from "../../config.js";
@@ -112,7 +112,7 @@ export function guide(state, axis, player, now) {
   if (index === 1 || index >= lessons.length) {
     if (spent) {
       detail = player.boostPoweredExit ? "POWERED EXIT" : player.boostChargeMultiplier >= 1 ? "FULL BOOST"
-        : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST";
+        : isShortBurst(player.boostChargeMultiplier) ? "SHORT BURST" : "PARTIAL BOOST";
       if (index === 1) detail += " · " + (Math.ceil((player.boostCooldownUntilMs - now) / 100) / 10).toFixed(1) + "s";
     } else if (player.driftUntilMs > now) {
       detail = player.isChargingBoost ? "DRIFT · " + pct + "%" : "DRIFT";
@@ -130,7 +130,7 @@ export function guide(state, axis, player, now) {
       repCount(shortCount, state.short);
       repCount(fullCount, state.full);
       if (spent) actions = [];
-      hint = boostHint(state, player, spent, pct);
+      hint = boostHint(state, player, spent, now);
     }
   }
   if (index === 2) {

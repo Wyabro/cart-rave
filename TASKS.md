@@ -123,6 +123,8 @@ Use one run for overlapping checks. Record the build, hardware, result and first
 
 ## 1 · Active & Review Board
 
+**PT2-WAVE · Swarm QA · Review · Codex.** Outcome | Match training prompts to actual boost timing and correct Classic trials. Owned files | Training guide, lesson and tests, `scripts/classic-matrix.mjs`, host input test in `cc66d3a9` and review notes. Invariants | Keep handling, scoring, input limits, test budgets, saves, Earl Phase 2 and Windows builds intact. Proof | [Browser and QA results](docs/planning/pt2-wave.md#swarm-follow-up) on `index-BlmsxFsm.js`. Keep the full suite open for timing failures.
+
 Use Ready, Active, Review, Blocked, Deferred or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and
 [earlier evidence](docs/planning/review-evidence.md). Archive closed and superseded rows at each checkpoint.
@@ -133,7 +135,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | PT2-FREEZE | Codex · rendering | Review | Keep the prepared lights at zero through results. The High replay started after 23 ms vs 7,873 ms in Electron. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
 | PT2-RUSH | Checkout Rush chat | Review | Part-Time limits attacks on approach. Ordinary steals pay 2 points, sole-leader steals pay 4. Check the HUD, receipt and time to recover in both chapters. |
 | PT2-RING | Blue Light chat | Review | One bot can reverse past the rim and drive through a crowd. Seeded Storerooms test displaced two rivals. Check frequency, moving hazards and defensive play in The Storerooms and Night Shift. |
-| PT2-CLASSIC | Codex | Review | [28 seeded rounds](docs/planning/pt2-classic.md) support keeping the roof. The proposed delay between ordinary decisions starts at +8% and reaches the selected pace in Match 5. Confirm progression separately from targeting. |
+| PT2-CLASSIC | Codex | Review | [28 corrected trials](docs/planning/pt2-classic.md) include cargo weight, temporary directives and contact attribution. Longer waits between decisions did not consistently help the pilot. Keep the roof and check pacing with Wyatt. |
 | PT2-CARGO | Cargo chat | Review | Merged in `b7608928` with the Checkout Rush impact handler. Check rival cargo on pickup, partial spill, knockout and refill. Check Kevin after copying the player’s basket. |
 | PT2-BAGUETTE | Rendering | Review | The grocery basket uses the original scored, textured loaf in `9cc08053`. Compare it in the cart and at the larger spill scale. |
 | PT2-CAST | Rendering | Review | Greg and Earl have new accessory shapes, printed details and fewer triangles. Check driving, podium and cinematic continuity. |
@@ -144,7 +146,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | PT2-SAVE | Codex + Wyatt | Passed | [Windows playtest](docs/planning/playtest-02.md#pt2-save) on December 27. Wyatt approved the menu, confirmed Load returned to the correct checkpoint and found the autosave indicator easy to see without distraction. |
 | PT2-PODIUM | Rendering and UI | Review | Receipt framing now checks the active camera offset. Softer beams stand upright. Six arenas and five layouts passed on High. Keep soft focus and moving lights as comparisons. |
 | PT2-ART | Rendering | Review | Recheck R15 first-orbit lettering, dark stands and stage edges, plus Sundial water and splash. Compare crowd concepts before replacement. Refine The Last Checkout register and tracks. Retain approved lighting and Red Rock Rim. |
-| PT2-TRAIN | Gameplay and UI | Review | [Two short and two full boosts](docs/planning/pt2-training.md) in either order. Practice shows drift and powered exits. Check first-time clarity and pace. |
+| PT2-TRAIN | Gameplay and UI | Review | [Release cue](docs/planning/pt2-training.md#release-cue-check) accounts for drift timing. All 12 immediate releases earned a short mark in Chrome. Check first-time clarity and pace. |
 | PT2-EARL | Wyatt + Codex | Deferred | Parked by Wyatt at Phase 2. Poor attack pressure and unclear camera objective. Keep the checkpoint. When resumed, check both cameras, final knockout and ending. |
 | PLAYTEST-02 | Codex + Wyatt | Passed | Guided feedback collection complete on December 27. [Results and limits](docs/planning/playtest-02.md#closeout). Fixes and release checks tracked separately. |
 | CH1-EXT | Codex + Wyatt | Review | Follow the Chapter 1 order above. Record the approved package before invitations. |

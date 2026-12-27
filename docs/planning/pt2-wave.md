@@ -41,3 +41,19 @@ Focus remains open. The first run recorded an extra loss of focus after switchin
 Both 12-second Night Shift drives ran without browser errors. The 30-frame Cart Rave check returned no black frames. Chrome verified 1,200 AI replay steps. The 15-second Night Shift samples at 1080p averaged 117.4 fps on High and 111.9 on Ultra. The worst gaps were 275.1 and 210.8 ms. Other processes were active. Investigate the gaps under controlled load before making performance claims. See `.diag-captures/arena-performance.json` in the candidate worktree.
 
 The release coordinator should keep the existing candidate separate from the alternate Break Room implementation in `30152d77`. The live reduced-motion follow-up in `5663fefa` builds on this wave but is outside this package.
+
+## Swarm follow-up
+
+The follow-up uses the same game source as the package, plus a [training cue fix](pt2-training.md#release-cue-check). The [Classic comparison](pt2-classic.md) now includes changing cargo weight and temporary directives. Neither the Windows package nor the saved campaign changed.
+
+- **Training.** Chrome reproduced four bad release recommendations across 24 timing checks. After the fix all 12 recommendations earned a short mark. All six lessons passed. Check the cue with a new player.
+- **Classic.** With normal decision intervals, the Greg cast targeted the pilot on 19.4% of active steps against Wayne’s 32.4% on Night Shift. Their actual hits on the pilot were 37 and 24 respectively. Keep the layout. The trials do not justify another change to difficulty.
+- **Podium and Break Room.** Geometry checks covered six arenas, eight screen shapes and normal and tied results. All 96 projections cleared the receipt. At square and near-square sizes, check name contrast against the translucent fade. Ten scripted room approaches covered both chapters, both prop piles and the remaining parked characters.
+- **Cast and film.** Probes found matching poses when sampling forward and backward. Greg’s disguise change leaves his face bare for 112 frames at 60 Hz. With reduced motion, Lockdown keeps the three sounds while suppressing Greg’s gate bumps. Check whether the gag still reads with sound.
+- **Driving.** The isolated browser build `index-BlmsxFsm.js` passed 10-second Sundial drives and 15-second samples on High and Ultra with zero browser errors. High peaked at 46.5 ms during play. Ultra reached 110.8 ms during play and 200.2 ms on entry. Other work was running. Repeat in isolation before judging performance.
+
+**QA on `21e4c3fb` plus the follow-up.** The host input test now checks the 80 ms test threshold and expiry at 81 ms using a controlled clock. The architecture, ZIP and input checks passed in the integrated run. Build, typecheck, Knip, generated indexes, health and all four replay regressions passed, including 7,200 bot decisions.
+
+Full QA with four workers ran all 451 files. 4,848 of 4,861 tests passed. The other 13 timed out across ten files. Running those ten files with one worker passed all 326 tests with the original limits. The full run remains red. The machine reached 100% CPU use during testing. A quiet full run is still needed.
+
+Local evidence starts in `.diag-captures/pt2-swarm-qa/.diag-captures/` under the main checkout. See `before-course.json`, `after-course.json`, `classic.jsonl`, `drives/`, `sundial-perf.json`, `qa-integrated.log` and `isolated-groups.log`.

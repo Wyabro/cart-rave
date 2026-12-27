@@ -38,8 +38,13 @@ export function beginLesson(index) {
   };
 }
 
+// The accumulated training clock can put a half-charge a fraction above 0.5.
+export function isShortBurst(multiplier) {
+  return multiplier > 0 && multiplier <= .5 + 1e-9;
+}
+
 /** @returns {string} the boost lesson's prompt. `spent` covers the burst and its cooldown. */
-export function boostHint(state, player, spent, pct) {
+export function boostHint(state, player, spent, now) {
   const needFull = state.short === boostReps;
   if (spent) {
     const multiplier = player.boostChargeMultiplier;
@@ -47,13 +52,18 @@ export function boostHint(state, player, spent, pct) {
     if (multiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier) {
       return needFull ? "Full boost! Release for the next one" : "Full boost! Next, try a short press";
     }
-    if (multiplier > .5) return needFull ? "Too early. Hold until it fires" : "Release sooner for a short burst";
+    if (!isShortBurst(multiplier)) return needFull ? "Too early. Hold until it fires" : "Release sooner for a short burst";
     return needFull ? "Next, hold for full boost" : "Short burst! One more";
   }
   if (player.isChargingBoost) {
     if (needFull) return "Keep holding until it fires";
-    if (pct < 8) return "Hold briefly";
-    if (pct < 50) return "Release now";
+    // Physics samples release on the next tick. A drift advances the charge
+    // meter only while held, and never shortens the 100 ms cancellation window.
+    const releaseAt = now + CONFIG.fixedTimeStep * 1000;
+    const pressedAt = player.driftPressMs ?? player.boostChargeStartedAtMs;
+    if (releaseAt - pressedAt <= 100.000001) return "Hold briefly";
+    const charge = (releaseAt - player.boostChargeStartedAtMs) / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
+    if (isShortBurst(charge)) return "Release now";
     return state.full < boostReps ? "Keep holding for full boost" : "Release sooner on the next try";
   }
   if (state.tooQuick) return needFull ? "Too quick. Hold until it fires" : "Press a little longer, then release";
@@ -84,7 +94,7 @@ export function advanceLesson(state, player, bot, now, dt) {
           state.lastBoostAt = player.lastRamBoostTimeMs;
           if (player.boostChargeMultiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier) {
             state.full = Math.min(boostReps, state.full + 1);
-          } else if (player.boostChargeMultiplier > 0 && player.boostChargeMultiplier <= .5) {
+          } else if (isShortBurst(player.boostChargeMultiplier)) {
             state.short = Math.min(boostReps, state.short + 1);
           }
         }

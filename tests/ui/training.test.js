@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as T from "three";
 import { describe, expect, it, vi } from "vitest";
+import { CONFIG } from "../../src/config.js";
+import { runFixedPhysicsStep } from "../../src/simulation.js";
 import { advanceLesson, beginLesson, boostHint } from "../../src/ui/training/lessons.js";
 import { createCourse } from "../../src/ui/training/course.js";
 
@@ -76,10 +78,50 @@ describe("Sundial training", () => {
   it("coaches holding past the short window while a full boost is still needed", () => {
     const { state, player } = course(1);
     player.isChargingBoost = true;
-    expect(boostHint(state, player, false, 15)).toBe("Release now");
-    expect(boostHint(state, player, false, 75)).toBe("Keep holding for full boost");
+    player.boostChargeStartedAtMs = 2000;
+    expect(boostHint(state, player, false, 2225)).toBe("Release now");
+    expect(boostHint(state, player, false, 3125)).toBe("Keep holding for full boost");
     state.full = 2;
-    expect(boostHint(state, player, false, 75)).toBe("Release sooner on the next try");
+    expect(boostHint(state, player, false, 3125)).toBe("Release sooner on the next try");
+  });
+
+  it.each([
+    [1, 4, "Hold briefly"], [1, 5, "Hold briefly"], [1, 6, "Release now"],
+    [1, 15, "Release now"], [1, 16, "Keep holding for full boost"],
+    [0, 44, "Release now"], [0, 45, "Keep holding for full boost"],
+  ])("matches the next physics release at steer %i after %i ticks", (steer, ticks, hint) => {
+    const { state, player, bot } = course(1);
+    const dt = CONFIG.fixedTimeStep;
+    // Accumulate time as training does. At 45 ticks a straight charge can be just above 0.5.
+    let now = 2000;
+    if (!steer) for (let i = 0; i < 180; i++) now += dt * 1000;
+    Object.assign(player, { slotIndex: 0, driftEnabled: true, lastHopAtMs: now, hopAwaitingLand: true,
+      collider: { handle: 100 }, ramBoostActiveUntilMs: 0, boostCooldownUntilMs: 0 });
+    Object.assign(player.body, {
+      linvel: () => ({ x: 0, y: 6, z: -16 }),
+      rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+      angvel: () => ({ x: 0, y: 0, z: 0 }),
+      mass: () => 1, applyImpulse() {}, applyTorqueImpulse() {}, wakeUp() {},
+    });
+    function tick(nitro) {
+      runFixedPhysicsStep({
+        world: { step() {} }, eventQueue: { drainCollisionEvents() {} },
+        allCarts: [player], localCart: player, isHost: true, dt, now,
+        localInputOverride: { throttle: 1, steer, nitro },
+      });
+      advanceLesson(state, player, bot, now, dt);
+    }
+    tick(true);
+    for (let i = 0; i < ticks; i++) {
+      now += dt * 1000;
+      tick(true);
+    }
+    expect(boostHint(state, player, false, now)).toBe(hint);
+    now += dt * 1000;
+    tick(false);
+    expect(state.tooQuick).toBe(hint === "Hold briefly");
+    expect(state.short).toBe(hint === "Release now" ? 1 : 0);
+    if (state.short) expect(boostHint(state, player, true, now)).toBe("Short burst! One more");
   });
 
   it("asks for three hops and lets a missed bar be hopped on the way back", () => {
