@@ -356,19 +356,108 @@ describe("TURN credentials applied to live peer connections", () => {
     expect(createdPCs).toHaveLength(1);
   });
 
-  it.each(["relay", "host"])("checks the selected %s candidate before restarting ICE", async (candidateType) => {
+  async function liveHost() {
     const sent = start();
     await P2P.initiateP2PConnection("guest");
     const pc = createdPCs[0];
     await P2P.handleSignalingMessage({ type: MSG.sdpAnswer, fromConnId: "guest", sdp: { type: "answer", sdp: "A" } });
     pc.dataChannels[0]._open();
+    return { pc, sent };
+  }
+
+  it.each([
+    ["relay", "host", 0.05, true],
+    ["host", "host", 0.05, false],
+    ["host", "relay", undefined, true],
+    ["host", "srflx", undefined, false],
+    ["host", undefined, 0.05, true],
+    ["host", "unknown", 0.05, true],
+  ])("checks both candidate types (%s, %s) independently of RTT %s", async (local, remote, rtt, restart) => {
+    const { pc, sent } = await liveHost();
     pc.statsReport = new Map([
-      ["pair", { type: "candidate-pair", state: "succeeded", nominated: true, currentRoundTripTime: 0.05, localCandidateId: "here" }],
-      ["here", { candidateType }],
+      ["pair", { type: "candidate-pair", state: "succeeded", nominated: true, currentRoundTripTime: rtt, localCandidateId: "here", remoteCandidateId: "there" }],
+      ["here", { candidateType: local }],
+      ["there", { candidateType: remote }],
     ]);
     P2P.setTurnServers(turn);
     await flush();
-    expect(sent.some(m => m.iceRestart)).toBe(candidateType === "relay");
+    expect(sent.some(m => m.iceRestart)).toBe(restart);
+    if (rtt == null) expect(await P2P.getPeerTransportStats("guest")).toBeNull();
+  });
+
+  it("renews an unknown route once when stats throw and the credential arrives twice", async () => {
+    const { pc, sent } = await liveHost();
+    vi.spyOn(pc, "getStats").mockRejectedValue(new Error("unavailable"));
+    const offers = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers(turn);
+    P2P.setTurnServers([{ ...turn[0] }]);
+    await flush();
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+  });
+
+  it("waits for stable signaling and retries a failed offer without closing the channel", async () => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    pc.signalingState = "have-local-offer";
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValueOnce(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(offers).not.toHaveBeenCalled();
+    pc.signalingState = "stable";
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(offers).toHaveBeenCalledTimes(2);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+    expect(pc.closed).toBe(false);
+  });
+
+  it("resends the existing offer after a signaling error", async () => {
+    vi.useFakeTimers();
+    const { pc } = await liveHost();
+    const sendSignal = vi.fn().mockRejectedValueOnce(new Error("busy"));
+    P2P.initP2P({ host: true, sendSignal, onInput: () => {}, onState: () => {} });
+    const offers = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sendSignal).toHaveBeenCalledTimes(2);
+    expect(sendSignal.mock.calls[0]).toEqual(sendSignal.mock.calls[1]);
+  });
+
+  it("retries rejected relay configuration before sending an offer", async () => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    const configure = vi.spyOn(pc, "setConfiguration").mockImplementationOnce(() => { throw new Error("busy"); });
+    P2P.setTurnServers(turn);
+    expect(sent.some(m => m.iceRestart)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(configure).toHaveBeenCalledTimes(2);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+  });
+
+  it("stops restarting before the safety window closes", async () => {
+    vi.useFakeTimers();
+    const { pc } = await liveHost();
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValue(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(offers.mock.calls.length).toBeGreaterThan(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(pc.closed).toBe(false);
+  });
+
+  it.each(["migration", "peer removal", "lost credentials"])("cancels a retry after %s", async reason => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValueOnce(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(10);
+    if (reason === "migration") P2P.closeAllConnections();
+    if (reason === "peer removal") P2P.prunePeers([]);
+    if (reason === "lost credentials") P2P.setTurnServers([]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sent.some(m => m.iceRestart)).toBe(false);
   });
 
   it("keeps the answerer's connected peer across a host-requested ICE restart", async () => {
