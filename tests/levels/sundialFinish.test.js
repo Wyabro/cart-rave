@@ -32,6 +32,7 @@ describe("Sundial Station finishes", () => {
     for(const mat of [sky.material,waterMat,gate,land]){
       const source=compile(mat);
       expect(source).toContain("float waterline=");
+      expect(source).toContain("float seaAlt=max(0.,stationWorldPosition.y+6.);");
       expect(source).toMatch(/#ifdef TONE_MAPPING\s+veil=toneMapping\(veil\);\s+#endif\s+veil=linearToOutputTexel/);
     }
     expect(ripple).toHaveBeenCalledTimes(1);

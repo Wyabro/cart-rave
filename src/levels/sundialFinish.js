@@ -73,7 +73,8 @@ function patchStationMaterial(mat,kind,sun){
     `);
     if(!metal){
       // Blend the sea, horizon and scenery in one color space, after the stock fog.
-      // A shared viewing ray keeps the low mist continuous across mesh boundaries.
+      // Anchor physical coastal mist to world altitude above WATER_Y (-6 m) while
+      // keeping a smooth angular horizon transition on the sky dome.
       shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",`
         #include <fog_fragment>
         {
@@ -81,22 +82,29 @@ function patchStationMaterial(mat,kind,sun){
           float range=length(delta.xz);
           vec2 bearing=delta.xz/max(range,0.001);
           float facing=max(0.,dot(bearing,stationSun.xz));
-          float forward=pow(facing,5.);
+          float forward=pow(max(facing,1e-5),4.5);
           float waterline=stationRay.y+(cameraPosition.y+6.)/415.;
-          float bank=stationNoise(bearing*11.)-.5;
-          float height=waterline+.008*bank+.003*(stationNoise(bearing*34.)-.5);
-          float low=exp(-pow(abs(height)*(29.+6.*bank),1.55));
-          float high=exp(-abs(height)*7.5);
-          vec3 dusk=mix(vec3(.88,.163,.083),vec3(1.41,.402,.12),forward);
-          dusk+=vec3(.45,.21,.065)*pow(facing,42.);
-          vec3 veil=mix(vec3(.51,.15,.155),dusk,.48+.52*low);
-          float farFade=smoothstep(80.,390.,range);
-          float coastFade=smoothstep(50.,205.,range);
-          float depthMix=.17*farFade+.07*coastFade;
-          float blanket=low*(.48+.43*farFade)*coastFade;
+          float bank=(stationNoise(bearing*7.5)-.5)*.72+(stationNoise(bearing*21.+vec2(3.1,1.7))-.5)*.28;
+          float height=waterline+.013*bank+.004*(stationNoise(bearing*38.)-.5);
+          float low=exp(-pow(max(abs(height)*(17.5+4.5*bank),1e-5),1.38));
+          float high=exp(-abs(height)*5.8);
+          float seaAlt=max(0.,stationWorldPosition.y+6.);
+          float mistPatch=stationNoise(stationWorldPosition.xz*.011+vec2(1.7,-2.3));
+          float mistFine=stationNoise(stationWorldPosition.xz*.029+vec2(-4.2,2.9));
+          float mistOrg=.68*mistPatch+.32*mistFine;
+          float seaMist=exp(-seaAlt/(14.5+9.5*mistOrg+5.5*bank));
+          float upperHaze=exp(-seaAlt/64.);
+          // Warm sunset apricot toward the sun; dusty coastal rose-mauve away from it.
+          vec3 dusk=mix(vec3(.66,.225,.215),vec3(1.36,.425,.135),forward);
+          dusk+=vec3(.42,.20,.065)*pow(max(facing,1e-5),36.);
+          vec3 veil=mix(vec3(.44,.165,.195),dusk,.42+.58*max(low,seaMist*.75));
+          float farFade=smoothstep(95.,395.,range);
+          float coastFade=smoothstep(55.,215.,range);
+          float depthMix=.15*farFade+.05*coastFade+.11*upperHaze*farFade;
+          float blanket=seaMist*(.36+.46*farFade)*coastFade*(.78+.34*mistOrg);
           float opacity=1.-(1.-blanket)*(1.-depthMix);
-          ${kind==="sky"?"opacity=low*.96+.04*high;":""}
-          ${kind==="water"?"opacity=smoothstep(95.,395.,range)*(.28+.72*low);":""}
+          ${kind==="sky"?"opacity=low*.90+.06*high;":""}
+          ${kind==="water"?"opacity=clamp(smoothstep(105.,415.,range)*(.24+.76*low)+smoothstep(62.,205.,range)*(.05+.08*mistOrg)*(1.-.55*farFade),0.,1.);":""}
           // The fog chunk runs after output conversion. Low draws straight
           // to the display, while HDR targets leave this conversion linear.
           #ifdef TONE_MAPPING
@@ -179,15 +187,16 @@ export function createStationWind(sun,tsl){
         vec4 v=modelViewMatrix*vec4(p,1.);
         float d=-v.z;
         float facing=max(dot(normalize(p-cameraPosition),windSun),0.);
-        intensity=smoothstep(1.5,4.,d)*(1.-smoothstep(13.,38.,d))*(.45+.55*facing*facing)*particleScale;
-        gl_PointSize=clamp(63.*particleScale/max(d,1.),1.,10.);
+        intensity=smoothstep(2.0,5.0,d)*(1.-smoothstep(13.,36.,d))*(.16+.84*facing*facing)*particleScale*.68;
+        gl_PointSize=clamp(42.*particleScale/max(d,1.),1.,6.0);
         gl_Position=projectionMatrix*v;
       }`,
     fragmentShader:`
       varying float intensity;
       void main(){
         float r=length(gl_PointCoord-.5);
-        gl_FragColor=vec4(1.,.69,.31,intensity*(1.-smoothstep(.04,.5,r)));
+        float soft=1.-smoothstep(.0,.46,r);
+        gl_FragColor=vec4(1.,.67,.30,intensity*soft*soft);
       }`
   }));
   dust.name="sundial-dust";

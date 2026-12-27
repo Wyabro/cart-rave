@@ -245,3 +245,33 @@ it("scales Sundial coastal spray and gold motes cleanly across High, Medium, and
   expect(water.material.map).toBe(waterMap);
   expect(light.material.map).toBe(lightMap);
 });
+
+it("grounds Sundial edge splashes from below the hull skirt to above the deck rim without cyan shift", () => {
+  const camera = new THREE.PerspectiveCamera();
+  setQualityTier("high");
+  prepareSurfaceFx(scene, "zanzibar")();
+  const water = scene.getObjectByName("coastalWater");
+  const { position, color } = water.geometry.attributes;
+
+  // Sample across a breaking wave on both sun-facing and anti-sun faces.
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let maxBlueToRed = 0;
+  for (const tMs of [350, 420, 4100, 4180]) {
+    stepSurfaceFx(tMs, true, camera);
+    const verts = (water.geometry.drawRange.count / 6) * 4;
+    for (let i = 0; i < verts; i += 4) {
+      const cy = (position.getY(i) + position.getY(i + 3)) * 0.5;
+      if (cy < minY) minY = cy;
+      if (cy > maxY) maxY = cy;
+      const r = color.getX(i);
+      const b = color.getZ(i);
+      if (r > 0.01) maxBlueToRed = Math.max(maxBlueToRed, b / r);
+    }
+  }
+  // Plumes erupt from near the waterline / lower hull skirt and crest cleanly above the rim.
+  expect(minY).toBeLessThan(-2.5);
+  expect(maxY).toBeGreaterThan(0.3);
+  // Sunset-harmonized dusk/peach tones: never cold electric cyan even on shadowed anti-sun faces.
+  expect(maxBlueToRed).toBeLessThan(1.05);
+});
