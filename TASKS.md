@@ -123,15 +123,17 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| PT2-FIX | Codex + Wyatt | Active | [First fixes](docs/planning/playtest-02.md#first-fixes) passed automated QA. Review the finish, ring behavior and checkout pressure together on the separate Windows candidate. Keep Earl parked. |
-| PT2-FREEZE | Codex · rendering | Review | Dim the warmed lights through results. The High replay started after 21 ms vs 8,559 ms in Chrome. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
+| PT2-FIX | Codex + Wyatt | Active | [First fixes](docs/planning/playtest-02.md#first-fixes) passed automated QA. Review the finish, ring behavior and checkout pressure together on Windows candidate 3ea73047 / BD90eSV5. Keep Earl parked. |
+| PT2-FREEZE | Codex · rendering | Review | Keep the prepared lights at zero through results. The High replay started after 23 ms vs 7,873 ms in Electron. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
 | PT2-RUSH | Checkout Rush chat | Review | One attacker per carrier near checkout on Part-Time. Cancel competing charges and delay follow-up attacks after a spill. Verify hits, bank attempts and theft during respawns in both chapters. |
 | PT2-RING | Blue Light chat | Review | One bot can reverse past the rim and drive through a crowd. Seeded Storerooms test displaced two rivals. Check frequency, moving hazards and defensive play in The Storerooms and Night Shift. |
 | PT2-CLASSIC | Codex | Ready | Compare Part-Time targeting, credited KOs and falls on Night Shift with Wayne vs Greg, then Sundial (24–0). Preserve the rooftop’s Blue Light fit. Decide on layout and chapter difficulty progression after repeated trials. |
-| PT2-CARGO | Rendering | Ready | Custom props stayed attached while groceries spilled. Match each basket to load, spill and recovery for every NPC, including Kevin after copying. Check ordinary hits and KOs separately. Rebuild the baguette against the earlier model at both scales. |
+| PT2-CARGO | Cargo chat | Active | [Parallel assignment](docs/planning/pt2-cargo-prompt.md) on `codex/pt2-cargo` from 3ea73047. Match custom cargo to load, spill and recovery for every NPC, including Kevin after copying. Check ordinary hits and KOs separately. |
+| PT2-BAGUETTE | Rendering | Ready | Rebuild the baguette against the original model. Compare it inside the basket and at the oversized spill scale. Coordinate shared grocery assets with PT2-CARGO. |
 | PT2-CAST | Rendering | Ready | Match default cart quality across the cast. Start with Greg and Earl’s blocky outlines, accessories and cargo. Compare driving, cinematic and podium views. |
 | PT2-FILM | Cinematics | Ready | Clarify Stakeout, replace both moustaches, show the disguise failing and the missed tug. Review Lockdown staging and story with Wyatt. Keep approved scenes intact. |
-| PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Rebuild the fridge, including the carton reveal. Check parked view, Free Drive and reset. |
+| PT2-FRIDGE | Fridge chat | Active | [Parallel assignment](docs/planning/pt2-fridge-prompt.md) on `codex/pt2-fridge` from 3ea73047. Rebuild the staff fridge and preserve Dennis, the poster and the carton reveal. Check parked view, Free Drive and reset. |
+| PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Keep edits separate from the fridge work. |
 | PT2-MENU | UI | Ready | Simplify chapter selection, difficulty and wording. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. Layout choice open. |
 | PT2-SAVE | UI and desktop | Ready | One continuous save. Add manual Save and Load plus an autosave indicator tied to actual writes. Verify restart, error handling, recovery and no duplicate rewards with disposable profiles. |
 | PT2-PODIUM | Rendering and UI | Ready | Keep fourth place clear of the receipt across all arenas and screen shapes. Compare subtle tilt-shift and diffuse upright beams with a coordinated sweep. Keep all carts, labels and UI legible. |
@@ -155,6 +157,7 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
 | PLAYTEST-02 | cart-clash | bc860199 | docs/planning/playtest-02.md | CjGxyrJN. Preserve the package for comparison. Friends audio and hit notices require two PCs. |
+| PT2-FIX | cart-clash | 3ea73047 | docs/planning/playtest-02.md | BD90eSV5. See release/PT2_CANDIDATE.json. Check natural finishes and Part-Time play before approval. |
 | PLAYTEST-01 | cart-clash | 91756cfc | docs/planning/windows-playtest.md | [Chapter 1, controller, audio and two PCs](PLAYTEST.md#group-the-next-review-by-setup) |
 | CAMP-01–05 | cart-clash | 51353e28 | docs/planning/shift-cups-work.md | Check permanent rewards and replay one result. |
 | CAM-01 | cart-clash | 8c7d97be | docs/planning/camera-arena-review.md | Compare host and guest views. |
@@ -168,7 +171,7 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Owner | State | First evidence | Latest result | Source |
 |---|---|---|---|---|---|
-| PT2-FREEZE | Codex | Review | Match 5 on CjGxyrJN | Reproduced in Electron. High and Ultra Chrome checks show both shots after the fix. Check full-speed play with sound. | docs/planning/playtest-02.md |
+| PT2-FREEZE | Codex | Review | Match 5 on CjGxyrJN | Reproduced in Electron. Both shots passed on High and Ultra in Chrome and Electron. Check a natural finish with sound. | docs/planning/playtest-02.md |
 | PT2-RUSH | Codex | Review | Chapter 1 Match 3 and Chapter 2 Match 4 | Multiple attackers fell from 891 to zero in 1,080 staged Easy approaches. Actual hit rates remain open. | docs/planning/playtest-02.md |
 | PT2-RING | Codex | Review | Both chapters, Matches 2 and 5 | The new run matched all 1,080 recorded bot decisions. Check ordinary play across both arenas. | docs/planning/playtest-02.md |
 | REPLAY-01 | Codex | Low priority | Storerooms Classic hash recording (`78c5ca1e`) | Reproduced in Node and Chrome on `1d6c0ffb` (`@dimforge/rapier3d@0.21.0`, `parry3d-0.31.1`): step 5,259 Cart 3 Y differs by `-1` float32 ULP (`-1.1920928955078125e-7`, `qx` `-2.27e-13`) solely due to `world.broadPhase` BVH traversal order (`BA` vs `AB` for center-pile colliders `3.06e-322`/`3.1e-322`) during CCD sweep; component-swap isolated. Disabled-prop `setTranslation` at step 5,214 triggers BVH reorder, and skipping it + step 5,764 (or 5,660) passes all 8,989 steps; `confirm.ccr` likewise breaks at step 4,858 when skipping step 565. Live-vs-snapshot check stayed byte-identical for 8,205 steps in Chrome, and no unrecorded setter was found in runtime code; exact origin of the live-vs-replayed BVH phase flip on `hash.ccr` remains open. No tolerance or code change applied. | docs/guides/replays.md |

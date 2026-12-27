@@ -4,6 +4,8 @@
 
 ## Start here
 
+The [first fixes](playtest-02.md#windows-candidate) use Windows build `3ea73047 / BD90eSV5`. Its manifest is separate. The dashboard compares the latest browser build with the original frozen manifest, so the two bundle IDs differ by design.
+
 1. For the first fixes, open `release/PT2_CANDIDATE.json`. For the original comparison use `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
 2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.
 3. Select focused [Session H](../../PLAYTEST.md#h--campaign) retests from the [board](../../TASKS.md#next). Compare the Staff Refreshments finish with Match 2, Checkout Rush on Part-Time in both chapters, and contested Blue Light rings. Verify only the routes affected by a change.

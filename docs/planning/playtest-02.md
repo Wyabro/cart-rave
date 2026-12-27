@@ -31,6 +31,21 @@ These checks used test profiles. They did not change Wyatt’s save. The package
 
 **Integrated checks.** The local build passed typecheck, all 4,762 tests, the remaining QA gates and replay regression. The sandbox blocked local Worker tests on the first attempt. The normal Windows run passed all 447 files. Before packaging, Chrome build Bs8Sz9cD passed both six-second driving checks. In separate 15-second Storerooms runs on an RTX 4090, High WebGL 2 recorded a 7.2 ms 95th percentile frame time and Ultra WebGPU recorded 10.7 ms. Neither run had a frame over 43 ms. These short drives do not cover the end of a round or other hardware.
 
+### Windows candidate
+
+The [separate package](windows-playtest.md#start-here) uses `3ea73047 / BD90eSV5`. The original `bc860199 / CjGxyrJN` remains available. The build records, ZIP, licenses and 393 media files passed verification. Packaged checks passed for Break Room entry and driving, the first match, quit, settings and equipment across restarts with mute on and off, and all six lessons with a virtual controller. These checks used copies of the desktop scripts pointed at the candidate manifest. The combined Chrome build also matched the 1,200-step Blue Light and 9,000-step Checkout Rush bot replays.
+
+The following shortened Match 5 checks used a normal Electron window, temporary profiles and muted audio. Each row counts animation callbacks while the relevant overlay was active.
+
+| Package and route | Replay entry | Replay callbacks | Podium entry | Podium callbacks |
+|---|---:|---:|---:|---:|
+| CjGxyrJN · High | 7,873 ms | 1 | 1,157 ms | 1 |
+| BD90eSV5 · High | 23 ms | 683 | 59 ms | 275 |
+| BD90eSV5 · Ultra | 24 ms | 803 | 48 ms | 236 |
+| BD90eSV5 · High · retry | 20 ms | 812 | 69 ms | 242 |
+
+The candidate reached the receipt after both shots each time. The retry had one 129 ms gap during replay. The local retry images in `.diag-captures/pt2-desktop-retry-high-5/` show each shot separately. The earlier Ultra image labeled podium still shows the end of the replay. Use the retry for visual review. On a natural finish check audio, saved placement and how the new bot behavior feels.
+
 ### PT2-FREEZE · Staff Refreshments
 
 At the end of Match 5 the game removed the special lights. That changed the light count after shader warm-up. The renderer compiled new programs while the replay and podium timers kept running. The fix stops the event, hides the props and sets the lights to zero until the scene closes. The regression test also checks disposal.
@@ -200,7 +215,7 @@ For each custom basket, check that its own items appear as the load grows, spill
 
 **December 27 · Checkout Rush on Cart Rave · Part-Time balance open.** Wyatt could not win Match 3. It felt like all three rivals went after him as he approached checkout. Karen scored heavily while he was out. Karen and Wayne felt well ahead of the other two carts. The retained result was Karen 66, Wayne 53, Wyatt 50 and Kevin 40. The typical load and source of those points are unconfirmed.
 
-**Target selection check.** Part-Time maps to Easy. Easy disables the assigned interception, but each empty bot can still choose a nearby loaded cart. In a staged check just outside checkout, all three bots within 5 m chose the same full player cart and each met the mode’s boost eligibility rule. With Karen carrying instead, both other bots chose her. This demonstrates overlapping targets. It does not establish how often they occur, whether all three actually hit, or what happened in Wyatt’s round.
+**Target selection before the fix.** Part-Time maps to Easy. Easy disabled the assigned interception, but each empty bot could still choose a nearby loaded cart. In a staged check just outside checkout, all three bots within 5 m chose the same full player cart and each met the mode’s boost eligibility rule. With Karen carrying instead, both other bots chose her. This demonstrates overlapping targets. It does not establish how often they occur, whether all three actually hit, or what happened in Wyatt’s round.
 
 **Scoring check.** In a staged [Checkout Rush](../../src/modes/checkoutRush.js) rules test, a full load of three ordinary bags was worth 4 points. A ram spilled two. With the carrier waiting to respawn, a rival collected both and banked 6 points, or 8 if the carrier had been the sole leader. This shows a possible swing. It does not establish which bags Karen scored in Wyatt’s match.
 
@@ -220,7 +235,7 @@ For each custom basket, check that its own items appear as the load grows, spill
 
 ### Session H · Match 5
 
-**December 27 · Staff Refreshments · High priority picture freeze.** Wyatt reported that the picture froze at round end while audio continued. He saw neither the replay nor the podium. The picture returned to normal when the receipt appeared. Everything else in Match 5 felt good. Input response, recurrence and cause remain open.
+**December 27 · Staff Refreshments · High priority picture freeze.** Wyatt reported that the picture froze at round end while audio continued. He saw neither the replay nor the podium. The picture returned to normal when the receipt appeared. Everything else in Match 5 felt good. See [the diagnosis and subsequent checks](#first-fixes).
 
 **Read-only checks.** The running Windows package was CjGxyrJN (bc860199). Its main window responded after the report. No matching Windows Application error or hang event appeared in the preceding 25 minutes. No local Electron log identified the cause. The two save revisions show that the Match 5 retry completed. The saved best result remained first with 33 points. Wyatt and Karen tied at 41 Cup points. Wyatt qualified in first on wins, 3 to 2. The saved best does not establish the score of the affected attempt.
 

@@ -17,6 +17,7 @@
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
 | What needs a human check? | [Playtest 02 results](planning/playtest-02.md#closeout) · [Fix board](../TASKS.md#next) · [Full checklist](../PLAYTEST.md) |
+| Which art fixes can run in parallel? | [NPC cargo](planning/pt2-cargo-prompt.md) · [Staff fridge](planning/pt2-fridge-prompt.md) |
 
 <a id="match-rules-and-shift-cups"></a>
 
