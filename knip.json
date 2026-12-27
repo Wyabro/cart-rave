@@ -5,6 +5,5 @@
     "config": "vite.config.js"
   },
   "ignoreBinaries": ["ffmpeg"],
-  "ignore": ["src/effects/index.js"],
-  "ignoreDependencies": ["meshoptimizer"]
+  "ignore": ["src/effects/index.js"]
 }
