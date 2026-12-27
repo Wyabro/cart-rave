@@ -138,7 +138,7 @@ function mount(dialog) {
   new ResizeObserver(updateScroll).observe(paper);
 }
 
-function drawRecords(dialog, model, done) {
+function drawRecords(dialog, model, done, freshStamps) {
   const { boss, rows, reaction } = model;
   const table = dialog.querySelector("tbody");
   table.replaceChildren();
@@ -167,6 +167,7 @@ function drawRecords(dialog, model, done) {
   seal.removeAttribute("data-earned");
   seal.removeAttribute("data-fresh");
   stamps.replaceChildren();
+  const fresh = boss.stamps.find(s => s.earned && freshStamps.includes(s.id));
   for (const { id, title, hint, parts } of chapterStamps(model.chapter)) {
     const earned = card[id] || boss.stamps.some(s => s.id === id && s.earned);
     const item = document.createElement("div");
@@ -177,17 +178,18 @@ function drawRecords(dialog, model, done) {
     item.querySelector("p").textContent = hint;
     item.querySelector("small").textContent = parts.map(part => PART_NAMES[part]).join(" · ");
     stamps.append(item);
-    // The victory cue marks the first matching earned stamp, on the sign.
-    if (earned && boss.wins && boss.stamps.some(s => s.id === id) && seal.hidden) {
+    // A rematch can earn a second stamp. Show it ahead of older wins.
+    if (earned && boss.wins && seal.hidden && (fresh ? fresh.id === id : boss.stamps.some(s => s.id === id))) {
       seal.hidden = false;
       seal.dataset.stamp = id;
       seal.toggleAttribute("data-earned", true);
+      seal.toggleAttribute("data-fresh", !!fresh);
       seal.textContent = title;
     }
   }
 }
 
-function drawSchedule(dialog, model, actions) {
+function drawSchedule(dialog, model, actions, freshStamps) {
   const { matches, boss, qualified } = model;
   const done = matches.filter(m => m.place).length;
   const won = boss.wins > 0;
@@ -254,15 +256,16 @@ function drawSchedule(dialog, model, actions) {
     if (upcoming?.unlocked) actions.chapter(upcoming.number);
     else actions.back();
   };
-  drawRecords(dialog, model, done);
+  drawRecords(dialog, model, done, freshStamps);
 }
 
 /**
  * @param {HTMLDialogElement} dialog
  * @param {ReturnType<typeof import("../progression/shiftCups.js").getCupScreenModel>} model
  * @param {{play:(index:number)=>void, boss:(restart:boolean)=>void, difficulty:(value:string)=>void, back:()=>void, chapter:(number:number)=>void}} actions
+ * @param {string[]} [freshStamps]
  */
-export function renderCupScreen(dialog, model, actions) {
+export function renderCupScreen(dialog, model, actions, freshStamps = []) {
   if (!dialog.querySelector(".shift-board")) mount(dialog);
   const find = selector => /** @type {HTMLElement} */ (dialog.querySelector(selector));
   const changed = dialog.dataset.chapter !== String(model.chapter);
@@ -278,7 +281,7 @@ export function renderCupScreen(dialog, model, actions) {
   chapters.querySelector("span").textContent = number;
   difficulty.querySelector("span").textContent = DIFFICULTY[model.difficulty];
   difficulty.setAttribute("aria-label", `Difficulty, ${DIFFICULTY[model.difficulty]}`);
-  drawSchedule(dialog, model, actions);
+  drawSchedule(dialog, model, actions, freshStamps);
 
   function focus(target) {
     const ring = find(".gamepad-focused");

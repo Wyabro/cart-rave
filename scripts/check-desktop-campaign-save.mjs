@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
 import { _electron } from "playwright";
 
-const build = JSON.parse(await readFile(process.argv[2] ?? "release/FROZEN_COMPARISON.json", "utf8"));
+const build = JSON.parse(await readFile(process.argv[2] ?? "release/PT2_MERGED.json", "utf8"));
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-campaign-"));
 const dir = resolve(".diag-captures", "desktop-" + build.gitSha);
 await mkdir(dir, { recursive: true });
@@ -14,6 +14,13 @@ const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const room = "#cr-break-room[open]";
 const schedule = "#cr-cup-screen[open]";
+
+// The first Save / Load package kept its difficulty controls on the main sheet.
+async function openDifficulty(page) {
+  await page.waitForSelector(schedule);
+  const opener = page.locator(schedule + ' [data-panel="difficulty"]');
+  if (await opener.count()) await opener.click();
+}
 
 async function checkpoint(page) {
   const keys = ["cartRaveCupSaveA", "cartRaveCupSaveB"];
@@ -60,7 +67,7 @@ await launch(async page => {
   await page.locator("#cr-save-status").waitFor({ state: "hidden" });
   const initial = await checkpoint(page);
   const difficulty = initial.data.run.difficulty === "easy" ? "hard" : "easy";
-  await page.click(schedule + ' [data-panel="difficulty"]');
+  await openDifficulty(page);
   await page.evaluate(() => {
     // Sample visible frames, not two mutations in the same JS task.
     window.saveStates = [];
@@ -123,7 +130,7 @@ await launch(async page => {
 await launch(async page => {
   await page.click("#cr-cup-open");
   await page.click(room + " [data-station=schedule]");
-  await page.click(schedule + ' [data-panel="difficulty"]');
+  await openDifficulty(page);
   await page.waitForSelector(schedule + ' [data-cup-difficulty="' + saved.data.run.difficulty + '"][aria-pressed=true]');
   assert.deepEqual(await checkpoint(page), saved, "Restart changed campaign progress");
 });
