@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-27 at commit `44d5354d` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `b1940164`
+> Generated 2026-12-27 at commit `2238ce13` on `codex/dec27-wave`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `5af474d6`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -14,11 +14,11 @@ This browser snapshot contains historical checks. Use [PLAYTEST.md](../PLAYTEST.
 
 ## Mission
 
-PT2-FIX Stabilize the combined Windows build after the campaign menu, fridge and cargo changes
+PT2-FIX Stabilize the Match 5 finish, Blue Light Special and Checkout Rush
 
 ## Browser history · ACTIVE CARD
 
-Run the short Part-Time check. Keep Earl parked at Phase 2
+Check the Match 5 finish and Part-Time bot behavior. Keep Earl parked at Phase 2
 
 Browser queue history:
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…

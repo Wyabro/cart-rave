@@ -35,6 +35,6 @@ node scripts/classic-matrix.mjs .diag-captures/classic.jsonl 4 2
 node scripts/classic-matrix.mjs .diag-captures/classic.jsonl --report
 ```
 
-Codex self-review on `f69c3eb6` plus the candidate. The isolated Vite run passed the match index to `markCupRivals` in memory pending coordinator integration. All 28 rounds completed 9,000 steps. The Wayne control at seed 727 matched the repeat’s per-cart statistics, falls and scores. Earlier pilots with variable countdown length were discarded. Raw local evidence is in `.diag-captures/dec27-classic/.diag-captures/matrix.jsonl` and `stable-a.jsonl` from the parent repository.
+Codex self-review on `f69c3eb6` plus the candidate. The isolated Vite run passed the match index to `markCupRivals` in memory. An integrated smoke repeated seed 727 with the real call in roundLifecycle.js and matched both Wayne rows for that seed. All 28 rounds completed 9,000 steps. The Wayne control at seed 727 matched the repeat’s per-cart statistics, falls and scores. Earlier pilots with variable countdown length were discarded. Raw local evidence is in `.diag-captures/dec27-classic/.diag-captures/matrix.jsonl` and `stable-a.jsonl` from the parent repository.
 
-The eight focused suites passed 180 tests. Four regression replays passed, including 7,200 bot decisions. Chrome verified the existing Storerooms AI fixture for 1,200 steps. A human verdict on the curve and independent review remain open.
+The eight focused suites passed 180 tests. Four regression replays passed, including 7,200 bot decisions. Chrome verified the existing Storerooms AI fixture for 1,200 steps. Independent code review found no blockers in the match-index wiring, timing and replay capture. Wyatt’s verdict on the curve remains open.

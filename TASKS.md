@@ -4,7 +4,7 @@
 
 ## Next
 
-**PT2-WAVE · Active · Codex** | Outcome | Complete the parallel work that can proceed without a human playtest from `f69c3eb6`. | Owned files | Coordinator handles Break Room, shared files, board and Windows package. Separate branches own Classic diagnostics and progression, training, podium, cast, Night Shift shots, audio inventory, creator research and clips. PT2-MERGE and PT2-BAGUETTE remain with the existing writers. | Invariants | Preserve saves, Earl Phase 2, physics, selected difficulty, approved scenes and comparison packages. Keep Steam and marketing private. | Proof | Compare controlled scenarios, inspect visuals, run focused checks and integrated QA, then verify a separate local Windows package.
+**PT2-WAVE · Review · Codex.** Outcome | Private Windows candidate with campaign pacing, training, room, stage, models and cinematics. | Owned files | Coordinator integrated the gameplay branches, release evidence and desktop checks. | Invariants | Preserve Earl Phase 2, single save, selected tier, handling and earlier builds. | Proof | [Build, comparisons and remaining work](docs/planning/pt2-wave.md). Keep the proposed pace and art open for Wyatt.
 
 **PT2-MERGE · Active · Codex.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Baseline `52b7fc1d` passed 243 focused tests. Check the combined build, QA, driving, performance, desktop saves, navigation and visible changes.
 
@@ -46,9 +46,9 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
 | 5 | MODE-01 | Codex + Wyatt | Before expanding modes beyond the local Solo test, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Check the guest zone after a late room update. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
 
-**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. No purchase or publication is scheduled here.
+**In parallel · STEAM-01 · Wyatt.** Use the [private onboarding checklist](docs/planning/steam-onboarding.md). Arrange the second PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. No purchase or publication is scheduled here.
 
-**In parallel · MKT-01 · Wyatt + Codex.** Prepare 15 gameplay clips and a list of 25 creators now. Start the [free wishlist campaign](ROADMAP.md#free-steam-wishlist-campaign) when Coming Soon is public.
+**In parallel · MKT-01 · Wyatt + Codex.** Review [15 private Solo cuts](docs/planning/pt2-wave.md#private-edits) and the [25-creator shortlist](docs/planning/creator-shortlist.md). Start the [free wishlist campaign](ROADMAP.md#free-steam-wishlist-campaign) when Coming Soon is public.
 
 ### Arena graphics queue
 
@@ -131,18 +131,18 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | PT2-FREEZE | Codex · rendering | Review | Keep the prepared lights at zero through results. The High replay started after 23 ms vs 7,873 ms in Electron. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
 | PT2-RUSH | Checkout Rush chat | Review | One attacker per carrier near checkout on Part-Time. Cancel competing charges and delay follow-up attacks after a spill. Verify hits, bank attempts and theft during respawns in both chapters. |
 | PT2-RING | Blue Light chat | Review | One bot can reverse past the rim and drive through a crowd. Seeded Storerooms test displaced two rivals. Check frequency, moving hazards and defensive play in The Storerooms and Night Shift. |
-| PT2-CLASSIC | Codex | Ready | Compare Part-Time targeting, credited KOs and falls on Night Shift with Wayne vs Greg, then Sundial (24–0). Preserve the rooftop’s Blue Light fit. Decide on layout and chapter difficulty progression after repeated trials. |
+| PT2-CLASSIC | Codex | Review | [28 seeded rounds](docs/planning/pt2-classic.md) support keeping the roof. The proposed delay between ordinary decisions starts at +8% and reaches the selected pace in Match 5. Confirm progression separately from targeting. |
 | PT2-CARGO | Cargo chat | Active | [Parallel assignment](docs/planning/pt2-cargo-prompt.md) on `codex/pt2-cargo` from 3ea73047. Match custom cargo to load, spill and recovery for every NPC, including Kevin after copying. Check ordinary hits and KOs separately. |
 | PT2-BAGUETTE | Rendering | Ready | Rebuild the baguette against the original model. Compare it inside the basket and at the oversized spill scale. Coordinate shared grocery assets with PT2-CARGO. |
-| PT2-CAST | Rendering | Ready | Match default cart quality across the cast. Start with Greg and Earl’s blocky outlines, accessories and cargo. Compare driving, cinematic and podium views. |
-| PT2-FILM | Cinematics | Ready | Clarify Stakeout, replace both moustaches, show the disguise failing and the missed tug. Review Lockdown staging and story with Wyatt. Keep approved scenes intact. |
+| PT2-CAST | Rendering | Review | Greg and Earl have new accessory shapes, printed details and fewer triangles. Check driving, podium and cinematic continuity. |
+| PT2-FILM | Cinematics | Review | Greg loses the first moustache before replacing it. The red tug reaches the return bay. Greg approaches the gate before lockout. Review both cuts with sound. |
 | PT2-FRIDGE | Fridge chat | Active | [Parallel assignment](docs/planning/pt2-fridge-prompt.md) on `codex/pt2-fridge` from 3ea73047. Rebuild the staff fridge and preserve Dennis, the poster and the carton reveal. Check parked view, Free Drive and reset. |
-| PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Keep edits separate from the fridge work. |
+| PT2-ROOM | Rendering | Review | Karen and Wayne are out of the aisle. Hit papers and cans directly. Kevin, the temporary manager, complaint cues and vending toy remain. |
 | PT2-MENU | Menu chat | Active | Simplify chapter selection, difficulty and wording on `codex/pt2-menu`. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. |
 | PT2-SAVE | Codex + Wyatt | Passed | [Windows playtest](docs/planning/playtest-02.md#pt2-save) on December 27. Wyatt approved the menu, confirmed Load returned to the correct checkpoint and found the autosave indicator easy to see without distraction. |
-| PT2-PODIUM | Rendering and UI | Ready | Keep fourth place clear of the receipt across all arenas and screen shapes. Compare subtle tilt-shift and diffuse upright beams with a coordinated sweep. Keep all carts, labels and UI legible. |
+| PT2-PODIUM | Rendering and UI | Review | Receipt framing now checks the active camera offset. Softer beams stand upright. Six arenas and five layouts passed on High. Keep soft focus and moving lights as comparisons. |
 | PT2-ART | Rendering | Review | Recheck R15 first-orbit lettering, dark stands and stage edges, plus Sundial water and splash. Compare crowd concepts before replacement. Refine The Last Checkout register and tracks. Retain approved lighting and Red Rock Rim. |
-| PT2-TRAIN | Gameplay and UI | Ready | Check drift activation and advantage against normal turns and hops. Try repeated tap and charged boosts in training. Preserve boost feel, trails and manual release. |
+| PT2-TRAIN | Gameplay and UI | Review | [Two short and two full boosts](docs/planning/pt2-training.md) in either order. Practice shows drift and powered exits. Check first-time clarity and pace. |
 | PT2-EARL | Wyatt + Codex | Deferred | Parked by Wyatt at Phase 2. Poor attack pressure and unclear camera objective. Keep the checkpoint. When resumed, check both cameras, final knockout and ending. |
 | PLAYTEST-02 | Codex + Wyatt | Passed | Guided feedback collection complete on December 27. [Results and limits](docs/planning/playtest-02.md#closeout). Fixes and release checks tracked separately. |
 | CH1-EXT | Codex + Wyatt | Review | Follow the Chapter 1 order above. Record the approved package before invitations. |
