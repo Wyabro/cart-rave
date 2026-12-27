@@ -426,6 +426,7 @@ function disguise(kit, cast, id) {
 function returnDoor(kit) {
   const { group, world } = kit, { pad, steel, ink } = produceHardware(kit);
   const bay = group(world, -3.8, 0, -4.54);
+  bay.name = "Cart return bay";
   pad(bay, -1.13, 1.48, .94, 4.7, 2.96, .14, .04, ink);
   pad(bay, -1.13, 2.94, 0, 4.7, .17, 1.98, .035, steel);
   pad(bay, 1.21, 2.61, 0, .14, .64, 1.94, .035, 0x224851);
@@ -443,6 +444,7 @@ function tug(kit, cast, id) {
   const { world, group, own } = kit, { pad, pin, disc, part, pipe, steel, ink } = produceHardware(kit);
   if (id === "stakeout") returnDoor(kit);
   const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.75), paint = 0xd3202c;
+  root.name = "Recycling tug";
   const wheels = [];
   stock(kit, "tug", model => {
     const tires = model?.children.filter(part => /^Axle[1-4]$/.test(part.name));
