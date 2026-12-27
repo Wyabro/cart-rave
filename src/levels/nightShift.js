@@ -79,7 +79,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const tools = own(createEarlKit());
   const kit = { world, own, group, box, pass: 8, tools, signal: abort.signal, pending: [] };
   const { floor, doors, disposeRoof } = buildNightRoof(kit);
-  const checkpoint = buildCheckpointProps(kit, 8);
+  const checkpoint = buildCheckpointProps(kit, 8, id === "stakeout");
   buildTrafficCone(kit, world).position.set(-6.6, 0, 3.4);
 
   const outfits = looks(context.imitation ?? 5);
@@ -89,7 +89,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const base = group(world);
     cast[name] = { base, body: group(base, 0, 1, 0) };
   }
-  const greg = cast.greg && buildGregRig(kit, cast.greg, 8);
+  const greg = cast.greg && buildGregRig(kit, cast.greg, 8, scene.props?.includes("disguise"));
   const earl = cast.earl && buildEarlRig(kit, cast.earl, 8);
   if (cast.player) {
     box(cast.player.body, 0, .23, .96, 1.21, .27, .058, 0x162945);
