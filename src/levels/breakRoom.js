@@ -953,8 +953,246 @@ function drawMissingFruit(c){
   c.stroke();c.restore();
 }
 
+function fridgeNotice(c,w,h,missing) {
+  if(missing){
+    // The two pins in Late sit just inside this print at 48% scale.
+    c.translate(25,14);c.scale(.9,.9);
+    c.fillStyle="#10192b77";c.fillRect(5,6,w,h);
+    c.fillStyle="#17364b";c.fillRect(0,0,w,h);
+    c.fillStyle="#eddcb9";c.fillRect(10,10,w-20,h-20);
+    c.fillStyle="#c73a42";c.fillRect(32,65,w-64,99);
+    type(c,"MISSING",w/2,117,73,"#fff7db",w-100);
+    type(c,"DENNIS",w/2,234,64,"#232238",w-106);
+    drawMissingFruit(c);
+    type(c,"HAVE YOU SEEN ME?",w/2,627,39,"#832226",w-90);
+    c.fillStyle="#294359";
+    for(let i=0;i<5;i++)c.fillRect(85,692+i*16,335,6);
+  }else{
+    c.translate(257,180);c.rotate(-.043);
+    c.fillStyle="#10243880";c.fillRect(-161,-90,336,217);
+    c.fillStyle="#fff1c9";c.fillRect(-168,-100,336,217);
+    c.fillStyle="#c53938";c.fillRect(-155,-81,310,95);
+    type(c,"LUNCH",0,-28,76,"#fff2c8",274);
+    type(c,"STAFF ONLY",0,63,52,"#20334a",287);
+  }
+}
+
+function buildStaffFridge(root,kit,p) {
+  const {group,box,drum,lathe,art,decal,shadow}=kit;
+  const ink=0x162738, enamel=0x226474, rim=0x8cdacb, steel=0xc4d4dc, ivory=0xffefcb;
+  const red=0xdb453f, gold=0xffb83e;
+  const width=1.72, height=2.8, sill=.24, shut=sill+height/2;
+
+  // Keep the original bay and bump line. Recess the service face far enough
+  // behind x=-6.6 for the rear cart handle as well as the front basket.
+  const fridge=group(root,-7.39,0,-2.35,Math.PI/2-.36);
+  fridge.scale.z=.53;
+  fridge.name="Staff fridge";
+
+  function cabinet() {
+    shadow(fridge,0,.02,2.7,1.76);
+    // A folded enamel case, insulated liner and recessed toe kick.
+    box(fridge,ink,0,.1,.05,1.79,.2,.9,.04);
+    box(fridge,enamel,0,1.84,-.324,1.94,3.29,.42,.085);
+    // The full-depth compressor hood also carries the existing employee photo.
+    box(fridge,rim,0,3.334,.34,1.98,.433,1.72,.088);
+    box(fridge,ink,0,3.33,1.192,1.86,.36,.079,.038);
+    box(fridge,steel,0,3.136,1.2,1.82,.027,.062,.009);
+    box(fridge,enamel,0,3.33,1.23,1.8,.305,.03,.014);
+    decal(fridge,0,3.33,1.247,1.75,.268,(c,w,h)=>{
+      c.fillStyle="#103847";c.fillRect(0,0,w,h);
+      for(const x of [5,w-63]){
+        for(let i=0;i<3;i++){
+          c.fillStyle=["#fb654b","#ffbd45","#8fe8df"][i];c.fillRect(x,17+i*17,58,10);
+        }
+      }
+      type(c,"STAFF REFRESHMENTS",w/2,h*.53,48,"#fff2c3",366);
+    },true);
+    box(fridge,ink,0,3.118,.87,1.66,.031,.41,.011);
+    for(let i=-8;i<=8;i++)box(fridge,steel,i*.092,3.097,.87,.019,.015,.36);
+    // Evaporator vents and temperature dial above the top tray.
+    box(fridge,0x446270,0,2.931,.008,1.53,.185,.22,.042);
+    for(let i=0;i<3;i++)box(fridge,ink,-.13,2.884+i*.046,.119,1.115,.023,.018);
+    drum(fridge,ink,.567,2.931,.121,.081,.071,true);
+    drum(fridge,ivory,.567,2.931,.168,.066,.062,true);
+    box(fridge,red,.58,2.954,.206,.014,.049,.013).rotation.z=-.52;
+    // Cold light is baked into the liner. No extra lights on the room or carts.
+    decal(fridge,0,1.65,-.108,1.69,2.87,(c,w,h)=>{
+      const g=c.createLinearGradient(0,0,0,h);
+      g.addColorStop(0,"#234a5d");g.addColorStop(.16,"#79bbc4");g.addColorStop(.85,"#417d91");g.addColorStop(1,"#23394c");
+      c.fillStyle=g;c.fillRect(0,0,w,h);
+      for(let x=14;x<w;x+=22){
+        c.fillStyle="#133c542c";c.fillRect(x,0,8,h);
+        c.fillStyle="#d5ffff35";c.fillRect(x+8,0,2,h);
+      }
+    },true);
+    for(const side of [-1,1]){
+      box(fridge,enamel,side*.905,1.68,.153,.154,2.996,.818,.044);
+      box(fridge,rim,side*.818,1.66,.173,.03,2.82,.59);
+      box(fridge,ink,side*.895,1.655,.57,.157,2.88,.063,.019);
+      box(fridge,steel,side*.95,1.66,.588,.054,2.92,.062,.016);
+      box(fridge,0xd7fffa,side*.792,1.65,.36,.022,2.77,.042,0,"lamp");
+      for(const y of [.38,2.92])drum(fridge,ink,side*.947,y,.62,.014,.009,true);
+      art(fridge,"chips",side*.984,.64,.142,.67,.68,0xffffff,.56).rotation.y=side*Math.PI/2;
+      art(fridge,"scratch",side*.984,1.31,.142,.64,.45,0xffffff,.25).rotation.y=side*Math.PI/2;
+    }
+    // Return air passes through a recessed grille below the shutter pocket.
+    box(fridge,enamel,0,.185,.087,1.96,.238,.88,.045);
+    box(fridge,ink,0,.196,.697,1.79,.253,.027,.012);
+    for(const y of [.123,.174,.225,.276])box(fridge,steel,0,y,.716,1.68,.018,.039).rotation.x=.28;
+    for(const x of [-.57,0,.57])box(fridge,enamel,x,.196,.718,.032,.244,.04);
+    for(const side of [-1,1]){
+      box(fridge,enamel,side*.91,.193,.611,.075,.26,.215,.026);
+      for(let i=0;i<5;i++)box(fridge,ink,side*.984,.51+i*.067,-.04,.012,.032,.3);
+    }
+    if(p.garyDefeated){
+      // Gary's old impact mark follows the right guide, clear of the poster.
+      art(fridge,"chips",.95,2.72,.621,.051,.45,0xffffff,.98);
+      art(fridge,"scratch",.896,2.585,.605,.106,.228,0xffd3af,.88);
+      for(const [y,angle] of [[2.67,-.47],[2.612,.57],[2.55,-.31]]){
+        box(fridge,ink,.948,y,.621,.015,.076,.006).rotation.z=angle;
+      }
+    }
+  }
+
+  function stockShelves() {
+    for(const y of [.32,.995,1.976]){
+      // Raised rails and a rolled stainless lip keep the wire baskets on their runners.
+      box(fridge,0x598899,0,y-.046,.164,1.63,.037,.536);
+      for(let i=-6;i<=6;i++)box(fridge,steel,i*.122,y-.016,.163,.017,.025,.548);
+      for(const side of [-1,1])box(fridge,ink,side*.783,y-.041,.173,.054,.092,.56);
+      box(fridge,ink,0,y-.038,.443,1.63,.084,.053,.01);
+      box(fridge,steel,0,y-.003,.463,1.62,.03,.044,.012);
+      art(fridge,"fade",0,y-.138,-.104,1.62,.2,0x112844,.67,true).rotation.z=Math.PI;
+    }
+    // Keep the top tray empty once Dennis disappears.
+    box(fridge,ivory,0,1.998,.18,1.4,.047,.538,.021);
+    art(fridge,"blob",0,2.023,.205,1.26,.46,0x532820,.48).rotation.x=-Math.PI/2;
+    if(!p.dennisMissing){
+      const fruit=looseBanana(true);
+      fruit.name="Dennis";
+      fruit.position.set(.07,2.29,.22);
+      fruit.rotation.y=-.14;
+      fruit.scale.setScalar(1.40);
+      fridge.add(fruit);
+    }
+    // Bottom row of ring-pull cans, one missing. A few leftover lunches above.
+    for(const [x,color] of [[-.622,red],[-.322,red],[.278,gold],[.58,0x35afa0]]){
+      const can=group(fridge,x,.32,.16);
+      can.scale.z=1/fridge.scale.z;
+      lathe(can,color,0,0,0,[[0,0],[.109,0],[.134,.042],[.134,.411],[.114,.45],[0,.45]]);
+      drum(can,ivory,0,.208,0,.135,.114);
+      drum(can,color,0,.208,.133,.047,.008,true);
+      box(can,ivory,0,.208,.14,.024,.072,.006).rotation.z=-.52;
+      drum(can,steel,0,.457,0,.116,.021);
+      box(can,ink,0,.47,.038,.05,.009,.066,.004);
+      box(can,steel,0,.476,-.009,.039,.007,.069);
+    }
+    for(const side of [-1,1]){
+      const tub=group(fridge,side*.561,.995,.136);
+      for(let i=0;i<(side<0?1:2);i++){
+        const y=.247*i;
+        box(tub,ivory,0,y+.103,0,.383,.206,.39,.032);
+        box(tub,i?red:rim,0,y+.222,0,.411,.048,.417,.019);
+      }
+    }
+    // Three strips of dated masking tape share one transparent sheet.
+    decal(fridge,0,1.235,.334,1.44,.42,c=>{
+      for(const [day,x,y,angle] of [["MON",57,119,.09],["TUE",455,119,-.04],["FRI",455,31,-.1]]){
+        c.save();c.translate(x,y);c.rotate(angle);
+        c.fillStyle="#ffdf9f";c.fillRect(-44,-16,88,32);
+        type(c,day,0,2,25,"#202c48",76);
+        c.restore();
+      }
+    },false,512,false);
+    if(!p.garyDefeated)return;
+    const milk=group(fridge,0,.995,.205,-.12);
+    milk.name="Sunglasses milk";
+    const blue=0x258dc4;
+    box(milk,ivory,0,.331,0,.57,.662,.42,.014);
+    box(milk,blue,0,.117,0,.576,.193,.426,.008);
+    // Folded paper gable, crimp and a pair of wraparound shades.
+    kit.profile(milk,ivory,0,[[-.21,.65],[0,.823],[.21,.65]],.548,"paint");
+    for(const side of [-1,1]){
+      box(milk,blue,0,.74,side*.11,.58,.028,.282).rotation.x=side*.685;
+      box(milk,ink,.143*side,.47,.229,.261,.186,.054,.026);
+      box(milk,0x183456,.143*side,.46,.255,.217,.139,.019,.009);
+      box(milk,0x8ae3ee,.143*side-.038,.479,.266,.042,.088,.006).rotation.z=-.52;
+      box(milk,ink,.291*side,.533,.085,.031,.052,.319,.008);
+    }
+    box(milk,ink,0,.542,.237,.592,.052,.047,.012);
+    box(milk,ivory,0,.846,0,.576,.066,.03,.006);
+    decal(milk,0,.143,.215,.49,.188,(c,w,h)=>{
+      c.fillStyle="#136aa6";c.fillRect(0,0,w,h);
+      type(c,"MILK",w/2,h*.52,153,"#fff8df",446);
+    });
+  }
+
+  // A deep roll-down door keeps the narrow aisle clear. Batch its identical
+  // sections top to bottom so the grille can swallow whole slats in one draw.
+  function shutter(hardware) {
+    const slats=group(hardware);
+    const count=22, pitch=height/count;
+    for(let i=0;i<count;i++){
+      const y=height/2-(i+.5)*pitch;
+      box(slats,enamel,0,y,-.051,width,pitch,.09,.014);
+      for(const side of [-1,1])box(slats,rim,side*.792,y,-.006,.018,pitch-.022,.004);
+    }
+    kit.batch(slats);
+    const geo=slats.children[0].geometry;
+    const perSlat=geo.attributes.position.count/count;
+    return travel=>geo.setDrawRange(0,Math.ceil((height-travel)/pitch)*perSlat);
+  }
+
+  cabinet();
+  stockShelves();
+
+  // Late repositions this assembly as a paper poster and supplies its own glass
+  // at z=.627. Everything except the paper must disappear with Fridge hardware.
+  const door=group(fridge,0,shut,.631);
+  door.name="Fridge door";
+  const paper=decal(door,0,0,0,width,height,(c,w,h)=>fridgeNotice(c,w,h,p.garyDefeated),false,p.garyDefeated ? 1536 : 512,false);
+  const hardware=new THREE.Group();
+  hardware.name="Fridge hardware";
+  // The pull, rubber seal, end guides and magnets ride on the leading slat.
+  box(hardware,ink,0,1.425,-.051,1.764,.076,.112,.023);
+  box(hardware,rim,0,1.398,.008,1.75,.094,.092,.023);
+  box(hardware,steel,0,1.433,.048,1.65,.02,.023,.008);
+  for(const side of [-1,1]){
+    box(hardware,ink,side*.434,1.397,.073,.121,.093,.12,.025);
+    drum(hardware,steel,side*.434,1.397,.136,.048,.035,true);
+    drum(hardware,ink,side*.434,1.397,.156,.015,.008,true);
+    const x=side*(p.garyDefeated ? .666 : .422), y=p.garyDefeated ? 1.242 : 1.118;
+    drum(hardware,ink,x,y,.012,.068,.023,true);
+    drum(hardware,side<0?red:gold,x,y,.032,.058,.029,true);
+  }
+  drum(hardware,steel,0,1.397,.125,.038,.869).rotation.z=Math.PI/2;
+  drum(hardware,enamel,0,1.397,.125,.045,.62).rotation.z=Math.PI/2;
+  art(hardware,"scratch",.63,1.395,.056,.296,.073,0xffffff,.4);
+  kit.batch(hardware);
+  const feed=shutter(hardware);
+
+  function updateFridge(dt,elapsed,open) {
+    const target=open ? -1 : p.dennisMissing ? shut : .51;
+    const y=p.reducedMotion||!elapsed ? target : THREE.MathUtils.damp(door.position.y,target,9,dt);
+    if(y===door.position.y)return;
+    door.position.y=y;
+    // Feed the sheet into the slot without stretching the print or crossing the floor.
+    const travel=shut-y;
+    feed(travel);
+    paper.position.y=travel/2;
+    paper.scale.y=1-travel/height;
+    const map=paper.material.map;
+    if(map){
+      map.repeat.y=paper.scale.y;
+      map.offset.y=1-paper.scale.y;
+    }
+  }
+  return {door,hardware,updateFridge};
+}
+
 function staffCorner(root,kit,p) {
-  const {group,piece,box,drum,art,label,decal}=kit;
+  const {group,box,label}=kit;
   for(const {id,x,z} of staffParking) {
     const space=group(root,x,0,z);
     // Gary lost his office. He parks where Wayne used to.
@@ -969,76 +1207,7 @@ function staffCorner(root,kit,p) {
     tag.name=id+" parking";
   }
 
-  const fridge=group(root,-7.08,0,-2.35,Math.PI/2-.58);
-  fridge.name="Staff fridge";
-  box(fridge,ink,0,1.62,-.37,1.92,3.24,.45,.09);
-  box(fridge,0xa7e6ea,0,1.59,-.12,1.69,2.91,.07,.02,"lamp");
-  for(const side of [-1,1])box(fridge,cream,side*.91,1.63,.15,.105,3.21,.85,.04);
-  for(const y of [.17,.94,1.88,2.87,3.23])box(fridge,cream,0,y,.15,1.91,.109,.9,.025);
-  // A rounded crown, chrome hinges, a floor vent and years of cart knocks.
-  piece(fridge,new RoundedBoxGeometry(2.02,.34,.98,4,.16),cream,0,3.38,.08,"metal");
-  box(fridge,steel,0,3.36,.574,.5,.07,.02,.008);
-  for(const y of [.5,2.55]) drum(fridge,steel,.972,y,.57,.045,.24);
-  for(let i=-7;i<=7;i++) box(fridge,ink,i*.11,.065,.57,.052,.09,.03);
-  art(fridge,"chips",-.97,.66,.12,.86,.95,0xffffff,.85).rotation.y=-Math.PI/2;
-  art(fridge,"scratch",-.97,1.75,.12,.82,.9,0xffffff,.5).rotation.y=-Math.PI/2;
-  box(fridge,0x7e243c,0,3.05,.53,1.79,.3,.1,.018);
-  for(let i=-6;i<=6;i++) box(fridge,ink,i*.116,3.055,.595,.045,.16,.026);
-  for(let i=0;i<5;i++){
-    const x=-.63+.31*i;
-    box(fridge,i%2?mint:yellow,x,.52,.18,.253,.57,.38,.025);
-    box(fridge,cream,x,.54,.18,.27,.18,.39);
-  }
-  if (!p.dennisMissing) {
-    const fruit=looseBanana(true);
-    fruit.name="Dennis";
-    fruit.position.set(0,2.28,.36);
-    fruit.rotation.y=-.2;
-    fruit.scale.setScalar(1.54);
-    fridge.add(fruit);
-    label(fridge,0,1.885,.615,1.75,.25,"#183b54","#ffdd87","STAFF REFRESHMENTS",true);
-  }
-  if(p.garyDefeated) {
-    const milk=group(fridge,0,1,.24,-.08);
-    milk.name="Sunglasses milk";
-    box(milk,cream,0,.34,0,.59,.68,.435,.015);
-    box(milk,0x358aaf,0,.15,0,.599,.18,.445);
-    for(const side of [-1,1]) {
-      box(milk,0x368baf,0,.74,side*.116,.585,.042,.295).rotation.x=side*.58;
-      box(milk,ink,.145*side,.472,.239,.252,.16,.04,.033);
-      box(milk,mint,.145*side-.05,.502,.263,.063,.033,.01);
-    }
-    box(milk,ink,0,.51,.245,.58,.052,.035);
-    box(milk,cream,0,.839,0,.585,.052,.05);
-    for(let i=0;i<4;i++)box(fridge,ink,.78-i*.1,2.77-i*.16,.622,.03,.22,.02).rotation.z=i%2?.41:-.68;
-  }
-  // The fridge door slides down. Keep it separate from the static room batch.
-  const door=decal(fridge,0,1.45,.631,1.72,2.8,(c,w,h)=>{
-    c.fillStyle="#16606d";c.fillRect(0,0,w,h);
-    c.fillStyle="#17364b";c.fillRect(16,16,w-32,h-32);
-    c.fillStyle="#eddcb9";c.fillRect(32,32,w-64,h-64);
-    c.fillStyle="#c73a42";c.fillRect(48,65,w-96,99);
-    type(c,p.garyDefeated?"MISSING":"LUNCH",w/2,117,73,"#fff7db",w-114);
-    type(c,p.garyDefeated?"DENNIS":"STAFF ONLY",w/2,234,64,"#232238",w-106);
-    if(p.garyDefeated) {
-      drawMissingFruit(c);
-      type(c,"HAVE YOU SEEN ME?",w/2,627,39,"#832226",w-90);
-    }
-    for(let i=0;i<5;i++){
-      c.fillStyle="#294359";c.fillRect(85,692+i*16,335,6);
-    }
-  },false,p.garyDefeated?1536:512);
-  door.name="Fridge door";
-  // The frame and handle ride down with the door. Built apart from the static batch.
-  const hardware=new THREE.Group();
-  hardware.name="Fridge hardware";
-  for(const x of [-.875,.875]) box(hardware,steel,x,0,.012,.036,2.85,.03,.008);
-  for(const y of [-1.42,1.42]) box(hardware,steel,0,y,.012,1.786,.036,.03,.008);
-  drum(hardware,steel,-.775,-.12,.12,.036,1.04);
-  for(const y of [-.58,.34]) box(hardware,steel,-.775,y,.06,.07,.07,.12,.02);
-  for(const [x,y,tint] of [[.66,1.29,coral],[-.46,-1.22,mint],[.68,-1.19,yellow]]) drum(hardware,tint,x,y,.028,.075,.034,true);
-  art(hardware,"hands",.29,-1.27,.018,.48,.24).rotation.z=.07;
-  return {door,hardware};
+  return buildStaffFridge(root,kit,p);
 }
 
 // A continuous service counter canopy frames the four stations. Keep its
@@ -1922,7 +2091,7 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
     serviceProps(fixtures,kit,bin,toolcart,wetfloor);
     kit.batch(fixtures);
   }
-  const {door,hardware}=staffCorner(set,kit,p);
+  const {door,hardware,updateFridge}=staffCorner(set,kit,p);
   const {train,fallback}=buildLot(set,kit);
   train.removeFromParent();
   const attendant=new THREE.Group();
@@ -1961,7 +2130,6 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
     kit.batch(tray);
   }
   kit.batch(set);
-  kit.batch(hardware);
   door.add(hardware);
   set.add(microwave.rig);
   scene.add(train,attendant);
@@ -1987,8 +2155,7 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
   function update(dtSeconds,elapsedSeconds,open=false,lunchOpen=false) {
     if(disposed) return;
     microwave.update(dtSeconds,elapsedSeconds,lunchOpen);
-    const target=open ? -.5 : p.dennisMissing ? 1.45 : .51;
-    door.position.y=p.reducedMotion || !elapsedSeconds ? target : THREE.MathUtils.damp(door.position.y,target,9,dtSeconds);
+    updateFridge(dtSeconds,elapsedSeconds,open);
     const t=p.reducedMotion ? 0 : elapsedSeconds;
     const loop=t%29;
     const previousX=train.position.x;
