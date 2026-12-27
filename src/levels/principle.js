@@ -146,7 +146,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       staging?.portrait?.(renderer);
       world.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.noShadow)o.castShadow=true;});
     });
-  /** @returns {Record<string,number[]>} x, z, yaw and pitch for each cart */
+  /** @returns {Record<string,number[]>} x, z, yaw, pitch and optional lift height for each cart */
   function posesAt(s){
     return staging?staging.poses(s):{
       gary:[s.x,0,-Math.PI/2,s.pride+s.down],
@@ -163,12 +163,12 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     const center=samples?voiceCenter(shot,elapsed):null;
     const speaker=shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]?.toLowerCase();
     Object.keys(poses).forEach((id,i)=>{
-      const [x,z,yaw,pitch]=poses[id];
+      const [x,z,yaw,pitch,height=0]=poses[id];
       const actor=cast[id],heard=center!==null&&speaker===id;
       const [tip,roll]=weight?weight(id,s.t):[0,0];
       const breath=weight?Math.sin(clock*1.9+i*1.7):0;
       const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
-      actor.base.position.set(x,0,z);actor.base.rotation.y=yaw;
+      actor.base.position.set(x,height,z);actor.base.rotation.y=yaw;
       actor.body.rotation.x=-pitch-tip-nod-.0035*breath;
       actor.body.rotation.z=roll;
       actor.body.position.y=1+.005*breath;

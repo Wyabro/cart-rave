@@ -251,7 +251,6 @@ export function managerProps(kit,objects,context){
       const lift=id==="refrigeration"?s.lift:1;
       cold.scale.y=1;
       transport.update(s.elapsed,lift,steady,{phase:3});
-      cast.gary.base.position.y=cold.visible?.18*(id==="refrigeration"?s.rise:1):0;
       cold.position.z=s.z;
       sidePanels.visible=id==="manager"&&context.phase===2;
       pan.visible=inspection;

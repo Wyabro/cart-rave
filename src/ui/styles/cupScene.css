@@ -37,6 +37,8 @@
 }
 #cr-cup-scene b { margin-right: .65em; color: var(--color-cyan); font-size: .78em; letter-spacing: .06em; }
 #cr-cup-scene[data-shot="refrigeration"] .cs-title,
+#cr-cup-scene[data-shot="leave"] .cs-title,
+#cr-cup-scene[data-shot="wrongSide"] .cs-title,
 #cr-cup-scene[data-shot="manager"] .cs-title {
   top: 3%; bottom: auto; font-size: clamp(17px,3vw,6vh); max-width: 65%;
   background: #090513c9; padding-right: .3em;

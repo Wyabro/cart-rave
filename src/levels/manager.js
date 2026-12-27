@@ -35,7 +35,11 @@ function build(kit,context){
     ready:props?.ready,
     portrait:props?.portrait,
     lighting:props?.lighting,
-    poses(s){return {gary:[-2,s.z,Math.PI+s.yaw,s.pitch]};},
+    poses(s){
+      // Lift the cart before placing its floor shadow, including phase retries.
+      const rise=s.id==="refrigeration"?s.rise:s.id==="manager"&&context.phase===3?1:0;
+      return {gary:[-2,s.z,Math.PI+s.yaw,s.pitch,.18*rise]};
+    },
     acting(id,s){
       // The Phase 3 transport locks the casters behind its front tires.
       return {travel:s.z,glance:s.glance,adjust:s.adjust,toe:context.phase===3?0:s.toe};
