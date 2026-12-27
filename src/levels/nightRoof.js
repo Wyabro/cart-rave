@@ -135,8 +135,6 @@ export function buildNightRoof(kit) {
   wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, 0xbacde7);
   // Lit interior cab behind the doors so Karen, Player, and Kevin stand completely behind closed doors.
   wallBox(0, -.022, -2.8, 4.6, .04, 5.6, 0x8998ac);
-  for (const side of [-1, 1]) wallBox(side * 2.25, 1.85, -2.8, 0.12, 3.7, 5.6, 0xadbace);
-  wallBox(0, 1.85, -5.55, 4.6, 3.7, 0.12, 0x9199ab);
   box(shaft, 0, 3.65, -2.8, 4.6, 0.12, 5.6, 0x202b3d);
   box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material.emissive.setHex(0xffdfa6);
 
@@ -146,11 +144,34 @@ export function buildNightRoof(kit) {
   for (const d of doors) box(d, 0, 1.65, 0, 1.72, 3.3, 0.12, 0x263956);
   const lift = pass === 1 ? null : buildCupFreightElevator();
   if (lift) {
+    // Greg's reverse in Code Brown looks into the open cab. Keep the steel
+    // skin and controls from Freight Elevator, sized to the checkpoint shaft.
+    const steelWall = own(lift.backWall.material.clone());
+    steelWall.emissiveMap = steelWall.map;
+    steelWall.emissive.setHex(0xffda9a).multiplyScalar(.58);
+    for (const side of [-1, 1]) {
+      const wall = new T.Mesh(own(new T.BoxGeometry(.12, 3.7, 5.6)), steelWall);
+      wall.position.set(side*2.25, 1.85, -2.8);
+      shaft.add(wall);
+      pad(shaft, side*2.13, .76, -2.84, .12, .15, 5.12, .024, steel);
+      const tube = pad(shaft, side*1.9, 1.76, -5.42, .084, 2.77, .08, .02, 0xf1e7c8);
+      tube.material.emissive.setHex(0xffd7a5).multiplyScalar(.81);
+    }
+    const rear = new T.Mesh(own(new T.BoxGeometry(4.6, 3.7, .12)), steelWall);
+    rear.position.set(0, 1.85, -5.55);
+    shaft.add(rear);
+    const panel = lift.panel.group.clone();
+    panel.position.set(2.14, 1.54, -1.27);
+    panel.rotation.y = -Math.PI/2;
+    shaft.add(panel);
     for (const [i, leaf] of [lift.doors.left, lift.doors.right].entries()) {
       leaf.position.set(0, 0, 0.08);
       leaf.scale.set(1.06, 1.05, 1);
       doors[i].add(leaf);
     }
+  } else {
+    for (const side of [-1, 1]) wallBox(side * 2.25, 1.85, -2.8, .12, 3.7, 5.6, 0xadbace);
+    wallBox(0, 1.85, -5.55, 4.6, 3.7, .12, 0x9199ab);
   }
   // Paint the fluorescent spill on the wall instead of adding four lights.
   const glow = document.createElement("canvas");
