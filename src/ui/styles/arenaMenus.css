@@ -24,20 +24,6 @@ html:root {
     }
     #cr-title .cr-title-word + .cr-title-word { color:var(--action) }
     .cr-commandlist { gap:0; max-width:none; flex-direction:column; flex:none }
-    .cr-commandlist .cr-cmd {
-      margin:0; padding:0 1.2vw; gap:1em; height:clamp(44px,7.1vh,92px); min-height:0; flex:none;
-      border:0; border-bottom:1px solid var(--rule); border-radius:0; box-shadow:none;
-      background:none; color:var(--ink); transform:none !important;
-      &::before,&::after { content:none }
-      .cr-btn-label { color:inherit; font:400 clamp(16px,min(1.9vw,3.4vh),40px) var(--ui);
-        transform:none; text-shadow:none; letter-spacing:.01em }
-      &.is-selected { background:var(--action); color:var(--on-action) }
-      &.is-selected::after { content:""; position:static; margin-left:auto; background:currentColor;
-        width:1.4em; height:1.3em; clip-path:polygon(0 33%,48% 33%,48% 0,100% 50%,48% 100%,48% 67%,0 67%) }
-      &:is([data-cmd=customize],[data-cmd=challenges],[data-cmd=howto],[data-cmd=settings]) .cr-btn-label {
-        font-size:clamp(14px,min(1.4vw,2.45vh),28px);
-      }
-    }
     .cr-cmd-new,.cr-cmd-playing { color:inherit; background:none; transform:none; padding:0; font:700 12px var(--label) }
     .cr-right-rail { display:contents }
     :is(.cr-context,.cr-plate,.cr-join) {
@@ -191,9 +177,6 @@ html:root body.victory-podium #results-overlay {
     .results-btn { min-height:42px; padding:6px }
   }
 }
-html:root #cr-root {
-  .cr-commandlist .cr-cmd.is-selected:is(:focus-visible,.gamepad-focused) { outline-offset:-4px }
-}
 @media(max-width:1024px) {
   html:root #cr-root {
     .cr-content { padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)); gap:10px; overflow-x:hidden; justify-content:flex-start }
@@ -202,7 +185,6 @@ html:root #cr-root {
     .cr-hero { display:flex; margin:0; height:auto; max-width:none }
     #cr-title { width:100%; font-size:min(10vw,60px); margin:5px 0 14px; align-items:center }
     #cr-title::before,#cr-title::after,#cr-title .cr-title-word::after { display:none }
-    .cr-commandlist .cr-cmd { padding-inline:16px; height:clamp(44px,5.45vh,60px) }
     .cr-name-display { font-size:20px }
     .cr-stat-num { font-size:15px }
     .cr-context { padding-bottom:16px }
@@ -225,16 +207,14 @@ html:root #cr-root {
 }
 @media(max-width:760px) and (min-height:541px) {
   html:root #cr-customize-screen .lk-panel {
-    grid-template-rows:auto minmax(130px,26%) minmax(0,1fr) auto;
-    .lk-front { top:4px; left:4px; padding:3px }
-    .lk-front b { font-size:14px }
-    .lk-front #lk-state { font-size:9px }
-    .lk-header button { min-height:44px; font-size:clamp(10px,2.9vw,14px) }
+    grid-template-rows:auto minmax(192px,29%) minmax(0,1fr) auto;
+    .lk-header button { min-height:44px; padding-inline:3px; font-size:clamp(10px,2.9vw,14px) }
+    .lk-header svg { display:none }
     .lk-categories button { min-height:44px; font-size:clamp(9px,2.55vw,13px); text-transform:none }
     #lk-title { font-size:1.25em }
     .lk-unit>header { padding:0; border:0 }
     .lk-redacted,.lk-staff .cr-lk-item { padding:4px; font-size:11px }
-    .lk-turn { right:3px }
+    .lk-turn { right:3px; bottom:3px; gap:4px }
     .lk-turn button { min-height:44px }
     .lk-turn button[data-view-reset] { font-size:9px }
   }
@@ -277,7 +257,6 @@ html:root #cr-root {
     .cr-plate,.cr-join,.cr-context { grid-area:auto / 2 }
     .cr-stats { display:none }
     .cr-name-row { margin:0 }
-    .cr-commandlist .cr-cmd { height:44px }
     .cr-diff-row { margin-top:8px }
   }
 }
@@ -296,39 +275,62 @@ html:root #cr-root {
    Move the emphasis with the current command. Keep the original title canvas. */
 html:root {
   #cr-root {
-    background:linear-gradient(90deg,#07070eed, #0a0a1299 22%,transparent 44% 60%,#09091366 78%,#070710d9),
-      linear-gradient(#07071066,transparent 35% 50%,#0b0a12ca 90%,#030d15);
+    --shade-end:28%;
+    background:linear-gradient(90deg,#070710ed,#090910b8 var(--shade-end),transparent calc(var(--shade-end) + 19%),transparent 62%,#070710bb),
+      linear-gradient(#07071080,transparent 35% 50%,#090910cf 90%,var(--paper));
+    &:not([data-menu-page=home]) { --shade-end:41% }
     &:not(.cr-root--attract) { background:var(--paper) }
-    .cr-hero { left:5vw; bottom:7vh; width:27vw }
+    .cr-hero { left:5vw; bottom:max(7vh,var(--cr-hintbar-h,44px)); width:min(27vw,580px) }
     #cr-title {
       font:400 min(10.5vw,15vh)/.78 "Road Rage",var(--head);
-      letter-spacing:0; align-items:center; margin-bottom:4.5vh;
+      letter-spacing:0; align-items:center; margin-bottom:5vh;
       .cr-title-word + .cr-title-word { color:#ff49d0 }
       .cr-title-3d-host { display:block }
       &.cr-title--3d-active .cr-title-word { visibility:hidden; opacity:0 !important }
     }
+    .cr-commandlist {
+      --row:clamp(44px,7.6vh,100px);
+      --type:clamp(19px,min(2.04vw,3.8vh),44px);
+      --gutter:clamp(12px,1.3vw,30px);
+      --symbol:calc(var(--type) * .95);
+    }
     .cr-commandlist .cr-cmd {
-      padding:0 0 0 3vw; gap:.7em; border:0; color:#f6f5ff;
-      .cr-btn-label { font-size:clamp(18px,min(2.22vw,4vh),48px); font-weight:400 }
-      &[data-cmd="customize"] { margin-top:2.4vh }
-      &:is([data-cmd=customize],[data-cmd=challenges],[data-cmd=howto],[data-cmd=settings]) {
-        height:clamp(44px,5.9vh,80px);
-        .cr-btn-label { font-size:clamp(15px,min(1.55vw,2.8vh),32px) }
+      isolation:isolate; flex:none; min-height:0; height:var(--row); padding:0 var(--gutter);
+      margin:0; gap:.5em; border:0; border-radius:0; box-shadow:none;
+      background:none; color:var(--ink); transform:none !important;
+      font:400 var(--type)/1.1 var(--head); letter-spacing:0;
+      .cr-btn-inner { gap:var(--gutter) }
+      .cr-btn-label { color:inherit; font:inherit; transform:none !important; text-shadow:none; letter-spacing:0 }
+      svg {
+        width:var(--symbol); height:var(--symbol); fill:none; stroke:currentColor; stroke-width:2.2;
+        stroke-linecap:round; stroke-linejoin:round; flex:none;
       }
+      &[data-cmd=customize] { margin-top:2.4vh }
+      &:is([data-cmd=customize],[data-cmd=howto],[data-cmd=settings],[data-cmd=back],[data-cmd=quit]) {
+        height:max(44px,var(--row) * .8); font-size:max(16px,var(--type) * .76);
+        color:var(--muted);
+        svg { padding:calc(var(--symbol) * .09) }
+      }
+      /* The punched price tag tracks selection without shifting the text or hit area. */
       &.is-selected {
-        background:none; color:var(--action);
-        &::after { content:none }
-        &::before { content:""; position:absolute; left:.2vw; top:50%; color:var(--accent); width:1.85vw; height:1.55vw;
-          transform:translateY(-50%); opacity:1; background:currentColor;
-          clip-path:polygon(0 0,100% 50%,0 100%,24% 50%); }
-        .cr-btn-label { transform:scale(1.12) }
-        &.gamepad-focused,&:focus-visible { outline:0 !important }
+        color:var(--on-action);
+        &::before {
+          content:""; position:absolute; z-index:-1; inset:2px 0; pointer-events:none;
+          background:radial-gradient(circle at calc(100% - .86em) 50%,var(--paper) .13em,var(--action) calc(.13em + 1px));
+          clip-path:polygon(0 0,calc(100% - .78em) 0,100% 50%,calc(100% - .78em) 100%,0 100%);
+        }
+        &:is(:focus-visible,.gamepad-focused) { outline:0 !important }
       }
-      &:hover { outline:0; color:var(--action) }
+      &:hover { outline:0 }
+      &:hover:not(.is-selected) { color:var(--action) }
     }
     .cr-cmd-new { font-size:11px; letter-spacing:.09em; color:var(--accent); margin-left:1.25em }
-    .cr-hintbar { border:0; background:none; padding:1.6vh 4vw; letter-spacing:.055em }
-    .cr-hint-meta { color:#bab9cc }
+    .cr-hintbar {
+      border:0; background:none; padding:1.6vh 5vw; letter-spacing:.025em;
+      font:600 clamp(12px,.85vw,17px)/1.3 var(--label);
+    }
+    .cr-hint-keys .cr-key { font-family:var(--head); font-weight:400; border-radius:2px }
+    .cr-hint-meta { color:var(--muted); font-weight:400 }
     .cr-name-display { font-size:clamp(18px,1.6vw,34px); font-weight:400 }
     .cr-name-row { margin-top:0 }
     .cr-plate-btn,.cr-join-go,.cr-diff-btn {
@@ -366,17 +368,16 @@ html:root {
   }
   @media(max-width:1024px) {
     #cr-root {
-      background:linear-gradient(90deg,#080910f5, #08081159),linear-gradient(transparent 20%,#090910f7 68%);
+      background:linear-gradient(90deg,#080910e8,#08081159),linear-gradient(#09091066,transparent 28%,#090910cc 85%);
       .cr-hero { width:min(100%,570px) }
-      #cr-title { font-size:min(14vw,7vh); margin-bottom:1.5vh }
+      #cr-title { font-size:min(23vw,11vh); margin-bottom:4vh }
       #cr-title .cr-title-3d-host { inset-inline:0 }
-      .cr-commandlist .cr-cmd { padding-left:30px }
-      .cr-commandlist .cr-cmd.is-selected::before { width:19px; height:16px }
-      .cr-commandlist .cr-cmd[data-cmd=customize] { margin-top:.6em }
+      .cr-commandlist { --type:clamp(20px,min(6.2vw,4vh),32px); --row:clamp(44px,7.6vh,76px); --gutter:16px }
+      .cr-commandlist .cr-cmd[data-cmd=customize] { margin-top:2vh }
     }
   }
   @media(orientation:landscape) and (max-width:1024px) and (max-height:600px) {
-    #cr-root #cr-title { font-size:min(6vw,10vh) }
+    #cr-root #cr-title { font-size:min(6vw,11vh); margin-bottom:2vh }
   }
   /* Keep the scene rendered under the real overlay. Clear the previous controls. */
   body:has(#cr-customize-screen[aria-hidden="false"],#cr-cup-screen[open],
@@ -390,16 +391,16 @@ html:root {
       linear-gradient(#090910ed,transparent 38% 60%,#090910f7 90%);
     .lk-panel {
       background:none; --gutter:clamp(6px,1.3vh,18px);
-      .lk-heading h2 { font-size:min(3vw,5vh); letter-spacing:.025em }
+      .lk-heading h2 { font:400 min(4.2vw,7vh)/.95 "Road Rage",var(--head); letter-spacing:0 }
       .lk-stage,.lk-unit { background:none }
       .lk-front #lk-state { background:none; color:var(--accent) }
       .lk-header button,.lk-categories button,.lk-turn button,footer button { background:none }
-      button[aria-pressed=true] { color:var(--action); box-shadow:inset 0 -3px var(--accent); background:none }
+      button[aria-pressed=true] { color:var(--ink); box-shadow:inset 0 -3px var(--action); background:none }
       .lk-stamps button[aria-pressed=true],#cr-customize-done:enabled { background:var(--action); color:var(--on-action) }
       .lk-unit>header,.lk-info { border-color:var(--rule); border-width:1px }
       .lk-staff .cr-lk-item,.lk-redacted,.lk-grid .cr-lk-item { background:transparent }
       .lk-staff .cr-lk-item[aria-pressed=true],.lk-grid .cr-lk-item[aria-pressed=true] {
-        color:var(--action); background:#ff56cb0f; box-shadow:inset 0 -3px var(--accent);
+        color:var(--ink); background:#ff56cb0f; box-shadow:inset 0 -3px var(--action);
       }
       #cr-customize-pattern-row .cr-lk-item[aria-pressed=true] {
         outline:0; color:var(--action); background:none; box-shadow:none;
@@ -573,7 +574,7 @@ html:root {
       gap:clamp(9px,2vh,26px); --screen-pad-x:var(--edge);
     }
     .cr-screen-hd { flex-direction:row-reverse; align-items:center; justify-content:space-between; gap:8px }
-    .cr-screen-title { margin-right:auto }
+    .cr-screen-title { margin-right:auto; font-family:"Road Rage",var(--head) }
     .cr-screen-actions .cr-overlay-done { min-width:min(14vw,200px) }
     .cr-screen-kicker { display:none }
     #cr-challenges-kicker {
@@ -605,8 +606,8 @@ html:root {
     --edge:clamp(20px,5.6vw,146px);
     /* Keep the empty track distinct from both the scene and the cyan fill. */
     --slider-track:#727084;
-    background:linear-gradient(95deg,#090910f7,#090910c9 65%,#0e0d16b5),
-      linear-gradient(#07071066,#070710aa 72%,#070710ff);
+    background:linear-gradient(90deg,#090910f7,#090910dc 65%,#09091055),
+      linear-gradient(#07071066,transparent 48%,var(--paper));
     .cr-screen { gap:clamp(12px,2vh,34px); grid-template-rows:auto auto minmax(0,1fr) auto; padding-block:4dvh }
     .cr-settings-tabs {
       grid-row:2; display:flex; gap:clamp(4px,1vw,20px); min-width:0; border-bottom:1px solid var(--rule);
@@ -617,7 +618,7 @@ html:root {
         &[aria-selected=true] { color:var(--ink); border-color:var(--action) }
       }
     }
-    .cr-screen-title { font-size:clamp(36px,min(5vw,8vh),96px); letter-spacing:-.035em }
+    .cr-screen-title { font-size:clamp(42px,min(7vw,10vh),116px); letter-spacing:0; line-height:.95 }
     .cr-screen-panels {
       grid-row:3; display:block; padding:4px 1em 4px 4px; align-self:stretch;
     }
@@ -636,15 +637,16 @@ html:root {
     #cr-settings-ctl-hd { --symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M7 6h10q3 0 4 4l1 6q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-6q1-4 4-4ZM5 11h5M7.5 8.5v5M14 12h2m1-2h2'/%3E%3C/svg%3E") }
     /* The tab already names the panel. The controls card shows the active device here. */
     :is(#cr-settings-audio-hd,#cr-settings-gfx-hd,#cr-settings-privacy-hd) { display:none }
-    .cr-vol-row { min-height:clamp(34px,4.3vh,70px) }
+    .cr-vol-row { min-height:clamp(44px,6.5vh,88px) }
+    .cr-vol-label { width:18% }
     .cr-vol-track {
       background:linear-gradient(var(--slider-track) 0 0) center / 100% 8px no-repeat;
       &::after { width:10px; height:22px; background:var(--ink); box-shadow:0 0 0 2px var(--paper) }
     }
     /* Volume sync sets each fill color inline. Use one scale across all channels. */
     .cr-vol-fill { background:linear-gradient(var(--accent) 0 0) center / 100% 8px no-repeat !important }
-    .cr-vol-val { font-size:var(--text); min-width:2.65em }
-    .cr-settings-row { gap:8px; flex-wrap:wrap; min-height:42px }
+    .cr-vol-val { font-size:var(--small); min-width:3.2em; text-align:right; font-variant-numeric:tabular-nums }
+    .cr-settings-row { gap:8px; flex-wrap:wrap; min-height:clamp(42px,5.6vh,80px) }
     .cr-settings-row--rule { border-color:var(--rule); padding-top:6px }
     .cr-settings-chip, .cr-seg-chip {
       color:var(--ink); background:var(--field); min-height:40px; padding:6px 12px;
@@ -740,13 +742,18 @@ html:root {
       #cr-quality-seg { width:100% }
       .cr-settings-ctl-row { flex-wrap:wrap }
       .cr-screen { padding-block:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom)) }
-      .cr-screen-title { font-size:clamp(26px,5.5vh,40px) }
+      .cr-screen-title { font-size:clamp(32px,7vh,58px) }
       .cr-settings-row-lbl { min-width:0 }
       .cr-settings-row--rule .cr-settings-row-lbl { flex:1 1 120px }
       .cr-rumble-controls .cr-settings-chip { flex:1 0 100% }
       :is(#cr-settings-rumble-strength,#cr-blur-strength) { min-height:44px }
       .cr-settings-ctl-key kbd { padding-inline:6px }
       .cr-screen-actions button { min-height:44px }
+    }
+    @media(max-width:380px) {
+      --edge:14px;
+      .cr-settings-tabs button { padding-inline:2px; font-size:12px }
+      .cr-settings-range input { flex:1; min-width:0 }
     }
   }
 
@@ -897,8 +904,8 @@ html:root #esc-overlay {
     grid-area:1/1; align-items:start; align-self:end; flex-direction:column-reverse; gap:1.6vh;
   }
   .esc-title {
-    font:400 min(6.1vw,10dvh,116px)/.98 var(--head);
-    letter-spacing:-.04em; text-align:left; color:var(--ink);
+    font:400 min(7vw,11dvh,128px)/.95 "Road Rage",var(--head);
+    letter-spacing:0; text-align:left; color:var(--ink);
   }
   .esc-context {
     display:flex; align-items:center; gap:.7em; margin:0; color:var(--accent);

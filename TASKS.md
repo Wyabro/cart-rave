@@ -4,6 +4,8 @@
 
 ## Next
 
+**UI-CLARITY · Review · Codex.** Outcome | Make menu choices, player identity and live scores easier to read. Owned files | Arena menu, page and versus HUD styles, menu markup, UI checks and this board. Invariants | Keep the live arena, logo, cart, input routes, reduced motion, saves and scoring. Proof | Chrome and Electron input checks passed. Eight screens passed automated accessibility checks. High and Ultra drives and the Zanzibar performance runs logged no errors. Compare ten screens against `3188a116` on desktop and phone in `.diag-captures/ui-clarity/.diag-captures/compare.html`.
+
 **PT2-MERGE · Review · Codex + Wyatt.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo, baguette and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Windows `3188a116 / 9UYlrN9m` passed the [package checks](docs/planning/playtest-02.md#combined-windows-playtest). Use the [short Part-Time route](PLAYTEST.md#combined-windows-build) for human review.
 
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.

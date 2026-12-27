@@ -355,33 +355,57 @@
         <!-- One list, three pages. cart-rave-menu.js hides the rows whose data-page is not open. -->
         <nav class="cr-buttons cr-commandlist" id="cr-commandlist" aria-label="Main menu">
           <button class="cr-btn cr-cmd" id="cr-cup-open" data-cmd="campaign" data-page="home" aria-haspopup="dialog" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">CAMPAIGN</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v17H4zM8 2v4m8-4v4M4 9h16m-12 6 3 3 5-6"/></svg>
+              <span class="cr-btn-label">CAMPAIGN</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" data-cmd="solo-page" data-page="home" data-open="solo" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">SOLO</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h3l3 12h11m-13-9h16l-2 6H8"/><circle cx="9" cy="20" r="1.1"/><circle cx="18" cy="20" r="1.1"/></svg>
+              <span class="cr-btn-label">SOLO</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" data-cmd="online-page" data-page="home" data-open="online" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">ONLINE</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z"/></svg>
+              <span class="cr-btn-label">ONLINE</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" data-action="customize" data-cmd="customize" data-page="home" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">CUSTOMIZE</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h15v6H3zM18 6h3v6l-10 2v2m-2 0h4v6H9z"/></svg>
+              <span class="cr-btn-label">CUSTOMIZE</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" data-action="settings" data-cmd="settings" data-page="home" type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">SETTINGS</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+              <span class="cr-btn-label">SETTINGS</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" id="cr-quit" data-cmd="quit" data-page="home" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">QUIT</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>
+              <span class="cr-btn-label">QUIT</span>
+            </span>
           </button>
 
           <button class="cr-btn cr-cmd" id="cr-solo" data-action="solo" data-cmd="solo" data-page="solo" hidden type="button">
             <span class="cr-btn-inner"><span class="cr-btn-label">PLAY</span></span>
           </button>
           <button class="cr-btn cr-cmd" id="cr-quickplay" data-action="quickplay" data-cmd="quickplay" data-page="online" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">QUICKPLAY</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8L20 9h-7z"/></svg>
+              <span class="cr-btn-label">QUICKPLAY</span>
+            </span>
             <span class="cr-cmd-playing" id="cr-cmd-playing" hidden aria-live="polite"></span>
           </button>
           <button class="cr-btn cr-cmd" id="cr-friends" data-action="friends" data-cmd="friends" data-page="online" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">FRIENDS</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20a7 6 0 0 1 14 0M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5"/></svg>
+              <span class="cr-btn-label">FRIENDS</span>
+            </span>
           </button>
 
           <!-- Left and right change the focused row. LB and RB page the arena from anywhere. -->
@@ -440,10 +464,16 @@
           </div>
 
           <button class="cr-btn cr-cmd" data-action="howto" data-cmd="howto" data-page="solo" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">HOW TO PLAY</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.1"/></svg>
+              <span class="cr-btn-label">HOW TO PLAY</span>
+            </span>
           </button>
           <button class="cr-btn cr-cmd" data-action="back" data-cmd="back" data-page="solo online" hidden type="button">
-            <span class="cr-btn-inner"><span class="cr-btn-label">BACK</span></span>
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+              <span class="cr-btn-label">BACK</span>
+            </span>
           </button>
         </nav>
       </div>
@@ -740,10 +770,10 @@
           </div>
 
           <div class="cr-settings-row cr-blur-controls">
-            <label class="cr-settings-row-lbl" for="cr-blur-strength">MOTION BLUR <small id="cr-blur-status"></small></label>
+            <label class="cr-settings-row-lbl" for="cr-blur-strength"><span id="cr-blur-label">MOTION BLUR</span> <small id="cr-blur-status"></small></label>
             <input type="range" id="cr-blur-strength" min="0" max="100" step="5" value="75" />
             <output for="cr-blur-strength" id="cr-blur-value">75%</output>
-            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-blur-btn" aria-pressed="false" aria-label="Motion blur">
+            <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip" id="cr-blur-btn" aria-pressed="false" aria-labelledby="cr-blur-label cr-blur-btn" aria-describedby="cr-blur-status">
               <span class="cr-btn-inner"><span class="cr-btn-label">OFF</span></span>
             </button>
           </div>

@@ -45,11 +45,11 @@ try {
   await page.waitForFunction(()=>window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"));
   await page.focus("[data-cmd=solo-page]");
   if (style === "arena") await page.waitForSelector("#cr-root.cr-root--attract");
-  if (+width > 1024) await page.waitForSelector("#cr-menu-cart-holder:not(.cr-cart-preview-loading) canvas");
+  if (+width > 1024 && +height > 680) await page.waitForSelector("#cr-menu-cart-holder:not(.cr-cart-preview-loading) canvas");
   if (style === "arena" && +width > 1024) await page.waitForSelector("#cr-title-3d-host canvas");
   await page.waitForTimeout(1300);
   await shot("main");
-  if (style === "arena" && +width > 1024) {
+  if (style === "arena") {
     await page.focus('[data-cmd="customize"]');
     await shot("customize");
     await click("[data-cmd=solo-page]");
@@ -59,11 +59,21 @@ try {
     await shot("next");
     await click("#cr-arena-prev");
     await click('[data-cmd="back"]');
+    await click('[data-cmd="online-page"]');
+    await shot("online");
+    await click('[data-cmd="back"]');
     await page.waitForTimeout(1600);
   }
   await click('[data-cmd="customize"]');
   await page.waitForSelector("#cr-customize-cart-holder:not(.cr-cart-preview-loading) canvas");
   await shot("paint");
+  const name = await page.locator("#cr-name-display").boundingBox();
+  const text = await page.locator("#cr-name-text").evaluate(el => el.scrollWidth);
+  assert.ok(name && name.width + 1 >= text, "The Locker clipped Cart #128");
+  const player = await page.locator("#cr-player-card").boundingBox();
+  const preview = await page.locator(".lk-front").boundingBox();
+  assert.ok(player && preview && (player.x + player.width <= preview.x || player.y + player.height <= preview.y),
+    "The player controls cover the preview identity");
   await click('[data-tab="pattern"]');
   await click('[data-item="dots"]');
   await page.waitForTimeout(550);
