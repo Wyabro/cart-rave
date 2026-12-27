@@ -75,11 +75,11 @@ It uses the saved Solo difficulty or Medium on a fresh profile. Append
 This option requires the exact direct room ID `solo`. A menu start uses its own room ID and saved choice.
 Friends, Quickplay and Test Drive cannot select the prototype.
 
-1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays three. A bag stolen from the sole leader pays four. A full cart adds one point to the total.
+1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays two on Easy (Part-Time) and three on Medium and Hard. A bag stolen from the sole leader pays four on every difficulty. A full cart adds one point to the total.
 2. A host-credited ram spills half the victim's load, rounded up. The score at impact sets the price. Large cyan rings mark bags from the sole leader. Pink rings mark other spills, including a tie for first. Bags land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. A second spill replaces the old price and removes the full cart bonus.
 3. A fall costs the remaining load. A banked or lost bag returns after four seconds. Each delivery of one of the four bags nearest checkout moves its next pickup between the short route and a wider route. A fall or an abandoned spill keeps the current spot. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
 
-All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. The same contact and scoring rules apply on each difficulty. A bot with bags can take a short detour on the way to checkout. Scavengers take longer detours. An empty Lurker aims ahead of a carrier on Medium and Hard. All Hard bots can do this.
+All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. Players and bots earn the same points for the same load. A bot with bags can take a short detour on the way to checkout. Scavengers take longer detours. An empty Lurker aims ahead of a carrier on Medium and Hard. All Hard bots can do this.
 
 | Difficulty | Delay before targeting new stock or a spill | Minimum rival load for an empty bot to attack with boost | Loaded bot releases throttle above |
 |---|---|---|---|

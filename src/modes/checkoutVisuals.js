@@ -3,7 +3,7 @@ import { playSfx } from "../audioManager.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
-import { BAG_LIMIT, createCheckoutRush, DROP_SECONDS, isCheckoutPursued, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
+import { BAG_LIMIT, createCheckoutRush, DROP_SECONDS, isCheckoutPursued, EASY_STEAL_POINTS, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
 import { cartRaveCheckout } from "../levels/checkoutLayout.js";
 import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, priceTag, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
@@ -97,11 +97,11 @@ function makeMarkers(scene, state) {
   group.add(floor, sweep, sign, beam);
   // The register rings up the load. A spilled bag shows its price to a thief.
   const signs = new Map([[0, sign.material.map]]);
-  const prices = new Map([STEAL_POINTS, LEADER_STEAL_POINTS].map(n => [n, new THREE.SpriteMaterial({
+  const prices = new Map([EASY_STEAL_POINTS, STEAL_POINTS, LEADER_STEAL_POINTS].map(n => [n, new THREE.SpriteMaterial({
     map: priceTag(n), depthWrite: false, toneMapped: false,
   })]));
   const tags = bags.map(() => {
-    const tag = new THREE.Sprite(prices.get(STEAL_POINTS));
+    const tag = new THREE.Sprite(prices.get(state.stealPoints));
     tag.scale.set(1.5, 1.05, 1);
     tag.visible = false;
     group.add(tag);
@@ -337,7 +337,7 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
     const tag = markers.tags[i];
     tag.visible = bag.owner < 0 && bag.former >= 0 && bag.former !== slot && !bag.special;
     if (tag.visible) {
-      tag.material = markers.prices.get(bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS);
+      tag.material = markers.prices.get(bag.leaderDrop ? LEADER_STEAL_POINTS : state.stealPoints);
       tag.position.set(bag.x, 2.85, bag.z);
     }
     if (bag.owner >= 0 || (bag.former < 0 && bag.ready > state.time)) continue;

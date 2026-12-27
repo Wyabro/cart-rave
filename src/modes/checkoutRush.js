@@ -2,6 +2,7 @@
 // spill it. Restocking moves the same token to its next floor spot.
 export const BAG_LIMIT = 3;
 const PINEAPPLE_POINTS = 5;
+export const EASY_STEAL_POINTS = 2;
 export const STEAL_POINTS = 3;
 export const LEADER_STEAL_POINTS = 4;
 const PICKUP_RADIUS = 2.25;
@@ -22,13 +23,13 @@ export function isCheckoutPursued(state, index) {
   return state.slots[index]?.load > 0 && state.pursued === index && state.time - state.pursuitSince >= .12;
 }
 
-export function bagPoints(bag, time = 0) {
+export function bagPoints(bag, time = 0, stealPoints = STEAL_POINTS) {
   if (bag.special === "eggs") return 5;
   if (bag.special === "melon") return 4;
   if (bag.special === "mystery") return bag.prize;
   if (bag.special === "clearance") return time < bag.saleEnds ? 4 : 2;
   if (bag.pineapple) return PINEAPPLE_POINTS;
-  return bag.stolen ? (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) : 1;
+  return bag.stolen ? (bag.leaderDrop ? LEADER_STEAL_POINTS : stealPoints) : 1;
 }
 
 function distance2(a, b) {
@@ -69,6 +70,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   const state = {
     gates: trial === "gates" ? [{ x: 16, z: -5 }, { x: 5, z: -16 }] : null,
     blackout: trial === "blackout",
+    stealPoints: STEAL_POINTS,
     special, practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
     step, spill, target, nearestBag, bankValue, canRamBoost,
   };
@@ -143,6 +145,10 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     return nearest;
   }
 
+  function currentBagPoints(bag) {
+    return bagPoints(bag, state.time, state.stealPoints);
+  }
+
   // The HUD and the host price the same load. Steals never stack on a token.
   function bankValue(index) {
     const load = slots[index]?.load;
@@ -150,7 +156,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     let points = load === BAG_LIMIT ? 1 : 0;
     for (const bag of bags) {
       // The load already includes one base point per bag.
-      if (bag.owner === index) points += bagPoints(bag, state.time);
+      if (bag.owner === index) points += currentBagPoints(bag);
     }
     return points;
   }
@@ -347,6 +353,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   }
 
   function step(carts, dt, scores = null, difficulty = "medium") {
+    state.stealPoints = difficulty === "easy" ? EASY_STEAL_POINTS : STEAL_POINTS;
     state.time += dt;
     awards.length = 0;
     for (let i = 0; i < slots.length; i++) {
@@ -412,7 +419,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       bag.stolen = bag.former >= 0 && bag.former !== winner;
       if (!bag.stolen) bag.leaderDrop = false;
       if (bag.stolen) {
-        slot.steal = { from: bag.former, value: bag.special === "mystery" ? "?" : bagPoints(bag, state.time), time: state.time, x: bag.x, z: bag.z };
+        slot.steal = { from: bag.former, value: bag.special === "mystery" ? "?" : currentBagPoints(bag), time: state.time, x: bag.x, z: bag.z };
       }
       notify(slot, bag.special ? SPECIAL_LABELS.get(bag.special) : bag.leaderDrop ? "LEADER STEAL" : bag.stolen ? "BAG STOLEN" : "BAG COLLECTED", bag.stolen ? "steal" : "pickup");
       bag.former = -1;
@@ -422,7 +429,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       if (!slot.load || !slot.pos || distance2(slot.pos, checkout) > checkout.radius ** 2) continue;
       const points = bankValue(i);
       slot.delivered = true;
-      slot.receipt = { values: bags.filter(b => b.owner === i).map(b => bagPoints(b, state.time)), points, time: state.time };
+      slot.receipt = { values: bags.filter(b => b.owner === i).map(currentBagPoints), points, time: state.time };
       awards.push([i, points]);
       notify(slot, `BANKED +${points}`, "bank");
       for (const bag of bags) if (bag.owner === i) restock(bag, true);

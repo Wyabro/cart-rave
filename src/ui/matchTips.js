@@ -85,7 +85,7 @@ export function createMatchTips(matchIndex) {
   return { update, known };
 }
 
-export function tipText(tip, mode = "keyboard") {
+export function tipText(tip, mode = "keyboard", stealPoints = STEAL_POINTS) {
   const key = KEYS[mode] ?? KEYS.keyboard;
   switch (tip) {
     case "boost": return `Hold ${key.boost} to charge, then let go to ram`;
@@ -93,7 +93,7 @@ export function tipText(tip, mode = "keyboard") {
     case "hop": return `Press ${key.hop} to hop over a ram`;
     case "drift": return "Hop while turning to drift";
     case "bank": return "Bags only score at the green checkout";
-    case "steal": return `Ram a loaded cart. Stolen bags are worth ${STEAL_POINTS}`;
+    case "steal": return `Ram a loaded cart. Stolen bags are worth ${stealPoints}`;
     case "keep": return "Bank stolen bags before you get hit";
     default: return "";
   }
@@ -125,6 +125,6 @@ export function updateMatchTips(cup, round, carts, slot, rush, dt, now) {
     document.getElementById("hud")?.append(line);
   }
   const tip = tips.update(carts?.[slot], carts, round.scores?.[slot] ?? 0, rush, Math.min(dt, .1), now);
-  const text = settingsStore.getState().fightHints ? tipText(tip, getInputMode()) : "";
+  const text = settingsStore.getState().fightHints ? tipText(tip, getInputMode(), rush?.stealPoints) : "";
   if (line.textContent !== text) line.textContent = text;
 }

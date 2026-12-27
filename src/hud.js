@@ -26,7 +26,7 @@ import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
 import { updateFinishMusic } from "./audioManager.js";
-import { SPECIAL_LABELS, bagPoints, BAG_LIMIT, isCheckoutPursued, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
+import { SPECIAL_LABELS, bagPoints, BAG_LIMIT, isCheckoutPursued, LEADER_STEAL_POINTS } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1081,7 +1081,7 @@ function updateRushDisplay(rush, index, roster) {
   for (const bag of rush.bags) {
     if (bag.owner !== index) continue;
     const cell = cells[count++];
-    const value = bag.special === "mystery" ? "?" : String(bagPoints(bag, rush.time));
+    const value = bag.special === "mystery" ? "?" : String(bagPoints(bag, rush.time, rush.stealPoints));
     if (cell.dataset.value !== value) {
       if (!cell.dataset.value && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
         gsap.fromTo(cell, { scale: .8, y: 5 }, {
@@ -1155,13 +1155,13 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
   const recent = slot?.until > rush.time ? slot.message : "";
   let message = recent || (load ? "FILL CART FOR +1" : `${getActiveAiDifficulty().toUpperCase()} • RAM TO STEAL`);
   if (recent === "LEADER STEAL") message = `LEADER STEAL • ${LEADER_STEAL_POINTS} PTS`;
-  else if (recent === "BAG STOLEN") message = `STOLEN BAG • ${STEAL_POINTS} PTS`;
+  else if (recent === "BAG STOLEN") message = `STOLEN BAG • ${rush.stealPoints} PTS`;
   else if (load === BAG_LIMIT) message = "FULL CART +1";
   let goal = target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL";
   if (load) goal = `CHECKOUT +${rush.bankValue(index)}`;
   else if (target?.special) goal = SPECIAL_LABELS.get(target.special);
   else if (target?.former >= 0) goal = target.former === index
-    ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
+    ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : rush.stealPoints}`;
   const targeted = isCheckoutPursued(rush, index);
   if (rush.gates && !recent) message = "RED TOLL • LOSE 1 BAG";
   const special = rush.special;

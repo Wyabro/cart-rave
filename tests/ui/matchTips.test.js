@@ -53,6 +53,12 @@ it("follows a delivery with stealing, then banking the stolen bag", () => {
   expect(play(tips, 10, 0, rush)).toEqual([]);
 });
 
+it.each([2, 3])("teaches the round's %i-point steal price", stealPoints => {
+  const rush = { slots: [{ delivered: true }, { load: 1 }], stealPoints };
+  updateMatchTips({ id: "rush", matchIndex: 2 }, { phase: "running" }, carts, 0, rush, .1, 0);
+  expect(document.querySelector(".match-tip").textContent).toContain(`Stolen bags are worth ${stealPoints}`);
+});
+
 it("only teaches a first try and obeys the HINTS setting", () => {
   const run = (cup, phase = "running") => {
     for (let i = 0; i < 100; i++) updateMatchTips(cup, { phase }, carts, 0, null, .1, i * 100);

@@ -300,6 +300,24 @@ it("prices a rival's spilled bags and rings up the player's load", () => {
   expect(sign.material.map).toBe(plain);
 });
 
+it("uses the right sticker for each difficulty and leader drops after warm-up", () => {
+  const context = HTMLCanvasElement.prototype.getContext;
+  const paint = document.createElement("canvas").getContext("2d");
+  const labels = new Map();
+  vi.mocked(context).mockImplementation(function () {
+    return { ...paint, fillText: text => labels.set(this, text) };
+  });
+  prepareCheckoutVisuals(scene, null)();
+  const cart = { body: { translation: () => ({ ...state.bags[0].home, y: .6 }) } };
+  for (const [difficulty, leader, price] of [["easy", false, 2], ["easy", true, 4], ["medium", false, 3], ["hard", false, 3]]) {
+    state = createCheckoutRush(cartRaveCheckout());
+    state.step([null, cart], .1, null, difficulty);
+    state.spill(1, { x: 12, z: 4 }, [0, leader ? 1 : 0, 0, 0]);
+    const tag = draw().children.find(m => m.isSprite && m.visible && m.scale.x === 1.5);
+    expect(labels.get(tag.material.map.image)).toBe(`+${price}`);
+  }
+});
+
 it("handles null scenes and rebuilds warmed markers when switching trials", () => {
   expect(prepareCheckoutVisuals(null, null)).toBeNull();
   const finishPlain = prepareCheckoutVisuals(scene, null);

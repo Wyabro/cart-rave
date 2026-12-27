@@ -49,29 +49,31 @@ describe("Objective HUD", () => {
     });
   });
 
-  it("shows the actual delivery value before checkout and clears it on banking", () => {
+  it.each([["easy", 2], ["medium", 3], ["hard", 3]])("shows the %s steal price through banking", (difficulty, price) => {
     const layout = cartRaveCheckout();
     const rush = createCheckoutRush(layout);
     const cart = pos => ({ body: { translation: () => ({ ...pos, y: 0.6 }) } });
+    const step = (carts, dt = 0.1) => rush.step(carts, dt, null, difficulty);
     const view = () => {
       HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
       return [".hud-zone-sub", ".hud-zone-objective"].map(sel => document.querySelector(sel).textContent);
     };
     const here = { x: 20, z: 0 };
-    rush.step([null, cart(layout.homes[0])], 0.1);
+    step([null, cart(layout.homes[0])]);
     rush.spill(1, here);
-    rush.step([cart({ x: 17, z: 0 })], 0.3);
-    expect(view()[0]).toBe("STEAL FOR 3");
-    rush.step([cart(here)], 0.1);
-    expect(view()).toEqual(["CHECKOUT +3", "STOLEN BAG • 3 PTS"]);
-    for (const home of layout.homes.slice(1, 3)) rush.step([cart(home)], 0.1);
-    expect(view()).toEqual(["CHECKOUT +6", "FULL CART +1"]);
-    expect([...document.querySelectorAll(".rush-bags span")].map(n => n.textContent)).toEqual(["+3", "+1", "+1"]);
-    expect(document.querySelector(".rush-steal").textContent).toContain("P2");
-    rush.step([cart(layout.checkout)], 0.1);
-    expect(view()).toEqual(["GRAB A BAG", "BANKED +6"]);
-    expect(document.querySelector(".rush-receipt").textContent).toContain("BANKED +6");
-    rush.step([cart(layout.homes[3])], .15);
+    step([cart({ x: 17, z: 0 })], 0.3);
+    expect(view()[0]).toBe(`STEAL FOR ${price}`);
+    step([cart(here)]);
+    expect(view()).toEqual([`CHECKOUT +${price}`, `STOLEN BAG • ${price} PTS`]);
+    for (const home of layout.homes.slice(1, 3)) step([cart(home)]);
+    const total = price + 3;
+    expect(view()).toEqual([`CHECKOUT +${total}`, "FULL CART +1"]);
+    expect([...document.querySelectorAll(".rush-bags span")].map(n => n.textContent)).toEqual([`+${price}`, "+1", "+1"]);
+    expect(document.querySelector(".rush-steal").textContent).toContain(`P2   •   BAG ${price}`);
+    step([cart(layout.checkout)]);
+    expect(view()).toEqual(["GRAB A BAG", `BANKED +${total}`]);
+    expect(document.querySelector(".rush-receipt").textContent).toContain(`BANKED +${total}`);
+    step([cart(layout.homes[3])], .15);
     view();
     expect(document.querySelector(".rush-receipt").hidden).toBe(false);
     HUD.setHudZone(null);

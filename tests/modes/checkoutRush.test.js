@@ -4,6 +4,7 @@ import { createCheckoutRush, BAG_LIMIT } from "../../src/modes/checkoutRush.js";
 import { cartRaveCheckout } from "../../src/levels/checkoutLayout.js";
 import { applyRammingImpulse } from "../../src/simulation.js";
 import { resolveNpcChargeHold } from "../../src/bots/boost.js";
+import { getActiveAiDifficulty, setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import { cargoFillLevelFor } from "../../src/physics/spill.js";
 import { gameStore, setRoundPhase } from "../../src/stores/gameStore.js";
 import { getActiveRulesetId } from "../../src/modes/ruleset.js";
@@ -89,6 +90,28 @@ describe("Checkout Rush ownership", () => {
     rush.step([null, null, cart(pos)], 0.3);
     expect(rush.bankValue(2)).toBe(3);
   });
+
+  it.each([["easy", 2], ["medium", 3], ["hard", 3]])(
+    "prices ordinary and leader steals together on %s from pickup to receipt", (difficulty, ordinary) => {
+      const rush = fresh();
+      const step = (carts, seconds = dt) => rush.step(carts, seconds, null, difficulty);
+      const here = { x: 21, z: 0 };
+      step([null, cart(layout.homes[0], 1)]);
+      rush.spill(1, here, [4, 4, 0, 0]);
+      step([cart(here)], 0.3);
+      expect(rush.slots[0].steal).toMatchObject({ from: 1, value: ordinary });
+      expect(rush.bankValue(0)).toBe(ordinary);
+      step([cart(here), cart(layout.homes[1], 1)]);
+      rush.spill(1, here, [4, 5, 0, 0]);
+      step([cart(here)], 0.3);
+      expect(rush.slots[0].steal).toMatchObject({ from: 1, value: 4 });
+      step([cart(layout.homes[2])]);
+      const points = ordinary + 4 + 1 + 1; // Both steals, one stock bag and the full-cart bonus.
+      expect(rush.bankValue(0)).toBe(points);
+      expect(step([cart(layout.checkout)])).toEqual([[0, points]]);
+      expect(rush.slots[0].receipt).toMatchObject({ values: [ordinary, 4, 1], points });
+    },
+  );
 
   it("pays four for three ordinary bags only when the cart reaches checkout", () => {
     const rush = fresh();
@@ -469,7 +492,7 @@ describe("Checkout Rush register approaches", () => {
     expect(boosts()).toEqual([2]);
   });
 
-  it("still lets Easy bots steal and bank both drops during the carrier's respawn", () => {
+  it("pays an Easy bot four points for two ordinary steals during respawn", () => {
     const { rush, carts, step } = approach();
     expect(rush.spill(0, carts[0].pos)).toBe(2);
     carts[0].respawnAtMs = 1000;
@@ -477,8 +500,10 @@ describe("Checkout Rush register approaches", () => {
     Object.assign(carts[2].pos, { x: drop.x, z: drop.z });
     step(0.2);
     expect(rush.slots[2].load).toBe(2);
+    expect(rush.bankValue(2)).toBe(4);
     Object.assign(carts[2].pos, layout.checkout);
-    expect(step()).toEqual([[2, 6]]);
+    expect(step()).toEqual([[2, 4]]);
+    expect(rush.slots[2].receipt.values).toEqual([2, 2]);
   });
 
   it.each(["medium", "hard"])("keeps %s pursuit, boosts and follow-ups intact", difficulty => {
@@ -534,6 +559,22 @@ describe("local Solo round", () => {
     stepCheckoutRush([cart(layout.checkout), bot], dt);
     expect(getCheckoutRush().chaser).toBe(-1);
     expect(bot.aiNextDecisionMs).toBe(950);
+  });
+
+  it("uses the active Easy steal price when the host awards the delivery", () => {
+    const previous = getActiveAiDifficulty();
+    try {
+      setActiveAiDifficulty("easy");
+      start();
+      stepCheckoutRush([cart(layout.homes[0])], dt);
+      onCheckoutRam(0, { x: 21, z: 0 });
+      stepCheckoutRush([null, cart(getCheckoutRush().bags[0], 1)], 0.3);
+      expect(gameStore.getState().roundScores[1]).toBe(0);
+      stepCheckoutRush([null, cart(layout.checkout, 1)], dt);
+      expect(gameStore.getState().roundScores[1]).toBe(2);
+    } finally {
+      setActiveAiDifficulty(previous);
+    }
   });
 
   it("uses a real host ram once, ignores prediction, and starts a clean rematch", () => {
