@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { beginCinematicPodium, initCameraFollow, updateCinematicPodium } from "../../src/camera.js";
+import { beginCinematicPodium, initCameraFollow, PODIUM_WINNER_CAM_MS, updateCinematicPodium } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 import { rankPodiumSlots } from "../../src/scoring/podiumOrder.js";
 import { createVictoryPodium } from "../../src/effects/victoryPodium.js";
@@ -142,6 +142,11 @@ describe("Top of the World", () => {
       for (let i = 0; i < points.count; i += 4) {
         const base = new THREE.Vector3().fromBufferAttribute(points, i)
           .lerp(new THREE.Vector3().fromBufferAttribute(points, i+1), .5);
+        const tip = new THREE.Vector3().fromBufferAttribute(points, i+2)
+          .lerp(new THREE.Vector3().fromBufferAttribute(points, i+3), .5);
+        expect(tip.x).toBeCloseTo(base.x);
+        expect(tip.z).toBeCloseTo(base.z);
+        expect(tip.y).toBeGreaterThan(base.y);
         const local = deck.worldToLocal(glow.localToWorld(base));
         expect(Math.abs(local.x)).toBeGreaterThan(1.4);
         expect(Math.abs(local.z)).toBeGreaterThan(1.2);
@@ -247,21 +252,41 @@ describe("Top of the World", () => {
     expect(playPodiumCannon).not.toHaveBeenCalled();
   });
 
-  it.each([9 / 16, 1, 16 / 9, 32 / 9])("reserves room for results and restores the lens at %f", aspect => {
-    camera.aspect = aspect;
-    podium = createVictoryPodium(scene, camera, "slickrockDivide", 1, 0);
-    podium.update(3500, false, carts, slots, scores);
-    camera.updateMatrixWorld();
-    for (const column of stage().children) {
-      const p = column.localToWorld(new THREE.Vector3(0, 1.217, 0)).project(camera);
-      expect(Math.abs(p.x)).toBeLessThan(.97);
-      expect(Math.abs(p.y)).toBeLessThan(.97);
-      if (aspect > 1.1) expect(p.x).toBeLessThan(.32);
-      else expect(p.y).toBeGreaterThan(.1);
-    }
-    podium.dispose();
-    expect(camera.view?.enabled).toBe(false);
-    expect(camera.aspect).toBeCloseTo(aspect);
+  it.each(["rooftop", "backrooms", "classicRecord", "zanzibar", "slickrockDivide", "lastCheckout"])(
+    "keeps the entire lineup clear of the first receipt frame and after resize on %s", arena => {
+      podium = createVictoryPodium(scene, camera, arena, 1, 3);
+      for (const aspect of [16 / 9, 9 / 16, 1, 1.1, 4 / 3, 32 / 9]) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+        podium.update(PODIUM_WINNER_CAM_MS, false, carts, slots, scores);
+        camera.updateMatrixWorld();
+        stage().updateMatrixWorld();
+        // Include both outer edges of each nameplate and the full deck, not just the cart center.
+        const frame = new THREE.Box3();
+        for (const column of stage().children) {
+          const deck = column.getObjectByName("podium-deck");
+          frame.union(new THREE.Box3().setFromObject(deck).applyMatrix4(camera.matrixWorldInverse)
+            .applyMatrix4(camera.projectionMatrix));
+          frame.expandByPoint(column.localToWorld(new THREE.Vector3(0, 1.217, 0)).project(camera));
+        }
+        expect(frame.min.x).toBeGreaterThan(-1);
+        expect(frame.max.x).toBeLessThan(aspect > 1.1 ? .24 : 1);
+        expect(frame.min.y).toBeGreaterThan(aspect > 1.1 ? -1 : .1);
+        expect(frame.max.y).toBeLessThan(1);
+      }
+      podium.dispose();
+      expect(camera.view?.enabled).toBe(false);
+      expect(camera.aspect).toBeCloseTo(32 / 9);
+    },
+  );
+
+  it("restores the receipt framing after a lens reset without changing the field of view", () => {
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, 3);
+    podium.update(500, true, carts, slots, scores);
+    const projection = camera.projectionMatrix.clone();
+    camera.clearViewOffset();
+    podium.update(620, true, carts, slots, scores);
+    expect(camera.projectionMatrix.equals(projection)).toBe(true);
   });
 
   it("pins the sudden-death winner, breaks other ties by slot and handles a draw", () => {

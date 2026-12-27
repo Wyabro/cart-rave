@@ -35,7 +35,7 @@ export function desktopNotices(dist) {
   const sections = [
     "Cart Clash | Third-party notices for the desktop client and optional components",
     "See the accompanying Electron license and LICENSES.chromium.html.",
-    "Audio excerpts (CC0)\nCartoon_boing.aif by vrodge, trimmed and leveled\nhttps://freesound.org/people/vrodge/sounds/119518/\nWind light desert day steady eerie with crickets by kyles, excerpted and crossfaded\nhttps://freesound.org/people/kyles/sounds/454361/",
+    "Audio excerpts (CC0)\nCartoon_boing.aif by vrodge, trimmed and leveled\nhttps://freesound.org/people/vrodge/sounds/119518/\nWind light desert day steady eerie with crickets by kyles, excerpted and crossfaded\nhttps://freesound.org/people/kyles/sounds/454361/\nMetal_04.wav by Q.K., converted to Opus\nhttps://freesound.org/people/Q.K./sounds/56254/",
   ];
   function append(label, file) {
     const body = read(file);

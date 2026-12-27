@@ -96,16 +96,39 @@ describe("break room drive", () => {
     drive.dispose();
   });
 
-  it.each(["wayne","karen"])("scatters only %s's props on impact", owner => {
+  it.each([[2.84, .1], [4.62, -2.04]])("lets the cart cross the vacated space at %s", (x,z) => {
+    const {drive,advance}=room({chapter:1});
+    Object.assign(drive.step(0,{}),{x,z:z+2,yaw:0});
+    const end=advance(90,1);
+    expect(end.z).toBeLessThan(z-.75);
+    expect(end.notice).toBe("");
+    drive.dispose();
+  });
+
+  it("keeps Kevin and the Chapter 2 Gary separate from the vending toy", () => {
+    expect(staffParking(1).map(s=>s.id)).toEqual(["kevin"]);
+    expect(staffParking(2).map(s=>s.id)).toEqual(["kevin","gary"]);
+    const {drive,advance}=room({chapter:2});
+    Object.assign(drive.step(0,{}),{x:2.84,z:2.1,yaw:0});
+    expect(advance(40,1)).toMatchObject({notice:"TEMPORARY MANAGEMENT",miniGary:false});
+    drive.dispose();
+  });
+
+  it.each(["wayne","karen"])("scatters only %s's props on direct impact", owner => {
     const scene = new Scene();
-    const toys = ["wayne","karen"].map(id=>({owner:id,mesh:new Group(),loose:false,h:.15,r:.15}));
-    const drive=createBreakRoomDrive(scene,{completed:0,wins:0,reducedMotion:false},toys);
-    const space=staffParking.find(s=>s.id===owner);
+    const toys = ["wayne","karen","wayne","karen"].map(id=>{
+      const mesh=new Group();
+      mesh.position.set(...(id==="wayne" ? [3.82,.17,.25] : [5.76,.06,-1.81]));
+      return {owner:id,mesh,loose:false,h:.15,r:.15};
+    });
+    const drive=createBreakRoomDrive(scene,{completed:4,wins:0,reducedMotion:false},toys);
+    const {x,z}=toys.find(t=>t.owner===owner).mesh.position;
     const state=drive.step(0,{});
-    Object.assign(state,{x:space.x,z:space.z+2,yaw:0});
-    for(let i=0;i<4;i++) drive.step(.1,{throttle:1});
-    expect(toys.filter(t=>t.loose).map(t=>t.owner)).toEqual([owner]);
-    expect(Math.hypot(state.x-space.x,state.z-space.z)).toBeGreaterThanOrEqual(1.33);
+    Object.assign(state,{x,z:z+2,yaw:0});
+    for(let i=0;i<6;i++) drive.step(.1,{throttle:1});
+    expect(toys.filter(t=>t.loose).map(t=>t.owner)).toEqual([owner,owner]);
+    expect(state.notice).toBe(owner==="karen" ? "COMPLAINT FILED" : "CLEANUP ON AISLE THREE");
+    expect(state.z).toBeLessThan(z);
     drive.dispose();
   });
 

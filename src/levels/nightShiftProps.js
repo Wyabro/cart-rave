@@ -9,7 +9,6 @@ import { prefetchPreviewCartGltf } from "../ui/cartPreviewGltf.js";
 import { buildCartReturn } from "./cartReturn.js";
 import { createGaryPeel } from "../modes/garyPeel.js";
 import { createNightRig, createSecurityCamera } from "../modes/earlRig.js";
-import { looseMustache } from "../carts/cupCast.js";
 import { breakRoomRecording, breakRoomStill, prepareSecurityFrames, recording, securityCart } from "./securityCamera.js";
 
 const DIM = "#2c8a5d", BACK = "#081c14";
@@ -323,7 +322,6 @@ function sensors(kit) {
 function hideout(kit) {
   const { world, group, own } = kit, { pad, pipe, part, steel, ink } = produceHardware(kit);
   const box = group(world, 1.98, 0, -2.3);
-  box.rotation.y = Math.PI + .3;
   for (const s of [-1, 1]) pad(box, s*1.08, .42, 0, .05, .84, 2.6, .012, 0xb8803f);
   pad(box, 0, .42, -1.31, 2.2, .84, .05, .012, 0xc98f51);
   pad(box, 0, .42, 1.31, 2.2, .84, .05, .012, 0xb8803f);
@@ -332,12 +330,12 @@ function hideout(kit) {
     flap.rotation.z = -s*.5;
   }
   plaque(kit, box, 0, .42, -1.342, 1.7, .5, ["NOT GREG"], "#c98f51", "#21170c", Math.PI, .05);
-  const sign = group(world, 3.75, 0, -1.55);
+  const sign = group(world, 5.4, 0, -1.15);
   sign.rotation.y = -.28;
   pad(sign, 0, .75, 0, .08, 1.5, .08, .02, steel);
   pad(sign, 0, .05, 0, .62, .1, .5, .03, ink);
   plaque(kit, sign, 0, 1.5, .045, 1.3, .66, ["PLEASE IGNORE", "THIS AREA"], "#fff3cf", "#8d1f2a", 0, .16);
-  const plant = group(world, .42, 0, -1.55);
+  const plant = group(world, -.06, 0, .27);
   stock(kit, "plant", model => {
     if (model) {
       model.scale.set(1.08, 1.46, .96);
@@ -358,32 +356,95 @@ function hideout(kit) {
   });
   return { pose(s) {
     // The box goes where he goes. The plant did not agree to this.
-    const [x, z] = s.poses.greg;
+    const [x, z, yaw] = s.poses.greg;
     box.position.set(x, 0, z);
+    box.rotation.y = yaw;
     plant.rotation.z = s.still ? 0 : .012*Math.sin(s.t*1.7);
   } };
 }
 
-/** The backup mustache goes on over the first one. */
-function spare(kit, cast) {
-  const mesh = looseMustache();
-  kit.own(mesh.geometry);
-  kit.own(mesh.material.map);
-  kit.own(mesh.material);
-  mesh.scale.setScalar(.9);
-  cast.greg.body.add(mesh);
+/** A drooping brush and a waxed handlebar. Both are two pieces of cut felt. */
+function disguise(kit, cast, id) {
+  const { group, own } = kit;
+  function pair(curled) {
+    const pivot = group(cast.greg.body, 0, .062, -1.09);
+    const lobe = new T.Shape();
+    lobe.moveTo(-.008, -.002);
+    if (curled) {
+      lobe.bezierCurveTo(.065, .132, .215, -.002, .326, .005);
+      lobe.bezierCurveTo(.49, .022, .385, .147, .355, .084);
+      lobe.bezierCurveTo(.366, .2, .525, .154, .493, .022);
+      lobe.bezierCurveTo(.442, -.158, .17, -.107, .03, -.034);
+    } else {
+      lobe.bezierCurveTo(.092, .117, .342, .069, .408, -.128);
+      lobe.lineTo(.343, -.098);
+      lobe.lineTo(.363, -.138);
+      lobe.bezierCurveTo(.218, -.077, .107, -.084, .006, -.021);
+    }
+    lobe.closePath();
+    const geo = own(new T.ExtrudeGeometry(lobe, {
+      depth: .043, bevelThickness: .018, bevelSize: .009, bevelSegments: 4, curveSegments: 16,
+    }));
+    const cloth = own(new T.MeshStandardMaterial({ color: curled ? 0x9f421c : 0x512916, roughness: .79 }));
+    const trim = own(new T.MeshStandardMaterial({ color: curled ? 0xe78943 : 0x99502a, roughness: .85 }));
+    for (const side of [-1, 1]) {
+      const tuft = new T.Mesh(geo, cloth);
+      tuft.scale.x = side;
+      pivot.add(tuft);
+      // Raised thread follows the sweep of the felt, with pointed ends.
+      for (let i = 0; i < 3; i++) {
+        const y = .031 - .025*i;
+        const thread = new T.Shape();
+        thread.moveTo(.037, y);
+        const tip = curled ? -.023 - .021*i : -.064 - .025*i;
+        thread.bezierCurveTo(.135, y+.04, .23, tip+.027, .33, tip);
+        thread.bezierCurveTo(.23, tip+.006, .135, y+.023, .037, y);
+        const stitch = new T.Mesh(own(new T.ShapeGeometry(thread)), trim);
+        stitch.rotation.y = Math.PI;
+        stitch.position.z = -.019;
+        tuft.add(stitch);
+      }
+    }
+    return pivot;
+  }
+  const backup = pair(true);
+  // Greg is still wearing the replacement at the checkpoint.
+  if (id === "lockdown") return { pose() {} };
+  const original = pair(false);
   return { pose(s) {
-    const k = s.swap ?? 0;
-    mesh.visible = k > 0;
-    mesh.position.set(0, .1 + .8*(1-k), -1.14);
-    mesh.rotation.z = -.11*k;
+    const { drop, swap } = s;
+    original.visible = drop < 1;
+    original.position.set(.065*drop, .062 - .55*drop*drop, -1.09 - .11*drop);
+    original.rotation.z = s.still ? 0 : -.95*drop;
+    backup.visible = swap > 0;
+    backup.position.set(0, .062 - .51*(1-swap), -1.09 - .11*(1-swap));
+    backup.rotation.z = s.still ? 0 : .32*(1-swap);
   } };
+}
+
+/** Side opening faces the incoming train. The front wall masks carts once inside. */
+function returnDoor(kit) {
+  const { group, world } = kit, { pad, steel, ink } = produceHardware(kit);
+  const bay = group(world, -3.8, 0, -4.54);
+  bay.name = "Cart return bay";
+  pad(bay, -1.13, 1.48, .94, 4.7, 2.96, .14, .04, ink);
+  pad(bay, -1.13, 2.94, 0, 4.7, .17, 1.98, .035, steel);
+  pad(bay, 1.21, 2.61, 0, .14, .64, 1.94, .035, 0x224851);
+  for (const side of [-1, 1]) {
+    pad(bay, 1.21, 1.16, side*.91, .14, 2.32, .13, .025, steel);
+    for (let i=0; i<4; i++) pad(bay, 1.21, .14+i*.28, side*.91, .15, .15, .14, .018, 0xffbf25);
+  }
+  plaque(kit, bay, -.03, 2.56, 1.02, 2.26, .61, ["← CARTS IN"], "#0b422d", "#d6ffad", 0, .55);
+  const strip = pad(bay, 1.29, 2.34, 0, .02, .045, 1.72, .01, 0x71f694);
+  glow(strip, 0x71f694, 1.6);
 }
 
 /** The recycling tug. It has been in every shot of every store. */
 function tug(kit, cast, id) {
   const { world, group, own } = kit, { pad, pin, disc, part, pipe, steel, ink } = produceHardware(kit);
+  if (id === "stakeout") returnDoor(kit);
   const root = group(world, 0, 0, id === "paperTrail" ? 5.5 : -4.75), paint = 0xd3202c;
+  root.name = "Recycling tug";
   const wheels = [];
   stock(kit, "tug", model => {
     const tires = model?.children.filter(part => /^Axle[1-4]$/.test(part.name));
@@ -510,7 +571,8 @@ function tug(kit, cast, id) {
   return { pose(s) {
     const k = s.tug ?? 0;
     // Leave time for the last cart to cross the frame on the original cue.
-    const x = !train ? 9.5 - 15*k : id === "paperTrail" ? 6 - 21*k : 6.5 - 23*k;
+    const x = id === "stakeout" ? 3.35 - (train ? 18.65 : 10)*k*(.73+.27*k)
+      : train ? 6 - 21*k : 9.5 - 15*k;
     root.visible = k > 0 && k < 1.001;
     if (root.visible) train?.roll(x);
     root.position.x = x;
@@ -649,4 +711,4 @@ function night(kit, cast) {
   } };
 }
 
-export const nightProps = { monitor, binder, sensors, hideout, spare, tug, evidence, copier, roster, night };
+export const nightProps = { monitor, binder, sensors, hideout, disguise, tug, evidence, copier, roster, night };

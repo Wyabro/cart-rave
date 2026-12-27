@@ -23,7 +23,7 @@ If a problem depends on the chapter, compare Chapter 2 Match 4 for checkout and 
 
 **BOT-01** — In Solo Classic, play Easy, Medium and Hard on any arena. Check that Hard bots boost at you and dodge more often than Easy ones, and that Easy still feels alive. In The Storerooms, check that bots drive past the pits instead of backing away. In Blue Light, check that Easy leaves the ring open at times and Hard keeps it. On The Last Checkout, roll slowly off the counter while steering back. The cart should drop into the bag. On Night Shift, slip off the roof while steering back and check that you fall straight away. Check that Hard bots reach you without feeling glued to you. Replay Shift Cup matches 2 and 5.
 
-**TRAIN-01** — Wyatt approved the revised Sundial tutorial. Check How to Play on a physical controller and touch screen. Try a tap and a full boost. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
+**TRAIN-01** — Check the [revised Sundial boost lesson](docs/planning/pt2-training.md) on a physical controller and touch screen. Earn two short bursts and two full boosts in either order. Check that a fall preserves marks and Retry clears them. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
 
 **TRAIN-02** — Open How to Play. Follow Kevin through the gates in Drive, then watch him dash in Boost and clear three bars in Hop. Hop all three yourself at full speed, then retry, miss one and hop it on the way back. Knock him off in Ram. In Cargo, check that he is back in your color on one orange wheel. Finish in Blue Light. Check that he speaks at most once as a lesson starts, stays quiet on retries and never hides the instruction. Try a cart color other than pink.
 
@@ -42,7 +42,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Chapter 1 private test
 
-Use the executable listed in `release/FROZEN_COMPARISON.json`. Match its commit and bundle with `BUILD_INFO.json` beside the executable. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
+Use the Chapter 1 candidate in the [Windows guide](docs/planning/windows-playtest.md#start-here). Match the selected manifest’s commit and bundle with `BUILD_INFO.json` beside the executable. Reserve `release/FROZEN_COMPARISON.json` for comparisons. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
 
 **Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). Keep earlier packages for comparison. Follow the [Windows guide](docs/planning/windows-playtest.md#start-here) for the current build. Record results below under [Results](#results).
 
@@ -434,7 +434,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Current Windows build.** Select **Solo → Campaign**. Record the match number and first missing prop, unclear cue or incorrect route. The W3 package `7a570f43 / D-j37jCD` predates the current Gary fight and cinematics. Use it only for comparison.
 
-**CH1-W3.** Check station labels, the canopy and floor lighting from the menu and Free Drive. Check for gaps around the room in portrait. Visit the Break Room before Match 1 and after each match. Check Kevin’s outfit, Karen’s papers, the shared photo, Wayne’s cans and Kevin watching the fridge. Check Dennis before and after the disappearance. After the Gary win, hit the fridge to find the carton. In Free Drive, hop with Space or A, boost with Shift or RB and bump Karen and Wayne. Check all four stations. Park and return to check the reset. From standings, try Next Match, Break Room and a retry.
+**CH1-W3.** Check station labels, the canopy and floor lighting from the menu and Free Drive. Check for gaps around the room in portrait. Visit the Break Room before Match 1 and after each match. Check Kevin’s outfit, Karen’s papers, the shared photo, Wayne’s cans and Kevin watching the fridge. Check Dennis before and after the disappearance. After the Gary win, hit the fridge to find the carton. In Free Drive, hop with Space or A, boost with Shift or RB and cross the cleared right aisle. Hit the papers and cans separately. Check Gary’s temporary space in Chapter 2. Check all four stations. Park and return to check the reset. From standings, try Next Match, Break Room and a retry.
 
 **Acting and picture pass.** Watch Scenes 2–9 from Cinematics. Check that each face matches its line and that the focus blur stays subtle. Check Employee of the Month before Match 2. Watch the frame rate at 1080p on High. Repeat one scene on Low and one with reduced motion.
 

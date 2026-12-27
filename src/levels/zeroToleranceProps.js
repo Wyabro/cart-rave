@@ -121,7 +121,7 @@ function plainCone(kit, cone) {
 }
 
 /** Greg: Undercover Loss Prevention — neon vest, bushy mustache, camera mast, walkie-talkie. */
-export function buildGregRig(kit, actor, pass) {
+export function buildGregRig(kit, actor, pass, detachable = false) {
   const { box, group, own } = kit;
   const { steel, ink, red, pad, disc, pipe, pin } = produceHardware(kit);
   const body = actor.body;
@@ -176,7 +176,7 @@ export function buildGregRig(kit, actor, pass) {
 
   // Oversized dark aviator visor bridge accent + fake bushy mustache (articulates crooked on shock!).
   const mustache = group(rig, 0, 0.04, -1.07);
-  if (pass > 1) {
+  if (pass > 1 && !detachable) {
     for (const side of [-1, 1]) {
       const curl = pipe(mustache, [
         [0, 0.015, 0],
@@ -334,12 +334,12 @@ export function buildEarlRig(kit, actor, pass) {
 }
 
 /** Rooftop security checkpoint set pieces: booth, ZERO TOLERANCE policy sign, motorized barrier arm, distant neon skyline + moon. */
-export function buildCheckpointProps(kit, pass) {
+export function buildCheckpointProps(kit, pass, returnLane = false) {
   const { world, box, group, own } = kit;
   const { brass, steel, ink, red, cream, pad, disc } = produceHardware(kit);
 
   // 1. Freestanding ZERO TOLERANCE policy sign on left of elevator exit.
-  const signPost = group(world, -3.75, 0, -4.35);
+  const signPost = group(world, returnLane ? -7.4 : -3.75, 0, -4.35);
   signPost.rotation.y = 0.34;
   for (const x of [-0.95, 0.95]) {
     pad(signPost, x, 1.25, 0, 0.11, 2.5, 0.11, 0.02, steel);
@@ -358,7 +358,7 @@ export function buildCheckpointProps(kit, pass) {
     wallTex.wrapS = wallTex.wrapT = T.RepeatWrapping;
     wallTex.repeat.set(3, 1.5);
   }
-  const booth = group(world, 5.85, 0, -3.15);
+  const booth = group(world, returnLane ? 7.4 : 5.85, 0, returnLane ? -2.55 : -3.15);
   booth.rotation.y = -0.34;
   const boothBase = pad(booth, 0, 0.56, 0, 2.65, 1.12, 2.35, 0.04, 0x2a3b58);
   if (wallTex) { boothBase.material.map = wallTex; boothBase.material.roughness = 0.78; }

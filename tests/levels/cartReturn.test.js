@@ -27,7 +27,8 @@ function tow(id, source) {
     return m;
   };
   const prop = nightProps.tug({ world, own, group, box, pending, signal:controller.signal }, {}, id);
-  return { root:world.children[0], ready:Promise.all(pending), pose:prop.pose, dispose(){
+  const root = world.getObjectByName("Recycling tug"), bay = world.getObjectByName("Cart return bay");
+  return { root, bay, ready:Promise.all(pending), pose:prop.pose, dispose(){
     controller.abort();
     for(const item of resources) item.dispose();
   }};
@@ -51,6 +52,8 @@ it.each(["stakeout", "paperTrail"])("pulls the same twelve carts through %s and 
   const disposeLocal = vi.spyOn(wheels.geometry, "dispose");
   cut.pose({t:0, tug:0});
   expect(cut.root.visible).toBe(false);
+  expect(Boolean(cut.bay)).toBe(id === "stakeout");
+  const entrance = cut.bay?.position.clone();
   cut.pose({t:1, tug:.4});
   expect(cut.root.visible).toBe(true);
   const wheel = new Matrix4();
@@ -63,6 +66,14 @@ it.each(["stakeout", "paperTrail"])("pulls the same twelve carts through %s and 
   expect(wheels.instanceMatrix.array).not.toEqual(first);
   cut.pose({t:1, tug:.4});
   expect(wheels.instanceMatrix.array).toEqual(first);
+  if (id === "stakeout") {
+    cut.pose({t:4.2, tug:1});
+    const last = new Matrix4();
+    baskets.getMatrixAt(baskets.count - 1, last);
+    expect(cut.bay.position).toEqual(entrance);
+    expect(cut.bay.visible).toBe(true);
+    expect(cut.root.position.x + last.elements[12]).toBeLessThan(entrance.x);
+  }
   cut.dispose();
   expect(disposeLocal).toHaveBeenCalledOnce();
   expect(disposeTexture).not.toHaveBeenCalled();

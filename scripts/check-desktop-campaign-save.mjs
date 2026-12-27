@@ -5,8 +5,9 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const build = JSON.parse(await readFile(process.argv[2] ?? "release/PT2_MERGED.json", "utf8"));
+const build = desktopBuild({ fallback: "release/PT2_MERGED.json" });
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-campaign-"));
 const dir = resolve(".diag-captures", "desktop-" + build.gitSha);
 await mkdir(dir, { recursive: true });
@@ -47,8 +48,7 @@ async function launch(check) {
     page.setDefaultTimeout(18000);
     await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"),
       null, { timeout: 45000 });
-    assert.ok(await page.evaluate(async hash => (await window.__cartClashDesktop.getInfo()).packaged
-      && Array.from(document.scripts).some(s => s.src.includes(hash)), build.bundle));
+    await checkDesktopPage(page, build);
     await check(page);
     assert.deepEqual(errors, []);
   } finally {

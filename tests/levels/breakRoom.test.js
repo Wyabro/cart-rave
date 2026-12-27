@@ -122,8 +122,9 @@ describe("Employee break room", () => {
       const room = buildBreakRoom({ chapter, earlDefeated, completed: 5, garyDefeated: true, dennisMissing: true });
       expect(!!room.scene.getObjectByName("Break room camera")).toBe(chapter === 2);
       expect(!!room.scene.getObjectByName("Photocopied log")).toBe(earlDefeated);
-      // Same spaces either way. Only the paint changes.
-      expect(room.scene.getObjectByName("wayne parking").parent.position.x).toBe(2.84);
+      expect(room.scene.getObjectByName("wayne parking")).toBeUndefined();
+      expect(room.scene.getObjectByName("karen parking")).toBeUndefined();
+      expect(room.scene.getObjectByName("gary parking")?.parent.position.x).toBe(chapter === 2 ? 2.84 : undefined);
       expect(meshData(room.scene).length).toBeLessThan(80);
       room.dispose();
     }

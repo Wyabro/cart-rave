@@ -1,12 +1,14 @@
 import { CONFIG } from "../../config.js";
 import { createCheckoutRush } from "../../modes/checkoutRush.js";
 
+export const boostReps = 2;
+
 // Parallel lanes stay clear of the raised sundial. The ram lane ends between
 // two mooring posts on the north edge. Distances are in world metres.
 /** @type {Array<[string, string, number, number, string, string]>} */
 const rows = [
   ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
-  ["Boost", "Try a short burst and a full charge.", -14, 21, "#ffdb5b", "Both boosts mastered"],
+  ["Boost", "Use boost without the throttle.", -14, 21, "#ffdb5b", "Both boosts mastered"],
   ["Hop", "Hop over all three light bars. You can steer in the air.", -16, 26, "#ff55d7", "Tip · Hop while turning to drift"],
   ["Ram", "Knock Kevin off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
   ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
@@ -14,7 +16,7 @@ const rows = [
 ];
 export const lessons = rows.map(([title, goal, x, z, color, success]) => ({ title, goal, x, z, color, success }));
 
-const practice = { title: "Free practice", goal: "Explore the station. Try a hop while turning to drift.", x: 14, z: 18, color: "#22e6ff" };
+const practice = { title: "Free practice", goal: "Turn at speed, then hop and hold boost to charge faster.", x: 14, z: 18, color: "#22e6ff" };
 export function beginLesson(index) {
   const info = index === lessons.length ? practice : lessons[index];
   const { x, z } = info;
@@ -32,25 +34,40 @@ export function beginLesson(index) {
   } : null;
   return {
     index, info, x, z, gates, bars, rush, zone, cleared: 0, hit: false, elapsed: 0,
-    short: false, full: false, charging: false, tooQuick: false, banked: 0, hoppedAt: 0,
+    short: 0, full: 0, lastBoostAt: -Infinity, charging: false, tooQuick: false, banked: 0, hoppedAt: 0,
   };
 }
 
+// The accumulated training clock can put a half-charge a fraction above 0.5.
+export function isShortBurst(multiplier) {
+  return multiplier > 0 && multiplier <= .5 + 1e-9;
+}
+
 /** @returns {string} the boost lesson's prompt. `spent` covers the burst and its cooldown. */
-export function boostHint(state, player, spent, pct) {
-  const short = state.short;
+export function boostHint(state, player, spent, now) {
+  const needFull = state.short === boostReps;
   if (spent) {
     const multiplier = player.boostChargeMultiplier;
-    const partial = multiplier > .5 && multiplier < CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
-    if (partial) return short ? "Too early. Hold until it fires" : "Release sooner for a short burst";
-    return short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
+    if (needFull && state.full === boostReps) return "Both boosts mastered";
+    if (multiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier) {
+      return needFull ? "Full boost! Release for the next one" : "Full boost! Next, try a short press";
+    }
+    if (!isShortBurst(multiplier)) return needFull ? "Too early. Hold until it fires" : "Release sooner for a short burst";
+    return needFull ? "Next, hold for full boost" : "Short burst! One more";
   }
   if (player.isChargingBoost) {
-    if (short) return "Keep holding until it fires";
-    return pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
+    if (needFull) return "Keep holding until it fires";
+    // Physics samples release on the next tick. A drift advances the charge
+    // meter only while held, and never shortens the 100 ms cancellation window.
+    const releaseAt = now + CONFIG.fixedTimeStep * 1000;
+    const pressedAt = player.driftPressMs ?? player.boostChargeStartedAtMs;
+    if (releaseAt - pressedAt <= 100.000001) return "Hold briefly";
+    const charge = (releaseAt - player.boostChargeStartedAtMs) / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
+    if (isShortBurst(charge)) return "Release now";
+    return state.full < boostReps ? "Keep holding for full boost" : "Release sooner on the next try";
   }
-  if (state.tooQuick) return short ? "Too quick. Hold until it fires" : "Press a little longer, then release";
-  return short ? "Hold for full boost" : "Hold briefly, then release";
+  if (state.tooQuick) return needFull ? "Too quick. Hold until it fires" : "Press a little longer, then release";
+  return needFull ? "Hold for full boost" : "Hold briefly, then release";
 }
 
 export function advanceLesson(state, player, bot, now, dt) {
@@ -71,12 +88,19 @@ export function advanceLesson(state, player, bot, now, dt) {
       break;
     }
     case 1: {
-      // Count propulsion, never a key-down, cancelled charge or cooldown.
+      // Each launch spans many physics ticks. Count it once, in either order.
       if (player.ramBoostActiveUntilMs > now) {
-        state.full ||= player.boostChargeMultiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
-        state.short ||= player.boostChargeMultiplier > 0 && player.boostChargeMultiplier <= .5;
-        if (state.short && state.full) return "passed";
+        if (state.lastBoostAt !== player.lastRamBoostTimeMs) {
+          state.lastBoostAt = player.lastRamBoostTimeMs;
+          if (player.boostChargeMultiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier) {
+            state.full = Math.min(boostReps, state.full + 1);
+          } else if (isShortBurst(player.boostChargeMultiplier)) {
+            state.short = Math.min(boostReps, state.short + 1);
+          }
+        }
       } else if (state.charging && !player.isChargingBoost) state.tooQuick = true;
+      // Show the last launch before freezing the lesson for its result.
+      if (state.short === boostReps && state.full === boostReps && now - state.lastBoostAt >= 450) return "passed";
       state.charging = player.isChargingBoost;
       if (state.charging) state.tooQuick = false;
       break;

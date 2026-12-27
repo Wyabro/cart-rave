@@ -546,9 +546,11 @@ const LETTERS = {
   L:[4,4,4,4,7], N:[5,7,7,7,5], O:[7,5,5,5,7], P:[7,5,7,4,4], R:[6,5,6,5,5], S:[7,4,7,1,7], T:[7,2,2,2,2],
   U:[5,5,5,5,7], W:[5,5,7,7,5], V:[5,5,5,5,2], Y:[5,5,2,2,2], " ":[0,0,0,0,0],
 };
-// Raised block letters. `face` turns them toward +X, -X, +Z or -Z.
+// Print the lettering on the patch. Box sides used to obscure the letters
+// at a grazing angle and cost more triangles than the equipment itself.
 function stencil(k, color, text, x, y, z, width, height, face) {
   const cell = width/(text.length*4-1), row = height/5;
+  const turn = face === "back" ? 0 : face === "front" ? Math.PI : face === "left" ? -halfPi : halfPi;
   for (let n=0; n<text.length; n++) for (let r=0; r<5; r++) {
     const bits = LETTERS[text[n]][r];
     for (let c=0; c<3; c++) {
@@ -556,65 +558,112 @@ function stencil(k, color, text, x, y, z, width, height, face) {
       let run = 1;
       while (c+run < 3 && bits & (4>>(c+run))) run++;
       const u = (n*4+c+run/2)*cell - width/2, h = y + (2-r)*row;
-      if (face === "back") k.box(color, x+u, h, z, cell*run, row*1.04, .014);
-      else if (face === "front") k.box(color, x-u, h, z, cell*run, row*1.04, .014);
-      else k.box(color, x, h, z + (face === "left" ? u : -u), .014, row*1.04, cell*run);
+      k.put(new THREE.PlaneGeometry(cell*run, row*1.01), color,
+        x+u*Math.cos(turn), h, z-u*Math.sin(turn), 0, turn);
       c += run;
     }
   }
 }
 
+// Embossed trim with clipped corners. Keep the face centered so a rotated
+// decal can share the same anchor on either side of the basket.
+function panel(k, color, x,y,z, w,h,d, radius, turn=0) {
+  const lip = Math.min(.018, d*.28, radius*.4);
+  const a=w/2-lip, b=h/2-lip, r=radius-lip;
+  const profile = new THREE.Shape([[-a+r,-b],[a-r,-b],[a,-b+r],[a,b-r],
+    [a-r,b],[-a+r,b],[-a,b-r],[-a,-b+r]].map(([u,v])=>new THREE.Vector2(u,v)));
+  const shape = new THREE.ExtrudeGeometry(profile, {
+    depth:d-2*lip, bevelSize:lip, bevelThickness:lip, bevelSegments:1,
+  });
+  k.put(shape.translate(0,0,lip-d/2),color,x,y,z,0,turn);
+}
+
 // The brightest thing on the roof says he is not here.
 function hiVis(k) {
   for (const s of [-1,1]) {
-    k.box(vest, s*.835,-.55,.04,.05,.62,1.5);
-    for (const y of [-.3,-.8]) k.box(0xdfe9f5, s*.863,y,.04,.016,.082,1.48);
-    stencil(k, 0x111622, "UNDERCOVER", s*.868,-.55,.04,1.3,.26, s < 0 ? "left" : "right");
+    panel(k,vest,s*.827,-.55,.04,1.65,.62,.07,.082,s*halfPi);
+    for (const y of [-.32,-.78]) k.box(0xdfe9f5,s*.865,y,.04,.012,.073,1.59);
+    for (const z of [-.666,.746]) {
+      k.box(ink,s*.869,-.55,z,.016,.57,.072);
+      k.disc(steel,s*.882,-.55,z,.023,.016,halfPi);
+    }
+    stencil(k,0x111622,"UNDERCOVER",s*.866,-.55,.04,1.27,.262,s < 0 ? "left" : "right");
   }
-  k.box(vest,0,-.55,.985,1.5,.62,.05);
-  for (const y of [-.3,-.8]) k.box(0xdfe9f5,0,y,1.014,1.48,.082,.016);
-  stencil(k, 0x111622, "UNDERCOVER",0,-.55,1.02,1.3,.26,"back");
-  k.box(vest,0,-1.32,-1.13,1.36,.25,.06);
-  stencil(k, 0x111622, "UNDERCOVER",0,-1.32,-1.166,1.14,.15,"front");
+  panel(k,vest,0,-.55,.985,1.51,.62,.065,.076);
+  for (const y of [-.32,-.78]) k.box(0xdfe9f5,0,y,1.021,1.45,.073,.012);
+  stencil(k,0x111622,"UNDERCOVER",0,-.55,1.022,1.3,.262,"back");
+  panel(k,ink,0,-1.32,-1.116,1.39,.262,.076,.048);
+  panel(k,vest,0,-1.32,-1.155,1.34,.216,.024,.036);
+  stencil(k,0x111622,"UNDERCOVER",0,-1.32,-1.17,1.14,.142,"front");
 }
 
 function mustache(k) {
   // Two bushy halves held on by one strip of tape.
   for (const s of [-1,1]) {
-    k.bend(0x3a2416,.082,[0,.025,0],[s*.18,.05,-.035],[s*.36,-.022,-.022],[s*.46,-.1,.012]);
-    k.bend(0x26160d,.056,[s*.05,-.025,-.022],[s*.25,-.05,-.035],[s*.4,-.115,.004]);
+    // A curled point and a combed ridge on each half, with a break at the tape.
+    k.sweep(0x402418,[[0,.059,0,.043,.042],[s*.105,.064,-.013,.103,.089],
+      [s*.195,.051,-.023,.111,.097],[s*.284,.02,-.031,.095,.086],
+      [s*.39,-.005,-.029,.067,.061],[s*.469,.004,-.01,.043,.041],
+      [s*.507,.036,.009,.027,.026],[s*.53,.101,.019,0,0]],10);
+    k.sweep(0x75462b,[[s*.032,.099,-.087,0,0],[s*.135,.106,-.102,.016,.011],
+      [s*.22,.081,-.114,.014,.01],[s*.306,.048,-.115,.009,.008],[s*.402,.02,-.085,0,0]],6);
+    k.sweep(0x291820,[[s*.057,.026,-.074,0,0],[s*.154,.016,-.096,.024,.017],
+      [s*.31,-.022,-.092,.024,.021],[s*.41,-.037,-.073,.015,.011],[s*.476,-.022,-.036,0,0]],6);
   }
-  k.box(paper,.05,.07,-.075,.2,.062,.014,0,0,.16);
+  k.box(paper,.006,.1,-.099,.112,.054,.017,0,0,.16);
   return k.assemble("FakeMustache",0,-.92,-1.35);
 }
 
 function stakeoutKit(k) {
   // Binoculars, a radio and a plant that has followed him to four stores.
-  k.box(0x3d2f29,0,-.51,.02,1.16,.72,1.28);
-  k.box(0x59483b,0,-.14,.02,1.2,.05,1.32);
+  panel(k,0x333844,0,-.51,.02,1.16,.72,1.28,.072);
+  panel(k,0x5a6255,0,-.14,.02,1.18,.068,1.3,.032);
+  for (const x of [-.41,.41]) k.box(0x232331,x,-.158,-.63,.1,.104,.036);
   k.item("Plant", 3, () => {
     k.disc(0xb25a35,.28,.02,.27,.23,.34,0,.17);
     k.disc(0xc76c42,.28,.19,.27,.25,.06);
     k.disc(0x2c1d14,.28,.225,.27,.21,.02);
-    for (let i=0; i<9; i++) {
-      const a = i*2.4, lean = .16+.05*(i%3), top = .62+.13*(i%4);
-      const x = .28+Math.cos(a)*lean, z = .27+Math.sin(a)*lean;
-      k.bend(0x2f9a4c,.022,[.28,.22,.27],[.28+(x-.28)*.4,.22+(top-.22)*.6,.27+(z-.27)*.4],[x,top,z]);
-      k.oval(i%2 ? 0x38c465 : 0x219c4e,x,top,z,.115,.05,.075,Math.cos(a)*.5);
+    k.disc(0xe28c5a,.28,.136,.27,.231,.027,0,.226);
+    // Fold broad leaves down over the rim, with taller shoots in the middle.
+    for (let i=0; i<11; i++) {
+      const a=i*2.4, height=.32+.055*i, spread=.37-.024*i;
+      const blade = new THREE.SphereGeometry(1,6,6);
+      const p = blade.attributes.position;
+      for (let j=0;j<p.count;j++) {
+        const t=(p.getY(j)+1)/2, curl=i<5 ? .53 : .14;
+        p.setXYZ(j,spread*t*t + .025*p.getX(j),
+          height*(t-curl*t**5) - Math.abs(p.getZ(j))*.043,
+          p.getZ(j)*(.117-.004*i));
+      }
+      blade.computeVertexNormals();
+      k.put(blade, [0x2ba761,0x5ed249,0x148553,0x90cb44][i%4],.278,.203,.27,0,a);
     }
   });
   k.item("Binoculars", 2, () => {
     for (const s of [-1,1]) {
-      k.put(new THREE.CylinderGeometry(.1,.125,.42,14),ink,-.29+s*.13,.04,-.36,halfPi);
-      k.put(new THREE.CylinderGeometry(.1,.1,.02,14),0x2f9ad0,-.29+s*.13,.04,-.578,halfPi);
+      const x=-.28+s*.143;
+      k.put(new THREE.CylinderGeometry(.086,.128,.42,12),ink,x,.045,-.36,halfPi);
+      k.put(new THREE.CylinderGeometry(.093,.093,.056,12),0x4d5264,x,.045,-.16,halfPi);
+      k.put(new THREE.CylinderGeometry(.13,.135,.084,12),0x414858,x,.045,-.538,halfPi);
+      k.put(new THREE.CylinderGeometry(.111,.111,.016,12),ink,x,.045,-.583,halfPi);
+      k.put(new THREE.CircleGeometry(.091,12),0x2983ad,x,.045,-.593,0,Math.PI);
+      k.put(new THREE.CircleGeometry(.027,8),0xbff4ff,x+.031,.083,-.595,0,Math.PI);
     }
-    k.box(steel,-.29,.08,-.3,.17,.05,.18);
+    k.box(steel,-.28,.08,-.3,.17,.05,.18);
+    k.disc(ink,-.28,.124,-.362,.048,.058);
   });
   k.item("Radio", 1, () => {
-    k.box(ink,-.33,.12,.3,.22,.46,.16);
-    k.box(0x3c4d63,-.33,.19,.215,.16,.17,.014);
-    k.box(red,-.27,.315,.215,.035,.035,.02);
-    k.disc(ink,-.4,.5,.3,.02,.4);
+    panel(k,ink,-.33,.164,.3,.293,.55,.196,.054);
+    k.box(0x76ceaa,-.33,.307,.2,.192,.091,.014);
+    for (let i=0;i<4;i++) {
+      k.box(0x455163,-.33,.192-.041*i,.197,.184,.018,.018);
+      k.box(ink,-.39+.036*i,.285+.007*i,.19,.022,.019+.014*i,.01);
+    }
+    k.box(red,-.186,.288,.302,.022,.09,.09);
+    k.box(0x586376,-.33,.203,.408,.121,.289,.04);
+    k.disc(steel,-.418,.45,.3,.045,.097);
+    k.disc(ink,-.418,.607,.3,.018,.34);
+    k.disc(red,-.263,.456,.3,.035,.057);
   });
   k.track(k.assemble("StakeoutKit"), 0);
 }
@@ -627,39 +676,58 @@ function greg(k) {
 }
 
 function crt(k,x,y,z,w,h,d,turn = 0) {
-  // Boxy tube set with a bright picture on both sides, so it reads from behind.
-  k.box(0x2b3547,x,y,z,w,h,d,0,turn);
+  // Rubber bumper, clipped glass and a small tally light on each face.
+  // The same feed reads from behind in the chase camera.
+  panel(k,0x353f52,x,y,z,w,h,d,h*.153,turn);
   for (const s of [-1,1]) {
-    const nx = Math.sin(turn)*s, nz = Math.cos(turn)*s;
-    const at = o => [x+nx*(d/2+o), z+nz*(d/2+o)];
-    let [px,pz] = at(.008);
-    k.box(ink,px,y,pz,w*.86,h*.82,.03,0,turn);
-    [px,pz] = at(.028);
-    k.box(0x0d3a2a,px,y,pz,w*.76,h*.68,.016,0,turn);
-    [px,pz] = at(.04);
-    for (let i=0; i<3; i++) k.box(i === 1 ? 0x9dffcb : 0x37c98a,px,y+(i-1)*h*.18,pz,w*(.66-.16*i),h*.07,.01,0,turn);
+    const angle=turn+(s<0 ? Math.PI : 0);
+    const sin=Math.sin(angle), cos=Math.cos(angle);
+    function face(geometry,color,u,v,depth) {
+      k.put(geometry,color,x+cos*u*w+sin*(d/2+depth),y+v*h,z-sin*u*w+cos*(d/2+depth),0,angle);
+    }
+    function edge(a,b) {
+      return new THREE.ShapeGeometry(new THREE.Shape([[-a+.055,-b],[a-.055,-b],[a,-b+.076],[a,b-.076],
+        [a-.055,b],[-a+.055,b],[-a,b-.076],[-a,-b+.076]].map(([u,v])=>new THREE.Vector2(u*w,v*h))));
+    }
+    face(edge(.43,.365),ink,0,.038,.003);
+    face(edge(.38,.302),0x0b483d,0,.038,.005);
+    for (let i=0; i<3; i++) {
+      face(new THREE.PlaneGeometry(w*(.59-.107*i),h*.047),i===1?0xb5ffda:0x43d7ac,-.031,.175-.145*i,.007);
+    }
+    face(new THREE.PlaneGeometry(w*.113,h*.045),red,.315,-.377,.004);
+    face(new THREE.PlaneGeometry(w*.062,h*.045),amber,.202,-.377,.004);
+    for (let i=0;i<4;i++) {
+      const offset=(i-1.5)*.106*d;
+      k.put(new THREE.PlaneGeometry(.052*d,.416*h),midnight,
+        x+sin*offset+cos*(w/2+.002),y,z+cos*offset-sin*(w/2+.002),0,angle+halfPi);
+    }
   }
-  k.box(red,x-w*.36,y+h*.44,z,.04,.02,.06);
 }
 
 function monitors(k) {
   k.item("MonitorStand", 0, () => {
-    k.box(midnight,0,-.5,.02,1.17,.74,1.32);
-    k.box(amber,0,-.115,.02,1.2,.045,1.35);
+    panel(k,midnight,0,-.5,.02,1.17,.74,1.32,.058);
+    panel(k,amber,0,-.115,.02,1.2,.045,1.35,.021);
     k.bend(ink,.026,[-.4,.0,-.05],[-.52,-.06,-.3],[-.33,-.05,-.52],[-.05,-.03,-.55]);
   });
   k.item("MonitorLeft", 1, () => crt(k,-.27,.11,.29,.56,.44,.5,.1));
-  k.item("MonitorRight", 2, () => crt(k,.31,.07,.31,.48,.38,.44,-.14));
-  k.item("MonitorFront", 2, () => crt(k,.17,.17,-.27,.66,.5,.52,.06));
+  k.item("MonitorRight", 2, () => crt(k,.31,.097,.31,.48,.38,.44,-.14));
+  k.item("MonitorFront", 2, () => crt(k,.17,.157,-.29,.66,.5,.52,.06));
   k.item("MonitorTop", 3, () => crt(k,.02,.51,.27,.5,.36,.42,-.08));
 }
 
-function securityCap(k, x = -.25, y = -.09, z = -.76) {
-  k.disc(midnight,x,y+.05,z,.27,.15);
-  k.disc(0x24427c,x,y+.17,z+.02,.35,.1,0,.29);
-  k.disc(ink,x,y+.005,z,.283,.05);
-  k.box(0x090d18,x,y+.0,z-.31,.46,.03,.2,.16);
-  k.silhouette(gold,z-.335,[[x-.07,y+.2],[x,y+.24],[x+.07,y+.2],[x+.052,y+.09],[x,y+.05],[x-.052,y+.09]],.03);
+function securityCap(k, x = -.218, y = -.016, z = -.828) {
+  // A peaked crown above a curved visor and a braid tucked under the badge.
+  k.box(midnight,x,y-.098,z-.056,.21,.159,.205);
+  k.disc(midnight,x,y+.041,z,.26,.174);
+  k.disc(0x234484,x,y+.172,z,.353,.125,0,.257);
+  k.disc(0x325ca1,x,y+.25,z,.307,.044,0,.353);
+  k.disc(ink,x,y,z,.269,.033);
+  k.put(new THREE.SphereGeometry(1,14,4).scale(.255,.026,.206),0x090d18,x,y-.014,z-.24,-.14);
+  k.bend(gold,.015,[x-.244,y+.086,z-.112],[x,y+.042,z-.274],[x+.244,y+.086,z-.112]);
+  k.silhouette(gold,z-.349,[[x-.082,y+.222],[x,y+.27],[x+.082,y+.222],[x+.07,y+.107],[x,y+.056],[x-.07,y+.107]],.042);
+  k.decal(navy,z-.364,[[x-.056,y+.2],[x,y+.236],[x+.056,y+.2],[x+.044,y+.123],[x,y+.096],[x-.044,y+.123]]);
+  k.decal(cream,z-.366,[[x,y+.218],[x+.022,y+.168],[x,y+.125],[x-.022,y+.168]]);
 }
 
 function beacon(k, x, y, z, size = 1) {
@@ -674,19 +742,22 @@ function earl(k) {
   securityCap(k);
   beacon(k,.62,-.07,.78);
   // Push bar, rubber teeth and the plate that explains who may touch him.
-  k.box(steel,0,-1.52,-1.2,1.86,.17,.13);
-  k.box(ink,0,-1.52,-1.27,1.74,.066,.034);
+  panel(k,steel,0,-1.52,-1.2,1.86,.17,.136,.052);
+  panel(k,ink,0,-1.52,-1.27,1.74,.072,.034,.026);
   for (const s of [-1,1]) {
-    k.box(ink,s*.76,-1.27,-1.19,.14,.62,.14);
-    k.box(amber,s*.76,-1.27,-1.265,.095,.54,.034);
+    k.box(midnight,s*.752,-1.153,-1.052,.136,.116,.273);
+    panel(k,ink,s*.75,-1.27,-1.19,.163,.63,.156,.057);
+    panel(k,amber,s*.75,-1.27,-1.265,.097,.506,.046,.045);
+    k.put(new THREE.CircleGeometry(.024,8),ink,s*.75,-1.09,-1.29,0,Math.PI);
   }
-  k.box(steel,0,-1.31,-1.215,1.2,.28,.056);
-  k.box(0x122645,0,-1.31,-1.246,1.13,.225,.016);
-  stencil(k,0xffdd78,"SECURITY",0,-1.31,-1.257,.98,.13,"front");
+  panel(k,steel,0,-1.31,-1.215,1.2,.28,.056,.044);
+  panel(k,navy,0,-1.31,-1.246,1.13,.225,.016,.029);
+  stencil(k,0xffdd78,"SECURITY",0,-1.31,-1.259,.98,.13,"front");
   for (const s of [-1,1]) {
-    k.box(navy,s*.835,-.55,.04,.05,.5,1.5);
-    k.box(steel,s*.863,-.77,.04,.018,.05,1.46);
-    stencil(k,cream,"SECURITY",s*.868,-.52,.04,1.2,.27, s < 0 ? "left" : "right");
+    panel(k,navy,s*.832,-.55,.04,1.58,.526,.068,.083,s*halfPi);
+    k.box(amber,s*.868,-.754,.04,.013,.04,1.43);
+    for (const z of [-.636,.716]) k.put(new THREE.CircleGeometry(.026,8),steel,s*.87,-.527,z,0,s*halfPi);
+    stencil(k,cream,"SECURITY",s*.871,-.52,.04,1.2,.263,s < 0 ? "left" : "right");
   }
   // Telescopic aerial. The tip sits above everything else he owns.
   k.disc(ink,-.71,-.02,.8,.075,.42);
@@ -699,9 +770,12 @@ function earl(k) {
 }
 
 function lampHead(k) {
-  k.put(new THREE.CylinderGeometry(.21,.15,.34,16),ink,0,0,0,-halfPi);
-  k.put(new THREE.CylinderGeometry(.226,.226,.05,16),steel,0,0,-.165,-halfPi);
-  k.put(new THREE.CylinderGeometry(.185,.185,.02,16),0xfff8dc,0,0,-.194,-halfPi);
+  k.put(new THREE.CylinderGeometry(.21,.15,.34,20),ink,0,0,0,-halfPi);
+  k.put(new THREE.CylinderGeometry(.226,.226,.05,20),steel,0,0,-.165,-halfPi);
+  k.put(new THREE.CylinderGeometry(.193,.193,.02,20),navy,0,0,-.194,-halfPi);
+  k.put(new THREE.CylinderGeometry(.135,.167,.024,20),0xffd478,0,0,-.214,-halfPi);
+  k.put(new THREE.CircleGeometry(.131,20),0xfff8dc,0,0,-.227,0,Math.PI);
+  k.put(new THREE.CircleGeometry(.047,12),0xffe8ac,0,0,-.23,0,Math.PI);
   k.box(steel,0,-.16,.02,.1,.14,.12);
   return k.assemble("EarlLamp",-.66,.19,-.44);
 }
@@ -770,8 +844,13 @@ function frames(id, k) {
     } else if (id === "greg" || id === "earl") {
       // Oversized teardrops. Greg's are a size larger than regulation.
       const wide = id === "greg" ? 1.07 : 1;
-      lens(side([[.07,.15],[.17,.215],[.6,.215],[.765,.165],[.775,.02],[.69,-.155],[.53,-.265],[.35,-.265],[.19,-.17],[.09,-.01]]
+      lens(side([[.069,.124],[.097,.172],[.17,.207],[.31,.225],[.54,.219],[.67,.197],[.744,.165],
+        [.771,.12],[.778,.049],[.758,-.032],[.701,-.124],[.615,-.2],[.53,-.244],[.43,-.266],
+        [.336,-.253],[.25,-.21],[.169,-.136],[.094,-.017],[.069,.06]]
         .map(([x,y]) => [x*wide,y*wide])), id === "greg" ? gold : steel, id === "greg" ? 0x7d5a22 : 0x9fc6ff, s*.43*wide, .865);
+      k.decal(id === "greg" ? 0xffe193 : 0xe7f2ff,-.036,
+        side([[.12,.176],[.21,.209],[.37,.216],[.55,.205],[.316,.201],[.2,.193]]));
+      k.put(new THREE.CircleGeometry(.018,8),ink,s*.748*wide,.094,-.034,0,Math.PI);
     } else {
       // Continuous shield with a deep V on the nose and clipped lower corners.
       k.decal(teal,-.036,side([[.45,.142],[.756,.207],[.698,.118],[.574,.104]]));
@@ -790,7 +869,9 @@ function frames(id, k) {
     ink, 0x089bff, 0, .887);
     k.decal(teal, -.035, [[-.56,.169],[0,.119],[.56,.169],[0,.072]]);
   } else if (id === "greg" || id === "earl") {
-    for (const y of [.17,.075]) k.box(id === "greg" ? gold : steel,0,y,.011,.24,.034,.05);
+    const alloy = id === "greg" ? gold : steel;
+    k.box(alloy,0,.164,.011,.24,.03,.05);
+    k.bend(alloy,.021,[-.096,.048,0],[0,.089,0],[.096,.048,0]);
   } else if (id === "gary") {
     for (const y of [.14,.028]) k.box(gold,0,y,.011,.221,.049,.055);
   } else if (id === "wayne") {

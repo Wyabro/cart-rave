@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as T from "three";
 import { describe, expect, it, vi } from "vitest";
+import { CONFIG } from "../../src/config.js";
+import { runFixedPhysicsStep } from "../../src/simulation.js";
 import { advanceLesson, beginLesson, boostHint } from "../../src/ui/training/lessons.js";
 import { createCourse } from "../../src/ui/training/course.js";
 
@@ -10,10 +12,10 @@ function course(index) {
   const pos = { x: state.x, y: .37, z: state.z };
   const player = { body: { translation: () => ({ ...pos }), linvel: () => ({ x: 0, z: -15 }) } };
   const bot = { body: { translation: () => ({ y: -4 }) } };
-  const step = (distance, offset = 0) => {
+  const step = (distance, offset = 0, now = 2000) => {
     pos.x = state.x + offset;
     pos.z = state.z - distance;
-    return advanceLesson(state, player, bot, 2000, 1 / 60);
+    return advanceLesson(state, player, bot, now, 1 / 60);
   };
   return { state, player, bot, step, pos };
 }
@@ -31,19 +33,32 @@ describe("Sundial training", () => {
     expect(step(32)).toBe("passed");
   });
 
-  it.each([[.3, 1], [1, .3]])("accepts distinct short and full boosts in either order (%s then %s)", (first, second) => {
+  it.each([[.3, 1], [1, .5]])("needs two launches of each kind in either order (%s then %s)", (first, second) => {
     const { step, state, player } = course(1);
     player.isChargingBoost = true;
     step(0);
     player.isChargingBoost = false;
     expect(step(0)).toBeNull();
     expect(state.tooQuick).toBe(true);
-    player.ramBoostActiveUntilMs = 3000;
-    player.boostChargeMultiplier = first;
-    expect(step(1)).toBeNull();
-    expect(step(2)).toBeNull();
-    player.boostChargeMultiplier = second;
-    expect(step(5)).toBe("passed");
+    expect(state).toMatchObject({ short: 0, full: 0 });
+    const fire = (at, multiplier) => {
+      Object.assign(player, { lastRamBoostTimeMs: at, ramBoostActiveUntilMs: at + 800, boostChargeMultiplier: multiplier });
+      expect(step(1, 0, at)).toBeNull();
+      expect(step(2, 0, at + 400)).toBeNull();
+    };
+    fire(3000, .75);
+    expect(state).toMatchObject({ short: 0, full: 0 });
+    fire(4000, first);
+    fire(5000, second);
+    expect(state).toMatchObject({ short: 1, full: 1 });
+    expect(step(55, 0, 5900)).toBe("Off the deck");
+    fire(6000, first);
+    fire(7000, first);
+    expect(state.short + state.full).toBe(3);
+    fire(8000, second);
+    expect(state).toMatchObject({ short: 2, full: 2 });
+    expect(step(5, 0, 8450)).toBe("passed");
+    expect(beginLesson(1)).toMatchObject({ short: 0, full: 0 });
   });
 
   it("explains cancelled and partial boosts before and after the short burst", () => {
@@ -53,11 +68,60 @@ describe("Sundial training", () => {
     expect(boostHint(state, player, false, 0)).toBe("Press a little longer, then release");
     player.boostChargeMultiplier = .7;
     expect(boostHint(state, player, true, 0)).toBe("Release sooner for a short burst");
-    state.short = true;
+    state.short = 2;
     expect(boostHint(state, player, true, 0)).toBe("Too early. Hold until it fires");
     expect(boostHint(state, player, false, 0)).toBe("Too quick. Hold until it fires");
     player.boostChargeMultiplier = .3;
-    expect(boostHint(state, player, true, 0)).toBe("Short burst! Next, hold for full boost");
+    expect(boostHint(state, player, true, 0)).toBe("Next, hold for full boost");
+  });
+
+  it("coaches holding past the short window while a full boost is still needed", () => {
+    const { state, player } = course(1);
+    player.isChargingBoost = true;
+    player.boostChargeStartedAtMs = 2000;
+    expect(boostHint(state, player, false, 2225)).toBe("Release now");
+    expect(boostHint(state, player, false, 3125)).toBe("Keep holding for full boost");
+    state.full = 2;
+    expect(boostHint(state, player, false, 3125)).toBe("Release sooner on the next try");
+  });
+
+  it.each([
+    [1, 4, "Hold briefly"], [1, 5, "Hold briefly"], [1, 6, "Release now"],
+    [1, 15, "Release now"], [1, 16, "Keep holding for full boost"],
+    [0, 44, "Release now"], [0, 45, "Keep holding for full boost"],
+  ])("matches the next physics release at steer %i after %i ticks", (steer, ticks, hint) => {
+    const { state, player, bot } = course(1);
+    const dt = CONFIG.fixedTimeStep;
+    // Accumulate time as training does. At 45 ticks a straight charge can be just above 0.5.
+    let now = 2000;
+    if (!steer) for (let i = 0; i < 180; i++) now += dt * 1000;
+    Object.assign(player, { slotIndex: 0, driftEnabled: true, lastHopAtMs: now, hopAwaitingLand: true,
+      collider: { handle: 100 }, ramBoostActiveUntilMs: 0, boostCooldownUntilMs: 0 });
+    Object.assign(player.body, {
+      linvel: () => ({ x: 0, y: 6, z: -16 }),
+      rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+      angvel: () => ({ x: 0, y: 0, z: 0 }),
+      mass: () => 1, applyImpulse() {}, applyTorqueImpulse() {}, wakeUp() {},
+    });
+    function tick(nitro) {
+      runFixedPhysicsStep({
+        world: { step() {} }, eventQueue: { drainCollisionEvents() {} },
+        allCarts: [player], localCart: player, isHost: true, dt, now,
+        localInputOverride: { throttle: 1, steer, nitro },
+      });
+      advanceLesson(state, player, bot, now, dt);
+    }
+    tick(true);
+    for (let i = 0; i < ticks; i++) {
+      now += dt * 1000;
+      tick(true);
+    }
+    expect(boostHint(state, player, false, now)).toBe(hint);
+    now += dt * 1000;
+    tick(false);
+    expect(state.tooQuick).toBe(hint === "Hold briefly");
+    expect(state.short).toBe(hint === "Release now" ? 1 : 0);
+    if (state.short) expect(boostHint(state, player, true, now)).toBe("Short burst! One more");
   });
 
   it("asks for three hops and lets a missed bar be hopped on the way back", () => {

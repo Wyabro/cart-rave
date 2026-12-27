@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { extractFile, listPackage } from "@electron/asar";
 import { desktopNotices } from "./desktop-notices.mjs";
+import { desktopBuild } from "./desktop-build.mjs";
 
 const hash = data => createHash("sha256").update(data).digest("hex");
 const media = /\.(glb|ico|png|webp|woff2|opus|mp3|ogg|wav|webm|mp4|svg|jpe?g|avif|gif|ttf|otf|woff|riv|bin)$/i;
@@ -43,8 +44,8 @@ if (process.argv.includes("--dist-only")) {
   console.log("Verified", built.length, "dist media files only. Windows package unchecked.");
   process.exit(0);
 }
-const { portableDir, portableZip, portableZipSha256 } =
-  JSON.parse(readFileSync(process.argv[2] ?? "release/FROZEN_COMPARISON.json")).artifacts;
+const build = desktopBuild();
+const { portableDir, portableZip, portableZipSha256 } = build.artifacts;
 assert(portableZip, "Missing portable ZIP");
 assert.equal(hash(readFileSync(portableZip)), portableZipSha256);
 function verify(relative, original) {
@@ -57,7 +58,9 @@ function verify(relative, original) {
 for (const name of ["LICENSE", "LICENSES.chromium.html"]) {
   verify(name, readFileSync("node_modules/electron/dist/" + name));
 }
-verify("THIRD-PARTY-NOTICES.txt", desktopNotices("dist"));
+verify("BUILD_INFO.json", readFileSync(join(portableDir, "BUILD_INFO.json")));
+verify("CartClash.exe", readFileSync(build.artifacts.executable));
+verify("THIRD-PARTY-NOTICES.txt", desktopNotices(build.sourceDist));
 const archive = join(portableDir, "resources/app.asar");
 verify("resources/app.asar", readFileSync(archive));
 const packaged = listPackage(archive).filter(path => media.test(path))
@@ -68,4 +71,4 @@ for (const name of readdirSync("public/draco/gltf")) {
   assert.equal(normalize(extractFile(archive, join("dist/draco/gltf", name))),
     normalize(readFileSync("node_modules/three/examples/jsm/libs/draco/gltf/" + name)), name);
 }
-console.log("Verified ZIP, Electron, Chromium, client notices, Draco and", shipped.length, "media files.");
+console.log("Verified", build.gitSha, build.bundle, "ZIP, executable, Electron, Chromium, client notices, Draco and", shipped.length, "media files.");
