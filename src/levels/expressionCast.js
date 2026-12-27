@@ -3,6 +3,62 @@ import {loadPreviewCartGltf,preparePreviewCartGltf,disposePreviewCartGltf} from 
 import {syncPreviewBasketOnCart,removeThemedBasketFromCart} from "../effects/basketVisuals.js";
 import {createCupActor,replacesCargo} from "../carts/cupCast.js";
 
+// One soft footprint per cart. Paint the tighter tyre shadows at the actual
+// caster pivots so the suspension can move independently of the contact.
+export function createCartContact(base,wheels){
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=192;
+  const g=canvas.getContext("2d");
+  g.translate(96,96);
+  g.scale(64,64);
+  function shade(x,z,w,h,alpha){
+    g.save();
+    g.translate(x,z);
+    g.scale(w,h);
+    const spot=g.createRadialGradient(0,0,0,0,0,1);
+    spot.addColorStop(0,"#060616");
+    spot.addColorStop(.44,"#060616aa");
+    spot.addColorStop(1,"#06061600");
+    g.globalAlpha=alpha;
+    g.fillStyle=spot;
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+  }
+  shade(0,0,1.34,1.46,.68);
+  for(const {c} of wheels){
+    const {x,z}=c.swivelPivot.position;
+    shade(x,z,.34,.42,.59);
+    shade(x,z,.18,.21,.92);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+  material.allowOverride=false;
+  const shadow=new T.Mesh(new T.PlaneGeometry(3,3),material);
+  shadow.userData.noShadow=true;
+  shadow.visible=false; // The award portrait is taken before the first floor pose.
+  base.add(shadow);
+  return {
+    update(){
+      // The night cast jumps and pitches back around the rear axle. Undo
+      // both in local space, leaving the shade flat on the moving set.
+      const pitch=base.rotation.x, height=base.position.y/base.scale.y;
+      // Clear the entrance mat (30 mm), lift threshold and paint.
+      const y=.034-height;
+      shadow.visible=true;
+      shadow.position.set(0,y*Math.cos(pitch),-y*Math.sin(pitch));
+      shadow.rotation.x=-Math.PI/2-pitch;
+      material.opacity=1/(1+3*Math.max(0,height));
+    },
+    dispose(){
+      shadow.removeFromParent();
+      shadow.geometry.dispose();
+      material.dispose();
+      map.dispose();
+    },
+  };
+}
+
 export async function dress(id,actor,look,context,signal){
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
   if(signal.aborted)return disposePreviewCartGltf(mesh);
@@ -17,6 +73,7 @@ export async function dress(id,actor,look,context,signal){
     return {c,home:c.swivelPivot.quaternion.clone()};
   });
   actor.wheels=wheels.map(({c})=>c.rollPivot).filter(Boolean);
+  const contact=createCartContact(actor.base,wheels);
   const mouth=/** @type {T.Mesh|undefined} */(mesh.getObjectByName("tripo_part_7"));
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
@@ -36,6 +93,7 @@ export async function dress(id,actor,look,context,signal){
   const axis=new T.Vector3(0,1,0);
   /** @param {Record<string,number>} face mouth weights for this frame */
   actor.apply=(s,face,cant=null)=>{
+    contact.update();
     const kevin=id==="kevin",player=id==="player";
     // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
     const travel=s.travel??(kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
@@ -62,6 +120,7 @@ export async function dress(id,actor,look,context,signal){
     }
   };
   actor.dispose=()=>{
+    contact.dispose();
     for(const {c} of wheels)mesh.attach(c.swivelPivot);
     delete mesh.userData._themedBasketMountSeq;
     removeThemedBasketFromCart(mesh);

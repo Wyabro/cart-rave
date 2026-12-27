@@ -135,13 +135,37 @@ function glow(mesh, color, level) {
   return mesh;
 }
 
+// A sprung switch at the height of Earl's steel plate. The three lamps
+// latch with the zoom steps and stay lit when the tube starts to fall.
+function enhanceSwitch(kit, desk) {
+  const { pad, pin, screw, steel, ink, brass } = produceHardware(kit);
+  const panel = kit.group(desk, 1.55, .71, .39);
+  pad(panel, 0, 0, 0, .73, .48, .09, .03, steel);
+  pad(panel, 0, 0, .051, .68, .43, .055, .02, ink);
+  for (const x of [-.31, .31]) for (const y of [-.18, .18]) screw(panel, x, y, .08, .015);
+  const lamps = [-1, 0, 1].map(i => {
+    pin(panel, i*.14, .158, .081, .037, .012, steel);
+    return glow(pin(panel, i*.14, .158, .092, .029, .018, 0x174236), 0x3dffae, 0);
+  });
+  const cap = kit.group(panel);
+  pad(cap, 0, -.03, -.09, .51, .22, .14, .025, 0x812919);
+  pad(cap, 0, -.03, -.028, .55, .246, .052, .023, brass);
+  plaque(kit, cap, 0, -.03, 0, .51, .2, ["ENHANCE"], "#ffb733", "#180f13", 0, .48);
+  return s => {
+    const press = T.MathUtils.clamp(((s.ram ?? 0) - .94)/.06, 0, 1);
+    cap.position.z = .22 - .07*press;
+    lamps.forEach((lamp, i) => { lamp.material.emissiveIntensity = s.picture > i+.5 ? 1.5 : 0; });
+  };
+}
+
 /** Earl's review desk. The large tube carries the footage and its own animation. */
-function monitor(kit) {
+function monitor(kit, cast, id) {
   const { world, group, box, own } = kit, { pad, disc, pipe, pin, steel, ink, red } = produceHardware(kit);
   const desk = group(world, 0, 0, -4.35);
   pad(desk, 0, .5, 0, 3.5, 1, .74, .04, 0x1b2c4a);
   pad(desk, 0, 1.03, 0, 3.7, .08, .9, .025, steel);
   for (const x of [-1.2, 0, 1.2]) { pad(desk, x, .52, .38, 1.04, .72, .03, .012, 0x263c63); pad(desk, x, .74, .41, .3, .04, .04, .01, steel); }
+  const press = id === "enhance" && enhanceSwitch(kit, desk);
   // The tube turns on its left foot. It is not under warranty.
   const tube = group(desk, -.62, 1.07, 0);
   pad(tube, .62, 1.23, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
@@ -196,7 +220,22 @@ function monitor(kit) {
     prepare(keys) {
       prepareSecurityFrames(kit, atlas => {
         for (const key of keys) {
-          const still = sheet(1280, 788, (g, w, h) => screens[key](g, w, h, atlas));
+          const still = sheet(1280, 788, (g, w, h) => {
+            screens[key](g, w, h, atlas);
+            // The overhead strip reflects in the glass even as the picture
+            // degrades. Bake it once so the pixel grid stays still on pause.
+            const glass = g.createLinearGradient(0, 0, w*.38, h);
+            for (const [at, alpha] of [[0,.14],[.18,.05],[.185,.12],[.22,.12],[.225,.04],[.58,0]]) {
+              glass.addColorStop(at, "rgba(177,226,255,"+alpha+")");
+            }
+            g.fillStyle = glass;
+            g.fillRect(0, 0, w, h);
+            const shade = g.createRadialGradient(w/2,h/2,h*.37,w/2,h/2,w*.62);
+            shade.addColorStop(0, "#07152100");
+            shade.addColorStop(1, "#02071094");
+            g.fillStyle = shade;
+            g.fillRect(0, 0, w, h);
+          });
           const map = textures[key] = lettering(still, own);
           // Keep the enlarged squares hard-edged.
           if (key.startsWith("footage") && key !== "footage0") map.magFilter = T.NearestFilter;
@@ -204,6 +243,7 @@ function monitor(kit) {
       });
     },
     pose(s) {
+      if (press) press(s);
       const jolt = s.still ? 0 : (s.jolt ?? 0)*Math.sin(s.t*62);
       tube.rotation.z = (s.tilt ?? 0) + .02*jolt;
       tube.position.y = 1.07 + .02*Math.abs(jolt);
@@ -322,11 +362,35 @@ function sensors(kit) {
 function hideout(kit) {
   const { world, group, own } = kit, { pad, pipe, part, steel, ink } = produceHardware(kit);
   const box = group(world, 1.98, 0, -2.3);
-  for (const s of [-1, 1]) pad(box, s*1.08, .42, 0, .05, .84, 2.6, .012, 0xb8803f);
-  pad(box, 0, .42, -1.31, 2.2, .84, .05, .012, 0xc98f51);
-  pad(box, 0, .42, 1.31, 2.2, .84, .05, .012, 0xb8803f);
+  // An open sleeve around the wheels. Let the corrugations catch the
+  // searchlight and leave a dark, soft edge where the board scrapes along.
+  const kraft = lettering(sheet(512, 256, (g, w, h) => {
+    g.fillStyle = "#f3f0ea";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#663e1a19";
+    for (let x=0; x<w; x+=5) g.fillRect(x, 0, 2, h);
+    for (let i=0; i<3800; i++) g.fillRect((i*79)%w, (i*i*23+i*53)%h, 1+i%4, 1);
+    const dirt = g.createLinearGradient(0, h*.8, 0, h);
+    dirt.addColorStop(0, "#34170800");
+    dirt.addColorStop(1, "#341708a8");
+    g.fillStyle = dirt;
+    g.fillRect(0, 0, w, h);
+  }), own);
+  const contact = new T.Mesh(own(new T.PlaneGeometry(2.74, 3.2)), own(new T.MeshBasicMaterial({
+    transparent: true, depthWrite: false, map: own(new T.CanvasTexture(sheet(128, 128, g => {
+      g.fillStyle = "#0205122b";
+      for (let i=0; i<15; i++) g.fillRect(i, i, 128-2*i, 128-2*i);
+    }))),
+  })));
+  contact.userData.noShadow = true;
+  contact.rotation.x = -Math.PI/2;
+  contact.position.y = .01;
+  box.add(contact);
   for (const s of [-1, 1]) {
+    pad(box, s*1.08, .42, 0, .05, .84, 2.6, .012, 0xb8803f).material.map = kraft;
+    pad(box, 0, .42, s*1.31, 2.2, .84, .05, .012, 0xc98f51).material.map = kraft;
     const flap = pad(box, s*1.3, .8, 0, .5, .03, 2.5, .01, 0xd6a263);
+    flap.material.map = kraft;
     flap.rotation.z = -s*.5;
   }
   plaque(kit, box, 0, .42, -1.342, 1.7, .5, ["NOT GREG"], "#c98f51", "#21170c", Math.PI, .05);

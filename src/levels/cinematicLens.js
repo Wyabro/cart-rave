@@ -60,6 +60,7 @@ export function focusMark(scene,s){
     return null;
   }
   if(scene==="expression"){
+    if(t>=1.06&&t<3)return [3.07-.45*s.form,.32,5.2];
     if(t>=3&&t<5.52)return [4.08,1.07,4.6];
     if(t>=10&&t<14)return [5.1-.83*s.dolly,1.33,5.5];
     if(t>=14&&t<18)return [4.06,1.26,5.8];

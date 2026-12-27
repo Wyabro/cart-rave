@@ -95,7 +95,6 @@ export function playCupScene(scene, options = {}) {
     if (next.primed) dialog.dataset.shot = shots[0].id;
   }
   const slate = dialog.querySelector(".cs-slate");
-  if(shots[0]?.timeline)dialog.dataset.lift="true";
   const title = dialog.querySelector(".cs-title");
   const speaker = dialog.querySelector("b");
   const subtitle = dialog.querySelector("span");
