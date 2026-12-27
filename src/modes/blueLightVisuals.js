@@ -313,7 +313,7 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   } else if (!view.personalInside) {
     outsideSince ??= nowMs;
   } else {
-    if (outsideSince != null && nowMs - outsideSince >= 300) playSfx("zoneEntry", undefined, { volume: .66 });
+    if (outsideSince != null && nowMs - outsideSince >= 300) playSfx("zoneEntry", undefined, { volume: .94 });
     outsideSince = null;
   }
   if (group.parent === scene && lastZone != null && view.index !== lastZone) {

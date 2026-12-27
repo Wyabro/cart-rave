@@ -41,14 +41,14 @@ function layersForArena(arenaId) {
 const BASE_VOLUMES = {
   classic_crowd_bed: 0.22,
   checkout_bed: 0.22,
-  classic_crowd_hype: 0.5,
+  classic_crowd_hype: 0.37,
   // * Ear-pass tune (07-16): Storerooms read as silent under music → up 0.3→0.45
   // * (the regenerated bed also moved its energy up-spectrum); Sundial wash was
   // * too loud → down 0.32→0.24 (surf also pulled down inside the loop).
   backrooms_bed: 0.45,
   zanzibar_bed: 0.24,
   rooftop_bed: 0.28,
-  [SLICKROCK_BED]: 0.31,
+  [SLICKROCK_BED]: 0.44,
   sd_tension: 0.4,
 };
 

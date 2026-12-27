@@ -155,7 +155,7 @@ describe("lifecycle", () => {
     vi.stubGlobal("location", new URL("http://127.0.0.1:4000/?room=soloSlickrock"));
     try {
       initArenaAmbience((name) => name);
-      expect(AudioManager.registerAmbience).toHaveBeenCalledWith("slickrock_bed", "ambience/slickrock_bed.opus", 0.31);
+      expect(AudioManager.registerAmbience).toHaveBeenCalledWith("slickrock_bed", "ambience/slickrock_bed.opus", 0.44);
       expect(ambienceKeysForArena("testArena")).toEqual(["slickrock_bed"]);
       startArenaAmbience("testArena");
       expect(AudioManager.playAmbience).toHaveBeenCalledWith("slickrock_bed", expect.anything());

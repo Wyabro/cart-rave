@@ -88,7 +88,7 @@ it("pulses on local scoring entry and rearms only after a sustained exit", () =>
     frame(50, true);
     frame(60, false);
     frame(120, true);
-    expect(playSfx).toHaveBeenCalledExactlyOnceWith("zoneEntry", undefined, { volume: .66 });
+    expect(playSfx).toHaveBeenCalledExactlyOnceWith("zoneEntry", undefined, { volume: .94 });
     frame(150, false);
     frame(530, true);
     expect(playSfx).toHaveBeenCalledTimes(2);

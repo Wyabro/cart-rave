@@ -17,7 +17,7 @@ function sound(cue) {
   switch (cue) {
     case "spot": playSecurityTone(); break;
     case "alarm": playSecurityTone(true); playRadioSquelch(); break;
-    case "charge": playSfx("earlCharge", undefined, {volume: .68}); break;
+    case "charge": playSfx("earlCharge", undefined, {volume: .88}); break;
     case "caught": playSfx("clang", undefined, {rate: .6, volume: .8}); break;
     case "winded": playSfx("airBrake", undefined, {volume: .73}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.1, volume: .85}); break;

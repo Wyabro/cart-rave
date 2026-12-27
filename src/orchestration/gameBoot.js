@@ -430,6 +430,7 @@ export function bootGameSystems(ctx) {
   initAnnouncerStings(audioListener, { getVoiceVolume, getIsMuted });
   initAnnouncer({
     getSfxVolume,
+    getVoiceVolume,
     getIsMuted,
     playSfx: (key) => AudioManager.playSfx(key),
     stopSfx: (key, id) => AudioManager.stopSfx(key, id),

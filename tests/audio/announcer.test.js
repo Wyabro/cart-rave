@@ -600,6 +600,15 @@ describe("QA pass regressions", () => {
     expect(manager.getAnnouncerDebugState().activeEventId).toBe("new_host");
   });
 
+  it("leaves the music alone for a muted PA line even when SFX and captions are on", () => {
+    deps.getVoiceVolume = () => 0;
+    deps.onAnnouncementPlays = vi.fn();
+    manager.registerAnnouncerVoicePack({ locale: "en", availableKeys: ["last_call_01"] });
+    manager.announce("last_call");
+    expect(playedEventIds()).toEqual(["last_call"]);
+    expect(deps.onAnnouncementPlays).not.toHaveBeenCalled();
+  });
+
   it("discards callout events and skips music ducking when both voice and callouts are off", () => {
     deps.isVoiceEnabled.mockReturnValue(false);
     deps.isCalloutsEnabled.mockReturnValue(false);

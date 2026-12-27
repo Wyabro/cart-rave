@@ -23,6 +23,7 @@ import { recordDiagEvent } from "../utils/diagnostics.js";
 /**
  * @typedef {object} AnnouncerDeps
  * @property {() => number} getSfxVolume
+ * @property {() => number} [getVoiceVolume]
  * @property {() => boolean} getIsMuted
  * @property {(key: string) => number | null} playSfx AudioManager.playSfx, passed in to avoid an import cycle.
  * @property {(key: string, id: number) => void} [stopSfx] Hard-stop a playing SFX instance.
@@ -749,7 +750,9 @@ function playAnnouncement(def, data, voiceKey, voiceMs) {
     def.cls === "sequence"
       ? Boolean(voiceKey || def.sting?.type === "sfxKey")
       : _deps.isVoiceEnabled() && Boolean(voiceKey || def.sting);
-  if (willPlayAudio) {
+  const usesVoice = voiceKey || def.sting?.type === "proc";
+  const level = usesVoice ? (_deps.getVoiceVolume?.() ?? 1) : _deps.getSfxVolume();
+  if (willPlayAudio && !_deps.getIsMuted() && level > 0) {
     _deps.onAnnouncementPlays?.(def, voiceMs);
   }
 

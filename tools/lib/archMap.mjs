@@ -284,6 +284,7 @@ export const SYSTEMS = [
     entry: ["src/audioManager.js"],
     members: [
       "src/audioManager.js",
+      "src/audioOutput.js",
       "src/audioSetup.js",
       "src/sfxSynth.js",
       "src/music/",

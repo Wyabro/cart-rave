@@ -151,6 +151,7 @@ import {
   setMusicLowPass,
   pulseMusicLowPass,
   registerSfx,
+  playSfx,
   stopAllSfx,
   playCartDeath,
   playCartCrash,
@@ -442,7 +443,7 @@ function makeAudioContextStub() {
 
 /** The game-track Howls created by the most recent materialization. */
 function gameTracks() {
-  return MockHowl.instances.filter((h) => h.opts.onend && !h.opts.menuTrack);
+  return MockHowl.instances.filter((h) => h.opts.html5 && h.opts.onend && !h.opts.menuTrack);
 }
 
 function menuPlaylistHowls() {
@@ -459,6 +460,116 @@ beforeEach(() => {
   stopGameMusic();
   MockHowl.instances.length = 0;
   setGamePlaylist(["track-a.opus", "track-b.opus", "track-c.opus"]);
+});
+
+describe("mix headroom and cue balance", () => {
+  afterEach(() => {
+    stopGameMusic();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("holds the strongest dip through a second impact, a track swap and a slider adjustment", () => {
+    vi.useFakeTimers();
+    const state = audioStore.getState();
+    try {
+      state.setMusicVolume(.7);
+      playGameMusic();
+      const [a, b] = gameTracks();
+      duckMusic(.3, 1600);
+      vi.advanceTimersByTime(250);
+      duckMusic(.45, 600);
+      expect(a.fadeCalls).toHaveLength(1);
+      a.emitEnd();
+      expect(b.volumeCalls.at(-1)).toBeCloseTo(.7 * CONFIG.audio.gameMusicGain * .3);
+      state.setMusicVolume(.6);
+      expect(b.volumeCalls.at(-1)).toBeCloseTo(.6 * CONFIG.audio.gameMusicGain * .3);
+      vi.advanceTimersByTime(1349);
+      expect(b.fadeCalls).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+      expect(b.fadeCalls).toHaveLength(1);
+      expect(b.fadeCalls[0][1]).toBeCloseTo(.6 * CONFIG.audio.gameMusicGain);
+    } finally {
+      state.setMusicVolume(state.musicVolume);
+    }
+  });
+
+  it("extends a duck across the final ten and clears it on a round reset", () => {
+    vi.useFakeTimers();
+    playGameMusic();
+    const [track] = gameTracks();
+    const level = Math.min(audioStore.getState().musicVolume, 1);
+    registerFinishMusic("last.opus");
+    const finish = MockHowl.instances.at(-1);
+    duckMusic(.4, 300);
+    updateFinishMusic(10000);
+    expect(finish.volumeCalls.at(-1)).toBeCloseTo(.4 * level);
+    vi.advanceTimersByTime(200);
+    duckMusic(.7, 500);
+    vi.advanceTimersByTime(499);
+    expect(finish.fadeCalls).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(finish.fadeCalls.at(-1)[1]).toBeCloseTo(level);
+    duckMusic(.3, 1000);
+    stopGameMusic();
+    playGameMusic();
+    expect(track.volumeCalls.at(-1)).toBeCloseTo(level * CONFIG.audio.gameMusicGain);
+    registerFinishMusic(null);
+  });
+
+  it("merges coincident floor thuds at the strongest level without swallowing a later landing", () => {
+    vi.useFakeTimers();
+    registerSfx("floor", "Floor.opus");
+    const floor = MockHowl.instances.at(-1);
+    const volume = vi.spyOn(floor, "volume").mockReturnValue(1);
+    playSfx("floor", undefined, { volume: .61 });
+    vi.advanceTimersByTime(8);
+    for (const v of [.5, .9, .6]) playSfx("floor", undefined, { volume: v });
+    expect(floor.playCalls).toBe(1);
+    expect(volume).toHaveBeenLastCalledWith(.9, 1);
+    vi.advanceTimersByTime(50);
+    playSfx("floor");
+    expect(floor.playCalls).toBe(2);
+  });
+
+  it("keeps the original charge level relative to the slider until the loop stops", () => {
+    const state = audioStore.getState();
+    try {
+      registerSfx("chargeUp", "Charge_up.opus", { loop: true });
+      const charge = MockHowl.instances.at(-1);
+      const volume = vi.spyOn(charge, "volume");
+      const id = playSfx("chargeUp", undefined, { volume: .45 });
+      charge.opts.onend(id); // loop boundary
+      state.setSfxVolume(.4);
+      expect(volume).toHaveBeenLastCalledWith(.4 * .45, id);
+      charge.opts.onstop(id);
+      state.setSfxVolume(.8);
+      expect(volume).toHaveBeenLastCalledWith(.8);
+    } finally {
+      state.setSfxVolume(state.sfxVolume);
+    }
+  });
+
+  it("only varies rapid repeat foley, preserving explicit rates and cart boost", () => {
+    vi.useFakeTimers();
+    registerSfx("cartLand", "land.opus");
+    const rate = vi.spyOn(MockHowl.instances.at(-1), "rate");
+    playSfx("cartLand");
+    expect(rate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(480);
+    playSfx("cartLand");
+    expect(rate.mock.calls[0][0]).toBeCloseTo(.973);
+    playSfx("cartLand", undefined, { rate: 1.2 });
+    expect(rate).toHaveBeenLastCalledWith(1.2, 1);
+    vi.advanceTimersByTime(1800);
+    playSfx("cartLand");
+    expect(rate).toHaveBeenCalledTimes(2);
+    registerSfx("boost", "Boost.opus");
+    const boost = vi.spyOn(MockHowl.instances.at(-1), "rate");
+    playSfx("boost");
+    playSfx("boost");
+    expect(boost).not.toHaveBeenCalled();
+  });
 });
 
 describe("gameplay playlist rotation", () => {

@@ -10,10 +10,10 @@ atmosphere — no code changes.**
 | Key | Arena | What it is | Base mix |
 |-----|-------|-----------|----------|
 | `classic_crowd_bed` | Cart Rave | crowd murmur + room tone | 0.22 |
-| `classic_crowd_hype` | Cart Rave | cheers/claps/whistles — level rides the excitement meter, idles at 0 | 0.5 |
+| `classic_crowd_hype` | Cart Rave | cheers/claps/whistles — level rides the excitement meter, idles at 0 | 0.37 |
 | `backrooms_bed` | The Storerooms | fluorescent ballast hum + HVAC rumble + flicker sizzle | 0.45 |
 | `zanzibar_bed` | Sundial Station | ocean wash + wind + sparse gulls | 0.24 |
-| `slickrock_bed` | Slickrock Divide (local Solo) | desert wind and crickets | 0.31 |
+| `slickrock_bed` | Slickrock Divide (local Solo) | desert wind and crickets | 0.44 |
 | `checkout_bed` | The Last Checkout | Lane seven · checkout conveyors, scanners and passing boxes | 0.22 |
 | `sd_tension` | any | beatless dark drone, fades in under Sudden Death | 0.4 |
 
@@ -39,6 +39,14 @@ Slickrock preview has its own bed. Every quickplay arena has a bed, contract-tes
   plain falls 0.16, first blood ×1.35) and the podium victory beat (1.0), SD
   tension edge-latched in `onFrame` (runs on every client — host and remotes both
   learn SD via `roundState`) with a 0.9 crowd spike on entry.
+
+## Checking the mix
+
+Check crowd peaks under an announcer call and the desert wind with music playing
+at the default slider levels. Repeat in mono and at full volume. The shared Web
+Audio output in `src/audioOutput.js` leaves samples up to 0.70 unchanged and
+softens higher peaks toward 0.84. Meter the combined signal after that stage.
+Music playing through the browser's direct HTML audio fallback bypasses it.
 
 ## Regenerating the synthesized loops
 

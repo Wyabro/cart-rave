@@ -325,7 +325,7 @@ describe("Officer Earl host handoff", () => {
       display.update(fight);
       display.update(fight);
       expect(play.mock.calls).toEqual([
-        ["earlCharge", undefined, { volume: .68 }],
+        ["earlCharge", undefined, { volume: .88 }],
         ["airBrake", undefined, { volume: .73 }],
       ]);
     } finally {

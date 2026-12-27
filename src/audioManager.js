@@ -3,6 +3,7 @@
 
 import { raveMusicFrame } from "./music/raveSync.js";
 import { Howl, Howler } from "howler";
+import { createAudioOutput } from "./audioOutput.js";
 
 import { CONFIG } from "./config.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
@@ -50,12 +51,12 @@ const MENU_MUSIC_GAIN = Math.max(0, Math.min(1, CONFIG.audio?.menuMusicGain ?? 1
 
 /** Final Howler volume for a menu music track (mute is applied by callers). */
 function menuMusicVol() {
-  return Math.min(1, _musicVol * MENU_MUSIC_GAIN);
+  return Math.min(1, _musicVol * MENU_MUSIC_GAIN * duckGain);
 }
 
 /** Final Howler volume for an in-game music track. */
 function gameMusicVol() {
-  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN * playlistGain);
+  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN * playlistGain * duckGain);
 }
 
 // Subscribe to store updates for reactive volume adjustments
@@ -142,10 +143,17 @@ let gameMusicPlaying = false;
 // without replaying its opening or sending an extra message.
 let countdown, closeFinish, suddenBreak;
 let playlistGain = 1;
+// One envelope across streamed tracks and the synchronized finish layers.
+let duckGain = 1;
+let duckUntil = 0;
+
+function finishVolume(gain) {
+  return _isMuted ? 0 : _musicVol * gain * duckGain;
+}
 
 function finishStem(src, duration) {
   if (!src) return null;
-  const sound = new Howl({ src: [src], volume: _isMuted ? 0 : _musicVol, pool: 1 });
+  const sound = new Howl({ src: [src], volume: finishVolume(1), pool: 1 });
   return { sound, id: null, duration, gain: 1 };
 }
 
@@ -165,9 +173,9 @@ function syncStem(stem, positionMs, gain = 1) {
     return;
   }
   if (sound.state() !== "loaded") return;
-  if (stem.gain !== gain) {
+  if (id == null || stem.gain !== gain) {
     stem.gain = gain;
-    sound.volume(_musicVol * gain);
+    sound.volume(finishVolume(gain));
   }
   const offset = positionMs / 1000;
   if (id == null) {
@@ -231,10 +239,20 @@ let _getAudioListener = null;
 /** @type {Record<string, Howl>} */
 const sfxRegistry = {};
 
-// * Default per-SFX volume multipliers — all 1.0 since raw files are loudnorm-normalized.
+// A group volume write resets active Howler voices, including distant carts.
+// Keep their relative levels through slider changes, mute and restore.
+/** @type {WeakMap<Howl, Map<number, number>>} */
+const voiceLevels = new WeakMap();
+
+function setVoiceLevel(sound, id, level) {
+  const trim = howlerVol(level);
+  if (sound !== sfxRegistry.cartRoll) voiceLevels.get(sound)?.set(id, trim);
+  sound.volume(sound.volume() * trim, id);
+}
+
+// Per-key trims at the category fader. Unity is the default.
 const _DEFAULT_SFX_VOLUMES = {
   cartCrash: 1.0,
-  death: 1.0,
   boost: 1.0,
   hop: 1.0,
   floor: 1.0,
@@ -243,6 +261,22 @@ const _DEFAULT_SFX_VOLUMES = {
   countdown_2: 1.0,
   countdown_1: 1.0,
   countdown_go: 1.0,
+  // Leave room for the crash, the player's boost and objective feedback.
+  quickStop: .84,
+  wetWheels: .85,
+  respawn: .89,
+  death: .89,
+  // Pickups and spills otherwise disappear under a loaded cart.
+  basketLight: 1.18,
+  basketHeavy: 1.18,
+  grocerySpill: 1.22,
+  // Match the outlying PA takes to the rest of their callouts.
+  announcer_last_call_01: .83,
+  announcer_last_call_02: 1.21,
+  announcer_spill_rush_01: .87,
+  announcer_spill_rush_02: 1.23,
+  announcer_close_call_01: 1.24,
+  announcer_critical_ko_02: 1.18,
 };
 
 // * Per-SFX volume multipliers. Initialized from _DEFAULT_SFX_VOLUMES; dev Tweakpane overrides.
@@ -263,7 +297,9 @@ function applySfxVolumes() {
     const base = key.startsWith("announcer_") ? _voiceVol : _sfxVol;
     const volume = _isMuted ? 0 : howlerVol(base * perVol);
     sound.volume(volume);
-    // Changing a Howl's group volume also resets its active instances.
+    for (const [id, trim] of voiceLevels.get(sound) ?? []) {
+      sound.volume(volume * trim, id);
+    }
     if (key === "cartRoll" && wheelId != null) {
       if (!volume) updateWheelRoll(0);
       else sound.volume(volume * wheelGain(wheelStep), wheelId);
@@ -387,7 +423,7 @@ function ensureMusicLpGraph() {
   if (!Howler.masterGain) {
     Howler.masterGain = live.createGain();
     Howler.masterGain.gain.setValueAtTime(Howler._volume, live.currentTime);
-    Howler.masterGain.connect(live.destination);
+    Howler.masterGain.connect(createAudioOutput(live));
   }
   return buildMusicLpGraph(live);
 }
@@ -429,7 +465,7 @@ function wrapMusicElements(howl) {
  * Sets the shared AudioContext for Howler and applies initial volume.
  * Must be called after THREE.AudioListener is created (before any Howl instantiation).
  * @param {AudioContext} audioContext
- * @param {{ getAudioListener?: () => { setMasterVolume?: (v: number) => void } | null }} [opts]
+ * @param {{ getAudioListener?: () => { setMasterVolume?: (v: number) => void, gain?: GainNode } | null }} [opts]
  */
 export function initAudioManager(audioContext, opts = {}) {
   Howler.ctx = audioContext;
@@ -450,7 +486,7 @@ export function initAudioManager(audioContext, opts = {}) {
   // * when !Howler.ctx, but we pre-seed ctx to share THREE's AudioContext.
   Howler.masterGain = audioContext.createGain();
   Howler.masterGain.gain.setValueAtTime(Howler._volume, audioContext.currentTime);
-  Howler.masterGain.connect(audioContext.destination);
+  Howler.masterGain.connect(createAudioOutput(audioContext, opts.getAudioListener?.()?.gain));
   // * Music low-pass bus (SD-MUSIC-LPF-1): music <audio> elements join the graph
   // * here so Sudden Death can filter them. Decided once — see detectMusicLpSupported.
   _musicLpSupported = detectMusicLpSupported();
@@ -603,7 +639,7 @@ function applyAllVolumes() {
     if (t) t.volume(gameMusicPlaying ? gameMusicVol() : 0);
   }
   for (const stem of [countdown, closeFinish, suddenBreak]) {
-    if (stem) stem.sound.volume(_isMuted ? 0 : _musicVol * stem.gain);
+    if (stem) stem.sound.volume(finishVolume(stem.gain));
   }
   applySfxVolumes();
   applyAmbienceVolumes();
@@ -624,48 +660,44 @@ export function restoreVolumeState(state) {
 /** Pending duck-release timer (null when music is at full level). */
 let _duckTimer = null;
 
-/** Currently playing music Howls (menu + active game track). */
-function activeMusicHowls() {
-  const list = [];
-  // * Menu track only while it is ALLOWED to play — the duck-release fade must never
-  // * ramp a stopped menu Howl back up mid-game (run-6 bleed amplifier).
-  const menu = currentMenuHowl();
-  if (menu && _menuMusicShouldPlay && !gameMusicPlaying) list.push(menu);
-  const track = gameMusicTracks[currentGameTrackIdx];
-  if (track && gameMusicPlaying) list.push(track);
-  return list;
+function fadeMusic(ms) {
+  // Resolve the current track at both ends of a duck. A playlist may have
+  // advanced, changed arenas or stopped altogether during an announcement.
+  const track = gameMusicPlaying ? gameMusicTracks[currentGameTrackIdx]
+    : _menuMusicShouldPlay ? currentMenuHowl() : null;
+  function fade(howl, target) {
+    if (!howl) return;
+    const current = howl.volume();
+    howl.fade(current, _isMuted ? 0 : target, ms);
+  }
+  fade(track, gameMusicPlaying ? gameMusicVol() : menuMusicVol());
+  for (const stem of [countdown, closeFinish, suddenBreak]) {
+    if (stem?.id != null) fade(stem.sound, finishVolume(stem.gain));
+  }
 }
 
-/**
- * Ducks music under a big moment (KO confirm, sudden death, victory, countdown) and
- * releases it automatically. Music plays via html5-streamed Howls (outside the WebAudio
- * graph), so the duck is a Howl volume fade, not a GainNode. Overlapping ducks extend
- * the hold; the deepest concurrent depth wins until release.
- *
- * @param {number} [depth] 0..1 multiplier on the music volume while ducked (0.4 = -8dB-ish).
- * @param {number} [holdMs] How long to hold the duck before fading back up.
- * @returns {void}
- */
-export function duckMusic(depth = 0.4, holdMs = 800) {
-  if (_isMuted) return;
-  // * Per-howl full level: game tracks sit at the authored in-game gain, menu at
-  // * the raw slider value (AUDIO-MIX-BALANCE-1).
-  const trackIdx = currentGameTrackIdx;
-  const fullFor = (h) => (h === gameMusicTracks[trackIdx] ? gameMusicVol() : menuMusicVol());
-  for (const h of activeMusicHowls()) {
-    try {
-      const current = /** @type {number} */ (h.volume());
-      const target = Math.max(0, Math.min(1, depth)) * fullFor(h);
-      if (current > target) h.fade(current, target, 120);
-    } catch { /* track may be mid-load */ }
+function clearDuck() {
+  if (_duckTimer) clearTimeout(_duckTimer);
+  _duckTimer = null;
+  duckUntil = 0;
+  duckGain = 1;
+}
+
+/** Hold the deepest music dip through the last overlapping cue. */
+export function duckMusic(depth = .4, holdMs = 800) {
+  if (_isMuted || !Number.isFinite(depth) || !Number.isFinite(holdMs) || holdMs <= 0) return;
+  const now = performance.now();
+  const target = Math.max(0, Math.min(duckGain, depth));
+  if (target < duckGain) {
+    duckGain = target;
+    fadeMusic(120);
   }
+  if (now + holdMs <= duckUntil) return;
+  duckUntil = now + holdMs;
   if (_duckTimer) clearTimeout(_duckTimer);
   _duckTimer = setTimeout(() => {
-    _duckTimer = null;
-    for (const h of activeMusicHowls()) {
-      const full = _isMuted ? 0 : fullFor(h);
-      try { h.fade(/** @type {number} */ (h.volume()), full, 450); } catch { /* ignore */ }
-    }
+    clearDuck();
+    fadeMusic(450);
   }, holdMs);
 }
 
@@ -823,7 +855,7 @@ function materializeGamePlaylist(urls) {
   gameMusicNames = urls.map(url => String(Array.isArray(url) ? url[0] : url).split(/[?#]/)[0].split("/").pop() || "");
   gameMusicTracks = urls.map((url, i) => new Howl({
     src: Array.isArray(url) ? url : [url],
-    volume: _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN),
+    volume: gameMusicVol(),
     // * Only the first track preloads when the playlist materializes (enter play).
     // * Later tracks are loaded on demand via ensureTrackLoaded() — Howler never
     // * calls load() itself for preload:false Howls, so .play() on them queues forever.
@@ -945,10 +977,7 @@ export function playGameMusic() {
 export function stopGameMusic() {
   updateWheelRoll(0);
   cancelGameMusicRetry();
-  if (_duckTimer) {
-    clearTimeout(_duckTimer);
-    _duckTimer = null;
-  }
+  clearDuck();
   updateFinishMusic(0);
   resetFallAudio();
   for (const t of gameMusicTracks) {
@@ -1286,7 +1315,10 @@ export function registerSfx(key, src, options = {}) {
   // * VOICE-BUS-1: announcer_* takes construct at the VOICE category volume, all
   // * other SFX (countdown, kill confirm, crash/boost/hop) at the SFX category.
   const base = key.startsWith("announcer_") ? _voiceVol : _sfxVol;
+  const levels = new Map();
   sfxRegistry[key] = new Howl({
+    onstop: id => levels.delete(id),
+    onend: id => { if (!options.loop) levels.delete(id); },
     src: Array.isArray(src) ? src : [src],
     // * Constructor, not the setter: Howler validates neither, but only the setter can be
     // * silently refused later — a poisoned >1 here survives into every Sound this Howl
@@ -1298,7 +1330,17 @@ export function registerSfx(key, src, options = {}) {
     rate: options.rate,
     preload: options.preload !== false,
   });
+  voiceLevels.set(sfxRegistry[key], levels);
+  if (key === "floor") floorHit = null;
+  recentSounds.delete(key);
 }
+
+// A handful of rapid, identical one-shots can sound like a skipping record.
+// Use a small fixed pitch cycle without consuming the game's random stream.
+const varyRepeats = new Set(["cartHop", "cartLand", "basketLight", "basketHeavy", "grocerySpill"]);
+const rates = [1, .973, 1.022, .988, 1.031];
+const recentSounds = new Map();
+let floorHit = null;
 
 /**
  * Play a registered SFX.
@@ -1317,13 +1359,28 @@ export function playSfx(key, sprite, options = {}) {
     // * Howler still returns a sound id when play() queues during load, so callers
     // * (announcer interrupt tracking) can stop/fade the instance.
     if (sound.state() === "unloaded") sound.load();
+    // All four carts can hit the floor on the same tick. Use one thud at the
+    // strongest level, without folding in wheel landings or cart-on-cart hits.
+    const now = performance.now();
+    if (key === "floor" && floorHit && now - floorHit.at < 32 && sound.playing(floorHit.id)) {
+      if ((options.volume ?? 1) > floorHit.level) {
+        floorHit.level = options.volume ?? 1;
+        setVoiceLevel(sound, floorHit.id, floorHit.level);
+      }
+      return floorHit.id;
+    }
     const id = sprite ? sound.play(sprite) : sound.play();
-    if (id != null && options.rate != null) {
+    if (id == null) return null;
+    if (key === "floor") floorHit = { at: now, id, level: options.volume ?? 1 };
+    if (options.rate != null) {
       sound.rate(options.rate, id);
+    } else if (varyRepeats.has(key)) {
+      const last = recentSounds.get(key);
+      const index = last && now - last.at < 1400 ? (last.index + 1) % rates.length : 0;
+      recentSounds.set(key, { at: now, index });
+      if (index) sound.rate(rates[index], id);
     }
-    if (id != null && options.volume != null) {
-      sound.volume(sound.volume() * Math.max(0, Math.min(1, options.volume)), id);
-    }
+    if (options.volume != null) setVoiceLevel(sound, id, options.volume);
     return id;
   } catch {
     return null;
@@ -1641,7 +1698,7 @@ export function playCartCrash(intensity = 1, opts = {}) {
   // when the matching accent actually starts.
   if (id != null) {
     const sound = sfxRegistry[key];
-    opts.onSurge = () => sound.volume(sound.volume() * volume * .14, id);
+    opts.onSurge = () => setVoiceLevel(sound, id, volume * .14);
   }
   return id;
 }
@@ -1658,7 +1715,7 @@ export function playRamRise(rate) {
 
 export function playRamSurge(kind, strength) {
   if (!usePowerSurge(kind) || getSfxPerVolume("powerSurge") <= 0) return false;
-  const id = playSfx("powerSurge", "hit", { volume: .55 + .45 * strength });
+  const id = playSfx("powerSurge", "hit", { volume: .82 * (.55 + .45 * strength) });
   // An announcement or KO already has priority over the short music dip.
   if (id != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0 && getSfxPerVolume("powerSurge") > 0) {
     duckMusic(.32, 165);
