@@ -40,7 +40,7 @@ export async function startFriends({ host, guest, url }) {
   await mkdir("dist", { recursive: true }); // wrangler.jsonc assets directory
   const worker = await unstable_dev("party/index.ts", {
     ip: "127.0.0.1", port: 0, local: true, persist: false,
-    vars: { CF_ACCOUNT_ID: "", CF_CALLS_KEY_ID: "", CF_API_TOKEN: "" },
+    vars: { TURN_KEY_ID: "", TURN_KEY_API_TOKEN: "" },
     experimental: { disableExperimentalWarning: true, disableDevRegistry: true },
   });
   let seats;

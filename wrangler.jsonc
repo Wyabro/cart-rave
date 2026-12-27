@@ -29,6 +29,7 @@
   ],
   "durable_objects": {
     "bindings": [
+      { "name": "MATCH_DIRECTORY", "class_name": "MatchDirectory" },
       {
         "name": "CartRaveServer",
         "class_name": "CartRaveServer"
@@ -63,6 +64,7 @@
     {
       "tag": "v4",
       "new_sqlite_classes": ["CaptureLog"]
-    }
+    },
+    { "tag": "v5", "new_sqlite_classes": ["MatchDirectory"] }
   ]
 }

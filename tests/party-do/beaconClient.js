@@ -77,3 +77,8 @@ export async function listFrom(binding, key, limit = 1000) {
   const json = await res.json();
   return { count: json.count, rows: json[key] };
 }
+
+export async function directoryCount(region) {
+  const ns = env.MATCH_DIRECTORY;
+  return (await ns.get(ns.idFromName(region)).fetch("https://directory/count")).json();
+}

@@ -163,6 +163,7 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 | [planning/project-state.md](./planning/project-state.md) | **Historical** — architecture snapshot, known issues, verified non-issues |
 | [planning/ROADMAP.md](./planning/ROADMAP.md) | **Earlier browser plan** — phased plan (V2 blockers, future, stretch) |
 | [planning/BACKLOG.md](./planning/BACKLOG.md) | **Earlier browser plan** — every open item, categorized + prioritized |
+| [planning/net-10k.md](./planning/net-10k.md) | Multiplayer capacity, regional matchmaking, relay setup and local load tests |
 | [planning/netcode-deep-dive.md](./planning/netcode-deep-dive.md) | Open netcode hazards (clocks, host migrate, buffers) + smoke add-ons for NET-1 |
 | [planning/living-store-test-plan.md](./planning/living-store-test-plan.md) | Deferred two-browser checklist for Living Store |
 | [planning/host-migration-test-plan.md](./planning/host-migration-test-plan.md) | Deferred live 2–3-client host-migration checklist |

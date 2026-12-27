@@ -48,7 +48,6 @@ import {
   killDevStack,
 } from "./lib/harness.mjs";
 import { classifyGpuRendererString, readRendererString } from "../src/utils/gpuCaps.js";
-import { generateRoomCode } from "../shared/roomCodes.js";
 
 const nlog = (...a) => console.log("[netharness]", ...a);
 
@@ -68,6 +67,7 @@ async function makeClient(
       localStorage.setItem("cartRaveUsername", name);
       localStorage.setItem("cartRaveHowToSeen", "1");
       localStorage.setItem("cartRaveBootSeen", "1");
+      sessionStorage.setItem("cartRaveSoftGlDismissed", "1");
     } catch {
       /* ignore */
     }
@@ -98,10 +98,11 @@ async function makeClient(
   });
 
   const url = new URL(baseUrl);
-  // * Defaults to the public shard 1, so every pre-existing scenario is byte-for-byte unchanged.
+  // Bare Quickplay starts a fresh search. Null starts the Friends creation flow.
   // * QUICKPLAY-SHARD-1's scenario overrides it to fill an isolated shard instead of the room
   // * a developer might be sitting in.
-  url.searchParams.set("room", room);
+  if (room) url.searchParams.set("room", room);
+  else url.searchParams.delete("room");
   url.searchParams.set("nettest", "1");
   // * Both clients run backgrounded (only one Playwright page can be foreground), so their
   // * rAF throttles to ~1fps and the fixed-step sim loop stalls (dt > RESUME_GAP_S zeroes the
@@ -124,9 +125,9 @@ async function makeClient(
     // * getState() is safe to call pre-session (sentinel phase:"unknown") so this is a genuine
     // * wait, not a rubber stamp.
     await page.waitForFunction(() => window.__cartRaveBootstrapped === true, { timeout: 60_000 });
-    await page.evaluate(() => {
-      window.dispatchEvent(new CustomEvent("cartrave:menu", { detail: { action: "joinroom" } }));
-    });
+    await page.evaluate(action => {
+      window.dispatchEvent(new CustomEvent("cartrave:menu", { detail: { action } }));
+    }, room ? "joinroom" : "friends");
     await page.waitForFunction(
       (needDiag) => {
         const s = window.__ccTest?.getState?.();
@@ -1607,15 +1608,9 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
   console.log(sundial ? "[scenario] sundialCamera" : blueLight ? "[scenario] friendsBlueLight" : "[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
   const mark = results.length;
 
-  // Real production room-code funnel (shared/roomCodes.js) — same shape a player's link
-  // carries, unique per run so a stale Durable Object from a prior run never bleeds in.
-  const room = generateRoomCode();
-  console.log(`[scenario] room ${room}`);
-
-  // 1. Host loads first and wins the host seat — whichever client connects to the Durable
-  //    Object first becomes host, the same as a real shared link nobody has "created" yet.
+  // Let the actual Friends menu create and reserve a room, then use its link.
   const host = await makeClient(browserHost, {
-    username: "LobbyHost", setup, baseUrl, label: "host", diag: true, room, menuEntry: true,
+    username: "LobbyHost", setup, baseUrl, label: "host", diag: true, room: null, menuEntry: true,
   });
   const hostSeated = await waitForState(
     host.page,
@@ -1654,6 +1649,8 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
     `present=${lobbyDom.present} hidden=${lobbyDom.hidden}`,
   );
   check("lobby title reads CHECKOUT LINE", lobbyDom.title === "CHECKOUT LINE", `title=${lobbyDom.title}`);
+  const room = new URL(host.page.url()).searchParams.get("room");
+  check("server reserved a Friends code", /^[A-Z]{4}[2-9]{4}$/.test(room), `code=${room}`);
   check("lobby shows the room code", lobbyDom.code === room, `code=${lobbyDom.code} (expected ${room})`);
 
   // 3. Joiner joins the SAME room next, BEFORE anyone readies. #checkAllReady arms the

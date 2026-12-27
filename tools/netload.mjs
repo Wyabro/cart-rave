@@ -141,7 +141,7 @@ export async function runLoad(args) {
         if (claim) claims.delete(claim);
         active.delete(player);
         if (error) fail(error);
-        if (socket.readyState < WebSocket.CLOSING) socket.close();
+        if (socket.readyState < WebSocket.CLOSING) socket.close(1000, "load session complete");
         resolve(false);
         return closed;
       }
@@ -257,8 +257,8 @@ export async function runLoad(args) {
     const sockets = [...active];
     // A 20k simultaneous disconnect can exhaust the runner's close timeout
     // independently of the measured churn. Drain the remaining clients in batches.
-    for (let i = 0; i < sockets.length; i += 256) {
-      await Promise.all(sockets.slice(i, i + 256).map(closeWithTimeout));
+    for (let i = 0; i < sockets.length; i += 48) {
+      await Promise.all(sockets.slice(i, i + 48).map(closeWithTimeout));
     }
     return {
       scope: "loopback lobby WebSockets only", config, protocol: PROTOCOL_VERSION,

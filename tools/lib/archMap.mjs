@@ -168,6 +168,8 @@ export const SYSTEMS = [
       "party/hostRearm.ts",
       "party/slotReconcile.ts",
       "party/turnCache.ts",
+      "party/matchDirectory.ts",
+      "party/matchmaking.ts",
     ],
     notes: [
       "The server NEVER simulates physics (invariant). CartRaveServer.onMessage (index.ts, ~500-line method) is a flat if(type===MSG.x) chain with bodies inlined.",

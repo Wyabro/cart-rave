@@ -10,20 +10,20 @@ import { PROTOCOL_VERSION } from "../../shared/protocol.js";
 
 /**
  * @param {string} room
- * @param {{ ip?: string }} [opts]
+ * @param {{ ip?: string, ticket?: string }} [opts]
  */
 export function partyWsUrl(room, opts = {}) {
   const path = `http://example.com/parties/cart-rave-server/${encodeURIComponent(room)}`;
-  if (typeof opts.pk === "string" && opts.pk) {
-    return `${path}?_pk=${encodeURIComponent(opts.pk)}`;
-  }
-  return path;
+  const query = new URLSearchParams();
+  if (opts.pk) query.set("_pk", opts.pk);
+  if (opts.ticket) query.set("ticket", opts.ticket);
+  return query.size ? path + "?" + query : path;
 }
 
 /**
  * Open a party WebSocket, collect JSON messages, and expose await helpers.
  * @param {string} room Unique private room name (not quickplay).
- * @param {{ ip?: string }} [opts]
+ * @param {{ ip?: string, ticket?: string }} [opts]
  */
 export async function openPartyClient(room, opts = {}) {
   const ip = opts.ip ?? `test-${Math.random().toString(16).slice(2)}`;
@@ -162,14 +162,16 @@ export async function openPartyClient(room, opts = {}) {
  * @param {{
  *   name?: string,
  *   clientId?: string,
+ *   sessionToken?: string,
  *   color?: string,
  *   lookHex?: number,
  *   hostScore?: number,
+ *   ticket?: string,
  *   ip?: string,
  * }} [opts]
  */
 export async function connectAndSeat(room, opts = {}) {
-  const client = await openPartyClient(room, { ip: opts.ip });
+  const client = await openPartyClient(room, { ip: opts.ip, ticket: opts.ticket });
   const hello = await client.awaitType("hello");
   const youConnId = /** @type {string} */ (hello.youConnId);
 
@@ -177,6 +179,7 @@ export async function connectAndSeat(room, opts = {}) {
     v: PROTOCOL_VERSION,
     type: "join",
     name: opts.name ?? "TEST",
+    sessionToken: opts.sessionToken,
     clientId: opts.clientId ?? `cid-${youConnId}`,
     hostScore: opts.hostScore ?? 50,
   });
