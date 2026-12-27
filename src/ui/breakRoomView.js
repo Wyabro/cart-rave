@@ -19,7 +19,7 @@ const deadZone = n => Math.abs(n) > .18 ? n : 0;
 
 function addCart(scene, cart, look, id, progress) {
   preparePreviewCartGltf(cart, "rave", look.hex, look.pattern);
-  const actor = createCupActor(id, { isRave: true, reducedMotion:progress.reducedMotion, uniform:look.uniform, imitation:progress.imitation, complaints:progress.complaints });
+  const actor = createCupActor(id, { isRave: true, uniform:look.uniform, imitation:progress.imitation, complaints:progress.complaints });
   if ((id === "player" && !replacesCargo(look.uniform)) || (id === "kevin" && progress.imitation >= 4)) syncPreviewBasketOnCart(cart, look.basketId);
   cart.add(actor.group);
   const hub = new THREE.Group();
@@ -208,6 +208,9 @@ export function createBreakRoomView(canvas, progress, actions) {
       loadingGary = true;
       loadCart("gary").catch(error => console.error("[Break room] vending cart", error));
     }
+    // Idle gestures use their rest pose at time zero. Keep driving time live.
+    const reduced = progress.reducedMotion;
+    const idleTime = reduced ? 0 : elapsed;
     if (player) {
       player.hub.position.set(state.x, .01, driving ? state.z : .85);
       player.cart.position.y = 1.26 + drive.lift/.49;
@@ -215,28 +218,28 @@ export function createBreakRoomView(canvas, progress, actions) {
       player.hub.scale.setScalar(driving ? .49 : .66);
       velocity.set(-Math.sin(state.yaw) * state.speed, 0, -Math.cos(state.yaw) * state.speed);
       updateCartVisuals(player.cart, velocity, dt, elapsed * 1000);
-      player.actor.update(dt, elapsed, "idle");
+      player.actor.update(dt, idleTime, "idle");
     }
     if (gary) {
       const mini = drive.mini;
       gary.hub.position.set(mini.x, .01 + mini.y, mini.z);
       gary.hub.rotation.y = mini.yaw;
-      gary.actor.update(dt, elapsed, "idle");
+      gary.actor.update(dt, idleTime, "idle");
     }
     for (const space of staffParking) {
       const rival = staff.get(space.id);
       if (!rival) continue;
       const watching = space.id==="kevin" && progress.completed>=4 && !progress.dennisMissing;
-      const glance = progress.reducedMotion ? 0 : .075*Math.sin(elapsed*1.7+space.x);
+      const glance = reduced ? 0 : .075*Math.sin(elapsed*1.7+space.x);
       rival.hub.rotation.y=watching ? 1.1+glance : space.yaw+glance;
-      rival.actor.update(dt,elapsed+space.x,"idle");
+      rival.actor.update(dt,reduced ? 0 : elapsed+space.x,"idle");
     }
 
     const passing = room.update(dt, elapsed, drive.fridgeOpen, drive.lunchOpen);
     if (passing && !canvas.closest("[data-library]")) sounds.play("cartReturn");
 
     const shift = anchors[selected] || 0;
-    const lerp = progress.reducedMotion || elapsed < .01 ? 1 : 1 - Math.exp(-dt * 10);
+    const lerp = reduced || elapsed < .01 ? 1 : 1 - Math.exp(-dt * 10);
     const narrow = Math.max(0, 1.65 / camera.aspect - 1);
     const portrait = THREE.MathUtils.clamp((1 - camera.aspect) * 2, 0, 1);
     // Move the camera a short distance on focus. Activating a control skips travel.

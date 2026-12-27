@@ -49,6 +49,26 @@ it("resumes at the first unplayed match and disposes the room when play starts",
   expect(room.open).toBe(false);
 });
 
+it("follows the system motion preference without replacing an active drive", async () => {
+  const motion = { matches: false };
+  const media = vi.spyOn(window, "matchMedia").mockReturnValue(motion);
+  try {
+    showBreakRoom(model, "clock", actions);
+    await vi.waitFor(() => expect(room.querySelector("[data-drive]").disabled).toBe(false));
+    const progress = createBreakRoomView.mock.calls[0][1];
+    expect(media).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+    expect(progress.reducedMotion).toBe(false);
+    room.querySelector("[data-drive]").click();
+    motion.matches = true;
+    expect(progress.reducedMotion).toBe(true);
+    motion.matches = false;
+    expect(progress.reducedMotion).toBe(false);
+    expect(room.hasAttribute("data-driving")).toBe(true);
+    expect(view.drive).toHaveBeenCalledExactlyOnceWith(true);
+    expect(createBreakRoomView).toHaveBeenCalledOnce();
+  } finally { media.mockRestore(); }
+});
+
 it.each([[0, 0], [1, 0], [2, 1]])("tracks Gary separately after %i starts and %i wins", async (starts, wins) => {
   showBreakRoom({ ...model, qualified: true, gary: { starts, wins, phase: 1 } }, "clock", actions);
   await vi.waitFor(() => expect(createBreakRoomView).toHaveBeenCalledOnce());

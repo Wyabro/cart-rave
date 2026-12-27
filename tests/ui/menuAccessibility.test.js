@@ -35,6 +35,7 @@ it("keeps the title named when the 3D logo replaces the text and names each Sett
     ["cr-settings-mute-btn", "MUTE ALL", "false"],
     ["cr-show-fps", "SHOW FPS", "false"],
     ["cr-gfx-btn", "POST-FX", "true"],
+    ["cr-blur-btn", "MOTION BLUR", "false"],
     ["cr-settings-rumble-btn", "VIBRATION", "false"],
   ]) {
     const button = doc.getElementById(id);

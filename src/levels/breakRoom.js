@@ -2154,6 +2154,7 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
   const lunch=scene.getObjectByName("Lunch tray");
   function update(dtSeconds,elapsedSeconds,open=false,lunchOpen=false) {
     if(disposed) return;
+    p.reducedMotion=progress.reducedMotion;
     microwave.update(dtSeconds,elapsedSeconds,lunchOpen);
     updateFridge(dtSeconds,elapsedSeconds,open);
     const t=p.reducedMotion ? 0 : elapsedSeconds;
@@ -2171,10 +2172,9 @@ export function buildBreakRoom(progress={}, {stock=[],cartSource}={}) {
       // Park in the window, clear of the trophy shelf and microwave.
       attendant.position.set(-.095,0,-6.93);
     }
-    if(p.flashes && !p.reducedMotion && !p.champion) {
-      // Restrict the occasional brownout to a single overhead fixture.
-      tube.intensity=14-6*Math.exp(-Math.pow(((t%13)-6.3)*8,2));
-    }
+    // Restore full light even if the preference changed during a brownout.
+    tube.intensity=p.flashes && !p.reducedMotion && !p.champion
+      ? 14-6*Math.exp(-Math.pow(((t%13)-6.3)*8,2)) : 14;
     // The middle of the four-second pass lines up with the middle cart in the window.
     return !p.reducedMotion && train.visible && previousX < -5.1 && train.position.x >= -5.1;
   }

@@ -15,10 +15,12 @@ html:root {
     /* Keep moving labels on separate layers when they fade in. */
     will-change:transform;
     font:400 clamp(12px,1.05vw,21px)/1.1 var(--hud-face);
-    letter-spacing:.025em; gap:.36em; padding:.25em .52em;
-    background:#090910de; color:var(--hud-white); border:0; border-radius:0;
+    letter-spacing:.01em; gap:.34em; padding:.23em .5em;
+    background:#090910de; color:var(--hud-white); border:0; border-bottom:2px solid var(--nt); border-radius:3px;
     box-shadow:none; text-shadow:none;
     &::before { display:none }
+    &::after { content:""; position:absolute; top:100%; left:calc(50% - .32em);
+      border:.32em solid transparent; border-top:.36em solid var(--nt) }
     .cart-nametag-cargo { border:none; background:none; box-shadow:none; padding:0; gap:.11em }
     .cart-nametag-crown { font-size:.76em; filter:none; transform:none }
   }
@@ -49,25 +51,34 @@ html:root {
     .hud-scoreBox::after,.hud-scoreBarcode,.hud-timer::before,.hud-timer::after,
     .hud-timer-stripe,.hud-timer-pip,.hud-feed-hd,.hud-zone-name::before { display:none }
     .hud-timer {
-      position:relative; overflow:visible; width:fit-content; max-width:none;
+      position:relative; overflow:hidden; width:clamp(156px,12vw,282px); max-width:none;
+      background:var(--hud-deck); border-radius:3px;
       &.hud-timer-warn { --clock:#ffad43 }
       &.hud-timer-urgent { --clock:var(--hud-danger) }
+      &:is(.hud-timer-warn,.hud-timer-urgent) .hud-timer-num { color:var(--clock) }
+      /* Add a non-color warning without a gradient on the shrinking fill. */
+      &:is(.hud-timer-warn,.hud-timer-urgent) .hud-timer-bar {
+        background:none; position:relative;
+        &::before { content:""; position:absolute; inset:0; border-top:3px dashed var(--hud-line) }
+        i { position:relative }
+      }
+      &.hud-timer-urgent .hud-timer-bar::before { border-top-style:dotted }
     }
     &.hud-sudden-death {
-      .hud-timer { --clock:var(--hud-danger) }
+      .hud-timer { --clock:var(--hud-danger); width:max-content }
       .hud-timer-bar,.hud-timer-meta { display:none }
-      .hud-timer-num { font-size:clamp(12px,1.16vw,26px); width:100%; white-space:nowrap; line-height:1.55 }
+      .hud-timer-num { font-size:clamp(12px,1.16vw,26px); width:100%; white-space:nowrap; line-height:1.55; color:var(--clock) }
       &:has(.hud-status:not(:empty)) .hud-timer { visibility:hidden }
     }
-    .hud-timer-body { min-width:0; width:100%; padding:0; gap:5px }
-    .hud-timer-head { gap:.5em; align-items:center }
+    .hud-timer-body { min-width:0; width:100%; padding:0; gap:0 }
+    .hud-timer-head { width:100%; padding:7px 12px; gap:.5em; align-items:center; justify-content:space-between }
     .hud-timer-meta,.hud-timer-rd {
       font:400 var(--mini)/1.15 var(--hud-face); letter-spacing:.05em; color:var(--clock);
       gap:0; white-space:nowrap; text-shadow:none;
     }
     .hud-timer-rd::after { content:none }
     .hud-timer-num {
-      font:400 clamp(31px,3vw,74px)/1 var(--hud-face); letter-spacing:0;
+      font:400 clamp(30px,2.6vw,62px)/1 var(--hud-face); letter-spacing:0;
       font-variant-numeric:tabular-nums; color:var(--hud-white); text-shadow:none;
       -webkit-text-stroke:0; min-width:0; padding:0;
     }
@@ -98,7 +109,7 @@ html:root {
     .hud-region-utility { top:var(--y); right:var(--r) }
     .hud-mute-btn,.hud-menu-btn {
       color:var(--hud-white); background:var(--hud-deck); width:44px; height:44px;
-      border:0; border-radius:50%; box-shadow:none; transform:none;
+      border:0; border-radius:4px; box-shadow:none; transform:none;
       &:is(:hover,:focus-visible) { outline:2px solid var(--hud-info); outline-offset:2px }
     }
     .hud-mute-btn.muted { color:var(--hud-soft) }
@@ -107,7 +118,7 @@ html:root {
     .hud-feed-rows { align-items:end; gap:4px }
     .hud-feed-row {
       font:400 var(--mini)/1.15 var(--hud-face); padding:.55em .85em; gap:.48em;
-      background:var(--hud-deck); color:var(--hud-white); text-shadow:none;
+      background:var(--hud-deck); color:var(--hud-white); text-shadow:none; border-radius:3px;
     }
     .hud-feed-actor,.hud-feed-target,.hud-feed-verb { font:inherit; letter-spacing:.02em }
     .hud-feed-verb { color:var(--hud-soft) }
@@ -168,7 +179,7 @@ html:root {
     }
     .hud-incoming-ram,.hud-outgoing-ram { border-radius:0; box-shadow:none; font-family:var(--hud-face) }
     .hud-zone,.hud-directive {
-      margin:0; width:var(--col); max-width:none; border-radius:0 0 16px 0;
+      margin:0; width:var(--col); max-width:none; border-radius:3px;
       background:var(--hud-deck); gap:.4em; padding:.75em .85em; text-transform:uppercase;
       font:400 var(--label-size)/1.24 var(--hud-face);
     }
@@ -196,6 +207,8 @@ html:root {
     }
     @media(max-width:950px),(max-height:600px) {
       --margin:10px; --col:170px; --mini:10px; --label-size:12px; --digit-size:17px;
+      .hud-timer { width:122px }
+      .hud-timer-head { padding:5px 9px }
       .hud-timer-num { font-size:27px }
       .hud-zone,.hud-directive { padding:6px 8px; gap:3px }
       .hud-zone-arrow { font-size:16px; width:18px; height:18px }
@@ -217,52 +230,47 @@ html:root {
 
 /* Versus. Two pairs of player flags frame a live half-dial. */
 html:root {
-  .cart-nametag {
-    border-radius:1em; border-bottom:2px solid var(--nt); padding:.25em .65em;
-    &::after { content:""; position:absolute; top:100%; left:calc(50% - .32em);
-      border:.32em solid transparent; border-top:.36em solid var(--nt) }
+  /* The bottom-center FPS readout would cover the score strip in landscape. */
+  @media(orientation:landscape) and ((pointer:coarse) or (max-width:768px)) {
+    .cr-fps-canvas {
+      inset:calc(max(10px,env(safe-area-inset-top)) + 10px) calc(max(10px,env(safe-area-inset-right)) + 108px) auto auto;
+      transform:none;
+    }
   }
   #hud:is(#hud) {
     --dock:clamp(144px,13vw,280px);
-    --flag:clamp(64px,5vw,106px);
-    .hud-timer {
-      width:clamp(180px,13.5vw,300px); padding:10px 20px 9px 14px;
-      clip-path:polygon(0 0,100% 0,92% 100%,0 100%); background:var(--clock);
-    }
-    .hud-timer-head { justify-content:space-between }
-    .hud-timer-num,.hud-timer-rd { color:var(--hud-navy) }
-    .hud-timer-rd { letter-spacing:0; padding-right:5px }
-    .hud-timer-bar { background:#10081542; margin-right:8px }
-    .hud-timer-bar i { background:var(--hud-navy) }
+    --flag:clamp(52px,3.75vw,88px);
     .hud-region-standings {
       top:auto; bottom:var(--foot); left:50%; transform:translateX(-50%);
-      width:min(92vw,2020px); max-width:calc(100% - var(--x) - var(--r));
+      width:min(89vw,1960px); max-width:calc(100% - var(--x) - var(--r));
     }
-    .hud-scores { gap:clamp(6px,1vw,28px); align-items:end }
+    .hud-scores { gap:clamp(6px,.65vw,16px); align-items:end }
     .hud-scoreBox {
       /* Keep rank changes and KO color fades on the existing score layers. */
       will-change:transform,filter;
-      background:linear-gradient(100deg,#090910fa 66%,#100e18dc); overflow:visible;
-      height:var(--flag); flex:1 1 0; gap:.38em; padding:0 .8em 0 .6em;
-      border-radius:42px 8px 8px 42px; box-sizing:border-box;
-      border-bottom:5px solid var(--hud-glow);
+      background:var(--hud-deck); overflow:visible;
+      height:var(--flag); flex:1 1 0; gap:.4em; padding:0 .75em 0 .55em;
+      border-radius:3px; box-sizing:border-box;
+      border-bottom:3px solid var(--hud-glow);
       &:nth-child(2) { margin-right:var(--dock) }
-      &.isLocal { background:var(--hud-white); .hud-scoreLabel,.hud-scoreValue { color:var(--hud-navy) } }
+      /* The older compact layout hid YOU below 1025px. Keep it attached to
+         the local player as ranks change, independent of their cart color. */
+      &.isLocal .hud-scoreYou { display:block !important; left:0; background:var(--hud-white) }
       .hud-scoreBadge {
-        width:calc(.84 * var(--flag)); height:calc(.84 * var(--flag)); justify-content:center;
-        font-size:calc(.65 * var(--flag)); margin-left:-.15em;
+        width:calc(.78 * var(--flag)); height:calc(.78 * var(--flag)); justify-content:center;
+        font-size:calc(.68 * var(--flag));
         svg { width:1em; height:1em }
       }
-      .hud-scoreSlot { font-size:.95em; margin-left:-.4em }
+      .hud-scoreSlot { font-size:.95em; margin-left:-.25em }
       .hud-scoreLabel { font-size:clamp(12px,.99vw,23px) }
-      .hud-scoreValue { font-size:clamp(27px,2.68vw,65px) }
+      .hud-scoreValue { font-size:clamp(27px,2.4vw,58px) }
       .hud-scoreCrown,.hud-scoreYou,.hud-scorePip {
-        position:absolute; top:0; transform:translateY(-80%); background:var(--hud-navy);
-        padding:3px 8px; border-radius:5px 5px 0 0;
+        position:absolute; bottom:100%; background:var(--hud-navy);
+        padding:3px 8px; border-radius:3px 3px 0 0;
       }
-      .hud-scoreYou { left:24%; color:var(--hud-white); font-size:var(--mini) }
-      .hud-scoreCrown { right:6%; color:var(--hud-gold) }
-      .hud-scorePip { left:51%; color:var(--hud-info) }
+      .hud-scoreCrown { right:0; color:var(--hud-gold) }
+      .hud-scorePip { right:0; color:var(--hud-info) }
+      &.isLeader .hud-scorePip { right:2.7em }
     }
     .hud-region-pod { left:50%; transform:translateX(-50%); align-items:center; bottom:var(--foot) }
     .hud-boost {
@@ -295,7 +303,6 @@ html:root {
     .hud-boost-value { font-size:calc(.17 * var(--dock)); text-align:center; color:var(--meter) }
     .hud-boost-label { font-size:clamp(12px,.82vw,22px); letter-spacing:.09em }
     .hud-combo-badge { border:0; border-left:4px solid var(--hud-live); padding-inline:12px; transition:opacity .14s }
-    .hud-feed-row { border-radius:22px }
     .hud-status[data-beat] {
       --middle:var(--color-magenta);
       --right:var(--color-magenta);
@@ -324,19 +331,17 @@ html:root {
       .hud-status-kicker { display:none }
     }
     .hud-status-kicker { color:var(--hud-white) }
-    .gary-hud { border-radius:24px 5px; border:0; border-bottom:4px solid var(--accent); padding:.6em 1em }
+    .gary-hud { border-radius:3px; border:0; border-bottom:4px solid var(--accent); padding:.6em 1em }
     @media(max-width:1170px) {
-      --flag:55px; --dock:125px;
+      --flag:48px; --dock:125px;
       .hud-region-standings { width:95vw }
       .hud-scoreBox { padding:0 6px; gap:4px; .hud-scoreLabel { font-size:12px } }
     }
     @media(max-width:950px),(max-height:600px) {
       --flag:44px; --dock:114px;
-      .hud-timer { padding:6px 12px 6px 8px; width:135px }
       .hud-scoreBox .hud-scoreValue { font-size:21px }
       .hud-scoreBox .hud-scoreLabel { font-size:11px }
       .hud-scoreBox .hud-scoreBadge { font-size:24px; width:25px }
-      .hud-scoreBox .hud-scoreYou { left:10% }
       .hud-scoreBox .hud-scoreCrown { padding:2px 5px }
       .hud-boost-label { font-size:9px }
     }
@@ -347,15 +352,30 @@ html:root {
     }
     @media(max-width:770px),(max-height:500px) {
       .hud-scoreBox {
-        border-radius:4px; flex-wrap:wrap; justify-content:center; padding:2px 4px 3px; gap:0 4px;
-        height:46px; border-bottom-width:3px;
+        flex-wrap:wrap; justify-content:center; padding:2px 4px 3px; gap:0 4px;
+        height:46px;
         .hud-scoreLabel { text-align:center; flex:0 0 100%; order:4; font-size:10px }
         .hud-scoreBadge { height:21px; font-size:19px; width:20px }
         .hud-scoreCrown,.hud-scoreYou,.hud-scorePip { padding:2px 4px; font-size:10px }
+        &.isLeader .hud-scorePip { right:1.9em }
+      }
+    }
+    /* Keep the host wheel, slot glyph and three digits on one line even
+       when the joystick and action buttons share the width of the strip. */
+    @media(max-width:700px) {
+      .hud-scoreBox {
+        padding-inline:1px; gap:0 1px;
+        .hud-scoreValue { font-size:clamp(15px,4.6vmin,17px) }
+        .hud-scoreBadge { width:16px; font-size:16px }
+        .hud-scoreSlot { font-size:10px; margin-left:-1px }
+        .hud-scoreHost { width:10px; height:10px; font-size:10px; border:none; box-shadow:none }
+        .hud-scoreCrown,.hud-scoreYou,.hud-scorePip { padding-inline:2px }
+        &.isLeader .hud-scorePip { right:1.5em }
       }
     }
     @media(max-width:680px) and (orientation:portrait) {
       .hud-region-standings,&.hud-touch .hud-region-standings { width:96vw; bottom:calc(var(--foot) + 150px) }
+      .hud-scoreBox:nth-child(2) { margin-right:0 }
       .hud-region-pod,&.hud-touch .hud-region-pod { bottom:calc(var(--foot) + 210px) }
       .gary-hud { top:calc(var(--y) + 55px) }
     }
@@ -411,7 +431,7 @@ html:root {
 }
 html:root {
   #game-touch-controls .gtc-btn { border-radius:28px }
-  #announcer-display .announcer-callout-inner { border-radius:24px 4px }
+  #announcer-display .announcer-callout-inner { border-radius:3px }
   @media(max-width:600px) and (orientation:portrait) {
     body:has(.hud-directive--active + .hud-zone--active) #announcer-display .announcer-callout { top:238px }
   }

@@ -3,56 +3,69 @@
 html:root #cr-root {
   [hidden] { display:none !important }
 
-  .cr-page-title { font:400 min(6vw,10vh)/1 var(--head); color:var(--ink); margin:0 0 3vh }
+  .cr-page-title { font:400 clamp(38px,min(7vw,11vh),128px)/.95 "Road Rage",var(--head); color:var(--ink); margin:0 0 2.5vh }
   &:not([data-menu-page=home]) #cr-title { display:none }
   &:not([data-menu-page=home]) #cr-btn-join-invite { display:none }
 
   .cr-commandlist {
     align-items:stretch;
     .cr-cmd { width:100% }
-    .cr-cmd:is([data-cmd=quit],[data-cmd=back]) {
-      height:clamp(44px,5.9vh,80px);
-      .cr-btn-label { font-size:clamp(15px,min(1.55vw,2.8vh),32px) }
-    }
-    /* One solid button says what starts the match. */
+    /* Play stays prominent while the player edits the rules. */
     #cr-solo {
-      padding:0 1em; margin-bottom:1.6vh; background:var(--action); color:var(--on-action);
+      margin-bottom:1vh; background:var(--action); color:var(--on-action);
       &::before { content:none }
-      &.is-selected { color:var(--on-action) }
-      .cr-btn-label { transform:none; color:inherit }
+      .cr-btn-inner::before {
+        content:""; width:var(--symbol); height:var(--symbol); background:currentColor;
+        clip-path:polygon(8% 8%,92% 50%,8% 92%,26% 50%);
+      }
       &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--ink) !important; outline-offset:3px }
+      &:hover { background:var(--ink); color:var(--on-action) }
     }
-    [data-cmd=howto] { margin-top:1.2vh }
-    /* These two sit under full-width rows. Line them up with the row labels. */
-    :is([data-cmd=howto],[data-cmd=back]) {
-      padding-left:0;
-      &.is-selected { padding-left:3vw }
-      &.is-selected::before { left:.2vw }
+    [data-cmd=howto] { margin-top:1.4vh }
+    .cr-cmd-playing {
+      margin-left:auto; margin-right:calc(var(--type) * 1.1); white-space:normal;
+      font-size:clamp(10px,1.2vw,15px); letter-spacing:0; text-wrap:balance; text-align:right;
     }
+    .cr-setup { background:#09091073 }
   }
+  &[data-menu-page=online] [data-cmd=back] { margin-top:1.4vh }
 
   .cr-step {
-    display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,2.3fr) 44px; align-items:center;
+    display:grid; grid-template-columns:26% 44px minmax(0,1fr) 44px; align-items:center;
     min-height:clamp(48px,7.4vh,92px); color:var(--ink); cursor:pointer; border-bottom:1px solid var(--rule);
+    &:is(:hover,:focus-visible,.gamepad-focused) { background:#ffffff12 }
   }
-  .cr-step-lbl { font:600 clamp(14px,1.15vw,24px) var(--label); color:var(--muted) }
-  .cr-step-val { text-align:center; font:400 clamp(16px,min(1.5vw,2.7vh),32px)/1.15 var(--ui); overflow-wrap:anywhere }
+  .cr-step-lbl { padding-left:var(--gutter); font:600 clamp(13px,1vw,22px)/1.2 var(--label); color:var(--muted) }
+  .cr-step-val { padding-block:5px; text-align:center; font:400 clamp(15px,min(1.4vw,2.55vh),32px)/1.15 var(--ui); text-wrap:balance }
   .cr-step-arrow {
-    height:44px; padding:0; border:0; background:none; color:var(--accent); font-size:22px; cursor:pointer;
+    height:44px; padding:0; border:0; background:none; color:var(--accent); font-size:0; cursor:pointer;
+    &::before {
+      content:""; display:inline-block; width:10px; height:10px; border:solid currentColor;
+      border-width:3px 3px 0 0; transform:rotate(45deg);
+    }
+    &[data-step="-1"]::before { transform:rotate(-135deg) }
   }
-  .cr-arena-name { display:block; font:inherit }
-  .cr-arena-sub { display:block; margin-top:.2em; font:600 14px/1.25 var(--label); letter-spacing:0; color:var(--muted) }
+  .cr-arena-name { display:block; font:inherit; white-space:normal }
+  .cr-arena-sub { display:block; margin-top:.2em; font:600 13px/1.25 var(--label); letter-spacing:0; color:var(--muted); white-space:normal }
 
   .cr-join {
     position:relative; inset:auto; display:flex; flex-wrap:wrap; width:100% !important; justify-self:auto; margin:1.2vh 0 0; border:0; border-bottom:1px solid var(--rule);
-    background:none; border-radius:0; box-shadow:none;
+    background:#09091099; border-radius:0; box-shadow:none;
   }
-  .cr-join-input { flex:1; min-width:0; min-height:48px; padding:0; font:400 clamp(16px,1.4vw,28px) var(--ui) }
-  .cr-join-input::placeholder { font:600 clamp(14px,1.15vw,24px) var(--label); letter-spacing:0; color:var(--muted) }
-  .cr-join-go { min-width:72px; font:400 clamp(16px,1.4vw,28px) var(--ui) }
+  .cr-join-input { flex:1; min-width:0; min-height:48px; padding:0 var(--gutter); font:400 clamp(16px,1.4vw,28px) var(--ui) }
+  .cr-join-input::placeholder { font:600 clamp(13px,1vw,22px) var(--label); letter-spacing:0; color:var(--muted) }
+  .cr-join-go { min-width:88px; background:var(--field); font:400 clamp(16px,1.25vw,28px) var(--ui) }
+  .cr-join-go-label { font:inherit; letter-spacing:0 }
   .cr-join-error { flex-basis:100%; position:static; margin:0 0 .5em; font-size:14px }
 
-  .cr-home-name { font:400 clamp(18px,1.6vw,34px) var(--ui); color:var(--ink); text-align:right; width:100% }
+  .cr-home-name {
+    font:400 clamp(16px,1.35vw,30px) var(--ui); color:var(--ink); text-align:right; width:100%;
+    &::before {
+      content:""; display:inline-block; vertical-align:-.06em; width:1.6em; height:.84em; margin-right:.55em;
+      background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,
+        transparent 5px 7px,currentColor 7px 11px,transparent 11px 14px);
+    }
+  }
   .cr-context { text-align:right }
   .cr-context-title { font:400 clamp(20px,2.2vw,46px)/1.1 var(--ui); color:var(--ink) }
   .cr-context-desc { font:500 clamp(16px,1.35vw,28px)/1.35 var(--label); text-align:right; margin:.35em 0 0 }
@@ -65,10 +78,32 @@ html:root #cr-root {
   &:not([data-menu-page=solo],[data-menu-page=online]) .cr-hint-arena { display:none }
 
   @media(min-width:1025px) {
-    &:not([data-menu-page=home]) .cr-hero { width:36vw }
-    .cr-right-rail { width:46vw; grid-template-rows:auto minmax(0,1fr) auto }
+    &:not([data-menu-page=home]) .cr-hero { width:clamp(415px,36vw,840px) }
+    .cr-right-rail { width:46vw; right:5vw; grid-template-rows:auto minmax(0,1fr) auto }
     .cr-menu-cart { grid-row:2; max-height:none }
     .cr-context { grid-row:3 }
+  }
+  @media(max-width:1024px) {
+    .cr-commandlist { --gutter:12px }
+    .cr-step-lbl { font-size:12px }
+    .cr-home-name { order:-1 }
+    .cr-page-title { font-size:clamp(38px,8vh,68px) }
+    .cr-context { padding-bottom:0 }
+  }
+  @media(max-width:1024px) and ((orientation:portrait) or (min-height:601px)) {
+    .cr-hero { margin-block:auto }
+    .cr-content { padding:max(3vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-left),env(safe-area-inset-right)) max(3vh,env(safe-area-inset-bottom)) }
+    .cr-context { min-height:9vh }
+    &[data-menu-page=home] .cr-hero { width:min(100%,420px) }
+    &[data-menu-page=solo] .cr-context-title { display:none }
+  }
+  @media(max-width:1024px) and (orientation:landscape) and (max-height:600px) {
+    .cr-hero { align-self:safe center }
+    .cr-home-name { grid-area:1 / 2 }
+    .cr-commandlist { --type:19px; --row:44px }
+    .cr-step { min-height:44px }
+    .cr-page-title { margin-bottom:8px }
+    .cr-content { grid-template-columns:max(330px,46%) minmax(0,1fr) }
   }
 }
 
@@ -79,11 +114,12 @@ html:root #cr-customize-screen {
     background:none; border:0; border-radius:0; backdrop-filter:none;
   }
   .cr-name-row { margin:0; gap:4px; min-width:0 }
-  .cr-plate .cr-name-display { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
+  .cr-plate .cr-name-display { flex:0 1 auto; min-width:0; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
+  #cr-name-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .cr-name-input { font:400 clamp(18px,1.7vw,36px) var(--ui); width:9em }
   .cr-plate #cr-name-edit { margin-left:0 }
   .cr-plate .cr-plate-btn { width:44px; height:44px; flex:0 0 44px; padding:0; border:0; background:none; color:var(--accent); font-size:20px }
-  .cr-stats { display:flex; gap:1.3em; margin:0; padding:0; border:0; background:none }
+  .cr-stats { width:auto; flex:none; display:flex; gap:1.3em; margin:0; padding:0; border:0; background:none }
   .cr-stat { display:flex; flex-direction:column; align-items:center; flex:none }
   .cr-stat-num { font:400 clamp(16px,1.3vw,28px) var(--ui); color:var(--ink) !important }
   .cr-stat-lbl { font:600 14px var(--label); letter-spacing:0; margin:0; color:var(--muted) }
@@ -94,7 +130,30 @@ html:root #cr-customize-screen {
   @media(max-width:1120px),(max-height:540px) {
     .cr-plate #cr-stats-local { display:none }
   }
-  .cr-cmd-new { background:none; color:var(--accent); transform:none; padding:0; font:700 14px var(--label) }
+  /* The name belongs to the player. The preview label can belong to a different employee. */
+  @media(max-width:760px),(max-height:540px) {
+    .lk-stage {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:44px minmax(0,1fr);
+      align-items:center; gap:0 6px;
+    }
+    .cr-plate { position:relative; inset:auto; min-width:0 }
+    .lk-panel .lk-front {
+      position:static; transform:none; flex-direction:column; align-items:end; padding:0;
+      gap:2px; line-height:1.1;
+      b { font-size:14px }
+      #lk-state { font-size:10px; letter-spacing:.04em; padding:0 }
+    }
+    #cr-customize-cart-holder { top:44px }
+  }
+  @media(max-width:760px) and (min-height:541px) {
+    #cr-customize-cart-holder { right:44px }
+  }
+  @media(max-width:380px) and (min-height:541px) {
+    /* Keep a whole row of swatches in view, even under the two-line phone header. */
+    .lk-panel .lk-categories { display:flex; overflow-x:auto; scrollbar-width:thin }
+    .lk-panel .lk-categories button { flex:1 0 auto; min-width:44px; padding-inline:5px; font-size:11px }
+  }
+  .cr-cmd-new { background:none; color:var(--accent); transform:none; padding:0; font:700 min(1em,14px) var(--label) }
 }
 
 /* Challenges opens over the locker. */

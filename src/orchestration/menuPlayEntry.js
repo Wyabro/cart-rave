@@ -472,12 +472,7 @@ export function createMenuPlayEntry(deps) {
       if (outcome) resumeMenuAfterScene();
     }
     if (!outcome) return openEmployeeRoom();
-    await openShiftCup(outcome.rewards, outcome.outcome === "victory");
-    if (outcome.stamps?.length) {
-      for (const id of outcome.stamps) {
-        document.querySelector(`#cr-cup-screen [data-stamp="${id}"][data-earned]`)?.toggleAttribute("data-fresh", true);
-      }
-    }
+    await openShiftCup(outcome.rewards, outcome.outcome === "victory", outcome.stamps);
   }
 
   function openEmployeeRoom(focus = "clock", replayId = "") {
@@ -555,7 +550,7 @@ export function createMenuPlayEntry(deps) {
     }, replayId);
   }
 
-  async function openShiftCup(rewards = [], chapterComplete = false) {
+  async function openShiftCup(rewards = [], chapterComplete = false, freshStamps = []) {
     const canOpen = () => getMenuVisible() && !playEntryInFlight && !cupSceneActive() &&
       canPlayCheckout("classicRecord") && !document.querySelector("#cr-break-room[open], #cr-cup-screen[open]");
     if (!canOpen()) return;
@@ -575,7 +570,7 @@ export function createMenuPlayEntry(deps) {
       dialog.close();
       playSolo(match);
     };
-    const draw = () => renderCupScreen(dialog, getCupScreenModel(), {
+    const draw = (stamps = []) => renderCupScreen(dialog, getCupScreenModel(), {
       back() {
         dialog.close();
         openEmployeeRoom("schedule");
@@ -590,8 +585,8 @@ export function createMenuPlayEntry(deps) {
         selectChapter(number);
         draw();
       },
-    });
-    draw();
+    }, stamps);
+    draw(freshStamps);
     dialog.showModal();
     if (chapterComplete) {
       const goal = dialog.querySelector(".cup-goal");

@@ -8,7 +8,7 @@
 2. Highlight **Solo** on the main menu. Select **Campaign** in the mode panel. Selecting Solo directly starts a normal match.
 3. In the employee break room, select **Punch clock** to continue. **Shift schedule** opens difficulty, results and retries. **Locker** opens Customize. The arcade stays locked until the championship win. Selecting a station skips its camera move.
 4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Hop with Space or A. Hold Shift to boost. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
-5. Choose Part-Time, Full-Time or Overtime on the schedule. The Cup starts on Full-Time. Select a match, then **Standings** on the receipt. Replay any finished match or go back to the room.
+5. Select the difficulty at the top of the shift board to choose Part-Time, Full-Time or Overtime. The Cup starts on Full-Time. Use the chapter control to switch between unlocked chapters. Select a match to play or retry it. **Standings** and **Stamps** open separate sheets. Back closes the sheet first and returns to the Break Room from the board.
 
 Winning Gary’s fight in **Produce Problems** unlocks **Unauthorized Break**. See the [chapter schedules](cupChapters.js) for both chapters. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Staff Refreshments, a Blue Light Special match in The Storerooms. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
 

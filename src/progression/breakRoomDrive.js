@@ -127,7 +127,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
   const geometry = new Map();
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.31, metalness: 0.44 });
   const paper = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
-  const gentle = progress.reducedMotion;
+  let gentle = progress.reducedMotion;
   let accumulator = 0, noticeTime = 0, coffeeOrders = 0;
   const lunches = [];
   let airborneLunch = null;
@@ -468,6 +468,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
     },
     /** @param {number} dt @param {{throttle?: number, steer?: number, boost?: boolean, hop?: boolean}} input */
     step(dt, { throttle = 0, steer = 0, boost = false, hop = false } = {}) {
+      gentle = progress.reducedMotion;
       accumulator += clamp(dt, 0, 0.1);
       while (accumulator >= DT) {
         tick(clamp(throttle, -1, 1), clamp(steer, -1, 1), boost, hop);

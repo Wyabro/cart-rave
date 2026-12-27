@@ -31,6 +31,23 @@ describe("break room drive", () => {
     drive.dispose();
   });
 
+  it("reduces the next hop without moving the cart back to its parking space", () => {
+    const progress = { completed: 0, wins: 0, reducedMotion: false };
+    const drive = createBreakRoomDrive(new Scene(), progress);
+    try {
+      const state = drive.step(0, {});
+      state.x = 2;
+      for (const reduced of [false, true, false]) {
+        progress.reducedMotion = reduced;
+        drive.step(.1, { hop: true });
+        drive.step(.1, {});
+        expect(drive.lift).toBeCloseTo(reduced ? .22 : .64);
+        expect(state.x).toBe(2);
+        for (let i = 0; i < 4; ++i) drive.step(.1, {});
+      }
+    } finally { drive.dispose(); }
+  });
+
   it("opens the fridge from the clear aisle and shuts it on a second hit", () => {
     const {drive,advance,onProp}=room();
     const state=drive.step(0,{});
