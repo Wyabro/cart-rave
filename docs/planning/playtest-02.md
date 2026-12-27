@@ -27,13 +27,15 @@ Placements are retained best finishes. The save does not establish every attempt
 
 ## PT2-SAVE
 
+**December 27 · Wyatt passed the Windows check on `d1849c7c / 6I_D-J75`.** The menu looked good. Load returned him to the correct checkpoint. He could see the autosave indicator easily without it distracting him. Keep the current layout and notice timing.
+
 Use **Save / Load** beside **Back** in the parked Break Room. The ticket shows the chapter, difficulty, matches played or boss checkpoint and the time of the last campaign write. Save and autosave update one campaign. Load returns to the latest valid checkpoint. Keep live driving and the schedule separate from these controls.
 
-Use the [short check](../../PLAYTEST.md) for human review. The [save rules](../../src/progression/README.md#saves) cover recovery and conflicting writes. Run `node scripts/check-desktop-campaign-save.mjs release/PT2_SAVE.json` against the separate [Windows package](windows-playtest.md#start-here) with a disposable profile.
+The [save rules](../../src/progression/README.md#saves) cover recovery and conflicting writes. Run `node scripts/check-desktop-campaign-save.mjs release/PT2_SAVE.json` against the separate [Windows package](windows-playtest.md#start-here) with a disposable profile.
 
-**December 27 · Local Windows build `d1849c7c / 6I_D-J75`.** The packaged test observed **Saving…** and **Autosaved** on separate frames after a difficulty change. It compared the two local campaign records with `saves/progress.json` before closing the app. Manual Save advanced the revision. Load returned focus to the punch clock without another write. A simulated external change blocked the file write. The panel retained the warning after Back. Restoring the test file allowed a retry, and the checkpoint survived restart. The ZIP hash, notices and 393 media files passed. Screenshots are in `.diag-captures/desktop-bc95e730/`.
+**December 27 · Automated Windows checks.** The packaged test observed **Saving…** and **Autosaved** on separate frames after a difficulty change. It compared the two local campaign records with `saves/progress.json` before closing the app. Manual Save advanced the revision. Load returned focus to the punch clock without another write. A simulated external change blocked the file write. The panel retained the warning after Back. Restoring the test file allowed a retry, and the checkpoint survived restart. The ZIP hash, notices and 393 media files passed. Screenshots are in `.diag-captures/desktop-d1849c7c/`.
 
-The first save build c95e730 / dpXo3vvy passed two settings restarts, transfer between two temporary profiles, the Chapter 1 route and quit. For Match 5 on High, a diagnostic set scores and reduced the clock to 4.5 seconds. The replay and podium reached the receipt. The largest gaps between sampled frames were 16 ms in replay and 44 ms on the podium. See `.diag-captures/pt2-save-high-5/trace.json`. A full natural finish still needs a human check.
+The first save build `bc95e730 / dpXo3vvy` passed two settings restarts, transfer between two temporary profiles, the Chapter 1 route and quit. For Match 5 on High, a diagnostic set scores and reduced the clock to 4.5 seconds. The replay and podium reached the receipt. The largest gaps between sampled frames were 16 ms in replay and 44 ms on the podium. See `.diag-captures/pt2-save-high-5/trace.json`. A full natural finish still needs a human check.
 
 All 4,778 tests passed, including old saves, recovery, quota errors, conflicting windows, repeat boss loads and simulated gamepad input. The build, size check, replay regression and generated document checks passed. A separate Chrome test restored Officer Earl at Phase 2 on a disposable profile. In the final isolated Storerooms drive, the 95th percentile frame time was 7.2 ms on High WebGL 2 and 7.3 ms on Ultra WebGPU. These short runs used one RTX 4090. They do not measure save latency or other hardware.
 
@@ -82,6 +84,8 @@ Within five metres of checkout on Part-Time, a carrier can draw one attacking bo
 In the separate Checkout Rush comparison, multiple bots chose one carrier in 891 of 1,080 staged Easy approaches before the change and zero afterward. All 408 open-floor Easy cases and 2,976 Medium and Hard cases matched the baseline. A follow-up test reproduced and fixed the held charge case. A fresh 9,000-step Easy recording matched in Chrome with `replay:verify --ai`. Two older format-3 Rush recordings already failed bot playback at step 1, and `rush-merged.ccr` failed input playback at step 123 before and after the target changes. Keep that historical evidence separate.
 
 ### PT2-RING · Blue Light Special
+
+The Blue Light agent reported 25 run-ups and 18 completed charges in 40 simulated Part-Time rounds on the isolated candidate. Only one charge finished in ten rounds of Chapter 1 Match 2. The player was outside the ring when it started. Chapter 2 Match 5 also had one completed charge in ten rounds. Prioritize both in the [next playtest](../../PLAYTEST.md). Keep the current tuning until a player assesses the frequency, warning and recovery.
 
 In a slow crowd of at least three carts, one bot can reverse three metres past the ring and accelerate back through the group. It checks the lane first. The group shares a 12-second cooldown. The same decision applies in all Blue Light matches with bots. Scoring, collision physics and player handling stay unchanged.
 
