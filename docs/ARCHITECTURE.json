@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-27T01:57:37.524Z",
-    "commit": "2d65cb53"
+    "at": "2026-12-27T05:42:44.876Z",
+    "commit": "544cc245"
   },
-  "source_digest": "e84f401a",
+  "source_digest": "ddf600f1",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "PLAYTEST-02 Windows playtesting and stabilization — Resume item 18 on Cart Rave, then review Chapter 1 in Session H.",
+    "mission": "PLAYTEST-02 Windows playtesting and stabilization — Review Chapter 1 in Session H after eight Solo collision comparisons.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -1305,7 +1305,7 @@
       }
     ],
     "next_actions": [
-      "Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback)."
+      "Hop in Solo and replay Another Day at Work from the Break Room. Listen past 30 seconds. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback)."
     ],
     "open_issues": [
       {

@@ -1,8 +1,8 @@
 # Cart Clash | Electron playtest 02
 
-December 22–23, 2026 · Wyatt · Windows Electron · [Next-agent prompt](playtest-02-prompt.md)
+December 22–23 and 26, 2026 · Wyatt · Windows Electron · [Next-agent prompt](playtest-02-prompt.md)
 
-**Resuming at 18, RAM-CLASH.** Wyatt approved [standard Cart Rave combat](#standard-cart-rave-combat) for local play. Items 01–17 received feedback, with gaps below. Log observations separately during the guided pass. No release decision.
+**Item 18 · Solo comparisons complete.** Wyatt finished all [eight collision checks](#item-18-live-feedback). Continue with the Chapter 1 audio replay. Items 01–17 received feedback, with gaps below. Keep observations separate from fixes.
 
 **First investigation** — Reproduce the player versus bot knockback difference on Cart Rave before changing combat or bot difficulty. The Storerooms and Night Shift provide comparison arenas. One round per reported result cannot establish a balance curve.
 
@@ -61,7 +61,25 @@ Cart Rave, Solo Classic. Compare equal-speed head-on, one fully charged attacker
 
 ### Item 18 live feedback
 
-Cart Rave Solo Classic, Medium. Wyatt felt the unboosted equal-speed head-on rebound was pretty even. Next check is one fully charged attacker.
+Cart Rave Solo Classic, Medium. Wyatt felt the unboosted equal-speed head-on rebound was pretty even.
+
+**December 26 · Full-charge head-on.** On the Windows playtest build `bc860199 / CjGxyrJN`, Wyatt reported that the bot went much farther than his cart and the hit felt “pretty good.”
+
+**December 26 · Slow target, no boost.** Wyatt reported that the slow-moving bot traveled noticeably farther than his cart after the head-on hit. The impact felt “pretty good.”
+
+**December 26 · Side hit, no boost.** Wyatt said the bot slid and spun naturally and the hit felt good.
+
+**December 26 · The Storerooms, Solo Classic, Medium.** Wyatt said the unboosted head-on rebound at similar speeds felt pretty even, as it did on Cart Rave. The hit felt good.
+
+**December 26 · The Storerooms, full-charge head-on.** Wyatt said the bot traveled much farther than his cart, just as on Cart Rave. The hit felt “pretty good.”
+
+**December 26 · The Storerooms, slow target, no boost.** Wyatt said the bot traveled noticeably farther than his cart, as it did on Cart Rave. The hit felt “pretty good.”
+
+**December 26 · The Storerooms, side hit, no boost.** Wyatt said the bot slid and spun naturally, just as on Cart Rave. The hit felt good.
+
+**Solo summary.** All four contacts felt consistent across both arenas on Medium. Wyatt reported no concerns with the rebound, knockback or spin. Lift and ring-outs were not rated separately. Friends audio and hit notifications still need two PCs.
+
+**Next check · AUDIO-REPLAY.** Hop once in Solo. Return to the Break Room, open Cinematics and replay Another Day at Work. Listen past 30 seconds, then check the music on the shelf and main menu.
 
 ## RAM-CLASH baseline · December 23
 

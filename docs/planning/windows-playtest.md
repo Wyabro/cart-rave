@@ -5,7 +5,7 @@
 ## Start here
 
 1. Open `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
-2. Resume [playtest 02, item 18](playtest-02.md#item-18-live-feedback). In Solo Classic on Cart Rave, choose Medium. Hold boost until it fires and meet an unboosted bot head-on. Record which cart travels farther, any lift and the result at the rim. Keep feedback separate from fixes.
+2. After [item 18](playtest-02.md#item-18-live-feedback), hop once in Solo. Return to the Break Room and replay **Another Day at Work** from Cinematics. Listen past 30 seconds and check that music returns on the shelf and main menu.
 3. For [Session H](../../PLAYTEST.md#h--campaign), select **Solo → Campaign**. Check the Break Room, all five matches, retries, Gary’s phases and the transition to Unauthorized Break. Compare Staff Refreshments with Match 2. Check dialogue, effects, music levels, captions, skip and the Cinematics shelf.
 4. Check **Customize** and the Time Card. There are five stamps per chapter. After two finishes ahead of Kevin in Produce Problems, check that Identity Theft grants the headset and sports glasses once. Confirm both survive a restart. The standalone film is retired.
 5. Use the [grouped checklist](../../PLAYTEST.md#group-the-next-review-by-setup) for device, multiplayer and performance tests. The Last Checkout is available in Solo and Friends after unlocking it. Quickplay rotates through the other five arenas. Record the build, device, settings, arena and first failed step.

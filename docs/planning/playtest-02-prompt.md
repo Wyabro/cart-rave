@@ -1,6 +1,6 @@
 # Next agent | Cart Clash playtest 02
 
-**Current handoff** — Resume guided Electron testing at item 18 in [playtest-02.md](playtest-02.md#resume-at-18--ram-clash). The original investigation below is historical. Standard Cart Rave now includes the approved combat changes. Log feedback only during the pass.
+**Current handoff** — Wyatt finished the [eight Solo comparisons](playtest-02.md#item-18-live-feedback). Continue with AUDIO-REPLAY in the Chapter 1 Break Room. The original investigation below is historical. Log feedback only during the pass.
 
 ---
 
@@ -15,4 +15,4 @@ Work in C:\Users\wyatt\cart-rave. Wyatt paused guided Electron testing before it
 
 Suggested queue after this assignment — Match 2 freeze/skip, receipt framing across arenas, first-orbit center-label flicker, then Match 5 ring behavior and campaign progression. Keep scoring, tutorial, drift and art decisions separate. Follow the report for exact scope. Explore crowd concepts before choosing a replacement. Preserve the audio fix and passing arenas.
 
-When Wyatt resumes guided play, start at item 18 unless redirected. Log feedback and decisions only during that pass. No mid-session fixes. Give one check at a time.
+When Wyatt resumes guided play, follow the current handoff. Log feedback and decisions only during that pass. No mid-session fixes. Give one check at a time.

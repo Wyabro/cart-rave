@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-27 at commit `2d65cb53` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `9d060ece`
+> Generated 2026-12-27 at commit `544cc245` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `79d043ef`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -14,11 +14,11 @@ This browser snapshot contains historical checks. Use [PLAYTEST.md](../PLAYTEST.
 
 ## Mission
 
-PLAYTEST-02 Windows playtesting and stabilization — Resume item 18 on Cart Rave, then review Chapter 1 in Session H.
+PLAYTEST-02 Windows playtesting and stabilization — Review Chapter 1 in Session H after eight Solo collision comparisons.
 
 ## Browser history · ACTIVE CARD
 
-Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in playtest 02
+Hop in Solo and replay Another Day at Work from the Break Room. Listen past 30 seconds. Log the result in playtest 02
 
 Browser queue history:
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…

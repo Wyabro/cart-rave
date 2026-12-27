@@ -6,9 +6,9 @@
 
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
-**PLAYTEST-02 · Active · Codex + Wyatt.** Outcome | Resume [item 18](docs/planning/playtest-02.md#item-18-live-feedback) in a fresh Windows build, then return to Chapter 1. Owned files | Task board, roadmap, playtest and developer guides, status, architecture sources and generated docs, portable instructions. Separate tooling cleanup covers Knip and two tracked agent log entries. Invariants | Keep the approved game, saves, earlier packages and review evidence intact. Proof | Game through `2d65cb53` passed the client build, size check, types, 4,729 tests and four replay fixtures. Cart Rave passed High and Ultra drives. A fresh Medium recording matched 1,200 steps with bot decisions. See the [Windows guide](docs/planning/windows-playtest.md#start-here) for package identity and the next hit.
+**PLAYTEST-02 · Active · Codex + Wyatt.** Outcome | Wyatt completed [eight Solo comparisons](docs/planning/playtest-02.md#item-18-live-feedback). Continue with Chapter 1 audio playback. Owned files | Task board, roadmap, playtest and developer guides, status, architecture sources and generated docs, portable instructions. Separate tooling cleanup covers Knip and two tracked agent log entries. Invariants | Keep the approved game, saves, earlier packages and review evidence intact. Proof | Game through `2d65cb53` passed the client build, size check, types, 4,729 tests and four replay fixtures. Cart Rave passed High and Ultra drives. A fresh Medium recording matched 1,200 steps with bot decisions. See the [Windows guide](docs/planning/windows-playtest.md#start-here) for package identity and the next check.
 
-After item 18, complete the Chapter 1 test before resuming the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
+Complete the Chapter 1 test before resuming the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
 
 ### Chapter 1 first
 
@@ -121,7 +121,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| PLAYTEST-02 | Codex + Wyatt | Active | [Item 18](docs/planning/playtest-02.md#item-18-live-feedback) · Cart Rave, Solo Classic, Medium. Compare a fully charged head-on hit with an unboosted bot. Record feedback before any tuning. |
+| PLAYTEST-02 | Codex + Wyatt | Active | AUDIO-REPLAY · Hop in Solo, then replay Another Day at Work from the Break Room. Check the audio past 30 seconds and after returning to the shelf. |
 | CH1-EXT | Codex + Wyatt | Review | Follow the Chapter 1 order above. Record the approved package before invitations. |
 | CH1-BUILD | Codex | Ready | After creative checks, freeze and verify a new Windows package. |
 | CH1-LAB | Codex + Wyatt | Blocked | Requires the matching package and second PC. |
@@ -137,7 +137,7 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
-| PLAYTEST-02 | cart-clash | 2d65cb53 | docs/planning/playtest-02.md | Compare the charged hit, slow target and side contact on Cart Rave and The Storerooms. |
+| PLAYTEST-02 | cart-clash | bc860199 | docs/planning/playtest-02.md | Solo comparisons complete. Check Friends audio and hit notices on two PCs. |
 | PLAYTEST-01 | cart-clash | 91756cfc | docs/planning/windows-playtest.md | [Chapter 1, controller, audio and two PCs](PLAYTEST.md#group-the-next-review-by-setup) |
 | CAMP-01–05 | cart-clash | 51353e28 | docs/planning/shift-cups-work.md | Check permanent rewards and replay one result. |
 | CAM-01 | cart-clash | 8c7d97be | docs/planning/camera-arena-review.md | Compare host and guest views. |

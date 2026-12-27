@@ -23,7 +23,7 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**PLAYTEST-02** Windows playtesting and stabilization. Resume item 18 on Cart Rave, then review Chapter 1 in Session H.
+**PLAYTEST-02** Windows playtesting and stabilization. Review Chapter 1 in Session H after eight Solo collision comparisons.
 
 ### Browser stabilization history
 
@@ -128,7 +128,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback).
+1. Hop in Solo and replay Another Day at Work from the Break Room. Listen past 30 seconds. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback).
 
 ## Open issues (top)
 

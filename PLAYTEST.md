@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 · 18 · RAM-CLASH** — Resume in **Solo → Classic → Cart Rave → Medium**. Wyatt found the unboosted head-on rebound even. Hold boost until it fires and meet an unboosted bot head-on. Which cart travels farther? [Log the result](docs/planning/playtest-02.md#item-18-live-feedback) before comparing a slow target and a side hit. Repeat on The Storerooms. Note lift, recovery and ring-outs. Check Friends audio and hit notices on two PCs.
+**PLAYTEST-02 · 18 · RAM-CLASH** — Wyatt completed [eight Solo comparisons](docs/planning/playtest-02.md#item-18-live-feedback) on Medium. Rebound, knockback and spin felt consistent on Cart Rave and The Storerooms. Check Friends audio and hit notices on two PCs.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 
