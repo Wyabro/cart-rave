@@ -1,6 +1,6 @@
 # Cart Clash — Session Status
 
-Browser stabilization snapshot. See [TASKS.md](../TASKS.md) for live assignments.
+See [TASKS.md](../TASKS.md) for live assignments and [PLAYTEST.md](../PLAYTEST.md) for the Windows session. The browser queue below preserves earlier checks.
 
 History is not kept in this file. Closed work → [completed-work.md](./planning/completed-work.md).
 Session logs → [archive/README.md](./archive/README.md). Decisions in full →
@@ -23,7 +23,9 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**STABILIZE-1** Browser stabilization. QA-01 will reconcile historical results with current evidence.
+**PLAYTEST-02** Windows playtesting and stabilization. Resume item 18 on Cart Rave, then review Chapter 1 in Session H.
+
+### Browser stabilization history
 
 Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Final Sale shortens reversals only.
 **NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`).
@@ -126,7 +128,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback).
 
 ## Open issues (top)
 
@@ -182,6 +184,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-26 (**PLAYTEST-02**) — [Windows integration](planning/windows-integration.md) covers the combined game through `2d65cb53`. Match the executable to `release/FROZEN_COMPARISON.json` before resuming. The private Chapter 1 test still needs hardware checks and Wyatt’s approval.
 
 2026-12-11 (**SLICKROCK-ART-1**, **SLICKROCK-LIGHT-1**, **SLICKROCK-WALLS-1**, **SLICKROCK-GEOLOGY-1**) — Updated cliffs, lighting, landmarks and banks. Local tests queued.
 

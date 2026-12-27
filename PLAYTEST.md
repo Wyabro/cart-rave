@@ -1,6 +1,6 @@
 # Human playtests
 
-**PLAYTEST-02 · 18 · RAM-CLASH** — [Standard Cart Rave combat](docs/planning/playtest-02.md#standard-cart-rave-combat) is ready for guided Electron testing. Start in Solo Classic with an equal-speed head-on and no boost. Then compare one charged cart, a slow target and a side hit with The Storerooms. Note rebound, lift and ring-outs. Friends audio and hit notices need two PCs. Older packages predate the change.
+**PLAYTEST-02 · 18 · RAM-CLASH** — Resume in **Solo → Classic → Cart Rave → Medium**. Wyatt found the unboosted head-on rebound even. Hold boost until it fires and meet an unboosted bot head-on. Which cart travels farther? [Log the result](docs/planning/playtest-02.md#item-18-live-feedback) before comparing a slow target and a side hit. Repeat on The Storerooms. Note lift, recovery and ring-outs. Check Friends audio and hit notices on two PCs.
 
 **AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
 
@@ -25,9 +25,9 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Chapter 1 private test
 
-Use the combined local build **82dd17c3 / BFRn3dA6** at `release/CartClash-BFRn3dA6-win32-x64/CartClash.exe`. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH below in Solo and on two PCs. Keep W3 for historical comparisons.
+Use the executable listed in `release/FROZEN_COMPARISON.json`. Match its commit and bundle with `BUILD_INFO.json` beside the executable. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
 
-**Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). The December 19 comparison package `33253309 / BQdKtMNs` predates the current work. Follow the [Windows guide](docs/planning/windows-playtest.md) with a fresh manifest. Record results below under [Results](#results).
+**Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). Keep earlier packages for comparison. Follow the [Windows guide](docs/planning/windows-playtest.md#start-here) for the current build. Record results below under [Results](#results).
 
 ### Before invitations
 
@@ -84,7 +84,7 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **GAME-15** — In Solo, turn and hop at speed. Check for a tight turn without a sideways kick. Hold boost. Check that it fires once at full charge before you let go. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
 
-1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Campaign**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
+1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Campaign**, and use the break room locker. Check the five matches, Kevin’s copied outfit and rewards and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
 2. **Headphones or speakers.** Run Solo Classic for steering and camera comfort. Check CAM-01, CAM-02 and CINE-02 through CINE-10 below. Listen to the warning, replay and victory cues. Compare mute and reduced motion. Try [Checkout Rush](#checkout-rush--mode-02-local-solo) on Cart Rave.
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
@@ -415,7 +415,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
-**W3 internal Windows build** `7a570f43 / D-j37jCD` · `.diag-captures/w3-play/release/CartClash-win32-x64/CartClash.exe`. Use Solo → Campaign. This build excludes concurrent Gary and film edits. Record the first missing prop, unclear cue or incorrect route with match number.
+**Current Windows build.** Select **Solo → Campaign**. Record the match number and first missing prop, unclear cue or incorrect route. The W3 package `7a570f43 / D-j37jCD` predates the current Gary fight and cinematics. Use it only for comparison.
 
 **CH1-W3.** Check station labels, the canopy and floor lighting from the menu and Free Drive. Check for gaps around the room in portrait. Visit the Break Room before Match 1 and after each match. Check Kevin’s outfit, Karen’s papers, the shared photo, Wayne’s cans and Kevin watching the fridge. Check Dennis before and after the disappearance. After the Gary win, hit the fridge to find the carton. In Free Drive, hop with Space or A, boost with Shift or RB and bump Karen and Wayne. Check all four stations. Park and return to check the reset. From standings, try Next Match, Break Room and a retry.
 
@@ -437,7 +437,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Opening review.** On a fresh profile, check the [75-second opening](docs/planning/produce-problems-opening.md#revision-2--pass-08). Watch the cart turn back at the printer. Check the narrator against the music and the floor switch against the click. Confirm that the receipt has the menu name. After the cut, reopen Campaign and check that it returns directly to the punch clock.
 
-**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
+**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). Beat Gary and check that Unauthorized Break unlocks. Listen to the [34 recorded Chapter 1 lines](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) alongside music and effects.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
 2. Check that Kevin wears your paint in Match 1 after watching or skipping the intro. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s updated paint, copied pattern and the four distinct name labels. Check glasses, basket and expressions after the next three finishes ahead of Kevin. Check accessories after a fall.
@@ -459,7 +459,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
 4. **CH1-W5.** Fight Gary on Easy, Medium and Hard. Check that he keeps chasing, charging and throwing. Note when an exchange is unclear or a hit feels unfair. Dodge a charge, then hit him while he is winded. Hit him during a wind-up. Break one crate and stop the restock. Lure him into a vent. Turn **HINTS** off in the pause menu and see if the fight still explains itself. Take a banana, then a peel, and check that the spin feels fair near a shaft. Lure Gary over a peel. Break a crate at low speed and at full boost. Check his size and contact points in each phase. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
-6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
+6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [voice and effects mix](docs/planning/produce-problems-audio.md) on speakers.
 
 **One Minute Late.** Compare A and B. Check the sticker-free trophy and missing poster. Watch muted for the change from 8:15 to 8:16 and the camera turn. Confirm replay leaves the cup save unchanged.
 
@@ -482,7 +482,7 @@ Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize 
 7. Stop two Jackpot reels at 7. Leave the third at 6. Change modes and reload. Complete the last reel. Check a single permanent unlock. For Claw Machine, knock out one opponent three times. Then knock out three different opponents in one round. Only the second case qualifies.
 8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond and a second with 14 bot knockouts, which turn into points once. Check that the balance does not grow on the next start. Check the selected pattern and color after reload.
 
-**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Skip the first cut. Confirm the headset and glasses remain available. Repeat the win and check that the film does not play again. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
+**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check that the standings open directly. Confirm the headset and sports glasses remain available after a restart. Repeat the win and check for duplicate grants. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
 
 **Lobby.** Try four Garys and two Kevins. Check that Ready responds during an animation. Watch the seat marks and the saved looks on late join, host change and rematch.
 

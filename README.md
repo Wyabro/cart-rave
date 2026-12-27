@@ -12,7 +12,7 @@ This README describes the `cart-clash` branch. The public game updates separatel
 
 | Play | Who joins | Match rules |
 | --- | --- | --- |
-| Solo | You and three bots | Choose Classic or Blue Light Special. Local Cart Rave also offers Checkout Rush. |
+| Solo | You and three bots | Choose Classic or Blue Light Special. Cart Rave also offers Checkout Rush. Choose Campaign for story matches. |
 | Quickplay | A public room | Classic. The first arena is random. |
 | Friends | Players with your room code or link | The host picks the arena and rules before the countdown. |
 
@@ -39,7 +39,7 @@ Complete one round on each arena to unlock the next one for Solo and Friends. A 
 | --- | --- | --- |
 | Sundial Station | Available from the start | The octagonal deck and its exposed edges |
 | The Storerooms | Play one round on Sundial Station | Floor openings and piles of furniture |
-| Cart Rave | Play one round in The Storerooms | The rotating dance floor and center pit |
+| Cart Rave | Play one round in The Storerooms | The spinning record, fixed driving surface and center pit |
 | Night Shift | Play one round on Cart Rave | Rooftop vents that launch carts into the air |
 | Red Rock Rim | Play one round on Night Shift | Sloped canyon edges and bouncing cactus collisions |
 | The Last Checkout | Play one round on Red Rock Rim | Conveyor belts, stationary tiles and open baskets (Solo and Friends) |
@@ -48,11 +48,11 @@ Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Sta
 
 ## Windows playtest
 
-Use the [Windows build and test guide](docs/planning/windows-playtest.md) to match the client, portable ZIP and test server.
+For local testing, follow the [Windows build guide](docs/planning/windows-playtest.md#start-here). The current executable and ZIP are listed in `release/FROZEN_COMPARISON.json`.
 
 1. Extract the entire portable ZIP. Start **CartClash.exe**. The folder also contains the build ID in `BUILD_INFO.json`.
 2. Highlight **Solo** and select **Campaign**. The [first chapter](src/progression/README.md) includes five matches and Gary’s boss fight. Use **Shift schedule** in the break room to retry an individual match. A better finish replaces the old result.
-3. Open **Customize** for the Employee Locker. Try an item, then select **Equip** to apply it. Save owned combinations on hooks. **Staff Board** lists the employees. **Time Card** shows the five stamp goals.
+3. Open **Customize** for the Employee Locker. Try an item, then select **Equip** to apply it. Save owned combinations on hooks. **Staff Board** lists the employees. **Time Card** shows five stamp goals per chapter.
 4. New players start with Groceries and can earn 11 more baskets. Existing players keep their baskets. Windows and browser profiles save separately.
 5. Use the [playtest checklist](PLAYTEST.md#h--shift-cups) to record results. For a local Friends test, use the same build and matching room server on both PCs.
 

@@ -148,7 +148,7 @@ each cell links the subscribing file and anchors on its actual `subscribe` call:
 
 | Store | Subscribers |
 |---|---|
-| `gameStore` | [`gameStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`gameStore.subscribe`](../../src/announcer/announcerDirector.js) · [`gameStore.subscribe`](../../src/directives/directiveEngine.js) · [`gameStore.subscribe`](../../src/modes/blueLightSpecial.js) · [`gameStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
+| `gameStore` | [`gameStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`gameStore.subscribe`](../../src/announcer/announcerDirector.js) · [`gameStore.subscribe`](../../src/directives/directiveEngine.js) · [`gameStore.subscribe`](../../src/modes/blueLightSpecial.js) · [`gameStore.subscribe`](../../src/modes/checkoutRound.js) · [`gameStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
 | `challengeStore` | [`challengeStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`challengeStore.subscribe`](../../src/ui/cart-rave-menu.js) · [`challengeStore.subscribe`](../../src/orchestration/gameBoot.js) · [`challengeStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
 | `audioStore` | [`audioStore.subscribe`](../../src/audioManager.js) |
 | `unlockStore` | [`unlockStore.subscribe`](../../src/ui/cart-rave-menu.js) · [`unlockStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |

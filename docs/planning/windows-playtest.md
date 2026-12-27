@@ -1,20 +1,38 @@
-# Windows playtest · PLAYTEST-01
+# Windows playtest · Cart Clash
 
-December 19, 2026 · Windows x64 · `cart-clash` · Codex self-review
-
-## Human review
-
-Wyatt closed the [Chapter 1 and Solo session](playtest-BQdKtMNs.md) after Red Rock Rim. Codex owns the follow-up work. Defer The Last Checkout during GFX-28. Keep Chapter 1, two-PC and performance sign-off open.
+[Current session](../../PLAYTEST.md) · [Integrated changes](windows-integration.md) · [Two-PC procedure](port-03b-two-pc-playtest.md)
 
 ## Start here
 
-1. Open `release/FROZEN_COMPARISON.json`. The `artifacts.executable` field gives the local program. To use another PC, copy `artifacts.portableZip`, extract the entire folder and start **CartClash.exe**. Steam is disabled for this test.
-2. Record `gitSha` and `bundle` from the manifest. Match them to `BUILD_INFO.json` beside the executable. Use the [same browser files on both PCs](port-03b-two-pc-playtest.md). Windows and browser saves are separate.
-3. Highlight **Solo** and select **Campaign**. Follow [Session H](../../PLAYTEST.md#h--shift-cups) from the training tape to Gary. Change difficulty between matches. Replay one result. Check that only a better place changes all four standings.
-4. In **Customize**, preview locked parts, then equip a wheel finish and a grip finish. Restart and check both. Check four fixed employee looks, ten parts and five stamps. New profiles start with Groceries. Existing profiles keep their baskets. Earn custom paint after three rounds. See the [reward list](shift-cups.md#store-credit).
-5. Run the [controller, sound, two-PC and midrange checks](../../PLAYTEST.md#group-the-next-review-by-setup). Record the first failed step, build, device, arena, settings and time. Keep a short clip if possible.
+1. Open `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
+2. Resume [playtest 02, item 18](playtest-02.md#item-18-live-feedback). In Solo Classic on Cart Rave, choose Medium. Hold boost until it fires and meet an unboosted bot head-on. Record which cart travels farther, any lift and the result at the rim. Keep feedback separate from fixes.
+3. For [Session H](../../PLAYTEST.md#h--campaign), select **Solo → Campaign**. Check the Break Room, all five matches, retries, Gary’s phases and the transition to Unauthorized Break. Compare Staff Refreshments with Match 2. Check dialogue, effects, music levels, captions, skip and the Cinematics shelf.
+4. Check **Customize** and the Time Card. There are five stamps per chapter. After two finishes ahead of Kevin in Produce Problems, check that Identity Theft grants the headset and sports glasses once. Confirm both survive a restart. The standalone film is retired.
+5. Use the [grouped checklist](../../PLAYTEST.md#group-the-next-review-by-setup) for device, multiplayer and performance tests. The Last Checkout is available in Solo and Friends after unlocking it. Quickplay rotates through the other five arenas. Record the build, device, settings, arena and first failed step.
 
-## What changed
+## Package and verify
+
+Run from the repository root on Windows. Keep the previous comparison manifest and package. The freeze command names the output after the client bundle and updates the local manifest. When reusing a bundle ID, preserve that folder and ZIP before packaging again.
+
+```powershell
+npm run qa
+if ($LASTEXITCODE) { throw "QA failed" }
+npm run desktop:pack -- --freeze
+if ($LASTEXITCODE) { throw "Packaging failed" }
+foreach ($check in @("notices", "cup", "howto", "saves", "cloud-save", "display", "focus", "update", "reports")) {
+  node "scripts/check-desktop-$check.mjs"
+  if ($LASTEXITCODE) { throw "Failed $check" }
+}
+npm run dashboard
+```
+
+The desktop checks launch temporary profiles. The reports check deliberately crashes its test renderer and verifies the report locally. For the human session, open the packaged game normally. Keep the package, test saves and reports local. The [private test](../../PLAYTEST.md#chapter-1-private-test) still needs human review, separate PCs and approval for distribution.
+
+## December 19 comparison only
+
+The rest of this page records the earlier Windows build and its limitations. [Wyatt’s session](playtest-BQdKtMNs.md) ended after Red Rock Rim. Use the steps above for the current game.
+
+### What changed
 
 | Work | Integrated result |
 |---|---|
@@ -25,7 +43,7 @@ Wyatt closed the [Chapter 1 and Solo session](playtest-BQdKtMNs.md) after Red Ro
 | Red Rock and Sundial | `857fc0a8` entered as `11d0311c`. It slows the heat shimmer and corrects ocean depth. The [combined experiment](camera-arena-review.md#gfx-reg) remains out. Keep the current crowd and Night Shift blinds. |
 | Windows | `e43c232c` skips the web player count on the packaged file protocol. The folder and ZIP include the media and third-party notices. `2f43a591` restores the locker focus outline. |
 
-## Checks and limits
+### Checks and limits
 
 1. The integrated source at `8a0e638c` passed `npm run qa` with 3,602 tests across 351 files. A separate `npm run knip` reported no findings. A focused run hit the five-second furniture test limit once. All 970 checks passed with five workers and the same limit. The full suite passed at its normal settings.
 2. The built client passed 36 locker checks. Each tested row showed nine items. High driving checks in Sundial Station and Red Rock Rim used `index-Bzr-immM.js` at 1280 × 720 for eight seconds each. Captures are in `.diag-captures/drives/run-SanmH8` and `run-Kf7FaU`. The development preview loaded the Last Checkout modules and ran a 16-second Solo drive. These short checks do not establish performance or real peer timing.
@@ -33,13 +51,13 @@ Wyatt closed the [Chapter 1 and Solo session](playtest-BQdKtMNs.md) after Red Ro
 4. Rebuild with `npm run desktop:pack -- --freeze`. Run `node scripts/check-desktop-notices.mjs`, `node scripts/check-desktop-cup.mjs` and `node scripts/check-desktop-saves.mjs`. The [packaging script](../../scripts/pack-electron.mjs) records the exact commit, ZIP checksum and browser bundle for each new package. Keep the package and reports local.
 5. Independent review, real controllers, listening, two PCs, a real relay and midrange timing remain open. Review Chapter 1 before CAMP-06 through CAMP-09. Public deployment, Steam submission and outreach need separate approval.
 
-## Replay checks
+### Replay checks
 
 The suite matched 200 Classic Solo steps and 600 host steps. The 9,000-step Blue Light match finished 20–0. The older Checkout Rush recordings failed when the bots first needed an unrecorded target at steps 40 and 45. Keep those files as historical evidence.
 
 The recorder from `f87d2183` entered as `3f2d6419`. The new `.diag-captures/rush-merged.ccr` uses Cart Rave Solo, Checkout Rush, Low WebGL and the game at `026605c3`. It contains 290 target reads and 40 objective updates. All 780 steps matched with recorded inputs and with `--ai` before and after the shared belt changes. There was no first difference. Chrome timed out during navigation in the full workspace. The same source ran in an isolated folder. See the [replay procedure](../guides/replays.md).
 
-## Other local work
+### Other local work
 
 The [seven trailer studies](../../TASKS.md#current-work) remain local under `.diag-captures/mkt-01-reel/.diag-captures/`. The earlier Shift Cups trailer in `orientation/` uses a staged save and an earlier Gary. The other exports are in `feature/`, `cool/`, `assistance/`, `parking/`, `trailer/` and `reel/`. Review edits and rights before use. The [performance notes](rave-perf-02.md) and [Storerooms follow-up](gfx-room-hud.md) retain the open timing questions. The earlier Ultra comparison in `0c96f161` used Cart Rave at 1280 × 720. Hiding both the timer and scores reduced opening gaps in two trials. The current build keeps the HUD. Repeat on midrange hardware before drawing conclusions.
 

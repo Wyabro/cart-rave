@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-13 at commit `fa669765` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `b4275141`
+> Generated 2026-12-27 at commit `2d65cb53` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `9d060ece`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -14,11 +14,11 @@ This browser snapshot contains historical checks. Use [PLAYTEST.md](../PLAYTEST.
 
 ## Mission
 
-STABILIZE-1 Browser stabilization — QA-01 will reconcile historical results with current evidence.
+PLAYTEST-02 Windows playtesting and stabilization — Resume item 18 on Cart Rave, then review Chapter 1 in Session H.
 
 ## Browser history · ACTIVE CARD
 
-Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
+Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in playtest 02
 
 Browser queue history:
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…

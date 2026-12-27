@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-27T00:16:00.256Z",
-    "commit": "e7da1980"
+    "at": "2026-12-27T01:57:37.524Z",
+    "commit": "2d65cb53"
   },
-  "source_digest": "a2d19bfc",
+  "source_digest": "e84f401a",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "STABILIZE-1 Browser stabilization — QA-01 will reconcile historical results with current evidence.",
+    "mission": "PLAYTEST-02 Windows playtesting and stabilization — Resume item 18 on Cart Rave, then review Chapter 1 in Session H.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -156,7 +156,7 @@
       "notes": [
         "runGameLoop receives a deps bundle (GameLoopState / PhysicsStepDeps typedefs) rather than importing main.js — the call graph is main.js → runGameLoop → deps.* → back into main.js.",
         "directiveEngine subscribes to gameStore; a gameStore shape change silently changes directive scheduling.",
-        "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial, MODE-02 checkoutRush/checkoutRound, and Chapter 1 Gary boss fight garyFight/garyCombat/garyRound/garyDisplay/garyAisle/garyDebris). Blue Light runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value."
+        "src/modes/ owns Blue Light Special, Checkout Rush, Gary in Chapter 1 and Earl in Chapter 2. See blueLightSpecial.js, checkoutRound.js, garyFight.js and earlFight.js. Blue Light runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value."
       ]
     },
     {
@@ -199,7 +199,7 @@
     },
     {
       "id": "ai-bots",
-      "name": "AI bots (virtual)",
+      "name": "Bot decisions and steering",
       "responsibility": "Bot decisions: goals.js picks a target, brain.js turns it into steering, avoidance.js handles edges and obstacles, boost.js decides boosts, arenaMap.js describes each arena for the new driver.",
       "entry": [
         "src/bots/brain.js",
@@ -258,9 +258,9 @@
           "detail": "MSG.* control-plane dispatch over the partysocket WebSocket (join/colorPick/readyToggle/hostRound/SDP/ICE)."
         },
         {
-          "to": "networking-server",
+          "to": "networking-client",
           "via": "p2p-datachannel",
-          "detail": "P2P.sendToAll (host) / P2P.sendToPeer(hostId,…) (client) carry hostTransform, clientInput, spill; kill-feed rides the snapshot JSON tail."
+          "detail": "The host and guests exchange transforms, inputs, spills and the kill feed directly via WebRTC peers in netcode/p2p.js."
         },
         {
           "to": "boot-and-orchestration",
@@ -315,7 +315,7 @@
     {
       "id": "rendering-and-postfx",
       "name": "Rendering & post-FX",
-      "responsibility": "Three.js scene assembly, the EffectComposer post chain (RenderPass → OutputPass → Bloom → Arcade/VHS → FXAA on the default display pipe), contact shadows, the shared Draco loader, and the quality/LOD tier machinery.",
+      "responsibility": "Three.js scene assembly, WebGL and WebGPU rendering, postprocessing, shadows, Draco loading and graphics quality.",
       "entry": [
         "src/scene.js"
       ],
@@ -373,8 +373,8 @@
         }
       ],
       "notes": [
-        "Composer path, DEFAULT (?bloompipe=display): RenderPass → OutputPass → Bloom → Arcade(VHS) → FXAA. ?bloompipe=hdr swaps to Bloom → OutputPass; OutputPass is never last in either path. toneMapping is a no-op into composer RTs without OutputPass — except on the lowest tier, which bypasses the composer entirely (composerBypass) and tone-maps natively.",
-        "Half-res bloom RTs; strength compensated via bloomHalfResStrengthMul. VFX-1 closed: display-referred byte mips.",
+        "applyRendererColorGrading applies AgX by default and resolves exposure per arena. Check src/webgpu/webgpuBackend.js for parity. ACES remains a comparison option.",
+        "In scene.js, useHdrBloom selects HDR bloom for the five HDR_BLOOM_PROFILES arenas on High and Ultra. The Last Checkout uses display bloom. In the WebGL composer, HDR bloom precedes OutputPass and display bloom follows it.",
         "material.envMapIntensity is a no-op against scene.environment — use scene.environmentIntensity.",
         "frameVisuals.js is cross-cutting (secondary owner: vfx); it lives here as the per-frame present owner."
       ]
@@ -382,7 +382,7 @@
     {
       "id": "arenas-levels",
       "name": "Arenas & levels",
-      "responsibility": "Level preview + hot-swap (levelManager), arena shell + reactive lights + scene extras, and the four ~3k-line level modules loaded through a dynamic importer table.",
+      "responsibility": "Arena previews, level changes, environment lighting and the six playable arenas.",
       "entry": [
         "src/levels/levelManager.js"
       ],
@@ -503,7 +503,7 @@
         }
       ],
       "notes": [
-        "Levels load through LEVEL_IMPORTERS in src/levels/index.js — a dynamic id→import() table, NOT a barrel. The four level modules are reachable only through it.",
+        "LEVEL_IMPORTERS in src/levels/index.js lazy-loads each arena. Keep testArena development-only. shared/arenaPool.js includes The Last Checkout in Friends and limits Quickplay to the other five arenas.",
         "initLevelManager consumes the ~20-property LevelManagerDeps typedef — read it before touching level swaps.",
         "arenaCatalog.js is the pure-data authoring source for labels/themes/music/ambience/unlocks (D-CONTENT-1)."
       ]
@@ -800,7 +800,7 @@
     {
       "id": "input-camera",
       "name": "Input & camera",
-      "responsibility": "Keyboard/gamepad/touch input sampling, the analog-deflection mapping consumed by simulation, camera framing (no lerp/slerp smoothing), and haptics.",
+      "responsibility": "Keyboard/gamepad/touch input sampling, the analog-deflection mapping consumed by simulation, camera framing and time-based damping, and haptics.",
       "entry": [
         "src/input.js"
       ],
@@ -824,7 +824,7 @@
         }
       ],
       "notes": [
-        "No camera lerp/slerp smoothing — intentionally removed, do not reintroduce (invariant).",
+        "Use dt for camera damping. The chase anchor integrates over the distance traveled during the frame so lag stays consistent at different frame rates.",
         "simulation.js reads axis.turn/axis.forward as an analog deflection; keyboard eases -1/0/1 to match the stick (INPUT-KB-1, 0.07s attack / 0.05s release).",
         "camera.js getCinematicCountdownWarmupPose feeds the round-start warm-up pass (COUNTDOWN-WARM-1)."
       ]
@@ -860,7 +860,7 @@
         }
       ],
       "notes": [
-        "gameStore blast radius (grep `gameStore.subscribe`): analytics/gameplayAnalytics, announcer/announcerDirector, directives/directiveEngine, modes/blueLightSpecial, utils/gameplayDiagnostics — changing a gameStore field's meaning changes all five.",
+        "The six gameStore subscribers are analytics/gameplayAnalytics, announcer/announcerDirector, directives/directiveEngine, modes/blueLightSpecial, modes/checkoutRound and utils/gameplayDiagnostics.",
         "STORE-1 closed: src/gameState.js deleted; named command functions live on stores/gameStore.js.",
         "settingsStore / cartTuningStore are read via getState() only — no subscribers."
       ]
@@ -1075,7 +1075,7 @@
     },
     {
       "path": "src/netcode/p2p.js",
-      "role": "WebRTC peers/DataChannels, ICE grace, TURN wait — the gameplay plane. hostTransform/clientInput/spill only."
+      "role": "WebRTC peers/DataChannels, ICE grace, TURN wait — the gameplay plane. Transforms, input, spills and kill feed."
     },
     {
       "path": "src/netcode/binary.js",
@@ -1091,7 +1091,7 @@
     },
     {
       "path": "src/levels/index.js",
-      "role": "LEVEL_IMPORTERS dynamic id→import() table, a loader NOT a barrel — the only way the four level modules are reached."
+      "role": "LEVEL_IMPORTERS loads six playable arenas and the development test arena on demand."
     },
     {
       "path": "src/carts/cartRaveGltf.js",
@@ -1107,7 +1107,7 @@
     },
     {
       "path": "src/stores/gameStore.js",
-      "role": "The highest-blast-radius store: 5 subscribers (analytics, announcer, directives, modes/blueLightSpecial, diagnostics) react to every shape change, all keyed off roundPhase. Named command functions (addScore, addScores, syncRoundPhase, pickTimerWinner) live here after STORE-1. addScores is the batched commit MODE-01 zone awards use so a multi-slot tick fires one subscriber pass. The diagnostics subscriber is ?diag-gated, so fewer run in an ordinary session; many more modules poll getState() instead."
+      "role": "Six subscribers cover analytics, announcements, directives, Blue Light, Checkout Rush and diagnostics. Named command functions (addScore, addScores, syncRoundPhase, pickTimerWinner) live here after STORE-1. addScores is the batched commit MODE-01 zone awards use so a multi-slot tick fires one subscriber pass. The diagnostics subscriber is ?diag-gated, so fewer run in an ordinary session; many more modules poll getState() instead."
     },
     {
       "path": "party/index.ts",
@@ -1136,19 +1136,19 @@
   "safe_modification": {
     "read_first": [
       "docs/reference/control-flow.md — the invisible edges (callbacks/deps/MSG/zustand/main-closure); read before ANY cross-module change.",
-      "AGENTS.md § Architecture Invariants — host-authoritative, no server physics, no camera smoothing, CART_COLORS frozen, rounds start only via MSG.gameStart."
+      "AGENTS.md § Architecture Invariants — host-authoritative, no server physics, dt-based camera damping, CART_COLORS frozen, rounds start only via MSG.gameStart."
     ],
     "systems": {
       "boot-and-orchestration": "Adding a hook that main() should provide means adding it to the callbacks/deps bundle too, or it never escapes the closure. main.js IS carved now (MAIN-1 closed 08-04, ~1,275 lines): put new domain bodies in src/orchestration/, not back in main.js. Hand consumers a wrapper (`() => fn()`) rather than a late-bound binding, or they freeze the stub forever and fail silently (FIX-BOOST).",
       "networking-client": "Add a netcode hook in THREE places (netcode.js callbacks literal → registerGameCallbacks adapter → buildNetcodeGameBridge) plus `GAME_CALLBACK_RENAMES` when names differ. Miss a site = silent no-op; CB-SEAM-1 + SEAM-GUARD-1 gate both key presence and renamed/composed adapter-body delegation. MSG.* lives once in shared/protocol.js — never duplicate it. Never route hostTransform/clientInput/spill through the WebSocket.",
       "networking-server": "Relay + validation + lifecycle only — never simulate physics. Iterate getConnections() with for…of. Pick successors from `#platformLiveConnIds()`, not `#connections.keys()`. Disconnect repairs must include `reason: host_disconnect` (FIX-MIG); correctness and toast visibility are separate. No migration-model rewrite pre-ship.",
-      "physics-simulation": "Host-authoritative — clients predict with the same world; the host owns NPCs + remote inputs. castRay exclude takes the object not .handle (sites: cartOrchestration.js, camera.js). Do not move collision logic server-side. Bot logic edits live here (no bots module).",
+      "physics-simulation": "Host-authoritative — clients predict with the same world; the host owns NPCs + remote inputs. castRay exclude takes the object not .handle (sites: cartOrchestration.js, camera.js). Do not move collision logic server-side. The host calls the decision and steering code in src/bots/ during the fixed step.",
       "arenas-levels": "Change level swaps only through the LevelManagerDeps contract; add levels to LEVEL_IMPORTERS (not a barrel import). Arena content is data in arenaCatalog.js.",
-      "rendering-and-postfx": "Preserve composer pass order (OutputPass before Arcade; toneMapping depends on it). Bloom's position varies by ?bloompipe — after OutputPass on the default display pipe, before it under hdr. Low-tier composerBypass skips the stack and tone-maps on the renderer. Ablate + shoot/blackframes before large postFX changes. The look is governed by docs/reference/art-direction.md — per-arena exposure/bloom budgets, no global 'keep it dark' number; screen filters are Storerooms-only.",
+      "rendering-and-postfx": "Use applyRendererColorGrading for per-arena exposure and keep WebGPU in sync. Preserve HDR and display bloom order around OutputPass. Check both backends and run the visual checks after changes.",
       "state-stores": "Treat a gameStore field's meaning as a public contract — its 6 subscribers (analytics, announcer, directives, Blue Light, Checkout Rush, and ?diag-gated gameplayDiagnostics) are locked by tests/stores/gameStoreSubscribers.test.js alongside RoundPhase literals, state keys, and reference-identity invariants; many more modules poll getState(). Import round-state commands from stores/gameStore.js only (STORE-1 closed).",
       "audio-music-announcer": "No loudnorm on loops; respect the per-bus loudness targets. Announcer voice assets are data-driven drop-ins. SD music low-pass is shared-Howler-bus surgery.",
       "ui-hud-menu": "index.html is canonical menu markup — never recreate cart-rave-menu.html. hud.js countdown display is presentational; gameplay unlock is gated on phase, not the banner.",
-      "input-camera": "No lerp/slerp camera smoothing. Keyboard axis easing must match the analog stick deflection simulation.js reads.",
+      "input-camera": "Use dt-based damping for the chase camera. Keyboard axis easing must match the analog stick deflection simulation.js reads.",
       "scoring-progression": "One fall = one KO event fanned to reactors — add a reactor, don't fork the event. A no-score round is a legitimate draw.",
       "shared-protocol": "This is the only cross-plane contract — a change here is a change to BOTH client and server. Never duplicate a constant that lives here.",
       "diagnostics-observability": "Read-only observers of stores/perf — never mutate game state from here. Keep the __cc* namespace.",
@@ -1156,7 +1156,7 @@
       "vfx": "Effects are largely host-local today (MP-FX-1) — replicate deliberately, and pool/dispose (shatter size + boost-bar leaks were real bugs).",
       "carts-and-customization": "CART_COLORS + the material traverse are the 'Original Rave' invariant (only ART-PALETTE-1 may unfreeze). Pattern UI is blocked on cartrave4 re-UV. New cart surfaces follow the material contract in docs/reference/art-direction.md — no untextured hero material.",
       "game-loop-and-flow": "Rounds start only via MSG.gameStart — no tick-level auto-starts in update(). Directive modifiers must not mutate CONFIG mid-round (DIR-1).",
-      "ai-bots": "Solo rubberband is solo-gated — must not leak into multiplayer. Real bot logic is in simulation.js/gameFlow.js."
+      "ai-bots": "Edit targets in src/bots/goals.js, steering in brain.js and driver.js, and difficulty in src/aiDifficulty.js. Keep Solo rubberbanding out of multiplayer. Verify bot decisions with replay:verify --ai."
     }
   },
   "pitfalls": [
@@ -1305,7 +1305,7 @@
       }
     ],
     "next_actions": [
-      "Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
+      "Compare a fully charged head-on hit against an unboosted bot in Cart Rave Solo Classic on Medium. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback)."
     ],
     "open_issues": [
       {
@@ -1721,7 +1721,7 @@
   },
   "testing": {
     "gate": "npm run qa",
-    "gate_expands_to": "status:size + typecheck + test + knip + briefing + health:check",
+    "gate_expands_to": "status:size + typecheck + test + knip + briefing:check + arch:check + health:check + replay:regression",
     "commands": [
       "npm run qa — full gate (same as CI); report results by number, never hardcode stale totals",
       "npm test — Vitest suite (count drifts)",
@@ -1730,8 +1730,8 @@
       "npm run release:check — exact-HEAD complete-battery release gate (out of ordinary PR CI)"
     ],
     "notes": [
-      "WebGL-adjacent files (scene.js, cartRaveGltf.js, hud.js, sceneExtras.js, cartShatter.js) are gated by the visual-QA pipeline (shoot/compare/blackframes), not unit tests.",
-      "Behavior-changing work needs a human playtest on production after deploy before it counts as done. Seed the BACKLOG Playtest owed row and run npm run playtest:console first."
+      "Check visual changes with review:drive, arena-perf-baseline.mjs and blackframes alongside unit tests.",
+      "Record human checks in PLAYTEST.md. For Windows use npm run desktop:pack -- --freeze and the check-desktop scripts."
     ]
   },
   "build_deploy": {
@@ -1739,7 +1739,7 @@
     "deploy": "npm run ship = vite build && npx wrangler deploy",
     "dev": "npm run dev:local (Vite :4000 + Wrangler :8899; aliases dev:cart-clash / dev:next-level)",
     "hosting": "Cloudflare Workers + Durable Objects (DO class CartRaveServer); the Worker serves the client from dist/ ASSETS and hosts the room — no separate static host, not the PartyKit hosted platform.",
-    "branch": "cart-clash (active) → main (production mirror); CI runs qa + production build on push/PR."
+    "branch": "cart-clash is the active branch. CI runs QA and a production build on pushes and pull requests to cart-clash or main. Deployment requires separate approval."
   },
   "agent_instructions": {
     "read_order": [

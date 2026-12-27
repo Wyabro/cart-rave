@@ -16,7 +16,7 @@
 | How do I check airborne turns and power slides? | [Driving checks](planning/drift.md), [Solo recorder](../scripts/drift-drive.mjs), [air turn](../scripts/air-turn.mjs), [hop motion](../src/effects/hopMotion.js), [round event particles](../src/effects/eventParticles.js), [Sundial coast effects](../src/effects/sundialFx.js), [arena surface effects](../src/effects/surfaceFx.js), [impact sparks, wheel effects and elimination bursts](../src/effects/contactFx.js), [contact pool](../src/effects/contactPool.js), [Solo trial](../scripts/hop-trial.mjs), [comparison video](../scripts/air-turn-video.mjs), [isolated previews](../scripts/drift-study.js), [review page](../scripts/drift-study.html), [feedback](../src/effects/driftFeedback.js) |
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
-| What needs a human check? | [Playtest list](../PLAYTEST.md) |
+| What needs a human check? | [Resume playtest 02](planning/playtest-02.md#item-18-live-feedback) · [Full checklist](../PLAYTEST.md) |
 
 <a id="match-rules-and-shift-cups"></a>
 
@@ -76,7 +76,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Employee locker and staff portraits | [Locker](../src/ui/employeeLocker.js) and [portraits](../src/ui/employeePortrait.js) | [Chapter 1 rewards](../src/progression/staff.js), [equipped look](../src/carts/customization.js), [pattern art](../src/carts/patternArt.js), [network format](../shared/uniform.js) and [tests](../tests/progression/employeeLocker.test.js) |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
-| Windows playtest | [Build and checks](planning/windows-playtest.md) | [Package](../scripts/pack-electron.mjs), [Cup and film](../scripts/check-desktop-cup.mjs), [saves](../scripts/check-desktop-saves.mjs) and [notices](../scripts/check-desktop-notices.mjs) |
+| Windows playtest | [Build and checks](planning/windows-playtest.md#start-here) · [Integration evidence](planning/windows-integration.md) | [Package](../scripts/pack-electron.mjs), [Campaign and rewards](../scripts/check-desktop-cup.mjs), [saves](../scripts/check-desktop-saves.mjs) and [notices](../scripts/check-desktop-notices.mjs) |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
 | Assignment and driving review | [Work guide](guides/work-cycle.md) | [Local Solo recorder](../scripts/review-drive.mjs) |
 | Build or test command | [`package.json`](../package.json) | Follow the exact command into scripts/ or tools/. Both contain active commands. |
@@ -135,6 +135,7 @@ Use `npm run NAME` with a name below. Check [package.json](../package.json) for 
 | Capture and compare frames | `qa:visual`, `shoot`, `sheet`, `podium`, `states`, `loadshots`, `compare`, `blackframes` |
 | [Steam dashboard](guides/observability.md#3-steam-dashboard) | `cc` watches for changes. `dashboard` saves a snapshot. `playtest:console` refreshes the session cards. |
 | Check release state and bundle size | `release:check`, `verify:head`, `size:check` |
+| Refresh the architecture map | Edit [system descriptions](../tools/lib/archMap.mjs). Run `npm run arch` to regenerate the manifest and local map. Run `npm run dashboard` after committing. |
 | Check generated documents | `status:size`, `briefing:check`, `arch:check`, `backlog:check`, `backlog:audit` |
 | Update generated files or size limits | `briefing`, `arch`, `backlog`, `size:update` |
 | Set up tools and prepare assets | `setup`, `skills:sync`, `fonts:fetch`, `compress:rave-gltf`, `compress:groceries`, `build:baskets`, `bake:basket-icons` |

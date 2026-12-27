@@ -7,10 +7,10 @@
 1. Open CartClash.exe or run `npm run dev -- --host 127.0.0.1`. Use `?devUnlocks=off` to test real progression on the development server. Browser saves depend on the address and port. The desktop app uses a separate profile.
 2. Highlight **Solo** on the main menu. Select **Campaign** in the mode panel. Selecting Solo directly starts a normal match.
 3. In the employee break room, select **Punch clock** to continue. **Shift schedule** opens difficulty, results and retries. **Locker** opens Customize. The arcade stays locked until the championship win. Selecting a station skips its camera move.
-4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Boost with Space or A. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
+4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Hop with Space or A. Hold Shift to boost. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
 5. Choose Part-Time, Full-Time or Overtime on the schedule. The Cup starts on Full-Time. Select a match, then **Standings** on the receipt. Replay any finished match or go back to the room.
 
-**Produce Problems** ends after Gary’s fight. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Blue Light Special at home. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
+Winning Gary’s fight in **Produce Problems** unlocks **Unauthorized Break**. See the [chapter schedules](cupChapters.js) for both chapters. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Staff Refreshments, a Blue Light Special match in The Storerooms. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
 
 ## Challenge Gary
 
@@ -37,7 +37,7 @@ The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../mode
 
 ## Employee Locker
 
-Use Customize or the break room locker. Try locked parts on My Cart. Equip owned parts or save a combination on a named hook. Staff Board selects a complete look. Time Card lists the five Chapter 1 stamps. See the [reward table](../../docs/planning/shift-cups.md#chapter-1-time-card).
+Use Customize or the break room locker. Try locked parts on My Cart. Equip owned parts or save a combination on a named hook. Staff Board selects a complete look. Time Card lists five stamps per chapter. See the [reward table](../../docs/planning/shift-cups.md#chapter-1-time-card).
 
 `cartRaveStaff` stores permanent grants apart from Cup results. The retired `cartRaveOutfits` key is unused. Leave old data intact. `cartRaveCustomization` keeps My Cart when a full employee is equipped. The first validated load restores rewards supported by older results. Old complaint and finish totals alone cannot prove Karen’s same-match goal.
 

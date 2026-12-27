@@ -10,11 +10,11 @@ Run one wave at a time. Playtest each wave before combining changes. Codex check
 
 ### CH1-W1
 
-**Character continuity.** Kevin wears the current paint from Match 1, even after a skip. Each finish ahead of him adds pattern, glasses, basket and expressions in order. Preserve his name and scoring color. Update reactions and the stamp hint. Keep Identity Theft at two finishes ahead, including retries. Check old saves, changed outfits and one-time grants. Replace the fixed movie with the customized reflection scene when producing Identity Theft.
+**Character continuity.** Kevin wears the current paint from Match 1, even after a skip. Each finish ahead of him adds pattern, glasses, basket and expressions in order. Preserve his name and scoring color. Update reactions and the stamp hint. Keep Identity Theft at two finishes ahead, including retries. Check old saves, changed outfits and one-time grants. Scenes 2 and 6 show Kevin copying the player. The stamp goes straight to standings.
 
 Pin the Sundial Station brochure by the locker. Show Gary and Dennis together after Match 2. Keep Dennis through unsuccessful qualification attempts. Reset the safety sign when Gary discovers the loss. Give Gary a separate trophy after victory. Keep championship and arcade flags independent. Check these states after reload.
 
-**Local checkpoint · Codex self-review.** Changed shiftCups, cupMemories, staff, breakRoomScreen, breakRoom, breakRoomDrive and associated tests. Used the Scene 4 render for gary-dennis.webp. The counter changes from 31 to zero on the first Gary start. The sixth trophy uses Gary wins. No save format or championship changes. Build index-BYXKj2dH.js passed. The first unit run failed a shatter assertion and timed out in the Git hook test. All 3,756 passed with eight workers. Staged Chrome Free Drive view in `.diag-captures/ch1w1/drive.png`. Wyatt checks [Session H](../../PLAYTEST.md#h--shift-cups) before W2. Independent review and the customized Identity Theft scene remain open.
+**Local checkpoint · Codex self-review.** Changed shiftCups, cupMemories, staff, breakRoomScreen, breakRoom, breakRoomDrive and associated tests. Used the Scene 4 render for gary-dennis.webp. The counter changes from 31 to zero on the first Gary start. The sixth trophy uses Gary wins. No save format or championship changes. Build index-BYXKj2dH.js passed. The first unit run failed a shatter assertion and timed out in the Git hook test. All 3,756 passed with eight workers. Staged Chrome Free Drive view in `.diag-captures/ch1w1/drive.png`. Wyatt checks [Session H](../../PLAYTEST.md#h--shift-cups) before W2. This checkpoint predates the retirement of the standalone Identity Theft scene.
 
 ### CH1-W2
 
@@ -187,13 +187,15 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 #### Identity Theft
 
+**Current behavior.** After two finishes ahead of Kevin, award his headset and sports glasses once. Continue to the standings. The following December 19 film notes describe a retired prototype.
+
 **Kevin film test · December 19, 2026.** The local folder `.diag-captures/kevin-film/.diag-captures/` in the main checkout contains the 1080p master `Cart-Clash-Identity-Theft.mp4`, a compact 720p cut `identity-theft.mp4` and `Identity-Theft-source.zip`. Use the game assets at `ff15e52b`. The source archive includes a shot list, separate voice and sound tracks, temporary takes, the Three.js stage, the export scripts and the playback check.
 
 The result board shows the player finishing ahead of Kevin. The loading door reflects both carts. Kevin copies two visor adjustments, lowers his microphone and delivers [the accusation](shift-cups-cast.md#kevin). The red attendant crosses behind the last imitation. Both edits use pink paint, a fixed outfit, English subtitles and temporary Microsoft Zira Desktop speech. Replace the voice before release. The cue starts at 10.42 seconds. The accusation starts at 14.04 seconds. Leave the player silent.
 
 **Codex self-review.** FFmpeg decoded all 432 frames in each cut. Each file runs 18 seconds at 24 frames per second with stereo audio at 48 kHz. Chrome played both files and sought to 12 positions in each. The compact version played to the end. A frame comparison found no repeated frames. Codex checked the reflection, wheel contact, microphone, reaction, last imitation, sound and all 16 files in the archive. The compact file measures 8,495,765 bytes. The separate render reached 524 draw calls in the sampled frames. It has no real-time performance result.
 
-**In the game.** [CUSTOM-01](#custom-01) plays the 720p cut when Kevin first awards the Identity Theft stamp. The packaged test used a simulated reward to check local file playback and the skip button. Check the actual finish, saved award, replay and volume with a controller. Wyatt reviews the cut and records Kevin’s line.
+**Historical package check.** A simulated reward tested local playback and skipping on the prototype. Use [CUSTOM-01](#custom-01) for current reward checks.
 
 ### CUSTOM-01
 
@@ -209,9 +211,9 @@ Build and QA passed on `codex/locker-feedback` with 3,727 tests and replay check
 
 **Codex self-review on `codex/custom01`.** Build, type check and 581 focused tests passed. In Chrome at 1440 × 900 and 390 × 844, a clean profile started with Groceries. A pre-locker profile kept eight baskets and the selected Jackpot. Locked parts could not be saved or equipped. A saved combination of Karen’s glasses and Gary’s tie survived switching to Gary and back. Three simulated Cup results unlocked Kevin, triggered his scene, then gave no duplicate reward. Skip and the static reduced-motion line both returned control. Check physical controllers and two PCs separately.
 
-**Identity Theft.** Kevin’s first Identity Theft stamp starts the [18-second game cut](../../public/cinematics/identity-theft.mp4) after results. The player can skip it. Missing media and reduced motion use Kevin’s line with a Continue button. This internal test uses fixed pink paint, English captions and one temporary audio mix. Replace the voice and clear the audio before release. The 1080p master, shot source and separate audio tracks are local in `.diag-captures/kevin-film/.diag-captures/`.
+**Identity Theft.** Verify the stamp on the second qualifying finish. Keep both rewards after a restart. The [retired film](#identity-theft) stays outside the package.
 
-**Approved [Chapter 1 time card](shift-cups.md#chapter-1-time-card).** Verify all five names, conditions and pairs of parts. Test Identity Theft on Kevin’s first copied paint job, then again after a change of player paint. His first loss alone unlocks his full look. The later qualifying finish earns his parts and triggers the accusation. For Stock Transfer, keep the home and away results in either order, including on retries.
+**Approved [Chapter 1 time card](shift-cups.md#chapter-1-time-card).** Verify all five names, conditions and pairs of parts. Test Identity Theft on Kevin’s first copied paint job, then again after a change of player paint. His first loss alone unlocks his full look. The later qualifying finish earns his parts and returns to the standings. For Stock Transfer, keep the home and away results in either order, including on retries.
 
 **[Basket goals](shift-cups.md#basket-collections) and [custom paint after three rounds](shift-cups.md#store-credit).** [Lifetime progress](../../src/stores/unlockStore.js) already records [event totals](../../src/progression/eventIds.js) for wins, completed rounds, spills caused, knockouts and SAVAGE combos. Test Solo, regular Cups and both host and guest in Friends. For Jackpot, check all three totals independently. For Claw Machine, [knockout events](../../src/scoring/koReactors.js) identify the victim. Track distinct opponents during one round. Test repeat hits on one opponent and a round restart. The current lifetime knockout count alone cannot prove this condition.
 
