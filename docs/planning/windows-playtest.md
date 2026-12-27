@@ -4,7 +4,7 @@
 
 ## Start here
 
-Use `release/PT2_SAVE.json` for [Save / Load](playtest-02.md#pt2-save), build `bc95e730 / dpXo3vvy`. Keep the [first fixes](playtest-02.md#windows-candidate) build `3ea73047 / BD90eSV5` and the original comparison for earlier checks. The dashboard compares the latest browser build with the original frozen manifest, so the two bundle IDs differ by design.
+Use `release/PT2_SAVE.json` for [Save / Load](playtest-02.md#pt2-save), build `d1849c7c / 6I_D-J75`. Keep the [first fixes](playtest-02.md#windows-candidate) build `3ea73047 / BD90eSV5` and the original comparison for earlier checks. The dashboard compares the latest browser build with the original frozen manifest, so the two bundle IDs differ by design.
 
 1. For the first fixes, open `release/PT2_CANDIDATE.json`. For the original comparison use `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
 2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.

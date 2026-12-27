@@ -4,7 +4,7 @@
 
 ## Next
 
-**PT2-SAVE · Review · Codex.** Outcome | One continuous campaign save with **Save / Load** in the parked Break Room. Owned files | Campaign persistence, room controls, notice, menu wiring, Electron preload and bridge, tests and docs. Invariants | Preserve older saves, recovery, rewards and checkpoints. Keep the schedule redesign separate. Proof | [Windows build](docs/planning/playtest-02.md#pt2-save) `bc95e730 / dpXo3vvy` passed 4,778 tests and a packaged save, load, file conflict, retry and restart check in a disposable profile. Human check in [PLAYTEST.md](PLAYTEST.md).
+**PT2-SAVE · Review · Codex.** Outcome | One continuous campaign save with **Save / Load** in the parked Break Room. Owned files | Campaign persistence, room controls, notice, menu wiring, Electron preload and bridge, tests and docs. Invariants | Preserve older saves, recovery, rewards and checkpoints. Keep the schedule redesign separate. Proof | [Windows build](docs/planning/playtest-02.md#pt2-save) `d1849c7c / 6I_D-J75` passed 4,778 tests and a packaged save, load, file conflict, retry and restart check in a disposable profile. Human check in [PLAYTEST.md](PLAYTEST.md).
 
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
