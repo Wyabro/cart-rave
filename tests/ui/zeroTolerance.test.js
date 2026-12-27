@@ -11,6 +11,19 @@ vi.mock("howler", () => ({
 }));
 
 describe("Zero Tolerance (Chapter 2 Scene 1)", () => {
+  it("settles before Greg speaks, shifts focus with the lift and lowers to meet Earl", () => {
+    const dir = directZeroTolerance(), fixed = directZeroTolerance(true, false);
+    try {
+      expect(dir.renderAt(2.8).camera[2]).toBeLessThan(dir.renderAt(0).camera[2]);
+      expect(dir.renderAt(2.8).camera).toEqual(dir.renderAt(3.1).camera);
+      expect(dir.renderAt(5.6).focus[0]).toBeGreaterThan(dir.renderAt(4.1).focus[0]+1);
+      expect(fixed.renderAt(5.6).focus).toEqual(fixed.renderAt(4.1).focus);
+      expect(dir.renderAt(16).camera[1]).toBeLessThan(dir.renderAt(13).camera[1]);
+      expect(dir.renderAt(16).camera).toEqual(dir.renderAt(16.7).camera);
+      expect(fixed.renderAt(16).camera).toEqual(fixed.renderAt(13).camera);
+    } finally { dir.dispose(); fixed.dispose(); }
+  });
+
   it.each([false, true])("seeks every beat directly and in reverse identically, steady=%s", steady => {
     const dir = directZeroTolerance(steady, !steady);
     const marks = zeroToleranceBeats.flatMap(b => [b.startSec, b.startSec + 0.2, b.startSec + b.duration - 0.001]);

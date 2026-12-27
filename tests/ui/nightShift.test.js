@@ -32,7 +32,10 @@ describe("Chapter 2 scenes", () => {
   it.each(ids)("%s draws the same frame forward, backward and fresh", id => {
     for (const steady of [false, true]) {
       const dir = directNight(id, steady, !steady);
-      const marks = dir.shots.flatMap(s => [s.startSec, s.startSec + s.duration/2, s.startSec + s.duration - .001]);
+      const marks = dir.shots.flatMap(s => [
+        s.startSec, s.startSec + s.duration/2, s.startSec + s.duration - .001,
+        ...(s.insert ?? []).slice(0, 2).flatMap(at => [s.startSec + at - .001, s.startSec + at + .001]),
+      ]);
       const samples = marks.map(dir.renderAt);
       for (const sample of samples.reverse()) {
         expect(dir.renderAt(sample.t)).toEqual(sample);
@@ -41,11 +44,58 @@ describe("Chapter 2 scenes", () => {
         fresh.dispose();
       }
       if (steady) for (const shot of dir.shots) {
-        expect(dir.renderAt(shot.startSec).camera).toEqual(dir.renderAt(shot.startSec + shot.duration - .001).camera);
+        // A sound cue may carry a hard cut. Check each camera independently,
+        // including the inside of each insert and both sides of the edit.
+        const [start, end, detail] = shot.insert ?? [shot.duration, shot.duration];
+        for (const [from, to, camera] of [[0, start, shot.camera], [start, end, detail], [end, shot.duration, shot.camera]]) {
+          if (to === from) continue;
+          for (const at of [from+.001, (from+to)/2, to-.001]) {
+            expect(dir.renderAt(shot.startSec+at).camera).toEqual(camera);
+          }
+        }
         expect([0, .5]).toContain(dir.renderAt(shot.startSec + .5).alarm);
       }
       dir.dispose();
     }
+  });
+
+  it("makes contact on all three Enhance clicks and shows the second from the side", () => {
+    const dir = directNight("enhance");
+    try {
+      for (const t of [3.6, 6.2, 7.75]) {
+        const { poses, ram } = dir.renderAt(t);
+        const [x, z, yaw] = poses.earl;
+        expect(ram).toBe(1);
+        expect(x-.99*Math.sin(yaw)).toBeCloseTo(1.55);
+        expect(z-.99*Math.cos(yaw)).toBeCloseTo(-3.81);
+        expect(dir.renderAt(t-.2).ram).toBeLessThan(0);
+      }
+      const detail = dir.renderAt(6.2);
+      expect(detail.id).toBe("worse");
+      expect(detail.camera[1]).toBeLessThan(1);
+      expect(dir.renderAt(6.6).camera[1]).toBeGreaterThan(2);
+    } finally { dir.dispose(); }
+  });
+
+  it("holds the completed move and keeps focus on the last roster entry", () => {
+    const dir = directNight("paperTrail");
+    try {
+      const end = dir.renderAt(22.75);
+      expect(end.id).toBe("roster");
+      expect(end.camera).toEqual(dir.renderAt(22).camera);
+      expect(end.camera[4]).toBeLessThan(1.3);
+      expect(end.focus[0]).toBeCloseTo(Math.abs(end.camera[2]-end.camera[5]));
+    } finally { dir.dispose(); }
+  });
+
+  it("turns Earl and Greg toward one another after the crew leaves", () => {
+    const dir = directNight("earlVictory");
+    try {
+      const { poses } = dir.renderAt(23.4);
+      expect(poses.earl[0]).toBeLessThan(poses.greg[0]);
+      expect(poses.earl[2]).toBeGreaterThan(Math.PI+.3);
+      expect(poses.greg[2]).toBeLessThan(Math.PI-.3);
+    } finally { dir.dispose(); }
   });
 
   it.each(ids)("%s keeps its cast apart, inside the roof and out of the lens", id => {

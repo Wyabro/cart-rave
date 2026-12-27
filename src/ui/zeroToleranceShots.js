@@ -51,7 +51,8 @@ export function directZeroTolerance(steady = false, flashes = true) {
     playerTurn: 0,
     bgPeek: 0,
     strobe: 0,
-    focus: 0,
+    reveal: 0,
+    entrance: 0,
   };
   function track(key, ...steps) {
     let value = c[key];
@@ -62,6 +63,10 @@ export function directZeroTolerance(steady = false, flashes = true) {
   }
   // Sweeping rooftop security beam during opening before locking onto Kevin.
   track("sweep", [0, 3.2, 1, "none"]);
+  // Ease past the raised arm, then leave the frame still for the radio click.
+  track("reveal", [0, 2.75, 1]);
+  // Lower the eye as Earl extends his antenna. Settle before the monitor cut.
+  track("entrance", [13.17, 2.68, 1]);
   // Greg peeks around the tiny cone and clicks his walkie-talkie.
   track("peek", [3.35, 0.55, 0.16], [5.75, 0.45, 0]);
   track("radio", [3.4, 0.12, 1], [6.1, 0.12, 0], [9.65, 0.12, 1], [11.2, 0.12, 0], [22.95, 0.15, 1], [23.45, 0.15, 0]);
@@ -94,29 +99,32 @@ export function directZeroTolerance(steady = false, flashes = true) {
     const t = s.t;
 
     // Default establishing wide shot: checkpoint sign, closed elevator, Greg behind lone cone.
-    let camera = [3.15 - (steady ? 0 : 0.45 * c.sweep), 2.42, 5.45 - (steady ? 0 : 0.35 * c.sweep), -0.25, 1.32, -3.15, 39];
+    const reveal = steady ? 0 : c.reveal;
+    let camera = [3.15 - 1.52*reveal, 2.42 - .72*reveal, 5.45 - 1.08*reveal, -.25 - .38*reveal, 1.32 - .09*reveal, -3.15, 39];
     let focus = null;
 
     if (t >= 3.2 && t < 6.4) {
       // Medium on Greg behind his tiny cone, framing the elevator opening behind him.
       camera = [0.85, 1.62, 2.88, -0.15, 1.18, -2.45, 39];
-      focus = [5.35, 1.25, 4.5];
+      // Transfer focus to the ticket dispenser when the doors part.
+      focus = [4.84 + (steady ? 0 : c.door*1.58), 1.35, 5];
     } else if (t >= 6.4 && t < 9.4) {
       // Reverse over Greg's shoulder onto Karen (speaking), Player, and Kevin in the elevator doorway.
-      camera = [2.45, 1.78, -1.55, -0.15, 1.18, -4.95, 42];
-      focus = [4.35, 1.35, 4.2];
+      camera = [2.45, 1.78, -1.55, .35, 1.22, -4.95, 42];
+      focus = [3.56, 1.12, 5];
     } else if (t >= 9.4 && t < 11.15) {
       // Tight on Greg's shocked face & slipping mustache.
-      camera = [0.55, 1.44, 1.65, -0.04, 1.14, -2.35, 34];
-      focus = [4.05, 0.88, 5.0];
+      camera = [.28, 1.29, 1.45, -.04, 1.15, -2.35, 33];
+      focus = [3.11, .76, 5];
     } else if (t >= 11.15 && t < 13.0) {
       // Wide retreat shot: Greg drags his traffic cone sideways into the shadows.
       camera = [2.85, 2.18, 3.65, -1.85 - (steady ? 0 : 0.9 * c.retreat), 1.04, -2.25, 40];
       focus = null;
     } else if (t >= 13.0 && t < 16.8) {
       // Officer Earl hero 3/4 front entrance framed against the Night Shift skyline & barrier.
-      camera = [-0.65, 1.46, 0.55, 3.05, 1.38, 0.45, 44];
-      focus = [3.75, 1.35, 4.5];
+      const rise = steady ? 0 : c.entrance;
+      camera = [-.65 + .09*rise, 1.46 - .68*rise, .55 - .89*rise, 3.05, 1.38 + .07*rise, .45, 44];
+      focus = [6.88 - 3.3*c.earlRoll, 1.46, 5];
     } else if (t >= 16.8 && t < 18.45) {
       // Close-up straight onto Earl's glowing basket CRT surveillance monitor (08:16 UNAUTHORIZED BREAK).
       camera = [1.52, 1.97, -0.74, 2.8, 1.93, 0.0, 27];
@@ -132,7 +140,7 @@ export function directZeroTolerance(steady = false, flashes = true) {
       focus = [5.1, 1.35, 4.0];
     } else if (t >= 22.25) {
       // Player deadpan stare to camera; Greg peeks around his cone in soft background left.
-      camera = [-1.02, 1.52, 2.48, -2.35, 1.12, -2.05, 41];
+      camera = [-1.34, 1.42, 2.9, -2.51, 1.1, -2.05, 41];
       if (!steady) camera = creep(camera, (t - 22.25) / 1.75, 0.08);
       focus = [4.55, 1.1, 5.0];
     }
