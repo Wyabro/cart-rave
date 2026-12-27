@@ -16,6 +16,7 @@ const UA =
 // * Space Grotesk, and Space Mono 700 had zero call sites and were dropped.
 // * Space Mono 400 stays — touch controls + dev FPS overlay use it.
 const families = [
+  "Barlow+Semi+Condensed:wght@800",
   "Road+Rage",
   "Russo+One",
   "Goldman:wght@400;700",

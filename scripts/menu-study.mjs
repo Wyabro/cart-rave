@@ -50,6 +50,21 @@ try {
   await page.waitForTimeout(1300);
   await shot("main");
   if (style === "arena") {
+    const selection = await page.locator('[data-cmd="solo-page"].is-selected').evaluate(async button => {
+      const label = button.querySelector(".cr-btn-label");
+      const type = getComputedStyle(label);
+      const faces = await document.fonts.load(type.fontWeight + " " + type.fontSize + " " + type.fontFamily);
+      const tag = getComputedStyle(button, "::before");
+      const left = button.getBoundingClientRect().left + parseFloat(tag.left);
+      const icon = button.querySelector("svg").getBoundingClientRect();
+      return {
+        barlow: faces.some(face => face.family.replaceAll('"', "") === "Barlow Semi Condensed" && face.weight === "800"),
+        iconInside: left <= icon.left && left + parseFloat(tag.width) >= icon.right,
+        labelClear: left + parseFloat(tag.width) < label.getBoundingClientRect().left,
+      };
+    });
+    assert.ok(selection.barlow, "Home needs the bundled Barlow Semi Condensed ExtraBold face");
+    assert.ok(selection.iconInside && selection.labelClear, "The price tag should cover only the selected icon");
     await page.focus('[data-cmd="customize"]');
     await shot("customize");
     await click("[data-cmd=solo-page]");

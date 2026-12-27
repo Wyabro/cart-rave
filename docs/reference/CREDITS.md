@@ -73,8 +73,9 @@ Self-hosted under `public/fonts/` (`fonts.css` + latin woff2). Refresh with `npm
 
 | Font | Role | License | Link |
 |---|---|---|---|
-| Road Rage | Display / titles | SIL OFL-1.1 | `https://fonts.google.com/specimen/Road+Rage` |
-| Russo One | UI headers | SIL OFL-1.1 | `https://fonts.google.com/specimen/Russo+One` |
+| Barlow Semi Condensed | Menus and pause controls (800) | SIL OFL-1.1 | [Google Fonts](https://fonts.google.com/specimen/Barlow+Semi+Condensed) |
+| Road Rage | Cart Clash logo | SIL OFL-1.1 | `https://fonts.google.com/specimen/Road+Rage` |
+| Russo One | Match HUD and boot screen | SIL OFL-1.1 | `https://fonts.google.com/specimen/Russo+One` |
 | Goldman | Mono / body UI incl. HUD timer (400, 700) | SIL OFL-1.1 | `https://fonts.google.com/specimen/Goldman` |
 | Bungee | Boot splash / kill feed | SIL OFL-1.1 | `https://fonts.google.com/specimen/Bungee` |
 | Space Mono | Boot mono / debug (400) | SIL OFL-1.1 | `https://fonts.google.com/specimen/Space+Mono` |

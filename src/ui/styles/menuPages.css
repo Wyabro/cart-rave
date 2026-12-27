@@ -3,7 +3,7 @@
 html:root #cr-root {
   [hidden] { display:none !important }
 
-  .cr-page-title { font:400 clamp(38px,min(7vw,11vh),128px)/.95 "Road Rage",var(--head); color:var(--ink); margin:0 0 2.5vh }
+  .cr-page-title { font:800 clamp(38px,min(5.125vw,9.1vh),116px)/.97 var(--head); letter-spacing:-.025em; color:var(--ink); margin:0 0 2.5vh }
   &:not([data-menu-page=home]) #cr-title { display:none }
   &:not([data-menu-page=home]) #cr-btn-join-invite { display:none }
 
@@ -23,7 +23,7 @@ html:root #cr-root {
     }
     [data-cmd=howto] { margin-top:1.4vh }
     .cr-cmd-playing {
-      margin-left:auto; margin-right:calc(var(--type) * 1.1); white-space:normal;
+      margin-left:auto; white-space:normal;
       font-size:clamp(10px,1.2vw,15px); letter-spacing:0; text-wrap:balance; text-align:right;
     }
     .cr-setup { background:#09091073 }
@@ -36,7 +36,7 @@ html:root #cr-root {
     &:is(:hover,:focus-visible,.gamepad-focused) { background:#ffffff12 }
   }
   .cr-step-lbl { padding-left:var(--gutter); font:600 clamp(13px,1vw,22px)/1.2 var(--label); color:var(--muted) }
-  .cr-step-val { padding-block:5px; text-align:center; font:400 clamp(15px,min(1.4vw,2.55vh),32px)/1.15 var(--ui); text-wrap:balance }
+  .cr-step-val { padding-block:5px; text-align:center; font:800 clamp(15px,min(1.5vw,2.67vh),32px)/1.15 var(--ui); text-wrap:balance }
   .cr-step-arrow {
     height:44px; padding:0; border:0; background:none; color:var(--accent); font-size:0; cursor:pointer;
     &::before {
@@ -59,7 +59,7 @@ html:root #cr-root {
   .cr-join-error { flex-basis:100%; position:static; margin:0 0 .5em; font-size:14px }
 
   .cr-home-name {
-    font:400 clamp(16px,1.35vw,30px) var(--ui); color:var(--ink); text-align:right; width:100%;
+    font:800 clamp(16px,1.35vw,30px) var(--ui); color:var(--ink); text-align:right; width:100%;
     &::before {
       content:""; display:inline-block; vertical-align:-.06em; width:1.6em; height:.84em; margin-right:.55em;
       background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,
@@ -114,7 +114,7 @@ html:root #cr-customize-screen {
     background:none; border:0; border-radius:0; backdrop-filter:none;
   }
   .cr-name-row { margin:0; gap:4px; min-width:0 }
-  .cr-plate .cr-name-display { flex:0 1 auto; min-width:0; max-width:none; font:400 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
+  .cr-plate .cr-name-display { flex:0 1 auto; min-width:0; max-width:none; font:800 clamp(18px,1.7vw,36px) var(--ui); color:var(--ink) !important; cursor:pointer }
   #cr-name-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .cr-name-input { font:400 clamp(18px,1.7vw,36px) var(--ui); width:9em }
   .cr-plate #cr-name-edit { margin-left:0 }

@@ -8,7 +8,7 @@ Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady mode
 
 The [Windows audio ledger](audio-clearance.md) covers 262 audio files, including unused prototypes, generic travel dialogue and 37 temporary Chapter 2 lines. Three legacy effects still need source records despite identifiable original WAV tags.
 
-The [inventory](store-media.sha256) records 402 files in `public` and `src`. The web and Windows builds ship 393. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
+The [inventory](store-media.sha256) records 403 files in `public` and `src`. The web and Windows builds ship 394. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
 
 **SIMREADY-07.** The three new WebP sheets reuse the existing cart and visor. [The equipment guide](simready-equipment.md#break-room-and-films) lists the bake commands for the crowd and security footage.
 
@@ -78,7 +78,7 @@ The packager reads installed license files where available. The [stored texts](.
 
 - [nipplejs 1.0.4](https://github.com/yoannmoinet/nipplejs/blob/ea425b3e81deaed14e384a2edcfbbd6a9a50f45b/LICENSE) matched the npm revision. [Tweakpane 4.0.5](https://github.com/cocopon/tweakpane/blob/4.0.5/LICENSE.txt) uses the release tag.
 - [Google Draco](https://github.com/google/draco/blob/main/LICENSE) includes additional third-party text. The packaged decoder matches Three.js r187.
-- [Google Fonts OFL directory](https://github.com/google/fonts/tree/main/ofl) supplies OFL.txt for bungee, goldman, roadrage, russoone and spacemono. The six files include two Goldman weights.
+- The [Google Fonts OFL directory](https://github.com/google/fonts/tree/main/ofl) supplies OFL.txt for barlowsemicondensed, bungee, goldman, roadrage, russoone and spacemono. The seven font files include Barlow Semi Condensed ExtraBold and two Goldman weights.
 
 ## Media evidence and open records
 
@@ -94,6 +94,6 @@ Keep private receipts and agreements outside the repository. A source tag or a p
 | 16 other effects | 14 legacy effects grouped in credits, explosion layer 688cad5d and vent fa9c8e87. The [audio ledger](audio-clearance.md) traces original WAV tags for Boost, Death and Charge_up. | Match the originals or sample licenses, including countdown stings. |
 | 19 GLBs | art/models contains two cart sources, seven basket counterparts, nine grocery masters and the visor. Basket exports use Three.js. The GLB asset fields identify tools only. | See Tripo, Codex and other AI sources above. Retain prop and texture source records. |
 | 26 images | Seven PNGs, one icon, nine brand WebPs and nine tutorial WebPs. BASKET-13, MENU-LOGO-2, SITE-TRUST-1 and ONBOARD-WEBP-1 document integration. | Confirm rights for any external artwork or source layers before store reuse. |
-| 6 fonts | Five family notices included. | Recheck notices if fonts change. |
+| 7 fonts | Six family notices included. | Recheck notices if fonts change. |
 
 Wyatt owns missing private source records. Codex can update the inventory when evidence changes. No public release or store claims approved.

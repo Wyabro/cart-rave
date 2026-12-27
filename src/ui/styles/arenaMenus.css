@@ -1,7 +1,12 @@
 /* Live arena menus. Keep the original input targets and canvas mounts. */
 html:root {
+  /* The live match and its score digits keep their own typeface. */
+  :is(#cr-root,#cr-customize-screen,#cr-cup-screen,#cr-settings-screen,#cr-howto-screen,
+      #cr-challenges-screen,#cr-break-room,#cr-gamepad-text-entry,#esc-overlay,.hud-lobby) {
+    --head:"Barlow Semi Condensed","Russo One",sans-serif;
+  }
   :is(#cr-root,#cr-customize-screen,#cr-cup-screen,#results-overlay) {
-    --display:var(--head); --mono:var(--label); --ui:"Russo One",sans-serif;
+    --display:var(--head); --mono:var(--label); --ui:var(--head);
     --color-text-secondary:var(--muted); --color-muted:var(--muted);
     & :is(button,input,[tabindex]):is(:focus-visible,.gamepad-focused) {
       outline:3px solid var(--focus) !important; outline-offset:1px;
@@ -290,17 +295,17 @@ html:root {
     }
     .cr-commandlist {
       --row:clamp(44px,7.6vh,100px);
-      --type:clamp(19px,min(2.04vw,3.8vh),44px);
+      --type:clamp(20px,min(2.25vw,4vh),48px);
       --gutter:clamp(12px,1.3vw,30px);
-      --symbol:calc(var(--type) * .95);
+      --symbol:clamp(20px,var(--type) * .8333,var(--gutter) * 1.75);
     }
     .cr-commandlist .cr-cmd {
       isolation:isolate; flex:none; min-height:0; height:var(--row); padding:0 var(--gutter);
       margin:0; gap:.5em; border:0; border-radius:0; box-shadow:none;
       background:none; color:var(--ink); transform:none !important;
-      font:400 var(--type)/1.1 var(--head); letter-spacing:0;
+      font:800 var(--type)/1.1 var(--head); letter-spacing:.008em;
       .cr-btn-inner { gap:var(--gutter) }
-      .cr-btn-label { color:inherit; font:inherit; transform:none !important; text-shadow:none; letter-spacing:0 }
+      .cr-btn-label { color:inherit; font:inherit; transform:none !important; text-shadow:none; letter-spacing:inherit }
       svg {
         width:var(--symbol); height:var(--symbol); fill:none; stroke:currentColor; stroke-width:2.2;
         stroke-linecap:round; stroke-linejoin:round; flex:none;
@@ -311,13 +316,17 @@ html:root {
         color:var(--muted);
         svg { padding:calc(var(--symbol) * .09) }
       }
-      /* The punched price tag tracks selection without shifting the text or hit area. */
+      /* Size the tag from its icon so focus never moves the label or hit area. */
+      &:not(.is-selected) svg { opacity:.65 }
       &.is-selected {
-        color:var(--on-action);
+        color:var(--ink);
+        svg { color:var(--on-action); transform:translateX(-30%) scale(.86) }
         &::before {
-          content:""; position:absolute; z-index:-1; inset:2px 0; pointer-events:none;
-          background:radial-gradient(circle at calc(100% - .86em) 50%,var(--paper) .13em,var(--action) calc(.13em + 1px));
-          clip-path:polygon(0 0,calc(100% - .78em) 0,100% 50%,calc(100% - .78em) 100%,0 100%);
+          content:""; position:absolute; z-index:-1; pointer-events:none;
+          font-size:var(--symbol); width:1.83em; height:1.4em;
+          inset:50% auto auto calc(var(--gutter) - .56em); transform:translateY(-50%);
+          background:radial-gradient(circle at 82% 50%,var(--on-action) .083em,var(--action) .1em);
+          clip-path:polygon(0 0,76% 0,100% 50%,76% 100%,0 100%);
         }
         &:is(:focus-visible,.gamepad-focused) { outline:0 !important }
       }
@@ -391,7 +400,7 @@ html:root {
       linear-gradient(#090910ed,transparent 38% 60%,#090910f7 90%);
     .lk-panel {
       background:none; --gutter:clamp(6px,1.3vh,18px);
-      .lk-heading h2 { font:400 min(4.2vw,7vh)/.95 "Road Rage",var(--head); letter-spacing:0 }
+      .lk-heading h2 { font:800 min(3.5vw,6vh)/.97 var(--head); letter-spacing:-.025em }
       .lk-stage,.lk-unit { background:none }
       .lk-front #lk-state { background:none; color:var(--accent) }
       .lk-header button,.lk-categories button,.lk-turn button,footer button { background:none }
@@ -574,7 +583,7 @@ html:root {
       gap:clamp(9px,2vh,26px); --screen-pad-x:var(--edge);
     }
     .cr-screen-hd { flex-direction:row-reverse; align-items:center; justify-content:space-between; gap:8px }
-    .cr-screen-title { margin-right:auto; font-family:"Road Rage",var(--head) }
+    .cr-screen-title { margin-right:auto; font-weight:800; letter-spacing:-.025em }
     .cr-screen-actions .cr-overlay-done { min-width:min(14vw,200px) }
     .cr-screen-kicker { display:none }
     #cr-challenges-kicker {
@@ -613,12 +622,12 @@ html:root {
       grid-row:2; display:flex; gap:clamp(4px,1vw,20px); min-width:0; border-bottom:1px solid var(--rule);
       button {
         padding:.55em .9em; min-height:44px; color:var(--muted); background:none; border:0; cursor:pointer;
-        border-bottom:4px solid transparent; font:400 var(--text)/1.1 var(--head);
+        border-bottom:4px solid transparent; font:800 var(--text)/1.1 var(--head);
         &:hover { color:var(--ink) }
         &[aria-selected=true] { color:var(--ink); border-color:var(--action) }
       }
     }
-    .cr-screen-title { font-size:clamp(42px,min(7vw,10vh),116px); letter-spacing:0; line-height:.95 }
+    .cr-screen-title { font-size:clamp(42px,min(5.125vw,9.1vh),116px); line-height:.97 }
     .cr-screen-panels {
       grid-row:3; display:block; padding:4px 1em 4px 4px; align-self:stretch;
     }
@@ -904,8 +913,8 @@ html:root #esc-overlay {
     grid-area:1/1; align-items:start; align-self:end; flex-direction:column-reverse; gap:1.6vh;
   }
   .esc-title {
-    font:400 min(7vw,11dvh,128px)/.95 "Road Rage",var(--head);
-    letter-spacing:0; text-align:left; color:var(--ink);
+    font:800 min(5.125vw,9.1dvh,116px)/.97 var(--head);
+    letter-spacing:-.025em; text-align:left; color:var(--ink);
   }
   .esc-context {
     display:flex; align-items:center; gap:.7em; margin:0; color:var(--accent);
