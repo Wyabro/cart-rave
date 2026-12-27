@@ -1,7 +1,8 @@
-// CR-SHARED-01. Local review build only. No changes to the release bundle.
+// CR-SHARED-01. Use --keep-build to retain the review client alongside the images.
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { build, preview } from "vite";
+import { preview } from "vite";
+import { withReviewBuild } from "./review-build.mjs";
 import { chromium } from "playwright";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
@@ -19,8 +20,7 @@ const builders = ["Person", "RaverBody"].map(kind => {
 await mkdir(".diag-captures", { recursive: true });
 const dir = await mkdtemp(".diag-captures/crowd-");
 console.log(dir);
-const outDir = dir + "/build";
-await build({ build: { outDir }, logLevel: "error", plugins: [{
+const plugins = [{
   name: "crowd-review-only",
   transform(code, id) {
     if (!id.endsWith("/src/effects/crowd.js")) return;
@@ -39,7 +39,7 @@ await build({ build: { outDir }, logLevel: "error", plugins: [{
       "tickBlackFrameMonitor(); window.captureCrowd?.(deps, isComposerBypassActive());");
   },
   enforce: "pre",
-}] });
+}];
 
 // Draw A, B and the original again within one frame. No simulation tick between draws.
 function capture() {
@@ -80,12 +80,8 @@ function capture() {
   });
 }
 
-const server = await preview({ configFile: false, publicDir: false, build: { outDir },
-  preview: { host: "127.0.0.1", port: 0, open: false } });
 const samples = [], errors = [];
-let browser;
-try {
-  browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
+async function captureTiers(browser, server) {
   for (const tier of ["high", "low"]) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on("pageerror", e => errors.push(e.message));
@@ -123,11 +119,19 @@ try {
       s.camera.bodyPos.z - origin.z) > 3)) errors.push("No driving displacement on " + tier);
     await page.close();
   }
-} finally {
-  await browser?.close();
-  await server.httpServer.close();
-  await writeFile(dir + "/report.json", JSON.stringify({ revision, samples, errors }, null, 2));
 }
+await withReviewBuild(dir, async outDir => {
+  const server = await preview({ configFile: false, publicDir: false, build: { outDir },
+    preview: { host: "127.0.0.1", port: 0, open: false } });
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
+    await captureTiers(browser, server);
+  } finally {
+    try { await browser?.close(); } finally { await server.close(); }
+    await writeFile(dir + "/report.json", JSON.stringify({ revision, samples, errors }, null, 2));
+  }
+}, { plugins, keep: process.argv.includes("--keep-build") });
 if (errors.length) throw Error(errors.join("\n"));
 
 // A full-size A/B toggle keeps each comparison at the same scale.

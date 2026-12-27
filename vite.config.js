@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import wasm from "vite-plugin-wasm";
+import { availableBytes, spaceWarning } from "./tools/capture-size.mjs";
 
 // * Build identity baked into the bundle (read via src/utils/buildInfo.js). Capture bundles,
 // * crash beacons, and analytics batches all stamp this so a report is attributable to the
@@ -109,7 +110,16 @@ function writeChunkManifest() {
 const root = process.cwd().replace(/\\/g, "/");
 
 export default defineConfig(({ mode }) => ({
-  plugins: [wasm(), stripOrphanDracoBuildAssets(), writeChunkManifest()],
+  plugins: [wasm(), stripOrphanDracoBuildAssets(), writeChunkManifest(), {
+    name: "capture-space-warning",
+    apply: "build",
+    configResolved(config) {
+      try {
+        const message = spaceWarning(availableBytes(config.root));
+        if (message) config.logger.warn(message);
+      } catch { /* A volume without free-space reporting can still build. */ }
+    },
+  }],
 
   define: {
     __CC_BUILD__: JSON.stringify(buildStamp()),

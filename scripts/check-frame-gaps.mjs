@@ -1,4 +1,4 @@
-// node scripts/check-frame-gaps.mjs [--full] [--friends] [--arena=zanzibar] [--tier=high]
+// node scripts/check-frame-gaps.mjs [--full] [--friends] [--arena=zanzibar] [--tier=high] [--keep-build]
 // Default: first 3 seconds. --full: a complete Solo Classic round and Play Again.
 // --friends: two local clients. Default arena is Cart Rave. Play Again rotates to the next arena.
 // Exit 1 on gaps above 100 ms or wrong grocery counts. Output is local under .diag-captures/frame-gaps-*.
@@ -6,13 +6,14 @@
 // Use a fresh browser per pair. Keep all probes out of normal Vite builds.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
-import { build, preview } from "vite";
+import { preview } from "vite";
+import { withReviewBuild } from "./review-build.mjs";
 import { MULTIPLAYER_LEVEL_IDS, nextQuickplayArenaId } from "../shared/arenaPool.js";
 import { startFriends } from "./frame-gap-friends.mjs";
 
 const args = process.argv.slice(2);
-if (args.some(arg => arg !== "--full" && arg !== "--friends" && !/^--(arena|tier)=\w+$/.test(arg))) {
-  throw Error("Expected --full, --friends, --arena=<level ID> or --tier=high|ultra");
+if (args.some(arg => arg !== "--full" && arg !== "--friends" && arg !== "--keep-build" && !/^--(arena|tier)=\w+$/.test(arg))) {
+  throw Error("Expected --full, --friends, --keep-build, --arena=<level ID> or --tier=high|ultra");
 }
 const full = args.includes("--full");
 const friends = args.includes("--friends");
@@ -31,10 +32,8 @@ const tiers = select("tier", ["ultra", "high"]);
 await mkdir(".diag-captures", { recursive: true });
 const dir = await mkdtemp(".diag-captures/frame-gaps-");
 console.log("Evidence", dir);
-const config = { outDir: dir + "/build" };
-await build({
-  build: config,
-  logLevel: "error",
+const buildOptions = {
+  keep: args.includes("--keep-build"),
   plugins: [{
     name: "frame-gap-observer", enforce: "pre",
     transform(source, id) {
@@ -46,7 +45,7 @@ await build({
         source.replace(anchor, "window.observeFrame(roundState.phase, allCarts, deps.composer.renderer ?? deps.composer.pipeline.renderer, observedTier, observedArena, localSlotIndexThisFrame); " + anchor);
     },
   }],
-});
+};
 
 // Runs in the page. Timestamp one point per running frame. Never pause the game
 // for a screenshot, a synchronous GPU read or a transfer of per-frame data.
@@ -160,7 +159,6 @@ function observe({ level, tier, traceLong, role }) {
   };
 }
 
-const server = await preview({ build: config, preview: { host: "127.0.0.1", port: 5366, strictPort: true } });
 async function client(browser, level, tier, role) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
@@ -175,7 +173,7 @@ async function client(browser, level, tier, role) {
   return { page, errors, role };
 }
 
-async function run(level, tier) {
+async function run(level, tier, server) {
   const browser = await chromium.launch({ channel: "chrome", headless: true,
     args: ["--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-webgpu"] });
   let session;
@@ -256,8 +254,11 @@ async function run(level, tier) {
     try { await session?.close(); } finally { await browser.close(); }
   }
 }
-try {
-  for (const level of levels) for (const tier of tiers) await run(level, tier);
-} finally {
-  server.httpServer.close();
-}
+await withReviewBuild(dir, async outDir => {
+  const server = await preview({ build: { outDir }, preview: { host: "127.0.0.1", port: 5366, strictPort: true } });
+  try {
+    for (const level of levels) for (const tier of tiers) await run(level, tier, server);
+  } finally {
+    await server.close();
+  }
+}, buildOptions);

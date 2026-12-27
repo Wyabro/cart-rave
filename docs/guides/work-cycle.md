@@ -33,14 +33,15 @@ Use the existing specialist harness when the generic route cannot trigger the ev
 Use separate output paths when other builds are running.
 
 Requires Chrome, Playwright with its video recorder and FFmpeg on PATH.
-Run from the repository root. Use a new build folder for each revision.
+Run from the repository root. For each revision use an isolated, temporary build.
 
 ~~~powershell
-npm run build -- --outDir .diag-captures/example-before/build
-npm run review:drive -- .diag-captures/example-before/build classicRecord high 20
+npm run review:drive:fresh -- classicRecord high 20
 ~~~
 
-Arguments default to dist, classicRecord, high and 20 seconds (6 to 140).
+The fresh command defaults to classicRecord, high and 20 seconds (6 to 140).
+To drive a build you already have, use `npm run review:drive -- dist classicRecord high 20`.
+This command leaves the supplied build intact.
 Other arena IDs are backrooms, zanzibar, rooftop and slickrockDivide.
 The command starts a loopback server, drives Solo with throttle, turns and jumps,
 and prints a unique .diag-captures/drives folder. Analytics are disabled.
@@ -63,3 +64,18 @@ ffmpeg -i "$before/drive.mp4" -i "$after/drive.mp4" -filter_complex "hstack=inpu
 Set $before and $after to the printed run folders. Record the visual verdict and
 timestamps in the task evidence. Fix and repeat for in-scope defects. A Solo
 recording does not establish multiplayer timing, audio, controller feel or independent QA.
+
+## Capture storage
+
+The fresh drive, `scripts/check-frame-gaps.mjs` and `scripts/review-crowd.mjs`
+remove their own temporary build on success or failure. They keep the evidence.
+Add `--keep-build` to retain a playable comparison. A forced process stop can leave a build behind.
+For manual iterations reuse one scratch output per checkout when no preview is using it.
+Reserve separate named folders for builds that need to coexist. Vite empties a reused output directory.
+
+Run `npm run captures:size` from the main checkout to see free space, the largest
+entries and estimated build counts. It skips links and counts hard-linked files once.
+File sizes exclude filesystem allocation overhead. An asterisk marks a folder
+containing a checkout. Never delete a whole capture tree based on its age or size.
+It can hold original audio, footage, active worktrees and test evidence.
+Vite warns below 25 GiB free. It does not scan the tree or block the build.
