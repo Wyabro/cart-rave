@@ -2,10 +2,11 @@
 // manifest digest, and the ARCH_* drift gates. The resolver's total-coverage guarantee is the
 // liveness mechanism (an unmapped file is a hard gate), so these pin its exact behavior.
 
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, vi } from "vitest";
 import { SYSTEMS, EDGE_VIA, IMPORTANT_FILES } from "../../tools/lib/archMap.mjs";
 import { expandSystems, collectLineCounts, collectChurn, buildArchModel } from "../../tools/lib/archModel.mjs";
 import {
@@ -21,6 +22,8 @@ import {
 } from "../../tools/lib/projectHealthValidation.mjs";
 
 const cwd = process.cwd();
+
+vi.mock("node:child_process", { spy: true });
 
 /** Build a throwaway src/ party/ shared/ tree and return its root; cleaned up in afterAll. */
 const tmpRoots = [];
@@ -146,17 +149,24 @@ describe("archMap taxonomy shape", () => {
 });
 
 describe("buildArchModel combines coverage + stats", () => {
-  it("returns expansion + per-file line counts + churn against the real tree", async () => {
-    const model = await buildArchModel(cwd, SYSTEMS, { sinceDays: 3650 });
+  it("combines real tree line counts with a single commit touching two files in one system", async () => {
+    // Keep the real tree and churn parser, but bound the git log input independently of repo age.
+    vi.mocked(execFileSync).mockReturnValueOnce(Buffer.from([
+      "a".repeat(40), "2\t1\tsrc/main.js", "1\t0\tsrc/config.js", "",
+    ].join("\n")));
+    const model = await buildArchModel(cwd, SYSTEMS, { sinceDays: 7 });
+    expect(execFileSync).toHaveBeenCalledWith("git", [
+      "log", "--since=7.days", "--numstat", "--pretty=format:%H", "--", "src", "party", "shared",
+    ], expect.objectContaining({ cwd }));
     expect(model.expansion.unmapped).toEqual([]);
-    // Every claimed file has a line-count entry (a number, or null if unreadable).
-    const someFile = model.expansion.files[0];
-    expect(Object.prototype.hasOwnProperty.call(model.lineCounts, someFile)).toBe(true);
-    // In a real repo checkout churn is non-null and carries the per-system rollup.
-    if (model.churn) {
-      expect(model.churn.perSystem).toBeTruthy();
-      expect(Object.keys(model.churn.perSystem)).toContain("boot-and-orchestration");
-    }
+    expect(Object.keys(model.lineCounts).sort()).toEqual(model.expansion.files);
+    expect(model.lineCounts["src/main.js"]).toBeGreaterThan(0);
+    expect(model.churn.perFile["src/main.js"]).toEqual({ adds: 2, dels: 1, commits: 1 });
+    expect(model.churn.perSystem["boot-and-orchestration"]).toEqual({
+      commits: 1,
+      linesChanged: 4,
+      hotFiles: [{ file: "src/main.js", linesChanged: 3 }, { file: "src/config.js", linesChanged: 1 }],
+    });
   });
 });
 

@@ -58,7 +58,9 @@ describe("CG-ZIP-1 — CrazyGames zip", () => {
     }
 
     const entries = listZipEntryNames(outPath);
+    expect(readFileSync(outPath).subarray(0, 4)).toEqual(Buffer.from("PK\x03\x04"));
     expect(entries.some((e) => e === "index.html" || e === "./index.html")).toBe(true);
+    expect(entries.some((e) => e === "assets/index-test.js" || e === "./assets/index-test.js")).toBe(true);
     expect(entries.some((e) => /(^|\/)dist\/index\.html$/.test(e))).toBe(false);
     for (const name of EXCLUDE_NAMES) {
       expect(entries.some((e) => e === name || e.endsWith(`/${name}`))).toBe(false);
