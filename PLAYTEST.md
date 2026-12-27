@@ -2,6 +2,17 @@
 
 **PLAYTEST-02 · Guided pass closed December 27.** [Results](docs/planning/playtest-02.md#closeout) cover eight Solo collision checks, audio recovery, Break Room, ten regular matches, Kevin’s rewards and Gary. Leave Earl at Phase 2. Use the [fix board](TASKS.md#next) to select focused retests. Hardware and external testing remain separate.
 
+## Combined Windows build
+
+Use [PT2_MERGED](docs/planning/playtest-02.md#combined-windows-playtest) (`3188a116 / 9UYlrN9m`) on Part-Time. Keep Earl at Phase 2. Use completed matches for retries. A better placement can update your best result.
+
+1. **Break Room.** Check the staff fridge while parked and in Free Drive. Bump it, park and go back in. Does the case fit the room, does the shutter move cleanly and does it reset?
+2. **Shift schedule.** Find chapter, difficulty, Standings and Stamps. Try Back and choose a retry. Can you tell what to play next? Does the save notice leave the buttons clear?
+3. **Chapter 1, Matches 2 and 3.** Watch a crowded ring, then ram a loaded rival at checkout. Does the right cargo fall out? Does the rest stay in the cart until a knockout? Check the baguette in a grocery basket and when it spills. Can you score without a pileup? Check that a normal steal pays 2 points and a sole-leader steal pays 4.
+4. **Chapter 1, Match 5.** Let the timer expire. Watch the picture and listen through replay, podium and receipt. Check the saved placement.
+
+If a problem depends on the chapter, compare Chapter 2 Match 4 for checkout and Match 5 for the moving ring. One set of notes per stop is enough.
+
 **PT2-SAVE · Passed December 27.** Wyatt approved the [Save / Load menu, checkpoint restore and autosave indicator](docs/planning/playtest-02.md#pt2-save) on Windows build `6I_D-J75`.
 
 **PT2-FREEZE** — In Produce Problems, compare Match 5 with Match 2. On a first finish and retry, check picture and sound from the final second through replay, podium and receipt. Confirm the saved placement. Log the first frozen image and time. Leave the original profile intact.
