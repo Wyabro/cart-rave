@@ -222,4 +222,4 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 ### Audio status
 
 - **Scores:** `UB02-night.opus` (patrol), `UB02-brown.opus` (pressure) and `UB02-code.opus` (Code Brown) are original procedural music from [`scripts/cine/night-shift-score.mjs`](../../scripts/cine/night-shift-score.mjs).
-- **Voices:** all 31 `UB02` to `UB11` lines are temporary synthetic timing takes. Record people before the Steam release. A longer take holds its shot automatically. In the binder scene, which is written in beats, set the new take length in `binderBeats` and everything after it moves.
+- All 32 `UB02` to `UB11` voice lines are temporary synthetic timing takes. Record people before the Steam release. A longer take holds its shot automatically. In the binder scene, which is written in beats, set the new take length in `binderBeats` and everything after it moves.
