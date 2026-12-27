@@ -93,6 +93,8 @@ await launch(async page => {
   await page.screenshot({ path: resolve(dir, "campaign-save.jpg"), quality: 90 });
   await page.click(room + " [data-load-game]");
   await page.waitForSelector(room + " [data-station=clock]:focus");
+  await page.waitForSelector('#cr-save-status[data-state="loaded"]:popover-open');
+  await page.screenshot({ path: resolve(dir, "campaign-loaded.jpg"), quality: 90 });
   assert.deepEqual(await checkpoint(page), saved, "Load rewrote the checkpoint");
 
   // Simulate an external write to this disposable profile. The native write

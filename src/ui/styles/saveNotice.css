@@ -13,7 +13,7 @@
 #cr-save-status:is([data-state="error"],[data-state="file-error"]) { color:var(--color-yellow); }
 #cr-save-status:is([data-state="error"],[data-state="file-error"]) .save-error { display:block; }
 body:has(#cr-break-room[open]) #cr-save-status { bottom:calc(5rem + 12vh); }
-body:has(#cr-cup-screen[open]) #cr-save-status { bottom:calc(4rem + 6vh); }
+body:has(#cr-cup-screen[open]) #cr-save-status { bottom:calc(4rem + 6vh + 16px); }
 @media (prefers-reduced-motion:no-preference) {
   #cr-save-status .save-tick { stroke-dasharray:14; animation:cr-save-check .28s ease-out; }
   @keyframes cr-save-check { from { stroke-dashoffset:14; } to { stroke-dashoffset:0; } }

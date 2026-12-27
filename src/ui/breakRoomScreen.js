@@ -1,6 +1,7 @@
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { cupCinematics } from "./cupCinematics.js";
 import { setupCampaignSave } from "./campaignSave.js";
+import { raiseSaveNotice } from "./saveNotice.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
@@ -256,6 +257,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   stopMenuAttract();
   window.CartRave?.setRoomVisible?.(true);
   room.showModal();
+  raiseSaveNotice();
   if (replayId) showLibrary(replayId);
   else getButton(focus).focus();
   status.textContent = "CLOCKING IN…";

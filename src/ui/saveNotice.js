@@ -7,6 +7,14 @@ const copy = {
 let dismiss;
 let frame;
 
+// A newly opened modal sits above an already visible popover in the top layer.
+export function raiseSaveNotice() {
+  const notice = document.getElementById("cr-save-status");
+  if (!notice?.popover || notice.hidden) return;
+  notice.hidePopover();
+  notice.showPopover();
+}
+
 /** Keep the notice above native dialogs without taking focus or obscuring the reward queue. */
 export function showSaveNotice(state, manual) {
   let notice = document.getElementById("cr-save-status");
@@ -27,14 +35,10 @@ export function showSaveNotice(state, manual) {
   notice.querySelector("span").textContent = manual && state === "saved" ? "Game saved" : copy[state];
   notice.hidden = false;
   if (notice.showPopover) notice.popover = "manual";
-  // The room can reopen asynchronously. Raise the notice above its new dialog
-  // and start the reading time when the first frame is ready.
+  // Start the reading time when the first frame is ready.
   frame = requestAnimationFrame(() => {
     if (!notice.isConnected || notice.hidden) return;
-    if (notice.showPopover) {
-      notice.hidePopover();
-      notice.showPopover();
-    }
+    raiseSaveNotice();
     if (state === "saving") return;
     dismiss = setTimeout(() => {
       if (notice.popover) notice.hidePopover();
