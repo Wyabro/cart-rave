@@ -23,7 +23,7 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**PT2-FIX** Stabilize the Match 5 finish, Blue Light Special and Checkout Rush.
+**PT2-FIX** Stabilize the combined Windows build after the campaign menu, fridge and cargo changes.
 
 ### Browser stabilization history
 
@@ -128,7 +128,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Check [the Match 5 finish and Part-Time bot behavior](../PLAYTEST.md). Keep Earl parked at Phase 2.
+1. Run the [short Part-Time check](../PLAYTEST.md). Keep Earl parked at Phase 2.
 
 ## Open issues (top)
 

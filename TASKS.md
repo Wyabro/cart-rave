@@ -4,7 +4,7 @@
 
 ## Next
 
-**PT2-MERGE · Active · Codex.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Baseline `52b7fc1d` passed 243 focused tests. Check the combined build, QA, driving, performance, desktop saves, navigation and visible changes.
+**PT2-MERGE · Review · Codex + Wyatt.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo, baguette and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Windows `3188a116 / 9UYlrN9m` passed the [package checks](docs/planning/playtest-02.md#combined-windows-playtest). Use the [short Part-Time route](PLAYTEST.md#combined-windows-build) for human review.
 
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
@@ -125,18 +125,18 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| PT2-FIX | Codex + Wyatt | Active | [First fixes](docs/planning/playtest-02.md#first-fixes) passed automated QA. Review the finish, ring behavior and checkout pressure together on Windows candidate 3ea73047 / BD90eSV5. Keep Earl parked. |
+| PT2-FIX | Codex + Wyatt | Active | Use the [combined Windows build](docs/planning/playtest-02.md#combined-windows-playtest) for the next short Part-Time check. Check the menu, fridge and cargo alongside the finish, ring behavior and checkout pressure. Keep Earl parked. |
 | PT2-FREEZE | Codex · rendering | Review | Keep the prepared lights at zero through results. The High replay started after 23 ms vs 7,873 ms in Electron. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
-| PT2-RUSH | Checkout Rush chat | Review | One attacker per carrier near checkout on Part-Time. Cancel competing charges and delay follow-up attacks after a spill. Verify hits, bank attempts and theft during respawns in both chapters. |
+| PT2-RUSH | Checkout Rush chat | Review | Part-Time limits attacks on approach. Ordinary steals pay 2 points, sole-leader steals pay 4. Check the HUD, receipt and time to recover in both chapters. |
 | PT2-RING | Blue Light chat | Review | One bot can reverse past the rim and drive through a crowd. Seeded Storerooms test displaced two rivals. Check frequency, moving hazards and defensive play in The Storerooms and Night Shift. |
 | PT2-CLASSIC | Codex | Ready | Compare Part-Time targeting, credited KOs and falls on Night Shift with Wayne vs Greg, then Sundial (24–0). Preserve the rooftop’s Blue Light fit. Decide on layout and chapter difficulty progression after repeated trials. |
-| PT2-CARGO | Cargo chat | Active | [Parallel assignment](docs/planning/pt2-cargo-prompt.md) on `codex/pt2-cargo` from 3ea73047. Match custom cargo to load, spill and recovery for every NPC, including Kevin after copying. Check ordinary hits and KOs separately. |
-| PT2-BAGUETTE | Rendering | Ready | Rebuild the baguette against the original model. Compare it inside the basket and at the oversized spill scale. Coordinate shared grocery assets with PT2-CARGO. |
+| PT2-CARGO | Cargo chat | Review | Merged in `b7608928` with the Checkout Rush impact handler. Check rival cargo on pickup, partial spill, knockout and refill. Check Kevin after copying the player’s basket. |
+| PT2-BAGUETTE | Rendering | Review | The grocery basket uses the original scored, textured loaf in `9cc08053`. Compare it in the cart and at the larger spill scale. |
 | PT2-CAST | Rendering | Ready | Match default cart quality across the cast. Start with Greg and Earl’s blocky outlines, accessories and cargo. Compare driving, cinematic and podium views. |
 | PT2-FILM | Cinematics | Ready | Clarify Stakeout, replace both moustaches, show the disguise failing and the missed tug. Review Lockdown staging and story with Wyatt. Keep approved scenes intact. |
-| PT2-FRIDGE | Fridge chat | Active | [Parallel assignment](docs/planning/pt2-fridge-prompt.md) on `codex/pt2-fridge` from 3ea73047. Rebuild the staff fridge and preserve Dennis, the poster and the carton reveal. Check parked view, Free Drive and reset. |
+| PT2-FRIDGE | Fridge chat | Review | Merged in `f69c3eb6`. Check the new case and shutter from the parked camera and Free Drive. Park and return to check the reset. |
 | PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Keep edits separate from the fridge work. |
-| PT2-MENU | Menu chat | Active | Simplify chapter selection, difficulty and wording on `codex/pt2-menu`. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. |
+| PT2-MENU | Menu chat | Review | Merged in `44d5354d` with deferred entry and autosave placement. `3188a116` fixes the second stamp on rematch. Check the next match, chapter and difficulty controls, standings, stamps and Back with physical input. |
 | PT2-SAVE | Codex + Wyatt | Passed | [Windows playtest](docs/planning/playtest-02.md#pt2-save) on December 27. Wyatt approved the menu, confirmed Load returned to the correct checkpoint and found the autosave indicator easy to see without distraction. |
 | PT2-PODIUM | Rendering and UI | Ready | Keep fourth place clear of the receipt across all arenas and screen shapes. Compare subtle tilt-shift and diffuse upright beams with a coordinated sweep. Keep all carts, labels and UI legible. |
 | PT2-ART | Rendering | Review | Recheck R15 first-orbit lettering, dark stands and stage edges, plus Sundial water and splash. Compare crowd concepts before replacement. Refine The Last Checkout register and tracks. Retain approved lighting and Red Rock Rim. |

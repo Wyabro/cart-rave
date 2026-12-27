@@ -4,9 +4,9 @@
 
 ## Start here
 
-Use `release/PT2_SAVE.json` for [Save / Load](playtest-02.md#pt2-save), build `d1849c7c / 6I_D-J75`. Keep the [first fixes](playtest-02.md#windows-candidate) build `3ea73047 / BD90eSV5` and the original comparison for earlier checks. The dashboard compares the latest browser build with the original frozen manifest, so the two bundle IDs differ by design.
+Use `release/PT2_MERGED.json` for the [combined Windows playtest](playtest-02.md#combined-windows-playtest) on `3188a116 / 9UYlrN9m`. The dashboard compares the latest browser build with the original frozen manifest. Keep `release/PT2_SAVE.json` for the approved save controls, `release/PT2_CANDIDATE.json` for the first gameplay fixes and `release/FROZEN_COMPARISON.json` for the original comparison.
 
-1. For the first fixes, open `release/PT2_CANDIDATE.json`. For the original comparison use `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
+1. Open the executable listed in `artifacts.executable` in the selected manifest. Match `gitSha` and `bundle` to the adjacent `BUILD_INFO.json`. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
 2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.
 3. Select focused [Session H](../../PLAYTEST.md#h--campaign) retests from the [board](../../TASKS.md#next). Compare the Staff Refreshments finish with Match 2, Checkout Rush on Part-Time in both chapters, and contested Blue Light rings. Verify only the routes affected by a change.
 4. Identity Theft, the headset and sports glasses survived a restart. After save or inventory edits, repeat the unlock, equip, reload and duplicate-reward checks. Keep other stamps and input paths separate.
@@ -14,21 +14,24 @@ Use `release/PT2_SAVE.json` for [Save / Load](playtest-02.md#pt2-save), build `d
 
 ## Package and verify
 
-Run from the repository root on Windows. Keep the previous comparison manifest and package. The freeze command names the output after the client bundle and updates the local manifest. When reusing a bundle ID, preserve that folder and ZIP before packaging again.
+Run from the repository root on Windows. The freeze command names the output after the client bundle. Choose a new manifest for each new candidate. Preserve the folder and ZIP before reusing a bundle ID. To check an existing package, skip the packaging block and use the same manifest in the loop.
 
 ```powershell
 npm run qa
 if ($LASTEXITCODE) { throw "QA failed" }
-npm run desktop:pack -- --freeze
-if ($LASTEXITCODE) { throw "Packaging failed" }
-foreach ($check in @("notices", "cup", "howto", "saves", "cloud-save", "display", "focus", "update", "reports")) {
-  node "scripts/check-desktop-$check.mjs"
+$manifest = "release/PT2_MERGED.json"
+if (!(Test-Path -LiteralPath $manifest)) {
+  npm run desktop:pack -- --freeze "--manifest=$manifest"
+  if ($LASTEXITCODE) { throw "Packaging failed" }
+}
+foreach ($check in @("notices", "campaign-save", "cup")) {
+  node "scripts/check-desktop-$check.mjs" $manifest
   if ($LASTEXITCODE) { throw "Failed $check" }
 }
 npm run dashboard
 ```
 
-The desktop checks launch temporary profiles. The reports check deliberately crashes its test renderer and verifies the report locally. For the human session, open the packaged game normally. Keep the package, test saves and reports local. The [private test](../../PLAYTEST.md#chapter-1-private-test) still needs human review, separate PCs and approval for distribution.
+The campaign checks use temporary profiles. The separate comparison checks for How to Play, saves, cloud saves, display, focus, updates and reports target the original frozen manifest by default. The reports check deliberately crashes its test renderer and verifies the report locally. For the human session, open the packaged game normally. Keep the package, test saves and reports local. The [private test](../../PLAYTEST.md#chapter-1-private-test) still needs human review, separate PCs and approval for distribution.
 
 ## December 19 comparison only
 

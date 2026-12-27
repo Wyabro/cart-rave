@@ -4,7 +4,7 @@ December 22–23 and 26–27, 2026 · Wyatt · Windows Electron · **Guided pass
 
 **Session H · Earl parked at Wyatt’s request.** Wyatt finished all [eight Solo collision checks](#item-18-live-feedback), the audio replay, all ten regular campaign matches on Part-Time and Gary’s fight. Kevin’s rewards survived a restart. The remaining story checks are Earl from Phase 2 and the ending of Unauthorized Break. Device, performance and two-PC checks are separate.
 
-**Follow-up work.** Verify the [first fixes](#first-fixes) before podium polish. Review Checkout Rush and Blue Light Special in both chapters, Chapter 1 Match 4 and Chapter 2 Match 3. The campaign menu, NPC models, Stakeout and Lockdown need review.
+**Follow-up work.** Use the [combined Windows playtest](#combined-windows-playtest) before podium polish. Review Checkout Rush and Blue Light Special in both chapters, Chapter 1 Match 4 and Chapter 2 Match 3. The campaign menu, NPC models, Stakeout and Lockdown need review.
 
 ## Closeout
 
@@ -24,6 +24,32 @@ Placements are retained best finishes. The save does not establish every attempt
 **Preserve.** Keep the collision feel, audio recovery, Break Room lighting, readable signs, prop reactions and resets, schedule difficulty, Locker focus and Arcade lock feedback. Keep Kevin’s imitation readable and his earned parts available after restart.
 
 **Still separate.** Full device and accessibility coverage, first-time players, Friends and migration on two PCs, performance on other hardware, alternate routes, optional stamps and external sign-off remain open. Do not repeat the entire campaign to check one fix.
+
+## Combined Windows playtest
+
+Use `release/PT2_MERGED.json` for **3188a116 / 9UYlrN9m**. Follow the [Windows guide](windows-playtest.md#start-here) and the [short Part-Time route](../../PLAYTEST.md#combined-windows-build). The integrated game retains the single campaign save from PT2-SAVE. Keep the previous Windows builds for comparison. Leave Earl at Phase 2.
+
+| Area | Change | Check in play |
+|---|---|---|
+| Shift schedule | The Break Room board puts the next match or boss action on the main sheet. Chapter and difficulty are at the top. Standings and stamps open separately. | Find the next match, switch chapters, check Back and confirm the autosave notice stays clear. |
+| Staff fridge | The case has a new frame and a retracting shutter. The story still controls Dennis, the poster and the milk carton. | Check the parked view, approach it in Free Drive and park again. |
+| Rival cargo | Live baskets fill with their own items. Checkout uses the host's remaining bag count. A copied player basket follows the normal spill path. | Check a partial hit, a knockout and the refill. Look for floating props or a second grocery spill. |
+| Baguette | The grocery basket uses the original loaf with its crust and diagonal cuts. It fits the same space as the previous model. | Look at a regular grocery basket and the larger loaf that flies out on a hit. |
+| Checkout Rush | On Part-Time an ordinary steal pays 2 points. A bag from the sole leader pays 4. The other difficulties still pay 3 for an ordinary steal. | Compare the bag label, HUD and receipt. Check whether repeated hits still prevent a fair delivery. |
+
+**Integration evidence.** The isolated menu review on code matching `44d5354d` covered a staged Gary victory, the new stamp, the Chapter 2 transition, Locker focus, simulated controller input, difficulty after reload and eight disposable profiles. Six open and close cycles released both canvases and their graphics contexts. The main checkout reproduced an autosave overlap with Restart Fight. After the position change, 1280×720, 1024×768, 844×390 and 390×844 all kept the notice clear. Load returned to Officer Earl at Phase 2. Physical input and visual approval remain open.
+
+The combined scene checks used a separate worktree at `44d5354d`. Greg lost two of three bags through the Checkout Rush ram handler. Kevin's spill and Karen's knockout each released three cargo items. The fridge test recorded open, close and open again with no page errors. Local evidence is under `.diag-captures/pt2-merge-proof/.diag-captures/`, `.diag-captures/pt2-merge-menu/` and `.diag-captures/pt2-menu-integration/.diag-captures/menu/`.
+
+**Windows package.** The manifest, executable build record, portable ZIP digest and 393 shipped media files matched. A disposable pre-redesign save retained placements, stamps and Rematch Gary. The Chapter 2 shortcut, autosave placement, schedule focus and clock cleanup passed. A staged browser rematch reproduced the old seal taking priority. On `3188a116`, Produce Liability appeared ahead of Perfect Attendance and the cue did not repeat when reopening the board.
+
+The packaged checks also covered autosave, manual save, load, write failure and retry, restart, Free Drive, Locker, standings, stamps, Chapter 1 driving and quit. All automated desktop profiles were disposable. See `.diag-captures/desktop-3188a116/` for screenshots.
+
+**QA on 3188a116.** All 4,838 tests in 451 files and four replay fixtures passed on the final run with three workers and the original timeouts. Build, size, type, architecture and health checks passed. Earlier concurrent runs hit timeouts in six files. See `.diag-captures/pt2-merged-qa.log`.
+
+**Chapter 1 Match 5.** The packaged High test used a temporary Part-Time profile, staged scores and the last 4.5 seconds on the clock. The replay logged 918 animation callbacks with a longest gap of 21 ms. The podium logged 202 with a longest gap of 68 ms, then the receipt appeared. The test ran muted. Check picture and sound through a natural finish and retry. See `.diag-captures/pt2-merged-high-5/trace.json`.
+
+**Driving check.** The six-second Cart Rave drive on the frozen client passed with no page errors. The 15-second samples used High on WebGL 2 and Ultra on WebGPU. On High, 95% of frames took at most 21.4 ms and the longest took 582.3 ms. On Ultra those times were 25.1 ms and 235.8 ms. Other Windows jobs kept the CPU busy. These samples cannot establish a performance regression or confirm a frame rate target. Note any visible pause during ordinary play and check the Match 5 finish separately. See `.diag-captures/drives/run-xsUJ3i/` and `.diag-captures/pt2-merged-final-perf.json`.
 
 ## PT2-SAVE
 
