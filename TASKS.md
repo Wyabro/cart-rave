@@ -4,6 +4,8 @@
 
 ## Next
 
+**HUD-CARGO · Review · Codex + Wyatt.** Outcome | Enlarge live scoreboard names and show three cargo bars below each one. Owned files | Frame visuals, HUD and styles, HUD tests and this board. Invariants | Follow each cart’s seat and existing cargo thresholds. Preserve scores, countdown, host, crown and touch controls. Proof | 88 focused tests passed including rank swaps and restocks. Checked 1600×900, 844×390 and 390×844 in play. A live spill emptied the bars at 19 points. Long names can still truncate on narrow cards.
+
 **UI-CLARITY · Review · Codex + Wyatt.** Outcome | Barlow Semi Condensed menus, icon tag, white player card and cyan clock. Hide personality badges, shopper badges and seat shapes during play. Owned files | Menu and HUD styles, fonts and notices, HUD, nametags, feed, checks and this board. Invariants | Retain lobby and countdown identities, leader, host, cargo, combos, scoring and warnings. Proof | `8bf89831` passed 4,878 tests and packaged input checks. The follow-up passed 63 focused tests including countdown to play and back with identical scores, bot tags, host and combo indicators.
 
 **PT2-TECH · Active · Codex.** Outcome | Resolve the three Windows candidate findings. Owned files | Coordinator owns the QA integration, runtime shared files, capture scripts and evidence. Tools owns archive and architecture checks. Rendering owns Night Shift rendering. Desktop owns focus and background audio. Invariants | Preserve the frozen package, live profiles, graphics quality, input timing, test budgets and gameplay. Proof | Recheck all 451 files, compare both Night Shift presets on the same route and exercise native window changes with disposable profiles.

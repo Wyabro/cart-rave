@@ -3,6 +3,7 @@ import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
 import { poweredExitReady } from "./physics/boost.js";
+import { cargoFillLevelFor } from "./physics/spill.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
 import "./ui/styles/hud.css";
@@ -1416,7 +1417,7 @@ function scoreSlotMeta(slot, i) {
   return `${slot?.name || `P${i + 1}`}:${slot?.color || ""}:${slot?.kind ?? ""}:${slot?.connId || ""}:${slot?.isReady ? 1 : 0}:${slot?.lookHex ?? ""}`;
 }
 
-function updateScores(roundState, netSlots, youConnId) {
+function updateScores(roundState, netSlots, youConnId, allCarts) {
   const roundPhase = roundState?.phase;
   const roundScores = roundState?.scores;
   const isSolo = _options.detectGameMode?.() === "solo";
@@ -1474,6 +1475,7 @@ function updateScores(roundState, netSlots, youConnId) {
     _lastLocalIdx = localIdx;
 
     if (dataChanged || localChanged) {
+      elements.scores.classList.toggle("is-playing", !isLobbyRoster);
       const rows = _sortedScoreRows || [];
       for (let pos = 0; pos < 4; pos += 1) {
         const entry = elements.scoreBoxes[pos];
@@ -1481,6 +1483,7 @@ function updateScores(roundState, netSlots, youConnId) {
         if (!entry || !row) continue;
 
         entry.label.textContent = row.slotName;
+        entry.cargo.setAttribute("aria-label", row.slotName + " cargo");
 
         const slot = netSlots?.[row.slotIndex];
         // Keep the identity stickers and seat shapes on the pre-game roster.
@@ -1571,6 +1574,17 @@ function updateScores(roundState, netSlots, youConnId) {
       if (!entry) continue;
       const prevSlotIndex = entry.slotIndex;
       entry.slotIndex = row ? row.slotIndex : -1;
+      // Cargo can spill or restock without a score change. Read the cart by
+      // seat, since the display order changes independently of the load.
+      const occupied = row?.kind === "human" || row?.kind === "npc";
+      const cart = !isLobbyRoster && occupied ? allCarts?.[row.slotIndex] : null;
+      const fill = cart && !cart.isSuddenDeathSpectator && Number.isFinite(cart.lifeCargoPoints)
+        ? cargoFillLevelFor(cart.lifeCargoPoints) : null;
+      if (fill !== entry.cargoLevel) {
+        entry.cargoLevel = fill;
+        entry.cargo.hidden = fill === null;
+        if (fill !== null) entry.cargo.setAttribute("aria-valuenow", String(fill));
+      }
       // * Rank-swap: the new occupant is slapped onto the slot from above — a
       // * drop with a 2px ground-contact squash, not a fade-up.
       if (prevSlotIndex !== -1 && entry.slotIndex !== -1 && prevSlotIndex !== entry.slotIndex) {
@@ -2203,6 +2217,17 @@ export function init(options) {
     label.className = "hud-scoreLabel";
     label.textContent = `P${i + 1}`;
 
+    const player = document.createElement("div");
+    player.className = "hud-scorePlayer";
+    const cargo = document.createElement("span");
+    cargo.className = "hud-scoreCargo";
+    cargo.setAttribute("role", "meter");
+    cargo.setAttribute("aria-valuemin", "0");
+    cargo.setAttribute("aria-valuemax", "3");
+    cargo.hidden = true;
+    cargo.innerHTML = "<i></i><i></i><i></i>";
+    player.append(label, cargo);
+
     // * Host antenna — quiet neutral mark, "this player's device runs the game".
     const host = document.createElement("span");
     host.className = "hud-scoreHost";
@@ -2251,13 +2276,14 @@ export function init(options) {
     box.appendChild(crown);
     box.appendChild(badge);
     box.appendChild(slotGlyph);
-    box.appendChild(label);
+    box.appendChild(player);
     box.appendChild(host);
     box.appendChild(you);
     box.appendChild(pip);
     box.appendChild(valueWrap);
     elements.scores.appendChild(box);
-    elements.scoreBoxes.push({ root: elements.root, box, badge, slotGlyph, label, host, you, value, barcode, crown, pip, dizzy, dizzyTimeoutId: null, slotIndex: -1 });
+    elements.scoreBoxes.push({ root: elements.root, box, badge, slotGlyph, label, cargo, cargoLevel: null,
+      host, you, value, barcode, crown, pip, dizzy, dizzyTimeoutId: null, slotIndex: -1 });
   }
 
   elements.readyBtn = document.createElement("button");
@@ -2859,12 +2885,14 @@ export function init(options) {
  * @param {object} params
  * @param {string|null} params.youConnId
  * @param {Array<any>|null} params.netSlots
+ * @param {Array<any>|null} [params.allCarts] Carts in seat order.
  * @param {any} params.roundState
  * @param {boolean} params.menuVisible
  */
 export function update({
   youConnId,
   netSlots,
+  allCarts,
   roundState,
   menuVisible
 }) {
@@ -2915,7 +2943,7 @@ export function update({
 
   updateStatus(roundState);
   updateTimer(roundState);
-  updateScores(roundState, netSlots, youConnId);
+  updateScores(roundState, netSlots, youConnId, allCarts);
   updateReadyButton(roundPhase, netSlots, youConnId, menuVisible);
   // * After updateScores/updateReadyButton — it mirrors their computed state and,
   // * when active, stands the compact roster + corner ready button down.
