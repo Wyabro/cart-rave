@@ -74,7 +74,8 @@ try {
   await course.locator("main").waitFor();
   await page.keyboard.press("Escape");
   await screen.waitFor({ state: "hidden" });
-  assert.equal(await focus(), "howto");
+  // restoreOverlayFocus returns focus on the frame after the overlay closes.
+  await page.locator('[data-cmd="howto"]:focus').waitFor();
   await press(A);
   await course.locator("main").waitFor();
   await course.locator("canvas#deck").evaluate(() => {

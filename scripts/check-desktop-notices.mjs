@@ -60,7 +60,13 @@ for (const name of ["LICENSE", "LICENSES.chromium.html"]) {
 }
 verify("BUILD_INFO.json", readFileSync(join(portableDir, "BUILD_INFO.json")));
 verify("CartClash.exe", readFileSync(build.artifacts.executable));
-verify("THIRD-PARTY-NOTICES.txt", desktopNotices(build.sourceDist));
+// Git can change CRLF in the source notices between worktrees. Compare the
+// text separately, then require the archive and installed copy to match byte for byte.
+const notices = readFileSync(join(portableDir, "THIRD-PARTY-NOTICES.txt"));
+const normalizeLines = text => text.replaceAll("\r\n", "\n");
+assert.ok(normalizeLines(notices.toString("utf8")) === normalizeLines(desktopNotices(build.sourceDist)),
+  "THIRD-PARTY-NOTICES.txt differs from the source notices");
+verify("THIRD-PARTY-NOTICES.txt", notices);
 const archive = join(portableDir, "resources/app.asar");
 verify("resources/app.asar", readFileSync(archive));
 const packaged = listPackage(archive).filter(path => media.test(path))
