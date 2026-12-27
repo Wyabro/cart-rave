@@ -86,6 +86,54 @@ describe("Checkout railway", () => {
       art.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
     }
   });
+
+  it("authors UV-mapped textured rails, ballast, sleepers, fastenings, viaduct, and piers and disposes textures", () => {
+    const prevDocument = globalThis.document;
+    globalThis.document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => makeStubCanvasContext(),
+      }),
+    };
+    const art = new THREE.Group();
+    const railway = buildMarketRailway(art);
+    try {
+      const names = [
+        "checkout-rails",
+        "checkout-ballast",
+        "checkout-viaduct",
+        "checkout-girder-ribs",
+        "checkout-ties",
+        "checkout-tie-plates",
+        "checkout-fishplates",
+        "checkout-piers",
+      ];
+      const texDisposeSpies = new Set();
+      for (const name of names) {
+        const obj = art.getObjectByName(name);
+        expect(obj, `missing ${name}`).toBeTruthy();
+        expect(obj.geometry.attributes.uv, `${name} missing UVs`).toBeDefined();
+        expect(obj.material.map, `${name} missing albedo map`).toBeTruthy();
+        texDisposeSpies.add(obj.material.map);
+        if (obj.material.bumpMap) texDisposeSpies.add(obj.material.bumpMap);
+      }
+      const ties = art.getObjectByName("checkout-ties");
+      expect(ties.count).toBe(128);
+      expect(ties.instanceColor).toBeTruthy();
+      expect(art.getObjectByName("checkout-tie-plates").count).toBe(128);
+      expect(art.getObjectByName("checkout-fishplates").count).toBe(32);
+      expect(art.getObjectByName("checkout-girder-ribs").count).toBe(128);
+      expect(art.getObjectByName("checkout-piers").count).toBe(32);
+
+      const spies = [...texDisposeSpies].map(tex => vi.spyOn(tex, "dispose"));
+      railway.dispose();
+      for (const spy of spies) expect(spy).toHaveBeenCalled();
+    } finally {
+      art.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
+      globalThis.document = prevDocument;
+    }
+  });
 });
 
 // * The belt is the only arithmetic in level 6 that fails silently. `checkoutPhase` is a

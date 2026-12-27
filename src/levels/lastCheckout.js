@@ -392,18 +392,49 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   art.buildRegister(registerZ);
   addCheckoutBumpers(world, body, lanes, registerZ);
   const signCanvas = document.createElement("canvas");
-  signCanvas.width = 512;
-  signCanvas.height = 96;
+  signCanvas.width = 1024;
+  signCanvas.height = 288;
   const signContext = signCanvas.getContext("2d");
-  signContext.fillStyle = "#192f35";
-  signContext.fillRect(0, 0, signCanvas.width, signCanvas.height);
-  signContext.font = "bold 56px sans-serif";
+  const signBg = signContext.createLinearGradient(0, 0, 0, 288);
+  signBg.addColorStop(0, "#4c1020");
+  signBg.addColorStop(0.5, "#7d1930");
+  signBg.addColorStop(1, "#3d0c19");
+  signContext.fillStyle = signBg;
+  signContext.fillRect(0, 0, 1024, 288);
+  signContext.strokeStyle = "#d99e44";
+  signContext.lineWidth = 10;
+  signContext.strokeRect(5, 5, 1014, 278);
+  signContext.strokeStyle = "#ffe094";
+  signContext.lineWidth = 3;
+  signContext.strokeRect(16, 16, 992, 256);
+  // Split-flap backing card behind the backlit FINAL SALE lettering.
+  signContext.fillStyle = "#190a10";
+  signContext.fillRect(36, 36, 952, 216);
+  signContext.fillStyle = "#5c1425";
+  signContext.fillRect(42, 42, 940, 100);
+  signContext.fillStyle = "#480f1d";
+  signContext.fillRect(42, 146, 940, 100);
+  signContext.font = "bold 126px Georgia, serif";
   signContext.textAlign = "center";
   signContext.textBaseline = "middle";
-  signContext.fillStyle = "#ffbc43";
-  signContext.fillText("FINAL SALE", 256, 48);
+  signContext.fillStyle = "rgba(0,0,0,0.45)";
+  signContext.fillText("FINAL SALE", 514, 152, 900);
+  signContext.fillStyle = "#ffd16b";
+  signContext.fillText("FINAL SALE", 512, 148, 900);
+  // Mechanical split hinge bar & brass corner rivets.
+  signContext.fillStyle = "#12060a";
+  signContext.fillRect(38, 141, 948, 6);
+  for (const rx of [56, 968]) {
+    for (const ry of [56, 232]) {
+      signContext.fillStyle = "#f2c468";
+      signContext.beginPath();
+      signContext.arc(rx, ry, 7, 0, Math.PI * 2);
+      signContext.fill();
+    }
+  }
   const signTexture = new T.CanvasTexture(signCanvas);
   signTexture.colorSpace = T.SRGBColorSpace;
+  signTexture.anisotropy = 4;
   const signMaterial = new T.MeshBasicMaterial({
     map: signTexture, transparent: true, depthWrite: false, toneMapped: false,
   });
@@ -415,18 +446,48 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   const bell = new T.Group();
   bell.position.set(5.4, 5.7, registerZ + .9);
   root.add(bell);
-  const brass = new T.MeshStandardMaterial({ color: 0xffbd50, metalness: 0.74, roughness: 0.21 });
+  const bellCanvas = document.createElement("canvas");
+  bellCanvas.width = 256;
+  bellCanvas.height = 128;
+  const bellCtx = bellCanvas.getContext("2d");
+  const bellGrad = bellCtx.createLinearGradient(0, 0, 0, 128);
+  bellGrad.addColorStop(0, "#d0983d");
+  bellGrad.addColorStop(0.28, "#f3c564");
+  bellGrad.addColorStop(0.58, "#ffe08c");
+  bellGrad.addColorStop(0.84, "#dfb052");
+  bellGrad.addColorStop(1, "#be8834");
+  bellCtx.fillStyle = bellGrad;
+  bellCtx.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 360; i++) {
+    bellCtx.fillStyle = i % 2 ? "rgba(255,250,224,0.12)" : "rgba(112,70,22,0.10)";
+    bellCtx.fillRect((i * 53.7) % 256, (i * 19.3) % 128, 24 + (i % 52), 1);
+  }
+  const bellTexture = new T.CanvasTexture(bellCanvas);
+  bellTexture.colorSpace = T.SRGBColorSpace;
+  bellTexture.wrapS = bellTexture.wrapT = T.RepeatWrapping;
+  const brass = new T.MeshStandardMaterial({
+    color: 0xffffff, map: bellTexture, metalness: 0.74, roughness: 0.24,
+  });
   const dome = new T.Mesh(new T.LatheGeometry([
     new T.Vector2(0, 1.9), new T.Vector2(0.43, 1.88), new T.Vector2(0.84, 1.7),
     new T.Vector2(1.17, 1.37), new T.Vector2(1.33, 0.84), new T.Vector2(1.42, 0.27),
     new T.Vector2(1.64, 0.12), new T.Vector2(1.64, 0), new T.Vector2(0, 0),
   ].reverse(), 32), brass);
+  const bellFinial = new T.Mesh(new T.CylinderGeometry(0.18, 0.26, 0.22, 12), brass);
+  bellFinial.position.y = 1.96;
+  dome.add(bellFinial);
   bell.add(dome);
   const striker = new T.Group();
   striker.position.set(2.85, 1.2, 0);
   bell.add(striker);
-  box(striker, -0.63, 0, 0, 1.26, 0.16, 0.16, 0x37434d);
-  box(striker, -1.33, 0, 0, 0.42, 0.48, 0.48, 0x37434d);
+  const strikerRod = new T.Mesh(new T.CylinderGeometry(0.065, 0.09, 1.34, 10), material(0x2d3f48));
+  strikerRod.rotation.z = Math.PI / 2;
+  strikerRod.position.set(-0.67, 0, 0);
+  striker.add(strikerRod);
+  const strikerHead = new T.Mesh(new T.SphereGeometry(0.28, 12, 10), brass);
+  strikerHead.scale.set(0.85, 1.15, 1.0);
+  strikerHead.position.set(-1.35, 0, 0);
+  striker.add(strikerHead);
   const light = new T.HemisphereLight(0xbadeff, 0x708ab2, 0.83);
   root.add(light);
   const sun = new T.DirectionalLight(0xffce88, 2.65);
@@ -757,6 +818,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
       for (const mat of disposableMaterials) mat.dispose();
       surfaceMap.dispose();
       signTexture.dispose();
+      bellTexture.dispose();
       plateTexture.dispose();
       warningMap.dispose();
       art.disposeTextures();

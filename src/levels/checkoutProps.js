@@ -80,80 +80,872 @@ export function buildMarketPlane(){
 }
 
 const radius=48, railY=-3.15, wheelRadius=.67;
+
+// Deterministic PRNG for procedural grain, stone ballast, and hand-laid sleeper jitter.
+function makeRng(seed = 1337) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// Merge UV-mapped parts into a single BufferGeometry, remapping each part's UVs
+// into a target atlas rect [u0, v0, u1, v1] so multi-material assemblies stay 1 draw.
+function uvAssembly() {
+  const parts = [];
+  function add(geometry, x = 0, y = 0, z = 0, uvRect = null) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) {
+      g.setAttribute("uv", new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    }
+    if (uvRect) {
+      const [u0, v0, u1, v1] = uvRect;
+      const du = u1 - u0, dv = v1 - v0;
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, u0 + uv.getX(i) * du, v0 + uv.getY(i) * dv);
+      }
+    }
+    // Strip vertex color if present so all merged parts share identical attributes.
+    if (g.attributes.color) g.deleteAttribute("color");
+    g.translate(x, y, z);
+    parts.push(g);
+    return g;
+  }
+  function box(x, y, z, w, h, d, uvRect = null, r = 0, tilt = 0) {
+    const g = r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d);
+    if (tilt) g.rotateX(tilt);
+    return add(g, x, y, z, uvRect);
+  }
+  function cylinder(x, y, z, top, bottom, h, uvRect = null, axis = "y", segments = 16) {
+    const g = new T.CylinderGeometry(top, bottom, h, segments);
+    if (axis === "x") g.rotateZ(halfPi);
+    if (axis === "z") g.rotateX(halfPi);
+    return add(g, x, y, z, uvRect);
+  }
+  function build() {
+    const merged = mergeGeometries(parts);
+    for (const part of parts) part.dispose();
+    return merged;
+  }
+  return { add, box, cylinder, build };
+}
+
+// Build a lathe ring with arc-length UVs along the cross-section profile (V) and
+// continuous unwrapped circumference along U.
+function profiledRing(profile, segments = 160, uvRect = null) {
+  const pts = profile.map(([x, y]) => new T.Vector2(x, y));
+  const lengths = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += pts[i].distanceTo(pts[i - 1]);
+    lengths.push(total);
+  }
+  const geo = new T.LatheGeometry(pts, segments);
+  const uv = geo.attributes.uv;
+  const rows = pts.length;
+  const [u0, v0, u1, v1] = uvRect ?? [0, 0, 1, 1];
+  const du = u1 - u0, dv = v1 - v0;
+  for (let s = 0; s <= segments; s++) {
+    const u = u0 + (s / segments) * du;
+    for (let r = 0; r < rows; r++) {
+      const idx = s * rows + r;
+      const v = v0 + (total > 0 ? lengths[r] / total : 0) * dv;
+      uv.setXY(idx, u, v);
+    }
+  }
+  const nonIndexed = geo.toNonIndexed();
+  geo.dispose();
+  nonIndexed.computeVertexNormals();
+  return nonIndexed;
+}
+
 export function buildMarketRailway(art, fruit=null){
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.12});
   const instances=[];
-  function model(parent,name,geometry){
-    const mesh=new T.Mesh(geometry,paint);
+  const createdTextures=[];
+  const createdMaterials=[];
+  function makeTex(w, h, draw, { repeatX = 1, repeatY = 1, srgb = true, anisotropy = 8 } = {}) {
+    if (typeof document === "undefined" || !document?.createElement) return null;
+    const canvas = document.createElement("canvas");
+    if (!canvas?.getContext) return null;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    draw(ctx, w, h);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace;
+    map.wrapS = T.RepeatWrapping;
+    map.wrapT = T.RepeatWrapping;
+    map.repeat.set(repeatX, repeatY);
+    map.anisotropy = anisotropy;
+    createdTextures.push(map);
+    return map;
+  }
+  function makeMat(props) {
+    const m = new T.MeshStandardMaterial(props);
+    createdMaterials.push(m);
+    return m;
+  }
+  function model(parent,name,geometry,material=paint){
+    const mesh=new T.Mesh(geometry,material);
     mesh.name=name;
     parent.add(mesh);
     return mesh;
   }
-  function repeat(name,geometry,count){
-    const group=new T.InstancedMesh(geometry,paint,count);
+  function repeat(name,geometry,count,material=paint,perInstance=null){
+    const group=new T.InstancedMesh(geometry,material,count);
     group.name=name;
+    const m=new T.Matrix4();
     for(let i=0;i<count;i++){
       const a=i*2*Math.PI/count;
-      group.setMatrixAt(i,new T.Matrix4().makeRotationY(-a)
-        .setPosition(radius*Math.cos(a),railY,radius*Math.sin(a)));
+      m.makeRotationY(-a).setPosition(radius*Math.cos(a),railY,radius*Math.sin(a));
+      if(perInstance)perInstance(group,i,a,m);
+      else group.setMatrixAt(i,m);
     }
     art.add(group);
     instances.push(group);
+    return group;
   }
 
-  // Rectangular sections on concentric circles. Both wheel treads rest at y=0
-  // in car space. The brass lips hide the ends of the timber sleepers.
-  const deck=assembly();
-  function ring(color,r,y,width,height){
-    const a=r-width/2,b=r+width/2,lo=y-height/2,hi=y+height/2;
-    const points=[[a,lo],[b,lo],[b,hi],[a,hi],[a,lo]].map(([x,v])=>new T.Vector2(x,v));
-    const band=new T.LatheGeometry(points,144).toNonIndexed();
-    band.computeVertexNormals();
-    deck.add(band,color);
-  }
-  ring(ink,radius,-.85,4.12,.82);
-  for(const side of [-1,1]){
-    ring(steel,radius+side*1.34,-.1,.21,.2);
-    ring(teal,radius+side*2.06,-.83,.14,.74);
-    ring(cream,radius+side*2.08,-.51,.22,.17);
-    ring(gold,radius+side*2.08,-1.18,.24,.12);
-  }
-  model(art,"checkout-viaduct",deck.build()).position.y=railY;
-  const tie=assembly();
-  tie.box(0xa55631,0,-.32,0,3.94,.24,.78);
-  for(const side of [-1,1])tie.box(0xd39154,side*1.73,-.19,0,.22,.07,.32);
-  repeat("checkout-ties",tie.build(),128);
+  // --- 1. Profiled Vignoles steel rails (burnished running crown, oxidized iron web & foot) ---
+  const railAlbedo = makeTex(512, 256, (c, w, h) => {
+    const rng = makeRng(4101);
+    // V: [0..0.34] outer foot & web (oxidized iron-rust), [0.34..0.66] crowned steel head, [0.66..1.0] inner web & foot
+    const grad = c.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.00, "#3b2822");
+    grad.addColorStop(0.16, "#583526");
+    grad.addColorStop(0.30, "#473028");
+    grad.addColorStop(0.37, "#858f94");
+    grad.addColorStop(0.45, "#d8e0e4");
+    grad.addColorStop(0.50, "#eef3f6");
+    grad.addColorStop(0.55, "#cfd8dd");
+    grad.addColorStop(0.63, "#7b858b");
+    grad.addColorStop(0.70, "#462f27");
+    grad.addColorStop(0.84, "#5d3827");
+    grad.addColorStop(1.00, "#362520");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, h);
+    // Longitudinal wheel-wear streaks along the steel running head.
+    for (let i = 0; i < 180; i++) {
+      const y = h * (0.38 + rng() * 0.24);
+      const bright = rng() > 0.42;
+      c.fillStyle = bright ? "rgba(255,252,240,0.22)" : "rgba(42,52,60,0.20)";
+      c.fillRect(rng() * w, y, 28 + rng() * 140, 1 + (rng() > 0.7 ? 1 : 0));
+    }
+    // Pitted mill-scale & warm iron-oxide rust streaks on both webs & feet.
+    for (let i = 0; i < 950; i++) {
+      const band = i % 2 === 0 ? rng() * h * 0.34 : h * (0.66 + rng() * 0.34);
+      c.fillStyle = i % 3 === 0 ? "rgba(138,71,36,0.34)" : i % 3 === 1 ? "rgba(38,24,20,0.36)" : "rgba(168,104,54,0.22)";
+      c.fillRect(rng() * w, band, 2 + rng() * 14, 1 + rng() * 4);
+    }
+    // Subtle dark flange-rub wear band on inner crown edge & rail joint seam.
+    c.fillStyle = "rgba(30,36,44,0.38)";
+    c.fillRect(0, h * 0.59, w, 3);
+    c.fillStyle = "#1d1514";
+    c.fillRect(w * 0.5 - 2, 0, 3, h);
+    c.fillStyle = "rgba(255,236,195,0.28)";
+    c.fillRect(w * 0.5 + 1, h * 0.38, 2, h * 0.24);
+  }, { repeatX: 64, repeatY: 1, srgb: true });
 
-  // One fluted pier per bay. Put the feet in the canal and brace the
-  // beam along its tangent, leaving the four footbridges clear.
-  const pier=assembly();
-  pier.cylinder(ink,0,-8.51,0,1.47,1.64,.86,"y",12);
-  pier.cylinder(teal,0,-7.95,0,1.31,1.48,.45,"y",12);
-  pier.cylinder(gold,0,-7.68,0,1.29,1.29,.14,"y",12);
-  pier.cylinder(cream,0,-5.12,0,.87,1.16,5.04,"y",12);
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4;
-    pier.add(new T.BoxGeometry(.125,4.45,.115).rotateZ(.058).translate(1.0,-5.12,0).rotateY(a),0xc78755);
+  const railRough = makeTex(256, 128, (c, w, h) => {
+    const rng = makeRng(4102);
+    // Bright = rough (rust web), dark = smooth (burnished steel crown).
+    c.fillStyle = "#cfcfcf";
+    c.fillRect(0, 0, w, h);
+    const head = c.createLinearGradient(0, h * 0.34, 0, h * 0.66);
+    head.addColorStop(0.0, "#969696");
+    head.addColorStop(0.28, "#3e3e3e");
+    head.addColorStop(0.5, "#2b2b2b");
+    head.addColorStop(0.72, "#424242");
+    head.addColorStop(1.0, "#9e9e9e");
+    c.fillStyle = head;
+    c.fillRect(0, h * 0.34, w, h * 0.32);
+    for (let i = 0; i < 420; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,255,255,0.18)" : "rgba(20,20,20,0.22)";
+      c.fillRect(rng() * w, rng() * h, 4 + rng() * 26, 1 + rng() * 2);
+    }
+    c.fillStyle = "#181818";
+    c.fillRect(w * 0.5 - 1, 0, 2, h);
+  }, { repeatX: 64, repeatY: 1, srgb: false });
+
+  const railMat = makeMat({
+    color: 0xffffff,
+    map: railAlbedo,
+    roughnessMap: railRough,
+    bumpMap: railRough,
+    bumpScale: 0.018,
+    roughness: 0.85,
+    metalness: 0.78,
+  });
+
+  const railsGeo = uvAssembly();
+  for (const side of [-1, 1]) {
+    const rc = radius + side * 1.34;
+    // Counter-clockwise in (r, y) starting at bottom center so v = 0.5 lands squarely on the crown.
+    // Flat-bottomed Vignoles T-rail: base at y = -0.22, wheel tread top at y = 0.00.
+    const profile = [
+      [rc,         -0.220],
+      [rc + 0.135, -0.220],
+      [rc + 0.135, -0.192],
+      [rc + 0.118, -0.178],
+      [rc + 0.044, -0.162],
+      [rc + 0.040, -0.078],
+      [rc + 0.095, -0.062],
+      [rc + 0.102, -0.022],
+      [rc + 0.076, -0.004],
+      [rc,          0.000],
+      [rc - 0.076, -0.004],
+      [rc - 0.102, -0.022],
+      [rc - 0.095, -0.062],
+      [rc - 0.040, -0.078],
+      [rc - 0.044, -0.162],
+      [rc - 0.118, -0.178],
+      [rc - 0.135, -0.192],
+      [rc - 0.135, -0.220],
+      [rc,         -0.220],
+    ];
+    railsGeo.add(profiledRing(profile, 160));
   }
-  pier.cylinder(teal,0,-7.28,0,1.17,1.21,.56,"y",12);
-  pier.cylinder(gold,0,-6.95,0,1.18,1.18,.11,"y",12);
-  pier.cylinder(teal,0,-3.14,0,.98,1.02,.51,"y",12);
-  pier.cylinder(gold,0,-3.45,0,1.01,1.01,.11,"y",12);
-  pier.cylinder(gold,0,-2.66,0,1.07,1.07,.22,"y",12);
-  pier.cylinder(teal,0,-2.26,0,1.56,1.05,.62,"y",12);
-  pier.box(cream,0,-1.71,0,4,.46,2.54);
-  pier.box(ink,0,-1.36,0,4.38,.24,2.82);
-  for(const side of [-1,1]){
-    pier.add(new T.BoxGeometry(.12,.69,.69).rotateX(.785),teal,side*.98,-3.67,0);
-    pier.add(new T.BoxGeometry(.09,.42,.42).rotateX(.785),gold,side*1.053,-3.67,0);
-    pier.box(teal,-.07,-2.13,side*2.06,.66,.37,3.88,0,-side*.46);
-    pier.cylinder(gold,side*2.04,-1.7,0,.19,.19,.14,"x",8);
-    for(const z of [-2.3,0,2.3]){
-      const r=radius+side*2.16;
-      pier.cylinder(gold,side*2.16-z*z/(2*r),-.86,z,.102,.102,.09,"x",6);
+  model(art, "checkout-rails", railsGeo.build(), railMat).position.y = railY;
+
+  // --- 2. Crushed-stone ballast bed seated beneath the sleepers ---
+  const ballastAlbedo = makeTex(512, 512, (c, w, h) => {
+    const rng = makeRng(4201);
+    c.fillStyle = "#4d4b48";
+    c.fillRect(0, 0, w, h);
+    // Warm granite, slate gray, dusty market limestone, and iron-oxide pebbles.
+    const stonePalette = [
+      "#6e6961", "#857d71", "#575553", "#9b8e7b", "#494746",
+      "#786c5e", "#636264", "#a99a82", "#5a4d42", "#3f3e3f",
+    ];
+    for (let i = 0; i < 4200; i++) {
+      const x = rng() * w;
+      const y = rng() * h;
+      const rw = 3 + rng() * 9;
+      const rh = 2.5 + rng() * 7;
+      // Dark crevice shadow under each stone chip.
+      c.fillStyle = "rgba(20,18,18,0.52)";
+      c.fillRect(x + 1.2, y + 1.4, rw, rh);
+      c.fillStyle = stonePalette[Math.floor(rng() * stonePalette.length)];
+      c.beginPath();
+      c.ellipse(x + rw * 0.5, y + rh * 0.5, rw * 0.56, rh * 0.52, rng() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+      if (rng() > 0.62) {
+        c.fillStyle = "rgba(255,243,215,0.22)";
+        c.fillRect(x + 1, y + 0.5, rw * 0.45, 1.4);
+      }
+    }
+    // Locomotive oil & brake-dust darkening along the center of the gauge (V around 0.5).
+    const oil = c.createLinearGradient(0, 0, 0, h);
+    oil.addColorStop(0.0, "rgba(28,24,22,0.45)");
+    oil.addColorStop(0.18, "rgba(56,42,30,0.16)");
+    oil.addColorStop(0.36, "rgba(38,28,20,0.34)");
+    oil.addColorStop(0.50, "rgba(26,22,20,0.42)");
+    oil.addColorStop(0.64, "rgba(38,28,20,0.34)");
+    oil.addColorStop(0.82, "rgba(56,42,30,0.16)");
+    oil.addColorStop(1.0, "rgba(28,24,22,0.45)");
+    c.fillStyle = oil;
+    c.fillRect(0, 0, w, h);
+  }, { repeatX: 72, repeatY: 1, srgb: true });
+
+  const ballastBump = makeTex(256, 256, (c, w, h) => {
+    const rng = makeRng(4202);
+    c.fillStyle = "#525252";
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2400; i++) {
+      const v = Math.floor(95 + rng() * 145);
+      c.fillStyle = `rgb(${v},${v},${v})`;
+      c.beginPath();
+      c.ellipse(rng() * w, rng() * h, 1.5 + rng() * 4, 1.2 + rng() * 3.5, rng() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+  }, { repeatX: 72, repeatY: 1, srgb: false });
+
+  const ballastMat = makeMat({
+    color: 0xffffff,
+    map: ballastAlbedo,
+    bumpMap: ballastBump,
+    bumpScale: 0.085,
+    roughness: 0.94,
+    metalness: 0.03,
+  });
+
+  // Trapezoidal gravel bed nestled inside the steel girder trough up to the sleeper undersides.
+  // Decreasing r across the top ensures upward-facing (+Y) normals on LatheGeometry.
+  const ballastProfile = [
+    [radius + 1.98, -0.56],
+    [radius + 1.84, -0.37],
+    [radius + 1.48, -0.32],
+    [radius,        -0.31],
+    [radius - 1.48, -0.32],
+    [radius - 1.84, -0.37],
+    [radius - 1.98, -0.56],
+  ];
+  model(art, "checkout-ballast", profiledRing(ballastProfile, 144), ballastMat).position.y = railY;
+
+  // --- 3. Riveted plate-girder viaduct (weathered enamel steel flanges & splice plates) ---
+  const viaductAlbedo = makeTex(512, 256, (c, w, h) => {
+    const rng = makeRng(4301);
+    // V runs along the girder cross-section: top cream flange -> teal web -> brass lower flange -> dark underside.
+    // Top-half V [0..0.5]: underside & dark iron trough; [0.5..1.0]: painted riveted side girders.
+    // Actually we use a 4-band horizontal atlas so every ring band maps cleanly.
+    // Band 0 (v 0..0.25): dark cast-iron underside deck plate with bolted seams.
+    c.fillStyle = "#1c3640";
+    c.fillRect(0, h * 0.75, w, h * 0.25);
+    for (let i = 0; i < 600; i++) {
+      c.fillStyle = i % 2 ? "rgba(12,20,26,0.34)" : "rgba(110,136,142,0.16)";
+      c.fillRect(rng() * w, h * 0.75 + rng() * h * 0.25, 4 + rng() * 24, 1 + rng() * 2);
+    }
+    // Band 1 (v 0.25..0.55): weathered antique-teal steel girder web with rivets, splice seams & rain streaks.
+    const webY = h * 0.45, webH = h * 0.30;
+    const webGrad = c.createLinearGradient(0, webY, 0, webY + webH);
+    webGrad.addColorStop(0.0, "#124244");
+    webGrad.addColorStop(0.20, "#236e6c");
+    webGrad.addColorStop(0.76, "#1b5d5c");
+    webGrad.addColorStop(1.0, "#103a3d");
+    c.fillStyle = webGrad;
+    c.fillRect(0, webY, w, webH);
+    // Vertical splice plates and double rows of rivets.
+    for (let bx = 0; bx < w; bx += 128) {
+      c.fillStyle = "rgba(14,34,38,0.45)";
+      c.fillRect(bx, webY, 10, webH);
+      c.fillStyle = "rgba(255,228,170,0.18)";
+      c.fillRect(bx + 10, webY, 2, webH);
+      for (let ry = webY + 8; ry < webY + webH - 6; ry += 12) {
+        c.fillStyle = "#0e2b30";
+        c.beginPath(); c.arc(bx + 5, ry + 1, 2.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#76b0aa";
+        c.beginPath(); c.arc(bx + 4.5, ry, 1.8, 0, Math.PI * 2); c.fill();
+      }
+    }
+    // Horizontal rivet rows along top & bottom flange angles + rust rainwater streaks.
+    for (let rx = 16; rx < w; rx += 16) {
+      for (const ry of [webY + 8, webY + webH - 8]) {
+        c.fillStyle = "rgba(18,30,34,0.65)";
+        c.beginPath(); c.arc(rx + 1, ry + 1.2, 2.4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#d9a95b";
+        c.beginPath(); c.arc(rx, ry, 1.9, 0, Math.PI * 2); c.fill();
+      }
+      if (rng() > 0.55) {
+        const streak = c.createLinearGradient(0, webY + 8, 0, webY + webH);
+        streak.addColorStop(0, "rgba(92,46,24,0.34)");
+        streak.addColorStop(1, "rgba(92,46,24,0)");
+        c.fillStyle = streak;
+        c.fillRect(rx - 1, webY + 9, 2.4, webH * (0.35 + rng() * 0.55));
+      }
+    }
+    for (let i = 0; i < 650; i++) {
+      c.fillStyle = i % 3 ? "rgba(255,238,195,0.10)" : "rgba(38,24,22,0.18)";
+      c.fillRect(rng() * w, webY + rng() * webH, 3 + rng() * 14, 1 + rng() * 2);
+    }
+    // Band 2 (v 0.55..0.80): weathered cream-enamel top curb flange with subtle chipped edges.
+    const capY = h * 0.20, capH = h * 0.25;
+    const capGrad = c.createLinearGradient(0, capY, 0, capY + capH);
+    capGrad.addColorStop(0.0, "#d8bd8b");
+    capGrad.addColorStop(0.35, "#f5dfb2");
+    capGrad.addColorStop(0.75, "#e6cb96");
+    capGrad.addColorStop(1.0, "#a8895c");
+    c.fillStyle = capGrad;
+    c.fillRect(0, capY, w, capH);
+    for (let i = 0; i < 550; i++) {
+      c.fillStyle = i % 2 ? "rgba(115,78,42,0.17)" : "rgba(255,250,235,0.22)";
+      c.fillRect(rng() * w, capY + rng() * capH, 4 + rng() * 22, 1 + rng() * 2);
+    }
+    // Dark weathered edge chips along top flange seam.
+    for (let i = 0; i < 42; i++) {
+      c.fillStyle = "rgba(74,48,34,0.36)";
+      c.fillRect(rng() * w, capY + capH - 4, 4 + rng() * 12, 3);
+    }
+    // Band 3 (v 0.80..1.00): brushed tarnished brass bottom flange molding with rivets.
+    const brassY = 0, brassH = h * 0.20;
+    const brGrad = c.createLinearGradient(0, brassY, 0, brassY + brassH);
+    brGrad.addColorStop(0.0, "#8f6123");
+    brGrad.addColorStop(0.32, "#e5ae49");
+    brGrad.addColorStop(0.62, "#f6cc6f");
+    brGrad.addColorStop(1.0, "#7a4e1c");
+    c.fillStyle = brGrad;
+    c.fillRect(0, brassY, w, brassH);
+    for (let i = 0; i < 480; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,244,200,0.24)" : "rgba(68,38,14,0.24)";
+      c.fillRect(rng() * w, brassY + rng() * brassH, 8 + rng() * 44, 1);
+    }
+    for (let rx = 16; rx < w; rx += 32) {
+      c.fillStyle = "#5c3914";
+      c.beginPath(); c.arc(rx, brassY + brassH * 0.5, 2.2, 0, Math.PI * 2); c.fill();
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: true });
+
+  const viaductBump = makeTex(256, 128, (c, w, h) => {
+    const rng = makeRng(4302);
+    c.fillStyle = "#969696";
+    c.fillRect(0, 0, w, h);
+    // Raised rivet bumps & recessed plate joints.
+    const webY = h * 0.45, webH = h * 0.30;
+    for (let bx = 0; bx < w; bx += 64) {
+      c.fillStyle = "#3c3c3c";
+      c.fillRect(bx, webY, 3, webH);
+    }
+    for (let rx = 8; rx < w; rx += 8) {
+      for (const ry of [webY + 4, webY + webH - 4]) {
+        c.fillStyle = "#f0f0f0";
+        c.beginPath(); c.arc(rx, ry, 1.5, 0, Math.PI * 2); c.fill();
+      }
+    }
+    for (let i = 0; i < 600; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,255,255,0.16)" : "rgba(24,24,24,0.18)";
+      c.fillRect(rng() * w, rng() * h, 4 + rng() * 18, 1);
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: false });
+
+  const viaductMat = makeMat({
+    color: 0xffffff,
+    map: viaductAlbedo,
+    roughnessMap: viaductBump,
+    bumpMap: viaductBump,
+    bumpScale: 0.032,
+    roughness: 0.58,
+    metalness: 0.34,
+  });
+
+  // Note: Three.js CanvasTexture flips Y by default, so canvas top (y=0..0.2) is v=[0.8..1.0].
+  const UV_DECK_DARK  = [0, 0.01, 48, 0.24];
+  const UV_GIRDER_WEB = [0, 0.26, 48, 0.54];
+  const UV_CAP_CREAM  = [0, 0.56, 48, 0.79];
+  const UV_BRASS_TRIM = [0, 0.81, 48, 0.99];
+
+  const deck = uvAssembly();
+  function addGirderBand(profile, uvRect) {
+    deck.add(profiledRing(profile, 144, uvRect));
+  }
+  // Underside dark iron deck slab & structural trough.
+  addGirderBand([
+    [radius - 1.98, -0.54],
+    [radius - 1.98, -1.24],
+    [radius + 1.98, -1.24],
+    [radius + 1.98, -0.54],
+  ], UV_DECK_DARK);
+  for (const side of [-1, 1]) {
+    const out = radius + side * 2.02;
+    const flangeOut = radius + side * 2.18;
+    const inner = radius + side * 1.94;
+    // Recessed riveted teal steel girder web.
+    addGirderBand(
+      side > 0
+        ? [[out, -1.16], [out + 0.06, -1.16], [out + 0.06, -0.56], [out, -0.56]]
+        : [[out, -0.56], [out - 0.06, -0.56], [out - 0.06, -1.16], [out, -1.16]],
+      UV_GIRDER_WEB,
+    );
+    // Protruding chamfered cream-enamel top curb flange hiding sleeper ends.
+    const c0 = side > 0 ? inner : flangeOut;
+    const c1 = side > 0 ? flangeOut : inner;
+    addGirderBand(
+      side > 0
+        ? [[c0, -0.56], [c1, -0.56], [c1, -0.44], [c1 - 0.04, -0.40], [c0, -0.40], [c0, -0.56]]
+        : [[c0, -0.56], [c1, -0.56], [c1, -0.40], [c0 + 0.04, -0.40], [c0, -0.44], [c0, -0.56]],
+      UV_CAP_CREAM,
+    );
+    // Heavy riveted brass bottom flange & angle bracket.
+    const b0 = side > 0 ? inner : flangeOut + side * 0.03;
+    const b1 = side > 0 ? flangeOut + side * 0.03 : inner;
+    addGirderBand([
+      [b0, -1.28], [b1, -1.28], [b1, -1.14], [b0, -1.14], [b0, -1.28],
+    ], UV_BRASS_TRIM);
+  }
+  model(art, "checkout-viaduct", deck.build(), viaductMat).position.y = railY;
+
+  // Physical 3D vertical girder stiffener ribs & riveted splice plates along both flanges.
+  const ribGeo = uvAssembly();
+  for (const side of [-1, 1]) {
+    const xWeb = side * 2.09;
+    // Vertical T-stiffener web + flange plate + brass rivet bosses.
+    ribGeo.box(xWeb, -0.86, 0, 0.13, 0.58, 0.11, [0, 0.27, 0.5, 0.53]);
+    ribGeo.box(xWeb + side * 0.055, -0.86, 0, 0.045, 0.58, 0.22, [0, 0.27, 0.5, 0.53]);
+    ribGeo.cylinder(xWeb + side * 0.08, -0.66, 0, 0.038, 0.038, 0.04, [0, 0.82, 0.5, 0.98], "x", 6);
+    ribGeo.cylinder(xWeb + side * 0.08, -1.06, 0, 0.038, 0.038, 0.04, [0, 0.82, 0.5, 0.98], "x", 6);
+  }
+  repeat("checkout-girder-ribs", ribGeo.build(), 128, viaductMat);
+
+  // --- 4. Weathered split-oak timber sleepers + cast-iron tie plates & hex spikes ---
+  const tieAlbedo = makeTex(512, 256, (c, w, h) => {
+    const rng = makeRng(4401);
+    // Warm aged oak timber base.
+    const baseGrad = c.createLinearGradient(0, 0, 0, h);
+    baseGrad.addColorStop(0.0, "#8f613f");
+    baseGrad.addColorStop(0.14, "#7a4c2e");
+    baseGrad.addColorStop(0.50, "#885636");
+    baseGrad.addColorStop(0.86, "#6d4227");
+    baseGrad.addColorStop(1.0, "#8c5f3e");
+    c.fillStyle = baseGrad;
+    c.fillRect(0, 0, w, h);
+    // Wood grain fibers running lengthwise along U (sleeper X axis).
+    for (let y = 0; y < h; y += 2) {
+      const wave = Math.sin(y * 0.11) * 14 + Math.cos(y * 0.045) * 9;
+      c.strokeStyle = y % 6 === 0
+        ? "rgba(44,22,12,0.34)"
+        : y % 4 === 0 ? "rgba(182,132,86,0.22)" : "rgba(72,39,20,0.22)";
+      c.lineWidth = 1 + (y % 8 === 0 ? 1.2 : 0.6);
+      c.beginPath();
+      c.moveTo(0, y);
+      c.bezierCurveTo(w * 0.33, y + wave * 0.5, w * 0.66, y - wave * 0.4, w, y + (rng() - 0.5) * 4);
+      c.stroke();
+    }
+    // Wood knots & dark longitudinal drying checks/splits.
+    for (const [kx, ky, kr] of [[112, 74, 15], [358, 178, 13], [244, 118, 10]]) {
+      for (let r = kr; r >= 3; r -= 3.5) {
+        c.strokeStyle = r < 7 ? "rgba(32,16,9,0.55)" : "rgba(56,29,15,0.30)";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.ellipse(kx, ky, r * 1.9, r * 0.65, 0.06, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      const sy = rng() * h;
+      const sx = rng() * w * 0.7;
+      c.fillStyle = "rgba(28,14,8,0.62)";
+      c.fillRect(sx, sy, 40 + rng() * 140, 1.2 + rng() * 1.6);
+      c.fillStyle = "rgba(196,154,108,0.18)";
+      c.fillRect(sx, sy + 1.8, 40 + rng() * 140, 1);
+    }
+    // Dark creosote / oil & iron-rust staining concentrated at the two rail-seat zones.
+    for (const uFrac of [0.16, 0.84]) {
+      const cx = w * uFrac;
+      const stain = c.createRadialGradient(cx, h * 0.5, 10, cx, h * 0.5, 68);
+      stain.addColorStop(0.0, "rgba(26,16,12,0.66)");
+      stain.addColorStop(0.55, "rgba(58,28,16,0.34)");
+      stain.addColorStop(1.0, "rgba(58,28,16,0.0)");
+      c.fillStyle = stain;
+      c.fillRect(cx - 72, 0, 144, h);
+    }
+    // Sun-bleached weathered pale edges along top & bottom borders.
+    const topEdge = c.createLinearGradient(0, 0, 0, 22);
+    topEdge.addColorStop(0, "rgba(222,190,142,0.36)");
+    topEdge.addColorStop(1, "rgba(222,190,142,0)");
+    c.fillStyle = topEdge;
+    c.fillRect(0, 0, w, 22);
+    const botEdge = c.createLinearGradient(0, h - 22, 0, h);
+    botEdge.addColorStop(0, "rgba(222,190,142,0)");
+    botEdge.addColorStop(1, "rgba(222,190,142,0.32)");
+    c.fillStyle = botEdge;
+    c.fillRect(0, h - 22, w, 22);
+  }, { repeatX: 1, repeatY: 1, srgb: true });
+
+  const tieBump = makeTex(256, 128, (c, w, h) => {
+    const rng = makeRng(4402);
+    c.fillStyle = "#c8c8c8";
+    c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      const v = Math.floor(168 + (rng() - 0.5) * 60);
+      c.fillStyle = `rgb(${v},${v},${v})`;
+      c.fillRect(0, y, w, 2);
+    }
+    for (let i = 0; i < 20; i++) {
+      c.fillStyle = "#2b2b2b";
+      c.fillRect(rng() * w * 0.65, rng() * h, 24 + rng() * 90, 1.5);
+    }
+    // Slightly oil-slicked lower roughness right under the rail seats.
+    for (const uFrac of [0.16, 0.84]) {
+      const g = c.createRadialGradient(w * uFrac, h * 0.5, 4, w * uFrac, h * 0.5, 32);
+      g.addColorStop(0, "rgba(110,110,110,0.65)");
+      g.addColorStop(1, "rgba(110,110,110,0)");
+      c.fillStyle = g;
+      c.fillRect(w * uFrac - 34, 0, 68, h);
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: false });
+
+  const tieMat = makeMat({
+    color: 0xffffff,
+    map: tieAlbedo,
+    roughnessMap: tieBump,
+    bumpMap: tieBump,
+    bumpScale: 0.045,
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+
+  // Beveled oak sleeper with preserved UVs; top rests at y = -0.24 under the tie plates.
+  const tieGeo = new RoundedBoxGeometry(3.96, 0.24, 0.74, 2, 0.036);
+  tieGeo.translate(0, -0.36, 0);
+  const tieJitterRng = makeRng(4499);
+  const tieMatrices = [];
+  const tieEuler = new T.Euler();
+  const tieQuat = new T.Quaternion();
+  const tiePos = new T.Vector3();
+  const tieScale = new T.Vector3(1, 1, 1);
+  const tieColor = new T.Color();
+  const tiePalette = [0xf2e4d2, 0xe8d4be, 0xffeedb, 0xdcc4aa, 0xf6dfc6, 0xe2ccb4];
+  repeat("checkout-ties", tieGeo, 128, tieMat, (mesh, i, a, m) => {
+    // Keep radial jitter <= 0.002 m so index 32 stays within toBeCloseTo(48) precision.
+    const dr = (tieJitterRng() - 0.5) * 0.004;
+    const dy = (tieJitterRng() - 0.5) * 0.012;
+    const yaw = (tieJitterRng() - 0.5) * 0.026;
+    const pitch = (tieJitterRng() - 0.5) * 0.014;
+    const roll = (tieJitterRng() - 0.5) * 0.012;
+    const r = radius + dr;
+    tiePos.set(r * Math.cos(a), railY + dy, r * Math.sin(a));
+    tieEuler.set(pitch, -a + yaw, roll, "YXZ");
+    tieQuat.setFromEuler(tieEuler);
+    tieScale.set(1 + (tieJitterRng() - 0.5) * 0.016, 1, 1 + (tieJitterRng() - 0.5) * 0.05);
+    m.compose(tiePos, tieQuat, tieScale);
+    mesh.setMatrixAt(i, m);
+    tieMatrices.push(m.clone());
+    tieColor.setHex(tiePalette[Math.floor(tieJitterRng() * tiePalette.length)]);
+    mesh.setColorAt(i, tieColor);
+  });
+
+  // Cast-iron tie plates, rail clamping shoulders, and 8 hex spikes per sleeper (1 draw!).
+  const hardwareAlbedo = makeTex(256, 256, (c, w, h) => {
+    const rng = makeRng(4501);
+    // Lower half (v 0..0.5): pitted oxidized cast-iron tie plate.
+    c.fillStyle = "#35373a";
+    c.fillRect(0, h * 0.5, w, h * 0.5);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = i % 3 === 0 ? "rgba(116,58,28,0.34)" : i % 3 === 1 ? "rgba(22,22,26,0.36)" : "rgba(148,154,160,0.22)";
+      c.fillRect(rng() * w, h * 0.5 + rng() * h * 0.5, 2 + rng() * 8, 2 + rng() * 6);
+    }
+    // Upper half (v 0.5..1.0): burnished dark-bronze/iron hex bolt & spike heads.
+    c.fillStyle = "#6c5234";
+    c.fillRect(0, 0, w, h * 0.5);
+    for (let i = 0; i < 600; i++) {
+      c.fillStyle = i % 2 ? "rgba(235,192,118,0.24)" : "rgba(38,24,16,0.32)";
+      c.fillRect(rng() * w, rng() * h * 0.5, 3 + rng() * 14, 1 + rng() * 2);
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: true });
+
+  const hardwareMat = makeMat({
+    color: 0xffffff,
+    map: hardwareAlbedo,
+    bumpMap: hardwareAlbedo,
+    bumpScale: 0.022,
+    roughness: 0.56,
+    metalness: 0.64,
+  });
+
+  const plateAsm = uvAssembly();
+  const UV_IRON_PLATE = [0.02, 0.02, 0.98, 0.48];
+  const UV_HEX_SPIKE  = [0.02, 0.52, 0.98, 0.98];
+  for (const side of [-1, 1]) {
+    const rx = side * 1.34;
+    // Heavy cast-iron tie plate seated on top of timber tie (y = -0.24) under rail foot (-0.22).
+    plateAsm.box(rx, -0.226, 0, 0.48, 0.032, 0.50, UV_IRON_PLATE, 0.008);
+    // Raised clamping shoulders & forged Pandrol clip brackets gripping both sides of rail base.
+    for (const edge of [-1, 1]) {
+      plateAsm.box(rx + edge * 0.165, -0.194, 0, 0.09, 0.056, 0.34, UV_IRON_PLATE, 0.01);
+      plateAsm.box(rx + edge * 0.135, -0.172, 0, 0.07, 0.028, 0.14, UV_HEX_SPIKE, 0.006);
+      // Four hex rail spikes / coach screws bolted into the tie corners.
+      for (const sz of [-0.155, 0.155]) {
+        plateAsm.cylinder(rx + edge * 0.195, -0.195, sz, 0.036, 0.038, 0.062, UV_HEX_SPIKE, "y", 6);
+        plateAsm.cylinder(rx + edge * 0.195, -0.215, sz, 0.052, 0.052, 0.016, UV_IRON_PLATE, "y", 8);
+      }
     }
   }
-  repeat("checkout-piers",pier.build(),32);
+  const tiePlates = new T.InstancedMesh(plateAsm.build(), hardwareMat, 128);
+  tiePlates.name = "checkout-tie-plates";
+  for (let i = 0; i < 128; i++) tiePlates.setMatrixAt(i, tieMatrices[i]);
+  art.add(tiePlates);
+  instances.push(tiePlates);
+
+  // Bolted rail-joint fishplates at regular 32-bay intervals along both rails (1 draw!).
+  const fishAsm = uvAssembly();
+  for (const side of [-1, 1]) {
+    const rx = side * 1.34;
+    for (const face of [-1, 1]) {
+      fishAsm.box(rx + face * 0.064, -0.122, 0, 0.036, 0.088, 0.72, UV_IRON_PLATE, 0.006);
+      for (const bz of [-0.25, -0.09, 0.09, 0.25]) {
+        fishAsm.cylinder(rx + face * 0.092, -0.122, bz, 0.022, 0.022, 0.032, UV_HEX_SPIKE, "x", 6);
+      }
+    }
+  }
+  repeat("checkout-fishplates", fishAsm.build(), 32, hardwareMat);
+
+  // --- 5. Architectural masonry & cast-iron viaduct piers (waterline weathering + rivets) ---
+  const pierAlbedo = makeTex(512, 512, (c, w, h) => {
+    const rng = makeRng(4601);
+    // 4-quadrant atlas (note Three flipY: canvas top y=0..256 is UV v=0.5..1.0):
+    // Top-Left (u 0..0.5, v 0.5..1.0): Cream fluted limestone / painted masonry column with rain streaks.
+    c.fillStyle = "#efe0be";
+    c.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 24) {
+      c.fillStyle = "rgba(136,102,68,0.12)";
+      c.fillRect(x, 0, 3, 256);
+      c.fillStyle = "rgba(255,250,235,0.20)";
+      c.fillRect(x + 3, 0, 2, 256);
+    }
+    // Subtle ashlar masonry drum seams & natural vertical weathering streaks from top capital.
+    for (let y = 64; y < 256; y += 64) {
+      c.fillStyle = "rgba(116,86,58,0.16)";
+      c.fillRect(0, y, 256, 1.5);
+      c.fillStyle = "rgba(255,250,235,0.20)";
+      c.fillRect(0, y + 1.5, 256, 1);
+    }
+    const rainTop = c.createLinearGradient(0, 0, 0, 120);
+    rainTop.addColorStop(0, "rgba(72,62,48,0.44)");
+    rainTop.addColorStop(1, "rgba(72,62,48,0)");
+    c.fillStyle = rainTop;
+    c.fillRect(0, 0, 256, 120);
+    for (let i = 0; i < 36; i++) {
+      const rx = rng() * 256;
+      const streak = c.createLinearGradient(0, 0, 0, 70 + rng() * 140);
+      streak.addColorStop(0, "rgba(78,64,46,0.28)");
+      streak.addColorStop(1, "rgba(78,64,46,0)");
+      c.fillStyle = streak;
+      c.fillRect(rx, 0, 2 + rng() * 4, 210);
+    }
+    for (let i = 0; i < 1400; i++) {
+      c.fillStyle = i % 2 ? "rgba(130,96,64,0.14)" : "rgba(255,250,234,0.18)";
+      c.fillRect(rng() * 256, rng() * 256, 1 + rng() * 3, 1 + rng() * 3);
+    }
+
+    // Top-Right (u 0.5..1.0, v 0.5..1.0): Weathered teal cast-iron collars, capitals & knee braces.
+    c.fillStyle = "#1d6363";
+    c.fillRect(256, 0, 256, 256);
+    const ironShade = c.createLinearGradient(256, 0, 256, 256);
+    ironShade.addColorStop(0.0, "rgba(14,34,40,0.42)");
+    ironShade.addColorStop(0.25, "rgba(96,178,166,0.14)");
+    ironShade.addColorStop(0.75, "rgba(18,52,58,0.12)");
+    ironShade.addColorStop(1.0, "rgba(12,26,32,0.52)");
+    c.fillStyle = ironShade;
+    c.fillRect(256, 0, 256, 256);
+    // Cast-iron rivets & subtle chipped enamel revealing warm primer/iron.
+    for (let rx = 270; rx < 506; rx += 22) {
+      for (const ry of [18, 238]) {
+        c.fillStyle = "rgba(10,24,28,0.6)";
+        c.beginPath(); c.arc(rx + 1, ry + 1, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#76b8ae";
+        c.beginPath(); c.arc(rx, ry, 2.2, 0, Math.PI * 2); c.fill();
+      }
+    }
+    for (let i = 0; i < 1100; i++) {
+      c.fillStyle = i % 5 === 0 ? "rgba(122,68,38,0.22)" : i % 2 ? "rgba(255,244,210,0.09)" : "rgba(12,28,34,0.22)";
+      c.fillRect(256 + rng() * 256, rng() * 256, 2 + rng() * 6, 1 + rng() * 3);
+    }
+
+    // Bottom-Left (u 0..0.5, v 0..0.5): Damp canal-waterline ashlar masonry footing (dark wet base + moss tide-mark).
+    c.fillStyle = "#26414c";
+    c.fillRect(0, 256, 256, 256);
+    // Dressed stone blocks.
+    for (let row = 0; row < 6; row++) {
+      const y = 256 + row * 43;
+      const shift = (row % 2) * 32;
+      for (let col = -1; col < 5; col++) {
+        const x = col * 64 + shift;
+        const shade = 36 + Math.floor(rng() * 24);
+        c.fillStyle = `rgb(${shade},${shade + 22},${shade + 30})`;
+        c.fillRect(Math.max(0, x + 2), y + 2, Math.min(60, 256 - x - 2), 39);
+      }
+    }
+    // Wet canal tide-line darkening & greenish-teal mineral/algae patina near bottom.
+    const tide = c.createLinearGradient(0, 256, 0, 512);
+    tide.addColorStop(0.0, "rgba(38,56,64,0.12)");
+    tide.addColorStop(0.45, "rgba(28,74,62,0.42)");
+    tide.addColorStop(0.68, "rgba(14,34,36,0.68)");
+    tide.addColorStop(1.0, "rgba(8,20,24,0.88)");
+    c.fillStyle = tide;
+    c.fillRect(0, 256, 256, 256);
+    for (let i = 0; i < 800; i++) {
+      c.fillStyle = i % 3 === 0 ? "rgba(68,128,88,0.24)" : "rgba(14,24,28,0.28)";
+      c.fillRect(rng() * 256, 256 + rng() * 256, 2 + rng() * 7, 1 + rng() * 3);
+    }
+
+    // Bottom-Right (u 0.5..1.0, v 0..0.5): Brushed tarnished antique brass rings & bronze flutes.
+    const br = c.createLinearGradient(256, 256, 256, 512);
+    br.addColorStop(0.0, "#855720");
+    br.addColorStop(0.28, "#dfa747");
+    br.addColorStop(0.55, "#f4ca6c");
+    br.addColorStop(0.82, "#b57c32");
+    br.addColorStop(1.0, "#684118");
+    c.fillStyle = br;
+    c.fillRect(256, 256, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,244,204,0.20)" : "rgba(66,38,14,0.22)";
+      c.fillRect(256 + rng() * 256, 256 + rng() * 256, 8 + rng() * 48, 1);
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: true });
+
+  const pierBump = makeTex(256, 256, (c, w, h) => {
+    const rng = makeRng(4602);
+    c.fillStyle = "#b0b0b0";
+    c.fillRect(0, 0, w, h);
+    // Column flutes & masonry joints.
+    for (let x = 0; x < 128; x += 8) {
+      c.fillStyle = "#626262";
+      c.fillRect(x, 0, 2, 128);
+    }
+    // Lower damp stone footing: glossy wet bottom (dark roughness) & rough blocks above.
+    const wet = c.createLinearGradient(0, 128, 0, 256);
+    wet.addColorStop(0, "#d0d0d0");
+    wet.addColorStop(0.55, "#888888");
+    wet.addColorStop(1, "#383838");
+    c.fillStyle = wet;
+    c.fillRect(0, 128, 128, 128);
+    // Brass quadrant: smoother metallic finish.
+    c.fillStyle = "#5c5c5c";
+    c.fillRect(128, 128, 128, 128);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,255,255,0.16)" : "rgba(20,20,20,0.18)";
+      c.fillRect(rng() * w, rng() * h, 2 + rng() * 8, 1 + rng() * 2);
+    }
+  }, { repeatX: 1, repeatY: 1, srgb: false });
+
+  const pierMat = makeMat({
+    color: 0xffffff,
+    map: pierAlbedo,
+    roughnessMap: pierBump,
+    bumpMap: pierBump,
+    bumpScale: 0.042,
+    roughness: 0.68,
+    metalness: 0.22,
+  });
+
+  const UV_PIER_STONE = [0.01, 0.51, 0.49, 0.99];
+  const UV_PIER_TEAL  = [0.51, 0.51, 0.99, 0.99];
+  const UV_PIER_WET   = [0.01, 0.01, 0.49, 0.49];
+  const UV_PIER_BRASS = [0.51, 0.01, 0.99, 0.49];
+
+  // One fluted masonry & riveted cast-iron pier per bay, feet seated in the canal
+  // with damp waterline staining and tangent braces leaving the four footbridges clear.
+  const pier = uvAssembly();
+  pier.cylinder(0, -8.56, 0, 1.50, 1.72, 0.96, UV_PIER_WET, "y", 14);
+  pier.cylinder(0, -7.95, 0, 1.32, 1.50, 0.48, UV_PIER_TEAL, "y", 14);
+  pier.cylinder(0, -7.66, 0, 1.30, 1.30, 0.15, UV_PIER_BRASS, "y", 14);
+  pier.cylinder(0, -5.12, 0, 0.88, 1.16, 5.04, UV_PIER_STONE, "y", 14);
+  // 8 carved bronze/iron fluting pilasters + riveted mid-shaft collar ring.
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    pier.add(new T.BoxGeometry(0.13, 4.42, 0.12).rotateZ(0.056).translate(1.00, -5.12, 0).rotateY(a), 0, 0, 0, UV_PIER_BRASS);
+  }
+  pier.cylinder(0, -7.28, 0, 1.18, 1.22, 0.56, UV_PIER_TEAL, "y", 14);
+  pier.cylinder(0, -6.95, 0, 1.20, 1.20, 0.12, UV_PIER_BRASS, "y", 14);
+  pier.cylinder(0, -5.15, 0, 1.07, 1.07, 0.24, UV_PIER_TEAL, "y", 14);
+  pier.cylinder(0, -5.15, 0, 1.10, 1.10, 0.07, UV_PIER_BRASS, "y", 14);
+  pier.cylinder(0, -3.14, 0, 0.99, 1.03, 0.52, UV_PIER_TEAL, "y", 14);
+  pier.cylinder(0, -3.45, 0, 1.03, 1.03, 0.12, UV_PIER_BRASS, "y", 14);
+  pier.cylinder(0, -2.66, 0, 1.10, 1.10, 0.22, UV_PIER_BRASS, "y", 14);
+  pier.cylinder(0, -2.26, 0, 1.58, 1.06, 0.64, UV_PIER_TEAL, "y", 14);
+  // Stepped capital bolster & riveted iron girder seat.
+  pier.box(0, -1.72, 0, 4.08, 0.48, 2.58, UV_PIER_STONE, 0.04);
+  pier.box(0, -1.36, 0, 4.44, 0.26, 2.86, UV_PIER_WET, 0.03);
+  for (const side of [-1, 1]) {
+    // Riveted gusset diamond badges on inner/outer shaft neck.
+    pier.add(new T.BoxGeometry(0.14, 0.72, 0.72).rotateX(0.785), side * 0.99, -3.67, 0, UV_PIER_TEAL);
+    pier.add(new T.BoxGeometry(0.10, 0.44, 0.44).rotateX(0.785), side * 1.065, -3.67, 0, UV_PIER_BRASS);
+    // Diagonal tangent knee-braces with gusset collars & tie-rod struts.
+    pier.box(-0.07, -2.14, side * 2.08, 0.68, 0.38, 3.92, UV_PIER_TEAL, 0.03, -side * 0.46);
+    pier.box(-0.07, -2.14, side * 2.08, 0.74, 0.09, 3.65, UV_PIER_BRASS, 0, -side * 0.46);
+    pier.box(0, -2.55, side * 1.55, 0.22, 0.18, 2.20, UV_PIER_WET);
+    // Decorative brass bearing bosses at pier cap ends.
+    pier.cylinder(side * 2.08, -1.70, 0, 0.21, 0.21, 0.16, UV_PIER_BRASS, "x", 10);
+    pier.cylinder(side * 2.16, -1.70, 0, 0.10, 0.10, 0.08, UV_PIER_WET, "x", 6);
+    for (const z of [-2.3, 0, 2.3]) {
+      const r = radius + side * 2.18;
+      pier.cylinder(side * 2.18 - z * z / (2 * r), -0.86, z, 0.105, 0.105, 0.10, UV_PIER_BRASS, "x", 6);
+    }
+  }
+  repeat("checkout-piers", pier.build(), 32, pierMat);
 
   const loco=assembly();
   loco.box(ink,0,.93,0,2.5,.65,5.1,.18);
@@ -289,7 +1081,11 @@ export function buildMarketRailway(art, fruit=null){
       for(const axle of axles)axle.rotation.x=angle;
       rods.position.set(0,wheelRadius+.37*Math.cos(angle),.37*Math.sin(angle));
     },
-    dispose(){for(const batch of instances)batch.dispose();}
+    dispose(){
+      for(const batch of instances)batch.dispose();
+      for(const tex of createdTextures)tex.dispose();
+      for(const mat of createdMaterials)mat.dispose();
+    }
   };
 }
 
