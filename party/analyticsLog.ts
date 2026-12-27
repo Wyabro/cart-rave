@@ -72,6 +72,7 @@ export class AnalyticsLog {
   #ctx: DoState;
   #env: LogEnv;
   #ready = false;
+  #rows?: number;
   /** SEC-BEACON-1: per-IP beacon budget defending this DO's ring. */
   readonly #beaconIps = new Map<string, BeaconBucket>();
 
@@ -100,11 +101,47 @@ export class AnalyticsLog {
          props TEXT
        )`,
     );
+    // Limit index writes to session starts. Most events never need a client lookup.
+    this.#ctx.storage.sql.exec(
+      `CREATE INDEX IF NOT EXISTS events_session_client ON events(client) WHERE name = 'session_start'`,
+    );
     this.#ready = true;
   }
 
+  /** Only this object mutates the ring. Use a normal insert on cold start
+   * to honor the existing AUTOINCREMENT high-water mark, even across gaps.
+   */
+  #append(values: unknown[]): void {
+    const sql = this.#ctx.storage.sql;
+    if (this.#rows !== MAX_ROWS) {
+      sql.exec(
+        `INSERT INTO events (received, session, client, build, name, arena, mode, phase, reason, result, duration_ms, t, props)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ...values,
+      );
+      // Recount once on cold start and repair a legacy interrupted prune.
+      this.#rows = this.#rows == null
+        ? Number(sql.exec("SELECT COUNT(*) AS n FROM events").toArray()[0].n)
+        : this.#rows + 1;
+      if (this.#rows > MAX_ROWS) {
+        sql.exec("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY id LIMIT ?)", this.#rows - MAX_ROWS);
+        this.#rows = MAX_ROWS;
+      }
+      return;
+    }
+    // Once full, replace the entire oldest row in a single write. Both endpoints
+    // are primary-key seeks. A fresh ID keeps the existing /list ordering intact.
+    sql.exec(
+      `UPDATE events SET id = (SELECT MAX(id) + 1 FROM events),
+         (received, session, client, build, name, arena, mode, phase, reason, result, duration_ms, t, props)
+         = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       WHERE id = (SELECT MIN(id) FROM events)`,
+      ...values,
+    );
+  }
+
   /**
-   * Insert one batch (bounded) and prune the ring buffer back down to MAX_ROWS.
+   * Insert one bounded batch and keep the latest MAX_ROWS events.
    * @param geo Coarse CF geo from the Worker (country + region / US state). Merged into
    *   props — never stored as columns, never includes IP.
    */
@@ -121,6 +158,13 @@ export class AnalyticsLog {
     const country = clampStr(geo.country, 2);
     const region = clampStr(geo.region, 6);
 
+    // The prior implementation pruned only at the end of a batch. Check the
+    // original window before an earlier event in this batch can evict a start.
+    let returning = Boolean(client && events.some(e => e?.name === "session_start") &&
+      this.#ctx.storage.sql.exec(
+        `SELECT 1 FROM events WHERE client = ? AND name = 'session_start' LIMIT 1`, client,
+      ).toArray().length);
+
     let stored = 0;
     for (const raw of events) {
       const e = (raw ?? {}) as AnalyticsEvent;
@@ -136,20 +180,12 @@ export class AnalyticsLog {
       else delete propsObj.region;
       // * Returning = this clientId already has a prior session_start in the ring.
       if (name === "session_start" && client) {
-        const prior =
-          this.#ctx.storage.sql
-            .exec(
-              `SELECT COUNT(*) AS n FROM events WHERE client = ? AND name = 'session_start'`,
-              client,
-            )
-            .toArray()[0]?.n ?? 0;
-        propsObj.returning = Number(prior) > 0 ? 1 : 0;
+        propsObj.returning = returning ? 1 : 0;
+        returning = true;
       }
       const reasonCol =
         name === "client_error" ? clampStr(e.reason ?? e.context, CAP.str) : clampStr(e.reason, CAP.str);
-      this.#ctx.storage.sql.exec(
-        `INSERT INTO events (received, session, client, build, name, arena, mode, phase, reason, result, duration_ms, t, props)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      this.#append([
         received,
         session,
         client,
@@ -171,15 +207,8 @@ export class AnalyticsLog {
           },
           CAP.props,
         ),
-      );
+      ]);
       stored += 1;
-    }
-    if (stored > 0) {
-      this.#ctx.storage.sql.exec(
-        `DELETE FROM events WHERE id NOT IN
-           (SELECT id FROM events ORDER BY id DESC LIMIT ?)`,
-        MAX_ROWS,
-      );
     }
     return stored;
   }
@@ -295,7 +324,11 @@ export class AnalyticsLog {
 
   #clear(): void {
     this.#ensureSchema();
+    // UPDATE does not advance SQLite's AUTOINCREMENT counter. Present the
+    // latest ID to INSERT before clearing so a later session cannot reuse it.
+    this.#ctx.storage.sql.exec("INSERT OR IGNORE INTO events(id) SELECT id FROM events ORDER BY id DESC LIMIT 1");
     this.#ctx.storage.sql.exec(`DELETE FROM events`);
+    this.#rows = 0;
     // * Resetting the ring resets its guard too — also the lever party-do tests
     // * use to isolate, since the "v1" singleton outlives any one test.
     this.#beaconIps.clear();
