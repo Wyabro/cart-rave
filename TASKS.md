@@ -4,6 +4,8 @@
 
 ## Next
 
+**PT2-MERGE · Active · Codex.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Baseline `52b7fc1d` passed 243 focused tests. Check the combined build, QA, driving, performance, desktop saves, navigation and visible changes.
+
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
 **PLAYTEST-02 · Guided pass closed December 27.** [Wyatt’s results and open findings](docs/planning/playtest-02.md) cover the Windows build `bc860199 / CjGxyrJN`. All ten regular matches played on Part-Time. Gary defeated. **Leave Earl parked at Phase 2.** No further full campaign run requested.

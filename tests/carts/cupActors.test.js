@@ -72,7 +72,7 @@ describe("Shift Cup actor lifecycle", () => {
     expect(createCupActor).toHaveBeenCalledOnce();
     frame(cart, { progress: { ...traits, complaints: 1 }, reduced: true });
     expect(createCupActor).toHaveBeenLastCalledWith("karen", {
-      isRave: true, complaints: 1, imitation: 0, reducedMotion: true,
+      isRave: true, complaints: 1, imitation: 0, reducedMotion: true, liveCargo: true,
     });
     expect(cart.mesh.children).toHaveLength(1);
     expect(createCupActor.mock.results[0].value.dispose).toHaveBeenCalledOnce();
@@ -189,37 +189,40 @@ it("replaces segmented and wire fallback glasses without hiding the smile", () =
   expect(parts.map(part => part.visible)).toEqual([true,false,true]);
 });
 
-it("keeps Living Cargo below the character props until Kevin copies a basket", () => {
+it("replaces the stock pile until Kevin copies a basket, keeping his sponsor decal fixed", () => {
   const cart = makeFace();
   const slot = {kind:"npc",name:"Kevin"};
   const wrapper = new THREE.Group();
   cart.mesh.userData.themedBasketState = { wrapper };
-  const heights = [0,3,5,8].map(points => {
+  const decalHeights = [0,3,5,8].map(points => {
     cart.lifeCargoPoints = points;
     frame(cart, {slot});
-    expect(wrapper.scale.y).toBeLessThan(1);
-    expect(wrapper.visible).toBe(true);
+    expect(wrapper.scale.y).toBe(1);
+    expect(wrapper.visible).toBe(false);
     expect(cart.lifeCargoPoints).toBe(points);
     return cart.mesh.getObjectByName("EnergyDrinks").position.y;
   });
-  expect(new Set(heights).size).toBe(4);
-  expect(heights).toEqual(heights.toSorted((a,b) => a-b));
+  expect(new Set(decalHeights).size).toBe(1);
   frame(cart,{slot,progress:{imitation:4}});
   expect(wrapper.scale.y).toBe(1);
+  expect(wrapper.visible).toBe(true);
+  expect(cart.mesh.getObjectByName("LimeCan")).toBeUndefined();
   const decal = cart.mesh.getObjectByName("EnergyDrinks").geometry;
   decal.computeBoundingBox();
   expect(decal.boundingBox.min.z).toBeGreaterThan(.9);
 });
 
-it("does not compress the player's groceries or leave the rival's bay compressed after removal", () => {
+it("keeps the player's groceries and restores the bay after removing a rival", () => {
   const cart = makeFace();
   cart.cargoBay = new THREE.Group();
   frame(cart,{slot:{kind:"human"}});
   expect(cart.cargoBay.scale.y).toBe(1);
+  expect(cart.cargoBay.visible).toBe(true);
   frame(cart);
-  expect(cart.cargoBay.scale.y).toBeLessThan(1);
+  expect(cart.cargoBay.visible).toBe(false);
   disposeCupActor(cart);
   expect(cart.cargoBay.scale.y).toBe(1);
+  expect(cart.cargoBay.visible).toBe(true);
 });
 
 it("Kevin copies the player at stage five, keeps his own fall reaction and animates the replacement mouth", () => {

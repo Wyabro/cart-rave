@@ -2,6 +2,7 @@
 // and the material cache. The cart root survives a shatter and a respawn.
 import { createCupActor, replacesCargo } from "./cupCast.js";
 import { cargoFillLevelFor } from "../physics/spill.js";
+import { createCupCargo } from "../effects/cupDebris.js";
 
 /** @type {Map<string, "karen" | "kevin" | "wayne" | "gary" | "greg" | "earl">} */
 const rivals = new Map([["Karen", "karen"], ["Kevin", "kevin"], ["Wayne", "wayne"], ["Gary", "gary"], ["Greg", "greg"], ["Earl", "earl"]]);
@@ -11,6 +12,10 @@ export function disposeCupActor(cart) {
   const actor = actors.get(cart);
   if (!actor) return;
   if (actor.bay) actor.bay.scale.y = actor.bayScale;
+  if (actor.cargo) {
+    actor.cargo.dispose();
+    if (actor.stock) actor.stock.visible = actor.stockVisible && cart.lifeCargoPoints !== 0;
+  }
   actor.rig.dispose();
   actors.delete(cart);
 }
@@ -48,23 +53,32 @@ export function updateCupActor(cart, slot, index, round, traits, retry, now, dt,
 
   const isRave = !!mesh.userData.isRaveGltf;
   const complaints = id === "karen" ? traits.complaints : 0;
-  const imitation = id === "kevin" ? traits.imitation : 0;
+  const imitation = id === "kevin" ? traits.imitation ?? 0 : 0;
   let actor = actors.get(cart);
   if (!actor || actor.id !== id || actor.uniform !== uniform || actor.tag !== !!traits || actor.rig.group.parent !== mesh || actor.isRave !== isRave
     || actor.complaints !== complaints || actor.imitation !== imitation || actor.reducedMotion !== reducedMotion) {
     disposeCupActor(cart);
-    const rig = createCupActor(id, { complaints, imitation, reducedMotion, isRave,
+    const liveCargo = id !== "player" && imitation < 4;
+    const rig = createCupActor(id, { complaints, imitation, reducedMotion, isRave, liveCargo,
       ...(uniform && { uniform, tag: !!traits }) });
     rig.group.userData.isCupActor = true;
     mesh.add(rig.group);
     actor = { id, rig, uniform, tag: !!traits, hasTray: replacesCargo(uniform), isRave, complaints, imitation, reducedMotion, elapsed: 0, koUntil: 0 };
+    if (rig.cargo) actor.cargo = createCupCargo(cart, rig.cargo, reducedMotion);
     actors.set(cart, actor);
   }
   actor.elapsed += dt;
-  // The stock bay and the prop tray occupy the same basket. Keep the cargo
-  // below the tray, and raise the tray through the same fill levels as the HUD.
-  // Keep the selected basket at full size on the player and Kevin's copy.
-  if (actor.hasTray || (id !== "player" && imitation < 4)) {
+  if (actor.cargo) {
+    // Stock visibility is reconciled before actors, including late GLB mounts.
+    const stock = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
+    if (stock) {
+      if (stock !== actor.stock || stock.visible) actor.stockVisible = stock.visible;
+      actor.stock = stock;
+      stock.visible = false;
+    }
+    actor.cargo.update(cargoFillLevelFor(cart.lifeCargoPoints), dt, round.phase === "running");
+  } else if (actor.hasTray) {
+    // Player uniform trays retain the original customization behavior.
     const bay = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
     if (bay !== actor.bay) {
       if (actor.bay) actor.bay.scale.y = actor.bayScale;

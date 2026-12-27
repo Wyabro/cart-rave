@@ -39,6 +39,8 @@ import {
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
 import { scatterLooseItem } from "./spillScatter.js";
+import { clearCupSpills, cupCargoFor, stepCupSpills } from "./cupDebris.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import {
   BASKET_REACTIONS, burstMachine, CHUNK_FEEL, resetBasketFlecks, settleBasket, settleGroceryBay, spillFlecks, stepBasket, stepFlecks, stepGroceryBay, toyFeel,
@@ -489,7 +491,7 @@ export function recordBasketSpillEvent(record) {
     eventId,
     slot: safeSlot,
     basketId: normalizeBasketId(record.basketId),
-    collectionId: normalizeBasketId(record.collectionId),
+    collectionId: record.collectionId?.startsWith("cup-") ? record.collectionId : normalizeBasketId(record.collectionId),
     items: Array.isArray(record.items) ? record.items : [],
   });
   if (_spillHistory.length > MAX_SPILL_HISTORY) {
@@ -1072,6 +1074,23 @@ function acquireThemedSpillSlot() {
   return slot;
 }
 
+// Checkout passes the exact retained bag count immediately after the host
+// releases bags. Classic spills the whole pre-strip load. Neither path should
+// also dispatch the rival's underlying player basket.
+export function spillCupBasket({ cart, scene, pos, vel, fillLevel, retained = 0, eventId = null }) {
+  const cargo = cupCargoFor(cart);
+  if (!cargo) return false;
+  const lost = cargo.spill(scene, pos, vel, { before: fillLevel, keep: retained });
+  if (lost.length) {
+    const collectionId = "cup-" + cart.cupRival;
+    recordBasketSpillEvent({ eventId, slot: cart.slotIndex, basketId: cart.cartBasketId,
+      collectionId, items: lost.map(id => ({ id, collectionId })) });
+    if (pos) playSpillFeedback(pos, lost.length, Math.hypot(vel?.x ?? 0, vel?.y ?? 0, vel?.z ?? 0),
+      !cargo.reducedMotion && settingsStore.getState().impactFlashesEnabled !== false);
+  }
+  return true;
+}
+
 /**
  * Detaches each currently loaded item of a GLB-based themed basket into a physical,
  * collision-isolated Rapier dynamic rigidbody (matching the original Groceries spill
@@ -1109,6 +1128,10 @@ export function triggerThemedBasketSpill({
   fillLevel = null,
   eventId = null,
 }) {
+  if (spillCupBasket({ cart, scene, pos, vel, fillLevel: fillLevel ?? _pendingSpillFillLevel ?? undefined, eventId })) {
+    _pendingSpillFillLevel = null;
+    return true;
+  }
   const resolvedId = normalizeBasketId(basketId);
   if (!isGlbBasket(resolvedId)) return false;
 
@@ -1370,6 +1393,7 @@ export function triggerThemedBasketSpill({
  * @param {string} cartId
  */
 export function releaseBasketSpillByCartId(cartId) {
+  clearCupSpills(cartId);
   const now = performance.now();
   for (let i = 0; i < _themedSpillPool.length; i += 1) {
     const slot = _themedSpillPool[i];
@@ -1389,6 +1413,7 @@ export function releaseBasketSpillByCartId(cartId) {
  * Immediately clears all active themed-basket spills (level swap / rematch / teardown).
  */
 export function resetBasketSpills() {
+  clearCupSpills();
   for (let i = 0; i < _themedSpillPool.length; i += 1) {
     if (_themedSpillPool[i].active || _themedSpillPool[i].group) {
       parkThemedSpillSlot(_themedSpillPool[i]);
@@ -1508,6 +1533,7 @@ function updateThemedSpillSlots(slots, safeDt, now, scatter) {
  */
 export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+  stepCupSpills(safeDt);
 
   if (Array.isArray(allCarts) && safeDt > 0) {
     for (let i = 0; i < allCarts.length; i += 1) {

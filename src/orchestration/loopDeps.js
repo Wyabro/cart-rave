@@ -14,6 +14,7 @@ import * as GroceryPool from "../effects/groceryPool.js";
 import {
   pauseBasketSpillsForReplay,
   setThemedBasketVisible,
+  spillCupBasket,
   spillViewPosition,
   triggerThemedBasketSpill,
 } from "../effects/basketVisuals.js";
@@ -293,7 +294,13 @@ export function createLoopDeps(deps) {
         const rush = getCheckoutRush();
         if (!rush) return;
         const dropped = onCheckoutRam(index, pos);
-        if (dropped) showCheckoutImpact(rush, index, pos, dropped);
+        if (!dropped) return;
+        const { load, vx, vz } = rush.slots[index];
+        const handled = spillCupBasket({
+          cart: getAllCartsRef()?.[index], scene, pos, vel: { x: vx, z: vz },
+          fillLevel: load + dropped, retained: load,
+        });
+        if (!handled) showCheckoutImpact(rush, index, pos, dropped);
       },
       onHostObjectiveStep(carts, dt) {
         if (getBossFight()) stepBossFight(carts, dt);
