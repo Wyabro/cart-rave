@@ -33,6 +33,10 @@ export const EXCLUDE_NAMES = Object.freeze([
 
 const EXCLUDE_SET = new Set(EXCLUDE_NAMES);
 const SDK_NAME_RE = /crazygames|crazysdk/i;
+// Use Windows' bundled bsdtar like pack-electron. Older installations keep PowerShell.
+const WINDOWS_TAR = process.platform === "win32" && process.env.SystemRoot
+  ? join(process.env.SystemRoot, "System32", "tar.exe")
+  : null;
 
 function psQuote(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
@@ -79,10 +83,25 @@ export function stageDist(srcDir, destDir) {
 /**
  * @param {string} stagedDir
  * @param {string} zipPath
+ * @param {string[]} [files]
  */
-export function zipStaged(stagedDir, zipPath) {
+export function zipStaged(stagedDir, zipPath, files) {
   mkdirSync(dirname(zipPath), { recursive: true });
   if (existsSync(zipPath)) rmSync(zipPath, { force: true });
+
+  // The Windows tar build can misread Unicode filenames in its stdin list.
+  const ascii = (s) => /^[\x20-\x7e]+$/.test(s);
+  if (WINDOWS_TAR && existsSync(WINDOWS_TAR) && ascii(zipPath) && ascii(stagedDir)
+    && (files ?? listRelativeFiles(stagedDir)).every(ascii)) {
+    // Pass root entries via stdin to avoid a ./ prefix and the Windows command-line limit.
+    const r = spawnSync(WINDOWS_TAR, ["--format=zip", "-cf", zipPath, "-C", stagedDir, "--null", "-T", "-"], {
+      input: readdirSync(stagedDir).join("\0") + "\0",
+      encoding: "utf8",
+    });
+    if (r.status === 0) return;
+    // Older tar builds can lack ZIP support. Discard any partial archive before fallback.
+    rmSync(zipPath, { force: true });
+  }
 
   if (process.platform === "win32") {
     const ps = `
@@ -113,9 +132,18 @@ export function zipStaged(stagedDir, zipPath) {
  * @returns {string[]}
  */
 export function listZipEntryNames(zipPath) {
+  if (WINDOWS_TAR && existsSync(WINDOWS_TAR)) {
+    const r = spawnSync(WINDOWS_TAR, ["-tf", zipPath], { encoding: "utf8" });
+    // Read octal-escaped names through .NET to recover their actual Unicode spelling.
+    if (r.status === 0 && !/\\[0-7]{3}/.test(r.stdout)) {
+      return r.stdout.split(/\r?\n/).filter(Boolean).map((s) => s.replace(/\\/g, "/"));
+    }
+  }
+
   if (process.platform === "win32") {
     const ps = `
       $ErrorActionPreference = 'Stop';
+      [Console]::OutputEncoding = [Text.Encoding]::UTF8;
       Add-Type -AssemblyName System.IO.Compression.FileSystem;
       $z = [System.IO.Compression.ZipFile]::OpenRead(${psQuote(zipPath)});
       try { $z.Entries | ForEach-Object { $_.FullName } }
@@ -176,7 +204,7 @@ export async function zipCrazyGames(opts = {}) {
       throw new Error(`file count ${fileCount} exceeds ${MAX_FILE_COUNT}`);
     }
 
-    zipStaged(staging, outPath);
+    zipStaged(staging, outPath, files);
     const bytes = statSync(outPath).size;
     if (bytes > MAX_ZIP_BYTES) {
       throw new Error(`zip ${bytes} bytes exceeds ${MAX_ZIP_BYTES} (50 MB)`);
@@ -190,7 +218,7 @@ export async function zipCrazyGames(opts = {}) {
       throw new Error("zip is missing index.html at archive root");
     }
     if (entries.some((e) => /(^|\/)dist\/index\.html$/.test(e))) {
-      throw new Error("zip nested dist/ — Compress-Archive wrapped a folder");
+      throw new Error("zip nested dist/ instead of placing index.html at the root");
     }
     for (const name of EXCLUDE_NAMES) {
       if (entries.some((e) => e === name || e.endsWith(`/${name}`))) {
