@@ -1,11 +1,13 @@
 // Run after npm run desktop:pack. Virtual standard controller, no physical device required.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const manifest = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild();
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-pad-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -18,8 +20,7 @@ try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
   await page.waitForFunction(() => window.__cartRaveBootstrapped);
-  assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
-  assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+  await checkDesktopPage(page, manifest);
   const url = new URL(page.url());
   url.searchParams.set("nettest", "1");
   await page.goto(url.href);
@@ -84,6 +85,48 @@ try {
     await press(5);
   }
   await course.getByText("0 OF 6 LESSONS PASSED").waitFor();
+  await press(2); // X retries skipped lessons.
+  await course.getByText("LESSON 01 / 06").waitFor();
+  // React to the visible prompts on the course's own frames. Keep normal
+  // input polling, physics, scoring and lesson transitions in charge.
+  const runLessons = course.locator("canvas#deck").evaluate(async () => {
+    const pad = navigator.getGamepads()[0];
+    const button = (index, pressed) => {
+      pad.buttons[index] = { pressed, touched: pressed, value: Number(pressed) };
+    };
+    const completed = new Set();
+    while (document.querySelector("#finish").hidden) {
+      const lesson = document.querySelector("h1").textContent;
+      const hint = document.querySelector("#hint").textContent;
+      const status = document.querySelector("#status").textContent;
+      const success = document.querySelector("#prompt").classList.contains("success");
+      if (success) completed.add(lesson);
+      const active = !success && hint !== "Release controls to start" && hint !== "Returning to the deck";
+      let forward = 0;
+      if (active) {
+        if (lesson === "DRIVE") forward = hint === "Brake to stop" ? -1 : 1;
+        if (lesson === "HOP" || lesson === "CARGO") forward = 1;
+        if (lesson === "RAM" && hint !== "Brake") forward = 1;
+        if (lesson === "BLUE LIGHT" && !status.includes("SCORING")) forward = 1;
+      }
+      pad.axes[1] = -forward;
+      button(6, active && hint === "Hop now");
+      button(7, active && /^(Hold briefly|Hold for full boost|Keep holding until it fires)/.test(hint));
+      pad.timestamp++;
+      await new Promise(requestAnimationFrame);
+    }
+    return [...completed];
+  });
+  // A hidden window can suspend animation frames, so time out in Node.
+  const passed = await Promise.race([
+    runLessons,
+    delay(60000, null, { ref: false }).then(async () => {
+      throw new Error("Training stalled: " + await course.locator("main").innerText());
+    }),
+  ]);
+  assert.deepEqual(passed, ["DRIVE", "BOOST", "HOP", "RAM", "CARGO", "BLUE LIGHT"]);
+  await course.getByText("6 OF 6 LESSONS PASSED").waitFor();
+  console.log("Training passed", manifest.gitSha, manifest.bundle, passed);
   await press(A);
   await screen.waitFor({ state: "hidden" });
   await page.waitForFunction(() => window.__ccDiag?.snapshot("round")?.phase === "running", null, { timeout: 60000 });
@@ -149,7 +192,7 @@ try {
   assert.equal(after.phase, "running");
   assert.equal(after.startedAtMs, round.startedAtMs);
   assert.equal(after.localSlotIndex, round.localSlotIndex);
-  console.log("Controller passed", manifest.bundle, round.levelId, "Back, six lessons, Solo, drive, reconnect and boost release");
+  console.log("Controller passed", manifest.gitSha, manifest.bundle, round.levelId, "Back, skip, retry, Solo, drive, reconnect and boost release");
 } finally {
   await app.close();
 }

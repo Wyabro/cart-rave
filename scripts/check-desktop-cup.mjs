@@ -1,13 +1,14 @@
 // Run after desktop:pack. Exercise the packaged app:// route with private saves.
 // The Identity Theft reward cue opens standings directly with Kevin’s unlocked parts.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const build = JSON.parse(await readFile(process.argv[2] ?? "release/FROZEN_COMPARISON.json", "utf8"));
+const build = desktopBuild();
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-cup-"));
 const dir = resolve(".diag-captures", "desktop-" + build.gitSha);
 await mkdir(dir, { recursive:true });
@@ -31,8 +32,7 @@ const gate = "#cr-cup-scene";
 let moved;
 try {
   await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout:45000 });
-  assert.ok(await page.evaluate(async hash => (await window.__cartClashDesktop.getInfo()).packaged
-    && Array.from(document.scripts).some(s => s.src.includes(hash)), build.bundle));
+  await checkDesktopPage(page, build);
   await click("#cr-cup-open");
   await page.waitForSelector(gate + "[open]");
   await page.keyboard.press("Escape");
@@ -99,16 +99,21 @@ try {
   }, null, { timeout:75000 });
   const pose = () => page.evaluate(() => {
     const state = window.__ccTest.getState();
-    return { cart:state.carts.find(c => c.slot === state.localSlotIndex), count:state.carts.length };
+    return {
+      cart: state.carts.find(c => c.slot === state.localSlotIndex), count: state.carts.length,
+      forward: state.axis.forward, focused: document.hasFocus(), phase: state.phase,
+    };
   });
   const first = await pose();
   assert.equal(first.count, 4);
   await page.keyboard.down("w");
   await page.waitForTimeout(1650);
-  await page.keyboard.up("w");
   const last = await pose();
+  await page.keyboard.up("w");
   await shot("drive");
   moved = Math.hypot(first.cart.x - last.cart.x, first.cart.z - last.cart.z);
+  console.log("Drive", { forward: last.forward, focused: last.focused, phase: last.phase, moved });
+  assert.ok(last.forward > 0, "Forward input did not reach the cart");
   assert.ok(moved > .5, "Player did not drive");
   assert.deepEqual(errors, []);
 } catch (error) {
