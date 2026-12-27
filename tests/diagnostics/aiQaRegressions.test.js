@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { markCupRivals } from "../../src/progression/cupRivals.js";
 import { resetCartTransientState } from "../../src/entities.js";
 import {
   getAiAxis,
@@ -72,6 +73,33 @@ function sampleAxis(npc, now = 1000, carts = [npc], slots = [{ kind: "npc" }]) {
   });
   return axis;
 }
+
+describe("Campaign decision tempo", () => {
+  it.each(["easy", "medium", "hard"])("eases into %s in five matches without changing the underlying tier", difficulty => {
+    setActiveAiDifficulty(difficulty);
+    vi.spyOn(Math, "random").mockReturnValue(.8);
+    const slots = [{ kind: "human" }, { kind: "npc", name: "Karen" }];
+    const npc = makeFakeNpc();
+    npc.label = "Karen";
+    function interval() {
+      npc.aiNextDecisionMs = 0;
+      sampleAxis(npc, 1000, [null, npc], slots);
+      return npc.aiNextDecisionMs - 1000;
+    }
+    const base = interval();
+    expect(base).toBeGreaterThan(0);
+    expect(npc.cupDecisionScale).toBeUndefined();
+    for (const [index, scale] of [1.08, 1.06, 1.04, 1.02, 1].entries()) {
+      markCupRivals([npc], slots, false, index);
+      expect(interval()).toBeCloseTo(base * scale);
+    }
+    // Replaying a match replaces its setting. Boss encounters have no index.
+    markCupRivals([npc], slots, false, 0);
+    expect(interval()).toBeCloseTo(base * 1.08);
+    markCupRivals([npc], slots);
+    expect(interval()).toBeCloseTo(base);
+  });
+});
 
 describe("Chase targets crossing the rim", () => {
   const slots = [{ kind: "human", connId: "first" }, { kind: "npc" }, { kind: "human", connId: "second" }];
