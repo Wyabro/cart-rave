@@ -13,8 +13,13 @@ it("upgrades the existing WebGPU reflection target without rebuilding the materi
   const excluded = { visible: true };
   const mesh = createRecordReflectorTsl(new RingGeometry(), {
     textureSize: 256, colorHex: 0x111111, yOffset: 0, getExcludeRoots: () => [excluded], cartReflections,
+    diffraction: 1,
   });
   const node = reflector.mock.results.at(-1).value;
+  expect(mesh.material.uniforms.diffraction.value).toBe(1);
+  mesh.material.uniforms.diffraction.value = 0;
+  expect(mesh.material.uniforms.vinylGain.value).toBe(1);
+  expect(mesh.material.uniforms.waveRadius.value).toBe(-1);
   expect(node.reflector.resolutionScale).toBe(0.5);
   mesh.userData.resizeReflection(0.75);
   expect(node.reflector.resolutionScale).toBe(0.75);

@@ -3,16 +3,24 @@ import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 
 // Local presentation only. Each arena owns one fixed-size set of visuals.
-let active;
+let active, roof;
 const wheel = new THREE.Vector3();
 const right = new THREE.Vector3();
 export function clearSurfaceFx() {
   active?.dispose();
+  roof?.puddles?.reset();
+  roof = null;
   active = null;
 }
 
 export function prepareSurfaceFx(scene, level) {
   clearSurfaceFx();
+  if (level === "rooftop") {
+    // The roof mirror owns the uniforms. Follow the current mirror when
+    // changing quality without keeping a disposed roof texture alive.
+    roof = scene.getObjectByName("night-shift-blockout")?.userData;
+    return;
+  }
   if (level === "zanzibar") {
     const coast = sundialFx();
     active = { ...own(coast.root), ...coast };
@@ -42,9 +50,14 @@ export function setBeltMotion(speed, laneAt, directions) {
   active?.belts?.(speed, laneAt, directions);
 }
 
-export function hasSurfaceFx() { return Boolean(active); }
+export function hasSurfaceFx() { return Boolean(active || roof?.puddles); }
 
 export function sampleSurface(cart, velocity, hubs, count, now) {
+  if (roof?.puddles) {
+    roof.puddles.sampled = true;
+    roof.puddles.sample(cart, count, hubs, now, velocity);
+    return;
+  }
   if (!active) return;
   const air = cart.hopAirborne || cart.hopAwaitingLand;
   active.sampled = true;
@@ -62,10 +75,11 @@ export function sampleSurface(cart, velocity, hubs, count, now) {
 }
 
 export function stepSurfaceFx(now, enabled, camera = null) {
-  if (!active) return;
-  if (!enabled || !active.sampled) active.reset();
-  active.draw(now, camera, enabled);
-  active.sampled = false;
+  const surface = active ?? roof?.puddles;
+  if (!surface) return;
+  if (!enabled || !surface.sampled) surface.reset();
+  surface.draw(now, camera, enabled);
+  surface.sampled = false;
 }
 
 function own(root) {

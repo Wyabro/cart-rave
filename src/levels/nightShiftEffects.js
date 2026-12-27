@@ -2,6 +2,8 @@
 import { createRecordCartReflections } from "./recordCartReflections.js";
 import { NIGHT_SHIFT_FASCIA } from "./nightShiftVisuals.js";
 import { limitMirrorRows } from "./mirrorRows.js";
+import { shaderTrial } from "../graphics/shaderTrial.js";
+import { nightPuddles } from "./nightPuddles.js";
 import { getWebGpuTsl } from "../scene.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { QUALITY_KNOBS } from "../utils/qualityTiers.js";
@@ -47,9 +49,9 @@ function nightMirrorPass(root, carts) {
 }
 
 // A slightly rippled, broken reflection in damp patches on the flat roof only.
-function wetDeck(tsl, root, roofMap, carts, ramps) {
+function wetDeck(tsl, root, roofMap, carts, ramps, puddles) {
   const pass = nightMirrorPass(root, carts);
-  const margin = .020;
+  const margin = puddles ? .034 : .020;
   // The mirror sits above the flat membrane. Cut out each shallow bank
   // so the mirror cannot cross its rim or draw over the toe plate.
   const edge = 35.9;
@@ -66,7 +68,7 @@ function wetDeck(tsl, root, roofMap, carts, ramps) {
     roof.holes.push(hole);
   }
   const geometry = new T.ShapeGeometry(roof, 32);
-  if (tsl) return tsl.createNightDeck(geometry, pass, roofMap, banks);
+  if (tsl) return tsl.createNightDeck(geometry, pass, roofMap, banks, puddles);
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
     uniforms: { ...base.uniforms, banks: { value: banks } },
@@ -76,6 +78,7 @@ function wetDeck(tsl, root, roofMap, carts, ramps) {
       varying vec2 deck;
       uniform vec3 banks[2];
       uniform sampler2D roofMap;
+      ${puddles ? `uniform vec4 wakeBounds, waves[${puddles.waves.length}];` : ""}
       void main()`).replace("vec4 base = texture2DProj( tDiffuse, vUv );",`
         vec3 surface=texture2D(roofMap,deck/72.+.5).rgb;
         float pool=smoothstep(.01,.24,surface.r);
@@ -83,10 +86,25 @@ function wetDeck(tsl, root, roofMap, carts, ramps) {
         float grain=surface.b;
         vec2 uv=vUv.xy/vUv.w;
         uv.y+=(grain-.5)*mix(.024,.003,clarity);
+        ${puddles ? `
+        // Opposite slopes on either side of a narrow, moonlit crest.
+        float wake=0., crest=0.;
+        if (pool>0. && all(greaterThanEqual(deck,wakeBounds.xy)) && all(lessThanEqual(deck,wakeBounds.zw))) {
+          for (int j=0;j<${puddles.waves.length};j++) {
+            float d=(distance(deck,waves[j].xy)-waves[j].z)*4.5;
+            float ridge=max(0.,1.-d*d)*waves[j].w;
+            wake+=clamp(d,-1.,1.)*ridge;
+            crest+=ridge*ridge;
+          }
+        }
+        float wet=pool*(.75+.25*clarity);
+        uv.y+=clamp(wake,-1.,1.)*.014*wet;
+        ` : ""}
         vec2 offset=vec2(.0015,.008)*mix(1.,.18,clarity);
         vec3 reflected=texture2D(tDiffuse,uv).rgb*.5;
         reflected+=texture2D(tDiffuse,uv+offset).rgb*.25;
         reflected+=texture2D(tDiffuse,uv-offset).rgb*.25;
+        ${puddles ? "reflected+=vec3(.09,.24,.38)*min(crest,1.)*wet;" : ""}
         float mask=(.21+.56*pool+.38*clarity)*(.68+.32*grain);
         for (int i=0;i<2;i++) {
           float rim=distance(deck,banks[i].xy)-banks[i].z;
@@ -97,6 +115,10 @@ function wetDeck(tsl, root, roofMap, carts, ramps) {
   const mirror=new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
   const material = /** @type {T.ShaderMaterial} */ (mirror.material);
   material.uniforms.roofMap = { value: roofMap };
+  if (puddles) {
+    material.uniforms.wakeBounds = { value: puddles.bounds };
+    material.uniforms.waves = { value: puddles.waves };
+  }
   mirror.rotation.x=-Math.PI/2;
   mirror.position.y=.014;
   Object.assign(mirror.material,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
@@ -323,6 +345,8 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
   let previous;
   function releaseDeck() {
     if (!deck) return;
+    root.userData.puddles?.reset();
+    delete root.userData.puddles;
     deck.removeFromParent();
     deck.geometry.dispose();
     deck.dispose();
@@ -346,7 +370,9 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
         carts = createRecordCartReflections(root.parent);
-        deck = wetDeck(tsl, root, roofMap, carts, ramps);
+        const puddles = !reduced && shaderTrial("puddles") ? nightPuddles(roofMap) : null;
+        deck = wetDeck(tsl, root, roofMap, carts, ramps, puddles);
+        root.userData.puddles = puddles;
         deck.name = "night-shift-reflection";
         root.add(deck);
       }
