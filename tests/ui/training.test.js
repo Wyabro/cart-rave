@@ -10,10 +10,10 @@ function course(index) {
   const pos = { x: state.x, y: .37, z: state.z };
   const player = { body: { translation: () => ({ ...pos }), linvel: () => ({ x: 0, z: -15 }) } };
   const bot = { body: { translation: () => ({ y: -4 }) } };
-  const step = (distance, offset = 0) => {
+  const step = (distance, offset = 0, now = 2000) => {
     pos.x = state.x + offset;
     pos.z = state.z - distance;
-    return advanceLesson(state, player, bot, 2000, 1 / 60);
+    return advanceLesson(state, player, bot, now, 1 / 60);
   };
   return { state, player, bot, step, pos };
 }
@@ -31,19 +31,32 @@ describe("Sundial training", () => {
     expect(step(32)).toBe("passed");
   });
 
-  it.each([[.3, 1], [1, .3]])("accepts distinct short and full boosts in either order (%s then %s)", (first, second) => {
+  it.each([[.3, 1], [1, .5]])("needs two launches of each kind in either order (%s then %s)", (first, second) => {
     const { step, state, player } = course(1);
     player.isChargingBoost = true;
     step(0);
     player.isChargingBoost = false;
     expect(step(0)).toBeNull();
     expect(state.tooQuick).toBe(true);
-    player.ramBoostActiveUntilMs = 3000;
-    player.boostChargeMultiplier = first;
-    expect(step(1)).toBeNull();
-    expect(step(2)).toBeNull();
-    player.boostChargeMultiplier = second;
-    expect(step(5)).toBe("passed");
+    expect(state).toMatchObject({ short: 0, full: 0 });
+    const fire = (at, multiplier) => {
+      Object.assign(player, { lastRamBoostTimeMs: at, ramBoostActiveUntilMs: at + 800, boostChargeMultiplier: multiplier });
+      expect(step(1, 0, at)).toBeNull();
+      expect(step(2, 0, at + 400)).toBeNull();
+    };
+    fire(3000, .75);
+    expect(state).toMatchObject({ short: 0, full: 0 });
+    fire(4000, first);
+    fire(5000, second);
+    expect(state).toMatchObject({ short: 1, full: 1 });
+    expect(step(55, 0, 5900)).toBe("Off the deck");
+    fire(6000, first);
+    fire(7000, first);
+    expect(state.short + state.full).toBe(3);
+    fire(8000, second);
+    expect(state).toMatchObject({ short: 2, full: 2 });
+    expect(step(5, 0, 8450)).toBe("passed");
+    expect(beginLesson(1)).toMatchObject({ short: 0, full: 0 });
   });
 
   it("explains cancelled and partial boosts before and after the short burst", () => {
@@ -53,11 +66,20 @@ describe("Sundial training", () => {
     expect(boostHint(state, player, false, 0)).toBe("Press a little longer, then release");
     player.boostChargeMultiplier = .7;
     expect(boostHint(state, player, true, 0)).toBe("Release sooner for a short burst");
-    state.short = true;
+    state.short = 2;
     expect(boostHint(state, player, true, 0)).toBe("Too early. Hold until it fires");
     expect(boostHint(state, player, false, 0)).toBe("Too quick. Hold until it fires");
     player.boostChargeMultiplier = .3;
-    expect(boostHint(state, player, true, 0)).toBe("Short burst! Next, hold for full boost");
+    expect(boostHint(state, player, true, 0)).toBe("Next, hold for full boost");
+  });
+
+  it("coaches holding past the short window while a full boost is still needed", () => {
+    const { state, player } = course(1);
+    player.isChargingBoost = true;
+    expect(boostHint(state, player, false, 15)).toBe("Release now");
+    expect(boostHint(state, player, false, 75)).toBe("Keep holding for full boost");
+    state.full = 2;
+    expect(boostHint(state, player, false, 75)).toBe("Release sooner on the next try");
   });
 
   it("asks for three hops and lets a missed bar be hopped on the way back", () => {

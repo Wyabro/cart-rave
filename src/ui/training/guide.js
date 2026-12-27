@@ -1,4 +1,4 @@
-import { boostHint, lessons } from "./lessons.js";
+import { boostHint, boostReps, lessons } from "./lessons.js";
 import { showRing } from "../modeMotion.js";
 import { enabled } from "../interfaceMotion.js";
 import { CONFIG } from "../../config.js";
@@ -13,6 +13,9 @@ const status = byId("status");
 const coach = byId("coach");
 const ringHud = { root: byId("hud"), zoneMeter: status };
 const dial = byId("dial");
+const counters = byId("boost-reps");
+const shortCount = byId("short-count");
+const fullCount = byId("full-count");
 let drawBoost;
 if (enabled()) import("../boostDial.js").then(m => m.createBoostDial()).then(draw => { drawBoost = draw; }).catch(() => {});
 const devices = {
@@ -22,19 +25,29 @@ const devices = {
 };
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
+function repCount(el, count) {
+  write(el, count + "/" + boostReps);
+  el.parentElement.classList.toggle("complete", count === boostReps);
+}
+
 /** Kevin's line sits above the plain prompt. An empty line hides him. */
 export function showCoach(line) {
   coach.hidden = !line;
   if (line) write(coach.querySelector("q"), line);
 }
 
-export function startCard({ index, info }, passed) {
+export function startCard({ index, info, short, full }, passed) {
   showRing(ringHud, null);
   dial.hidden = index !== 1 && index < lessons.length;
   document.documentElement.style.setProperty("--accent", info.color);
   byId("number").textContent = index >= lessons.length ? "OPEN DECK" : "LESSON 0" + (index + 1) + " / 06";
   document.querySelector("h1").textContent = info.title.toUpperCase();
   byId("goal").textContent = info.goal;
+  counters.hidden = index !== 1;
+  if (index === 1) {
+    repCount(shortCount, short);
+    repCount(fullCount, full);
+  }
   steps.forEach((step, i) => { step.className = i === index ? "current" : passed.has(i) ? "passed" : ""; });
   byId("finish").hidden = true;
   document.querySelector("nav").hidden = false;
@@ -45,6 +58,7 @@ export function startCard({ index, info }, passed) {
 
 export function endCard(passed) {
   prompt.classList.remove("success");
+  counters.hidden = true;
   dial.hidden = true;
   showRing(ringHud, null);
   write(status, "");
@@ -61,6 +75,7 @@ export function showResult(index, result) {
   keys.replaceChildren();
   if (index === 5) { showRing(ringHud, null); write(status, result === "passed" ? "+1 POINT" : ""); }
   if (result === "passed") {
+    if (index === 1) { dial.hidden = true; write(status, ""); }
     steps[index].className = "passed";
     prompt.classList.add("success");
     write(byId("hint"), lessons[index].success.toUpperCase());
@@ -95,7 +110,13 @@ export function guide(state, axis, player, now) {
     : player.isChargingBoost ? pct / 100 : 1;
   updateBoostRing(fill * 100, boostState);
   if (index === 1 || index >= lessons.length) {
-    detail = spent ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
+    if (spent) {
+      detail = player.boostPoweredExit ? "POWERED EXIT" : player.boostChargeMultiplier >= 1 ? "FULL BOOST"
+        : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST";
+      if (index === 1) detail += " · " + (Math.ceil((player.boostCooldownUntilMs - now) / 100) / 10).toFixed(1) + "s";
+    } else if (player.driftUntilMs > now) {
+      detail = player.isChargingBoost ? "DRIFT · " + pct + "%" : "DRIFT";
+    } else detail = player.isChargingBoost ? "CHARGE " + pct + "%" : "BOOST READY";
     if (drawBoost && enabled()) {
       try {
         drawBoost(dial, boostState, Math.round(fill * 200), now);
@@ -104,8 +125,10 @@ export function guide(state, axis, player, now) {
     actions = [1];
     if (index >= lessons.length) {
       actions = [0, 1, 3];
-      hint = "Drive · Boost · Hop";
+      hint = player.driftUntilMs > now ? "Hold boost through the turn" : "Drive · Boost · Hop";
     } else {
+      repCount(shortCount, state.short);
+      repCount(fullCount, state.full);
       if (spent) actions = [];
       hint = boostHint(state, player, spent, pct);
     }
