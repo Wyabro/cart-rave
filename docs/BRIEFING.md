@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-27 at commit `0a92f969` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `7f0b9601`
+> Generated 2026-12-27 at commit `554a6ea7` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `9b59c474`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -14,11 +14,11 @@ This browser snapshot contains historical checks. Use [PLAYTEST.md](../PLAYTEST.
 
 ## Mission
 
-PT2-FIX Stabilize the Staff Refreshments finish, Checkout Rush and Blue Light after PLAYTEST-02
+PT2-SAVE Stabilize campaign saves and show progress in the Break Room
 
 ## Browser history · ACTIVE CARD
 
-Verify the Match 5 finish and bot fixes. Keep Earl parked at Phase 2
+Check campaign saves and the Match 5 fixes. Keep Earl parked at Phase 2
 
 Browser queue history:
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…

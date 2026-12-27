@@ -1,0 +1,20 @@
+#cr-save-status {
+  position:fixed; inset:auto max(2vw,12px) max(3vh,14px) auto; margin:0;
+  pointer-events:none; z-index:20000; box-sizing:border-box; max-width:calc(100vw - 24px);
+  background:#120e21f5; color:var(--color-cyan); border:0; border-left:4px solid currentColor;
+  font:700 clamp(13px,1.6vh,17px)/1.2 var(--mono); letter-spacing:.035em; text-transform:uppercase;
+  padding:.6em 1em; box-shadow:0 4px 0 #07040d88;
+}
+#cr-save-status:not([hidden]):is(:popover-open, :not([popover])) { display:flex; align-items:center; gap:.65em; }
+#cr-save-status svg { width:1.45em; height:1.45em; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+#cr-save-status span { color:var(--color-sticker-white); }
+#cr-save-status .save-error, #cr-save-status[data-state="saving"] .save-tick,
+#cr-save-status:is([data-state="error"],[data-state="file-error"]) .save-tick { display:none; }
+#cr-save-status:is([data-state="error"],[data-state="file-error"]) { color:var(--color-yellow); }
+#cr-save-status:is([data-state="error"],[data-state="file-error"]) .save-error { display:block; }
+body:has(#cr-break-room[open]) #cr-save-status { bottom:calc(5rem + 12vh); }
+body:has(#cr-cup-screen[open]) #cr-save-status { bottom:calc(4rem + 6vh); }
+@media (prefers-reduced-motion:no-preference) {
+  #cr-save-status .save-tick { stroke-dasharray:14; animation:cr-save-check .28s ease-out; }
+  @keyframes cr-save-check { from { stroke-dashoffset:14; } to { stroke-dashoffset:0; } }
+}

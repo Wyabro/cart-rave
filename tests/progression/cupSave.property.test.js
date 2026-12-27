@@ -35,7 +35,7 @@ it("retains the last successful Cup revision across failed writes and stale retr
       } else if (action === "truncated") {
         status = "recovered";
       }
-      expect(loadCupSave(valid)).toEqual({ revision, data, status });
+      expect(loadCupSave(valid)).toEqual({ revision, data, status, savedAt: expect.any(Number) });
     }
   }), { numRuns: 100, seed: 2601 });
 });

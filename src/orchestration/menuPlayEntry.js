@@ -5,7 +5,8 @@ import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
-import { showBreakRoom } from "../ui/breakRoomScreen.js";
+import { showSaveNotice } from "../ui/saveNotice.js";
+import { setSavePresenter } from "../progression/progressSave.js";
 import { PART_NAMES, STAFF, STAMPS } from "../progression/staff.js";
 import { queueReward } from "../ui/rewardNotices.js";
 import "../ui/styles/cupScreen.css";
@@ -139,6 +140,7 @@ export function enableModeMenuButtons() {
  *   ensureGameSystems → ensureNetcode → registerGameCallbacks (no connect).
  */
 export function createMenuPlayEntry(deps) {
+  setSavePresenter(showSaveNotice);
   const {
     audioListener,
     soundUrl,
@@ -509,9 +511,19 @@ export function createMenuPlayEntry(deps) {
     drawEmployeeRoom(focus, "");
   }
 
-  function drawEmployeeRoom(focus,replayId){
+  async function drawEmployeeRoom(focus, replayId) {
+    // The room and save ticket are only needed when the player enters Campaign.
+    const room = await import("../ui/breakRoomScreen.js").catch(error => {
+      console.error("[Campaign] Break Room unavailable", error);
+      window.CartRave?.showToast?.("Couldn’t open the Break Room. Try again.", 6000);
+      return null;
+    });
+    if (!room || !getMenuVisible() || playEntryInFlight || cupSceneActive() ||
+      document.querySelector("#cr-break-room[open], #cr-cup-screen[open]")) return;
+    const { showBreakRoom } = room;
     showBreakRoom(getCupScreenModel(), focus, {
       schedule: openShiftCup,
+      loaded: () => void enterCup(),
       locker: () => {
         if (cupSceneActive()) return;
         window.CartRave.openCustomize(() => openEmployeeRoom("locker"));

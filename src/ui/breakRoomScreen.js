@@ -1,5 +1,6 @@
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { cupCinematics } from "./cupCinematics.js";
+import { setupCampaignSave } from "./campaignSave.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
@@ -67,8 +68,13 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
         <p>Watch again without changing your progress.</p>
       </div>
     </section>
+    <section data-save-panel aria-labelledby="br-file-title" hidden></section>
     <footer>
       <button type="button" data-action="back">← BACK</button>
+      <button type="button" data-save-open aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h14l4 4v14H3z M7 3v6h9V3 M7 21v-8h10v8"/></svg>
+        SAVE / LOAD
+      </button>
       <button type="button" data-cinematics aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM6 5v14M18 5v14M2 10h4m12 0h4M2 14h4m12 0h4M10 9l5 3-5 3z"/></svg>
         CINEMATICS
@@ -96,6 +102,16 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   let selected = focus;
   const listeners = new AbortController();
   const { signal } = listeners;
+  const file = setupCampaignSave(room, () => {
+    close();
+    actions.loaded();
+  }, signal, () => {
+    model.message = "";
+    status.textContent = "";
+  });
+  room.querySelector("[data-save-open]").onclick = () => {
+    if (active && !driving && library.hidden) file.show();
+  };
   const getButton = id => /** @type {HTMLButtonElement} */ (room.querySelector(`[data-station="${id}"]`));
   function close() {
     if (!active) return;
@@ -106,6 +122,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     view = null;
     room.removeAttribute("data-driving");
     room.removeAttribute("data-library");
+    room.removeAttribute("data-saving-menu");
     room.close();
     room.replaceChildren();
     window.CartRave?.setRoomVisible?.(false);
@@ -113,7 +130,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   }
 
   function showLibrary(id) {
-    if (driving) return;
+    if (driving || file.visible) return;
     library.hidden = false;
     room.setAttribute("data-library", "");
     cinema.setAttribute("aria-expanded", "true");
@@ -149,6 +166,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     view?.focus(id);
   }
   function activate(id) {
+    if (file.visible) return;
     if (id === "arcade") {
       if (driving) toggleDrive(false);
       getButton(id).focus();
@@ -165,7 +183,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     else actions.schedule();
   }
   function toggleDrive(on) {
-    if (!library.hidden || !view || drive.disabled || driving === on) return;
+    if (file.visible || !library.hidden || !view || drive.disabled || driving === on) return;
     driving = on;
     room.toggleAttribute("data-driving", on);
     view.drive(on);
@@ -175,7 +193,8 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     else getButton(selected).focus();
   }
   function goBack() {
-    if (!library.hidden) {
+    if (file.visible) file.hide();
+    else if (!library.hidden) {
       library.hidden = true;
       room.removeAttribute("data-library");
       cinema.setAttribute("aria-expanded", "false");

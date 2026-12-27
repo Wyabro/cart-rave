@@ -43,6 +43,12 @@ Use Customize or the break room locker. Try locked parts on My Cart. Equip owned
 
 ## Saves
 
+Park in the Break Room and open **Save / Load**. **Save game** updates the same campaign as autosave. **Load game** reads the latest valid campaign and returns to the Break Room. Use the punch clock to play. A boss phase is a checkpoint. A regular match starts from the beginning. Load keeps purchased items, stamps and Store Credit.
+
+The [save ticket](../ui/campaignSave.js) reads the optional `savedAt` time in milliseconds. Older records show a dash. Revision order takes priority over the clock. If both records are damaged or either needs a newer version, the game blocks campaign writes. A pending result blocks Load. If another window wrote a different revision, the player must confirm **Discard & load** for that specific revision.
+
+[Save notices](progressSave.js) cover campaign writes, including difficulty, attempts, results and boss checkpoints. The game checks the local write immediately. On desktop, [preload](../../electron/preload.cjs) also checks the profile file before confirming success. Automatic writes include rewards from the same turn. A file error leaves a local copy. Keep the app open and retry **Save game**. The normal periodic and exit writes remain active.
+
 [Cup saves](cupSave.js) alternate between `cartRaveCupSaveA` and `cartRaveCupSaveB`. Version 2 reads version 1 saves and adds the opening flag, Gary’s record, checkpoint and two stamp flags. A version 1 client stops when it finds a version 2 record. Read both copies and use the highest valid revision. Do not write over a future version. Retry a failed result save on return to the menu or when the player reopens the schedule. Keep the tab open until the warning clears.
 
 A new launch replaces an unfinished attempt. A stale window cannot replace an already saved newer result. A difficulty change in another window can apply to the next match without discarding the current finish. This is a local save. Simultaneous writes are not a network synchronization mechanism.

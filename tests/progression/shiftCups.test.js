@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEYS } from "../../src/utils/storage.js";
 
 const roster = [
@@ -28,6 +28,151 @@ const qualify = async () => {
   }
   return cup;
 };
+
+describe("one continuous campaign save", () => {
+  const { cupSaveA, cupSaveB } = STORAGE_KEYS;
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("uses the same two copies for manual and automatic saves, including old untimed records", async () => {
+    const cup = await openTab();
+    expect(cup.campaignSaveInfo()).toMatchObject({ status: "empty", canLoad: false });
+    cup.finishCupOpening();
+    const old = JSON.parse(localStorage.getItem(cupSaveA));
+    delete old.savedAt;
+    old.version = 1;
+    localStorage.setItem(cupSaveA, JSON.stringify(old));
+    expect(cup.campaignSaveInfo()).toMatchObject({ savedAt: null, canLoad: true });
+    expect(cup.saveCampaign()).toBe("saved");
+    const manual = JSON.parse(localStorage.getItem(cupSaveB));
+    expect(manual).toMatchObject({ data: old.data, revision: 2, savedAt: Date.now() });
+    vi.setSystemTime(Date.now() - 60000);
+    cup.changeCupDifficulty("easy");
+    expect(cup.campaignSaveInfo()).toMatchObject({ savedAt: Date.now(), difficulty: "easy", revision: 3 });
+    localStorage.setItem(cupSaveA, "{");
+    expect(cup.loadCampaign()).toBe(true);
+    expect(cup.campaignSaveInfo()).toMatchObject({ status: "recovered", revision: 2, difficulty: "medium" });
+    expect(cup.saveCampaign()).toBe("saved");
+    expect(JSON.parse(localStorage.getItem(cupSaveB))).toEqual(manual);
+    expect(cup.campaignSaveInfo()).toMatchObject({ status: "ok", revision: 3 });
+  });
+
+  it.each([["{", "invalid"], ['{"version":5}', "newer"]])("does not replace %s on entry or manual save", async (raw, status) => {
+    localStorage.setItem(cupSaveA, raw);
+    localStorage.setItem(cupSaveB, "broken");
+    const cup = await openTab();
+    expect(cup.getCupScreenModel().showOpening).toBe(false);
+    cup.finishCupOpening();
+    expect(cup.campaignSaveInfo()).toMatchObject({ status, canSave: false, canLoad: false });
+    expect(cup.launchCupMatch(0)).toBeNull();
+    expect(cup.saveCampaign()).toBe("error");
+    expect(cup.loadCampaign()).toBe(false);
+    expect(localStorage.getItem(cupSaveA)).toBe(raw);
+    expect(localStorage.getItem(cupSaveB)).toBe("broken");
+  });
+
+  it("restores a boss checkpoint and both chapters without launching or paying twice", async () => {
+    const cup = await qualify();
+    const wallet = await import("../../src/stores/wallet.js");
+    const { id } = cup.launchBoss();
+    cup.recordBossCheckpoint({ attemptId: id, phase: 2 });
+    expect(cup.loadCampaign()).toBe(false);
+    expect(cup.saveCampaign()).toBe("error");
+    cup.leaveCupMatch();
+    expect(cup.saveCampaign()).toBe("saved");
+    expect(cup.loadCampaign()).toBe(true);
+    expect(cup.getCupMatch()).toBeNull();
+    expect(cup.campaignSaveInfo()).toMatchObject({ boss: "Gary", phase: 2, completed: 5 });
+    const { id: attemptId } = cup.launchBoss();
+    cup.recordBossCheckpoint({ attemptId, phase: 3 });
+    const before = wallet.getBalance();
+    cup.recordBossResult({ attemptId, phase: 3, won: true });
+    cup.leaveCupMatch();
+    const paid = wallet.getBalance();
+    expect(paid).toBeGreaterThan(before);
+    cup.openNextChapter();
+    cup.changeCupDifficulty("easy");
+    expect(cup.saveCampaign()).toBe("saved");
+    const revision = cup.campaignSaveInfo().revision;
+    for (let i = 0; i < 2; i++) {
+      expect(cup.loadCampaign()).toBe(true);
+      expect(cup.campaignSaveInfo()).toMatchObject({ chapter: 2, completed: 0, difficulty: "easy", revision });
+      expect(cup.getCupScreenModel().gary.wins).toBe(1);
+      expect(wallet.getBalance()).toBe(paid);
+    }
+  });
+
+  it("does not write over another window and reloads its newer chapter settings", async () => {
+    const first = await openTab();
+    first.finishCupOpening();
+    const second = await openTab();
+    second.changeCupDifficulty("hard");
+    expect(first.campaignSaveInfo()).toMatchObject({ canLoad: true, canSave: false });
+    expect(first.saveCampaign()).toBe("error");
+    expect(first.loadCampaign()).toBe(true);
+    expect(first.getCupScreenModel().difficulty).toBe("hard");
+  });
+
+  it.each([false, true])("keeps an unsaved result when storage fails, conflict = %s", async conflict => {
+    const cup = await openTab();
+    const match = cup.launchCupMatch(0);
+    const write = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw Error("quota"); });
+    cup.recordCupPodium(podium(match));
+    cup.leaveCupMatch();
+    expect(cup.campaignSaveInfo()).toMatchObject({ dirty: true, canLoad: false });
+    expect(cup.loadCampaign()).toBe(false);
+    write.mockRestore();
+    if (conflict) {
+      const other = await openTab();
+      other.launchCupMatch(0);
+      expect(cup.getCupScreenModel().matches[0].place).toBe(2);
+      const info = cup.campaignSaveInfo();
+      expect(info).toMatchObject({ conflict: true, canSave: false });
+      expect(cup.loadCampaign()).toBe(false);
+      other.leaveCupMatch();
+      expect(cup.loadCampaign(info.revision)).toBe(false);
+      expect(cup.loadCampaign(cup.campaignSaveInfo().revision)).toBe(true);
+      expect(cup.getCupScreenModel().matches[0].place).toBeNull();
+    } else {
+      expect(cup.saveCampaign()).toBe("saved");
+      expect(cup.loadCampaign()).toBe(true);
+      expect((await openTab()).getCupScreenModel().matches[0].place).toBe(2);
+    }
+  });
+
+  it("shows autosave until desktop confirmation and keeps the local copy on disk failure", async () => {
+    const cup = await openTab();
+    const { setSavePresenter } = await import("../../src/progression/progressSave.js");
+    const states = [];
+    setSavePresenter(state => states.push(state));
+    const saveProgress = vi.fn().mockReturnValueOnce(false).mockImplementationOnce(() => { throw Error("locked"); }).mockReturnValue(true);
+    vi.stubGlobal("window", { __cartClashDesktop: { runtime: "electron", getInfo() {}, saveProgress } });
+    cup.finishCupOpening();
+    cup.changeCupDifficulty("easy");
+    expect(states).toEqual(["saving", "saving"]);
+    expect(saveProgress).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(saveProgress).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)).toBe("file-error");
+    expect(cup.campaignSaveInfo()).toMatchObject({ difficulty: "easy", fileError: true, canLoad: false });
+    expect(cup.loadCampaign()).toBe(false);
+    expect(cup.saveCampaign()).toBe("file-error");
+    expect(states).not.toContain("saved");
+    expect(cup.saveCampaign()).toBe("saved");
+    expect(states.at(-1)).toBe("saved");
+    expect(cup.campaignSaveInfo()).toMatchObject({ fileError: false, canLoad: true });
+    cup.changeCupDifficulty("hard");
+    vi.runAllTimers();
+    expect(states.slice(-2)).toEqual(["saving", "saved"]);
+  });
+});
 
 describe("Gary's encounter", () => {
   beforeEach(() => localStorage.clear());

@@ -1,0 +1,57 @@
+/* The campaign file sits over the parked room, in the same layer as Cinematics. */
+#cr-break-room [data-save-open] { display:flex; align-items:center; gap:.6em; }
+#cr-break-room [data-save-open] svg {
+  width:1.4em; fill:none; stroke:var(--color-cyan); stroke-width:1.8; stroke-linejoin:round;
+}
+#cr-break-room:is([data-library], [data-driving]) [data-save-open],
+#cr-break-room[data-saving-menu] :is(header, nav, .br-info, footer button:not([data-action="back"])) { display:none; }
+html:root #cr-break-room[data-saving-menu] .br-view::after { background:#0c0719b8; pointer-events:auto; }
+#cr-break-room [data-save-panel]:not([hidden]) {
+  display:grid; position:relative; flex:1; min-height:0; place-items:center;
+  overflow:auto; padding:3vh 4px 0;
+}
+#cr-break-room .br-file { width:min(100%,clamp(440px,41vw,570px)); margin:auto; }
+#cr-break-room .br-ticket {
+  background:#fff6e1; color:#20192a; padding:clamp(16px,3.4vh,30px) clamp(17px,3vw,32px) 0;
+  border-top:7px solid var(--color-magenta); box-shadow:0 5px #120d1b;
+}
+#cr-break-room :is(.br-ticket-head,.br-ticket-stub) {
+  display:flex; align-items:center; justify-content:space-between; gap:1em;
+  text-transform:uppercase; letter-spacing:.055em; font-size:clamp(12px,1.7vh,16px);
+}
+#cr-break-room .br-ticket-head span:last-child:not(:empty) {
+  border:2px solid currentColor; color:#9c1054; padding:.15em .45em; transform:rotate(-3deg);
+}
+html:root #cr-break-room .br-ticket h2 {
+  color:inherit; text-transform:uppercase; font-size:clamp(22px,min(6.6vw,5.4vh),46px); line-height:1;
+  margin:.38em 0 .18em; text-wrap:balance; overflow-wrap:break-word;
+}
+#cr-break-room .br-ticket-progress { font-size:clamp(15px,2vh,20px); }
+#cr-break-room .br-ticket-stub {
+  position:relative; margin-top:clamp(16px,3vh,28px); padding:1em 0; border-top:2px dashed #7d7366;
+}
+#cr-break-room .br-ticket-stub time { letter-spacing:0; text-transform:none; text-align:right; }
+#cr-break-room .br-file-actions { display:flex; gap:12px; margin-top:20px; }
+html:root #cr-break-room .br-file-actions button {
+  flex:1; padding:.8em .25em; text-align:center; text-transform:uppercase;
+  font:400 clamp(14px,min(3.75vw,2.5vh),21px)/1 var(--ui); background:#241d36; border:1px solid #91879f;
+}
+html:root #cr-break-room [data-save-panel] .br-file-actions button:is(:hover,:focus,.gamepad-focused):enabled {
+  background:var(--color-yellow); color:var(--color-ink); outline:2px solid var(--color-ink); outline-offset:-5px;
+}
+#cr-break-room .br-file-actions button:disabled { opacity:.55; cursor:default; }
+#cr-break-room [data-save-note] {
+  text-align:center; font-size:clamp(13px,1.85vh,17px); margin:1.2em 0 0; min-height:2.5em;
+  color:var(--color-sticker-white); text-shadow:0 2px 3px #080514;
+}
+@media (max-width: 850px) {
+  #cr-break-room footer { flex-wrap:wrap; gap:6px; }
+  #cr-break-room footer button { font-size:12px; padding:.55em .65em; }
+  #cr-break-room [data-save-open] svg { display:none; }
+}
+@media (max-height: 500px) {
+  #cr-break-room .br-ticket { padding-top:10px; }
+  #cr-break-room .br-ticket-stub { margin-top:10px; padding:.6em 0; }
+  #cr-break-room .br-file-actions { margin-top:10px; }
+  #cr-break-room [data-save-note] { margin-top:.5em; min-height:1.3em; }
+}

@@ -229,6 +229,31 @@ describe("modal scoping", () => {
     expect(playSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps Save, Load and Back inside the parked Break Room", () => {
+    document.body.insertAdjacentHTML("beforeend", `
+      <dialog id="cr-break-room" open data-saving-menu>
+        <section data-save-panel>
+          <button id="save-btn" data-save-game>Save game</button>
+          <button id="load-btn" data-load-game>Load game</button>
+        </section>
+        <button id="room-back" data-action="back">Back</button>
+      </dialog>`);
+    const solo = clickSpy("play-btn");
+    const save = clickSpy("save-btn");
+    const load = clickSpy("load-btn");
+    const back = clickSpy("room-back");
+    document.getElementById("save-btn").focus();
+    press(BTN.a);
+    press(BTN.right);
+    expect(document.activeElement.id).toBe("load-btn");
+    press(BTN.a);
+    press(BTN.b);
+    expect(save).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledOnce();
+    expect(back).toHaveBeenCalledOnce();
+    expect(solo).not.toHaveBeenCalled();
+  });
+
   it("keeps A, B and direction presses inside the open Shift Cup schedule", () => {
     document.body.insertAdjacentHTML("beforeend", `
       <dialog id="cr-cup-screen" open>

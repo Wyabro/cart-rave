@@ -10,6 +10,7 @@ import {
 } from "./cupRun.js";
 import { createCupMemories, isValidCupMemories, rememberCupResult, getCupReaction } from "./cupMemories.js";
 import { loadCupSave, saveCup } from "./cupSave.js";
+import { finishPendingSave, hasSaveFileError, reportSave, saveProgress } from "./progressSave.js";
 
 const NAMES = { player: "You", karen: "Karen", kevin: "Kevin", wayne: "Wayne", greg: "Greg" };
 const MODES = { classic: "Classic", blueLightSpecial: "Blue Light Special", checkoutRush: "Checkout Rush" };
@@ -122,7 +123,11 @@ export function getCupTraits() {
   };
 }
 
-function persist(mergeDifficulty = true) {
+function persist() {
+  return saveProgress(commitProfile) !== "error";
+}
+
+function commitProfile(mergeDifficulty = true) {
   if (saveCup(profile, isCupProfile, revision)) {
     revision++;
     dirty = false;
@@ -150,16 +155,66 @@ function persist(mergeDifficulty = true) {
       const theirs = /** @type {Profile} */ (disk.data);
       profile = live.chapter === 2 ? { ...theirs, second: kept }
         : { ...kept, chapter: theirs.chapter, second: theirs.second };
-      return persist(false);
+      return commitProfile(false);
     }
-    dirty = false;
-    profile = null;
-    message = "Save changed in another window. Loaded the latest standings.";
+    // A cleared profile has no competing revision to load. Abandoning a clean
+    // attempt must respect that reset. Keep any already pending result in memory.
+    if (dirty || (live && disk.status !== "empty")) {
+      dirty = true;
+      message = "Another window changed the save. Check Save / Load.";
+    } else {
+      profile = null;
+      message = "Save changed in another window. Loaded the latest standings.";
+    }
   } else {
     dirty = true;
     message = "Couldn’t save. Keep this tab open and check storage.";
   }
   return false;
+}
+
+/** A preview must never retry a pending write or create a new campaign. */
+export function campaignSaveInfo() {
+  const { data, status, revision: stored, savedAt } = loadCupSave(isCupProfile);
+  const slot = isCupProfile(data) ? data : null;
+  const chapter = slot?.chapter ?? 1;
+  const part = chapter === 2 ? slot.second : slot;
+  const info = CHAPTERS[chapter];
+  const boss = bossOf(slot, chapter);
+  const blocked = !!live || ["newer", "unavailable", "invalid"].includes(status);
+  return {
+    status, savedAt, chapter, title: info.title, difficulty: part?.run.difficulty,
+    completed: part?.run.results.filter(Boolean).length ?? 0,
+    total: info.schedule.length, boss: boss?.phase > 1 ? info.bossName : null, phase: boss?.phase,
+    canSave: !blocked && !!profile && (stored === revision || (dirty && status === "empty")),
+    canLoad: !blocked && !!slot && (!dirty || stored !== revision) && !hasSaveFileError(),
+    dirty, conflict: dirty && !!slot && stored !== revision, revision: stored, fileError: hasSaveFileError(),
+  };
+}
+
+/** Save to the same alternating generations the campaign already uses. */
+export function saveCampaign() {
+  const info = campaignSaveInfo();
+  if (!info.canSave) return "error";
+  if (info.status === "empty") revision = 0;
+  message = "";
+  return saveProgress(commitProfile, true);
+}
+
+/** Reload the last verified checkpoint. Never resume a live attempt from disk. */
+export function loadCampaign(discardForRevision = null) {
+  if (live) return false;
+  finishPendingSave();
+  if (hasSaveFileError()) return false;
+  const disk = loadCupSave(isCupProfile);
+  if (!isCupProfile(disk.data)) return false;
+  if (dirty && (disk.revision === revision || disk.revision !== discardForRevision)) return false;
+  dirty = false;
+  clearPending();
+  message = "";
+  applyProfile(disk);
+  reportSave(disk.status === "recovered" ? "recovered" : "loaded", true);
+  return true;
 }
 
 function loadProfile() {
@@ -168,8 +223,13 @@ function loadProfile() {
     if (persist()) message = "";
     if (profile) return;
   }
-  const { data, status, revision: savedRevision } = loadCupSave(isCupProfile);
-  if (profile && revision === savedRevision && (status === "ok" || status === "empty")) return;
+  const disk = loadCupSave(isCupProfile);
+  if (profile && revision === disk.revision && (disk.status === "ok" || disk.status === "empty")) return;
+  applyProfile(disk);
+}
+
+/** @param {ReturnType<typeof loadCupSave>} disk */
+function applyProfile({ data, status, revision: savedRevision }) {
   if (profile) message = "";
   profile = null;
   revision = savedRevision;
@@ -186,7 +246,10 @@ function loadProfile() {
     message = status === "newer" ? "Update the game to open this save." : "Enable local storage to play the campaign.";
     return;
   }
-  if (status === "invalid") message = "Couldn’t read either save. Playing starts a new Cup.";
+  if (status === "invalid") {
+    message = "Neither save could be read. Your files are unchanged.";
+    return;
+  }
   profile = { run: createCupRun(crypto.randomUUID()), memories: createCupMemories() };
 }
 

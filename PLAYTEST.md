@@ -2,6 +2,8 @@
 
 **PLAYTEST-02 · Guided pass closed December 27.** [Results](docs/planning/playtest-02.md#closeout) cover eight Solo collision checks, audio recovery, Break Room, ten regular matches, Kevin’s rewards and Gary. Leave Earl at Phase 2. Use the [fix board](TASKS.md#next) to select focused retests. Hardware and external testing remain separate.
 
+**PT2-SAVE** — In the [Windows save build](docs/planning/windows-playtest.md#start-here), park in the Break Room. Open **Save / Load** and check the chapter, difficulty, progress and last save. Older saves have a dash for the time. Use **Save game**, then **Load game**. Check that the same checkpoint returns without starting a match. On the next campaign result, look for **Saving…** and **Autosaved**. After a restart, check the result and Store Credit. Report any missing progress, double payouts or notices that cover a control.
+
 **PT2-FREEZE** — In Produce Problems, compare Match 5 with Match 2. On a first finish and retry, check picture and sound from the final second through replay, podium and receipt. Confirm the saved placement. Log the first frozen image and time. Leave the original profile intact.
 
 **PT2-RING and PT2-RUSH** — Use the same Part-Time matches for the bot checks. In Blue Light, watch a crowded ring on The Storerooms and Night Shift. Check how often a bot backs out, comes back and dislodges a cart. At checkout in Produce Problems Match 3 and Unauthorized Break Match 4, compare successful deliveries, repeated hits and stolen bags during respawns. Record one summary per match.

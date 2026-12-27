@@ -30,7 +30,7 @@ function rememberSave(id) {
 }
 
 if (TRUSTED_ORIGIN) {
-  /** @type {(() => void) | null} */
+  /** @type {((force?:boolean) => boolean) | null} */
   let saveChanges = null;
   try {
     const save = ipcRenderer.sendSync("save:open", snapshot(null), localStorage.getItem(SAVE_ID));
@@ -41,16 +41,17 @@ if (TRUSTED_ORIGIN) {
       rememberSave(save.id);
 
       let last = save.id ? JSON.stringify(snapshot(localOnly)) : null;
-      saveChanges = () => {
+      saveChanges = (force = false) => {
         const currentId = localStorage.getItem(SAVE_ID);
         const data = snapshot(localOnly);
-        if (!currentId && Object.keys(data).length === 0) return;
+        if (!currentId && Object.keys(data).length === 0) return false;
         const text = JSON.stringify(data);
-        if (text === last) return;
+        if (!force && text === last) return true;
         const id = ipcRenderer.sendSync("save:write", data, currentId);
-        if (!id) return;
+        if (!id) return false;
         rememberSave(id);
         last = text;
+        return true;
       };
       setInterval(saveChanges, SAVE_CHECK_MS);
     }
@@ -74,6 +75,14 @@ if (TRUSTED_ORIGIN) {
    */
   contextBridge.exposeInMainWorld("__cartClashDesktop", Object.freeze({
     runtime: "electron",
+    // Only expose the result. The renderer cannot supply paths, data or file IDs.
+    saveProgress() {
+      try {
+        return saveChanges?.(true) === true;
+      } catch {
+        return false;
+      }
+    },
     getInfo: () => ipcRenderer.invoke("desktop:get-info"),
     isFullscreen: () => ipcRenderer.invoke("desktop:is-fullscreen"),
     setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),

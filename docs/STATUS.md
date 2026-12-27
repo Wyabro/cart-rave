@@ -23,7 +23,7 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**PT2-FIX** Stabilize the Staff Refreshments finish, Checkout Rush and Blue Light after PLAYTEST-02.
+**PT2-SAVE** Stabilize campaign saves and show progress in the Break Room.
 
 ### Browser stabilization history
 
@@ -128,7 +128,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Verify the [Match 5 finish and bot fixes](../TASKS.md#next). Keep Earl parked at Phase 2.
+1. Check [campaign saves and the Match 5 fixes](../PLAYTEST.md). Keep Earl parked at Phase 2.
 
 ## Open issues (top)
 

@@ -4,6 +4,8 @@
 
 ## Next
 
+**PT2-SAVE · Codex.** Outcome | One campaign save with manual Save and Load in the parked Break Room. Show autosave progress and failures. Owned files | Campaign persistence, Break Room controls and styles, save notice, menu wiring, Electron preload and bridge, tests and docs. The test agent owns `scripts/check-desktop-campaign-save.mjs`. Invariants | Preserve old saves, backup recovery, stale-write protection, rewards, boss phases and the player’s profile. Keep the schedule, cart and fridge work separate. Proof | Baseline 120 tests passed. Check failure and recovery, keyboard and controller focus, actual file writes and restart in a disposable profile.
+
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
 **PLAYTEST-02 · Guided pass closed December 27.** [Wyatt’s results and open findings](docs/planning/playtest-02.md) cover the Windows build `bc860199 / CjGxyrJN`. All ten regular matches played on Part-Time. Gary defeated. **Leave Earl parked at Phase 2.** No further full campaign run requested.
@@ -134,8 +136,8 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | PT2-FILM | Cinematics | Ready | Clarify Stakeout, replace both moustaches, show the disguise failing and the missed tug. Review Lockdown staging and story with Wyatt. Keep approved scenes intact. |
 | PT2-FRIDGE | Fridge chat | Active | [Parallel assignment](docs/planning/pt2-fridge-prompt.md) on `codex/pt2-fridge` from 3ea73047. Rebuild the staff fridge and preserve Dennis, the poster and the carton reveal. Check parked view, Free Drive and reset. |
 | PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Keep edits separate from the fridge work. |
-| PT2-MENU | UI | Ready | Simplify chapter selection, difficulty and wording. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. Layout choice open. |
-| PT2-SAVE | UI and desktop | Ready | One continuous save. Add manual Save and Load plus an autosave indicator tied to actual writes. Verify restart, error handling, recovery and no duplicate rewards with disposable profiles. |
+| PT2-MENU | Menu chat | Active | Simplify chapter selection, difficulty and wording on `codex/pt2-menu`. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. |
+| PT2-SAVE | UI and desktop | Active | One continuous save. Add manual Save and Load plus an autosave indicator tied to actual writes. Verify restart, error handling, recovery and no duplicate rewards with disposable profiles. |
 | PT2-PODIUM | Rendering and UI | Ready | Keep fourth place clear of the receipt across all arenas and screen shapes. Compare subtle tilt-shift and diffuse upright beams with a coordinated sweep. Keep all carts, labels and UI legible. |
 | PT2-ART | Rendering | Review | Recheck R15 first-orbit lettering, dark stands and stage edges, plus Sundial water and splash. Compare crowd concepts before replacement. Refine The Last Checkout register and tracks. Retain approved lighting and Red Rock Rim. |
 | PT2-TRAIN | Gameplay and UI | Ready | Check drift activation and advantage against normal turns and hops. Try repeated tap and charged boosts in training. Preserve boost feel, trails and manual release. |

@@ -13,7 +13,7 @@ const SLOTS = [STORAGE_KEYS.cupSaveA, STORAGE_KEYS.cupSaveB];
  * over a slot that may contain progress from a newer client.
  * @param {Validate} validate
  * @param {string[]} slots
- * @returns {{current: {key: string, revision: number, data: object} | null, status: SaveStatus}}
+ * @returns {{current: {key: string, revision: number, data: object, savedAt: number | null} | null, status: SaveStatus}}
  */
 function readSlots(validate, slots) {
   let current = null;
@@ -29,7 +29,10 @@ function readSlots(validate, slots) {
           record.revision < 1 || !validate(record.data)) {
         damaged = true;
       } else if (!current || record.revision > current.revision) {
-        current = { key, revision: record.revision, data: record.data };
+        // Older records have no timestamp. Only the revision determines order.
+        const savedAt = Number.isSafeInteger(record.savedAt) && record.savedAt > 0 && record.savedAt <= 8.64e15
+          ? record.savedAt : null;
+        current = { key, revision: record.revision, data: record.data, savedAt };
       }
     } catch {
       damaged = true;
@@ -42,7 +45,7 @@ function readSlots(validate, slots) {
 /** @param {Validate} validate @param {string[]} [slots] The points wallet keeps its own pair. */
 export function loadCupSave(validate, slots = SLOTS) {
   const { current, status } = readSlots(validate, slots);
-  return { data: current?.data ?? null, revision: current?.revision ?? 0, status };
+  return { data: current?.data ?? null, revision: current?.revision ?? 0, status, savedAt: current?.savedAt ?? null };
 }
 
 /**
@@ -58,12 +61,12 @@ export function saveCup(data, validate, expectedRevision, slots = SLOTS) {
   try {
     if (!validate(data)) return false;
     const { current, status } = readSlots(validate, slots);
-    if (status === "unavailable" || status === "newer") return false;
+    if (status === "unavailable" || status === "newer" || (status === "invalid" && slots === SLOTS)) return false;
     if (expectedRevision != null && (current?.revision ?? 0) !== expectedRevision) return false;
     const key = current?.key === slots[0] ? slots[1] : slots[0];
     const revision = (current?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision)) return false;
-    const raw = JSON.stringify({ version: VERSION, revision, data });
+    const raw = JSON.stringify({ version: VERSION, revision, data, savedAt: slots === SLOTS ? Date.now() : undefined });
     if (!validate(JSON.parse(raw).data)) return false;
     return storageSet(key, raw) && storageRead(key) === raw;
   } catch {

@@ -25,6 +25,12 @@ Placements are retained best finishes. The save does not establish every attempt
 
 **Still separate.** Full device and accessibility coverage, first-time players, Friends and migration on two PCs, performance on other hardware, alternate routes, optional stamps and external sign-off remain open. Do not repeat the entire campaign to check one fix.
 
+## PT2-SAVE
+
+Use **Save / Load** beside **Back** in the parked Break Room. The ticket shows the chapter, difficulty, matches played or boss checkpoint and the time of the last campaign write. Save and autosave update one campaign. Load returns to the latest valid checkpoint. Keep live driving and the schedule separate from these controls.
+
+Use the [short check](../../PLAYTEST.md) for human review. The [save rules](../../src/progression/README.md#saves) cover recovery and conflicting writes. Run `node scripts/check-desktop-campaign-save.mjs release/PT2_SAVE.json` against the separate [Windows package](windows-playtest.md#start-here) with a disposable profile.
+
 ## First fixes
 
 These checks used test profiles. They did not change Wyatt’s save. The package he played is still the comparison build.
@@ -199,7 +205,7 @@ For each custom basket, check that its own items appear as the load grows, spill
 
 **December 27 · Identity Theft rewards.** Wyatt confirmed that the Headset and Sports glasses unlocked, could be equipped and looked good on his cart. Both remained unlocked in the Locker after he restarted the game.
 
-**December 27 · Save and load controls · Requested.** Wyatt prefers one continuous campaign save. Manual Save, Load and autosave should all use that same save. Show a visible indicator during autosaves. Menu placement remains open. Verify that the indicator reflects actual writes, clears after completion and never reports success on a failed save.
+**December 27 · Save and load controls.** Wyatt requested one continuous campaign save and a visible autosave indicator. See [PT2-SAVE](#pt2-save) for the Break Room controls and checks.
 
 ### Session H · Match 2
 
