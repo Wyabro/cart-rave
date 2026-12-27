@@ -120,8 +120,26 @@ if (TRUSTED_ORIGIN) {
     },
     steam: Object.freeze({
       getStatus: () => ipcRenderer.invoke("steam:get-status"),
+      onRoomInvite(callback) {
+        if (typeof callback !== "function") return () => {};
+        let subscribed = true;
+        const drain = async () => {
+          try {
+            const code = await ipcRenderer.invoke("steam:take-invite");
+            if (subscribed && typeof code === "string") callback(code);
+          } catch {
+            /* No invite during renderer teardown. */
+          }
+        };
+        ipcRenderer.on("steam:invite-ready", drain);
+        void drain();
+        return () => {
+          subscribed = false;
+          ipcRenderer.removeListener("steam:invite-ready", drain);
+        };
+      },
       openInviteOverlay: (roomCode) =>
-        ipcRenderer.invoke("steam:open-invite-overlay", String(roomCode ?? "")),
+        ipcRenderer.invoke("steam:open-invite-overlay", typeof roomCode === "string" ? roomCode : ""),
       setRichPresence: (patch) =>
         ipcRenderer.invoke("steam:set-rich-presence", patch && typeof patch === "object" ? patch : {}),
     }),

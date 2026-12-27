@@ -57,7 +57,8 @@ import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
 import { buildInviteUrl } from "./utils/inviteUrl.js";
-import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
+import { getDesktopBridge, getSteamInterface, isDesktopRuntime } from "./utils/desktopBridge.js";
+import { normalizeRoomCode } from "../shared/roomCodes.js";
 import {
   show as showPauseOverlay,
   hide as hidePauseOverlay,
@@ -218,6 +219,7 @@ const elements = {
   lobbyCount: null,
   lobbyCode: null,
   lobbyCopy: null,
+  lobbySteamInvite: null,
   lobbyStatus: null,
   lobbyLink: null,
   lobbyPauseKey: null,
@@ -1882,6 +1884,9 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     const canCopy = Boolean(resolvedPartyRoomFromUrl());
     elements.lobbyCopy.style.display = canCopy ? "" : "none";
   }
+  if (elements.lobbySteamInvite) {
+    elements.lobbySteamInvite.hidden = !localSeated || humans >= 4 || connState === "reconnecting";
+  }
   if (elements.lobbyLink) {
     // * LOBBY-OPT-1: distinguish initial peer handshake from established link.
     const reconnecting = connState === "reconnecting";
@@ -2444,6 +2449,34 @@ export function init(options) {
   lobbyCodeCard.appendChild(lobbyCodeRow);
   lobbyCodeCard.appendChild(elements.lobbyLinkField);
   lobbyCodeCard.appendChild(lobbyShare);
+
+  // Keep COPY and room codes available if the Steam overlay is disabled or fails.
+  elements.lobbySteamInvite = null;
+  if (isDesktopRuntime()) {
+    const steam = getSteamInterface();
+    void steam.getStatus().then((state) => {
+      if (!state?.available || !state.initialized || !state.overlayEnabled || !lobbyCodeCard.isConnected) return;
+      const invite = document.createElement("button");
+      invite.type = "button";
+      invite.hidden = true;
+      invite.className = "hud-lobby-copy hud-lobby-steam-invite";
+      invite.textContent = "INVITE VIA STEAM";
+      invite.addEventListener("click", async () => {
+        const code = normalizeRoomCode(resolvedPartyRoomFromUrl());
+        if (!code || invite.hidden || invite.disabled) return;
+        invite.disabled = true;
+        let opened = false;
+        try {
+          opened = (await steam.openInviteOverlay(code))?.ok === true;
+        } catch { /* COPY remains available. */ }
+        invite.textContent = opened ? "INVITE VIA STEAM" : "RETRY STEAM INVITE";
+        invite.classList.toggle("is-failed", !opened);
+        invite.disabled = false;
+      });
+      elements.lobbySteamInvite = invite;
+      lobbyCodeCard.insertBefore(invite, lobbyShare);
+    }).catch(() => { /* Steam is optional. */ });
+  }
 
   // * DIFF-FRIENDS-1: host-only Easy/Med/Hard for bot seats. Same chip classes as the
   // * menu context row so visual language matches; wiring stays here (hud already
