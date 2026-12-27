@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import {createBayScene} from "./principle.js";
 import {loadStockProp} from "./stockProps.js";
 import {directRefreshments,refreshmentBeats} from "../ui/refreshmentShots.js";
+import {surface} from "./opening-prints.js";
 
 export function createRefreshments(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass,{name:"refreshments",beats:refreshmentBeats,
@@ -37,6 +38,7 @@ function build({world,box,group,cast,pass,own,signal}){
     }
   }
   const cart=group(cast.wayne.body,0,-.075,-1.49);
+  const steam=[];
   const stand=group(world,.52,0,-1.07);
   const policy=group(world,.33,0,3.39);
   policy.scale.setScalar(.78);
@@ -73,6 +75,22 @@ function build({world,box,group,cast,pass,own,signal}){
         stud.rotation.z=Math.PI/2;stud.material.metalness=.64;
         box(parent,x-.013,a,b,.003,.006,.03,ink).rotation.x=.42*side*end;
       }
+    }
+    // Give the produce display a tiled splashback and a strip light.
+    // Leave the cups, signs and sticker as the bright parts of the frame.
+    if(pass>=4){
+      const enamel=document.createElement("canvas");
+      enamel.width=enamel.height=768;
+      surface(enamel.getContext("2d"),"tile");
+      const tiles=lettering(enamel,own);
+      tiles.wrapS=tiles.wrapT=T.RepeatWrapping;
+      tiles.repeat.set(4.5,2);
+      const wall=box(world,5.49,2.45,.47,.044,4.9,11,0x34646b);
+      Object.assign(wall.material,{map:tiles,roughness:.65,bumpMap:tiles,bumpScale:.009});
+      for(const y of [.16,3.02])pad(world,5.4,y,.47,.15,.154,10.98,ink);
+      pad(world,5.34,2.97,0,.23,.16,3.87,steel);
+      const strip=pad(world,5.21,2.94,0,.052,.063,3.61,cream);
+      strip.material.emissive.setHex(0xffe8ac);
     }
     const brand=artwork(5.5,sleevePrint);
     const sleeve=own(new T.CylinderGeometry(.138,.116,.164,64,1,true));
@@ -137,6 +155,25 @@ function build({world,box,group,cast,pass,own,signal}){
       pad(cart,side*.56,.52,.64,.09,.08,.26,ink);
     }
     for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18])cup(cart,x,.033,z);
+    // The hot drinks go with Wayne. The abandoned cup stays cold.
+    if(pass>=5){
+      const mist=document.createElement("canvas");
+      mist.width=96;mist.height=160;
+      const pen=mist.getContext("2d");
+      for(let y=0;y<160;y++){
+        const t=1-y/160,x=48+Math.sin(8*t)*14,r=8+24*t;
+        const shade=pen.createLinearGradient(x-r,0,x+r,0);
+        shade.addColorStop(0,"#fff0");shade.addColorStop(.5,"#fff");shade.addColorStop(1,"#fff0");
+        pen.fillStyle=shade;pen.globalAlpha=.4*Math.sin(Math.PI*t);
+        pen.fillRect(0,y,96,1);
+      }
+      const material=own(new T.SpriteMaterial({map:lettering(mist,own),transparent:true,depthWrite:false}));
+      for(const z of [-.18,.18])for(const x of [-.54,-.18,.18,.54]){
+        const wisp=new T.Sprite(material);
+        wisp.position.set(x,.565,z);
+        cart.add(wisp);steam.push(wisp);
+      }
+    }
     const board=group(policy,0,1.37,0);
     pad(board,0,0,0,.11,1.49,2.02,red,.052);
     plaque(board,-.059,0,0,1.985,1.445,policySign);
@@ -152,6 +189,14 @@ function build({world,box,group,cast,pass,own,signal}){
   aisle.position.set(1.48,2.84,1.08);world.add(aisle);
   return {
     ready,
+    lighting({fill,key,lamp}){
+      fill.intensity=.89;
+      key.color.setHex(0xfff1df);
+      key.intensity=2.32;
+      lamp.position.set(4.75,2.72,0);
+      lamp.color.setHex(0xafecff);
+      lamp.intensity=9;
+    },
     dispose(){
       if(lift)lift.doors.group.add(lift.doors.left,lift.doors.right);
       lift?.dispose();
@@ -168,6 +213,17 @@ function build({world,box,group,cast,pass,own,signal}){
     },
     pose(s,rim){
       ceiling.castShadow=false;
+      // Follow Kevin's gaze from the coffee to the name sticker.
+      if(pass>=3){
+        wash.intensity=9-4*s.focus;
+        aisle.intensity=5+4*s.focus;
+      }
+      for(const [i,wisp] of steam.entries()){
+        const phase=i*2.4+(s.steady?0:s.t*4);
+        const h=.43+.09*Math.sin(phase);
+        wisp.position.y=.366+h/2;
+        wisp.scale.set(i%2?.21:-.21,h,1);
+      }
       // The front edge of the loaded tray dips as Wayne starts to roll.
       cart.rotation.x=s.tray;
       doors.forEach((door,i)=>door.position.z=1.83+(2*i-1)*(1.3+s.door*2.57));

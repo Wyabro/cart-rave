@@ -55,6 +55,18 @@ export function liftProps({own,box,group,signal},hall,button,set){
   const shell=pad(button,0,1,0,.58,.92,.26,orange,.036);
   shell.material.roughness=.36;shell.material.metalness=.22;
   pad(button,0,1,.115,.506,.83,.053,dark);
+  // The reverse angle sees the service hatch and its stamped vents.
+  pad(button,0,1,-.131,.474,.782,.018,dark,.009);
+  const hatch=pad(button,0,1,-.143,.436,.74,.014,iron,.007);
+  hatch.material.metalness=.57;hatch.material.roughness=.38;
+  for(const x of [-.18,.18])for(const y of [.672,1.328])tube(button,[x,y,-.15],[x,y,-.162],.018,dark);
+  for(let i=0;i<4;i++){
+    pad(button,0,.777+i*.091,-.152,.316,.053,.009,dark,.004);
+    pad(button,0,.791+i*.091,-.161,.314,.029,.028,iron,.008).rotation.x=.37;
+  }
+  const service=group(button,0,1.23,-.151);
+  service.rotation.y=Math.PI;
+  print(service,0,0,.002,.35,.117,"SERVICE","#162235","#ffdf83");
   // A stamped service panel with a rubber gasket and raised louvers.
   // Both sides of the upright are visible across the two close-ups.
   pad(button,-.29,1,0,.015,.835,.218,dark,.007);
@@ -112,10 +124,20 @@ export function liftProps({own,box,group,signal},hall,button,set){
     button.add(twin);
   }
   const press=group(hall,.29,0,-1.81);
+  const {map,roughnessMap}=set.backWall.material;
   pad(press,0,1.42,-1.4,3.21,2.87,.22,0x182638);
+  const rear=pad(press,0,1.05,-1.262,2.58,1.56,.046,0x6989ac,.012);
+  Object.assign(rear.material,{map,roughnessMap,roughness:.69,metalness:.28});
   for(const side of [-1,1]){
-    pad(press,side*1.49,1.31,0,.309,2.62,1.97,orange);
+    const column=pad(press,side*1.49,1.31,0,.309,2.62,1.97,orange);
+    // Use the cab's scuffed wall plate, tinted back to industrial orange.
+    Object.assign(column.material,{map,roughnessMap,roughness:.76,metalness:.25});
+    column.material.color.multiplyScalar(10);
     tube(press,[side*.99,1.98,.72],[side*.99,2.56,.72],.105,iron);
+    // Recessed steel guides frame the reaction inside the idle press.
+    pad(press,side*1.323,1.027,.48,.036,1.51,.41,dark,.012);
+    pad(press,side*1.3,1.027,.48,.023,1.51,.23,iron,.009);
+    for(const y of [.43,1.58])tube(press,[side*1.28,y,.48],[side*1.3,y,.48],.04,dark);
   }
   pad(press,0,2.585,.14,3.36,.65,1.89,0xb31e2b);
   pad(press,0,1.91,0,2.643,.216,1.94,dark);
@@ -142,7 +164,7 @@ export function liftProps({own,box,group,signal},hall,button,set){
   for(let j=-4;j<=4;j++)tube(press,[-1.3,.243,j*.21],[1.3,.243,j*.21],.066,iron);
   // The captive cart stays on its rollers. Paint all four contact points
   // and the basket shadow onto one surface aligned with its wheelbase.
-  const yaw=2.14,falloff=document.createElement("canvas");
+  const yaw=2.61,falloff=document.createElement("canvas");
   falloff.width=512;falloff.height=384;
   const paint=falloff.getContext("2d"),shadow=paint.createRadialGradient(0,0,.14,0,0,1);
   shadow.addColorStop(0,"#070916ee");shadow.addColorStop(1,"#07091600");

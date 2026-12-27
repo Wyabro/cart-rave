@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 
 export const roadLines={PP05_WAYNE_01:"I had forty-seven cans of soup when I started this shift."};
 function beat(id,startSec,duration,line=""){
@@ -45,16 +46,20 @@ export function directRoad(steady=false){
     const tail=Math.max(0,Math.min(1,(t-7.5)/.54));
     const recoil=Math.max(0,Math.min(1,(t-8.04)/.49));
     const canX=-1.48+c.roll+impactX*tail-(impactX-restX)*(1-(1-recoil)**2);
-    const z=3.7-c.enter,follow=steady?0:c.enter;
+    const z=3.7-c.enter;
     let camera=[2.23,2.2,9.43,0,1.68,1.34,34];
     if(t>=1.32)camera=[.23,1.6,3.11,1.06,1.22,.26,42];
-    if(t>=2.54)camera=[-.59,1.87,5.96-.56*follow,-1.46,1.36,z,36];
-    if(t>=4)camera=[.45,3.95,6.19,0,.88,-.85,37];
+    // Start high on the rattling can and travel with Kevin as he backs up.
+    // A fixed camera needs headroom for both ends of the move.
+    if(t>=2.54)camera=steady?[-.62,1.86,5.96,-1.45,1.27,1.14,39]
+      :[-.62,1.94,6.52-.71*c.enter,-1.45,1.23,z,38];
+    if(t>=4)camera=[.45,3.61,6.5,0,1.61,-.85,38];
     if(t>=5)camera=[-.405,.327,.069,-1.35,.224,0,34];
     if(t>=5.87)camera=[.03,.274,steady?.72:.34+.59*c.roll,steady?-.79:canX+.1,.172,0,37];
     if(t>=7.01)camera=[.04,.55,1.92,.234,.563,0,42];
     if(t>=8.8)camera=[.26,1.55,3.15,.72,1.43,.12,37];
-    if(t>=9.87)camera=[-1.07,1.46,2.82,-1.48,1.24,0,32];
+    if(t>=9.87)camera=[-1.07,1.4,3.04,-1.48,1.16,0,33];
+    if(!steady&&t>=9.87&&t<11.23)camera=creep(camera,(t-9.87)/1.04,.072);
     if(t>=11.23)camera=[1.04,1.69,9.77,0,1.7,1.52,32];
     return {...pose,t,id:b.id,elapsed:t-b.startSec,z,canX,spin:-(canX+1.48)/canRadius,
       tally:t<7.66?46:47,camera,light:0,sip:steady?0:pose.tap};

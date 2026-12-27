@@ -58,3 +58,17 @@ it("goes straight to the roof for a retry with flashes off",()=>{
   expect(stage.renderAt(3).t).toBe(1.6);
   stage.dispose();
 });
+
+it.each([false,true])("holds the captive's reaction after the doors clear, steady %s",reducedMotion=>{
+  const stage=directLift(buildElevatorTimeline({reducedMotion}));
+  const at=stage.renderAt;
+  const reveal=at(19.25);
+  expect(reveal.elevator.doorOpen).toBe(1);
+  expect(reveal.camera[6]).toBeLessThan(at(19.2).camera[6]);
+  expect(reveal.realization).toBeLessThan(.48);
+  expect(at(20.22).realization).toBe(1);
+  expect(at(20.22).camera).toEqual(reveal.camera);
+  expect(at(20.3).camera).not.toEqual(reveal.camera);
+  expect(at(19.25)).toEqual(reveal);
+  stage.dispose();
+});

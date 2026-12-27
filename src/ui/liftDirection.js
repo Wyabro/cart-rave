@@ -40,14 +40,19 @@ export function directLift(sequence){
     const drift=steady?0:state.beatProgress;
     let camera=[0,2.74,7.3-.74*drift,0,1.12,-1.61,37];
     if(t>=1.26)camera=[0,3.89,3.91,0,1.17,-2.58,60];
-    if(t>=2.8)camera=[-1.03,1.48,.84,-1.58,1.29,-1.14,43];
+    if(t>=2.8)camera=[-1.03,1.48,1.03,-1.68,1.27,-1.14,42];
+    if(!steady&&t>=2.8&&t<5)camera=creep(camera,local/1.6,.083);
     if(t>=5)camera=[3.92,1.24,-1.23,2.43,1.027,-.77,42];
-    if(t>=5.68)camera=[1.02,1.58,.73,2.02,1.28,-1.1,43];
+    if(t>=5.68)camera=[.6,1.49,.73,1.89,1.25,-1.1,41];
+    if(!steady&&t>=5.68&&t<8.4)camera=creep(camera,(t-5.68)/2.72,.07);
     if(t>=8.4)camera=[.19,1.72,7.77-.28*drift,0,1.28,2.82,38];
-    if(t>=11.5)camera=[0,1.44,8.09,0,1.35,3.26,34];
+    // Cut from the wide two-shot to matching eyelines for the imitation.
+    if(t>=11.5)camera=[0,1.35,7.86,0,1.26,3.26,32];
     if(t>=14.1)camera=[.86,1.37,5.44-.09*drift,1.31,1.25,3.33,39];
     if(t>=16.2)camera=[0,2.96+elevator.cabShakeY,7.41,0,1,-.19,44];
     if(t>=18)camera=[0,1.36,-2.26-.19*drift,0,1.29,-6.53,51];
+    // Let the doors clear the sign, then hold for the second look.
+    if(t>=19.25)camera=[-.22,1.17,-4.97,.15,.96,-7.48,36];
     if(t>=20.29)camera=[.29,1.58,.62,2.21,1.15,-1.48,43];
     if(t>=20.82)camera=[.84,1.24,-.35,2.36,1.027,-.81,42];
     if(t>=21.55)camera=[0,1.36,-2.45,0,1.29,-6.53,51];

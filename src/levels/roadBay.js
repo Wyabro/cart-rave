@@ -3,6 +3,7 @@ import * as T from "three";
 import {createBayScene} from "./principle.js";
 import {directRoad,roadBeats,canRadius} from "../ui/roadShots.js";
 import {loadSoup} from "./produceProps.js";
+import {surface} from "./opening-prints.js";
 
 export function createRoad(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass,{name:"road",direct:directRoad,beats:roadBeats,build});
@@ -12,10 +13,27 @@ function build({world,own,group,box,cast,pass,signal}){
   const truck=group(world),door=group(truck,0,0,1.66);
   for(const actor of Object.values(cast))truck.add(actor.base);
   const steel=0x334458,amber=0xffac25;
-  box(truck,0,-.1,-1.18,5.91,.2,5.78,steel).receiveShadow=true;
-  box(world,0,-.105,5.48,18,.2,7.55,0x535462).receiveShadow=true;
-  for(const side of [-1,1])box(truck,side*2.94,1.68,-1.18,.12,3.36,5.8,steel);
-  box(truck,0,1.68,-4.08,5.93,3.36,.12,steel);
+  // Keep the opener's brushed steel grain right down at the can's eye level.
+  const panels=[
+    box(truck,0,-.1,-1.18,5.91,.2,5.78,steel),
+    box(world,0,-.105,5.48,18,.2,7.55,0x535462),
+    box(truck,0,1.68,-4.08,5.93,3.36,.12,steel),
+  ];
+  for(const side of [-1,1])panels.push(box(truck,side*2.94,1.68,-1.18,.12,3.36,5.8,steel));
+  for(const panel of panels)panel.receiveShadow=true;
+  if(pass>=4){
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=768;
+    surface(canvas.getContext("2d"),"steel");
+    const map=own(new T.CanvasTexture(canvas));
+    map.colorSpace=T.SRGBColorSpace;
+    map.anisotropy=8;
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.repeat.set(2,2);
+    for(const {material} of panels)Object.assign(material,{
+      map,roughnessMap:map,roughness:.64,metalness:.32,bumpMap:map,bumpScale:.002,
+    });
+  }
   if(pass===1)box(door,0,1.68,0,5.8,3.36,.078,steel);
   const scanner=group(truck);
   if(pass===1)box(scanner,0,.72,-.42,.115,1.44,.11,steel);
@@ -49,6 +67,13 @@ function build({world,own,group,box,cast,pass,signal}){
     box(truck,0,3.51,1.63,6.32,.45,.31,steel);
   }
   return {ready,
+    lighting({fill,lamp,key,back}){
+      fill.intensity=.87;
+      key.intensity=2.24;
+      lamp.position.set(.55,3,-.24);
+      lamp.color.setHex(0xffdfa4);
+      back.color.setHex(0x9ecaff);
+    },
     poses:s=>({
       player:[-1.31,-2.57,Math.PI,0],karen:[1.34,-2.89,Math.PI,0],
       wayne:[1.57,-.47,Math.PI,s.check-.049*s.tap],kevin:[-1.48,s.z,Math.PI,s.duck+.028*s.rattle],

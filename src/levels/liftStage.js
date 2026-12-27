@@ -48,6 +48,13 @@ function build(kit,{replay,reducedMotion}){
   return {
     ready:Promise.all([act?.ready,storm.ready]),
     dispose(){storm.dispose();act?.dispose();set.dispose();},
+    lighting({key,lamp,fill}){
+      // Cool cab light keeps the red/green call switch legible against Karen.
+      key.color.setHex(0xffead5);
+      lamp.color.setHex(0xc0deff);
+      lamp.position.set(-.52,3.52,-1.12);
+      fill.intensity=1.04;
+    },
     poses(s){
       if(s.roof){
         const z=s.elapsed*1.71;
@@ -71,8 +78,11 @@ function build(kit,{replay,reducedMotion}){
       storm.pose(s);
       act?.pose(s);
       set.update({...s.elevator,emergencyLit:s.t>=18?s.close>.8:s.elevator.emergencyLit,doorOpen:s.t<2.8?Math.min(1,s.elevator.doorOpen*3.2):s.elevator.doorOpen,cabShakeY:0});
+      // Warm spill from the restricted floor follows the opening, then dies
+      // away as the lift shuts. The press holds still throughout.
+      rim.color.setHex(hall.visible?0xffb35e:0x95eeff);
       rim.position.set(.26,3.42,s.roof?2:hall.visible?-5.14:1.82);
-      rim.intensity=pass<3?0:s.roof?s.elevator.lightning*76:hall.visible?6:7;
+      rim.intensity=pass<3?0:s.roof?s.elevator.lightning*76:hall.visible?10*s.elevator.doorOpen:9;
     }
   };
 }

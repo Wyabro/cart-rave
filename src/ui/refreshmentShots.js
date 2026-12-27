@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 
 export const refreshmentLines={
   PP07_GARY_01:"Refreshments are provided for qualifying employees.",
@@ -42,15 +43,16 @@ export function directRefreshments(steady=false,flashes=true){
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const p=steady?0:c.push;
     let camera=[-5.75,1.7,1.62,-.17,1.42,1.16,38];
-    if(t>=1.05)camera=[-4.86+p*.29,1.61,1.72,-.21,1.44,1.13,43];
+    if(t>=1.05)camera=[-4.98+p*.35,1.61,1.72,-.21,1.38,1.28,43];
     if(t>=4)camera=[-.55,1.51,-.59,-3.48,1.21,-.65,32];
     if(t>=4.43)camera=[-3.97,1.95,-2.38,-.68,1.25,-1.3,43];
     if(t>=6.8)camera=[-.82,1.34,-1.04,.48,1.19,-1.06,27];
+    if(!steady&&t>=6.8&&t<8)camera=creep(camera,(t-6.8)/.84,.086);
     if(t>=8)camera=[-.45,1.52,-.24,-3.38,1.25,-.65,29];
     if(t>=8.78)camera=[-.68,1.43,-.97,2.17,1.32,-.34,31];
-    if(t>=9.69)camera=[.43,1.58,.34,2.1,1.41,.41,36];
+    if(t>=9.69)camera=[.43,1.58,.34,2.1,1.41,.44,33];
     if(t>=10.55)camera=[1.02,1.15,.84,-2.97+(steady?0:c.drift*.88),1.03,-.47,37];
-    return {...pose,t,id:beat.id,elapsed:t-beat.startSec,camera,light:0,sip:0,
+    return {...pose,t,id:beat.id,elapsed:t-beat.startSec,camera,light:0,sip:0,steady,
       blue:flashes?Math.sin(c.sweep*Math.PI):0};
   }
   return {renderAt,dispose:()=>timeline.kill()};

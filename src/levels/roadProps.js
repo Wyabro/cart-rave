@@ -281,7 +281,7 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
       beam.visible=crossing>0;
       beam.castShadow=false;
       beam.material.opacity=.42*crossing;
-      glow.intensity=pass>=3?.195*crossing:0;
+      glow.intensity=pass>=3?.31*crossing:0;
       emitter.material.emissive.setHex(s.t<7.5?0xde2032:0x37ff75);
       flip.rotation.x=Math.PI*s.flip;
       pilot.material.emissive.setHex(s.tally===47?0x37ff75:0xf16c13);
@@ -292,9 +292,9 @@ export function roadProps({world,truck,scanner,own,group,box,cast,pass}){
       tickEnd.visible=tickEnd.scale.x>0;
       loose.rotation.z=.33*s.rattle;
       if(pass>=3){
-        bayLight.intensity=9+1.24*s.door;
+        bayLight.intensity=7.5+1.24*s.door;
         rim.position.set(-1.18,2.38,2.79);
-        rim.intensity=3.23*s.door;
+        rim.intensity=4.36*s.door;
       }
     }
   };

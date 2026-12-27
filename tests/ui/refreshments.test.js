@@ -27,6 +27,9 @@ it.each([[false,true],[false,false],[true,false]])("seeks the tray and focus in 
     expect(at(frame/30).camera).toEqual(at(4.43).camera);
   }
   expect(at(6.8).camera).not.toEqual(at(4.43).camera);
+  if(steady)expect(at(6.8).camera).toEqual(at(7.99).camera);
+  else expect(at(6.8).camera[0]).toBeLessThan(at(7.99).camera[0]);
+  expect(at(7.7).camera).toEqual(at(7.99).camera);
   expect(at(5.54).serve).toBeGreaterThan(0);
   expect(at(5.26).tray).toBeCloseTo(steady?0:-.058);
   expect(at(5.56).tray).toBeCloseTo(steady?0:.024);

@@ -55,6 +55,17 @@ it("rolls one can through the reader before Wayne signs off",()=>{
   stage.dispose();
 });
 
+it("tracks Kevin in normal playback and locks the full frame in steady mode",()=>{
+  const stage=directRoad(),steady=directRoad(true);
+  for(const [start,end] of [[2.54,3.99],[9.87,11.22]]){
+    expect(stage.renderAt(start).camera).not.toEqual(stage.renderAt(end).camera);
+    const fixed=steady.renderAt(start).camera;
+    for(let t=start;t<=end;t+=1/24)expect(steady.renderAt(t).camera).toEqual(fixed);
+  }
+  stage.dispose();
+  steady.dispose();
+});
+
 it("uses Wayne's recorded line and a silent reveal",()=>{
   const stage=directRoad(),script=readFileSync("docs/planning/produce-problems-screenplay.md","utf8");
   let time=0;
