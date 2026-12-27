@@ -207,10 +207,10 @@ function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
   return { forward, turn: move.turn };
 }
 
-function nextAiDecisionMs(now, personality) {
+function nextAiDecisionMs(now, personality, scale = 1) {
   const min = personality?.decisionIntervalMin ?? 300;
   const max = personality?.decisionIntervalMax ?? 800;
-  const interval = min + Math.random() * (max - min);
+  const interval = (min + Math.random() * (max - min)) * scale;
   // A bag can change hands and reach checkout within a single patrol interval.
   if (!_aiDeliveryTarget) return now + interval;
   const difficulty = getActiveAiDifficulty();
@@ -280,7 +280,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
     cart.aiDriveIntent = cart.aiTarget.aiDriveIntent ?? "patrol";
     const pcfg = cart.aiPersonality;
-    cart.aiNextDecisionMs = nextAiDecisionMs(now, pcfg);
+    cart.aiNextDecisionMs = nextAiDecisionMs(now, pcfg, cart.cupDecisionScale);
     const minG = pcfg?.steerGainMin ?? 1.0;
     const maxG = pcfg?.steerGainMax ?? 1.5;
     cart.aiSteerGain = minG + Math.random() * (maxG - minG);

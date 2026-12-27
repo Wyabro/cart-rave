@@ -10,7 +10,7 @@ const BOOST_HOLD_STEPS = 80;
  * Stand-in for the local driver. It chases the nearest rival and boosts often, so the
  * bots see a moving target, get rammed and get offered shoves. It ignores the edges.
  */
-function chaseNearest(carts, local, step) {
+export function chaseNearest(carts, local, step) {
   const idle = { forward: 0, turn: 0, boostHeld: false };
   if (!local?.body || local.respawnAtMs != null) return idle;
   const p = local.body.translation();
