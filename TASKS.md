@@ -20,7 +20,7 @@ Complete the Chapter 1 test before resuming the numbered Steam order. Start the 
 
 | Order | Owner and task | What closes it |
 |---|---|---|
-| 1 | CH1-W3 · Review | Labels, lighting, Locker focus, difficulty persistence and prop resets passed. Follow PT2-ROOM and PT2-MENU. Recheck reduced motion and remaining room states on a candidate. |
+| 1 | CH1-W3 · Review | Labels, lighting, Locker focus, difficulty persistence and prop resets passed. Follow PT2-ROOM and PT2-MENU. The independent CH1-BUILD check below covers reduced motion and staged Chapter 1 room states. Repeat on the chosen Windows candidate. |
 | 2 | [CH1-W4](docs/planning/shift-cups-work.md#ch1-w4) · Review | Wyatt understood stealing and banking. Address the Match 5 freeze, repeated hits near checkout and passive ring behavior. First-time teaching checks remain open. |
 | 3 | [CH1-W5](docs/planning/shift-cups-work.md#ch1-w5) · Review | Wyatt beat Gary and liked the Part-Time fight, transformation and ending. Perfect Attendance visible. Keep other difficulties, camera comfort, checkpoint paths and the banana stamp open. |
 | 4 | [CH1-CUT](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) · Review | Audio replay, Gary’s badge, Kevin’s imitation and both Identity Theft rewards passed. Check remaining skips, subtitle and reduced-motion coverage and Freight Elevator. Keep Chapter 2 notes separate. |
@@ -31,6 +31,8 @@ Complete the Chapter 1 test before resuming the numbered Steam order. Start the 
 Prepare hardware now. Repeat affected checks after a build change. No external sessions scheduled. Use the [current Windows manifest](docs/planning/windows-playtest.md#start-here) for local testing. Keep earlier packages for comparison.
 
 ### Current work
+
+**CH1-BUILD · Independent room check · Review · Codex.** Outcome | Switching reduced motion now updates the camera, idle gestures, lighting and Free Drive without resetting a visit. Owned files | breakRoomScreen, breakRoomView, breakRoom, breakRoomDrive and their regression tests. Invariants | No save, scoring or match changes. Proof | Chrome `CcNx7tjX` kept gliding after the switch. Three regression tests failed before the fix. Ten disposable scenarios passed on `BCDwDkny`, including failed qualification, Gary’s checkpoint and victory. Those last two and the live switch passed again on `Dz5VuJy2` over `123c87e8`. All 4,857 tests passed with three workers. Health and four replays passed separately after restoring the worktree’s local skill mirror. Independent code review passed. See `.diag-captures/megacook-ch1-room/.diag-captures/room-proof/`. Both Storerooms drives passed. Repeat frame gaps of 239 ms High and 104 ms Ultra remain open under GFX-ROOM. Keep the Chapter 1 freeze and human checks open.
 
 [Integration evidence through 2d65cb53](docs/planning/windows-integration.md) covers the chapter, sound, arena art, bot behavior, replays, performance and Windows changes. Keep listening and visual verdicts open unless the individual record says Wyatt approved them.
 

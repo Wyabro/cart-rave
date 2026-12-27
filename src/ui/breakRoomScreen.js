@@ -17,6 +17,7 @@ const stations = [
 const positions = ["1ST", "2ND", "3RD", "4TH"];
 
 function getRoomProgress(model) {
+  const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const places = model.matches.map(m => m.place).filter(Boolean);
   const next = model.matches.findIndex(m => m.available && !m.place);
   const player = model.rows.findIndex(r => r.id === "player");
@@ -28,7 +29,8 @@ function getRoomProgress(model) {
     chapter: model.chapter ?? 1, earlDefeated: (model.earl?.wins ?? 0) > 0,
     // Gary and the championship endings are separate campaign milestones.
     champion: model.champion === true, secretWin: model.secretWin === true,
-    reducedMotion: !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
+    // The same room and drive stay mounted when the system preference changes.
+    get reducedMotion() { return !!motion?.matches; },
     flashes: settingsStore.getState().impactFlashesEnabled,
   };
 }

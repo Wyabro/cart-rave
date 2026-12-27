@@ -222,6 +222,29 @@ describe("Employee break room", () => {
     room.dispose();
   });
 
+  it("stops a brownout and moving fixtures when motion changes mid-visit", () => {
+    const progress = { reducedMotion: false, flashes: true };
+    const room = buildBreakRoom(progress);
+    const find = name => room.scene.getObjectByName(name);
+    try {
+      room.update(.016, 6.3);
+      expect(find("Old fluorescent").intensity).toBeCloseTo(8);
+      progress.reducedMotion = true;
+      room.update(.016, 6.31, true, true);
+      expect(find("Old fluorescent").intensity).toBe(14);
+      expect(find("Fridge door").position.y).toBe(-1);
+      expect(find("Microwave steam").visible).toBe(false);
+      expect(find("Cart return").position.x).toBe(-.88);
+      room.update(.016, 7.65);
+      expect(find("Foil sparks").visible).toBe(false);
+      expect(find("Cart return").position.x).toBe(-.88);
+      progress.reducedMotion = false;
+      room.update(.016, 7.7);
+      expect(find("Cart return").position.x).not.toBe(-.88);
+      expect(find("Foil sparks").visible).toBe(true);
+    } finally { room.dispose(); }
+  });
+
   it("passes the window, then leaves it clear without affecting the lights when flashes are off", () => {
     const room = buildBreakRoom({ flashes: false });
     const train = room.scene.getObjectByName("Cart return");
