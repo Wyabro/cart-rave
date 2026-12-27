@@ -6,11 +6,15 @@
  * behind a moving camera. Here the last picture is read with a sharper filter and
  * always checked against the new frame. Jitter, buffers and reprojection are Three.js's.
  */
+import { Vector2 } from "three";
 import TAAUNode from "three/examples/jsm/tsl/display/TAAUNode.js";
 import { clipAABB, flickerReduction, sampleCurrentDepth } from "three/examples/jsm/tsl/utils/TAAUtils.js";
 import {
   context, exp, float, Fn, ivec2, luminance, max, min, mix, OnAfterRenderPipeline, OnBeforeRenderPipeline, safeHalfFloat, uv, vec2, vec4,
 } from "three/tsl";
+import { sceneScale } from "./sceneScale.js";
+
+const _drawingSize = new Vector2();
 
 const node = (/** @type {any} */ value) => value;
 
@@ -58,6 +62,11 @@ class SceneUpscaler extends Base {
     super(color, depth, velocity, camera);
   }
 
+  clearViewOffset() {
+    super.clearViewOffset();
+    this._jitterOffset.value.set(0, 0);
+  }
+
   setup(builder) {
     this.depthNode.build(builder);
     this.velocityNode.build(builder);
@@ -67,7 +76,13 @@ class SceneUpscaler extends Base {
     if (builder.renderPipeline && !renderPipelineState.viewOffsetOwner) {
       renderPipelineState.viewOffsetOwner = this;
       OnBeforeRenderPipeline(() => {
-        const { width, height } = (this.beautyNode.isRTTNode ? this.beautyNode : this.beautyNode.passNode).renderTarget;
+        // Compute current-frame input dimensions directly rather than reading
+        // beautyNode.renderTarget, which is only resized later in updateBefore().
+        builder.renderer.getDrawingBufferSize(_drawingSize);
+        const scale = Number.isFinite(sceneScale.value) && sceneScale.value > 0 ? sceneScale.value : 1;
+        const width = Math.floor(_drawingSize.x * scale);
+        const height = Math.floor(_drawingSize.y * scale);
+        if (width < 1 || height < 1) return;
         this.setViewOffset(width, height);
       });
       OnAfterRenderPipeline(() => { this.clearViewOffset(); });
@@ -139,7 +154,7 @@ class SceneUpscaler extends Base {
     this._resolveMaterial.contextNode = shared;
     this._resolveMaterial.fragmentNode = resolve();
     this._seedMaterial.contextNode = shared;
-    this._seedMaterial.fragmentNode = this.beautyNode.sample(uv());
+    this._seedMaterial.fragmentNode = safeHalfFloat(this.beautyNode.sample(uv()));
     return this._textureNode;
   }
 }

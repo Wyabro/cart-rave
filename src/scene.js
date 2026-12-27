@@ -1412,9 +1412,11 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
     // * the watchdog's below-LOW relief valve (run-6); the software long-edge cap folds
     // * in here too so a tier re-apply can't undo the potato floor.
+    const w = window.innerWidth;
+    const h = window.innerHeight;
     const upscaler = /** @type {any} */ (composer);
     const { pixelRatio, sceneScale } = renderResolution(
-      window.innerWidth, window.innerHeight, Boolean(upscaler?.upscales), softwareRendererActive, knobs,
+      w, h, Boolean(upscaler?.upscales), softwareRendererActive, knobs,
     );
     renderer.setPixelRatio(pixelRatio);
     upscaler?.setSceneScale?.(sceneScale);
@@ -1425,7 +1427,13 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
       // * auto-quality watchdog) never actually shrank the bloom/scene buffers.
       // * setPixelRatio() re-runs setSize internally with the new ratio.
       composer.setPixelRatio(pixelRatio);
-      composer.setSize(window.innerWidth, window.innerHeight);
+      if (w >= 1 && h >= 1) {
+        composer.setSize(w, h);
+        const tracked = /** @type {{ _crW?: number, _crH?: number, _crPr?: number }} */ (/** @type {unknown} */ (renderer));
+        tracked._crW = w;
+        tracked._crH = h;
+        tracked._crPr = pixelRatio;
+      }
     }
     // * Screen-space AA at high DPR is a full-screen cost for almost no gain (pixels already
     // * dense). High tiers use MSAA below that density; Medium keeps FXAA.
@@ -1433,12 +1441,12 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
     applyComposerMsaa(composer, aa.msaaSamples);
     if (fxaaPass) {
       fxaaPass.enabled = aa.fxaa;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      fxaaPass.material.uniforms.resolution.value.set(
-        1 / (w * pixelRatio),
-        1 / (h * pixelRatio),
-      );
+      if (w >= 1 && h >= 1) {
+        fxaaPass.material.uniforms.resolution.value.set(
+          1 / (w * pixelRatio),
+          1 / (h * pixelRatio),
+        );
+      }
     }
   } else if (fxaaPass) {
     fxaaPass.enabled = knobs.fxaa;

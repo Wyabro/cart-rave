@@ -2446,8 +2446,23 @@ function replayHostCollisionFx(msg, callbacks) {
   if (markPresentationEid(seenCollisionPresentationEids, msg.eid, nowFx)) return;
   const slotA = Number.isFinite(msg.slotA) ? msg.slotA : -1;
   const rammerSlot = Number.isFinite(msg.rammerSlot) ? msg.rammerSlot : undefined;
+  const carts = getAllCarts();
   if (!msg.presentationOnly && rammerSlot >= 0 && rammerSlot === strictSlotIndexForConn(youConnId) && Number.isInteger(msg.slotB)
-      && GameState.getRoundState().phase === "running") noteHit(slotB, Boolean(msg.isBoosting), nowFx, intensity);
+      && GameState.getRoundState().phase === "running") {
+    const rammerCart = carts?.[rammerSlot];
+    // On head-on clashes, msg.isBoosting is clashBoosted (either cart boosting)
+    // for impact FX; keep local HUD credit tied to whether this guest was boosting.
+    const rammerBoosting = msg.clash
+      ? Boolean(
+        msg.isBoosting && (
+          rammerCart?.isRamBoosting
+          || (Number(rammerCart?.ramBoostActiveUntilMs) || 0) > nowFx
+          || (Number(rammerCart?._boostContactUntil) || 0) > nowFx
+        ),
+      )
+      : Boolean(msg.isBoosting);
+    noteHit(slotB, rammerBoosting, nowFx, intensity);
+  }
   const pairKey = collisionFxPairKey(
     slotA,
     slotB,
@@ -2461,8 +2476,6 @@ function replayHostCollisionFx(msg, callbacks) {
       if (nowFx - t > 1000) recentHostCollisionFxByPair.delete(k);
     }
   }
-
-  const carts = getAllCarts();
 
   if (slotB === -1) {
     callbacks.playFloorImpactRef(intensity);

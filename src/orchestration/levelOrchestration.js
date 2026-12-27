@@ -188,9 +188,11 @@ export function createLevelOrchestration(deps) {
     if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
     // A live High/Medium change can change the arena's default bloom mode.
     const bloomLevel = bloomPass?.userData?.bloomLevelId;
-    // Keep the loaded arena's grade and static capture on an automatic
-    // High-lite step. Switching either would invalidate live shaders.
-    const liveDrop = getSessionQualityTierOverride() === "high-lite";
+    // Keep the loaded arena's bloom pipeline and static capture on automatic
+    // session downgrades (High-lite / Medium). Switching either mid-match
+    // would invalidate live shaders and stall WebGPU pipeline compilation.
+    const sessionOverride = getSessionQualityTierOverride();
+    const liveDrop = sessionOverride === "high-lite" || sessionOverride === "medium";
     if (!liveDrop && bloomLevel && getDebugParams().bloomPipe === "auto") {
       setBloomPipeline({ composer, bloomPass, outputPass }, "auto", { levelId: bloomLevel });
     }
@@ -551,6 +553,7 @@ export function createLevelOrchestration(deps) {
     // mirror goes away. Compile the solid variant alongside the live one.
     const warmSolidFloor = forPlay && myLevelId === "classicRecord" && getQualityKnobs().reflector
       && setReflectorVisible && recordMesh ? () => {
+        if (!getQualityKnobs().reflector) return;
         try {
           setReflectorVisible(false);
           if (compileInParallel) renderView();
@@ -558,7 +561,7 @@ export function createLevelOrchestration(deps) {
           // a second program. Avoid traversing all its children again.
           else renderer.compile(new THREE.Mesh(recordMesh.geometry, recordMesh.material), camera, scene);
         } finally {
-          setReflectorVisible(true);
+          setReflectorVisible(getQualityKnobs().reflector);
         }
       } : null;
     /** @param {{ position: THREE.Vector3Like, lookAt: THREE.Vector3Like }} pose @param {() => void} render */
@@ -877,7 +880,7 @@ export function createLevelOrchestration(deps) {
           // The draws run before this returns, so the props go away again below
           // before any frame can show them.
           if (warmSolidFloor) draws.push(warmSolidFloor);
-          if (forPlay && composer?.upscales) draws.push(composer.warmUpscaler);
+          if (forPlay && !isComposerBypassActive() && composer?.upscales) draws.push(composer.warmUpscaler);
           compiling = composer.compilePipelines(draws);
         } else {
           mark(`warm.render.default${warmTag}`, renderDefault);

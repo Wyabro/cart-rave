@@ -4,10 +4,10 @@ import { CART_COLORS } from "../../../shared/palette.js";
 import { initRapier, RAPIER } from "../../physics/rapierInstance.js";
 import { createRendererAsync, createScene, createComposer, setupSceneEnvironment, updateViewport, applyArcadeColorGrade } from "../../scene.js";
 import { loadLevel } from "../../levels/index.js";
-import { createCart, resetCartTransientState } from "../../entities.js";
+import { createCart, resetCartTransientState, disposeCartMeshResources } from "../../entities.js";
 import { prefetchRaveGltf, isRaveGltfSourceReady } from "../../carts/cartRaveGltf.js";
 import { updateCartVisuals } from "../../carts/cart.js";
-import { updateCartContactShadow } from "../../contactShadows.js";
+import { updateCartContactShadow, disposeContactShadow } from "../../contactShadows.js";
 import { runFixedPhysicsStep } from "../../simulation.js";
 import { setupInput, getAxis, getActiveGamepad, setupTouchControls, setTouchControlsVisible, setInputMode } from "../../input.js";
 import { flashBoostActivate, flashBoostCancel } from "../../touchControls.js";
@@ -88,31 +88,82 @@ function place(cart, x, z, yaw) {
 async function start() {
   const scene = createScene();
   const camera = new T.PerspectiveCamera(59, innerWidth / innerHeight, .1, 1000);
-  const [renderer] = await Promise.all([createRendererAsync(canvas), initRapier(), prefetchRaveGltf()]);
+  let unloaded = false;
+  let disposed = false;
+  let frameId = 0;
+  let renderer, world, eventQueue, level, composer, course, wheelSwap, carts, bot, resize;
+  addEventListener("pagehide", event => {
+    cancelAnimationFrame(frameId);
+    sounds.forEach(sound => sound.pause());
+    if (event.persisted) return;
+    unloaded = true;
+    if (disposed) return;
+    disposed = true;
+    if (resize) removeEventListener("resize", resize);
+    if (bot) disposeCupActor(bot);
+    clearCheckoutVisuals();
+    if (course) course.dispose();
+    if (wheelSwap) wheelSwap.dispose();
+    if (carts) {
+      for (const cart of carts) {
+        if (cart.mesh) {
+          scene.remove(cart.mesh);
+          disposeCartMeshResources(cart.mesh, cart._materialCache);
+        }
+        if (cart.contactShadow) {
+          scene.remove(cart.contactShadow);
+          disposeContactShadow(cart.contactShadow);
+        }
+      }
+    }
+    if (level) level.dispose();
+    composer?.dispose?.();
+    scene.environment?.dispose?.();
+    eventQueue?.free();
+    world?.free();
+    renderer?.dispose();
+  });
+
+  [renderer] = await Promise.all([createRendererAsync(canvas), initRapier(), prefetchRaveGltf()]);
+  if (unloaded) {
+    renderer.dispose();
+    return;
+  }
   if (!isRaveGltfSourceReady()) throw Error("Cart model unavailable");
   setupSceneEnvironment(renderer, scene);
-  const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
+  world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
   const dt = world.timestep = CONFIG.fixedTimeStep;
-  const eventQueue = new RAPIER.EventQueue(true);
-  const level = await loadLevel("zanzibar", scene, world, CONFIG);
-  const { composer, bloomPass, arcadePass, fxaaPass } = createComposer(renderer, scene, camera);
+  eventQueue = new RAPIER.EventQueue(true);
+  level = await loadLevel("zanzibar", scene, world, CONFIG);
+  if (unloaded) {
+    level.dispose();
+    scene.environment?.dispose?.();
+    eventQueue.free();
+    world.free();
+    renderer.dispose();
+    return;
+  }
+  const comp = createComposer(renderer, scene, camera);
+  composer = comp.composer;
+  const { bloomPass, arcadePass, fxaaPass } = comp;
   applyArcadeColorGrade(arcadePass, "zanzibar");
-  const resize = () => updateViewport(renderer, camera, composer, arcadePass, fxaaPass, bloomPass);
+  resize = () => updateViewport(renderer, camera, composer, arcadePass, fxaaPass, bloomPass);
   resize();
   addEventListener("resize", resize);
 
-  const course = createCourse(scene);
+  course = createCourse(scene);
   const remoteInputs = new Map();
   const look = loadPlayerCustomization();
   // Kevin arrives in his own paint and copies the player's after the ram lesson.
   const kevinHex = look.hex === CART_COLORS.blue.hex ? CART_COLORS.green.hex : CART_COLORS.blue.hex;
-  const carts = [look.hex, kevinHex].map((color, slotIndex) => createCart({
+  carts = [look.hex, kevinHex].map((color, slotIndex) => createCart({
     scene, world, color, slotIndex, themeId: "rave", label: slotIndex ? "KEVIN" : "YOU",
     sunglassesStyle: slotIndex ? "blueMirror" : look.sunglassesStyle,
     spawn: { x: 14, y: .5, z: 18 - slotIndex * 22 }, spawnYaw: 0,
   }));
-  const [player, bot] = carts;
-  const wheelSwap = createWheelSwap(bot);
+  const [player, botCart] = carts;
+  bot = botCart;
+  wheelSwap = createWheelSwap(bot);
   player.driftEnabled = true;
   paint(player, look.hex, look.pattern);
   let script = createCoachScript();
@@ -330,24 +381,11 @@ async function start() {
   draw(0);
   byId("loading").hidden = true;
   document.querySelector("main").hidden = false;
-  let frameId = requestAnimationFrame(frame);
+  frameId = requestAnimationFrame(frame);
   addEventListener("pageshow", event => {
     if (!event.persisted) return;
     last = performance.now();
     frameId = requestAnimationFrame(frame);
-  });
-  addEventListener("pagehide", event => {
-    cancelAnimationFrame(frameId);
-    sounds.forEach(sound => sound.pause());
-    if (event.persisted) return;
-    disposeCupActor(bot);
-    clearCheckoutVisuals();
-    course.dispose();
-    wheelSwap.dispose();
-    level.dispose();
-    eventQueue.free();
-    world.free();
-    renderer.dispose();
   });
 }
 

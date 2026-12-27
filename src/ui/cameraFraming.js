@@ -8,7 +8,7 @@
 import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
 import { updateViewport as updateSceneViewport, isSoftwareRendererActive } from "../scene.js";
-import { effectivePixelRatio, renderResolution } from "../utils/qualityTiers.js";
+import { renderResolution } from "../utils/qualityTiers.js";
 
 /**
  * @param {{
@@ -36,6 +36,7 @@ export function createCameraFraming({
   let lastW = 0;
   let lastH = 0;
   let lastPixelRatio = 0;
+  let lastSceneScale = 0;
   /** @type {number | null} */
   let viewportRaf = null;
 
@@ -55,25 +56,33 @@ export function createCameraFraming({
   function updateViewport() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (w < 1 || h < 1) return;
     // * Tier pixel-ratio cap must win here too — this runs at boot and on every
     // * resize, and a hardcoded min(dpr, 2) silently overrode LOW's cap of 1 on
     // * exactly the machines the tier system exists to save. renderScale (LOW 0.75,
     // * sub-native buffer) folds in for the same reason — a resize must not undo it.
-    // * effectivePixelRatio also re-applies the software-rasterizer long-edge cap so a
-    // * window resize on a no-GPU machine can't inflate the buffer back to megapixels.
-    const pixelRatio = effectivePixelRatio(w, h, isSoftwareRendererActive());
+    // * renderResolution also re-applies the software-rasterizer long-edge cap and
+    // * splits (pixelRatio, sceneScale) for the Ultra upscaler.
+    const output = renderResolution(w, h, Boolean(composer.upscales), isSoftwareRendererActive());
+    const livePr = typeof renderer?.getPixelRatio === "function" ? renderer.getPixelRatio() : output.pixelRatio;
 
     // * visualViewport.resize can fire many times per URL-bar animation with the
     // * same window.inner* size. Re-running setSize/composer RT rebuilds every
     // * tick hangs the main thread and can spam WebGLProgram info logs.
-    if (w === lastW && h === lastH && pixelRatio === lastPixelRatio) {
+    if (
+      w === lastW &&
+      h === lastH &&
+      output.pixelRatio === lastPixelRatio &&
+      output.sceneScale === lastSceneScale &&
+      livePr === output.pixelRatio
+    ) {
       return;
     }
     lastW = w;
     lastH = h;
-    lastPixelRatio = pixelRatio;
+    lastPixelRatio = output.pixelRatio;
+    lastSceneScale = output.sceneScale;
 
-    const output = renderResolution(w, h, Boolean(composer.upscales), isSoftwareRendererActive());
     renderer.setPixelRatio(output.pixelRatio);
     composer.setPixelRatio(output.pixelRatio);
     composer.setSceneScale?.(output.sceneScale);

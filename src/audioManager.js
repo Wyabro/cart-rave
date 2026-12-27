@@ -1358,6 +1358,16 @@ export function playSfx(key, sprite, options = {}) {
     // * preload:false Howls stay "unloaded" until load() — same trap as game music.
     // * Howler still returns a sound id when play() queues during load, so callers
     // * (announcer interrupt tracking) can stop/fade the instance.
+    // Ambient room passes like cartReturn fire automatically without a click;
+    // never queue them while loading or suspended, or Howler will burst after exit.
+    if (key === "cartReturn") {
+      if (sound.state() === "unloaded") {
+        sound.load();
+        return null;
+      }
+      if (sound.state() !== "loaded") return null;
+      if (Howler.ctx && Howler.ctx.state !== "running") return null;
+    }
     if (sound.state() === "unloaded") sound.load();
     // All four carts can hit the floor on the same tick. Use one thud at the
     // strongest level, without folding in wheel landings or cart-on-cart hits.
@@ -1789,6 +1799,14 @@ export function fadeOutSfx(key, id, ms = 90) {
   if (id == null) return;
   const sound = sfxRegistry[key];
   if (!sound) return;
+  // Do not schedule a fade on an already-ended Howler voice; recycling that
+  // Sound instance on the next play() would otherwise zero its _volume.
+  if (typeof sound.playing === "function" && !sound.playing(id)) {
+    if (typeof sound.state === "function" && sound.state() !== "loaded") {
+      try { sound.stop(id); } catch { /* already gone */ }
+    }
+    return;
+  }
   try {
     const vol = sound.volume(id);
     const currentVol = typeof vol === "number" ? vol : sound.volume();

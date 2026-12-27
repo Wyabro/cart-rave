@@ -728,7 +728,7 @@ export function resetCartTransientState(cart) {
  * @param {THREE.Object3D | null | undefined} mesh
  * @param {ReturnType<typeof buildCartMaterialCache> | null | undefined} materialCache
  */
-function disposeCartMeshResources(mesh, materialCache) {
+export function disposeCartMeshResources(mesh, materialCache) {
   if (!mesh) return;
   removeThemedBasketFromCart(mesh);
 

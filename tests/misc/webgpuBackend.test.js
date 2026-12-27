@@ -626,9 +626,53 @@ it("resets motion blur history on composer setSize and setPixelRatio", async () 
       composer.motionBlur.enabled = false;
       expect(composer.motionBlur.enabled).toBe(false);
       expect(composer.pipeline.outputNode).toBe(output);
+      // Stepping past "high" or clearing the session override detaches the kept +blur graph.
+      setSessionQualityTier("high-lite");
+      composer.motionBlur.enabled = false;
+      expect(composer.pipeline.outputNode).not.toBe(output);
     } finally {
       setSessionQualityTier(null);
     }
+  } finally {
+    composer.dispose();
+  }
+});
+
+it("keeps outputColorTransform false in display bloom mode and validates setSceneScale / setSize", async () => {
+  const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+  const renderer = {
+    toneMapping: THREE.AgXToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    getSize: size => size.set(1280, 720),
+    getDrawingBufferSize: size => size.set(1280, 720),
+    setSize: vi.fn(),
+    setPixelRatio: vi.fn(),
+  };
+  const { composer } = createWebGpuPipeline(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), {
+    width: 1280, height: 720, pixelRatio: 1, temporalAA: true, hdrBloom: false,
+    bloomCfg: { strength: 0.25, radius: 0.5, threshold: 0.8 },
+    bloomScale: 0.5, bloomStrengthMul: 1,
+    arcadeCfg: { aberration: 0, scanlineDensity: 0, vignette: 0 },
+  });
+  try {
+    expect(composer.pipeline.outputColorTransform).toBe(false);
+    const initialOutput = composer.pipeline.outputNode;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    composer.pipeline.render = vi.fn();
+    composer.render();
+    expect(composer.pipeline.outputNode).not.toBe(initialOutput);
+    expect(composer.pipeline.outputColorTransform).toBe(false);
+
+    // 0-dimension setSize is ignored; NaN / disabled upscales are rejected.
+    composer.setSize(0, 0);
+    expect(renderer.setSize).not.toHaveBeenCalled();
+    const beforeScale = composer.pipeline.outputNode;
+    composer.upscales = false;
+    composer.setSceneScale(0.6);
+    expect(composer.pipeline.outputNode).toBe(beforeScale);
+    composer.upscales = true;
+    composer.setSceneScale(Number.NaN);
+    expect(composer.pipeline.outputNode).toBe(beforeScale);
   } finally {
     composer.dispose();
   }

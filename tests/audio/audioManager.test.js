@@ -168,6 +168,7 @@ import {
   hasMaterializedGamePlaylist,
   setSfxPerVolume,
   getAudioDebugState,
+  fadeOutSfx,
 } from "../../src/audioManager.js";
 import { audioStore, AUDIO_VOLUME_MAX } from "../../src/stores/audioStore.js";
 import { CONFIG } from "../../src/config.js";
@@ -1400,5 +1401,22 @@ describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
     updateWheelRoll(8);
     expect(howl2.playCalls).toBe(1);
     updateWheelRoll(0);
+  });
+
+  it("skips fading already-ended voices and does not queue cartReturn while loading", () => {
+    registerSfx("cartReturn", ["cart-return.opus"], { preload: false });
+    const pass = MockHowl.instances.at(-1);
+    // Unloaded/loading ambient cartReturn must not queue into Howler.
+    expect(playSfx("cartReturn")).toBeNull();
+    expect(pass.playCalls).toBe(0);
+    pass.load();
+    const id = playSfx("cartReturn");
+    expect(id).toBe(1);
+    // Once ended naturally, fadeOutSfx must not schedule a fade on the recycled voice.
+    pass.stop(id);
+    const fadeSpy = vi.spyOn(pass, "fade");
+    fadeOutSfx("cartReturn", id, 40);
+    expect(fadeSpy).not.toHaveBeenCalled();
+    fadeSpy.mockRestore();
   });
 });

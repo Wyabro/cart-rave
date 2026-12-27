@@ -158,5 +158,10 @@ describe("Sundial training", () => {
     expect(pagehideBlock).toContain("clearCheckoutVisuals()");
     expect(pagehideBlock).toContain("course.dispose()");
     expect(pagehideBlock).toContain("wheelSwap.dispose()");
+    expect(pagehideBlock).toContain("composer?.dispose?.()");
+    expect(pagehideBlock).toContain("scene.environment?.dispose?.()");
+    expect(pagehideBlock).toContain("disposeCartMeshResources(");
+    expect(pagehideBlock).toContain("disposeContactShadow(");
+    expect(src).toContain("if (unloaded)");
   });
 });

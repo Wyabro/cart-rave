@@ -608,6 +608,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const graphs = new Map();
   let hdr = !!opts.hdrBloom;
   let fxaaEnabled = false;
+  let blurInGraph = false;
   let lastToneMapping = renderer.toneMapping;
   function disposeGraph(graph) {
     graph.edges?.dispose();
@@ -618,15 +619,10 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     if (renderer.toneMapping === lastToneMapping) return;
     lastToneMapping = renderer.toneMapping;
     for (const [key, graph] of graphs) {
-      if (!key.startsWith("hdr")) continue;
       disposeGraph(graph);
       graphs.delete(key);
     }
-    if (hdr) {
-      selectOutput(fxaaEnabled);
-    } else {
-      pipeline.needsUpdate = true;
-    }
+    selectOutput(fxaaEnabled);
   }
   function selectOutput(enabled) {
     if (temporal) enabled = false;
@@ -636,7 +632,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     if (blurEnabled) sceneBlur();
     if (!graph) {
       const finished = blurEnabled ? sceneBlur().output : upscaling ? upscaledScene() : litSceneColor;
-      const input = hdr ? finished : renderOutput(finished);
+      const input = hdr
+        ? finished
+        : renderOutput(finished, renderer.toneMapping, renderer.outputColorSpace);
       const glow = bloom(input, opts.bloomCfg.strength * opts.bloomStrengthMul, opts.bloomCfg.radius, opts.bloomCfg.threshold);
       if (hdr) glow.smoothWidth.value = opts.bloomCfg.smoothWidth ?? 0.01;
       const composite = input.add(glow.mul(uBloomEnabled));
@@ -664,7 +662,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled);
     }
     fxaaEnabled = enabled;
-    pipeline.outputColorTransform = !hdr;
+    blurInGraph = Boolean(blurEnabled);
+    pipeline.outputColorTransform = false;
     pipeline.outputNode = enabled ? graph.smooth : graph.plain;
     pipeline.needsUpdate = true;
   }
@@ -795,8 +794,17 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         return blurEnabled;
       },
       set enabled(v) {
-        if (Boolean(v) === blurEnabled) return;
-        blurEnabled = Boolean(v);
+        const next = Boolean(v);
+        if (next === blurEnabled) {
+          // If an earlier Ultra → High watchdog step kept the +blur graph alive at
+          // zero exposure, detach it once the session moves past that tier or the
+          // user explicitly disables motion blur.
+          if (!next && blurInGraph && getSessionQualityTierOverride() !== "high") {
+            selectOutput(fxaaEnabled);
+          }
+          return;
+        }
+        blurEnabled = next;
         blur?.state.reset();
         // The shader already bypasses every blur tap at zero exposure.
         // Keep the current output graph on the watchdog's Ultra → High step.
@@ -902,39 +910,45 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     warmUpscaler() {
       if (!composer.upscales || upscaler) return;
       const size = renderer.getSize(new THREE.Vector2());
+      if (size.x < 1 || size.y < 1) return;
+      const prevScale = sceneScale.value;
       try {
         renderer.setSize(128, 72, false);
         composer.setSceneScale(0.6);
         composer.render();
       } finally {
-        composer.setSceneScale(1);
+        composer.setSceneScale(prevScale);
         renderer.setSize(size.x, size.y, false);
       }
     },
     /** @param {number} scale Share of the output's width and height, up to 1. */
     setSceneScale(scale) {
-      if (!temporal || scale === sceneScale.value) return;
-      sceneScale.value = scale;
-      scenePass.setResolutionScale(scale);
-      if (lightingNode) lightingNode.resolutionScale = scale;
-      if (aoPass) aoPass.resolutionScale = 0.5 * scale;
-      upscalerReach.value = 96 * scale;
-      if (scale < 1) {
+      if (!composer.upscales || !Number.isFinite(scale)) return;
+      const clamped = Math.min(1, Math.max(0.25, scale));
+      if (clamped === sceneScale.value) return;
+      sceneScale.value = clamped;
+      scenePass.setResolutionScale(clamped);
+      if (lightingNode) lightingNode.resolutionScale = clamped;
+      if (aoPass) aoPass.resolutionScale = 0.5 * clamped;
+      upscalerReach.value = 96 * clamped;
+      if (clamped < 1) {
         upscaledScene();
-        upscalerInput.setResolutionScale(scale);
+        upscalerInput.setResolutionScale(clamped);
       }
-      if (upscaling === scale < 1) return;
-      upscaling = scale < 1;
+      if (upscaling === clamped < 1) return;
+      upscaling = clamped < 1;
       // A size change makes the next draw start from a fresh picture.
       (upscaling ? upscaler : temporal).setSize(1, 1);
       blur?.state.reset();
       selectOutput(fxaaEnabled);
     },
     setSize(w, h) {
+      if (w < 1 || h < 1) return;
       renderer.setSize(w, h);
       blur?.state.reset();
     },
     dispose() {
+      sceneScale.value = 1;
       pipeline.dispose();
       for (const graph of graphs.values()) {
         disposeGraph(graph);

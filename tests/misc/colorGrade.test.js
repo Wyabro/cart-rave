@@ -248,7 +248,7 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     for (const levelId of ["testArena", "slickrock", "lastCheckout"]) {
       setBloomPipeline(parts, "hdr", { levelId });
       expect(pipeline.outputNode).toBe(smooth);
-      expect(pipeline.outputColorTransform).toBe(true);
+      expect(pipeline.outputColorTransform).toBe(false);
     }
     composer.dispose();
   });
