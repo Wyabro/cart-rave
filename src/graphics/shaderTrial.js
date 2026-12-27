@@ -4,7 +4,7 @@ import { getQualityTier } from "../utils/qualityMode.js";
 // subset to isolate an effect. These comparisons never write to player settings.
 const selected = new URLSearchParams(globalThis.location?.search).get("shaders")?.split(",");
 
-/** @param {"materials" | "puddles" | "vinyl"} name */
+/** @param {"materials" | "puddles"} name */
 export function shaderTrial(name) {
   const tier = getQualityTier();
   return (tier === "high" || tier === "ultra") && (!selected || selected.includes(name));

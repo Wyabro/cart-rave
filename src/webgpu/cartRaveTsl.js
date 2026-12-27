@@ -791,7 +791,6 @@ export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
  *   colorHex: number,
  *   yOffset: number,
  *   vinylGain?: number,
- *   diffraction?: number,
  *   getExcludeRoots: () => THREE.Object3D[],
  *   cartReflections?: {begin: () => void, end: () => void},
  * }} opts
@@ -807,9 +806,8 @@ export function createRecordReflectorTsl(geo, opts) {
   const darkTint = new THREE.Color(opts.colorHex);
   const outerTint = darkTint.clone().lerp(new THREE.Color(0x3a2a54), 0.68);
   const vinylGain = uniform(opts.vinylGain ?? 1);
-  const diffraction = uniform(opts.diffraction ?? 0);
   const waveRadius = uniform(-1);
-  Object.assign(mat, { uniforms: { vinylGain, waveRadius, diffraction } });
+  Object.assign(mat, { uniforms: { vinylGain, waveRadius } });
   mat.colorNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
     const fresnel = pow(max(float(1.0).sub(ndv), float(1e-5)), float(2.2));
@@ -828,15 +826,8 @@ export function createRecordReflectorTsl(geo, opts) {
     const hue = mix(vec3(0.08, 0.6, 1), vec3(0.94, 0.08, 0.6), radial.x.mul(0.5).add(0.5));
     const distanceToWave = r.sub(waveRadius);
     const wave = exp(distanceToWave.mul(distanceToWave).mul(-.68)).mul(smoothstep(22.5, 25.8, r).oneMinus());
-    // Match the pressed vinyl sheen in createRecordReflector (arena.js).
-    const ray = eye.div(max(length(vec3(eye, cameraPosition.y)), 0.001)).add(vec2(0.28, -0.19));
-    const along = dot(ray, vec2(radial.y.negate(), radial.x));
-    const fan = exp(along.mul(along).mul(-9)).mul(smoothstep(0.34, 0.82, abs(dot(ray, radial))));
-    const sheen = mix(vec3(0.28, 0.22, 0.43), vec3(0.82, 0.85, 0.96), fan.mul(fan));
-    const grooves = outerMask.mul(smoothstep(23.8, 26.3, r).oneMinus());
-    const highlight = sheen.mul(fan).mul(grooves).mul(ridge.mul(0.36).add(0.105)).mul(vinylGain).mul(diffraction);
     return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain)
-      .add(hue.mul(gloss.mul(vinylGain).add(wave.mul(.16))).mul(outerMask)).add(highlight);
+      .add(hue.mul(gloss.mul(vinylGain).add(wave.mul(.16))).mul(outerMask));
   })();
 
   const mesh = new THREE.Mesh(geo, mat);
