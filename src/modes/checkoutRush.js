@@ -7,6 +7,8 @@ export const LEADER_STEAL_POINTS = 4;
 const PICKUP_RADIUS = 2.25;
 const SPILL_RADIUS = 2.65;
 const RESTOCK_SECONDS = 4;
+const EASY_CHASE_RANGE = 5;
+const EASY_REACTION_SECONDS = 1.2;
 // At 20 m/s the attacker covers 3.6 m from first contact to touchdown.
 export const DROP_SECONDS = 0.18;
 
@@ -55,11 +57,13 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
    *   receipt: {values: number[], points: number, time: number} | null,
    *   steal: {from: number, value: number | string, time: number, x: number, z: number} | null,
    *   delivered: boolean, atGate?: boolean, tollAt: number | null, load: number, pos: {x: number, y: number, z: number} | null,
-   *   vx: number, vz: number, message: string, until: number, cue: string
+   *   vx: number, vz: number, message: string, until: number, cue: string,
+   *   easyAttacker: number | null, easyRetryAt: number
    * }>} */
   const slots = Array.from({ length: 4 }, () => ({
     receipt: null, steal: null, delivered: false, atGate: false, tollAt: null,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
+    easyAttacker: null, easyRetryAt: 0,
   }));
   const cutoff = { x: 0, z: 0, intercept: true, targetSlot: -1 };
   const state = {
@@ -119,6 +123,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       if (++released === count) break;
     }
     slot.load -= released;
+    slot.easyRetryAt = state.time + EASY_REACTION_SECONDS;
     notify(slot, `SPILLED ${released}`, "spill");
     return released;
   }
@@ -150,13 +155,58 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     return points;
   }
 
+  // Within one short chase of the scanner, share one opportunity per carrier
+  // between target selection and boosts. Null leaves the open floor unrestricted.
+  function pickEasyAttacker(carts, carrier) {
+    if (!carrier.pos || distance2(carrier.pos, checkout) > (checkout.radius + EASY_CHASE_RANGE) ** 2) return null;
+    if (!carrier.load) return -1;
+    let nearest = -1;
+    let best = Infinity;
+    for (let i = 0; i < slots.length; i++) {
+      const bot = slots[i];
+      const cart = carts[i];
+      if (!cart?.aiPersonality || !bot.pos || bot.load || cart.aiDriveIntent === "escape" || cart.aiDriveIntent === "recover") continue;
+      const d = distance2(bot.pos, carrier.pos);
+      // Don't hand off a close attack just because another cart edges ahead.
+      if (i === carrier.easyAttacker && d <= EASY_CHASE_RANGE ** 2) return i;
+      if (d < best) {
+        nearest = i;
+        best = d;
+      }
+    }
+    return nearest;
+  }
+
+  function allowsEasyAttack(index, carrier) {
+    return carrier.easyAttacker == null || (carrier.easyAttacker === index && state.time >= carrier.easyRetryAt);
+  }
+
   // Send one nearby bot across an incoming delivery. Prefer the leader,
   // but stay in the fight when another cart offers a closer steal.
   function assignChase(carts, scores, difficulty) {
     const previous = state.chaser;
     const lastCarrier = state.pursued;
     state.chaser = state.pursued = -1;
-    if (!scores || difficulty === "easy") return;
+    if (difficulty === "easy") {
+      for (const carrier of slots) carrier.easyAttacker = pickEasyAttacker(carts, carrier);
+      // An Easy bot can still be driving toward a goal chosen before the approach or spill.
+      for (let i = 0; i < slots.length; i++) {
+        const bot = carts?.[i];
+        if (!bot?.aiPersonality) continue;
+        const locked = slots[bot.npcBoostChargeTargetSlotIndex];
+        if (bot.isChargingBoost && locked && !allowsEasyAttack(i, locked)) {
+          // A lost target makes resolveNpcChargeHold cancel without firing.
+          // Null would bypass the charge handler and allow a release burst.
+          bot.npcBoostChargeTargetSlotIndex = -1;
+        }
+        const carrier = slots[bot.aiTarget?.targetSlot];
+        if (bot.aiDriveIntent === "chase" && carrier && !allowsEasyAttack(i, carrier)) {
+          bot.aiNextDecisionMs = 0;
+        }
+      }
+      return;
+    }
+    if (!scores) return;
     const top = Math.max(scores[0], scores[1], scores[2], scores[3]);
     const hard = difficulty === "hard";
     let best = Infinity;
@@ -204,7 +254,9 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   function canRamBoost(index, victim, difficulty) {
     const load = slots[index]?.load;
     if (index === victim || !(slots[victim]?.load > 0)) return false;
-    if (difficulty === "easy") return load === 0 && slots[victim].load === BAG_LIMIT;
+    if (difficulty === "easy") {
+      return load === 0 && slots[victim].load === BAG_LIMIT && allowsEasyAttack(index, slots[victim]);
+    }
     if (index === state.chaser) return victim === state.pursued && load <= 1;
     return load === 0 || (difficulty === "hard" && load === 1 && slots[victim].load >= 2);
   }
@@ -230,7 +282,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     const easy = difficulty === "easy";
     const hard = difficulty === "hard";
     if (!easy && index === state.chaser && slots[state.pursued]?.load) return cutoff;
-    const reaction = easy ? 1.2 : hard ? 0 : 0.35;
+    const reaction = easy ? EASY_REACTION_SECONDS : hard ? 0 : 0.35;
     const hunter = personality === "aggressor" || personality === "lurker";
     const toBank = Math.sqrt(distance2(slot.pos, checkout));
     if (slot.load === BAG_LIMIT || (slot.load && toBank < checkout.radius + 2)) return checkout;
@@ -272,9 +324,9 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     let targetSlot = -1;
     for (let i = 0; i < slots.length; i++) {
       const other = slots[i];
-      if (!other.load || !other.pos) continue;
+      if (!other.load || !other.pos || (easy && !allowsEasyAttack(index, other))) continue;
       const full = !easy && other.load === BAG_LIMIT;
-      const range = easy ? 5 : hunter || hard || full ? 14 : 9;
+      const range = easy ? EASY_CHASE_RANGE : hunter || hard || full ? 14 : 9;
       const distance = Math.sqrt(distance2(slot.pos, other.pos));
       const cost = distance / (full ? 2.5 : Math.sqrt(other.load)) * (hunter && !easy ? 0.7 : 1);
       if (distance > range || cost >= best) continue;
@@ -307,6 +359,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       slot.pos = !lost && pos.y >= 0 && pos.y <= 2.6 ? pos : null;
       slot.vx = previous && slot.pos && dt > 0 ? (slot.pos.x - previous.x) / dt : 0;
       slot.vz = previous && slot.pos && dt > 0 ? (slot.pos.z - previous.z) / dt : 0;
+      if (lost) slot.easyRetryAt = 0;
       if (lost && slot.load) {
         for (const bag of bags) if (bag.owner === i) restock(bag);
         notify(slot, `LOST ${slot.load}`);
@@ -374,6 +427,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       notify(slot, `BANKED +${points}`, "bank");
       for (const bag of bags) if (bag.owner === i) restock(bag, true);
       slot.load = 0;
+      slot.easyRetryAt = 0;
     }
     const previous = state.pursued;
     assignChase(carts, scores, difficulty);

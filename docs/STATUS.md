@@ -23,7 +23,7 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**PLAYTEST-02** Windows playtesting and stabilization. Review Chapter 1 in Session H after eight Solo collision comparisons.
+**PT2-FIX** Stabilize the Staff Refreshments finish, Checkout Rush and Blue Light after PLAYTEST-02.
 
 ### Browser stabilization history
 
@@ -128,7 +128,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Hop in Solo and replay Another Day at Work from the Break Room. Listen past 30 seconds. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback).
+1. Verify the [Match 5 finish and bot fixes](../TASKS.md#next). Keep Earl parked at Phase 2.
 
 ## Open issues (top)
 
@@ -185,7 +185,7 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-12-26 (**PLAYTEST-02**) — [Windows integration](planning/windows-integration.md) covers the combined game through `2d65cb53`. Match the executable to `release/FROZEN_COMPARISON.json` before resuming. The private Chapter 1 test still needs hardware checks and Wyatt’s approval.
+2026-12-27 (**PLAYTEST-02**) — [Guided pass closed](planning/playtest-02.md#closeout) on `bc860199 / CjGxyrJN`. Private testing still needs hardware checks and Wyatt’s approval.
 
 2026-12-11 (**SLICKROCK-ART-1**, **SLICKROCK-LIGHT-1**, **SLICKROCK-WALLS-1**, **SLICKROCK-GEOLOGY-1**) — Updated cliffs, lighting, landmarks and banks. Local tests queued.
 

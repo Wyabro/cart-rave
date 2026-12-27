@@ -6,7 +6,9 @@
 
 **DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
 
-**PLAYTEST-02 · Active · Codex + Wyatt.** Outcome | Wyatt completed [eight Solo comparisons](docs/planning/playtest-02.md#item-18-live-feedback). Continue with Chapter 1 audio playback. Owned files | Task board, roadmap, playtest and developer guides, status, architecture sources and generated docs, portable instructions. Separate tooling cleanup covers Knip and two tracked agent log entries. Invariants | Keep the approved game, saves, earlier packages and review evidence intact. Proof | Game through `2d65cb53` passed the client build, size check, types, 4,729 tests and four replay fixtures. Cart Rave passed High and Ultra drives. A fresh Medium recording matched 1,200 steps with bot decisions. See the [Windows guide](docs/planning/windows-playtest.md#start-here) for package identity and the next check.
+**PLAYTEST-02 · Guided pass closed December 27.** [Wyatt’s results and open findings](docs/planning/playtest-02.md) cover the Windows build `bc860199 / CjGxyrJN`. All ten regular matches played on Part-Time. Gary defeated. **Leave Earl parked at Phase 2.** No further full campaign run requested.
+
+**PT2-FIX · First fixes · Codex.** Outcome | Diagnose the Match 5 picture freeze and address crowded objectives. Owned files | Coordinator owns docs, board, shared runtime integration, Match 5 effects and regression tests. PT2-RUSH owns src/modes/checkoutRush.js and its tests. PT2-RING owns src/bots/brain.js, src/bots/goals.js and Blue Light bot tests. Invariants | Isolate each writer. Keep the frozen package, profile, scoring, approved handling, authority, replay evidence and release phase intact. Proof | Reproduce before tuning, run focused tests and replays, then integrated build, QA and dashboard. Compare the affected routes on a fresh local candidate. Wyatt reviews feel.
 
 Complete the Chapter 1 test before resuming the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
 
@@ -16,10 +18,10 @@ Complete the Chapter 1 test before resuming the numbered Steam order. Start the 
 
 | Order | Owner and task | What closes it |
 |---|---|---|
-| 1 | CH1-W3 integrated. Wyatt reviews W1–3. | Check the integrated Break Room with current cinematics. Run Session H through every room state. Check rival reactions, Free Drive, Next Match, standings and retries. Record Wyatt’s verdict alongside the W4 checks. |
-| 2 | Claude + Wyatt · [CH1-W4](docs/planning/shift-cups-work.md#ch1-w4) · Review | Match 1 and 3 teaching: Kevin shows the hop, price stickers on spilled bags, checkout sign totals the load, optional tips under HINTS. Self-review + Storerooms Classic pit bot stall fix + Match 5 Staff Refreshments prototype (`blueLightSpecial` `[40,40,40,15,15]`s Closing Shift `1.5×` schedule, pit-safe zone banana crates + peels, 4-slot spin-out with pit-edge braking, rival peel sidestep, produce lighting & perimeter Gary). Open: Wyatt and a first-time player review Match 5 vs Match 2 in Session H. |
-| 3 | Codex + Wyatt · [CH1-W5](docs/planning/shift-cups-work.md#ch1-w5) | Gary changes parked after the fourth pass. Validate Gary’s pursuit, moving throws, repairs and final charges. Check collision size, difficulty, sound and the phase 3 load. Check counter cues, missed openings, phase saves, both stamps and the ending. Wyatt reviews the fight. |
-| 4 | Codex + Wyatt · [CH1-CUT](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) · Review | Review all ten scenes, retries, 34 recorded lines, effects and the transition to Chapter 2. Check captions, skip, reduced motion and the Cinematics shelf. Scenes 2 and 6 show Kevin copying the player. Confirm that Identity Theft awards the headset and glasses once and returns to standings. |
+| 1 | CH1-W3 · Review | Labels, lighting, Locker focus, difficulty persistence and prop resets passed. Follow PT2-ROOM and PT2-MENU. Recheck reduced motion and remaining room states on a candidate. |
+| 2 | [CH1-W4](docs/planning/shift-cups-work.md#ch1-w4) · Review | Wyatt understood stealing and banking. Address the Match 5 freeze, repeated hits near checkout and passive ring behavior. First-time teaching checks remain open. |
+| 3 | [CH1-W5](docs/planning/shift-cups-work.md#ch1-w5) · Review | Wyatt beat Gary and liked the Part-Time fight, transformation and ending. Perfect Attendance visible. Keep other difficulties, camera comfort, checkpoint paths and the banana stamp open. |
+| 4 | [CH1-CUT](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) · Review | Audio replay, Gary’s badge, Kevin’s imitation and both Identity Theft rewards passed. Check remaining skips, subtitle and reduced-motion coverage and Freight Elevator. Keep Chapter 2 notes separate. |
 | 5 | Codex · CH1-BUILD | Run QA and client build on the integrated commit. Package a fresh Windows build. Match manifest, executable and bundle. Repeat the chapter, training and save checks on that package. Keep the old comparison build separate. |
 | 6 | Codex + Wyatt · CH1-LAB | Use PORT-03B and Sessions A, C, G. Verify a second PC, four human slots, relay, recovery, 20 consecutive matches and the hardware target on the candidate. Record independent review and outstanding risks. |
 | 7 | Wyatt + Codex · CH1-EXT | Wyatt approves the exact build and private distribution. Run three groups, individual campaigns and next-day follow-up. Record all nine measures. Fix and retest misses before Wyatt decides on CAMP-06. |
@@ -30,7 +32,7 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 [Integration evidence through 2d65cb53](docs/planning/windows-integration.md) covers the chapter, sound, arena art, bot behavior, replays, performance and Windows changes. Keep listening and visual verdicts open unless the individual record says Wyatt approved them.
 
-**PLAYTEST-01.** Start with the [Windows build](docs/planning/windows-playtest.md) and [grouped checks](PLAYTEST.md#group-the-next-review-by-setup). Review [Produce Problems and Gary](PLAYTEST.md#h--shift-cups) before starting CAMP-06. [Completed work and earlier branch results](docs/planning/tasks-archive.md#windows-playtest--december-19-2026) are archived.
+**Earlier reviews.** [Windows integration](docs/planning/windows-integration.md) and [open reviews](docs/planning/open-reviews.md) retain independent, device and performance checks. Use the PT2 rows below for the current fixes.
 
 | Order | ID | Owner | Action | Finish when |
 |---|---|---|---|---|
@@ -79,7 +81,7 @@ Resume this sequence after the private test decision. Chapter 1 work above takes
 
 Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
-**CAMP-00 · Review.** Codex saved the [story and rivals](docs/planning/shift-cups-story.md) and [Chapter 1 screenplay](docs/planning/produce-problems-screenplay.md). Documentation self-review checked shot times, voice IDs, links and the elevator timeline. Next, stage the draft in-engine and review with Wyatt. Recording and independent review remain open. [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
+**CAMP-00 · Review.** Codex saved the [story and rivals](docs/planning/shift-cups-story.md) and [Chapter 1 screenplay](docs/planning/produce-problems-screenplay.md). Documentation self-review checked shot times, voice IDs, links and the elevator timeline. Wyatt reviewed both chapters through Earl’s second phase. See [the scene notes](docs/planning/playtest-02.md#closeout). Final recording and independent review remain open. [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
 
 | ID | Owner | Deliverable |
 |---|---|---|
@@ -94,7 +96,7 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 | [CAMP-08](docs/planning/shift-cups-work.md#camp-08) | Codex | Mastery, final grants and Endless Shift. |
 | [CAMP-09](docs/planning/shift-cups-work.md#camp-09) | Codex + Wyatt | Integrated playtests, saves, balance, performance and final asset checks. |
 
-**CAMPAIGN-2 · Review.** Outcome: Chapter 2, Unauthorized Break, plays from the first match to the ending. | Owned files: `src/modes/{boss,earl}*.js`, `src/levels/night*.js`, `src/ui/nightShiftShots.js`, `src/progression/cupChapters.js`, Greg and Earl in `src/carts/cup*.js`. | Invariants: Chapter 1 saves and scenes keep working; host rules stay deterministic; no visible people. | Proof: [script](docs/planning/unauthorized-break-screenplay.md), `tests/ui/nightShift.test.js`, `tests/modes/earlFight.test.js`, `node scripts/earl-fight-sim.mjs`. Integrated on `cart-clash`. Wyatt’s playthrough, final voices and controller review remain open.
+**CAMPAIGN-2 · Review.** Outcome: Chapter 2, Unauthorized Break, plays from the first match to the ending. | Owned files: `src/modes/{boss,earl}*.js`, `src/levels/night*.js`, `src/ui/nightShiftShots.js`, `src/progression/cupChapters.js`, Greg and Earl in `src/carts/cup*.js`. | Invariants: Chapter 1 saves and scenes keep working; host rules stay deterministic; no visible people. | Proof: [script](docs/planning/unauthorized-break-screenplay.md), `tests/ui/nightShift.test.js`, `tests/modes/earlFight.test.js`, `node scripts/earl-fight-sim.mjs`. Integrated on `cart-clash`. Wyatt completed all five matches and parked Earl at Phase 2. Follow PT2-CAST, PT2-FILM and PT2-EARL. Final voices and controller review remain open.
 
 ### Work outside the release order
 
@@ -107,7 +109,7 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 Use one run for overlapping checks. Record the build, hardware, result and first failure against each original ID in [PLAYTEST.md](PLAYTEST.md). Keep checks open if the run skipped their conditions.
 
-- **Session H first · Wyatt + Codex.** Follow steps 1–4 above. Include ROOM-ART-1, rivals, teaching, Gary and cinematic skips. [Chapter evidence](docs/planning/open-reviews.md#chapter-1).
+- **Session H · Guided pass closed.** Use [the results](docs/planning/playtest-02.md#closeout) to select failed routes after fixes. Separate original [Chapter 1 evidence](docs/planning/open-reviews.md#chapter-1) from the latest verdicts.
 - **Build and devices · A, B, D.** Codex packages and checks training, saves and notices. Wyatt checks UI-24–32, Locker, HUD, reduced motion, touch, Kevin’s lessons and Store Credit on new and existing profiles. [Device evidence](docs/planning/open-reviews.md#windows-and-devices) and [menu changes](docs/planning/open-reviews.md#menu-and-driving-handoffs).
 - **Driving and two PCs · C, F.** Check hop steering, boost, ram balance, rim recovery and mutual feedback at 20 m/s. Include RAM-25’s retained cues in RAM-20 review. Run relay, guest hits, live Friends UI, migration and Blue Light reconnect. Capture F8 on both PCs for lag and SNAP-FINITE-PT-1. [Driving evidence](docs/planning/open-reviews.md#driving-and-friends).
 - **Arena and camera · E, G.** Run the numbered comparisons on named hardware. Include sustained Storerooms rematches, Cart Rave frame gaps and Night Shift ramps. Keep the weak-GPU Solo countdown trace separate. [Arena evidence](docs/planning/open-reviews.md#arena-and-camera).
@@ -115,13 +117,28 @@ Use one run for overlapping checks. Record the build, hardware, result and first
 
 ## 1 · Active & Review Board
 
-Use Ready, Active, Review, Blocked or Passed. Record a blocker or evidence in each handoff.
+Use Ready, Active, Review, Blocked, Deferred or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and
 [earlier evidence](docs/planning/review-evidence.md). Archive closed and superseded rows at each checkpoint.
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| PLAYTEST-02 | Codex + Wyatt | Active | AUDIO-REPLAY · Hop in Solo, then replay Another Day at Work from the Break Room. Check the audio past 30 seconds and after returning to the shelf. |
+| PT2-FIX | Codex + Wyatt | Active | [First fixes](docs/planning/playtest-02.md#first-fixes) passed automated QA. Review the finish, ring behavior and checkout pressure together on the separate Windows candidate. Keep Earl parked. |
+| PT2-FREEZE | Codex · rendering | Review | Dim the warmed lights through results. The High replay started after 21 ms vs 8,559 ms in Chrome. Ultra and High retry played through. Confirm picture and sound through the receipt on a natural finish. |
+| PT2-RUSH | Checkout Rush chat | Review | One attacker per carrier near checkout on Part-Time. Cancel competing charges and delay follow-up attacks after a spill. Verify hits, bank attempts and theft during respawns in both chapters. |
+| PT2-RING | Blue Light chat | Review | One bot can reverse past the rim and drive through a crowd. Seeded Storerooms test displaced two rivals. Check frequency, moving hazards and defensive play in The Storerooms and Night Shift. |
+| PT2-CLASSIC | Codex | Ready | Compare Part-Time targeting, credited KOs and falls on Night Shift with Wayne vs Greg, then Sundial (24–0). Preserve the rooftop’s Blue Light fit. Decide on layout and chapter difficulty progression after repeated trials. |
+| PT2-CARGO | Rendering | Ready | Custom props stayed attached while groceries spilled. Match each basket to load, spill and recovery for every NPC, including Kevin after copying. Check ordinary hits and KOs separately. Rebuild the baguette against the earlier model at both scales. |
+| PT2-CAST | Rendering | Ready | Match default cart quality across the cast. Start with Greg and Earl’s blocky outlines, accessories and cargo. Compare driving, cinematic and podium views. |
+| PT2-FILM | Cinematics | Ready | Clarify Stakeout, replace both moustaches, show the disguise failing and the missed tug. Review Lockdown staging and story with Wyatt. Keep approved scenes intact. |
+| PT2-ROOM | Rendering | Ready | Take Karen and Wayne out of the crowded Break Room. Preserve the complaint and story cues. Rebuild the fridge, including the carton reveal. Check parked view, Free Drive and reset. |
+| PT2-MENU | UI | Ready | Simplify chapter selection, difficulty and wording. Show the next chapter clearly after Gary. Preserve standings, stamps, retries, Locker focus and the live preview. Layout choice open. |
+| PT2-SAVE | UI and desktop | Ready | One continuous save. Add manual Save and Load plus an autosave indicator tied to actual writes. Verify restart, error handling, recovery and no duplicate rewards with disposable profiles. |
+| PT2-PODIUM | Rendering and UI | Ready | Keep fourth place clear of the receipt across all arenas and screen shapes. Compare subtle tilt-shift and diffuse upright beams with a coordinated sweep. Keep all carts, labels and UI legible. |
+| PT2-ART | Rendering | Review | Recheck R15 first-orbit lettering, dark stands and stage edges, plus Sundial water and splash. Compare crowd concepts before replacement. Refine The Last Checkout register and tracks. Retain approved lighting and Red Rock Rim. |
+| PT2-TRAIN | Gameplay and UI | Ready | Check drift activation and advantage against normal turns and hops. Try repeated tap and charged boosts in training. Preserve boost feel, trails and manual release. |
+| PT2-EARL | Wyatt + Codex | Deferred | Parked by Wyatt at Phase 2. Poor attack pressure and unclear camera objective. Keep the checkpoint. When resumed, check both cameras, final knockout and ending. |
+| PLAYTEST-02 | Codex + Wyatt | Passed | Guided feedback collection complete on December 27. [Results and limits](docs/planning/playtest-02.md#closeout). Fixes and release checks tracked separately. |
 | CH1-EXT | Codex + Wyatt | Review | Follow the Chapter 1 order above. Record the approved package before invitations. |
 | CH1-BUILD | Codex | Ready | After creative checks, freeze and verify a new Windows package. |
 | CH1-LAB | Codex + Wyatt | Blocked | Requires the matching package and second PC. |
@@ -137,7 +154,7 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
-| PLAYTEST-02 | cart-clash | bc860199 | docs/planning/playtest-02.md | Solo comparisons complete. Check Friends audio and hit notices on two PCs. |
+| PLAYTEST-02 | cart-clash | bc860199 | docs/planning/playtest-02.md | CjGxyrJN. Preserve the package for comparison. Friends audio and hit notices require two PCs. |
 | PLAYTEST-01 | cart-clash | 91756cfc | docs/planning/windows-playtest.md | [Chapter 1, controller, audio and two PCs](PLAYTEST.md#group-the-next-review-by-setup) |
 | CAMP-01–05 | cart-clash | 51353e28 | docs/planning/shift-cups-work.md | Check permanent rewards and replay one result. |
 | CAM-01 | cart-clash | 8c7d97be | docs/planning/camera-arena-review.md | Compare host and guest views. |
@@ -151,6 +168,9 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Owner | State | First evidence | Latest result | Source |
 |---|---|---|---|---|---|
+| PT2-FREEZE | Codex | Review | Match 5 on CjGxyrJN | Reproduced in Electron. High and Ultra Chrome checks show both shots after the fix. Check full-speed play with sound. | docs/planning/playtest-02.md |
+| PT2-RUSH | Codex | Review | Chapter 1 Match 3 and Chapter 2 Match 4 | Multiple attackers fell from 891 to zero in 1,080 staged Easy approaches. Actual hit rates remain open. | docs/planning/playtest-02.md |
+| PT2-RING | Codex | Review | Both chapters, Matches 2 and 5 | The new run matched all 1,080 recorded bot decisions. Check ordinary play across both arenas. | docs/planning/playtest-02.md |
 | REPLAY-01 | Codex | Low priority | Storerooms Classic hash recording (`78c5ca1e`) | Reproduced in Node and Chrome on `1d6c0ffb` (`@dimforge/rapier3d@0.21.0`, `parry3d-0.31.1`): step 5,259 Cart 3 Y differs by `-1` float32 ULP (`-1.1920928955078125e-7`, `qx` `-2.27e-13`) solely due to `world.broadPhase` BVH traversal order (`BA` vs `AB` for center-pile colliders `3.06e-322`/`3.1e-322`) during CCD sweep; component-swap isolated. Disabled-prop `setTranslation` at step 5,214 triggers BVH reorder, and skipping it + step 5,764 (or 5,660) passes all 8,989 steps; `confirm.ccr` likewise breaks at step 4,858 when skipping step 565. Live-vs-snapshot check stayed byte-identical for 8,205 steps in Chrome, and no unrecorded setter was found in runtime code; exact origin of the live-vs-replayed BVH phase flip on `hash.ccr` remains open. No tolerance or code change applied. | docs/guides/replays.md |
 | GFX-ROOM | Codex | Intermittent | Storerooms High and Ultra | Earlier High rematch and Ultra gaps over 100 ms did not recur in isolated tests. High trace showed little CPU time. Cause open. Keep the smaller Ultra respawn delay separate. | docs/planning/gfx-room-hud.md |
 | MODE-01 | Codex + Wyatt | Retest | 026605c3 | Local recovery tests passed. Check the guest zone during a real reconnect and host change. | docs/planning/friends-rules.md |

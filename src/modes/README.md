@@ -20,6 +20,12 @@ Bots brake on entry and use short rams near the circle. A scoring bot turns towa
 announced target in the last two seconds. A bot outside can start the trip early.
 Difficulty sets how well they play the ring (`getZonePlay` in [aiDifficulty.js](../aiDifficulty.js)).
 Easy arrives late, takes long breaks and ignores the warning. Medium takes shorter breaks. Hard stays and rams harder.
+
+On all difficulties, one bot can back out and drive through a slow group in the ring.
+It needs at least two other carts near the center for 0.7 seconds, a clear lane and time before the next move.
+It aims to reverse three metres past the rim. The group shares a 12-second cooldown.
+The bot abandons the run if the ring moves or the group breaks up. Scoring stays the same.
+
 Run `node scripts/blue-light-matrix.mjs .diag-captures/blue.jsonl` from the repository
 root to test idle Solo and Cup matches 2 and 5 at each difficulty. Use a new path
 for each build. An existing file resumes missing scenarios only.
@@ -80,6 +86,11 @@ All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. The 
 | Easy | 1.2 s | 3 bags | 13 m/s |
 | Medium | 0.35 s | 1 bag | 19 m/s outside pursuit |
 | Hard | None | 1 bag | No limit |
+
+On Easy (Part-Time), only one bot can target each carrier within five metres of the checkout boundary.
+This covers chases, new boosts and charges still in progress. After a spill the bots wait 1.2 seconds
+before attacking that carrier on the approach. These rules also protect bot carriers. Carts can still
+collide, finish a boost already in motion, pick up a spill or steal from a rival.
 
 The delay affects the next choice of target. A bot that drives over an available bag still picks it up. Hard bots include the return trip when choosing a bag. A loaded Hard bot accepts an interception only within a three-metre detour. The [bot driver](../bots/driver.js) slows down for corners on every difficulty. [brain.js](../bots/brain.js) `LOADED_SPEED` adds the limit for loaded bots. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
 

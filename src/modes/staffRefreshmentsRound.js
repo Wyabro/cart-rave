@@ -71,9 +71,11 @@ export function updateStaffRefreshmentsRound(scene, carts, round, blueLightView,
     && round?.phase === "running",
   );
   if (!want) {
-    // A pause restart reuses the same carts and skips shader warm-up.
-    // Reset all round state but keep the prepared light count through GO.
-    if (visuals && cup?.id === activeAttemptId && (round?.phase === "lobby" || round?.phase === "countdown")) {
+    // Replay and podium were warmed with the match lights. Removing them here
+    // recompiles the arena during the shots. Reset dims them until cart teardown.
+    // A pause restart also reuses the same carts without a second warm-up.
+    const keepLights = round?.phase === "lobby" || round?.phase === "countdown" || round?.phase === "podium";
+    if (visuals && cup?.id === activeAttemptId && keepLights) {
       if (engine) {
         engine.clear();
         engine = null;

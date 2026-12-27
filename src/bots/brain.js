@@ -9,16 +9,18 @@ import { CONFIG } from "../config.js";
 import { wrapAngleRad, yawFromQuaternion } from "../physics/cartHeading.js";
 import {
   AI_ZONE_HOLD_FRACTION,
+  ZONE_CROWD_SPEED,
   _aiDeliveryTarget,
   _aiZoneObjective,
   ensureAiBehaviorState,
   findNearestHumanTarget,
   pickAiTarget,
+  zoneCrowd,
 } from "./goals.js";
 import { _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNowMs } from "../physics/stepState.js";
 import { _getSurfaceVelocity, _levelHazards, arenaSource, isOnSpawnBooth } from "../physics/arenaHazards.js";
 import { ARRIVE_M, getArenaMap } from "./arenaMap.js";
-import { canIdle, drive, pickRunUp } from "./driver.js";
+import { canIdle, drive, GOAL_EDGE_M, GOAL_MARGIN_M, pickRunUp } from "./driver.js";
 import { botTargetPosition } from "./targets.js";
 
 /** Checkout Rush: a bot carrying bags lets go of the pedal above this speed. */
@@ -79,6 +81,99 @@ function takeRunUp(map, now, cart) {
   cart.aiNextDecisionMs = cart.aiRunUpUntilMs;
 }
 
+const ZONE_BACK_MS = 2000;
+const ZONE_CHARGE_MS = 1200;
+const ZONE_RUN_OUT_M = 3;
+
+function canStartZoneRun(now, cart, allCarts, ring) {
+  const { zone } = ring;
+  const duration = ZONE_BACK_MS + ZONE_CHARGE_MS;
+  const warning = zone.index === zone.count - 1 ? 0 : CONFIG.modes.blueLightSpecial.warnLeadMs;
+  return ring.holding && zone.remainingMs >= warning + duration
+    && cart.aiZonePlan?.breakAtMs >= now + duration
+    && Math.hypot(_scratchLinvel.x, _scratchLinvel.z) <= ZONE_CROWD_SPEED
+    && !allCarts?.some(other => other?.aiRunUpUntilMs > now);
+}
+
+// Check the full reverse lane each tick. Leave braking room at the far end
+// and keep the nose pointed at the group for a straight return.
+function clearZoneRun(map, cart, allCarts, crowd, ring) {
+  const p = _scratchPos;
+  const yaw = yawFromQuaternion(_scratchRot);
+  const dx = Math.sin(yaw), dz = Math.cos(yaw);
+  const ahead = (p.x - crowd.x) * dx + (p.z - crowd.z) * dz;
+  if (ahead <= 0.65 * Math.hypot(p.x - crowd.x, p.z - crowd.z)) return false;
+  const back = ring.radius + ZONE_RUN_OUT_M - (p.x - ring.zone.zoneX) * dx - (p.z - ring.zone.zoneZ) * dz;
+  for (const other of allCarts) {
+    const op = other !== cart && botTargetPosition(other);
+    if (!op || Math.abs(op.y - p.y) > 1.5) continue;
+    const along = (op.x - p.x) * dx + (op.z - p.z) * dz;
+    if (along > 0 && along < back + 2 && Math.abs((op.x - p.x) * dz - (op.z - p.z) * dx) < 2) return false;
+  }
+  if (map.floorVelocity) {
+    for (let m = 0; m <= back; m++) {
+      if (map.floorVelocity(p.x + dx * m, p.z + dz * m, _stepRoundNowMs)) return false;
+    }
+  }
+  const end = { x: p.x + dx * back, z: p.z + dz * back };
+  return map.floorLeft(p.x, p.z) >= GOAL_MARGIN_M + map.pull && !map.launches(p.x, p.z, p.y)
+    && map.outerFloorLeft(end.x, end.z) >= GOAL_EDGE_M
+    && map.holeLeft(end.x, end.z) >= GOAL_EDGE_M + map.pull
+    && map.solidLeft(end.x, end.z, p.y) >= GOAL_MARGIN_M
+    && !map.launches(end.x, end.z, p.y)
+    && map.pathClear(p, end, GOAL_MARGIN_M, p.y)
+    && map.pathClear(end, crowd, GOAL_MARGIN_M, p.y);
+}
+
+/** One bot leaves a settled crowd. The normal driver handles the return at full speed. */
+function backOutOfZone(map, now, cart, allCarts, ring) {
+  const p = _scratchPos;
+  const goal = cart.aiTarget;
+  const backing = goal.tactic === "zoneBack";
+  const charging = goal.tactic === "zoneCharge";
+  const watching = !backing && !charging;
+  const { zone, distance, radius } = ring;
+  const live = zone?.count && goal.zoneIndex === (zone.index ?? 0) && zone.warnRemainingMs == null
+    && cart.respawnAtMs == null && !cart.isSuddenDeathSpectator && cart.fallEntryTimeMs == null
+    && !cart.pendingRam && !cart.hopAirborne && !cart.isChargingBoost && now >= (cart.ramBoostActiveUntilMs ?? 0)
+    && now >= cart.aiReverseUntilMs && !cart.aiPlanEscaping;
+  const crowd = live && (!watching || canStartZoneRun(now, cart, allCarts, ring))
+    && zoneCrowd(cart, p, allCarts, zone, watching);
+  if (watching) {
+    if (!crowd) {
+      if (goal.crowdSinceMs != null) goal.crowdSinceMs = null;
+      return false;
+    }
+    goal.crowdSinceMs ??= now;
+    if (now - goal.crowdSinceMs < 700 || !clearZoneRun(map, cart, allCarts, crowd, ring)) return false;
+    // The first eligible bot reserves the group's cooldown on the existing
+    // replayed run-up timer. A respawn clears both this and the current goal.
+    cart.aiRunUpUntilMs = now + 12000;
+    cart.aiTarget = { ...crowd, zoneIndex: goal.zoneIndex, tactic: "zoneBack", aiDriveIntent: "recover" };
+    cart.aiDriveIntent = "recover";
+    cart.aiNextDecisionMs = now + ZONE_BACK_MS;
+    cart.aiMotionAnchorMs = null;
+    return true;
+  }
+  if (crowd && backing && distance >= radius + ZONE_RUN_OUT_M) {
+    // Aim two metres through the group so the driver's arrival margin falls beyond it.
+    const scale = 2 / Math.hypot(crowd.x - p.x, crowd.z - p.z);
+    const aim = map.keepInside(crowd.x + (crowd.x - p.x) * scale, crowd.z + (crowd.z - p.z) * scale,
+      GOAL_MARGIN_M, p.y, GOAL_EDGE_M);
+    cart.aiTarget = { ...aim, zoneIndex: goal.zoneIndex, tactic: "zoneCharge", aiDriveIntent: "chase" };
+    cart.aiDriveIntent = "chase";
+    cart.aiNextDecisionMs = now + ZONE_CHARGE_MS;
+    return false;
+  }
+  if (crowd && backing && clearZoneRun(map, cart, allCarts, crowd, ring)) return true;
+  if (crowd && charging && Math.hypot(p.x - goal.x, p.z - goal.z) > ARRIVE_M) return false;
+
+  // The group scattered, the lane closed, or the ring is moving. Replan now.
+  cart.aiTarget = { x: zone?.zoneX ?? p.x, z: zone?.zoneZ ?? p.z, aiDriveIntent: "chase" };
+  cart.aiNextDecisionMs = now;
+  return false;
+}
+
 /**
  * Drives toward a goal that is already settled. See driver.js.
  * @param {ReturnType<typeof getArenaMap>} map
@@ -86,6 +181,11 @@ function takeRunUp(map, now, cart) {
 function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
   const p = _scratchPos;
   const ring = readZone(cart, p, _aiZoneObjective?.());
+  const previous = cart.aiTarget;
+  if (previous.zoneIndex != null) {
+    if (backOutOfZone(map, now, cart, allCarts, ring)) return { forward: -1, turn: 0 };
+    if (cart.aiTarget !== previous) lostTarget = true;
+  }
   if (ring.classic && !_aiDeliveryTarget && cart.aiTarget?.tactic !== "grudge") takeRunUp(map, now, cart);
   const target = cart.aiTarget;
   const guarding = target.tactic === "guard";
@@ -99,7 +199,7 @@ function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
   const feuding = target.tactic === "feud" || target.tactic === "grudge";
   const isPrey = (other) => !ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human";
   const move = drive(map, now, cart, allCarts, isPrey, ring.holding || (guarding && distance < 5), lostTarget);
-  if (cart.aiPlanEscaping) return { forward: move.forward, turn: move.turn };
+  if (cart.aiPlanEscaping || target.tactic === "zoneCharge") return { forward: move.forward, turn: move.turn };
   let forward = easeIntoZone(cart, ring, move.forward, Math.abs(move.yawError), yawFromQuaternion(_scratchRot));
   if (guarding && distance < 5 && Math.hypot(_scratchLinvel.x, _scratchLinvel.z) > distance * 2) forward = Math.min(forward, 0);
   if (_aiDeliveryTarget && cart.lifeCargoPoints > 0 && !target.intercept

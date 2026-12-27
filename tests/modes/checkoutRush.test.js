@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCheckoutRush, BAG_LIMIT } from "../../src/modes/checkoutRush.js";
 import { cartRaveCheckout } from "../../src/levels/checkoutLayout.js";
 import { applyRammingImpulse } from "../../src/simulation.js";
+import { resolveNpcChargeHold } from "../../src/bots/boost.js";
 import { cargoFillLevelFor } from "../../src/physics/spill.js";
 import { gameStore, setRoundPhase } from "../../src/stores/gameStore.js";
 import { getActiveRulesetId } from "../../src/modes/ruleset.js";
@@ -371,6 +372,124 @@ describe("Checkout Rush ownership", () => {
     const bot = { ...cart({ x: 12, z: -3 }), aiPersonality: { name: "lurker" } };
     rush.step([cart(layout.homes[0]), cart(layout.homes[1]), bot], dt, { 0: 4, 1: 9, 2: 0, 3: 0 });
     expect([rush.pursued, rush.chaser]).toEqual([1, 2]);
+  });
+});
+
+describe("Checkout Rush register approaches", () => {
+  function approach(difficulty = "easy", carrier = 0) {
+    const rush = fresh();
+    const scores = [2, 1, 0, 3];
+    const positions = [{ x: 11, z: -5 }, { x: 15, z: -5 }, { x: 11, z: -8.5 }, { x: 6.5, z: -5 }];
+    [positions[0], positions[carrier]] = [positions[carrier], positions[0]];
+    const carts = positions.map((p, i) => i ? { ...cart(p, i), aiPersonality: {} } : cart(p));
+    for (const home of layout.homes.slice(0, BAG_LIMIT)) {
+      rush.step(carts.map((_, i) => i === carrier ? cart(home, i) : null), dt, scores, difficulty);
+    }
+    const step = (seconds = dt) => rush.step(carts, seconds, scores, difficulty);
+    step();
+    const bots = [1, 2, 3].filter(i => i !== carrier);
+    const targets = () => bots.filter(i => rush.target(i, difficulty)?.targetSlot === carrier);
+    const boosts = () => bots.filter(i => rush.canRamBoost(i, carrier, difficulty));
+    return { rush, carts, step, targets, boosts };
+  }
+
+  it("lets one nearby Easy bot contest a full load and releases cached pile-on goals", () => {
+    const { rush, carts, step, targets, boosts } = approach();
+    expect([rush.chaser, rush.pursued]).toEqual([-1, -1]);
+    expect(targets()).toEqual([2]);
+    expect(boosts()).toEqual([2]);
+    expect(rush.bags).toContain(rush.target(1, "easy"));
+    // A slightly closer rival must not take over while the first bot is still in reach.
+    carts[1].pos.x = 14;
+    for (const i of [1, 2, 3]) Object.assign(carts[i], {
+      aiTarget: { targetSlot: 0 }, aiNextDecisionMs: 800, aiDriveIntent: i === 3 ? "escape" : "chase",
+    });
+    step();
+    expect(boosts()).toEqual([2]);
+    expect(targets()).toEqual([2]);
+    expect(carts.slice(1).map(c => c.aiNextDecisionMs)).toEqual([0, 800, 800]);
+    carts[2].respawnAtMs = 1000;
+    step();
+    expect(targets()).toEqual([1]);
+    expect(boosts()).toEqual([1]);
+  });
+
+  it("gives an Easy bot carrying bags the same limit and excludes a closer human", () => {
+    const { targets, boosts } = approach("easy", 2);
+    expect(targets()).toEqual([1]);
+    expect(boosts()).toEqual([1]);
+  });
+
+  it("caps longer-range Easy boosts even when no one is close enough to chase", () => {
+    const { carts, step, targets, boosts } = approach();
+    carts[1].pos.x = 18;
+    carts[2].pos.z = -13;
+    carts[3].pos.x = 20;
+    step();
+    expect(targets()).toEqual([]);
+    expect(boosts()).toEqual([1]);
+  });
+
+  it("keeps Easy opportunities open outside the final five metres", () => {
+    const { carts, step, targets, boosts } = approach();
+    for (const c of carts) c.pos.x += 7;
+    step();
+    expect(targets()).toEqual([1, 2, 3]);
+    expect(boosts()).toEqual([1, 2, 3]);
+  });
+
+  it("cancels an earlier charge without firing when another bot covers the approach", () => {
+    const { carts, step, boosts } = approach();
+    const attacker = carts[1];
+    Object.assign(attacker, { aiDriveIntent: "attack", isChargingBoost: true, npcBoostChargeTargetSlotIndex: 0 });
+    Object.assign(attacker.pos, { x: 11, z: 8 });
+    carts[0].pos.z = -1;
+    step();
+    expect(boosts()).toContain(1);
+    expect(resolveNpcChargeHold(attacker, carts)).toEqual({ boostHeld: true });
+    carts[0].pos.z = -3;
+    step();
+    expect(boosts()).toEqual([3]);
+    expect(resolveNpcChargeHold(attacker, carts)).toEqual({ boostHeld: false, boostCancel: true });
+  });
+
+  it("pauses Easy follow-ups after a spill, even if the carrier recovers both bags", () => {
+    const { rush, carts, step, targets, boosts } = approach();
+    expect(rush.spill(0, carts[0].pos)).toBe(2);
+    expect(targets()).toEqual([]);
+    step(0.1);
+    expect(rush.slots[0].load).toBe(1);
+    expect(targets()).toEqual([]);
+    step(1);
+    expect(rush.slots[0].load).toBe(3);
+    expect(boosts()).toEqual([]);
+    expect(targets()).toEqual([]);
+    step(0.11);
+    expect(targets()).toEqual([2]);
+    expect(boosts()).toEqual([2]);
+  });
+
+  it("still lets Easy bots steal and bank both drops during the carrier's respawn", () => {
+    const { rush, carts, step } = approach();
+    expect(rush.spill(0, carts[0].pos)).toBe(2);
+    carts[0].respawnAtMs = 1000;
+    const [drop] = rush.bags.filter(bag => bag.former === 0);
+    Object.assign(carts[2].pos, { x: drop.x, z: drop.z });
+    step(0.2);
+    expect(rush.slots[2].load).toBe(2);
+    Object.assign(carts[2].pos, layout.checkout);
+    expect(step()).toEqual([[2, 6]]);
+  });
+
+  it.each(["medium", "hard"])("keeps %s pursuit, boosts and follow-ups intact", difficulty => {
+    const { rush, carts, step, targets, boosts } = approach(difficulty);
+    expect([rush.chaser, rush.pursued]).toEqual([2, 0]);
+    expect(targets()).toEqual([1, 2, 3]);
+    expect(boosts()).toEqual([1, 2, 3]);
+    expect(rush.spill(0, carts[0].pos)).toBe(2);
+    step();
+    expect(targets()).toEqual([1, 2, 3]);
+    expect(boosts()).toEqual([1, 2, 3]);
   });
 });
 

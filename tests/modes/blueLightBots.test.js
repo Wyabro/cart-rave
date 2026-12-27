@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 // blueLightBots.test.js — MODE-01: NPCs must be motivated to hold the zone.
 //
-// pickAiZoneTarget is the whole objective: drive to the zone from outside, shove a rival out
-// of it when one is near, otherwise hold the centre. Damage-free — only the returned target
-// and intent are asserted, so the physics/boost paths stay out of the unit.
+// Check the regular goals and the inputs that break up a settled crowd.
 
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { CONFIG } from "../../src/config.js";
-import { pickAiZoneTarget, aiZoneCommitted, setAiZoneObjective, setLevelHazards } from "../../src/simulation.js";
+import { getAiAxis, pickAiZoneTarget, aiZoneCommitted, setAiZoneObjective, setLevelHazards } from "../../src/simulation.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { createMotion, advanceMotion } from "../../src/bots/cartPrediction.js";
+import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot } from "../../src/physics/stepState.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 
 const RADIUS = CONFIG.modes.blueLightSpecial.radiusM;
 const ZONE = { count: 3, zoneX: 10, zoneZ: 10 };
@@ -189,5 +190,144 @@ describe("aiZoneCommitted", () => {
     expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false).preview).toBeUndefined();
     setActiveAiDifficulty("hard");
     expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false).preview).toBe(true);
+  });
+});
+
+describe("Blue Light crowded ring", () => {
+  const roof = getNightShiftBlockoutHazards();
+  const store = { squareHoles: [{ x: 20, z: 20 }], half: 4.25, arenaHalf: 38, avoidMargin: 3, suctionBand: 2.6 };
+  afterEach(() => {
+    setLevelHazards(null);
+    setAiZoneObjective(null);
+    setActiveAiDifficulty("medium");
+    vi.restoreAllMocks();
+  });
+
+  function group(hazards = roof, zoneZ = 0) {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    setLevelHazards(hazards);
+    const zone = { index: 0, count: 3, zoneX: 13, zoneZ, remainingMs: 30000, warnRemainingMs: null };
+    setAiZoneObjective(() => zone);
+    const slots = [{ kind: "human", connId: "local" }, { kind: "npc" }, { kind: "npc" }];
+    const carts = [[-1.25, -1], [0, 3], [1.25, -1]].map(([dx, dz], slotIndex) => {
+      const m = { ...createMotion(), x: zone.zoneX + dx, z: zoneZ + dz, yaw: slotIndex === 2 ? Math.PI : 0 };
+      return { slotIndex, m, aiTarget: { zoneIndex: 0 }, aiNextDecisionMs: 0, body: {
+        translation: () => ({ x: m.x, y: 0.375 + m.y, z: m.z }),
+        linvel: () => ({ x: m.vx, y: m.vy, z: m.vz }),
+      } };
+    });
+    const [human, runner, guard] = carts;
+    function axis(now, cart = runner) {
+      Object.assign(_scratchPos, cart.body.translation());
+      Object.assign(_scratchLinvel, cart.body.linvel());
+      Object.assign(_scratchRot, { x: 0, y: Math.sin(cart.m.yaw / 2), z: 0, w: Math.cos(cart.m.yaw / 2) });
+      Object.assign(_scratchAngvel, { x: 0, y: cart.m.spin, z: 0 });
+      return getAiAxis(now, cart, carts, slots);
+    }
+    return { axis, zone, human, runner, guard };
+  }
+
+  it.each([["easy", store], ["medium", roof], ["hard", null]])(
+    "backs well outside and returns through the group on %s", (difficulty, hazards) => {
+      setActiveAiDifficulty(difficulty);
+      const { axis, runner, guard } = group(hazards);
+      for (let now = 1000; now < 1700; now += 100) {
+        axis(now);
+        axis(now, guard);
+        expect(runner.aiTarget.tactic).toBeUndefined();
+      }
+      const m = runner.m;
+      let farthest = m.z, entrySpeed = 0;
+      for (let now = 1700; now <= 4000; now += 50) {
+        const move = axis(now);
+        axis(now, guard);
+        expect(guard.aiTarget.tactic).toBeUndefined();
+        expect(guard.aiTarget.zoneIndex).toBe(0);
+        if (now === 1700) expect(move).toEqual({ forward: -1, turn: 0 });
+        const before = m.z;
+        advanceMotion(m, move.forward, move.turn, false);
+        farthest = Math.max(farthest, m.z);
+        if (before > RADIUS && m.z <= RADIUS) entrySpeed = -m.vz;
+        if (m.z < -1) break;
+      }
+      expect(farthest).toBeGreaterThanOrEqual(RADIUS + 3);
+      expect(entrySpeed).toBeGreaterThan(15);
+      expect(m.z).toBeLessThan(-1);
+      expect(runner.aiRunUpUntilMs).toBeGreaterThan(10000);
+    },
+  );
+
+  it.each([
+    ["roof edge", roof, 24],
+    ["air launcher", roof, 12],
+    ["pit suction", store, 3],
+    ["wall", { isSquareArena: true, arenaHalf: 36, boxKeepOuts: [{ x: 13, z: 7, hx: 1, hz: 1 }] }, 0],
+    ["belt", { isSquareArena: true, arenaHalf: 36, floorVelocity: (_, z) => z > 6 ? { x: 8, z: 0 } : null }, 0],
+  ])("rejects a reverse lane through a %s", (_, hazards, z) => {
+    const { axis, runner } = group(hazards, z);
+    axis(1000);
+    axis(1800);
+    expect(runner.aiTarget.tactic).toBeUndefined();
+    expect(runner.aiRunUpUntilMs).toBeUndefined();
+  });
+
+  it.each([
+    ["a passerby", ({ human }) => { human.m.vx = 10; }],
+    ["a respawning cart", ({ human }) => { human.respawnAtMs = 3000; }],
+    ["a spectator", ({ human }) => { human.isSuddenDeathSpectator = true; }],
+    ["a falling cart", ({ human }) => { human.m.y = -4; }],
+    ["a blocked exit", ({ guard }) => { guard.m.z = 5; }],
+    ["an imminent move", ({ zone }) => { zone.remainingMs = 6000; }],
+    ["a scheduled break", ({ runner }) => { runner.aiZonePlan.breakAtMs = 2500; }],
+  ])("keeps the usual goal with %s", (_, change) => {
+    const scene = group();
+    scene.axis(1000);
+    change(scene);
+    scene.axis(1800);
+    expect(scene.runner.aiTarget.tactic).toBeUndefined();
+  });
+
+  it.each([
+    ["the warning starts", ({ zone }) => { zone.warnRemainingMs = 4000; }],
+    ["the ring moves", ({ zone }) => { zone.index++; zone.zoneX = -13; }],
+    ["the crowd scatters", ({ human }) => { human.m.x += 12; }],
+    ["a cart pulls in behind", ({ human }) => { human.m.z = 6; }],
+  ])("abandons reverse immediately when %s", (_, interrupt) => {
+    const scene = group();
+    scene.axis(1000);
+    expect(scene.axis(1800).forward).toBe(-1);
+    interrupt(scene);
+    scene.axis(1816);
+    expect(scene.runner.aiTarget.tactic).toBeUndefined();
+    expect(scene.runner.aiNextDecisionMs).toBe(1816);
+  });
+
+  it("bounds a blocked retreat and keeps the other bot on defense during cooldown", () => {
+    const { runner, guard, axis } = group();
+    axis(1000);
+    axis(1800);
+    expect(runner.aiTarget.tactic).toBe("zoneBack");
+    // Keep the pose fixed, as if the cart were wedged against another cart.
+    for (let now = 1900; now <= 6000; now += 100) {
+      axis(now);
+      axis(now, guard);
+      expect(guard.aiTarget.tactic).toBeUndefined();
+    }
+    expect(runner.aiTarget.tactic).toBeUndefined();
+    expect(runner.aiTarget.zoneIndex).toBe(0);
+  });
+
+  it("drops a charge on the tick the ring moves", () => {
+    const { runner, zone, axis } = group();
+    axis(1000);
+    axis(1800);
+    runner.m.z = RADIUS + 3;
+    axis(2850);
+    expect(runner.aiTarget.tactic).toBe("zoneCharge");
+    zone.index++;
+    zone.zoneX = -13;
+    axis(2866);
+    expect(runner.aiTarget).toMatchObject({ x: -13, z: 0 });
+    expect(runner.aiTarget.tactic).toBeUndefined();
   });
 });

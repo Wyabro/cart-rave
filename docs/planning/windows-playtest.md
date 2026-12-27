@@ -4,10 +4,10 @@
 
 ## Start here
 
-1. Open `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
-2. After [item 18](playtest-02.md#item-18-live-feedback), hop once in Solo. Return to the Break Room and replay **Another Day at Work** from Cinematics. Listen past 30 seconds and check that music returns on the shelf and main menu.
-3. For [Session H](../../PLAYTEST.md#h--campaign), select **Solo → Campaign**. Check the Break Room, all five matches, retries, Gary’s phases and the transition to Unauthorized Break. Compare Staff Refreshments with Match 2. Check dialogue, effects, music levels, captions, skip and the Cinematics shelf.
-4. Check **Customize** and the Time Card. There are five stamps per chapter. After two finishes ahead of Kevin in Produce Problems, check that Identity Theft grants the headset and sports glasses once. Confirm both survive a restart. The standalone film is retired.
+1. For the first fixes, open `release/PT2_CANDIDATE.json`. For the original comparison use `release/FROZEN_COMPARISON.json`. Start `artifacts.executable`. Match `gitSha` and `bundle` with `BUILD_INFO.json` beside the program. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
+2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.
+3. Select focused [Session H](../../PLAYTEST.md#h--campaign) retests from the [board](../../TASKS.md#next). Compare the Staff Refreshments finish with Match 2, Checkout Rush on Part-Time in both chapters, and contested Blue Light rings. Verify only the routes affected by a change.
+4. Identity Theft, the headset and sports glasses survived a restart. After save or inventory edits, repeat the unlock, equip, reload and duplicate-reward checks. Keep other stamps and input paths separate.
 5. Use the [grouped checklist](../../PLAYTEST.md#group-the-next-review-by-setup) for device, multiplayer and performance tests. The Last Checkout is available in Solo and Friends after unlocking it. Quickplay rotates through the other five arenas. Record the build, device, settings, arena and first failed step.
 
 ## Package and verify

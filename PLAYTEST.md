@@ -1,8 +1,10 @@
 # Human playtests
 
-**PLAYTEST-02 · 18 · RAM-CLASH** — Wyatt completed [eight Solo comparisons](docs/planning/playtest-02.md#item-18-live-feedback) on Medium. Rebound, knockback and spin felt consistent on Cart Rave and The Storerooms. Check Friends audio and hit notices on two PCs.
+**PLAYTEST-02 · Guided pass closed December 27.** [Results](docs/planning/playtest-02.md#closeout) cover eight Solo collision checks, audio recovery, Break Room, ten regular matches, Kevin’s rewards and Gary. Leave Earl at Phase 2. Use the [fix board](TASKS.md#next) to select focused retests. Hardware and external testing remain separate.
 
-**AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
+**PT2-FREEZE** — In Produce Problems, compare Match 5 with Match 2. On a first finish and retry, check picture and sound from the final second through replay, podium and receipt. Confirm the saved placement. Log the first frozen image and time. Leave the original profile intact.
+
+**PT2-RING and PT2-RUSH** — Use the same Part-Time matches for the bot checks. In Blue Light, watch a crowded ring on The Storerooms and Night Shift. Check how often a bot backs out, comes back and dislodges a cart. At checkout in Produce Problems Match 3 and Unauthorized Break Match 4, compare successful deliveries, repeated hits and stolen bags during respawns. Record one summary per match.
 
 **BOT-01** — In Solo Classic, play Easy, Medium and Hard on any arena. Check that Hard bots boost at you and dodge more often than Easy ones, and that Easy still feels alive. In The Storerooms, check that bots drive past the pits instead of backing away. In Blue Light, check that Easy leaves the ring open at times and Hard keeps it. On The Last Checkout, roll slowly off the counter while steering back. The cart should drop into the bag. On Night Shift, slip off the roof while steering back and check that you fall straight away. Check that Hard bots reach you without feeling glued to you. Replay Shift Cup matches 2 and 5.
 
@@ -21,7 +23,7 @@
 Start with the [Windows playtest build](docs/planning/windows-playtest.md). Use the folder’s `BUILD_INFO.json` to record the commit and bundle. Keep the entire extracted folder together. Windows and browser saves are separate.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
 
-**PLAYTEST-01 session closed.** See [Wyatt’s results and decisions](docs/planning/playtest-BQdKtMNs.md). Resume Chapter 1 after revisions. Check The Last Checkout in Solo and Friends. Two-PC and midrange performance checks remain open.
+**PLAYTEST-01 session closed.** See [Wyatt’s earlier results](docs/planning/playtest-BQdKtMNs.md). Two-PC and midrange performance checks remain open.
 
 ## Chapter 1 private test
 
@@ -497,6 +499,8 @@ Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize 
 5. Test the Directory and playable looks in a full lobby. Try four Garys, paired reactions, late join and rematch. Verify readable player identity, normal handling, no boss powers and no delay to Ready.
 
 ## Results
+
+2026-12-27 · PLAYTEST-02 · Wyatt and Codex · Windows Electron `bc860199 / CjGxyrJN`. Medium Solo collision comparisons and AUDIO-REPLAY passed. Both Part-Time Cups finished first. Gary passed. Earl is parked. [Findings and limits](docs/planning/playtest-02.md#closeout) · [Owners](TASKS.md#next).
 
 2026-12-19 · PLAYTEST-01 · [Integrated Windows checks](docs/planning/windows-playtest.md). Codex self-review. QA, replays, local arena drives, packaged locker, video playback and save checks. Record controller, listening and two-PC results separately.
 

@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-27T05:42:44.876Z",
-    "commit": "544cc245"
+    "at": "2026-12-27T19:39:24.571Z",
+    "commit": "0a92f969"
   },
-  "source_digest": "ddf600f1",
+  "source_digest": "a73634f7",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "PLAYTEST-02 Windows playtesting and stabilization — Review Chapter 1 in Session H after eight Solo collision comparisons.",
+    "mission": "PT2-FIX Stabilize the Staff Refreshments finish, Checkout Rush and Blue Light after PLAYTEST-02",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -1305,7 +1305,7 @@
       }
     ],
     "next_actions": [
-      "Hop in Solo and replay Another Day at Work from the Break Room. Listen past 30 seconds. Log the result in [playtest 02](planning/playtest-02.md#item-18-live-feedback)."
+      "Verify the [Match 5 finish and bot fixes](../TASKS.md#next). Keep Earl parked at Phase 2."
     ],
     "open_issues": [
       {

@@ -87,10 +87,46 @@ describe("Staff Refreshments visuals (Match 5)", () => {
     expect(lights.every(light => light.intensity === 0)).toBe(true);
     updateStaffRefreshmentsRound(scene, [], { phase: "running" }, view, .016);
     expect(getStaffRefreshments()?.zoneIndex).toBe(0);
-    updateStaffRefreshmentsRound(scene, [], { phase: "podium" }, null, 0);
-    expect(root.parent).toBeNull();
-    prepareStaffRefreshmentsRound(scene, "solo");
     clearStaffRefreshments();
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it("keeps the warmed lights through replay and results, then releases them on exit", () => {
+    const scene = new THREE.Scene();
+    vi.mocked(getCupMatch).mockReturnValue({
+      id: "final", matchIndex: 4, levelId: "backrooms", rules: "blueLightSpecial", difficulty: "easy",
+    });
+    prepareStaffRefreshmentsRound(scene, "solo");
+    const root = scene.getObjectByName("Staff Refreshments");
+    const lights = root.children.filter(obj => obj.isLight);
+    const view = { variant: "staffRefreshments", index: 4, zoneX: 10, zoneZ: 10, closingShift: true };
+    updateStaffRefreshmentsRound(scene, [], { phase: "running" }, view, .016);
+    const engine = getStaffRefreshments();
+    expect(lights.some(light => light.intensity > 0)).toBe(true);
+    expect(root.getObjectByName("Supervising Gary").visible).toBe(true);
+
+    for (const frame of [view, null, null]) {
+      updateStaffRefreshmentsRound(scene, [], { phase: "podium" }, frame, .016);
+      expect(getStaffRefreshments()).toBeNull();
+      expect(engine.zoneIndex).toBe(-1);
+      expect(root.parent).toBe(scene);
+      expect(lights.every(light => light.parent === root && light.visible && light.intensity === 0)).toBe(true);
+      root.traverseVisible(obj => {
+        if (obj instanceof THREE.Sprite) expect(obj.material.opacity).toBe(0);
+        if (!(obj instanceof THREE.Mesh)) return;
+        // The wreckage pool keeps empty instances around for a restart.
+        expect(obj).toBeInstanceOf(THREE.InstancedMesh);
+        const matrix = new THREE.Matrix4();
+        for (let i = 0; i < obj.count; i++) {
+          obj.getMatrixAt(i, matrix);
+          expect(matrix.getMaxScaleOnAxis()).toBe(0);
+        }
+      });
+    }
+
+    vi.mocked(getCupMatch).mockReturnValue(null);
+    updateStaffRefreshmentsRound(scene, [], { phase: "lobby" }, null, .016);
+    expect(root.parent).toBeNull();
     expect(scene.children).toHaveLength(0);
   });
 

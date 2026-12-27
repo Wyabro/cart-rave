@@ -16,7 +16,7 @@
 | How do I check airborne turns and power slides? | [Driving checks](planning/drift.md), [Solo recorder](../scripts/drift-drive.mjs), [air turn](../scripts/air-turn.mjs), [hop motion](../src/effects/hopMotion.js), [round event particles](../src/effects/eventParticles.js), [Sundial coast effects](../src/effects/sundialFx.js), [arena surface effects](../src/effects/surfaceFx.js), [impact sparks, wheel effects and elimination bursts](../src/effects/contactFx.js), [contact pool](../src/effects/contactPool.js), [Solo trial](../scripts/hop-trial.mjs), [comparison video](../scripts/air-turn-video.mjs), [isolated previews](../scripts/drift-study.js), [review page](../scripts/drift-study.html), [feedback](../src/effects/driftFeedback.js) |
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
-| What needs a human check? | [Resume playtest 02](planning/playtest-02.md#item-18-live-feedback) · [Full checklist](../PLAYTEST.md) |
+| What needs a human check? | [Playtest 02 results](planning/playtest-02.md#closeout) · [Fix board](../TASKS.md#next) · [Full checklist](../PLAYTEST.md) |
 
 <a id="match-rules-and-shift-cups"></a>
 

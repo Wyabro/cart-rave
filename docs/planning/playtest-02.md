@@ -1,10 +1,64 @@
 # Cart Clash | Electron playtest 02
 
-December 22–23 and 26, 2026 · Wyatt · Windows Electron · [Next-agent prompt](playtest-02-prompt.md)
+December 22–23 and 26–27, 2026 · Wyatt · Windows Electron · **Guided pass closed** · [Fix board](../../TASKS.md#1--active--review-board)
 
-**Item 18 · Solo comparisons complete.** Wyatt finished all [eight collision checks](#item-18-live-feedback). Continue with the Chapter 1 audio replay. Items 01–17 received feedback, with gaps below. Keep observations separate from fixes.
+**Session H · Earl parked at Wyatt’s request.** Wyatt finished all [eight Solo collision checks](#item-18-live-feedback), the audio replay, all ten regular campaign matches on Part-Time and Gary’s fight. Kevin’s rewards survived a restart. The remaining story checks are Earl from Phase 2 and the ending of Unauthorized Break. Device, performance and two-PC checks are separate.
 
-**First investigation** — Reproduce the player versus bot knockback difference on Cart Rave before changing combat or bot difficulty. The Storerooms and Night Shift provide comparison arenas. One round per reported result cannot establish a balance curve.
+**Follow-up work.** Verify the [first fixes](#first-fixes) before podium polish. Review Checkout Rush and Blue Light Special in both chapters, Chapter 1 Match 4 and Chapter 2 Match 3. The campaign menu, NPC models, Stakeout and Lockdown need review.
+
+## Closeout
+
+The December 26–27 pass used `bc860199 / CjGxyrJN`. Keep that package and save as the reference. The [original prompt](playtest-02-prompt.md) and earlier knockback experiments below describe previous work. Return to individual failed checks after fixes. Keep the private Windows trial separate.
+
+| Match | Produce Problems | Unauthorized Break |
+|---|---|---|
+| 1 · Classic | 1st. Gary’s badge, Kevin’s copied paint and pattern, Karen’s complaint and Identity Theft passed. | 1st. Enhance and the finish worked. Compare the cast on Night Shift. |
+| 2 · Blue Light | 1st. Employee of the Month played through on retest. Bots sometimes sat in the ring. | 1st. The Binder and finish worked. Better rooftop fit, same passive bots. |
+| 3 | 3rd in Checkout Rush. Clear rules, too much pressure at checkout. | 4th in Classic. Do Not Move and finish worked. Kevin 24, Wyatt 0 on Sundial. |
+| 4 | 2nd in Night Shift Classic. Compare rival targeting and layout. | 3rd in Checkout Rush. Same issue at checkout. Stakeout was unclear. |
+| 5 · Blue Light | 1st. Picture froze through replay and podium. Audio and save worked. | 1st. Lockdown needs work. Replay and podium worked. |
+| Cup and boss | 41 points, first on wins. Gary’s fight and ending passed on Part-Time. | 35 points, first. Earl parked at Phase 2. |
+
+Placements are retained best finishes. The save does not establish every attempt’s score or who delivered each hit. Treat the art suggestions and tuning options as proposals until reviewed. No changes to the release phase.
+
+**Preserve.** Keep the collision feel, audio recovery, Break Room lighting, readable signs, prop reactions and resets, schedule difficulty, Locker focus and Arcade lock feedback. Keep Kevin’s imitation readable and his earned parts available after restart.
+
+**Still separate.** Full device and accessibility coverage, first-time players, Friends and migration on two PCs, performance on other hardware, alternate routes, optional stamps and external sign-off remain open. Do not repeat the entire campaign to check one fix.
+
+## First fixes
+
+These checks used test profiles. They did not change Wyatt’s save. The package he played is still the comparison build.
+
+**Integrated checks.** The local build passed typecheck, all 4,762 tests, the remaining QA gates and replay regression. The sandbox blocked local Worker tests on the first attempt. The normal Windows run passed all 447 files. Before packaging, Chrome build Bs8Sz9cD passed both six-second driving checks. In separate 15-second Storerooms runs on an RTX 4090, High WebGL 2 recorded a 7.2 ms 95th percentile frame time and Ultra WebGPU recorded 10.7 ms. Neither run had a frame over 43 ms. These short drives do not cover the end of a round or other hardware.
+
+### PT2-FREEZE · Staff Refreshments
+
+At the end of Match 5 the game removed the special lights. That changed the light count after shader warm-up. The renderer compiled new programs while the replay and podium timers kept running. The fix stops the event, hides the props and sets the lights to zero until the scene closes. The regression test also checks disposal.
+
+For the comparison, enter Produce Problems on Part-Time in a disposable profile. Use the same arena in Match 2 as a control. Allow time to record movement, set a clear winner and use the diagnostic clock to leave 4.5 seconds. Count animation callbacks for each overlay through the receipt. Repeat Match 5 with a previous finish. These are shortened Chrome runs at 1280 × 720, with sound muted. Entry times are gaps between animation callbacks.
+
+| Build and route | Replay entry | Replay callbacks | Podium entry | Podium callbacks |
+|---|---:|---:|---:|---:|
+| DjUs-cmc · High · Match 2 | 19 ms | 1,086 | 66 ms | 321 |
+| DjUs-cmc · High · Match 5 | 8,559 ms | 1 | 3,014 ms | 1 |
+| CF3q7VDJ · High · Match 5 | 21 ms | 859 | 56 ms | 353 |
+| CF3q7VDJ · High · retry | 17 ms | 837 | 84 ms | 307 |
+| DjUs-cmc · Ultra · Match 5 | 708 ms | 3 | Missed | 0 |
+| CF3q7VDJ · Ultra · Match 5 | 21 ms | 900 | 41 ms | 310 |
+
+The first High replay went from 28 new WebGL links at entry to zero. Ultra used WebGPU. The fixed runs still had isolated replay gaps up to 182 ms. The checks show both shots progressed. They do not establish a frame rate target or confirm audio. Local traces are under `.diag-captures/pt2-*/trace.json`. Discard the hidden-window trial (`pt2-frozen-high-5`). Windows throttled it to one callback per second. The normal Electron window on CjGxyrJN reproduced the stall with 560 callbacks in the last 4.5 seconds of play, then just one during replay and one during the podium.
+
+### PT2-RUSH · Checkout Rush
+
+Within five metres of checkout on Part-Time, a carrier can draw one attacking bot. A spill delays another attack on that approach for 1.2 seconds. An earlier charge loses its target and cancels without firing if another bot covers the approach. The rule applies to bot and human carriers. Collisions, boosts already in motion, steals and payouts still work.
+
+In the separate Checkout Rush comparison, multiple bots chose one carrier in 891 of 1,080 staged Easy approaches before the change and zero afterward. All 408 open-floor Easy cases and 2,976 Medium and Hard cases matched the baseline. A follow-up test reproduced and fixed the held charge case. A fresh 9,000-step Easy recording matched in Chrome with `replay:verify --ai`. Two older format-3 Rush recordings already failed bot playback at step 1, and `rush-merged.ccr` failed input playback at step 123 before and after the target changes. Keep that historical evidence separate.
+
+### PT2-RING · Blue Light Special
+
+In a slow crowd of at least three carts, one bot can reverse three metres past the ring and accelerate back through the group. It checks the lane first. The group shares a 12-second cooldown. The same decision applies in all Blue Light matches with bots. Scoring, collision physics and player handling stay unchanged.
+
+In the separate Storerooms test on Easy with seed 42, all four carts stayed inside for six seconds before the change. Afterward one bot reached 11.19 m from center, returned at 22.94 m/s and pushed two rivals outside the 8 m ring. Playback matched 360 steps and 1,080 bot decisions. Check frequency during normal play, including near moving hazards and banana peels.
 
 ## Evidence and limits
 
@@ -16,6 +70,7 @@ Local evidence in the original checkout, outside Git. Preserve these files when 
 |---|---|
 | wyatt-playtest-zrIX2v6G.md | Session notes. Later corrections take precedence. |
 | wyatt-podium-receipt.png | Night Shift receipt, fourth place. Wyatt reports all arenas affected. |
+| wyatt-ch1-schedule-post-gary.png | Campaign schedule after defeating Gary. Chapter 2 is available and Perfect Attendance is stamped. |
 | wyatt-attract-0101.mp4 | First Cart Rave overhead orbit. Inspect 0–4 seconds. |
 | wyatt-ring-check.png | Enlarged sequence showing dark streaks crossing the lettering. |
 
@@ -27,14 +82,14 @@ Visual passes describe Wyatt’s experience. Exact settings, frame timings, alte
 |---|---|---|
 | 02 · Cart Rave Classic | Easy 0 kills, Medium 1, Hard count unknown. Hits felt much softer across all three. On Hard bots could move Wyatt while he barely moved them. Boost use unconfirmed. | Run item 18 below. Compare equivalent contacts in both directions and across arenas. Check for unintended lift or easy ring-outs. |
 | Receipt camera · all arenas | Podium sits right of the placement heading. The receipt hides nearly the entire fourth stand, cart and nameplate despite space on the left. | Recreate fourth place on Night Shift, then check all six arenas and multiple aspect ratios. Keep the intended lineup visible beside the receipt. |
-| 07 · Shift Cup Match 2 | Opening cinematic froze, then skipped. Gameplay felt good. | Test actual campaign entry cold and warm. Identify the cue and capture timing, errors and skip input. Verify natural completion, manual skip and a single transition with intact progress. |
-| 08 · Shift Cup Match 5 | At times all three bots shared the ring with Wyatt without fighting. Cinematic and remainder seemed fine. | Compare contested-ring behavior with Match 2 and Solo Blue Light at matched difficulty. Check engagement separately from difficulty scaling. |
+| 07 · Shift Cup Match 2 | Opening cinematic froze, then skipped. Gameplay felt good. Played through on the December 27 retest. | If it recurs, test campaign entry cold and warm. Identify the cue and capture timing, errors and skip input. Verify natural completion, manual skip and a single transition with intact progress. |
+| 08 · Blue Light Special | Bots sometimes shared the ring with Wyatt without fighting in all four campaign appearances, Matches 2 and 5 in both chapters. In Chapter 1 Match 5 this included all three bots. | Compare The Storerooms and Night Shift with Solo at matched difficulty. Check the shared bot behavior across Blue Light Special arenas and playlists. |
 | 11 · Drift | Since the turning update, drift may fail to engage or simply offer too little advantage. | Compare ordinary turns, hop turns and powered drift on the same route. Check activation, charge and release before proposing a redesign. |
 | 15 · Cart Rave menu | Dark jagged streaks flicker across the pale CART RAVE center label during the first orbit. The later camera cut was not the complaint. | Match the clip and compare consecutive frames through a full orbit. Cause unknown. Check the driving view too. |
 
 ## Balance, decisions and passes
 
-- **01 · Audio** — Another Day at Work replay went silent through menu return until Solo started. Howler suspended the shared context after an effect went idle. Local fix 1a7dbe99 disabled that timer. Build, typecheck and 60 audio tests passed. Packaged testing measured menu signal after a 45-second replay skip. Wyatt said it seemed fixed. Keep as a provisional pass. Independent review remains open.
+- **01 · Audio** — Another Day at Work replay went silent through menu return until Solo started. Howler suspended the shared context after an effect went idle. Local fix 1a7dbe99 disabled that timer. Build, typecheck and 60 audio tests passed. Packaged testing measured menu signal after a 45-second replay skip. Wyatt confirmed the complete replay and both music returns on December 26. See [AUDIO-REPLAY](#audio-replay). Independent review remains open.
 - **03 · The Storerooms Classic** — Wyatt corrected the setting to **Hard**. Second place, much easier than Cart Rave, stronger impacts. Pit navigation unconfirmed.
 - **04 · The Storerooms Blue Light** — Easy win with 37 points felt right. Hard win by about 10 over second. Bots contested the ring and could be pushed out. Consider a slight Hard increase here.
 - **05 · The Last Checkout Hard** — Won and felt good. Consider a tiny increase. Counter-edge behavior unconfirmed.
@@ -55,9 +110,9 @@ Visual passes describe Wyatt’s experience. Exact settings, frame timings, alte
 | 16 · The Storerooms | Looks good. No graphical issues or drops noticed. |
 | 17 · The Last Checkout | Cash register and train tracks still have “big AI vibes.” Improve both. Rest looked good with no other graphical issues or drops noticed. |
 
-## Resume at 18 · RAM-CLASH
+## Item 18 · RAM-CLASH
 
-Cart Rave, Solo Classic. Compare equal-speed head-on, one fully charged attacker, a slow target and a side hit. Record who moved farther, lift and ring-outs. Repeat matched contacts on The Storerooms. Friends sound and hit notifications require a separate two-PC pass. Continue with [PLAYTEST.md](../../PLAYTEST.md) afterward. Keep new observations separate from fixes and ask for one decision at a time.
+Wyatt compared equal-speed head-on hits, one fully charged attacker, a slow target and a side hit on Cart Rave and The Storerooms. Group future [checks](../../PLAYTEST.md) by match or setup.
 
 ### Item 18 live feedback
 
@@ -79,7 +134,154 @@ Cart Rave Solo Classic, Medium. Wyatt felt the unboosted equal-speed head-on reb
 
 **Solo summary.** All four contacts felt consistent across both arenas on Medium. Wyatt reported no concerns with the rebound, knockback or spin. Lift and ring-outs were not rated separately. Friends audio and hit notifications still need two PCs.
 
-**Next check · AUDIO-REPLAY.** Hop once in Solo. Return to the Break Room, open Cinematics and replay Another Day at Work. Listen past 30 seconds, then check the music on the shelf and main menu.
+### AUDIO-REPLAY
+
+**December 26 · Another Day at Work.** Wyatt said the audio played normally throughout the replay, including past 30 seconds, and sounded “pretty good.”
+
+**December 26 · Music after playback.** Wyatt confirmed that the music returned normally on both the Cinematics shelf and the main menu without another Solo match. It sounded good in both places. AUDIO-REPLAY passed.
+
+### Session H · Break Room
+
+**December 26 · Free Drive station labels.** Wyatt found the Punch clock, Shift schedule, Locker and Arcade easy to identify and read from the driving camera. All four looked good.
+
+**December 26 · Karen and Wayne.** Wyatt said their reactions to bumps worked fine. Their presence makes the Break Room feel crowded. He’d prefer to leave both characters out of the room. No changes made during the playtest.
+
+**December 27 · Free Drive props.** Wyatt said the trophy shelf, vending machine and coffee counter all felt satisfying to hit. Everything reset correctly after parking and re-entering. The reduced-motion repeat remains open.
+
+**December 27 · Break Room lighting.** Wyatt said the canopy and floor looked good both while parked and in Free Drive. Nothing looked too dark or too bright.
+
+**December 27 · Full fridge rebuild · Open.** Wyatt wants the entire fridge rebuilt to match the quality of the other Break Room models. Check the replacement from the parked and Free Drive cameras. Preserve the Dennis story cues and the carton reveal after beating Gary.
+
+**December 27 · Shift schedule.** Wyatt confirmed that the selected difficulty persisted after returning to the Break Room and reopening the schedule.
+
+**December 27 · Locker navigation.** Wyatt confirmed that the Locker stayed highlighted after he backed out to the Break Room.
+
+**December 27 · Arcade.** Wyatt found the lock message and the requirement to unlock Endless Shift clear. He said the sound effect fit well.
+
+### Session H · Match 1
+
+**December 27 · The Third Principle.** Wyatt could easily read Gary’s supervisor badge during the camera tilt. He liked the animation and camera movement, found the dialogue natural and noticed nothing that felt unfinished.
+
+**December 27 · Kevin’s paint.** Wyatt confirmed that Kevin copied his paint color and that the two carts were still easy to tell apart during play.
+
+**December 27 · Karen’s complaint.** Wyatt knocked Karen out and easily found her complaint in the Break Room. Her reaction felt natural after the knockout.
+
+**December 27 · Match 1 result.** Wyatt confirmed that he finished ahead of Kevin.
+
+**December 27 · Match 1 replay.** Wyatt confirmed that Kevin copied both the new paint color and the pattern. This check passed.
+
+**December 27 · NPC basket fill and spills · Open.** Wyatt reported that Kevin, Karen and Greg do not visibly fill their baskets as expected and lack convincing spills of their own cargo. He wants custom fill and spill animations for every NPC with a custom basket. Check Wayne, Gary and Earl too. Those three are additional coverage, not confirmed failures.
+
+For each custom basket, check that its own items appear as the load grows, spill from the basket on impact and clear or return with the actual cargo state. Check Kevin again after he copies the player's basket. Preserve the existing handling, scoring and unlock rules.
+
+**Source check.** [Cup actors](../../src/carts/cupActors.js) pass the load level to [setFill](../../src/carts/cupCast.js), which moves a shelf vertically. [Cart shatter](../../src/cartShatter.js) scatters [rival props](../../src/effects/cupDebris.js) separately. That effect alone does not establish what appears during a normal spill. No gameplay changes during the guided pass.
+
+**December 27 · Spill detail.** Wyatt saw what looked like ordinary groceries fly out while the NPC’s custom cargo stayed attached to the cart. Check both the items that leave the basket and the load left behind. Verify the result on a normal spill and a knockout separately.
+
+**December 27 · Baguette remake · Open.** Wyatt prefers the older baguette and wants another modeling pass. The basket redraw in `1cd72a30` replaced `public/models/groceries/baguette.glb` with the [current grocery prop](../../scripts/baskets/props.mjs). The [original source model](../../art/models/groceries/baguette.glb) is still in the repo. Use it as the reference and compare the new loaf both in the basket and at the oversized spill scale. Keep the [two sizes](../../src/effects/groceryDefinitions.js) intact.
+
+**December 27 · Identity Theft.** Wyatt finished ahead of Kevin again on the Match 1 replay and earned the Identity Theft stamp on the second qualifying finish.
+
+**December 27 · Identity Theft rewards.** Wyatt confirmed that the Headset and Sports glasses unlocked, could be equipped and looked good on his cart. Both remained unlocked in the Locker after he restarted the game.
+
+**December 27 · Save and load controls · Requested.** Wyatt prefers one continuous campaign save. Manual Save, Load and autosave should all use that same save. Show a visible indicator during autosaves. Menu placement remains open. Verify that the indicator reflects actual writes, clears after completion and never reports success on a failed save.
+
+### Session H · Match 2
+
+**December 27 · Employee of the Month, item 07.** Wyatt watched the full cinematic without a freeze or an unexpected skip. Gameplay started normally. The earlier issue did not recur on this run.
+
+**December 27 · Blue Light Special, item 08.** Wyatt approved the rest of Match 2. Bots sometimes stayed in the blue ring with him without trying to knock him out. This also happened in the earlier Match 5 test. The Cup save showed Part-Time.
+
+**Requested behavior · Open.** Apply this to every Blue Light Special match with bots, across all arenas and playlists. When several carts share the ring, a bot should occasionally back up far enough to get a running start, then charge through the group to knock multiple carts out. Check whether the attack breaks up a crowded ring without changing the overall difficulty.
+
+### Session H · Match 3
+
+**December 27 · On the Road and Checkout Rush · Presentation passed.** Wyatt liked the cinematic and found collecting, stealing and scoring easy to understand.
+
+**December 27 · Checkout Rush on Cart Rave · Part-Time balance open.** Wyatt could not win Match 3. It felt like all three rivals went after him as he approached checkout. Karen scored heavily while he was out. Karen and Wayne felt well ahead of the other two carts. The retained result was Karen 66, Wayne 53, Wyatt 50 and Kevin 40. The typical load and source of those points are unconfirmed.
+
+**Target selection check.** Part-Time maps to Easy. Easy disables the assigned interception, but each empty bot can still choose a nearby loaded cart. In a staged check just outside checkout, all three bots within 5 m chose the same full player cart and each met the mode’s boost eligibility rule. With Karen carrying instead, both other bots chose her. This demonstrates overlapping targets. It does not establish how often they occur, whether all three actually hit, or what happened in Wyatt’s round.
+
+**Scoring check.** In a staged [Checkout Rush](../../src/modes/checkoutRush.js) rules test, a full load of three ordinary bags was worth 4 points. A ram spilled two. With the carrier waiting to respawn, a rival collected both and banked 6 points, or 8 if the carrier had been the sole leader. This shows a possible swing. It does not establish which bags Karen scored in Wyatt’s match.
+
+**Balance follow-up.** Compare Part-Time Match 3 with Solo Easy on Cart Rave. Track simultaneous targets and repeat hits per delivery, who collects each spill, and points banked during respawns. Test limiting how many bots attack one carrier near checkout on Easy before changing steal rewards across the mode. Keep the approved collision feel.
+
+### Session H · Match 4
+
+**December 27 · Night Shift Classic · Part-Time balance and layout open.** Wyatt repeatedly finished second and found the match surprisingly difficult for Easy. He suspects the rooftop layout contributes and wants to consider another redesign to improve playability. No specific obstacle or cause is confirmed. The Freight Elevator cinematic still needs feedback.
+
+**Follow-up.** Compare the Cup with Solo Easy on the same roof. Record where attacks fail to produce ring-outs, where carts fall and how often rivals pursue the player. Check the center vent, side ramps and raised stages separately. [Night Shift bot targeting](../../src/bots/goals.js) can keep a chase active for [1.5 seconds on Easy](../../src/aiDifficulty.js). Test pursuit and layout separately before choosing a redesign.
+
+### Podium presentation · All arenas
+
+**December 27 · Visual direction open.** Wyatt suggested a tilt-shift effect for the podium shot and noticed that the beams point in different directions. He is considering animated lights or softer vertical beams. The [corner beams](../../src/effects/podiumStage.js) currently fan outward at the front and inward at the back.
+
+**Suggested preview.** Keep all four carts and nameplates sharp as the camera pulls back. Soften the foreground floor and distant scenery. Leave the title and receipt sharp. Try diffuse vertical beams that brighten once as the platforms rise, then hold steady. Compare with a synchronized sweep using the same camera and results. Check fourth place remains visible when the receipt appears.
+
+### Session H · Match 5
+
+**December 27 · Staff Refreshments · High priority picture freeze.** Wyatt reported that the picture froze at round end while audio continued. He saw neither the replay nor the podium. The picture returned to normal when the receipt appeared. Everything else in Match 5 felt good. Input response, recurrence and cause remain open.
+
+**Read-only checks.** The running Windows package was CjGxyrJN (bc860199). Its main window responded after the report. No matching Windows Application error or hang event appeared in the preceding 25 minutes. No local Electron log identified the cause. The two save revisions show that the Match 5 retry completed. The saved best result remained first with 33 points. Wyatt and Karen tied at 41 Cup points. Wyatt qualified in first on wins, 3 to 2. The saved best does not establish the score of the affected attempt.
+
+**Follow-up.** [Round end](../../src/orchestration/roundLifecycle.js) records the Solo result before replay and podium presentation. On an isolated profile, compare frame times and displayed images across the last gameplay frame, Match 5 effects cleanup, replay, podium and receipt. Check whether the replay and podium advance behind a frozen image or the game skips them. Compare with Match 2 in the same arena. Check the first finish and a retry. Keep the live save intact.
+
+### Session H · Gary and the campaign menu
+
+**December 27 · Part-Time.** Wyatt liked the cinematic and Gary’s transformation. The fight felt solid at this difficulty. His screenshot shows Chapter 1 complete, two wins and one loss against Gary, the Perfect Attendance stamp and Unauthorized Break available.
+
+**Campaign menu · Open.** Wyatt found the chapter and difficulty screen too complicated. Both the design and the wording felt AI-generated. The [schedule](../../src/ui/cupScreen.js) repeats the chapter title, labels every completed match RETRY and gives Rematch Gary more prominence than the newly available chapter. Rules, standings, rewards and rival dialogue all compete for space.
+
+**Suggested direction for review.** Use one shift schedule with a single chapter heading and a compact difficulty control. After victory, feature the next chapter and show Perfect Attendance as a stamp. Offer a retry when a match is selected. Keep standings, rules and rematches accessible on demand. Preserve the current save and progression rules.
+
+**December 27 · Chapter 1 ending.** Wyatt said the ending and overall experience after the fight felt good. The fridge interaction and campaign menu design choice remain open.
+
+### Session H · Unauthorized Break · Match 1
+
+**December 27 · Night Shift Classic.** Wyatt liked the cinematic and Greg’s appearance. The replay and podium worked on this run. Wyatt scored well ahead of the rivals and questioned how much the roof layout contributed to the earlier difficulty. The Chapter 1 Match 5 freeze remains open.
+
+| Saved Part-Time finish | Wyatt | Kevin | Karen | Local rival |
+|---|---:|---:|---:|---|
+| Chapter 1 Match 4 | 0 | 0 | 2 | Wayne 0 |
+| Chapter 2 Match 1 | 14 | 7 | 4 | Greg 0 |
+
+**Comparison.** Both matches use the same rooftop and Classic rules. With Greg present, [Cup rivals](../../src/progression/cupRivals.js) have an extra opportunity to target one another when the player is more than 9 m away. The saved finishes do not show how often that happened. Compare targeting, ring-outs and failed hits across repeated rounds with each cast before deciding on a roof redesign.
+
+### Session H · Unauthorized Break · Match 2
+
+**December 27 · Night Shift Blue Light Special.** Wyatt liked The Binder. The replay and podium worked. The rooftop felt better suited to Blue Light Special than Classic. Bots still sometimes sat in the ring with Wyatt. This repeats item 08 on a second arena. Preserve what works for Blue Light when evaluating changes to the roof for Classic.
+
+**NPC models · Open.** After a second look, Wyatt wants Greg refined and all NPCs brought closer to the default cart in style and quality. Prioritize the Chapter 2 cast, starting with Greg and Officer Earl. His earlier positive first impression of Greg is not final approval.
+
+**Suggested art review.** Compare each character with the default cart under the same lighting from the driving camera, in a cinematic close-up and on the podium. Check proportions, material finish and how the accessories fit. Keep each character recognizable. Review Greg’s vest, moustache and stakeout kit and Earl’s cap, monitors and push bar first. Check the custom basket fill and spills separately.
+
+### Session H · Unauthorized Break · Match 3
+
+**December 27 · Sundial Station Classic · Part-Time balance open.** Wyatt liked Do Not Move. The replay and podium worked. The saved scores were Kevin 24, Karen 16, Greg 13 and Wyatt 0. All three rivals outscored Wyatt after he beat the same cast 14–7–4–0 on Night Shift Classic. Check whether he had few chances to hit, struggled to finish knockouts or spent much of the round waiting to respawn. Compare repeated rounds on both arenas before tuning.
+
+**Character art clarification.** Wyatt identified blocky shapes on Greg and Officer Earl compared with the default cart. Compare silhouettes and edge detail at the same scale and angle, starting with the custom accessories and cargo.
+
+### Session H · Unauthorized Break · Match 4
+
+**December 27 · Stakeout · Story and models open.** Wyatt found the cinematic confusing and disliked both of Greg’s moustaches. The [screenplay](unauthorized-break-screenplay.md) calls for Greg to lose one and put on a spare. The [cinematic model](../../src/levels/zeroToleranceProps.js) tilts the first one and the [spare](../../src/levels/nightShiftProps.js) goes over it. Review both models together. Make the loss and replacement distinct on camera, then give the audience time to see the red tug pass unnoticed.
+
+**Checkout Rush · Part-Time balance open in both chapters.** Wyatt again reported hits on nearly every approach to checkout and found the mode much too hard. The replay and podium worked. The saved Chapter 2 scores were Greg 76, Kevin 67, Wyatt 66 and Karen 43. Wyatt placed third in both chapters with different winners. Prioritize testing repeated attacks near checkout in the shared Easy rules. The results alone do not identify who delivered the hits.
+
+### Session H · Unauthorized Break · Match 5
+
+**December 27 · Lockdown.** Wyatt wants more work on the cinematic. The specific issue is open. Bots sometimes sat in the blue ring with him again (item 08). The replay and podium worked on this run. The Chapter 1 Match 5 freeze remains open.
+
+**Part-Time standings.** Wyatt won Lockdown with 31 points, ahead of Greg (19), Karen (17) and Kevin (16). The saved Cup standings put Wyatt first with 35 points, then Kevin (32), Greg (23) and Karen (20). He qualified for Officer Earl.
+
+### Session H · Officer Earl
+
+**December 27 · Part-Time · Phase 2 blocked in play.** Wyatt said Earl barely fought back. He tried to knock Earl off the roof in Phase 2 and could not get past it. The save shows a Phase 2 checkpoint after two losses. Whether either camera broke during those attempts is unknown.
+
+**Rules and feedback.** [Zero Tolerance](../../src/modes/earlFight.js) requires both tripod cameras to break, then one solid hit while Earl is unaware or winded. Only Phase 3 awards a rooftop knockout. With hints enabled, the [explicit camera instruction](../../src/modes/earlDisplay.js) waits for over 40 seconds without progress or six misses and can be displaced by dialogue. Both Earl test suites passed (28 tests). They do not establish how clear the objective is or how often Earl attacks during normal play.
+
+**Follow-up.** Test showing the camera objective immediately with two visible targets and a count. Switch the prompt to the hit objective when both break. Separately measure time to first pursuit, alarms and charges on Part-Time before tuning aggression.
+
+**December 27 · Parked.** Wyatt wants to return to Earl later. When ready, use Retry phase 2. Check camera visibility and breakage, the hit that advances the fight, Earl’s aggression in Phase 3, the victory scene and Exit Footage.
 
 ## RAM-CLASH baseline · December 23
 

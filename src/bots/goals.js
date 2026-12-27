@@ -371,6 +371,27 @@ export function ensureAiBehaviorState(cart) {
 
 /** Fraction of the zone radius a bot treats as "comfortably inside" when holding it. */
 export const AI_ZONE_HOLD_FRACTION = 0.55;
+export const ZONE_CROWD_SPEED = 3; // m/s
+
+/** The group to drive through. Ignore arrivals at speed while looking for a stalemate. */
+export function zoneCrowd(cart, p, allCarts, zone, settled) {
+  const radius = CONFIG.modes.blueLightSpecial.radiusM;
+  let x = 0, z = 0, count = 0;
+  for (const other of allCarts ?? []) {
+    if (other === cart) continue;
+    const op = botTargetPosition(other);
+    if (!op || isOnSpawnBooth(op) || Math.abs(op.y - p.y) > 1.5
+      || Math.hypot(op.x - zone.zoneX, op.z - zone.zoneZ) > (settled ? radius * 0.75 : radius)) continue;
+    if (settled) {
+      const v = other.body.linvel();
+      if (Math.hypot(v.x, v.z) > ZONE_CROWD_SPEED) continue;
+    }
+    x += op.x;
+    z += op.z;
+    count++;
+  }
+  return count >= 2 ? { x: x / count, z: z / count } : null;
+}
 
 /**
  * MODE-01 Blue Light Special: whether a bot is playing the ring right now. Lower
@@ -490,7 +511,7 @@ function spotNear({ x, y = 0, z }, fromY) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, targetSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, offZone?:boolean, preview?:boolean, defending?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, targetSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, offZone?:boolean, preview?:boolean, defending?:boolean, crowdSinceMs?:number }}
  */
 export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -517,7 +538,13 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
       return { ...spotNear(away, fromPos.y), aiDriveIntent: "patrol", offZone: true };
     }
     const target = pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
-    return { ...target, zoneIndex: zoneObjective.index ?? 0, zoneHold: target.aiDriveIntent === "patrol" };
+    const zoneIndex = zoneObjective.index ?? 0;
+    const goal = { ...target, zoneIndex, zoneHold: target.aiDriveIntent === "patrol" };
+    // Carry the observation across normal retargets, never across a break or a ring move.
+    if (cart.aiTarget?.zoneIndex === zoneIndex && cart.aiTarget.crowdSinceMs != null) {
+      return { ...goal, crowdSinceMs: cart.aiTarget.crowdSinceMs };
+    }
+    return goal;
   }
 
   const roundState = GameState.getRoundState();
