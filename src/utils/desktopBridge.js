@@ -1,8 +1,10 @@
+import { normalizeRoomCode } from "../../shared/roomCodes.js";
+
 /**
  * desktopBridge.js — Runtime boundary between Cart Clash and the desktop shell (Electron)
  * plus isolated Steam interface.
  *
- * Browser builds get a zero-dependency no-op fallback. Electron builds inject
+ * Browser builds get a no-op fallback. Electron builds inject
  * `window.__cartClashDesktop` via `electron/preload.cjs` (contextIsolation + sandbox).
  * Game simulation, rendering, and P2P netcode remain 100% shared across browser and desktop.
  */
@@ -22,6 +24,7 @@
 /**
  * @typedef {{
  *   getStatus: () => Promise<SteamStatus>,
+ *   onRoomInvite?: (callback: (code: string) => void) => () => void,
  *   openInviteOverlay: (roomCode: string) => Promise<{ ok: boolean, reason?: string }>,
  *   setRichPresence: (patch: Record<string, string>) => Promise<{ ok: boolean, reason?: string }>,
  * }} SteamInterface
@@ -169,4 +172,13 @@ export function getDesktopBridge() {
 /** @returns {SteamInterface} */
 export function getSteamInterface() {
   return getDesktopBridge().steam ?? BROWSER_STEAM_FALLBACK;
+}
+
+/** Deliver only Friends codes. The menu decides when to offer the join action.
+ * @param {(code: string) => void} callback */
+export function onDesktopRoomInvite(callback) {
+  return getSteamInterface().onRoomInvite?.((raw) => {
+    const code = normalizeRoomCode(raw);
+    if (code) callback(code);
+  }) ?? (() => {});
 }

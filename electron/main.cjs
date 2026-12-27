@@ -7,7 +7,7 @@ const displaySettings = require("./displaySettings.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
 const { createSaves, LOCAL_ONLY } = require("./saves.cjs");
-const steamAdapter = require("./steamAdapter.cjs");
+const { createSteamAdapter } = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
 const APP_HOST = "cart-clash";
@@ -60,6 +60,13 @@ protocol.registerSchemesAsPrivileged([
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+const steamAdapter = createSteamAdapter({
+  // Steam builds supply their native provider here. Until the page subscribes,
+  // the adapter retains the latest invite. The notification itself has no data.
+  notifyInvite() {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("steam:invite-ready");
+  },
+});
 /** @type {ReturnType<typeof displaySettings.normalize>} */
 let display = displaySettings.normalize(null);
 /** A window size picked in fullscreen waits here until the window comes back. */
@@ -102,6 +109,9 @@ function displayState(win) {
 }
 
 function parseCliFlags(argv) {
+  // A Steam invite may provide a Friends code only. Do not let launch options
+  // attached to the invite select a different URL, mode, or signaling server.
+  if (argv.some((arg) => arg.startsWith("--cc-invite="))) return {};
   /** @type {Record<string, string | boolean>} */
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -199,6 +209,7 @@ function buildStartUrl(flags) {
       target.searchParams.set(key, flags[key]);
     }
   }
+  if (flags.relayOnly === "1") target.searchParams.set("relayOnly", "1");
   return target.toString();
 }
 
@@ -414,6 +425,7 @@ function registerIpcHandlers() {
 
   // Isolated Steam IPC surface — delegates strictly to steamAdapter.cjs.
   handleTrusted("steam:get-status", () => steamAdapter.getStatus());
+  handleTrusted("steam:take-invite", () => steamAdapter.takeInvite());
   handleTrusted(
     "steam:open-invite-overlay",
     (_event, roomCode) => steamAdapter.openInviteOverlay(roomCode),
@@ -430,7 +442,8 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    steamAdapter.receiveArgs(argv);
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -439,6 +452,7 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     const flags = parseCliFlags(process.argv.slice(1));
     steamAdapter.init();
+    steamAdapter.receiveArgs(process.argv.slice(1));
     reports = createReports({
       server: serverFor({ party: flags.party, packaged: app.isPackaged }),
       fetch: (url, init) => net.fetch(url, init),
