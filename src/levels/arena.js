@@ -1162,7 +1162,7 @@ function buildPlatterWearTexture() {
   return tex;
 }
 
-function buildRecordRingGeometry({
+export function buildRecordRingGeometry({
   outerRadius,
   innerRadius,
   thickness,
@@ -1219,6 +1219,10 @@ function buildRecordRingGeometry({
   // Center the extrusion and rotate its depth onto the vertical axis.
   geo.translate(0, 0, -coreDepth / 2);
   geo.rotateX(Math.PI / 2);
+  // The mirror or solid floor covers the slab just 1 mm above it. Skip the
+  // upper cap to prevent depth flicker at long viewing distances. Three puts
+  // both caps in group 0, with the upward-facing one first after rotation.
+  geo.setDrawRange(geo.groups[0].count / 2, Infinity);
   return geo;
 }
 

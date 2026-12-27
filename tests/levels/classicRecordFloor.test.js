@@ -1,10 +1,37 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLASSIC_RECORD_RING_SEGMENTS, getClassicRecordColliderSpec } from "../../src/levels/arena.js";
+import { buildRecordRingGeometry, CLASSIC_RECORD_RING_SEGMENTS, getClassicRecordColliderSpec } from "../../src/levels/arena.js";
 import { CONFIG } from "../../src/config.js";
 
 const spec = getClassicRecordColliderSpec(CONFIG.record);
 const src = readFileSync(new URL("../../src/levels/arena.js", import.meta.url), "utf8");
+
+it("draws the record walls, bevels and underside without a second floor under the mirror", () => {
+  const slab = buildRecordRingGeometry({
+    outerRadius: CONFIG.record.radius, innerRadius: CONFIG.record.innerRadius,
+    thickness: 0.58, bevelThickness: 0.04, bevelSize: 0.04, curveSegments: 64,
+  });
+  try {
+    const { start, count } = slab.drawRange;
+    const normals = slab.getAttribute("normal");
+    const positions = slab.getAttribute("position");
+    expect(slab.index).toBeNull();
+    expect(start % 3).toBe(0);
+    expect(start + count).toBeGreaterThanOrEqual(positions.count);
+    // Check the actual faces in case Three changes the extrusion order.
+    const skipped = new Set();
+    const drawn = new Set();
+    for (let i = 0; i < positions.count; i++) {
+      const y = normals.getY(i);
+      const face = y > 0.99999 ? "top" : y < -0.99999 ? "underside" : Math.abs(y) < 0.00001 ? "wall" : "bevel";
+      (i < start ? skipped : drawn).add(face);
+    }
+    expect(skipped).toEqual(new Set(["top"]));
+    expect(drawn).toEqual(new Set(["underside", "wall", "bevel"]));
+  } finally {
+    slab.dispose();
+  }
+});
 
 describe("Classic record floor collider spec", () => {
   it("keeps the collision floor fixed while the vinyl mesh spins", () => {
