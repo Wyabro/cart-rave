@@ -52,14 +52,14 @@ html:root {
     .hud-timer-stripe,.hud-timer-pip,.hud-feed-hd,.hud-zone-name::before { display:none }
     .hud-timer {
       position:relative; overflow:hidden; width:clamp(156px,12vw,282px); max-width:none;
-      background:var(--hud-deck); border-radius:3px;
+      background:var(--clock); color:var(--hud-navy);
+      clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%);
       &.hud-timer-warn { --clock:#ffad43 }
       &.hud-timer-urgent { --clock:var(--hud-danger) }
-      &:is(.hud-timer-warn,.hud-timer-urgent) .hud-timer-num { color:var(--clock) }
       /* Add a non-color warning without a gradient on the shrinking fill. */
       &:is(.hud-timer-warn,.hud-timer-urgent) .hud-timer-bar {
-        background:none; position:relative;
-        &::before { content:""; position:absolute; inset:0; border-top:3px dashed var(--hud-line) }
+        position:relative;
+        &::before { content:""; position:absolute; inset:0; border-top:3px dashed currentColor; opacity:.6 }
         i { position:relative }
       }
       &.hud-timer-urgent .hud-timer-bar::before { border-top-style:dotted }
@@ -67,35 +67,42 @@ html:root {
     &.hud-sudden-death {
       .hud-timer { --clock:var(--hud-danger); width:max-content }
       .hud-timer-bar,.hud-timer-meta { display:none }
-      .hud-timer-num { font-size:clamp(12px,1.16vw,26px); width:100%; white-space:nowrap; line-height:1.55; color:var(--clock) }
+      .hud-timer-num { font-size:clamp(12px,1.16vw,26px); width:100%; white-space:nowrap; line-height:1.55 }
       &:has(.hud-status:not(:empty)) .hud-timer { visibility:hidden }
     }
     .hud-timer-body { min-width:0; width:100%; padding:0; gap:0 }
-    .hud-timer-head { width:100%; padding:7px 12px; gap:.5em; align-items:center; justify-content:space-between }
+    .hud-timer-head { width:100%; padding:7px 23px 7px 12px; gap:.5em; align-items:center; justify-content:space-between }
     .hud-timer-meta,.hud-timer-rd {
-      font:400 var(--mini)/1.15 var(--hud-face); letter-spacing:.05em; color:var(--clock);
+      font:400 var(--mini)/1.15 var(--hud-face); letter-spacing:.05em; color:inherit;
       gap:0; white-space:nowrap; text-shadow:none;
     }
     .hud-timer-rd::after { content:none }
     .hud-timer-num {
       font:400 clamp(30px,2.6vw,62px)/1 var(--hud-face); letter-spacing:0;
-      font-variant-numeric:tabular-nums; color:var(--hud-white); text-shadow:none;
+      font-variant-numeric:tabular-nums; color:inherit; text-shadow:none;
       -webkit-text-stroke:0; min-width:0; padding:0;
     }
-    .hud-timer-bar { display:block; height:3px; background:var(--hud-line); border:0; border-radius:0 }
-    .hud-timer-bar i { background:var(--clock); border-radius:0; box-shadow:none }
+    .hud-timer-bar {
+      display:block; height:3px; margin:0 16px 5px 10px; width:calc(100% - 26px);
+      background:none; border:0; border-radius:0;
+    }
+    .hud-timer-bar i {
+      /* hud.js uses --color-alert for the last few pixels of the fill. */
+      --color-alert:currentColor;
+      background:currentColor; border-radius:0; box-shadow:none;
+    }
     .hud-region-standings { max-width:none; justify-content:start; transform:none; right:auto }
     .hud-scores { gap:0; width:100%; padding:0; justify-content:start }
     .hud-scoreBox { gap:.4em; flex-wrap:nowrap; flex-direction:row; font-size:var(--label-size) }
     .hud-scoreLabel {
       display:block !important; font:400 var(--label-size)/1.18 var(--hud-face);
-      color:var(--hud-white); text-align:left; letter-spacing:.01em; min-width:0;
+      color:inherit; text-align:left; letter-spacing:.01em; min-width:0;
       max-width:none; width:auto; flex:1 1 0; order:0; text-shadow:none;
     }
     .hud-scoreValueWrap { flex:none; order:2; margin:0 }
     .hud-scoreValue {
       font:400 var(--digit-size)/1 var(--hud-face); font-variant-numeric:tabular-nums;
-      min-width:0; color:var(--hud-white); letter-spacing:0; text-shadow:none;
+      min-width:0; color:inherit; letter-spacing:0; text-shadow:none;
     }
     .hud-scoreBadge,.hud-scoreSlot,.hud-scoreCrown { filter:none; margin:0; flex:none; order:0 }
     .hud-scorePip,.hud-scoreYou {
@@ -207,8 +214,8 @@ html:root {
     }
     @media(max-width:950px),(max-height:600px) {
       --margin:10px; --col:170px; --mini:10px; --label-size:12px; --digit-size:17px;
-      .hud-timer { width:122px }
-      .hud-timer-head { padding:5px 9px }
+      .hud-timer { width:132px }
+      .hud-timer-head { padding:5px 18px 5px 9px }
       .hud-timer-num { font-size:27px }
       .hud-zone,.hud-directive { padding:6px 8px; gap:3px }
       .hud-zone-arrow { font-size:16px; width:18px; height:18px }
@@ -255,7 +262,10 @@ html:root {
       &:nth-child(2) { margin-right:var(--dock) }
       /* The older compact layout hid YOU below 1025px. Keep it attached to
          the local player as ranks change, independent of their cart color. */
-      &.isLocal .hud-scoreYou { display:block !important; left:0; background:var(--hud-white) }
+      &.isLocal {
+        background:var(--hud-white); color:var(--hud-navy);
+        .hud-scoreYou { display:block !important; left:0; background:var(--hud-white) }
+      }
       .hud-scoreBadge {
         width:calc(.78 * var(--flag)); height:calc(.78 * var(--flag)); justify-content:center;
         font-size:calc(.68 * var(--flag));
