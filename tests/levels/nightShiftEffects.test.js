@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as T from "three";
 import { createNightShiftEffects } from "../../src/levels/nightShiftEffects.js";
 import { createNightShiftCityPlan } from "../../src/levels/nightShiftCityPlan.js";
+import { clearSurfaceFx, hasSurfaceFx, prepareSurfaceFx, sampleSurface, stepSurfaceFx } from "../../src/effects/surfaceFx.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 
 vi.mock("../../src/scene.js", () => ({ getWebGpuTsl: () => null }));
 afterEach(() => vi.restoreAllMocks());
@@ -18,6 +20,7 @@ function setup(reduced = false, initialTier = { skyExtras: true, reflector: true
   });
   const scene = new T.Scene();
   const root = new T.Group();
+  root.name = "night-shift-blockout";
   scene.add(root);
   for (const key of ["skyline-core", "skyline-extended", "ac-bases"]) {
     const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 1);
@@ -95,6 +98,7 @@ it("shares the billboard artwork on both outward-facing cases, even on a cold Lo
 
 it("keeps static signage and hides moving air effects with reduced motion", () => {
   const { effects, get } = setup(true);
+  expect(get("reflection").material.uniforms.waves).toBeUndefined();
   const map = get("marquee").children[0].material.map;
   const version = map.version;
   const before = lampOpacities(get("air"));
@@ -105,6 +109,52 @@ it("keeps static signage and hides moving air effects with reduced motion", () =
   expect(get("air").visible).toBe(false);
   expect(get("rooms")).toBeUndefined();
   effects.dispose();
+});
+
+it("ripples only under grounded wheels in puddles and rebinds after replacing the mirror", () => {
+  setSessionQualityTier("high");
+  const { effects, get, root, roofMap } = setup();
+  // Only (+X, +Z) is wet. Deck-local +Y points along world -Z.
+  roofMap.image = { data: new Uint8Array(16), width: 2, height: 2 };
+  roofMap.image.data[4] = 255;
+  const cart = { mesh: new T.Object3D(), hopAirborne: false };
+  const hubs = [-1, 1].map(x => new T.Vector3(x, .035, 2));
+  function frame(now, speed = 12, enabled = true) {
+    sampleSurface(cart, { x: speed, z: 0 }, hubs, cart.hopAirborne ? 0 : 2, now);
+    stepSurfaceFx(now, enabled);
+    return get("reflection").material.uniforms.waves.value.filter(w => w.w > 0);
+  }
+  try {
+    prepareSurfaceFx(root.parent, "rooftop");
+    expect(frame(0, 0)).toHaveLength(0);
+    const [wake] = frame(80);
+    expect(wake.toArray()).toEqual([1, -2, .09, 1]);
+    expect(frame(105)).toHaveLength(1);
+    expect(wake.z).toBeGreaterThan(.09);
+    cart.mesh.position.y = 3.4;
+    expect(frame(460)).toHaveLength(0);
+    cart.mesh.position.y = 0;
+    cart.hopAirborne = true;
+    expect(frame(480)).toHaveLength(0);
+    cart.hopAirborne = false;
+    const [impact] = frame(820, 0);
+    expect(impact.w).toBeGreaterThan(1);
+    expect(frame(1250, 0)).toHaveLength(1);
+    expect(impact.z).toBeGreaterThan(1);
+    expect(frame(1260, 5, false)).toHaveLength(0);
+    expect(frame(1320)).toHaveLength(1);
+    effects.applyQualityTier(QUALITY_KNOBS.low);
+    expect(hasSurfaceFx()).toBe(false);
+    effects.applyQualityTier(QUALITY_KNOBS.high);
+    expect(frame(1400, 0)).toHaveLength(0);
+    expect(frame(1420)).toHaveLength(1);
+    clearSurfaceFx();
+    expect(get("reflection").material.uniforms.waves.value.every(w => w.w === 0)).toBe(true);
+  } finally {
+    clearSurfaceFx();
+    setSessionQualityTier(null);
+    effects.dispose();
+  }
 });
 
 it("leaves a visible gap between the italic words on the marquee", () => {

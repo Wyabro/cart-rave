@@ -791,6 +791,7 @@ export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
  *   colorHex: number,
  *   yOffset: number,
  *   vinylGain?: number,
+ *   diffraction?: number,
  *   getExcludeRoots: () => THREE.Object3D[],
  *   cartReflections?: {begin: () => void, end: () => void},
  * }} opts
@@ -806,8 +807,9 @@ export function createRecordReflectorTsl(geo, opts) {
   const darkTint = new THREE.Color(opts.colorHex);
   const outerTint = darkTint.clone().lerp(new THREE.Color(0x3a2a54), 0.68);
   const vinylGain = uniform(opts.vinylGain ?? 1);
+  const diffraction = uniform(opts.diffraction ?? 0);
   const waveRadius = uniform(-1);
-  Object.assign(mat, { uniforms: { vinylGain, waveRadius } });
+  Object.assign(mat, { uniforms: { vinylGain, waveRadius, diffraction } });
   mat.colorNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
     const fresnel = pow(max(float(1.0).sub(ndv), float(1e-5)), float(2.2));
@@ -826,8 +828,16 @@ export function createRecordReflectorTsl(geo, opts) {
     const hue = mix(vec3(0.08, 0.6, 1), vec3(0.94, 0.08, 0.6), radial.x.mul(0.5).add(0.5));
     const distanceToWave = r.sub(waveRadius);
     const wave = exp(distanceToWave.mul(distanceToWave).mul(-.68)).mul(smoothstep(22.5, 25.8, r).oneMinus());
+    // Match the circular groove diffraction in createRecordReflector (arena.js).
+    const ray = eye.div(max(length(vec3(eye, cameraPosition.y)), 0.001)).add(vec2(0.28, -0.19));
+    const along = dot(ray, vec2(radial.y.negate(), radial.x));
+    const across = abs(dot(ray, radial)).add(along.mul(1.15));
+    const band = max(abs(vec3(1.16, 0.93, 0.70).sub(across)).mul(3.9).oneMinus(), 0);
+    const fan = exp(along.mul(along).mul(-6)).mul(outerMask).mul(smoothstep(23.8, 26.3, r).oneMinus());
+    const spectrum = band.mul(band).mul(band.mul(-2).add(3)).mul(fan)
+      .mul(ridge.mul(0.51).add(0.14)).mul(vinylGain).mul(diffraction);
     return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain)
-      .add(hue.mul(gloss.mul(vinylGain).add(wave.mul(.16))).mul(outerMask));
+      .add(hue.mul(gloss.mul(vinylGain).add(wave.mul(.16))).mul(outerMask)).add(spectrum);
   })();
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -1018,12 +1028,26 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
     dstMat.roughnessNode = clamp(baseRough.add(scuffAmt), 0.04, 1.0);
   }
 
+  // Match CART_ENAMEL in cartWear.js. Keep all lighting on the physical
+  // material so moving scene lights and the arena environment drive the glint.
+  const enamelScale = srcMat.defines?.CART_ENAMEL && wearU?.uWearScale?.value;
+  if (enamelScale) {
+    const p = positionLocal.mul(enamelScale);
+    const stroke = dot(p, vec3(5, 94, -7));
+    const grain = cos(stroke.add(sin(stroke.mul(.41).add(p.x.mul(16)))));
+    const satin = grain.mul(.5).mul(smoothstep(.65, 2.5, fwidth(stroke)).oneMinus()).add(.5);
+    const facing = smoothstep(.12, .88, abs(dot(normalView, positionViewDirection)));
+    dstMat.clearcoatRoughnessNode = facing.mul(satin.mul(.12).add(.07)).add(srcMat.clearcoatRoughness);
+    dstMat.clearcoatNode = facing.mul(satin.mul(.22).add(.18)).oneMinus().mul(srcMat.clearcoat);
+  }
+
   // A respawn can reuse this graph only when its baked inputs still match.
   // Dynamic pattern values come from the new cart's material cache.
   /** @type {any} */ (dstMat)._cartGraphKey = JSON.stringify([
     useUv1, hasUv0, hasPatUv, maskTex?.uuid, srcMat.map?.uuid,
     srcMat.color?.toArray(), srcMat.emissive?.toArray(), srcMat.emissiveIntensity,
     srcMat.roughness, wearU?.uWearScuff?.value, wearU?.uWearGrime?.value,
+    enamelScale, srcMat.clearcoat, srcMat.clearcoatRoughness,
   ]);
   dstMat.userData.cartPatternUniforms = patternUniforms;
   const prevBeforeRender = mesh.onBeforeRender;

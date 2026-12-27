@@ -1,6 +1,8 @@
+// @vitest-environment happy-dom
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { CART_WEAR_CACHE_KEY, applyCartWear } from "../../src/carts/cartWear.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 
 /** @returns {{ vertexShader: string, fragmentShader: string, uniforms: Record<string, unknown> }} */
 function physicalShader() {
@@ -80,5 +82,56 @@ describe("applyCartWear", () => {
     const seedA = /** @type {any} */ (a.userData.cartWearUniforms).uWearSeed.value;
     const seedB = /** @type {any} */ (b.userData.cartWearUniforms).uWearSeed.value;
     expect(seedA.equals(seedB)).toBe(false);
+  });
+});
+
+describe("GFX-21 cart finishes", () => {
+  afterEach(() => setSessionQualityTier(null));
+
+  function part(role, scale = 2.25) {
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0x22e6ff, roughness: .16, clearcoat: .25 });
+    mat.userData.raveGltfPartRole = role;
+    if (role === "wheel") mat.metalnessMap = mat.map = new THREE.Texture();
+    applyCartWear(mat, role, null, scale);
+    return mat;
+  }
+
+  it.each(["low", "medium", "high-lite"])("leaves the %s material inputs untouched", tier => {
+    setSessionQualityTier(tier);
+    expect(part("body").defines.CART_ENAMEL).toBeUndefined();
+    expect(part("wheel").clearcoatMap).toBeNull();
+    expect(part("handle").roughness).toBe(.16);
+  });
+
+  it("separates steel, enamel, plastic and tread and keeps shared prop wear independent", () => {
+    setSessionQualityTier("high");
+    const basket = part("body"), wheel = part("wheel"), handle = part("handle");
+    expect(part("fork").roughness).toBeLessThan(basket.roughness);
+    expect(basket.roughness).toBeLessThan(handle.roughness);
+    expect(handle.roughness).toBeLessThan(wheel.roughness);
+    expect(wheel.clearcoatMap).toBe(wheel.metalnessMap);
+    expect(basket.color.getHex()).toBe(0x22e6ff);
+    expect(basket.defines.CART_ENAMEL).toBe(1);
+    const prop = new THREE.MeshPhysicalMaterial({ roughness: .44 });
+    applyCartWear(prop, "body", null, 1);
+    expect(prop.roughness).toBe(.44);
+    expect(prop.defines.CART_ENAMEL).toBeUndefined();
+  });
+
+  it("carries the printed basket through Ultra and keys the coat by model scale", async () => {
+    setSessionQualityTier("ultra");
+    const { applyCartPattern } = await import("../../src/carts/cartPatterns.js");
+    const { upgradeCartMaterialToTsl } = await import("../../src/webgpu/cartRaveTsl.js");
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), part("body"));
+    mesh.name = "CartFrame";
+    mesh.geometry.setAttribute("uv1", mesh.geometry.getAttribute("uv").clone());
+    applyCartPattern(mesh, "diamond", 0x22e6ff, { allowFoil: true });
+    const uniforms = mesh.material.userData.cartPatternUniforms;
+    const upgraded = upgradeCartMaterialToTsl(mesh, uniforms, true);
+    expect(upgraded.userData.cartPatternUniforms).toBe(uniforms);
+    expect(upgraded.clearcoatNode.isNode).toBe(true);
+    expect(upgraded.clearcoatRoughnessNode.isNode).toBe(true);
+    const other = new THREE.Mesh(mesh.geometry, part("body", 1));
+    expect(upgradeCartMaterialToTsl(other, uniforms, true)._cartGraphKey).not.toBe(upgraded._cartGraphKey);
   });
 });

@@ -20,6 +20,7 @@ import { createRecordCartReflections } from "./recordCartReflections.js";
 import { installCheapMirrorPass, registerMirrorExclude, unregisterMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { shaderTrial } from "../graphics/shaderTrial.js";
 import { staticTextureContext } from "../graphics/staticTextureContext.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
 import { CART_COLORS } from "../../shared/palette.js";
@@ -2962,12 +2963,14 @@ export async function initArena(scene, world, config, options = {}) {
     const tintHex = useOgFloor ? 0x111111 : 0x1c1528;
     const vinylGain = import.meta.env.DEV && typeof location !== "undefined" &&
       new URLSearchParams(location.search).get("vinyl") === "0" ? 0 : 1;
+    const diffraction = Number(shaderTrial("vinyl"));
     const tsl = getWebGpuTsl();
     if (tsl) {
       return /** @type {Reflector} */ (/** @type {unknown} */ (tsl.createRecordReflectorTsl(geo, {
         textureSize,
         colorHex: tintHex,
         vinylGain,
+        diffraction,
         yOffset: reflectorYOffset,
         getExcludeRoots: getMirrorExcludeRoots,
         cartReflections,
@@ -2985,11 +2988,12 @@ export async function initArena(scene, world, config, options = {}) {
     // the label dark. Fade unresolved grooves before they shimmer in motion.
     const mirror = /** @type {THREE.ShaderMaterial} */ (reflector.material);
     mirror.uniforms.vinylGain = { value: vinylGain };
+    mirror.uniforms.diffraction = { value: diffraction };
     mirror.uniforms.waveRadius = { value: -1 };
     mirror.vertexShader = "varying vec2 vinylXZ;\n" + mirror.vertexShader.replace(
       "vUv = textureMatrix", "vinylXZ = (modelMatrix * vec4(position, 1.0)).xz;\n vUv = textureMatrix",
     );
-    mirror.fragmentShader = "varying vec2 vinylXZ; uniform float vinylGain, waveRadius;\n" + mirror.fragmentShader.replace(
+    mirror.fragmentShader = "varying vec2 vinylXZ; uniform float vinylGain, waveRadius, diffraction;\n" + mirror.fragmentShader.replace(
       "#include <tonemapping_fragment>", `
       float radius = length(vinylXZ);
       vec2 radial = vinylXZ / max(radius, 0.001);
@@ -3002,6 +3006,15 @@ export async function initArena(scene, world, config, options = {}) {
       float distanceToWave = radius - waveRadius;
       float wave = exp(-0.68 * distanceToWave * distanceToWave) * (1.0 - smoothstep(22.5, 25.8, radius));
       gl_FragColor.rgb += hue * (vinylGain * gloss + 0.16 * wave) * smoothstep(7.2, 10.2, radius);
+      // A broad overhead key reflected in circular grooves. Mismatch along the
+      // groove limits the fan. Across it the three colours peak at different angles.
+      vec2 ray = eye / max(length(vec3(eye, cameraPosition.y)), 0.001) + vec2(0.28, -0.19);
+      float along = dot(ray, vec2(-radial.y, radial.x));
+      float across = abs(dot(ray, radial)) + along * 1.15;
+      vec3 band = max(1.0 - abs(across - vec3(1.16, 0.93, 0.70)) * 3.9, 0.0);
+      float fan = exp(-6.0 * along * along) * smoothstep(7.2, 10.2, radius)
+        * (1.0 - smoothstep(23.8, 26.3, radius));
+      gl_FragColor.rgb += band * band * (3.0 - 2.0 * band) * fan * (0.14 + 0.51 * ridge) * vinylGain * diffraction;
       #include <tonemapping_fragment>`,
     );
     reflector.rotation.x = -Math.PI / 2;
@@ -3146,6 +3159,10 @@ export async function initArena(scene, world, config, options = {}) {
    */
   function setReflectorVisible(visible) {
     if (recordReflector) recordReflector.visible = visible;
+    if (visible) {
+      const mirror = /** @type {THREE.ShaderMaterial} */ (recordReflector.material);
+      mirror.uniforms.diffraction.value = Number(shaderTrial("vinyl"));
+    }
     if (recordSolidFloor) recordSolidFloor.visible = !visible;
     if (vinylDetailMesh) vinylDetailMesh.visible = visible;
     // Toggle record material transparency to match.

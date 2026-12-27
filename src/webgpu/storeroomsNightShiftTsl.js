@@ -19,7 +19,9 @@ import {
 import {
   reflector, screenUV, Fn,
   If,
+  Loop,
   uniform,
+  uniformArray,
   uv,
   attribute,
   texture,
@@ -805,7 +807,30 @@ export function createVentBatch() {
   return new WebGpuBatch();
 }
 
-export function createNightDeck(geometry, pass, roofMap, banks) {
+// Same contact field as wetDeck in nightShiftEffects. Only evaluate the
+// radial waves inside the active strip. Keep mirror samples unconditional.
+function nightWake(puddles, pool, clarity) {
+  const bounds = uniform(/** @type {THREE.Vector4} */ (puddles.bounds));
+  const waves = /** @type {any} */ (uniformArray(puddles.waves, "vec4"));
+  return Fn(() => {
+    const deck = positionLocal.xy;
+    const wake = float(0).toVar(), crest = float(0).toVar();
+    const inside = deck.x.greaterThanEqual(bounds.x).and(deck.x.lessThanEqual(bounds.z))
+      .and(deck.y.greaterThanEqual(bounds.y)).and(deck.y.lessThanEqual(bounds.w));
+    If(inside.and(pool.greaterThan(0)), () => {
+      Loop(puddles.waves.length, ({i}) => {
+        const w = waves.element(i);
+        const d = length(deck.sub(w.xy)).sub(w.z).mul(4.5);
+        const ridge = max(0, d.mul(d).oneMinus()).mul(w.w);
+        wake.addAssign(clamp(d, -1, 1).mul(ridge));
+        crest.addAssign(ridge.mul(ridge));
+      });
+    });
+    return vec2(clamp(wake, -1, 1).mul(.014), min(crest, 1)).mul(pool.mul(clarity.mul(.25).add(.75)));
+  })();
+}
+
+export function createNightDeck(geometry, pass, roofMap, banks, puddles = null) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   scaleMirror(reflection.reflector);
   const mat = new MeshBasicNodeMaterial({
@@ -820,11 +845,13 @@ export function createNightDeck(geometry, pass, roofMap, banks) {
     const rim = length(positionLocal.xy.sub(vec2(bank.x, bank.y))).sub(bank.z);
     mask = mask.mul(smoothstep(.03, 1.8, rim));
   }
-  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(mix(.024,.003,clarity))));
+  const wake = puddles ? nightWake(puddles, pool, clarity) : null;
+  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(mix(.024,.003,clarity)).sub(wake?.x ?? 0)));
   const offset = vec2(.0015,.008).mul(mix(1,.18,clarity));
   const sample = uvCoord => reflection.sample(uvCoord).rgb;
   const reflected = sample(coord).mul(.5).add(sample(coord.add(offset)).add(sample(coord.sub(offset))).mul(.25));
-  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.68,.78,.93)).mul(mask);
+  const lit = wake ? reflected.add(vec3(.09,.24,.38).mul(wake.y)) : reflected;
+  mat.colorNode = min(lit,vec3(1.6)).mul(vec3(.68,.78,.93)).mul(mask);
   const mesh = new THREE.Mesh(geometry,mat);
   mesh.rotation.x = -Math.PI/2;
   mesh.position.y = .014;
