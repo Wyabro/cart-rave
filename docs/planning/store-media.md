@@ -6,6 +6,8 @@ Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady mode
 
 ## Current media inventory
 
+The [Windows audio ledger](audio-clearance.md) covers 262 audio files, including unused prototypes, generic travel dialogue and 37 temporary Chapter 2 lines. Three legacy effects still need source records despite identifiable original WAV tags.
+
 The [inventory](store-media.sha256) records 402 files in `public` and `src`. The web and Windows builds ship 393. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
 
 **SIMREADY-07.** The three new WebP sheets reuse the existing cart and visor. [The equipment guide](simready-equipment.md#break-room-and-films) lists the bake commands for the crowd and security footage.
@@ -37,7 +39,7 @@ Recorded 2026-12-22. These are Wyatt’s statements about creation and use. The 
 | Cart | Wyatt generated the original cart on a paid Tripo account. Codex rebuilt the playable version from that model. | Retain the original generation record, plan and terms from that date with the revision history. |
 | Remaining 3D assets and artwork | Wyatt reports AI generation across the models, props, logos, illustrations and other art. Tools included Anthropic, OpenAI (including ChatGPT and Codex), Grok, Cursor, Google (including Gemini) and others. | This is a project-wide list. Specific tools and source layers have not been mapped to each file. Keep provider and input records for reused assets, including Rive artwork. |
 | English announcer | Wyatt personally recorded all 61 English announcer clips, including retakes. | Speaker confirmed. The generated Chapter 1 character voices and film mix are separate. |
-| Other sound effects | Wyatt recalls using some Freesound CC0 downloads and some Suno generations. Exact files remain uncertain. | Two Freesound edits have source links below. For the rest, match each sample to its original, license or generation record. Do not assume every effect is CC0 or covered by Suno Pro. |
+| Other sound effects | Wyatt recalls using some Freesound CC0 downloads and some Suno generations. Exact files remain uncertain. | Three Freesound edits have source links below. For the rest, match each sample to its original, license or generation record. Do not assume every effect is CC0 or covered by Suno Pro. |
 
 See the [sample Steam AI disclosure](steam-ai-disclosure.md) before preparing the survey.
 
@@ -87,9 +89,9 @@ Keep private receipts and agreements outside the repository. A source tag or a p
 | 6 menu and Cart Rave tracks | Existing credits identify Suno. Artist tags include wyabroe and wyabroa. | Match each track to a creation date, account and commercial license record. |
 | 6 other music tracks | Storerooms exports 3df86b8e and completed-work.md, Night Shift 2dab6ac1 with wyabro tags, Red Rock Rim 6e21b83a with Slickrock source filenames in credits. | See Suno Pro confirmation and record needs above. |
 | 61 English announcer clips | 4a5dca6c identifies Wyatt as the speaker. 009e6149 and 7c725a92 cover retakes and edits. See scripts/announcer. | Wyatt confirmed all retakes. |
-| 2 Freesound edits | [Cactus bounce](https://freesound.org/people/vrodge/sounds/119518/) and [desert bed](https://freesound.org/people/kyles/sounds/454361/) list commercial reuse and modification. Credits record CC0 and edits. | Source pages checked. |
+| 3 Freesound edits | [Cactus bounce](https://freesound.org/people/vrodge/sounds/119518/), [desert bed](https://freesound.org/people/kyles/sounds/454361/) and [metal clang](https://freesound.org/people/Q.K./sounds/56254/) list CC0. The original clang filename is recorded in ae0a3474. | Source pages checked. |
 | 6 other ambient layers | scripts/ambience/generate.mjs and 85533750 cover Storerooms, Sundial and sudden death. 5eb3c23f identifies Wyatt's two crowd recordings. Rooftop bed appeared in fa9c8e87. | Trace rooftop bed to original recording or license. |
-| 17 other effects | 14 project effects grouped in credits. Clang supplied in ae0a3474, explosion layer 688cad5d, vent fa9c8e87. | Match the originals or sample licenses, including countdown voices. |
+| 16 other effects | 14 legacy effects grouped in credits, explosion layer 688cad5d and vent fa9c8e87. The [audio ledger](audio-clearance.md) traces original WAV tags for Boost, Death and Charge_up. | Match the originals or sample licenses, including countdown stings. |
 | 19 GLBs | art/models contains two cart sources, seven basket counterparts, nine grocery masters and the visor. Basket exports use Three.js. The GLB asset fields identify tools only. | See Tripo, Codex and other AI sources above. Retain prop and texture source records. |
 | 26 images | Seven PNGs, one icon, nine brand WebPs and nine tutorial WebPs. BASKET-13, MENU-LOGO-2, SITE-TRUST-1 and ONBOARD-WEBP-1 document integration. | Confirm rights for any external artwork or source layers before store reuse. |
 | 6 fonts | Five family notices included. | Recheck notices if fonts change. |

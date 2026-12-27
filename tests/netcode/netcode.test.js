@@ -818,8 +818,12 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
 
   const STALE_MS = 80;
   let prevStale;
+  let now;
 
   beforeEach(() => {
+    // Input age is measured from application, independent of test runner load.
+    now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     hooks.resetNetState();
     GameState.setRoundPhase("running");
     hooks.setHostStateForTest({
@@ -837,22 +841,21 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
     setRefs({ triggerRamBoostRef: null, getAllCartsRef: () => null });
   });
 
-  async function applyFrame(input, seq) {
+  function applyFrame(input, seq) {
     hooks.handleRemoteClientInput(input, "peerA", seq);
-    const delay = CONFIG.net.inputJitterBufferMs ?? 40;
-    await new Promise((r) => setTimeout(r, delay + 20));
+    now += CONFIG.net.inputJitterBufferMs ?? 40;
     hooks.drainRemoteInputJitterBuffers();
   }
 
-  it("near-miss — applied entry is not zeroed inside the threshold", async () => {
-    await applyFrame({ throttle: 1, steer: -0.5, nitro: false, hop: false }, 1);
+  it("keeps applied input through the exact stale threshold", () => {
+    applyFrame({ throttle: 1, steer: -0.5, nitro: false, hop: false }, 1);
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 1,
       steer: -0.5,
       nitro: false,
     });
 
-    await new Promise((r) => setTimeout(r, Math.floor(STALE_MS * 0.6)));
+    now += STALE_MS;
     hooks.drainRemoteInputJitterBuffers();
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 1,
@@ -861,13 +864,13 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
     });
   });
 
-  it("stale-zero — empty queue past threshold zeros axes and keeps the latch", async () => {
+  it("stale-zero — empty queue past threshold zeros axes and keeps the latch", () => {
     const triggerRamBoost = vi.fn();
     setRefs({
       triggerRamBoostRef: triggerRamBoost,
       getAllCartsRef: () => [{}],
     });
-    await applyFrame({ throttle: 1, steer: 0.25, nitro: true, hop: false }, 2);
+    applyFrame({ throttle: 1, steer: 0.25, nitro: true, hop: false }, 2);
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 1,
       steer: 0.25,
@@ -876,7 +879,7 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
     expect(hooks.getRemoteNitroLatched("peerA")).toBe(true);
     const ackBefore = hooks.getHostLastProcessedInputSeq("peerA");
 
-    await new Promise((r) => setTimeout(r, STALE_MS + 20));
+    now += STALE_MS + 1;
     hooks.drainRemoteInputJitterBuffers();
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 0,
@@ -887,16 +890,16 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
     expect(hooks.getHostLastProcessedInputSeq("peerA")).toBe(ackBefore);
   });
 
-  it("re-arm — fresh frame after stale-zero restores axes; drain edge does not re-fire", async () => {
+  it("re-arm — fresh frame after stale-zero restores axes; drain edge does not re-fire", () => {
     const triggerRamBoost = vi.fn();
     setRefs({
       triggerRamBoostRef: triggerRamBoost,
       getAllCartsRef: () => [{}],
     });
-    await applyFrame({ throttle: 1, steer: 0, nitro: true, hop: false }, 3);
+    applyFrame({ throttle: 1, steer: 0, nitro: true, hop: false }, 3);
     expect(triggerRamBoost).toHaveBeenCalledOnce();
 
-    await new Promise((r) => setTimeout(r, STALE_MS + 20));
+    now += STALE_MS + 1;
     hooks.drainRemoteInputJitterBuffers();
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 0,
@@ -905,7 +908,7 @@ describe("REMOTE-INPUT-STALE-1 host input-age timeout", () => {
     });
     expect(hooks.getRemoteNitroLatched("peerA")).toBe(true);
 
-    await applyFrame({ throttle: 0.4, steer: 0.8, nitro: true, hop: false }, 4);
+    applyFrame({ throttle: 0.4, steer: 0.8, nitro: true, hop: false }, 4);
     expect(getRemoteInputsByConnId().get("peerA")).toMatchObject({
       throttle: 0.4,
       steer: 0.8,

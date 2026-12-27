@@ -7,11 +7,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // Keep these spaces fixed between visits. The art and collision share the same centers.
-export const staffParking = [
-  { id:"kevin", x:-3.54, z:-.94, yaw:-2.64 },
-  { id:"karen", x:4.62, z:-2.04, yaw:2.55 },
-  { id:"wayne", x:2.84, z:.1, yaw:2.9 },
-];
+const breakRoomStaff = [{ id:"kevin", x:-3.54, z:-.94, yaw:-2.64 }];
+const nightStaff = [...breakRoomStaff, { id:"gary", x:2.84, z:.1, yaw:2.9 }];
+export function staffParking(chapter) {
+  return chapter === 2 ? nightStaff : breakRoomStaff;
+}
 
 const DT = 1 / 120;
 const RADIUS = 0.6;
@@ -117,6 +117,7 @@ export function burritoGeometry() {
  * @param {(key: "coffeeDrop" | "trophyKnock" | "fridge" | "microwave", sprite?: string) => void} [onProp]
  */
 export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
+  const parking = staffParking(progress.chapter);
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
   const props = new THREE.Group();
   props.name = "BreakRoomProps";
@@ -390,7 +391,7 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
 
   let hopTime = 0, hopHeld = false;
   function bumpStaff() {
-    for (const space of staffParking) {
+    for (const space of parking) {
       const dx = state.x-space.x, dz = state.z-space.z;
       const d = Math.hypot(dx,dz);
       if (d >= 1.34 || !d) continue;
@@ -402,9 +403,17 @@ export function createBreakRoomDrive(scene, progress, toys = [], room, onProp) {
       vx += 1.3*impact*nx;
       vz += 1.3*impact*nz;
       if (impact < 1.8) continue;
-      announce(space.id==="karen" ? "COMPLAINT FILED" : space.id==="wayne" ? (progress.chapter===2 ? "TEMPORARY MANAGEMENT" : "CLEANUP ON AISLE THREE") : "KEVIN · RESERVED");
+      announce(space.id==="gary" ? "TEMPORARY MANAGEMENT" : "KEVIN · RESERVED");
+    }
+    // Hit the stack itself. Neither the papers nor the cans block the aisle.
+    for (const stack of toys) {
+      if (stack.loose) continue;
+      const dx = stack.mesh.position.x - state.x, dz = stack.mesh.position.z - state.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance >= RADIUS + stack.r || vx*dx + vz*dz <= 1.8*distance) continue;
+      announce(stack.owner === "karen" ? "COMPLAINT FILED" : "CLEANUP ON AISLE THREE");
       for (const [i,toy] of toys.entries()) {
-        if (toy.owner !== space.id || toy.loose) continue;
+        if (toy.owner !== stack.owner || toy.loose) continue;
         toy.loose=true;
         const angle = i*2.4;
         toy.vx = Math.cos(angle)*2.7;

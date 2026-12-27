@@ -5,12 +5,16 @@ import { botTargetPosition } from "../bots/targets.js";
 // On a first try at Match 1, Kevin stays beside the player and hops more often,
 // so a new player sees the move before needing it.
 // In Chapter 2 everybody is a suspect, so the rivals also go after each other.
-export function markCupRivals(carts, slots, opening = false) {
+export function markCupRivals(carts, slots, opening = false, matchIndex = undefined) {
   const suspicious = !!slots?.some(slot => slot?.kind === "npc" && slot.name === "Greg");
   for (const cart of carts ?? []) {
     const slot = slots?.[cart?.slotIndex];
     if (!cart || slot?.kind !== "npc" || !["Karen","Kevin","Wayne","Gary","Greg","Earl"].includes(slot.name)) continue;
     cart.cupRival = slot.name;
+    // Ease into the selected tier each chapter. Reach its regular tempo on
+    // match five. Boss rounds have no match index. Replay records this scalar.
+    cart.cupDecisionScale = Number.isInteger(matchIndex) && matchIndex >= 0 && matchIndex < 5
+      ? 1 + (4 - matchIndex) * .02 : 1;
     cart.suspicious = suspicious;
     cart.feudUntilMs = 0;
     cart.showsOff = opening && slot.name === "Kevin";

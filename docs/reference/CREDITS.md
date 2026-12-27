@@ -121,7 +121,8 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
 | `storerooms.opus`, `storerooms2.opus` | Music | Mixcraft exports, 3df86b8e | Track inputs pending |
 | `nightshift.opus`, `nightshift2.opus` | Music | 2dab6ac1, artist tag wyabro | Source records pending |
-| `clang.opus`, `vent-whoosh.opus`, `explosion-add.opus` | Effects | See media review | Source records pending |
+| `clang.opus` | Edge impact | [Metal_04.wav by Q.K.](https://freesound.org/people/Q.K./sounds/56254/) | CC0, converted to Opus |
+| `vent-whoosh.opus`, `explosion-add.opus` | Effects | See media review | Source records pending |
 | `cactus-bounce.opus` | SFX | [Cartoon_boing.aif by vrodge](https://freesound.org/people/vrodge/sounds/119518/) | CC0, trimmed and leveled |
 | `ambience/slickrock_bed.opus` | Ambient bed | [Wind light desert day steady eerie with crickets by kyles](https://freesound.org/people/kyles/sounds/454361/) | CC0, excerpted and crossfaded |
 | `ambience/checkout_bed.opus` | The Last Checkout | OpenAI Sound, existing game effects and project synthesis | Lane seven from Sound Check 09, edited and crossfaded for looping. |

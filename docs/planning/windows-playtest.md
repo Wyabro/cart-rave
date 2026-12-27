@@ -4,6 +4,8 @@
 
 ## Start here
 
+The [parallel candidate](pt2-wave.md) adds the pacing, training, Break Room, podium, character and scene changes on `123c87e8 / rLJSKNxn`. Its manifest is `.diag-captures/dec27-wave/release/PT2_WAVE.json` in the main checkout. Resolve its artifact paths from the `dec27-wave` worktree. Keep this private candidate distinct from the combined build below.
+
 Use `release/PT2_MERGED.json` for the [combined Windows playtest](playtest-02.md#combined-windows-playtest) on `3188a116 / 9UYlrN9m`. The dashboard compares the latest browser build with the original frozen manifest. Keep `release/PT2_SAVE.json` for the approved save controls, `release/PT2_CANDIDATE.json` for the first gameplay fixes and `release/FROZEN_COMPARISON.json` for the original comparison.
 
 1. Open the executable listed in `artifacts.executable` in the selected manifest. Match `gitSha` and `bundle` to the adjacent `BUILD_INFO.json`. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
