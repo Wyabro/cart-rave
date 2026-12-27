@@ -52,7 +52,7 @@ function scuffMap(cartons) {
 }
 
 // Bake the fixed parts of each prop into one draw, including the multicolor trim.
-function makeKit(parent, material, cartons = false) {
+function makeKit(parent, material, cartons = false, cargo = null) {
   const parts = [];
   function put(shape, color, x, y, z, rx = 0, ry = 0, rz = 0) {
     const g = shape.index ? shape.toNonIndexed() : shape;
@@ -128,16 +128,26 @@ function makeKit(parent, material, cartons = false) {
     geometry.computeVertexNormals();
     put(geometry, color, 0, 0, 0);
   }
-  function assemble(name, x = 0, y = 0, z = 0) {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), material);
-    parts.length = 0;
+  function assemble(name, x = 0, y = 0, z = 0, start = 0) {
+    const mesh = new THREE.Mesh(mergeGeometries(parts.splice(start)), material);
     mesh.userData.isThemeProp = true;
     mesh.name = name;
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   }
-  return { box, disc, oval, bend, silhouette, decal, sweep, put, assemble };
+  // Only live rivals need detachable items. Keep the original merged meshes
+  // for cinematics, previews and uniforms. Tier zero is a non-spilling base.
+  function item(name, tier, build) {
+    const start = parts.length;
+    build();
+    if (cargo) track(assemble(name, 0, 0, 0, start), tier);
+  }
+  function track(mesh, tier) {
+    cargo?.push({ mesh, tier });
+    return mesh;
+  }
+  return { box, disc, oval, bend, silhouette, decal, sweep, put, assemble, item, track };
 }
 
 function barcode(kit, x, y, z, w) {
@@ -214,23 +224,29 @@ function ticketDispenser(k) {
   curl.lineTo(.977,.123);
   curl.bezierCurveTo(.977,.161,.919,.201,.81,.201);
   curl.closePath();
-  k.put(new THREE.ExtrudeGeometry(curl,{depth:.538,bevelEnabled:false,curveSegments:5}),
-    paper,-.269,0,0,0,halfPi);
-  print("001",.021,-1.001,.038,.035,ink);
-  for (let i=-4;i<=4;i++) k.box(red,i*.054,.126,-.999,.033,.012,.009);
+  k.item("Ticket001", 3, () => {
+    k.put(new THREE.ExtrudeGeometry(curl,{depth:.538,bevelEnabled:false,curveSegments:5}),
+      paper,-.269,0,0,0,halfPi);
+    print("001",.021,-1.001,.038,.035,ink);
+    for (let i=-4;i<=4;i++) k.box(red,i*.054,.126,-.999,.033,.012,.009);
+  });
 }
 
 function karen(k, complaints) {
   ticketDispenser(k);
   // A lidded coffee and document tray under the binder.
-  k.disc(paper, .426,.154,.293,.171,.534,0,.12);
-  k.disc(burgundy, .426,.16,.293,.161,.229,0,.143);
-  k.disc(ink,.426,.428,.293,.189,.056);
-  k.disc(0x493038,.426,.471,.293,.157,.038);
-  k.box(ink,.426,.491,.186,.079,.017,.034);
-  k.oval(gold,.426,.167,.451,.047,.072,.011,.3);
-  k.box(burgundy,0,-.503,.29,1.151,.754,.681);
-  k.box(gold,0,-.141,.29,1.179,.056,.704);
+  k.item("Coffee", 2, () => {
+    k.disc(paper, .426,.154,.293,.171,.534,0,.12);
+    k.disc(burgundy, .426,.16,.293,.161,.229,0,.143);
+    k.disc(ink,.426,.428,.293,.189,.056);
+    k.disc(0x493038,.426,.471,.293,.157,.038);
+    k.box(ink,.426,.491,.186,.079,.017,.034);
+    k.oval(gold,.426,.167,.451,.047,.072,.011,.3);
+  });
+  k.item("DocumentTray", 0, () => {
+    k.box(burgundy,0,-.503,.29,1.151,.754,.681);
+    k.box(gold,0,-.141,.29,1.179,.056,.704);
+  });
   k.assemble("TicketsAndCoffee");
 
   const depth = .064 + Math.min(12, complaints) * .025;
@@ -246,7 +262,7 @@ function karen(k, complaints) {
   for (const y of [-.29,0,.29]) {
     k.bend(gold, .026, [-.31,y,-.04],[-.457,y,depth/2],[-.313,y,depth+.067]);
   }
-  return k.assemble("Complaints", -.184, .165, .264);
+  return k.track(k.assemble("Complaints", -.184, .165, .264), 1);
 }
 
 function energyCan(k,x,h,z,color,loose=false) {
@@ -294,25 +310,29 @@ function kevin(k, imitation, isRave) {
     }
   }
   if (imitation < 4) {
-    k.box(ink,0,-.5,.075,1.145,.729,1.125);
-    k.box(teal,0,-.146,.075,1.188,.058,1.162);
+    k.item("DrinksTray", 0, () => {
+      k.box(ink,0,-.5,.075,1.145,.729,1.125);
+      k.box(teal,0,-.146,.075,1.188,.058,1.162);
+    });
     // Rival energy drink sponsors. Stepped rims, tabs, printed lightning
     // marks and a double stripe on each tin.
     for (const s of [-1,1]) {
       const x = s*.362, h = s < 0 ? .073 : 0, z = s < 0 ? .048 : .287;
       const color = s < 0 ? 0xc4fa22 : 0xff367e;
-      energyCan(k,x,h,z,color);
+      k.item(s < 0 ? "LimeCan" : "PinkCan", s < 0 ? 1 : 2, () => energyCan(k,x,h,z,color));
     }
     // The "winner's" trophy has no engraving.
-    k.box(0x3a2944,0,-.036,-.082,.356,.176,.339);
-    k.box(gold,0,-.039,-.257,.21,.092,.026);
-    k.disc(gold,0,.147,-.082,.052,.215,0,.088);
-    k.disc(gold,0,.321,-.082,.177,.192,0,.073);
-    k.disc(0xffeb91,0,.423,-.082,.188,.031);
-    k.disc(0x935026,0,.442,-.082,.148,.01);
-    for (const s of [-1,1]) {
-      k.bend(gold,.024,[s*.137,.374,-.082],[s*.234,.389,-.082],[s*.217,.294,-.082],[s*.095,.247,-.082]);
-    }
+    k.item("Trophy", 3, () => {
+      k.box(0x3a2944,0,-.036,-.082,.356,.176,.339);
+      k.box(gold,0,-.039,-.257,.21,.092,.026);
+      k.disc(gold,0,.147,-.082,.052,.215,0,.088);
+      k.disc(gold,0,.321,-.082,.177,.192,0,.073);
+      k.disc(0xffeb91,0,.423,-.082,.188,.031);
+      k.disc(0x935026,0,.442,-.082,.148,.01);
+      for (const s of [-1,1]) {
+        k.bend(gold,.024,[s*.137,.374,-.082],[s*.234,.389,-.082],[s*.217,.294,-.082],[s*.095,.247,-.082]);
+      }
+    });
   }
   k.assemble("EnergyDrinks");
   return headset(k, imitation);
@@ -350,13 +370,15 @@ function carton(k,x, y, z, w, h, d, color) {
 }
 
 function parcels(k) {
-  carton(k,-.313,.025,-.22,.623,.571,.806,0xcf8944);
-  carton(k,.328,.11,.041,.574,.756,.716,0xede697);
-  carton(k,-.272,.521,-.179,.56,.391,.579,0xf4a44e);
-  carton(k,.014,-.583,-.174,1.193,.616,1.435,0xc47942);
-  for (const [x,y,z] of [[-.16,-.115,.335],[-.352,-.096,.321],[-.22,-.102,.449]]) {
-    k.bend(paper,.047,[x-.088,y,z],[x-.053,y+.038,z],[x+.041,y-.028,z],[x+.092,y+.022,z]);
-  }
+  k.item("ParcelLeft", 2, () => carton(k,-.313,.025,-.22,.623,.571,.806,0xcf8944));
+  k.item("ParcelRight", 2, () => carton(k,.328,.11,.041,.574,.756,.716,0xede697));
+  k.item("ParcelTop", 3, () => carton(k,-.272,.521,-.179,.56,.391,.579,0xf4a44e));
+  k.item("ParcelLarge", 1, () => {
+    carton(k,.014,-.583,-.174,1.193,.616,1.435,0xc47942);
+    for (const [x,y,z] of [[-.16,-.115,.335],[-.352,-.096,.321],[-.22,-.102,.449]]) {
+      k.bend(paper,.047,[x-.088,y,z],[x-.053,y+.038,z],[x+.041,y-.028,z],[x+.092,y+.022,z]);
+    }
+  });
 }
 
 // The same painted cargo goes in the basket and over the rim.
@@ -456,24 +478,31 @@ function goldRim(k, isRave) {
 
 function bananas(k) {
   // Shared display fruit in three rows on a supporting crate.
-  k.box(0x895524,0,-.53,-.085,1.183,.779,1.445);
-  k.box(0xb86a2a,0,-.133,-.085,1.234,.114,1.488);
-  for (const s of [-1,1]) {
-    k.box(0xe4a055,.594*s,-.028,-.085,.054,.114,1.492);
-    for (const t of [-1,1]) k.box(0x864621,.531*s,-.063,-.085+.741*t,.102,.158,.072);
-  }
+  k.item("FruitCrate", 0, () => {
+    k.box(0x895524,0,-.53,-.085,1.183,.779,1.445);
+    k.box(0xb86a2a,0,-.133,-.085,1.234,.114,1.488);
+    for (const s of [-1,1]) {
+      k.box(0xe4a055,.594*s,-.028,-.085,.054,.114,1.492);
+      for (const t of [-1,1]) k.box(0x864621,.531*s,-.063,-.085+.741*t,.102,.158,.072);
+    }
+  });
+  let row = 1, index = 0;
   function banana(x,y,z,r,s,color,tilt,splay) {
-    const fruit=bananaGeometry(color,false,true).scale(1.19*r,.92*r,.92*r);
-    k.put(fruit,null,x,y+.083*r,z,0,s<0?Math.PI-splay:-splay,tilt);
+    k.item("Banana" + (++index), row, () => {
+      const fruit=bananaGeometry(color,false,true).scale(1.19*r,.92*r,.92*r);
+      k.put(fruit,null,x,y+.083*r,z,0,s<0?Math.PI-splay:-splay,tilt);
+    });
   }
   for (let i=0; i<6; i++) {
     const s = i%2 ? 1 : -1;
     banana(.089*s,.005,-.776+i*.26,1.042,s,i%2 ? 0xffc400 : 0xffde16,.144*s,.095*s);
   }
+  row = 2;
   banana(-.074,.166,-.578,1,-1,0xffcb19,-.238,.128);
   banana(.094,.184,-.236,.953,1,0xffe014,-.103,.304);
   banana(-.041,.168,.105,.962,1,0xfaba00,.136,.233);
   banana(.087,.177,.368,.993,-1,0xffe932,-.115,-.126);
+  row = 3;
   banana(-.042,.351,-.092,1.077,1,0xffdc1a,-.184,.491);
 
   k.box(0x085538,0,-.349,.969,1.075,.553,.083);
@@ -563,25 +592,31 @@ function stakeoutKit(k) {
   // Binoculars, a radio and a plant that has followed him to four stores.
   k.box(0x3d2f29,0,-.51,.02,1.16,.72,1.28);
   k.box(0x59483b,0,-.14,.02,1.2,.05,1.32);
-  k.disc(0xb25a35,.28,.02,.27,.23,.34,0,.17);
-  k.disc(0xc76c42,.28,.19,.27,.25,.06);
-  k.disc(0x2c1d14,.28,.225,.27,.21,.02);
-  for (let i=0; i<9; i++) {
-    const a = i*2.4, lean = .16+.05*(i%3), top = .62+.13*(i%4);
-    const x = .28+Math.cos(a)*lean, z = .27+Math.sin(a)*lean;
-    k.bend(0x2f9a4c,.022,[.28,.22,.27],[.28+(x-.28)*.4,.22+(top-.22)*.6,.27+(z-.27)*.4],[x,top,z]);
-    k.oval(i%2 ? 0x38c465 : 0x219c4e,x,top,z,.115,.05,.075,Math.cos(a)*.5);
-  }
-  for (const s of [-1,1]) {
-    k.put(new THREE.CylinderGeometry(.1,.125,.42,14),ink,-.29+s*.13,.04,-.36,halfPi);
-    k.put(new THREE.CylinderGeometry(.1,.1,.02,14),0x2f9ad0,-.29+s*.13,.04,-.578,halfPi);
-  }
-  k.box(steel,-.29,.08,-.3,.17,.05,.18);
-  k.box(ink,-.33,.12,.3,.22,.46,.16);
-  k.box(0x3c4d63,-.33,.19,.215,.16,.17,.014);
-  k.box(red,-.27,.315,.215,.035,.035,.02);
-  k.disc(ink,-.4,.5,.3,.02,.4);
-  k.assemble("StakeoutKit");
+  k.item("Plant", 3, () => {
+    k.disc(0xb25a35,.28,.02,.27,.23,.34,0,.17);
+    k.disc(0xc76c42,.28,.19,.27,.25,.06);
+    k.disc(0x2c1d14,.28,.225,.27,.21,.02);
+    for (let i=0; i<9; i++) {
+      const a = i*2.4, lean = .16+.05*(i%3), top = .62+.13*(i%4);
+      const x = .28+Math.cos(a)*lean, z = .27+Math.sin(a)*lean;
+      k.bend(0x2f9a4c,.022,[.28,.22,.27],[.28+(x-.28)*.4,.22+(top-.22)*.6,.27+(z-.27)*.4],[x,top,z]);
+      k.oval(i%2 ? 0x38c465 : 0x219c4e,x,top,z,.115,.05,.075,Math.cos(a)*.5);
+    }
+  });
+  k.item("Binoculars", 2, () => {
+    for (const s of [-1,1]) {
+      k.put(new THREE.CylinderGeometry(.1,.125,.42,14),ink,-.29+s*.13,.04,-.36,halfPi);
+      k.put(new THREE.CylinderGeometry(.1,.1,.02,14),0x2f9ad0,-.29+s*.13,.04,-.578,halfPi);
+    }
+    k.box(steel,-.29,.08,-.3,.17,.05,.18);
+  });
+  k.item("Radio", 1, () => {
+    k.box(ink,-.33,.12,.3,.22,.46,.16);
+    k.box(0x3c4d63,-.33,.19,.215,.16,.17,.014);
+    k.box(red,-.27,.315,.215,.035,.035,.02);
+    k.disc(ink,-.4,.5,.3,.02,.4);
+  });
+  k.track(k.assemble("StakeoutKit"), 0);
 }
 
 function greg(k) {
@@ -608,13 +643,15 @@ function crt(k,x,y,z,w,h,d,turn = 0) {
 }
 
 function monitors(k) {
-  k.box(midnight,0,-.5,.02,1.17,.74,1.32);
-  k.box(amber,0,-.115,.02,1.2,.045,1.35);
-  crt(k,-.27,.11,.29,.56,.44,.5,.1);
-  crt(k,.31,.07,.31,.48,.38,.44,-.14);
-  crt(k,.17,.17,-.27,.66,.5,.52,.06);
-  crt(k,.02,.51,.27,.5,.36,.42,-.08);
-  k.bend(ink,.026,[-.4,.0,-.05],[-.52,-.06,-.3],[-.33,-.05,-.52],[-.05,-.03,-.55]);
+  k.item("MonitorStand", 0, () => {
+    k.box(midnight,0,-.5,.02,1.17,.74,1.32);
+    k.box(amber,0,-.115,.02,1.2,.045,1.35);
+    k.bend(ink,.026,[-.4,.0,-.05],[-.52,-.06,-.3],[-.33,-.05,-.52],[-.05,-.03,-.55]);
+  });
+  k.item("MonitorLeft", 1, () => crt(k,-.27,.11,.29,.56,.44,.5,.1));
+  k.item("MonitorRight", 2, () => crt(k,.31,.07,.31,.48,.38,.44,-.14));
+  k.item("MonitorFront", 2, () => crt(k,.17,.17,-.27,.66,.5,.52,.06));
+  k.item("MonitorTop", 3, () => crt(k,.02,.51,.27,.5,.36,.42,-.08));
 }
 
 function securityCap(k, x = -.25, y = -.09, z = -.76) {
@@ -839,9 +876,9 @@ const builders = { player: playerTag, karen, kevin, wayne, gary, greg, earl };
 /**
  * Attach group to a CartVisual after cart material setup. Time is in seconds.
  * @param {"player"|"karen"|"kevin"|"wayne"|"gary"|"greg"|"earl"} id
- * @param {{complaints?:number, imitation?:number, reducedMotion?:boolean, isRave?:boolean, uniform?:string, tag?:boolean}} [options]
+ * @param {{complaints?:number, imitation?:number, reducedMotion?:boolean, isRave?:boolean, uniform?:string, tag?:boolean, liveCargo?:boolean}} [options]
  */
-export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotion = false, isRave = false, uniform = "", tag = true } = {}) {
+export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotion = false, isRave = false, uniform = "", tag = true, liveCargo = false } = {}) {
   if (EMPLOYEE_IDS.includes(uniform)) id = /** @type {typeof id} */ (uniform);
   const parts = id === "player" && uniform ? uniform.split("+") : [];
   const frameId = id !== "player" ? id : parts.includes("catEye") ? "karen"
@@ -887,7 +924,8 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   group.add(art);
   art.position.y = isRave ? .93 : .51;
   if (!isRave) art.scale.set(.831,.838,1);
-  const kit = makeKit(art, material, useKraft);
+  const cargo = liveCargo ? [] : null;
+  const kit = makeKit(art, material, useKraft, cargo);
   const prop = id === "player" && !tag ? new THREE.Group()
     : builders[id](kit, id === "karen" ? complaints : imitation, isRave);
   if (parts.length) accessories(kit, parts, isRave);
@@ -977,6 +1015,7 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   update(0, 0);
   return {
     group,
+    cargo,
     update,
     setFill(level) {
       // Keep the headset, rear clipboard and eyewear on their mounts.
