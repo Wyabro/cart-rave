@@ -4,6 +4,8 @@
 
 ## Next
 
+**PT2-TECH · Active · Codex.** Outcome | Resolve the three Windows candidate findings. Owned files | Coordinator owns the QA integration, runtime shared files, capture scripts and evidence. Tools owns archive and architecture checks. Rendering owns Night Shift rendering. Desktop owns focus and background audio. Invariants | Preserve the frozen package, live profiles, graphics quality, input timing, test budgets and gameplay. Proof | Recheck all 451 files, compare both Night Shift presets on the same route and exercise native window changes with disposable profiles.
+
 **PT2-WAVE · Review · Codex.** Outcome | Private Windows candidate with campaign pacing, training, room, stage, models and cinematics. | Owned files | Coordinator integrated the gameplay branches, release evidence and desktop checks. | Invariants | Preserve Earl Phase 2, single save, selected tier, handling and earlier builds. | Proof | [Build, comparisons and remaining work](docs/planning/pt2-wave.md). Keep the proposed pace and art open for Wyatt.
 
 **PT2-MERGE · Review · Codex + Wyatt.** Outcome | One Windows playtest build for the campaign menu, staff fridge, rival cargo, baguette and Part-Time checkout changes. Owned files | Integration, Checkout Rush spill dispatch, menu checks, docs and generated indexes. Invariants | Preserve the approved single save, player profile, prior packages, scoring authority and Earl checkpoint. Proof | Windows `3188a116 / 9UYlrN9m` passed the [package checks](docs/planning/playtest-02.md#combined-windows-playtest). Use the [short Part-Time route](PLAYTEST.md#combined-windows-build) for human review.
