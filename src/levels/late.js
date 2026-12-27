@@ -12,6 +12,38 @@ import {createLens} from "./cinematicLens.js";
 import {produceHardware} from "./dennisProps.js";
 import {assignment,placard,timeDisplay} from "./breakRoomPrint.js";
 
+// Like the opening trophy, the display only registers in the two mirror
+// lenses. Sample the lit digits from the actual sign, leaving the rims alone.
+function reflectTimer(body,clock){
+  const visor=body.getObjectByName("SunglassesVisor");
+  const glass=visor?.material?.[1];
+  if(!glass)return null;
+  if(!visor.geometry.boundingBox)visor.geometry.computeBoundingBox();
+  const size=visor.geometry.boundingBox.max;
+  const mark=new T.Vector4(0,0,1/size.z,1/size.y);
+  glass.onBeforeCompile=shader=>{
+    shader.uniforms.timer={value:clock};
+    shader.uniforms.mirror={value:mark};
+    shader.vertexShader="varying vec2 glassPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nglassPoint=position.zy;");
+    shader.fragmentShader="uniform sampler2D timer; uniform vec4 mirror; varying vec2 glassPoint;\n"
+      +shader.fragmentShader.replace("#include <opaque_fragment>",`
+      if(mirror.x>0.){
+        vec2 p=glassPoint*mirror.zw;
+        p.x-=sign(p.x)*.51;
+        vec2 uv=vec2(.5,.37+mirror.y)+p*vec2(-1.7,.61)+p*dot(p,p)*.08;
+        float edge=smoothstep(.41,.56,abs(uv.x-.5));
+        edge=max(edge,smoothstep(.27,.37,abs(uv.y-.37)));
+        vec3 digits=texture2D(timer,clamp(uv,0.,1.)).rgb;
+        vec3 tint=outgoingLight/(1.+outgoingLight);
+        vec3 base=mix(outgoingLight,.56*tint,mirror.x);
+        outgoingLight=mix(base,.24*tint+1.24*digits,mirror.x*(1.-edge));
+      }
+      #include <opaque_fragment>`);
+  };
+  return mark;
+}
+
 export function createLate(canvas,context={},pass=8){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const camera=new T.PerspectiveCamera(40,1,.04,50);
@@ -36,7 +68,8 @@ export function createLate(canvas,context={},pass=8){
   const steady=context.steady||context.reducedMotion;
   const motion=directLate(steady),lens=pass>=5?own(createLens(renderer,"late")):null;
   const base=group(world),body=group(base,0,1),actor={base,body};
-  const dial=group(world,-3.51,2.62,-.93),head=group(world,-3.54,3.55,-1.04);
+  const dial=group(world,-3.51,2.62,-.93),mount=group(world,-3.54,3.55,-1.04);
+  const head=group(mount);
   const printer=group(world,-2.21,.9,-.08),paper=group(printer,0,.14,0);
   const {pad,pin,ink,cream,steel,disc,pipe,brass,red,screw}=produceHardware({box,own});
   // Repeat the victory cups' diamond medallion on the angled plinth.
@@ -50,7 +83,7 @@ export function createLate(canvas,context={},pass=8){
     pin(poster.parent,x,2.99,.643,.035,.024,ink);
     pin(poster.parent,x,2.99,.658,.03,.013,red);
   }
-  const ready=pass===1?room.ready:Promise.all([room.ready,
+  const assets=pass===1?room.ready:Promise.all([room.ready,
     dress("kevin",actor,looks(context.imitation??5).kevin,context,abort.signal)]);
   if(pass===1){
     box(body,0,.24,0,1.72,1.43,2.07,0x268abc);
@@ -81,7 +114,15 @@ export function createLate(canvas,context={},pass=8){
   const hand=group(dial,-.513,0,.159);
   pad(hand,0,.095,0,.013,.277,.006,.003,red);
   pin(hand,0,0,.009,.023,.013,ink);
-  disc(head,.418,.048,.51,steel);disc(head,.23,.115,.081,ink);
+  // The ceiling mount pans. The camera tips between the two pivot screws
+  // to find Kevin below the clock, while the post stays attached.
+  disc(mount,.487,.048,.383,steel);disc(mount,.286,.105,.08,ink);
+  pad(mount,0,.261,0,.634,.04,.083,.013,steel);
+  for(const side of [-1,1]){
+    pad(mount,.301*side,.12,0,.036,.286,.082,.015,steel);
+    pin(mount,.294*side,0,0,.057,.082,ink,"x");
+    pin(mount,.335*side,0,0,.039,.015,brass,"x");
+  }
   pad(head,0,.153,.071,.566,.084,.733,.029,steel);
   pin(head,0,0,.414,.109,.054,steel);
   pin(head,0,0,.446,.098,.029,ink);
@@ -99,7 +140,7 @@ export function createLate(canvas,context={},pass=8){
   pin(head,.182,.061,.327,.028,.018,ink);
   const lamp=pin(head,.182,.061,.337,.018,.013,red);
   lamp.material.emissive.setHex(0xff180c);
-  pipe(head,[[0,.31,0],[.19,.33,-.13],[.21,.18,-.36],[0,0,-.32]],.014,ink);
+  pipe(mount,[[0,.35,0],[.19,.38,-.13],[.21,.245,-.39],[0,.126,-.29]],.014,ink);
   for(let i=0;i<6;i++)pad(head,.259,0,-.21+i*.059,.008,.132,.024,.004,ink);
   disc(printer,-.484,.068,.823,steel);disc(printer,-.857,.35,.086,ink);
   pad(printer,0,.442,-.048,.985,.768,.052,.021,ink);
@@ -116,6 +157,10 @@ export function createLate(canvas,context={},pass=8){
   const slip=placard(own,paper,0,.334,.006,.886,.662,assignment);
   pad(dial,.302,0,.109,1.016,.626,.02,.009,steel);
   const displays=[false,true].map(late=>placard(own,dial,.302,0,.122,.99,.596,timeDisplay(late)));
+  let reflection;
+  const ready=Promise.resolve(assets).then(()=>{
+    if(!abort.signal.aborted&&pass>=5)reflection=reflectTimer(body,displays[0].material.map);
+  });
   for(let i=0;i<60;i++){
     const mark=group(dial,-.513,0,.154);mark.rotation.z=i*Math.PI/30;
     pad(mark,0,.244,0,i%5?.004:.013,i%5?.021:.045,.005,.002,ink);
@@ -150,9 +195,14 @@ export function createLate(canvas,context={},pass=8){
     body.position.y=1-.044*s.settle;
     actor.apply?.({travel:-.31*s.sink,glance:-.32*s.look,adjust:.042*s.look},
       faceAt("late","kevin",s.t),visorAt("late","kevin",s.t));
+    if(reflection){
+      reflection.x=s.t<8?.9*s.look:0;
+      reflection.y=steady?0:.045*(1-s.settle);
+    }
     trophy.position.y=1.48+.39*(1-s.drop);
     trophy.rotation.z=steady?0:.085*Math.sin(4*Math.PI*s.rock)*(1-s.rock);
-    head.rotation.y=.91-1.11*s.turn;
+    mount.rotation.y=.91-1.04*s.turn;
+    head.rotation.x=steady?.21:.08+.47*s.turn;
     roller.rotation.x=-s.feed*11.93;
     readyLamp.material.emissiveIntensity=.18+s.feed*.92;
     lamp.material.emissiveIntensity=.32+1.12*s.turn;

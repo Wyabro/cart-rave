@@ -28,18 +28,32 @@ function build(kit){
     box(fruit,-.31,.11,0,.65,.156,.16,0xffefbc).rotation.z=-.35;
   }
   return {
+    lighting({key,fill,lamp,back}){
+      // Keep the shelves in cool half-light. The pool at the lectern
+      // stays warm enough to separate Gary's brass frames from the rails.
+      key.intensity=1.78;
+      fill.color.setHex(0xc9dfff);fill.intensity=.87;
+      back.intensity=1.18;
+      lamp.position.set(-.65,3.54,1.7);lamp.intensity=13;
+    },
     poses(s){
       return {gary:[-2,s.z,Math.PI,s.pride+s.shock+s.recoil],
-        kevin:[-1.23+.19*s.nudge,3.88-.26*s.nudge+s.escape,-.16-.22*s.nudge,s.chew*.034-s.gulp*.093],
-        player:[1.1,3.75,0,s.down],wayne:[-4,2.95,-.32,0],karen:[4.04,3.75,.19,0]};
+        kevin:[-1.23+.19*s.nudge,3.88-.26*s.nudge+s.escape,-.16-.22*s.nudge-s.accuse,s.chew*.034-s.gulp*.093-s.flinch],
+        player:[1.1,3.75,0,s.down-.62*s.flinch],wayne:[-4,2.95,-.32,0],karen:[4.04,3.75,.19,0]};
     },
     acting(id,s){
-      if(id==="gary")return {travel:s.roll,adjust:-.097*s.glasses,toe:s.toe*.54};
+      // The brow insert sees only the top of the face. Pulse Gary's own
+      // facial morph on each twitch instead of laying a third brow over it.
+      if(id==="gary")return {travel:s.roll,adjust:-.097*s.glasses-.035*s.brow,toe:s.toe*.54,glance:s.scan,chew:s.brow};
       if(id==="kevin")return {travel:.32*s.nudge-s.escape,glance:s.check+s.side,chew:s.chew};
       return {travel:0,glance:id==="player"?s.look:0};
     },
     pose(s,rim){
       ceiling.castShadow=false;
+      if(world.fog){
+        world.fog.color.setHex(0x132343);
+        world.fog.near=3;world.fog.far=12.5;
+      }
       // Advance the peel during each jaw closure so the bite stays in the mouth.
       const first=s.t<6.4;
       const reach=s.lift*((first?.105:.42)+.42*(s.bite-(first?0:.5)));

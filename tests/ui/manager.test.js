@@ -9,6 +9,23 @@ import {readFileSync} from "node:fs";
 vi.mock("howler",()=>({Howler:{ctx:{state:"running",decodeAudioData:async duration=>({duration})}}}));
 
 describe("Acting Manager",()=>{
+  it("locks the camera during each steady insert, including Gary's rise",()=>{
+    const steady=directManager(true),live=directManager();
+    try{
+      for(const [inPoint,outPoint] of [[.3,2.63],[5.9,9.82],[14.2,15.74],[19.63,21.99],
+        [22.4,23.6],[24.99,27.19],[35.87,37.2]]){
+        expect(steady.renderAt(inPoint).camera).toEqual(steady.renderAt(outPoint).camera);
+        expect(live.renderAt(inPoint).camera).not.toEqual(live.renderAt(outPoint).camera);
+      }
+      // The closing clock cut is motivated by his turn in both versions.
+      for(const stage of [steady,live]){
+        const look=stage.renderAt(17.63),dial=stage.renderAt(17.8);
+        expect(look.clock).toBe(1);
+        expect(dial.camera).not.toEqual(look.camera);
+        expect(dial.camera).toEqual(stage.renderAt(19.37).camera);
+      }
+    }finally{steady.dispose();live.dispose();}
+  });
   it.each([false,true])("seeks all cuts and prop holds directly and in reverse, steady %s",steady=>{
     const m=directManager(steady);
     const times=managerBeats().flatMap(b=>[b.startSec,b.startSec+.12,b.startSec+b.duration-.001]);

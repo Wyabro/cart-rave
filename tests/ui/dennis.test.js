@@ -32,6 +32,13 @@ it.each([true,false])("matches the shelf angle and seeks the break in either dir
   expect(at(9).drop).toBe(1);
   expect(at(13).push).toBe(0);
   expect(at(14).push).toBe(1);
+  expect(at(16.2).accuse).toBeGreaterThan(0);
+  expect(at(18).accuse).toBe(0);
+  expect(at(20.46).flinch).toBe(0);
+  expect(at(21.36).flinch).toBeCloseTo(steady?0:.118);
+  expect(at(21.89).flinch).toBe(0);
+  if(steady)expect(at(1.42).camera).toEqual(at(4.36).camera);
+  else expect(at(1.42).camera).not.toEqual(at(4.36).camera);
   expect(at(20.45)).toMatchObject({toe:1,bend:1,break:0,escape:0,recoil:0,twist:0});
   expect(at(20.57).recoil).toBeCloseTo(steady?0:.091);
   expect(at(20.6).twist).toBeCloseTo(steady?0:.185);

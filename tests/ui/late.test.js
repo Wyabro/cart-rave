@@ -1,6 +1,21 @@
 import { expect, it } from "vitest";
 import { directLate, lateShots } from "../../src/ui/lateShots.js";
 
+it.each([false,true])("cuts to Kevin before the clock turns, steady %s",steady=>{
+  const director=directLate(steady);
+  try{
+    const wide=director.renderAt(6.68),reaction=director.renderAt(6.8);
+    expect(reaction.look).toBe(1);
+    expect(reaction.camera).not.toEqual(wide.camera);
+    expect(reaction.camera).toEqual(director.renderAt(7.99).camera);
+    const clock=director.renderAt(8);
+    expect(clock.camera).not.toEqual(reaction.camera);
+    expect(clock.tick).toBe(0);
+    expect(director.renderAt(9.89).turn).toBeGreaterThan(.99);
+    expect(director.renderAt(6.8)).toEqual(reaction);
+  }finally{director.dispose();}
+});
+
 it("restores the clock and camera when seeking backwards across the minute", () => {
   const director = directLate();
   try {

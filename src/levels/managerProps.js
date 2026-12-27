@@ -1,7 +1,7 @@
 import {managerPrint} from "./managerPrint.js";
 import * as T from "three";
 import {organicBanana,displayBananas} from "./displayBananas.js";
-import {clipboardHalf,produceHardware} from "./dennisProps.js";
+import {clipboardHalf,fruitContact,produceHardware} from "./dennisProps.js";
 import {createGaryTransporter,createGaryArmor} from "../modes/garyVisuals.js";
 import {createRedPusher} from "./redPusher.js";
 import {awardPortrait} from "./awardPortrait.js";
@@ -54,6 +54,7 @@ export function managerProps(kit,objects,context){
   pad(second,0,.138,0,.013,.535,.01,.004,red);
   pin(second,0,-.113,0,.032,.012,red);
   const banana=organicBanana(own);
+  const contact=fruitContact(kit,fruit,.42,.16);
   fruit.add(banana);
   const bounds=new T.Box3();
   const pan=group(world,-2.79,.585,1.153);
@@ -223,13 +224,21 @@ export function managerProps(kit,objects,context){
       const late=s.id==="closing"?s.dark:0;
       second.rotation.z=-(7+s.tick)*Math.PI/30;
       if(lights){
-        lights.lamp.intensity=17*(1-chiller)*(1-late);
-        lights.key.intensity=2.75-2.45*chiller-1.75*late;
-        lights.back.intensity=.85-.2*chiller-.45*late;
-        lights.fill.intensity=1.18-.72*chiller-.68*late;
+        // Pull the warm practical off the back wall and onto the lectern.
+        // The blue aisle stays readable after the overheads cut out.
+        lights.lamp.position.set(-.58,3.44,1.5);
+        lights.lamp.intensity=14*(1-chiller)*(1-late);
+        lights.key.intensity=1.78-1.5*chiller-.85*late;
+        lights.back.intensity=1.18-.21*chiller-.65*late;
+        lights.fill.color.setHex(0xc9dfff);
+        lights.fill.intensity=.87-.31*chiller-.29*late;
         rim.color.setHex(chiller?0x59beff:late?0xffb15c:0x95eeff);
         rim.intensity=6+5*chiller-3.5*late;
-        if(pass>=5)world.environmentIntensity=.23-.18*late-.143*chiller;
+        if(pass>=5){
+          world.environmentIntensity=.23-.18*late-.143*chiller;
+          world.fog.color.setHex(0x132343);
+          world.fog.near=3;world.fog.far=12.5;
+        }
         amber.intensity=cold.visible?.48:0;
       }
       const first=Math.min(1,s.mark/.4),secondStroke=Math.max(0,(s.mark-.4)/.6);
@@ -247,6 +256,7 @@ export function managerProps(kit,objects,context){
       sidePanels.visible=id==="manager"&&context.phase===2;
       pan.visible=inspection;
       banana.rotation.x=(inspection?.18*s.examine:(s.roll-1)*11.82)-.49;
+      contact?.(inspection?.614:.004,.68);
       if(fruit.visible){
         fruit.position.y=0;
         fruit.updateMatrixWorld(true);

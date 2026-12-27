@@ -2,6 +2,25 @@ import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 
 import {lettering} from "./produceProps.js";
+import {createCartContactShadow} from "../contactShadows.js";
+
+// Reuse the cart's soft contact texture for the two low fruit inserts.
+// Only the quad and material belong to the shot.
+export function fruitContact({own,pass},fruit,width,depth){
+  const shade=pass>=4&&createCartContactShadow();
+  if(!shade)return null;
+  own(shade.geometry);
+  const material=own(shade.material);
+  shade.scale.set(width,depth,1);
+  shade.userData.noShadow=true;
+  fruit.parent.add(shade);
+  return (height,opacity)=>{
+    shade.castShadow=false;
+    shade.visible=fruit.visible&&opacity>0;
+    shade.position.set(fruit.position.x,height,fruit.position.z);
+    material.opacity=opacity;
+  };
+}
 
 function printForm(own,side=0){
   const c=document.createElement("canvas"),w=side?768:1728;
@@ -165,7 +184,7 @@ export function clipboardHalf(kit,half,rail,side,wood=boardGrain(kit.own)){
 }
 
 export function dennisProps(kit,holder,halves,peel,mic){
-  const {box,group,own,cast}=kit;
+  const {box,group,own}=kit;
   const {brass,steel,ink,red,cream,part,pad,disc,pipe,pin}=produceHardware(kit);
   // Ribbon microphone and the U-shaped yoke around its trunnions.
   disc(mic,.026,.22,.052,ink);
@@ -219,7 +238,9 @@ export function dennisProps(kit,holder,halves,peel,mic){
   // The clips stay on the rails as each half pivots about its outside corner.
   const sheet=group(holder,0,.198,.048);
   const leaf=part(sheet,0,0,0,new T.PlaneGeometry(1.116,.497,1,32),cream);
-  leaf.material.side=T.DoubleSide;
+  // The loose sheet curls past the lens. Its reverse is unprinted stock.
+  const verso=new T.Mesh(leaf.geometry,own(new T.MeshStandardMaterial({color:cream,side:T.BackSide})));
+  leaf.add(verso);
   leaf.material.map=printForm(own);
   leaf.material.color.setHex(0xffffff);
   const vertices=leaf.geometry.attributes.position;
@@ -253,10 +274,9 @@ export function dennisProps(kit,holder,halves,peel,mic){
     rails.push(rail);
     clipboardHalf(kit,half,rail,side,wood);
   }
-  const brow=group(cast.gary.body,.34,.56,-1.131);
-  pipe(brow,[[-.195,-.018,0],[-.068,.022,0],[.128,.026,.006],[.185,.001,.01]],.024,ink);
   // Four tapered, curling strips around the same stem in the bite and floor shots.
   const skin=0xffb600,tip=0x653923;
+  const contact=fruitContact(kit,peel,.41,.35);
   const flaps=[];
   for(let j=0;j<4;j++){
     const hinge=group(peel,0,.18,0);
@@ -331,15 +351,12 @@ export function dennisProps(kit,holder,halves,peel,mic){
     pulp.computeVertexNormals();pulp.computeBoundingBox();pulp.computeBoundingSphere();
   }
   return s=>{
+    contact?.(.004,.57*s.drop);
     stalk.rotation.z=-1.24*(1-s.drop);
     flaps.forEach((flap,i)=>{
       flap.rotation.z=-(1-s.drop)*[.52,1.02,.76,.92][i];
       flap.scale.x=1+(1-s.drop)*(i===1?.48:.15);
     });
-    // The face has its own eyebrows. This one is only for the twitch.
-    brow.visible=s.t>=18.78&&s.t<19.51;
-    brow.rotation.z=-.08+s.brow*.48;
-    brow.position.y=.555+.04*s.brow;
     turnPage(s.page);
     for(const [i,half] of halves.entries()){
       const side=i?1:-1;

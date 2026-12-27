@@ -33,6 +33,9 @@ export function directLate(steady=false){
     }
     if(t>=4){camera=[-2.31,1.52,1.56,-2.21,1.316,-.08,37];focus=[1.44,.28,5];}
     if(t>=5.84){camera=creep([-3.25,1.82,3.84,-3.52,1.68,-.47,42],steady?0:(t-5.84)/2.16);focus=[3.15,.81,5];}
+    // Cut in on the last second he thinks he's safe. He drifts away
+    // from us and smiles just before the minute flips.
+    if(t>=6.79){camera=[-3.91,1.49,1.92,-3.57,1.23,-.16,33];focus=[1.98,.46,5];}
     if(t>=8){camera=[-3.49,2.57,1.19,-3.51,2.57,-.93,36];focus=[2.12,.39,5];}
     if(t>=9.22){camera=[-2.81,3.28,.52,-3.54,3.55,-1.04,28];focus=[1.48,.36,5];}
     if(!steady&&t<1.85){
