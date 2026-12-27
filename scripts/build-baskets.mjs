@@ -11,6 +11,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { breakUp, Prop, writeGlb } from "./baskets/kit.mjs";
+import { buildBaguette } from "./baskets/baguette.mjs";
 import { fillBasket } from "./baskets/piles.mjs";
 import { aliens, breakfast, claw, cleanUp, desert, groceries, jackpot, milk, nightShift, rave, space, sweets } from "./baskets/props.mjs";
 
@@ -353,16 +354,19 @@ const BASKETS = {
       ],
     });
   },
-  groceries: () => {
-    for (const [name, prop] of Object.entries(groceries)) {
-      const { glb, triangles } = writeGlb(name, [{ name, prop }]);
+  groceries: async () => {
+    function save(name, { glb, triangles }) {
       writeFileSync(new URL(`groceries/${name}.glb`, OUT), glb);
       console.log(("groceries/" + name).padEnd(24), String(Math.round(glb.length / 1024)).padStart(5), "KB", String(triangles).padStart(7), "triangles");
     }
+    for (const [name, prop] of Object.entries(groceries)) {
+      save(name, writeGlb(name, [{ name, prop }]));
+    }
+    save("baguette", await buildBaguette());
   },
 };
 
 mkdirSync(new URL("groceries/", OUT), { recursive: true });
 const wanted = process.argv.slice(2);
 for (const id of wanted) if (!BASKETS[id]) throw new Error(`No basket called ${id}. Choose from ${Object.keys(BASKETS).join(", ")}.`);
-for (const id of wanted.length ? wanted : Object.keys(BASKETS)) BASKETS[id]();
+for (const id of wanted.length ? wanted : Object.keys(BASKETS)) await BASKETS[id]();
