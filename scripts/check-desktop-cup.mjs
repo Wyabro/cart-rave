@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
 
-const build = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const build = JSON.parse(await readFile(process.argv[2] ?? "release/FROZEN_COMPARISON.json", "utf8"));
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-cup-"));
 const dir = resolve(".diag-captures", "desktop-" + build.gitSha);
 await mkdir(dir, { recursive:true });
@@ -51,6 +51,20 @@ try {
   await page.keyboard.press("f");
   await page.waitForSelector(room + ":not([data-driving])");
   await click(room + ' [data-station="schedule"]');
+  const schedule = "#cr-cup-screen[open]";
+  await page.waitForSelector(schedule);
+  const hasSheets = await page.locator(schedule + " [data-panel=difficulty]").count();
+  if (hasSheets) {
+    await shot("schedule");
+    for (const panel of ["standings", "stamps"]) {
+      const opener = schedule + " [data-panel=" + panel + "]";
+      await click(opener);
+      await page.waitForSelector(schedule + " [data-sheet=" + panel + "]");
+      await shot(panel);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(opener + ":focus");
+    }
+  }
   await click('#cr-cup-screen [data-action="back"]');
   await page.waitForSelector(room + " [data-drive]:enabled");
   await click('#cr-break-room [data-station="locker"]');
@@ -72,6 +86,10 @@ try {
   await page.waitForSelector("#cr-cup-screen[open]");
   assert.equal(await page.locator("#cr-cup-scene").count(), 0);
   assert.equal(await page.locator("[data-cup-round]").count(), 5);
+  if (hasSheets) {
+    await shot("schedule-reward");
+    await click(schedule + " [data-panel=difficulty]");
+  }
   await click('[data-cup-difficulty="easy"]');
   await click('[data-cup-round="0"]');
   await page.waitForFunction(() => {

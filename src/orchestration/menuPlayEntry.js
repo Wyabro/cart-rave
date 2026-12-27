@@ -4,7 +4,6 @@ import { getCupScreenModel, launchCupMatch, launchBoss, changeCupDifficulty, lea
 import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
-import { renderCupScreen } from "../ui/cupScreen.js";
 import { showSaveNotice } from "../ui/saveNotice.js";
 import { setSavePresenter } from "../progression/progressSave.js";
 import { PART_NAMES, STAFF, STAMPS } from "../progression/staff.js";
@@ -473,7 +472,7 @@ export function createMenuPlayEntry(deps) {
       if (outcome) resumeMenuAfterScene();
     }
     if (!outcome) return openEmployeeRoom();
-    openShiftCup(outcome.rewards, outcome.outcome === "victory");
+    await openShiftCup(outcome.rewards, outcome.outcome === "victory");
     if (outcome.stamps?.length) {
       for (const id of outcome.stamps) {
         document.querySelector(`#cr-cup-screen [data-stamp="${id}"][data-earned]`)?.toggleAttribute("data-fresh", true);
@@ -556,8 +555,18 @@ export function createMenuPlayEntry(deps) {
     }, replayId);
   }
 
-  function openShiftCup(rewards = [], chapterComplete = false) {
-    if (!getMenuVisible() || playEntryInFlight || cupSceneActive() || !canPlayCheckout("classicRecord")) return;
+  async function openShiftCup(rewards = [], chapterComplete = false) {
+    const canOpen = () => getMenuVisible() && !playEntryInFlight && !cupSceneActive() &&
+      canPlayCheckout("classicRecord") && !document.querySelector("#cr-break-room[open], #cr-cup-screen[open]");
+    if (!canOpen()) return;
+    let renderCupScreen;
+    try {
+      ({ renderCupScreen } = await import("../ui/cupScreen.js"));
+    } catch (error) {
+      if (canOpen()) onMenuBootstrapError("Campaign", error);
+      return;
+    }
+    if (!canOpen()) return;
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const launch = start => {
       if (!dialog.open || !getMenuVisible() || playEntryInFlight || !window.__cartRaveBootstrapped) return;
