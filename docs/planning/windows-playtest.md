@@ -4,11 +4,11 @@
 
 ## Start here
 
+**CH1-BUILD · Local Windows candidate.** Use `release/CH1_BUILD.json` for [the Chapter 1 package checks](#chapter-1-package-checks) on `8227b9d5 / DireOveb`. This build combines the pacing, training, room, podium, cast and scene work with live reduced motion, UI-CLARITY and the updated audio credits. Use the manifest’s `sourceDist` for the matching browser build. Keep this candidate private.
+
 The [parallel candidate](pt2-wave.md) adds the pacing, training, Break Room, podium, character and scene changes on `123c87e8 / rLJSKNxn`. Its manifest is `.diag-captures/dec27-wave/release/PT2_WAVE.json` in the main checkout. Resolve its artifact paths from the `dec27-wave` worktree. Keep this private candidate distinct from the combined build below.
 
 Use `release/PT2_MERGED.json` for the [combined Windows playtest](playtest-02.md#combined-windows-playtest) on `3188a116 / 9UYlrN9m`. The dashboard compares the latest browser build with the original frozen manifest. Keep `release/PT2_SAVE.json` for the approved save controls, `release/PT2_CANDIDATE.json` for the first gameplay fixes and `release/FROZEN_COMPARISON.json` for the original comparison.
-
-**CH1-BUILD · Local Windows candidate.** Use `release/CH1_ROOM.json` for [the Chapter 1 package checks](#chapter-1-package-checks) on `86a7ee6e / BvYrf4mG`. It includes the combined build changes and the live reduced-motion fix in the Break Room. For a matching browser run use `.diag-captures/ch1-build-dec27/dist/` from the main checkout. UI-CLARITY and the parallel pacing, training and roster changes require a separate build. This candidate has no distribution approval.
 
 1. Open the executable listed in `artifacts.executable` in the selected manifest. Match `gitSha` and `bundle` to the adjacent `BUILD_INFO.json`. For another PC, verify the SHA-256 of `artifacts.portableZip`, then extract the entire folder. Steam is disabled. Windows and browser saves are separate.
 2. The [guided pass](playtest-02.md#closeout) closed December 27 on bc860199 / CjGxyrJN. Keep that package for comparison. Use a disposable profile for reproduction and leave Wyatt’s Phase 2 checkpoint intact.
@@ -18,19 +18,21 @@ Use `release/PT2_MERGED.json` for the [combined Windows playtest](playtest-02.md
 
 ## Chapter 1 package checks
 
-December 27 · Windows x64 · `86a7ee6e / BvYrf4mG` · `release/CH1_ROOM.json`. Earlier packages and Wyatt’s profile stayed separate. The ZIP, executable, build record, client, notices and 393 shipped media files matched. The copy under `release/` matched all 76 files and the ZIP digest from the isolated build.
+December 27 · Windows x64 · `8227b9d5 / DireOveb` · `release/CH1_BUILD.json` in the main checkout. Earlier packages and Wyatt’s profile stayed separate. The ZIP, executable, build record, notices and 393 shipped media files matched. All 567 browser files matched the packaged client byte for byte. Later PERF-35, arena art, HUD and menu font changes are outside this package.
 
-The build and size checks passed. Two three-worker QA runs hit five-second timeouts in the Git hook, source scan and Storerooms floor tests. All three passed separately. With one worker and unchanged limits, full QA passed all 4,848 tests in 452 files, typecheck, Knip, generated indexes, health and four replay fixtures. See `qa-serial.log` in the evidence folder below. The checks apply to this candidate and its verification scripts.
+The client build and full QA passed, including typecheck, all 4,871 tests in 452 files, Knip, generated indexes, health and four replays. A Storerooms circular drive test exceeded five seconds in a three-worker run. The one-worker run passed with the original limits. See `integrated-serial.log` below.
+
+**Comparison only.** The earlier `release/CH1_ROOM.json` package (`86a7ee6e / BvYrf4mG`) passed 4,848 tests and four replays with one worker after test timeouts. Its first drive recorded no meaningful movement. The isolated retry passed, but the original cause remains unknown. Its notices predate the additional `Metal_04.wav` credit and fail the newer notices check. Use the integrated package above.
 
 | Check | Result on this package |
 |---|---|
-| Chapter 1 | Free Drive, schedule, standings, stamps and Locker opened. The first match loaded four carts. The first driving check recorded no meaningful movement. The isolated retry recorded focus, full forward input, 33.63 m of travel and a clean quit. The first failure remains unexplained. |
+| Chapter 1 | Free Drive, schedule, standings, stamps and Locker opened. The first match loaded four carts. The driving check recorded focus, full forward input, 33.63 m of travel and a clean quit. |
 | Staged room visits | Nine temporary checkpoints showed the correct next action for matches 1–5, failed qualification, Challenge Gary, the Phase 2 retry and Rematch Gary. Fridge contents, props, camera and Arcade focus passed. Neither campaign record changed during the visits. |
 | Reduced motion | Switching it on parked the train and stopped the camera. Switching it off in Free Drive restored movement. On return, Locker focus and both save records were unchanged. |
-| How to Play | A virtual controller skipped all six lessons, retried them and earned six passes. Solo driving, disconnect, reconnect and boost release passed. |
+| How to Play | The first check read focus before the menu restored it on the next frame. After waiting for the original button to regain focus, the virtual controller retried all six skipped lessons and earned six passes. Solo driving, disconnect, reconnect and boost release passed. |
 | Saves | Autosave, manual save, load, failed write, retry and restart passed. Equipment, volume and mute survived restarts. A copied save moved between two temporary profiles on one PC. |
 
-Local logs and screenshots are under `.diag-captures/ch1-build-dec27/.diag-captures/`. Compare `room-cup.log` with `room-cup-retry.log`. The staged results are in `room-proof/windows/report.json` and the motion check is in `room-proof/electron/report.json`. The muted driving check covers the opening route and first match. Keep the natural Match 5 finish, listening, creative review, hardware and separate-PC checks open.
+Screenshots are in `.diag-captures/desktop-8227b9d5/`. The `integrated-*` logs and reports are in `.diag-captures/ch1-build-dec27/.diag-captures/`. The earlier drive logs are `room-cup.log` and `room-cup-retry.log`. The muted driving check covers the opening route and first match. Keep the natural Match 5 finish, listening, creative review, hardware and separate-PC checks open.
 
 ## Package and verify
 
@@ -45,7 +47,7 @@ npm run desktop:pack -- --freeze "--manifest=$manifest"
 if ($LASTEXITCODE) { throw "Packaging failed" }
 ```
 
-For the December 27 package, set `$manifest = "release/CH1_ROOM.json"`. For a fresh build, keep the value from the packaging step.
+For the December 27 package, run the checks from `.diag-captures/ch1-build-dec27/` with `$manifest = "release/CH1_INTEGRATED.json"`. This local copy resolves the same files under the main checkout’s `release/` folder. The notices check compares against source files, so use the matching worktree even after the main branch adds assets. For a fresh build, keep the working directory and manifest from the packaging step.
 
 ```powershell
 foreach ($check in @("notices", "campaign-save", "cup", "howto", "saves", "cloud-save")) {
