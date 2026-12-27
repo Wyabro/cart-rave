@@ -54,6 +54,9 @@ export function choreography({steady=false,reducedMotion=false}) {
   track("tilt",0,[12.59,.52,.125],[13.76,.43,0]);
   track("copy",0,[13.02,.52,.125],[14.19,.43,0]);
   track("dolly",0,[10,3.95,calm?0:1]);
+  track("form",0,[1.06,1.45,calm?0:1]);
+  track("line",0,[8.15,1.39,calm?0:1]);
+  track("mug",0,[18.79,.66,calm?0:1]);
   track("sip",0,[6.6,.21,1],[7,.22,0],[18,.26,1],[18.38,.26,0],[19.45,.27,1]);
   track("check",0,[18.45,.43,1],[19.33,.3,0]);
   // Wayne lets the empty straw spring back, then tries one harder pull.
@@ -61,24 +64,33 @@ export function choreography({steady=false,reducedMotion=false}) {
     [19.45,.23,1.25],[19.68,.15,.72],[19.83,.14,1]);
   track("drain",1,[6.6,.52,0]);
   track("push",0,[3,1.68,calm?0:1],[18,2,0]);
-  const wide=[-1,2.35,7.7,-.88,1.08,-.42,35];
+  const wide=[-.55,2.22,7.67,-.91,1.29,-.42,36];
   /** @type {Array<[number,number[]]>} */
   const cameras=[
-    [0,wide],[3,[-.47,2.52,4.18,.73,1.32,-1,35]],
+    [0,wide],[1.06,[-.52,2.62,1.82,-2.07,2.24,-.53,28]],
+    [3,[-.47,2.52,4.18,.73,1.32,-1,35]],
     [5.52,[.75,3.82,-10.2,-.65,1,-.45,36]],
-    [8,[5.85,3.45,-5.42,-.28,.97,-2.38,38]],
+    [8,[5.38,3.41,-5.28,-.66,1.27,-2.36,39]],
     [10,[1.08,2.24,3.2,1.08,1.13,-2.96,35]],
     [14,[1.06,1.59,1.87,1.06,1.14,-2.9,32]],
     [18,wide],
-    [18.78,[-1.78,2.69,-1.58,-3.78,1.035,-1.56,36]],
+    [18.78,[-1.72,2.41,-1.36,-3.62,1.02,-1.45,37]],
   ];
   function renderAt(time){
     const s=sampleState(beats,time);
     timeline.totalTime(s.t,true);
     const {_gsap,...c}=controls;
     let camera=[...cameras.findLast(([at])=>at<=s.t)[1]];
+    // Find the third paint job on Karen's form, then cut to Kevin's defense.
+    if(s.t>=1.06&&s.t<3){
+      camera[0]-=.41*c.form;camera[2]-=.26*c.form;
+      camera[3]-=.15*c.form;camera[4]+=.09*c.form;
+    }
     if(s.id==="defense"||s.id==="welcome"&&s.t<5.52){
       camera[2]-=.39*c.push; camera[3]+=.1*c.push; camera[6]-=2*c.push;
+    }
+    if(s.t>=8&&s.t<10){
+      camera[0]+=.45*c.line;camera[3]+=.68*c.line;camera[4]-=.54*c.line;
     }
     if(s.t>=10&&s.t<14){
       camera[2]-=.83*c.dolly;
@@ -87,6 +99,11 @@ export function choreography({steady=false,reducedMotion=false}) {
       camera[6]-=1.4*c.dolly;
     }
     if(!calm&&s.t>=15&&s.t<18)camera=creep(camera,(s.t-15)/3,.08);
+    // Let Wayne's look move the audience down into the empty cup.
+    if(s.t>=18.78){
+      camera[1]+=.36*c.mug;camera[2]+=.21*c.mug;
+      camera[4]-=.12*c.mug;camera[5]+=.24*c.mug;
+    }
     return {...s,...c,camera};
   }
   return {timeline,renderAt,dispose:()=>timeline.kill()};

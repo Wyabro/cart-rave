@@ -16,7 +16,7 @@ export function directAward(steady=false){
   const timeline=gsap.timeline({paused:true});
   for(const b of awardBeats)timeline.addLabel(b.id,b.startSec);
   const c={sweep:0,push:0,raise:0,read:0,follow:0,focus:0,stroke:0,turn:0,react:0,back:0,shine:0,finish:0,
-    buff:0,falter:0,startle:0};
+    buff:0,falter:0,startle:0,reveal:0,pride:0};
   function track(key,...steps){
     let value=c[key];
     for(const [at,duration,next] of steps){
@@ -37,6 +37,8 @@ export function directAward(steady=false){
     track("buff",[4.12,.86,.032],[4.98,.9,0],[5.96,.86,.032],[6.82,.9,0]);
     track("falter",[5.29,.41,1],[5.7,.27,.68],[6.1,.31,0]);
     track("startle",[7.72,.19,1],[7.91,.4,0]);
+    track("pride",[2.12,1.48,1]);
+    track("reveal",[8.56,.94,1]);
   }
   track("react",[7.75,.25,1.13],[8.16,.18,1]);
   track("back",[8.44,1.09,1.93]);
@@ -47,14 +49,16 @@ export function directAward(steady=false){
     timeline.totalTime(t,true);
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const p=steady?0:c.push,f=steady?1:c.focus;
-    let camera=[-.17+p*.52,1.82,4.97-p*.43,-.31,1.28,.91,22];
-    if(t>=2.12)camera=[.04,1.59,2.65,2.95,1.18,1.73,28];
+    let camera=[-.35+p*1.36,1.71+p*.24,5.19-p*.45,-.35,1.26,.91,22];
+    // Lower the camera into a hero angle as the player takes credit.
+    if(t>=2.12)camera=[.04+c.pride*.19,1.59-c.pride*.37,2.65-c.pride*.22,2.95,1.18+c.pride*.07,1.73,29];
     if(t>=4)camera=[2.28-f*.28,1.66,4.02-f*.88,2.31-f*.96,1.3,1.1,34-f*7];
     if(t>=5.19)camera=[.98,1.45,1.92,3.24,1.12,1.76,44];
-    if(t>=6.04)camera=[1.76,1.62,2.51,1.28,1.32,1.18,39];
+    if(t>=6.04)camera=[1.76,1.62,2.51,1.28,1.28+(steady?0:.09*c.stroke),1.18,39];
     if(t>=7.57)camera=[-2.65,1.37,2.59,-2.53,1.17,0,38];
-    if(t>=8.56)camera=[-2.88,2.34,4.03,-.41,1.11,.72,38];
-    if(t>=9.55)camera=[-1.22,1.09,.01+(steady?0:c.finish*.19),-1.22,1.07,2.05,32];
+    if(t>=8.56)camera=[-2.24+c.reveal*.46,2.52,5.88+c.reveal*.34,.06,1.11,.72,43];
+    // Break the flat-on reverse with the same sideways motion as the glass.
+    if(t>=9.55)camera=[-1.22+(steady?0:.19*(1-c.finish)),1.09,.01+(steady?0:c.finish*.14),-1.22,1.07,2.05,32];
     return {t,id:beat.id,elapsed:t-beat.startSec,...pose,camera,light:0,sip:0};
   }
   return {renderAt,dispose:()=>timeline.kill()};

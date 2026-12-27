@@ -64,6 +64,20 @@ it("holds the welcome and lets Kevin copy the player a beat late",()=>{
   dispose();
 });
 
+it("holds the paperwork, doorway and coffee inserts steady when requested",()=>{
+  for(const options of [{},{steady:true},{reducedMotion:true}]){
+    const {renderAt,dispose}=choreography(options);
+    try{
+      for(const [start,end] of [[1.06,2.9],[8,9.9],[18.78,19.9]]){
+        const a=renderAt(start).camera,b=renderAt(end).camera;
+        if(options.steady||options.reducedMotion)expect(b).toEqual(a);
+        else expect(b).not.toEqual(a);
+      }
+      expect(renderAt(2.9).form).toBe(options.steady||options.reducedMotion?0:1);
+    }finally{dispose();}
+  }
+});
+
 it("turns a fresh sheet twice and gives the straw time to spring back",()=>{
   const {renderAt,dispose}=choreography({});
   try{

@@ -47,6 +47,16 @@ it("uses both recorded lines and a silent award reveal",()=>{
   expect(time).toBe(12);
   stage.dispose();
 });
+it("tracks the player's pride and Gary's reverse while keeping a locked alternative",()=>{
+  const normal=directAward(),locked=directAward(true);
+  try{
+    for(const [start,end] of [[2.12,3.95],[6.04,6.8],[8.56,9.54],[9.55,12]]){
+      expect(normal.renderAt(start).camera).not.toEqual(normal.renderAt(end).camera);
+      expect(locked.renderAt(start).camera).toEqual(locked.renderAt(end).camera);
+    }
+    expect(normal.renderAt(12).camera[0]).toEqual(normal.renderAt(12).camera[3]);
+  }finally{normal.dispose();locked.dispose();}
+});
 
 it("requires a Match 2 finish and keeps Match 5 separate",()=>{
   const model={rows:[],matches:[{place:1},{place:null}]};

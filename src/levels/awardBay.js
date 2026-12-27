@@ -8,12 +8,25 @@ import {displayBananas} from "./displayBananas.js";
 import {surface} from "./opening-prints.js";
 
 export function createAward(canvas,context={},pass=8){
-  return createBayScene(canvas,context,pass,{name:"award",direct:directAward,beats:awardBeats,build});
+  const glint=!context.reducedMotion&&context.flashes!==false;
+  return createBayScene(canvas,context,pass,{name:"award",direct:directAward,beats:awardBeats,
+    build:kit=>build(kit,glint)});
 }
 
-function build({world,own,group,box,cast,pass}){
+function build({world,own,group,box,cast,pass},glint){
   const frame=group(world,-1.22,1.07,2.05);
   const brass=0xe9a539,navy=0x132c45;
+  if(pass>=4){
+    // Close the reverse angle behind the portrait, including the far corner.
+    const wall=box(world,0,2.64,6.64,16,5.28,.15,navy);
+    wall.userData.noShadow=true;
+    const paint=document.createElement("canvas");
+    paint.width=paint.height=768;
+    surface(paint.getContext("2d"),"paint");
+    wall.material.map=lettering(paint,own);
+    box(world,0,.13,6.51,16,.26,.14,0x263749).userData.noShadow=true;
+    box(world,0,.293,6.52,16,.045,.11,0xbe843d).userData.noShadow=true;
+  }
   function rounded(parent,x,y,z,w,h,d,r,color){
     const m=box(parent,x,y,z,1,1,1,color,own(new RoundedBoxGeometry(w,h,d,3,r)));
     if(color===brass){m.material.metalness=.54;m.material.roughness=.26;}
@@ -169,7 +182,7 @@ function build({world,own,group,box,cast,pass}){
   const light=new T.SpotLight(0x168fff,0,6,.37,.76);
   light.position.set(-1.2,2.9,3.45);
   world.add(light,light.target);
-  const glass=pass>=5?awardGlass(frame,own):null;
+  const glass=pass>=5&&glint?awardGlass(frame,own):null;
   if(pass>=4){
     const paper=document.createElement("canvas");
     paper.width=1024;paper.height=940;
@@ -194,6 +207,14 @@ function build({world,own,group,box,cast,pass}){
     }
   }
   return {
+    lighting({fill,key,lamp,back}){
+      fill.intensity=.62;
+      key.intensity=1.75;
+      key.shadow.radius=3;
+      back.intensity=.94;
+      lamp.position.set(1.62,3.38,1.72);
+      lamp.intensity=20;
+    },
     portrait(renderer){
       if(pass>=4)awardPortrait({frame,cast,rig,mount,own,renderer});
     },
@@ -216,8 +237,9 @@ function build({world,own,group,box,cast,pass}){
       rim.position.set(-2.6+3.8*s.sweep,1.9,2.85);
       rim.color.setHex(0x178fff);
       light.target.position.set(-2.7+3*s.sweep,1.14,2.06);
-      light.intensity=pass>=3?64*Math.sin(Math.PI*s.sweep):0;
-      rim.intensity=pass>=3?8*Math.sin(Math.PI*s.sweep):0;
+      const sweep=pass>=3&&glint?Math.sin(Math.PI*s.sweep):0;
+      light.intensity=82*sweep;
+      rim.intensity=12*sweep;
     }
   };
 }

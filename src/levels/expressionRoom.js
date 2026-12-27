@@ -89,16 +89,18 @@ export function furnish({own,box,group,world,wall,board,form,door,cast}){
   for(const side of [-1,1])box(wall,side*1.47,1.91,-4.61,.14,3.82,.22,ink);
   const glass=group(wall,0,2.52,-4.805);
   pad(glass,0,0,0,2.04,1.08,.074,.035,ink);
-  pad(glass,0,0,.026,1.922,.962,.04,.019,0x386078);
+  const pane=pad(glass,0,0,.026,1.922,.962,.04,.019,0x386078);
+  pane.material.metalness=.46;pane.material.roughness=.2;
+  // All three pieces travel with the window when the staff door slides.
+  pad(glass,0,-1.55,.002,2.65,.13,.054,.018,ink);
+  pad(glass,0,-1.55,.038,2.61,.071,.034,.014,chrome);
+  pad(glass,0,-2.23,.003,2.72,.398,.049,.01,chrome);
+  for(const x of [-1.24,1.24])for(const y of [-2.37,-2.09])screw(glass,x,y,.032,.026);
   for(const x of [-.96,.96])for(const y of [-.482,.482])screw(glass,x,y,.041,.022);
   box(wall,0,2.5,-8.2,16,7,.2,0x335d82);
   for(const side of [-1,1]){
     box(world,side*7.9,2.75,0,.2,5.5,19,steel);
     box(world,side*7.77,1.78,0,.09,.17,19,cream);
-  }
-  for(let i=-7;i<=7;i++){
-    box(world,i,.002,0,.014,.003,18,0x423b53);
-    box(world,0,.002,i,16,.003,.014,0x423b53);
   }
   const tag=group(cast.player.body,0,.24,.955);
   pad(tag,0,0,.011,1.32,.348,.05,.023,chrome);

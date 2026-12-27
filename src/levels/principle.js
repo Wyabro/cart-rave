@@ -9,6 +9,36 @@ import {dress} from "./expressionCast.js";
 import {buildMug} from "./expressionMug.js";
 import {footprint} from "../ui/cupOpeningShots.js";
 import {buildProduceBay} from "./produceBay.js";
+import {lettering} from "./produceProps.js";
+import {surface} from "./opening-prints.js";
+
+// Match the Produce wall behind Dennis, his empty seat and Gary's last look.
+function enamelPanels({world,group,own}){
+  const panel=group(world,5.506,1.73,0);
+  panel.rotation.y=-Math.PI/2;
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=768;
+  const g=canvas.getContext("2d");
+  surface(g,"paint");
+  const wash=g.createLinearGradient(0,0,0,768);
+  wash.addColorStop(0,"#315459");wash.addColorStop(.52,"#2d7784");wash.addColorStop(1,"#143143");
+  g.globalCompositeOperation="multiply";
+  g.fillStyle=wash;g.fillRect(0,0,768,768);
+  g.globalCompositeOperation="source-over";
+  for(let i=0;i<768;i+=96){
+    g.fillStyle="#14263365";g.fillRect(i,0,3,768);
+    g.fillStyle="#e5faff33";g.fillRect(i+3,0,3,768);
+  }
+  for(const y of [68,79,688,699]){
+    g.fillStyle="#d5ac66";g.fillRect(0,y,768,5);
+  }
+  const map=lettering(canvas,own);
+  map.wrapS=T.RepeatWrapping;map.repeat.x=2;
+  const enamel=own(new T.MeshStandardMaterial({map,roughness:.47,metalness:.09}));
+  const wall=new T.Mesh(own(new T.PlaneGeometry(6.88,3.44)),enamel);
+  wall.userData.noShadow=true;
+  panel.add(wall);
+}
 
 export function createPrinciple(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass);
@@ -50,6 +80,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
   }
   const kit={world,own,group,box,cast,pass,signal:abort.signal,award:scene?.name==="award",refreshments,missing};
   const bay=road||lift?scene.build(kit):buildProduceBay(kit);
+  if(pass>=4&&(!scene||missing))enamelPanels(kit);
   const staging=road||lift?bay:scene?.build(kit);
   const mug=group(cast.wayne.body,road?.746:.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
@@ -69,12 +100,25 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     renderer.shadowMap.type=T.PCFShadowMap;
     key.shadow.mapSize.set(2048,2048);
     Object.assign(key.shadow.camera,{left:-9,right:9,bottom:-9,top:9,far:30});
+    key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias=.009;own(key.shadow);
     const lamp=new T.PointLight(0xffcc85,17,8);
     lamp.position.set(.8,3.6,-2);world.add(lamp);
     // A cool edge from behind lifts paint off the shelves.
     const back=new T.DirectionalLight(0x9cc4ff,road||lift?1.1:.85);
     back.position.set(-5,4.5,-6);world.add(back);
+    if(!scene){
+      fill.intensity=.62;
+      key.intensity=1.78;
+      key.shadow.radius=3;
+      lamp.position.set(1.45,3.4,-1.43);
+      lamp.intensity=26;
+      back.intensity=1.1;
+      // A narrow spill from the open shutter picks up Gary's tires before
+      // they reach the warm pool at the produce display.
+      rim.position.set(-5.68,1.13,-.88);
+      rim.distance=5.8;
+    }
     staging?.lighting?.({fill,lamp,key,back});
   }
   if(pass>=5){
@@ -100,7 +144,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       const tie=cast.gary?.body.getObjectByName("PerfectTie");
       if(tie){tie.position.set(0,-1.335,-1.31);tie.scale.y=.45;}
       staging?.portrait?.(renderer);
-      world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
+      world.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.noShadow)o.castShadow=true;});
     });
   /** @returns {Record<string,number[]>} x, z, yaw and pitch for each cart */
   function posesAt(s){

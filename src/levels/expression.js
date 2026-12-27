@@ -4,6 +4,8 @@ import {bakeWeight,faceAt,loudness,visorAt} from "../ui/cupActing.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {furnish} from "./expressionRoom.js";
+import {surface} from "./opening-prints.js";
+import {lettering} from "./produceProps.js";
 import {dress} from "./expressionCast.js";
 import {looks} from "../ui/cupLooks.js";
 import * as T from "three";
@@ -42,7 +44,7 @@ export function createExpression(canvas,context={},pass=8){
     }
   }
   const wall=group(world);
-  box(world,0,-.09,0,24,.18,24,0x756b82);
+  const floor=box(world,0,-.09,0,24,.18,24,0x756b82);
   for(const side of [-1,1])box(wall,side*5.27,2.6,-4.78,7.64,5.2,.15,0x578498);
   const door=box(wall,0,2,-4.88,2.96,4,.1,0xeeaa49);
   box(world,0,.008,-4.45,3.2,.015,.16,0xffcd31);
@@ -61,18 +63,23 @@ export function createExpression(canvas,context={},pass=8){
     pmrem.dispose();studio.dispose();
     world.environmentIntensity=.18;
     world.fog=new T.Fog(0x594365,10,34);
-    const pixels=new Uint8Array(256*256*4);
-    let seed=41;
-    for(let i=0;i<pixels.length;i+=4){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const shade=seed%41+214;
-      pixels.set([shade,shade,shade,255],i);
+    // Continue the same worn tile through the door from the opening.
+    function coat(kind,repeats){
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=768;
+      surface(canvas.getContext("2d"),kind);
+      const map=lettering(canvas,own);
+      map.wrapS=map.wrapT=T.RepeatWrapping;
+      map.repeat.set(repeats,repeats);
+      return map;
     }
-    const finish=own(new T.DataTexture(pixels,256,256));
-    finish.wrapS=finish.wrapT=T.RepeatWrapping;
-    finish.repeat.set(5,5);finish.needsUpdate=true;
+    const finish=coat("paint",3);
+    floor.material.color.setHex(0xc5b5b4);
+    floor.material.map=floor.material.bumpMap=coat("tile",6);
+    floor.material.bumpScale=.012;
+    floor.material.roughness=.44;
     world.traverse(o=>{
-      if(o.geometry===cube&&o.scale.x>1&&o.scale.z+o.scale.y>1){
+      if(o.geometry===cube&&o!==floor&&o.scale.x>1&&o.scale.z+o.scale.y>1){
         o.material.map=finish;
         o.material.roughness=.55;
       }
@@ -99,10 +106,10 @@ export function createExpression(canvas,context={},pass=8){
   const spill=light(0x69ebff,0,0,3.35,-5.5);
   if(pass>=3){
     world.remove(world.children.find(o=>o instanceof T.HemisphereLight));
-    world.add(new T.HemisphereLight(0xcadeff,0xcd8fa8,1.23));
-    key.intensity=1.45;
-    light(0xff86bc,24,-3,3.3,1.45);
-    light(0xffe0a6,29,3,4,-3);
+    world.add(new T.HemisphereLight(0xcadeff,0xcd8fa8,.64));
+    key.intensity=1.18;
+    light(0xffcf9d,26,-2.72,3.3,.95);
+    light(0x82e3ff,36,3.1,3.65,-3.56);
     for(const z of [-3,2,6]){
       box(world,0,4.52,z,5,.18,.55,0x444454);
       box(world,0,4.41,z,4.8,.07,.4,0xffffff).material.emissive.setHex(0xffe2ac);
@@ -112,13 +119,15 @@ export function createExpression(canvas,context={},pass=8){
     key.castShadow=true;
     key.shadow.mapSize.set(2048,2048);
     Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.1,far:24});
+    key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias=.012;
+    key.shadow.radius=3;
     own(key.shadow);
-    world.children.find(o=>o.position.y===-.09).receiveShadow=true;
+    floor.receiveShadow=true;
   }
   const ready=pass===1?Promise.resolve():Promise.all(Object.entries(cast).map(([id,actor])=>
     dress(id,actor,outfits[id],context,controller.signal))).then(async ()=>{
-      for(const actor of Object.values(cast))actor.base.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+      for(const actor of Object.values(cast))actor.base.traverse(o=>{if(o.isMesh&&!o.userData.noShadow)o.castShadow=true;});
       // The first visit assembles this stage offscreen during the training tape.
       // Compile in parallel before drawing the first frame.
       if(!canvas.isConnected&&!controller.signal.aborted)await renderer.compileAsync(world,camera);
@@ -158,7 +167,7 @@ export function createExpression(canvas,context={},pass=8){
     coffee.position.y=-.176+.37*s.drain;
     coffee.visible=s.drain>0;
     straw.rotation.z=-.065*s.sip-(context.reducedMotion?0:.033*s.tug);
-    spill.intensity=pass>=3?10*s.spill:0;
+    spill.intensity=pass>=3?32*s.spill:0;
     spill.color.setRGB(.2+.12*s.spill,.7,1);
     const [x,y,z,a,b,c,fov]=s.camera;
     const w=canvas.clientWidth||320,h=canvas.clientHeight||180;

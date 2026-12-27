@@ -55,6 +55,19 @@ it("waits for bumper contact before Dennis moves",()=>{
   steady.dispose();
   stage.dispose();
 });
+it("clears the player's basket on the crane and settles on Dennis before contact",()=>{
+  const normal=directPrinciple(),locked=directPrinciple(true);
+  try{
+    for(let frame=64;frame<114;frame++){
+      const [,y,z]=normal.renderAt(frame/30).camera;
+      if(z>=2.05)expect(y).toBeGreaterThan(2.2);
+    }
+    expect(normal.renderAt(16.63).camera).toEqual(normal.renderAt(16.99).camera);
+    expect(normal.renderAt(16.63).camera[5]).toBeGreaterThan(normal.renderAt(15).camera[5]);
+    expect(locked.renderAt(15).camera).toEqual(locked.renderAt(16.99).camera);
+    expect(locked.renderAt(9).camera).toEqual(locked.renderAt(14.5).camera);
+  }finally{normal.dispose();locked.dispose();}
+});
 it("unlocks the replay after Match 1 and keeps the short retry",()=>{
   const model={rows:[],matches:[{place:null,mode:"Classic"}]};
   expect(cupCinematics(model).some(s=>s.cue==="principle")).toBe(false);
