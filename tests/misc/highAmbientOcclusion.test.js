@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { createComposer, setBloomPipeline } from "../../src/scene.js";
 import { syncHighAO } from "../../src/highAmbientOcclusion.js";
 import { getDebugParams } from "../../src/utils/debugParams.js";
-import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
+import { setLiveQualityStep, setSessionQualityTier } from "../../src/utils/qualityMode.js";
 
 const dbg = getDebugParams();
 const original = { ao: dbg.ao, ablate: dbg.ablate, postmin: dbg.postmin };
@@ -88,4 +88,26 @@ it.each(["ao", "gtao", "all", "postmin"])("respects %s on re-enable", flag => {
   const composer = setup();
   syncHighAO(composer, "high", true);
   expect(composer.passes.some(p => p.ao)).toBe(false);
+});
+
+it("pauses AO on an automatic step and removes it at the next covered rebuild", () => {
+  const composer = setup();
+  const pass = composer.passes[1];
+  try {
+    setLiveQualityStep(true);
+    syncHighAO(composer, "medium");
+    expect(composer.passes[1]).toBe(pass);
+    expect(pass.enabled).toBe(false);
+    syncHighAO(composer, "high");
+    expect(pass.enabled).toBe(true);
+    syncHighAO(composer, "medium");
+    setLiveQualityStep(false);
+    syncHighAO(composer, "medium");
+    expect(composer.passes).not.toContain(pass);
+    setLiveQualityStep(true);
+    syncHighAO(composer, "high");
+    expect(composer.passes.some(p => p.ao)).toBe(false);
+  } finally {
+    setLiveQualityStep(false);
+  }
 });

@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
-import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { reflectionUniforms } from "./lightingShaders.js";
 import { ProbeField, PROBE_VOLUMES } from "./probeField.js";
 
@@ -223,13 +223,15 @@ async function installProbes(id, scene, level, getCarts) {
     if (!active) {
       // Both shaders reject points outside the grid. An inverted range
       // disables sampling without changing the light list on a live drop.
-      if (field?.light.parent && getSessionQualityTierOverride() === "high-lite") {
+      if (field?.light.parent && isLiveQualityStep()) {
         field.light.boundingBox.min.copy(field.light.boundingBox.max).addScalar(1);
         return;
       }
       field?.light.removeFromParent();
       return;
     }
+    // A live step up can only wake a grid that this arena loaded with.
+    if (isLiveQualityStep() && !field?.light.parent) return;
     if (field) {
       field.light.boundingBox.min.fromArray(volume.min);
       if (!field.light.parent) scene.add(field.light);

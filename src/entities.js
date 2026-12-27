@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { getActiveRendererBackend } from "./scene.js";
-import { getQualityTier } from "./utils/qualityMode.js";
+import { getMaterialQualityTier } from "./utils/qualityMode.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 import { buildCart } from "./carts/cart.js";
 import { transferCartFace } from "./carts/cartFace.js";
@@ -837,7 +837,7 @@ export function doRespawn(cart, callbacks) {
     const retainFrame = oldFrame?.material;
     cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true, retainFrame });
     if (cart.mesh && sceneRef) {
-      const deferCargoDispose = getQualityTier() === "ultra" && getActiveRendererBackend() === "webgpu";
+      const deferCargoDispose = getMaterialQualityTier() === "ultra" && getActiveRendererBackend() === "webgpu";
       rebuildCartVisualsIntoRoot(cart, sceneRef, deferCargoDispose);
       if (retainFrame) {
         const frame = cart.mesh.getObjectByName?.("CartFrame");

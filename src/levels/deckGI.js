@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
-import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 
 // Half extents match scripts/bake-arena-lightmaps.mjs. The material gains
 // are tuned per arena against the existing lights and grade.
@@ -91,6 +91,13 @@ export async function installDeckGI(id, scene, level) {
 
   async function setTier(knobs) {
     active = supportsBake(knobs);
+    if (isLiveQualityStep()) {
+      // Fade the bake with a uniform. Attaching or removing it needs new shaders.
+      for (const material of materials) {
+        if (material.lightMap) material.lightMapIntensity = active ? spec.gain : 0;
+      }
+      return;
+    }
     if (active && !map && !disposed) {
       // A live Medium -> High change must wait for the same decoded image
       // as a cold High start. Concurrent requests share one download.
@@ -101,10 +108,6 @@ export async function installDeckGI(id, scene, level) {
     if (disposed) return;
     const target = active ? map : null;
     for (const material of materials) {
-      if (!active && material.lightMap && getSessionQualityTierOverride() === "high-lite") {
-        material.lightMapIntensity = 0;
-        continue;
-      }
       material.lightMapIntensity = spec.gain;
       if (material.lightMap === target) continue;
       material.lightMap = target;

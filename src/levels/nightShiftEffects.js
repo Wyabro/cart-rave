@@ -1,5 +1,6 @@
 // Local scenery only. The arena owns all meshes, particle systems and render targets.
 import { createRecordCartReflections } from "./recordCartReflections.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { NIGHT_SHIFT_FASCIA } from "./nightShiftVisuals.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 import { shaderTrial } from "../graphics/shaderTrial.js";
@@ -359,7 +360,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
       // The tower face is part of the building even on a cold Low load and in cinematics.
       sign.group.visible = !sceneryOnly && knobs.skyExtras !== false;
       if (sceneryOnly) return;
-      if (!atmosphere && sign.group.visible) {
+      if (!atmosphere && sign.group.visible && !isLiveQualityStep()) {
         atmosphere = air(root, tsl);
         atmosphere.group.name = "night-shift-air";
       }
@@ -368,7 +369,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
         atmosphere.setDetail(particleTrial && (knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra));
       }
       if (!knobs.reflector) releaseDeck();
-      else if (!deck) {
+      else if (!deck && !isLiveQualityStep()) {
         carts = createRecordCartReflections(root.parent);
         const puddles = !reduced && shaderTrial("puddles") ? nightPuddles(roofMap) : null;
         deck = wetDeck(tsl, root, roofMap, carts, ramps, puddles);

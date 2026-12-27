@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { activeLighting, lighting, MAX_BEAMS, MAX_GLOSS, MAX_GLOWS, readArenaLights, showPaintedBeams } from "./arenaLighting.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 
 const vertexShader = /* glsl */ `
   out vec2 vUv;
@@ -415,6 +416,12 @@ export function syncArenaLighting(composer, tier, postFx = true) {
   const active = tier === "high" && postFx && (dbg.volumetrics || dbg.reflections)
     && !dbg.postmin && !dbg.ablate.has("all");
   const current = composer.passes.find(pass => pass instanceof ArenaLightingPass);
+  if (current) current.enabled = active;
+  // Building the pass links new programs. An automatic step only pauses it.
+  if (isLiveQualityStep()) {
+    if (current && !active) showPaintedBeams(true);
+    return;
+  }
   if (!active) {
     if (!current) return;
     composer.removePass(current);

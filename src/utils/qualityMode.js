@@ -21,6 +21,8 @@ const QUALITY_TIER_ORDER = /** @type {QualityTier[]} */ (["low", "medium", "high
 let menuPreviewVisualLod = false;
 /** @type {QualityTier | null} */
 let sessionTierOverride = null;
+/** @type {QualityTier | null} */
+let materialTier = null;
 
 /**
  * Arms menu-preview visual LOD for the duration of a level init.
@@ -59,7 +61,7 @@ export function isLowQualityMode() {
  * @returns {void}
  */
 export function setQualityTier(tier) {
-  sessionTierOverride = null;
+  sessionTierOverride = materialTier = null;
   settingsStore.getState().setQualityTier(tier);
 }
 
@@ -67,14 +69,44 @@ export function setQualityTier(tier) {
  * Session-only tier override (auto-quality watchdog). Does not persist.
  * Pass `null` to clear the override.
  * @param {QualityTier | null} tier
+ * @param {{ automatic?: boolean }} [opts] A watchdog step, taken while the game is running.
  * @returns {void}
  */
-export function setSessionQualityTier(tier) {
+export function setSessionQualityTier(tier, { automatic = false } = {}) {
+  if (automatic) materialTier ??= sessionTierOverride ?? getConfiguredQualityTier();
+  else materialTier = null;
   if (tier == null) {
     sessionTierOverride = null;
     return;
   }
   sessionTierOverride = QUALITY_TIER_ORDER.includes(tier) ? tier : null;
+}
+
+/** True while an automatic step is being applied to the arena on screen. */
+let liveQualityStep = false;
+
+/** @param {boolean} live */
+export function setLiveQualityStep(live) {
+  liveQualityStep = live;
+}
+
+/**
+ * An automatic step runs mid-round with no loading screen. Three.js rebuilds every
+ * lit material when the light list, a light map or a shadow binding changes, so
+ * those stay as loaded during one of these and settle at the next covered load.
+ * @returns {boolean}
+ */
+export function isLiveQualityStep() {
+  return liveQualityStep;
+}
+
+/**
+ * The tier that cart shaders were built for. A knocked-out cart gets new materials
+ * mid-round, and those must match the shaders already compiled for the session.
+ * @returns {QualityTier}
+ */
+export function getMaterialQualityTier() {
+  return materialTier ?? getQualityTier();
 }
 
 /** @returns {QualityTier | null} */

@@ -28,7 +28,7 @@ afterEach(() => {
 
 function setupCart(tier, backend) {
   vi.spyOn(sceneApi, "getActiveRendererBackend").mockReturnValue(backend);
-  vi.spyOn(quality, "getQualityTier").mockReturnValue(tier);
+  vi.spyOn(quality, "getMaterialQualityTier").mockReturnValue(tier);
   vi.spyOn(simulation, "applyCartMassPropertiesOverride").mockImplementation(() => {});
   vi.spyOn(shadows, "createCartContactShadow").mockReturnValue(null);
   vi.spyOn(models, "isRaveGltfSourceReady").mockReturnValue(true);

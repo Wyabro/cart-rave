@@ -8,6 +8,7 @@
  */
 
 import * as THREE from "three";
+import { isLiveQualityStep } from "./utils/qualityMode.js";
 import { applySceneAblation } from "./utils/debugParams.js";
 import {
   clearAmbientDust,
@@ -120,15 +121,19 @@ export function applyRaveExtrasQuality(knobs) {
   const lightsOn = knobs.extrasLasers;
   const laserBudget = knobs.laserBudget
     ?? (lightsOn ? "full" : "off");
-  for (const e of crowdSearchlightEntries) {
-    if (e.light) e.light.visible = lightsOn && !e.forceOff;
-  }
-  for (const e of crowdPointLightEntries) {
-    // * Bulb meshes stay — only the PointLight contribution is tier-gated.
-    if (e.light) e.light.visible = lightsOn;
-  }
-  for (const e of stageLightEntries) {
-    if (e.light) e.light.visible = lightsOn;
+  // * Changing the light list recompiles every lit material, so an automatic step
+  // * mid-round leaves these alone.
+  if (!isLiveQualityStep()) {
+    for (const e of crowdSearchlightEntries) {
+      if (e.light) e.light.visible = lightsOn && !e.forceOff;
+    }
+    for (const e of crowdPointLightEntries) {
+      // * Bulb meshes stay — only the PointLight contribution is tier-gated.
+      if (e.light) e.light.visible = lightsOn;
+    }
+    for (const e of stageLightEntries) {
+      if (e.light) e.light.visible = lightsOn;
+    }
   }
   // * laserBudget: "off" none · "core" stage+arena+sky · "full" + deck rings.
   // * Deck rings are 20 additive sheath+core beams — large fill cost for ambient rave.

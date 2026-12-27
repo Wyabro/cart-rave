@@ -3,13 +3,13 @@ import * as THREE from "three";
 import { installDeckGI } from "../../src/levels/deckGI.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
-const quality = vi.hoisted(() => ({ tier: "high" }));
+const quality = vi.hoisted(() => ({ tier: "high", live: false }));
 vi.mock("../../src/utils/qualityMode.js", () => ({
   getQualityTier: () => quality.tier,
-  getSessionQualityTierOverride: () => quality.tier,
+  isLiveQualityStep: () => quality.live,
 }));
 
-afterEach(() => { quality.tier = "high"; vi.restoreAllMocks(); });
+afterEach(() => { quality.tier = "high"; quality.live = false; vi.restoreAllMocks(); });
 
 it("projects all rotated Checkout tiles without moving the artwork or belts", async () => {
   const scene = new THREE.Scene();
@@ -51,12 +51,13 @@ it("projects all rotated Checkout tiles without moving the artwork or belts", as
   level.applyQualityTier(QUALITY_KNOBS.ultra);
   expect(material.lightMap).toBe(map);
   expect(applyQualityTier).toHaveBeenCalledTimes(2);
-  quality.tier = "high-lite";
+  quality.live = true;
   const version = material.version;
-  level.applyQualityTier(QUALITY_KNOBS["high-lite"]);
-  expect(material.lightMap).toBe(map);
-  expect(material.lightMapIntensity).toBe(0);
-  quality.tier = "high";
+  for (const tier of ["high-lite", "medium", "low"]) {
+    level.applyQualityTier(QUALITY_KNOBS[tier]);
+    expect(material.lightMap).toBe(map);
+    expect(material.lightMapIntensity).toBe(0);
+  }
   level.applyQualityTier(QUALITY_KNOBS.high);
   expect(material.lightMapIntensity).toBe(18);
   expect(material.version).toBe(version);

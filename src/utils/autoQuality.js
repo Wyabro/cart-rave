@@ -412,7 +412,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
     } else {
       const nextTier = stepDownQualityTier(currentTier);
       if (!nextTier) return false;
-      setSessionQualityTier(nextTier);
+      setSessionQualityTier(nextTier, { automatic: true });
       stepsApplied += 1;
       stepDesc = `${currentTier}→${nextTier}`;
     }
@@ -447,7 +447,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
 
   if (nextTierUp && goodWindows >= GOOD_WINDOWS_NEEDED) {
     const configuredTier = getConfiguredQualityTier();
-    setSessionQualityTier(nextTierUp === configuredTier ? null : nextTierUp);
+    setSessionQualityTier(nextTierUp === configuredTier ? null : nextTierUp, { automatic: true });
     stepsApplied = Math.max(0, stepsApplied - 1);
     lastTierUp = { tMs: nowMs, fromTier: currentTier };
     return commitStep({

@@ -619,19 +619,20 @@ it("resets motion blur history on composer setSize and setPixelRatio", async () 
     composer.setPixelRatio(2);
     expect(composer.motionBlur.state.ready).toBe(false);
     expect(composer.motionBlur.state.scale).toBe(0);
-    const { setSessionQualityTier } = await import("../../src/utils/qualityMode.js");
+    const { setLiveQualityStep } = await import("../../src/utils/qualityMode.js");
     const output = composer.pipeline.outputNode;
     try {
-      setSessionQualityTier("high");
+      setLiveQualityStep(true);
+      composer.motionBlur.enabled = false;
       composer.motionBlur.enabled = false;
       expect(composer.motionBlur.enabled).toBe(false);
       expect(composer.pipeline.outputNode).toBe(output);
-      // Stepping past "high" or clearing the session override detaches the kept +blur graph.
-      setSessionQualityTier("high-lite");
+      // The next covered rebuild detaches the kept +blur graph.
+      setLiveQualityStep(false);
       composer.motionBlur.enabled = false;
       expect(composer.pipeline.outputNode).not.toBe(output);
     } finally {
-      setSessionQualityTier(null);
+      setLiveQualityStep(false);
     }
   } finally {
     composer.dispose();

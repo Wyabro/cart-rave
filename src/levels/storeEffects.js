@@ -1,4 +1,5 @@
 import { createStoreCasters } from "./storeCasters.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
 import { createPaperBursts } from "../effects/paperBursts.js";
@@ -419,13 +420,13 @@ export function createStoreEffects(scene,floor,grid,tsl){
   return {
     applyQualityTier(knobs){
       extras=knobs.skyExtras;
-      if(knobs.reflector && !mirror){
+      if(knobs.reflector && !mirror && !isLiveQualityStep()){
         casters=createStoreCasters(scene);
         mirror=reflection(floor,tsl,grid.belowFloor ?? [],casters);
         mirror.name="store-reflection";
         scene.add(mirror);
       }else if(!knobs.reflector) releaseMirror();
-      if(knobs.skyExtras && !airFx)airFx=air(scene,lamps,tsl);
+      if(knobs.skyExtras && !airFx && !isLiveQualityStep())airFx=air(scene,lamps,tsl);
       if(airFx){
         airFx.group.visible=knobs.skyExtras;
         airFx.quality(knobs);

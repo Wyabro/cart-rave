@@ -66,7 +66,7 @@ import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { getDebugParams } from "../utils/debugParams.js";
-import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { arenaLighting } from "./lightingTsl.js";
 import { motionBlur, texel } from "./motionBlurTsl.js";
 import { upscale } from "./upscalerTsl.js";
@@ -796,10 +796,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       set enabled(v) {
         const next = Boolean(v);
         if (next === blurEnabled) {
-          // If an earlier Ultra → High watchdog step kept the +blur graph alive at
-          // zero exposure, detach it once the session moves past that tier or the
-          // user explicitly disables motion blur.
-          if (!next && blurInGraph && getSessionQualityTierOverride() !== "high") {
+          // An automatic step can leave the +blur graph alive at zero exposure.
+          // Detach it at the next covered load or when the user changes a setting.
+          if (!next && blurInGraph && !isLiveQualityStep()) {
             selectOutput(fxaaEnabled);
           }
           return;
@@ -807,8 +806,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         blurEnabled = next;
         blur?.state.reset();
         // The shader already bypasses every blur tap at zero exposure.
-        // Keep the current output graph on the watchdog's Ultra → High step.
-        if (!blurEnabled && blur && getSessionQualityTierOverride() === "high") {
+        // Keep the current output graph through automatic steps.
+        if (!blurEnabled && blur && isLiveQualityStep()) {
           blur.uniforms.scale.value = 0;
           return;
         }

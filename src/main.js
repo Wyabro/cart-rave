@@ -992,7 +992,7 @@ async function main() {
     // * Lever D: the watchdog only fires off measured attract/game frames, which means an
     // * arena is already on screen and the latch has therefore resolved — but stay `?.`-safe
     // * rather than assume it, and never force a boot from a per-frame cost feed.
-    gameRefs.level?.rebuildForQualityChange().catch((err) => {
+    gameRefs.level?.rebuildForQualityChange({ live: true }).catch((err) => {
       console.error("[CartRave] auto-quality rebuild failed:", err);
     });
   };

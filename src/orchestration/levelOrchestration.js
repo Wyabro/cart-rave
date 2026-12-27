@@ -71,7 +71,7 @@ import {
 } from "../ui/menuAttract.js";
 import { crossfadeElement } from "../animations.js";
 import { isTouchDevice } from "../utils.js";
-import { getQualityTier, getSessionQualityTierOverride } from "../utils/qualityMode.js";
+import { getQualityTier, setLiveQualityStep } from "../utils/qualityMode.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { storageGet } from "../utils/storage.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
@@ -171,66 +171,29 @@ export function createLevelOrchestration(deps) {
   // Preserve the resolved arena for previews that share the Test Drive slot.
   let activeGradeLevel = null;
 
-  async function rebuildForQualityChange() {
+  // Set by an automatic step. The next covered warm-up finishes the change.
+  let unsettledQuality = false;
+  let loadedReflector = false;
+
+  /**
+   * @param {{ live?: boolean }} [opts] `live` is an automatic step in view of the player.
+   *   It must not change the light list, bindings or render path, which would rebuild
+   *   the arena's shaders in a single frame.
+   */
+  async function rebuildForQualityChange({ live = false } = {}) {
+    unsettledQuality = live;
+    setLiveQualityStep(live);
+    /** @type {unknown} */
+    let levelDone;
+    try {
+      levelDone = applyQualityKnobs(live);
+    } finally {
+      setLiveQualityStep(false);
+    }
+    await levelDone;
+    if (live) return;
     const knobs = getQualityKnobs();
-
-    // * Physics substep cap + streak budget for the new tier (mirrors config.js boot logic).
-    CONFIG.physics.maxSubsteps = knobs.maxSubsteps;
-    CONFIG.maxSubsteps = knobs.maxSubsteps;
-    CONFIG.physics.cart.ramBoost.streakMaxActive = knobs.streakCap;
-
-    // * Post-processing: apply tier passes + renderer pixel ratio + FBO size
-    // * (the user's separate Post-FX toggle still gates bloom/arcade).
-    applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, renderer, getQualityTier(), composer, {
-      bloomEnabled: deps.getBloomEnabled(),
-      fxPassEnabled: deps.getFxPassEnabled(),
-    });
-    if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
-    // A live High/Medium change can change the arena's default bloom mode.
-    const bloomLevel = bloomPass?.userData?.bloomLevelId;
-    // Keep the loaded arena's bloom pipeline and static capture on automatic
-    // session downgrades (High-lite / Medium). Switching either mid-match
-    // would invalidate live shaders and stall WebGPU pipeline compilation.
-    const sessionOverride = getSessionQualityTierOverride();
-    const liveDrop = sessionOverride === "high-lite" || sessionOverride === "medium";
-    if (!liveDrop && bloomLevel && getDebugParams().bloomPipe === "auto") {
-      setBloomPipeline({ composer, bloomPass, outputPass }, "auto", { levelId: bloomLevel });
-    }
-    // * URL ablation wins over tier/user Post-FX re-enables (visual QA).
-    applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
-    applySceneTextureAnisotropy(renderer, scene, knobs);
-
-    // * Arena visuals: reflective floor is a full second scene render — high tier only.
-    if (typeof setReflectorVisible === "function") {
-      setReflectorVisible(knobs.reflector);
-      // * Tier raised to high mid-session: make sure the RT upgrade (256²→1024²) runs.
-      if (knobs.reflector) scheduleReflectorUpgrade();
-    }
-
-    // * Rave dressing on levels that support it (Classic Record): every tier keeps the
-    // * crowd/stage/skybox silhouette so Low still reads as Cart Clash; the tier knobs
-    // * decide crowd budget, lasers, and dynamic lights.
-    const levelWantsExtras = levelUsesRaveExtras();
-    Effects.setRaveExtrasVisible(levelWantsExtras);
-    if (levelWantsExtras) Effects.applyRaveExtrasQuality(knobs);
-
-    // * Scene extras (skybox, starfields, planets, UFOs, world spotlights): built only on
-    // * levels that use them, and SKYBOX-1 tier-gates them off at LOW — the rig is +54 draw
-    // * calls and 5 spotlights, which is the wrong bill for the weakest machines. The
-    // * crowd/stage silhouette still carries the Cart Clash read there.
-    // * sceneRoots is empty on other levels, so this loop is a no-op there.
-    if (sceneExtras && Array.isArray(sceneExtras.sceneRoots)) {
-      const showSky = levelWantsExtras && knobs.skyExtras !== false;
-      for (const root of sceneExtras.sceneRoots) {
-        root.visible = showSky;
-      }
-    }
-
-    // * Level-specific tier knobs (e.g. Storerooms ceiling SpotLight budget).
-    if (typeof levelApplyQualityTier === "function") {
-      await levelApplyQualityTier(knobs);
-    }
-    if (!liveDrop) syncArenaCapture(renderer, scene, getCurrentLevelId());
+    syncArenaCapture(renderer, scene, getCurrentLevelId());
 
     // * Render-path flip (composer ↔ direct-to-canvas) changes the program cache key
     // * (tone mapping moves in/out of shaders) — every scene program recompiles on the
@@ -249,6 +212,73 @@ export function createLevelOrchestration(deps) {
         console.warn("[CartRave] render-path warm-up failed:", err);
       }
       setComposerBypassActive(knobs.composerBypass);
+    }
+  }
+
+  /** @param {THREE.Object3D} root */
+  function holdsLight(root) {
+    let found = false;
+    root.traverse((node) => { found ||= /** @type {any} */ (node).isLight === true; });
+    return found;
+  }
+
+  /** @param {boolean} live */
+  function applyQualityKnobs(live) {
+    const knobs = getQualityKnobs();
+
+    // * Physics substep cap + streak budget for the new tier (mirrors config.js boot logic).
+    CONFIG.physics.maxSubsteps = knobs.maxSubsteps;
+    CONFIG.maxSubsteps = knobs.maxSubsteps;
+    CONFIG.physics.cart.ramBoost.streakMaxActive = knobs.streakCap;
+
+    // * Post-processing: apply tier passes + renderer pixel ratio + FBO size
+    // * (the user's separate Post-FX toggle still gates bloom/arcade).
+    applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, renderer, getQualityTier(), composer, {
+      bloomEnabled: deps.getBloomEnabled(),
+      fxPassEnabled: deps.getFxPassEnabled(),
+    });
+    if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
+    // A live High/Medium change can change the arena's default bloom mode.
+    const bloomLevel = bloomPass?.userData?.bloomLevelId;
+    if (!live && bloomLevel && getDebugParams().bloomPipe === "auto") {
+      setBloomPipeline({ composer, bloomPass, outputPass }, "auto", { levelId: bloomLevel });
+    }
+    // * URL ablation wins over tier/user Post-FX re-enables (visual QA).
+    applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
+    // Raising anisotropy uploads the textures again.
+    if (!live) applySceneTextureAnisotropy(renderer, scene, knobs);
+
+    // * Arena visuals: reflective floor is a full second scene render — high tier only.
+    if (typeof setReflectorVisible === "function") {
+      if (!live) loadedReflector = knobs.reflector;
+      setReflectorVisible(knobs.reflector && loadedReflector);
+      // * Tier raised to high mid-session: make sure the RT upgrade (256²→1024²) runs.
+      if (knobs.reflector && loadedReflector) scheduleReflectorUpgrade();
+    }
+
+    // * Rave dressing on levels that support it (Classic Record): every tier keeps the
+    // * crowd/stage/skybox silhouette so Low still reads as Cart Clash; the tier knobs
+    // * decide crowd budget, lasers, and dynamic lights.
+    const levelWantsExtras = levelUsesRaveExtras();
+    Effects.setRaveExtrasVisible(levelWantsExtras);
+    if (levelWantsExtras) Effects.applyRaveExtrasQuality(knobs);
+
+    // * Scene extras (skybox, starfields, planets, UFOs, world spotlights): built only on
+    // * levels that use them, and SKYBOX-1 tier-gates them off at LOW — the rig is +54 draw
+    // * calls and 5 spotlights, which is the wrong bill for the weakest machines. The
+    // * crowd/stage silhouette still carries the Cart Clash read there.
+    // * sceneRoots is empty on other levels, so this loop is a no-op there.
+    if (sceneExtras && Array.isArray(sceneExtras.sceneRoots)) {
+      const showSky = levelWantsExtras && knobs.skyExtras !== false;
+      for (const root of sceneExtras.sceneRoots) {
+        if (live && holdsLight(root)) continue;
+        root.visible = showSky;
+      }
+    }
+
+    // * Level-specific tier knobs (e.g. Storerooms ceiling SpotLight budget).
+    if (typeof levelApplyQualityTier === "function") {
+      return levelApplyQualityTier(knobs);
     }
   }
 
@@ -512,6 +542,11 @@ export function createLevelOrchestration(deps) {
       || getCurrentLevelId() !== myLevelId
       || (forPlay && startedWithMenuHidden && deps.getMenuVisible?.() === true);
     if (isStale()) return;
+    // The loading screen covers this, so finish any automatic step taken since.
+    if (forPlay && unsettledQuality) {
+      await rebuildForQualityChange();
+      if (isStale()) return;
+    }
     const juiceFresh = opts.juiceFresh === true;
     // * Short budget only when warm AND juice was already live (not first-built here).
     const useWarmBudget = opts.warm === true && !juiceFresh;

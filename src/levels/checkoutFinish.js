@@ -4,7 +4,7 @@ import { market, foldedBag } from "./checkoutMarket.js";
 import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
-import { getQualityTier } from "../utils/qualityMode.js";
+import { getQualityTier, isLiveQualityStep } from "../utils/qualityMode.js";
 
 // The outer render has already updated object transforms. Skip solid meshes
 // entirely below the horizontal glass before Three submits the mirror draws.
@@ -90,7 +90,7 @@ export function finishCheckout(root, lanes, tsl = null, depot = null) {
   const resources = new Set(), treads = [];
   let mirror;
   function applyQualityTier(knobs) {
-    if (knobs.reflector && !mirror) {
+    if (knobs.reflector && !mirror && !isLiveQualityStep()) {
       mirror = counterReflection(tsl, root);
       mirror.name = "checkout-reflection";
       mirror.rotation.x = -Math.PI/2;

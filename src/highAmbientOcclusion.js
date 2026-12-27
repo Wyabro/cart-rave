@@ -3,6 +3,7 @@ import { RedFormat } from "three";
 import { GTAOPass } from "./graphics/gtao/GTAOPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { getDebugParams } from "./utils/debugParams.js";
+import { isLiveQualityStep } from "./utils/qualityMode.js";
 
 // Reconstruct normals from opaque depth. A second scene render would also
 // draw the arena mirrors and turn transparent effects into solid occluders.
@@ -82,6 +83,9 @@ export function syncHighAO(composer, tier, postFx = true) {
   const active = dbg.ao && tier === "high" && postFx && !dbg.postmin &&
     !["all", "ao", "gtao"].some(key => dbg.ablate.has(key));
   const current = composer.passes.find(pass => pass instanceof HighAmbientOcclusion);
+  if (current) current.enabled = active;
+  // Building the pass links new programs. An automatic step only pauses it.
+  if (isLiveQualityStep()) return;
   if (current && !active) {
     composer.removePass(current);
     current.dispose();

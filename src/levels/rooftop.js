@@ -20,7 +20,7 @@ import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
-import { getQualityTier } from "../utils/qualityMode.js";
+import { getQualityTier, isLiveQualityStep } from "../utils/qualityMode.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
@@ -814,7 +814,7 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     // * the way `arenaFillLights` already does two knobs up in qualityTiers.
     lowTier = knobs.skyExtras === false;
     stageBounceWest.visible = true;
-    stageBounceEast.visible = knobs.skyExtras !== false;
+    if (!isLiveQualityStep()) stageBounceEast.visible = knobs.skyExtras !== false;
     for (const practical of copingPracticals) practical.visible = true;
     stageBounceWest.intensity = STAGE_BOUNCE_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
     for (const practical of copingPracticals) {

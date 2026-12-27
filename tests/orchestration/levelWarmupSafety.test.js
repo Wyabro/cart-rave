@@ -115,6 +115,8 @@ vi.mock("../../src/camera.js", () => ({
   }),
 }));
 
+import { setComposerBypassActive } from "../../src/scene.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
 import { initMenuAttract, setMenuAttractCovered, startMenuAttract, stopMenuAttract } from "../../src/ui/menuAttract.js";
 
@@ -201,6 +203,22 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
 
     expect(draws).toContainEqual([false, true]);
     expect(speaker.frustumCulled).toBe(true);
+  });
+
+  it("keeps the render path on a live drop to Low and switches it at the next covered warm-up", async () => {
+    const { api, compileAsync } = makeOrchestration();
+    setSessionQualityTier("low");
+    try {
+      await api.rebuildForQualityChange({ live: true });
+      expect(setComposerBypassActive).not.toHaveBeenCalled();
+      expect(compileAsync).not.toHaveBeenCalled();
+      await api.warmupActiveSceneShaders({ forPlay: true });
+      expect(setComposerBypassActive).toHaveBeenCalledExactlyOnceWith(true);
+      await api.warmupActiveSceneShaders({ forPlay: true });
+      expect(setComposerBypassActive).toHaveBeenCalledTimes(1);
+    } finally {
+      setSessionQualityTier(null);
+    }
   });
 
   it("warms Low directly on the canvas for the first view and the flyover", async () => {

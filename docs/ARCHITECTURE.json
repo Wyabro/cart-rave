@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-27T21:54:02.879Z",
-    "commit": "44d5354d"
+    "at": "2026-12-27T22:45:42.257Z",
+    "commit": "dfb3944c"
   },
-  "source_digest": "4f812c45",
+  "source_digest": "15fb3601",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "PT2-FIX Stabilize the combined Windows build after the campaign menu, fridge and cargo changes",
+    "mission": "PT2-FIX Stabilize the Match 5 finish, Blue Light Special and Checkout Rush",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -1310,7 +1310,7 @@
       }
     ],
     "next_actions": [
-      "Run the [short Part-Time check](../PLAYTEST.md). Keep Earl parked at Phase 2."
+      "Check [the Match 5 finish and Part-Time bot behavior](../PLAYTEST.md). Keep Earl parked at Phase 2."
     ],
     "open_issues": [
       {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { getDebugParams } from "../utils/debugParams.js";
 import { contactSampler } from "./stageContact.js";
-import { getSessionQualityTierOverride } from "../utils/qualityMode.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 
 // Leave the material traversal alone. Skip transparent effects, trim and fork hardware.
 function collect(root) {
@@ -103,9 +103,11 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     if (disposed || !state) return;
     const dynamic = !!(enabled && !menuPreview && dynamicShadowSize);
     const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
-    // Removing a shadow light mid-frame recompiles every lit material. Keep
-    // the existing binding idle until the arena unloads or the tier changes.
-    if (!size && previous && getSessionQualityTierOverride() === "high-lite") {
+    // Adding or removing a shadow light mid-round recompiles every lit
+    // material. Leave the binding idle, or absent, until the next covered load.
+    const live = isLiveQualityStep();
+    if (live && !previous) return;
+    if (!size && live) {
       stopMoving();
       shadow.intensity = 0;
       shadow.autoUpdate = shadow.needsUpdate = false;

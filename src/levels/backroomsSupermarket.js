@@ -16,6 +16,7 @@
 // it unchanged.
 
 import * as THREE from "three";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { buildServiceStructure, buildServiceAtlas, shelfShipment, SHAFT_REVEAL } from "./storeService.js";
 import { makeRng, buildStoreRoughness, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV, shippingLabelGeometry } from "./storeStaging.js";
 export { buildBoothStagingAtlasTexture };
@@ -6829,7 +6830,7 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
     hemiLight.intensity = fill - redirected;
     ceilingKey.intensity = redirected * ceilingKey.position.length() / ceilingKey.position.y;
     const budget = knobs.ceilingSpots;
-    prioritizedSpots.forEach((light, i) => {
+    if (!isLiveQualityStep()) prioritizedSpots.forEach((light, i) => {
       light.visible = i < budget;
     });
     // * Subtle fluorescent air-haze cones run on High/Medium and drop out on Low.

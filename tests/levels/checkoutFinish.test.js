@@ -3,7 +3,7 @@ import * as T from "three";
 import { finishCheckout } from "../../src/levels/checkoutFinish.js";
 import { getQualityTier } from "../../src/utils/qualityMode.js";
 
-vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: vi.fn() }));
+vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: vi.fn(), isLiveQualityStep: () => false }));
 
 afterEach(() => vi.unstubAllGlobals());
 

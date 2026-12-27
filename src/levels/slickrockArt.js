@@ -1,4 +1,5 @@
 import { createHighliner } from "./slickrockHighliner.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { buildRiverRoad, buildPickupBody } from "./slickrockRoad.js";
 import { buildCanyonRelief } from "./slickrockRelief.js";
 import * as THREE from "three";
@@ -3355,13 +3356,14 @@ export function dressCanyon(root, ctx) {
     const low = knobs?.skyExtras === false;
     const detailed = knobs?.dustMul >= 1 && knobs?.skyExtras !== false;
     heatScale = low ? 0 : (knobs?.dustMul < 1 ? 0.5 : 1);
-    if (detailed && !relief) relief = buildCanyonRelief(root, sunDirection, jeepSites);
+    if (detailed && !relief && !isLiveQualityStep()) relief = buildCanyonRelief(root, sunDirection, jeepSites);
     relief?.select(detailed);
     cartDust.applyQualityTier(knobs);
     const tierChanged = lowTier !== low;
     lowTier = low;
-    if (tierChanged) {
-      alpineMat.defines.SLICKROCK_ALPINE_SCREE = low ? 0 : 1;
+    const scree = low ? 0 : 1;
+    if (!isLiveQualityStep() && alpineMat.defines.SLICKROCK_ALPINE_SCREE !== scree) {
+      alpineMat.defines.SLICKROCK_ALPINE_SCREE = scree;
       alpineMat.needsUpdate = true;
     }
     dust.visible = !reducedMotion && !low;

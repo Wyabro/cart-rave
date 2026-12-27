@@ -118,6 +118,23 @@ describe("GFX-21 cart finishes", () => {
     expect(prop.defines.CART_ENAMEL).toBeUndefined();
   });
 
+  it("gives a cart rebuilt after an automatic drop the shaders it started with", () => {
+    const enamel = () => {
+      const mat = new THREE.MeshPhysicalMaterial();
+      mat.userData.raveGltfPartRole = "body";
+      applyCartWear(mat, "body");
+      return JSON.stringify(mat.defines);
+    };
+    setSessionQualityTier("high");
+    const before = enamel();
+    for (const tier of ["high-lite", "medium", "low"]) {
+      setSessionQualityTier(tier, { automatic: true });
+      expect(enamel(), tier).toBe(before);
+    }
+    setSessionQualityTier("medium");
+    expect(enamel()).not.toBe(before);
+  });
+
   it("carries the printed basket through Ultra and keys the coat by model scale", async () => {
     setSessionQualityTier("ultra");
     const { applyCartPattern } = await import("../../src/carts/cartPatterns.js");

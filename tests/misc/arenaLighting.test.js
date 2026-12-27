@@ -13,7 +13,7 @@ import { createComposer } from "../../src/scene.js";
 import { syncHighAO } from "../../src/highAmbientOcclusion.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import { getDebugParams } from "../../src/utils/debugParams.js";
-import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
+import { setLiveQualityStep, setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
 const dbg = getDebugParams();
@@ -31,6 +31,7 @@ afterEach(() => {
   composer?.passes.forEach(pass => pass.dispose());
   composer?.dispose();
   composer = level = null;
+  setLiveQualityStep(false);
   setSessionQualityTier(null);
   Object.assign(dbg, original);
 });
@@ -91,6 +92,30 @@ it("keeps ambient occlusion's depth when the lighting is removed", () => {
   syncArenaLighting(composer, "high", false);
   expect(lightingPass()).toBeUndefined();
   expect(composer.passes[1].ao.depthTexture).toBe(composer.renderTarget1.depthTexture);
+});
+
+it("pauses the lighting on an automatic step and brings the painted beams back", () => {
+  dbg.volumetrics = true;
+  setup();
+  const pass = lightingPass();
+  const beam = new THREE.Mesh();
+  beam.layers.disableAll();
+  lighting.paintedBeams.push(beam);
+  setLiveQualityStep(true);
+  syncArenaLighting(composer, "medium");
+  expect(lightingPass()).toBe(pass);
+  expect(pass.enabled).toBe(false);
+  expect(beam.layers.isEnabled(0)).toBe(true);
+  syncArenaLighting(composer, "high");
+  expect(pass.enabled).toBe(true);
+  syncArenaLighting(composer, "medium");
+  setLiveQualityStep(false);
+  syncArenaLighting(composer, "medium");
+  expect(lightingPass()).toBeUndefined();
+  setLiveQualityStep(true);
+  syncArenaLighting(composer, "high");
+  expect(lightingPass()).toBeUndefined();
+  lighting.paintedBeams = [];
 });
 
 it("skips drawing when no arena is loaded", () => {
@@ -228,13 +253,15 @@ it("downloads light probes when a match first reaches High", async () => {
     expect(scene.children).toHaveLength(1);
     const probe = scene.children[0];
     const bounds = probe.boundingBox.clone();
-    setSessionQualityTier("high-lite");
-    level.applyQualityTier(QUALITY_KNOBS["high-lite"]);
-    expect(probe.parent).toBe(scene);
-    expect(probe.boundingBox.isEmpty()).toBe(true);
-    setSessionQualityTier("high");
+    setLiveQualityStep(true);
+    for (const tier of ["high-lite", "medium", "low"]) {
+      level.applyQualityTier(QUALITY_KNOBS[tier]);
+      expect(probe.parent).toBe(scene);
+      expect(probe.boundingBox.isEmpty()).toBe(true);
+    }
     level.applyQualityTier(QUALITY_KNOBS.high);
     expect(probe.boundingBox.equals(bounds)).toBe(true);
+    setLiveQualityStep(false);
     expect(fetch).toHaveBeenCalledTimes(1);
     level.dispose();
     level = null;

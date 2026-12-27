@@ -146,3 +146,43 @@ In five alternating pairs of immediate High starts the median menu-ready time wa
 The behavior test failed for the GLB kit and its fallback on the control. It now checks that both types of nested gear draw with culling disabled while an unrelated mesh keeps its own setting, and that culling is restored. All 4,653 tests, four replays, typecheck, build, bundle-size check and the Ultra drive capture passed. The change was measured on top of `codex/quality31`, separate from newer changes on `cart-clash`. These are Chrome measurements. The packaged Electron smoke tests in the earlier report apply to the preceding build.
 
 Local evidence in the parent checkout's `.diag-captures/perf26/` includes the interactive `ultra32.html`, `trace32.mjs`, `shader32.mjs`, `old32*.json`, `fix32*.json`, `raw32*.json`, `m32*.json`, `q32*.json` and `qa32all.log`. The benchmark command was `node scripts/arena-perf-baseline.mjs --dist dist --arenas classicRecord --presets ultra --duration 12000 --out ../raw32fix.json`.
+
+## Every automatic step
+
+**PERF-35** continues PERF-31, which protected Ultra → High → High-lite. Measured on `dfb3944c` in Chrome on the same RTX 4090 at 1920 × 1080, with fresh browser profiles. Other agents were using the PC, so shader counts are the firm evidence and single timings are rough.
+
+### What was left
+
+The drop from High-lite to Medium still removed the shadow light, probe grid and light map. Cart Rave built 44 pipelines and froze for 854 and 1,018 ms on Ultra. On High it froze for 17.0 and 18.8 s across two cold starts. Night Shift, Storerooms and Sundial built 38–47 pipelines on Ultra, and Red Rock Rim built 18. The Last Checkout has no before run. Low also moved tone mapping into every material by leaving the composer.
+
+Cart materials had a second problem. A cart knocked out after a drop is rebuilt, and the new materials took their paint finish from the current tier. The first KO after a drop compiled two cart shaders and froze High for 609 and 1,551 ms.
+
+### Change
+
+`rebuildForQualityChange({ live: true })` marks an automatic step. During one:
+
+- Lights, shadow bindings, light maps, the bloom order, the WebGPU output graph and the composer path stay as loaded. Uniforms fade the disabled features. Moving shadows and probes stop updating.
+- The WebGL ambient occlusion and haze passes pause instead of being disposed. Arena mirrors in Night Shift, Storerooms and The Last Checkout still go away on a drop.
+- A step back up restores only what this arena loaded with. Those three mirrors return at the next arena load.
+- `getMaterialQualityTier()` keeps rebuilt carts on the finish that the session started with.
+
+The next covered warm-up runs the full rebuild before the countdown. A settings change still applies everything at once.
+
+### Results
+
+| Case | Before | After |
+| --- | ---: | ---: |
+| Pipelines at High-lite → Medium, Ultra | 18–47 | 0 |
+| Programs linked at High-lite → Medium, High | 13–14 | 1 (FXAA) |
+| Cart Rave Ultra, longest frame at that step | 854–1,018 ms | 13 ms |
+| Cart Rave High, longest frame at that step | 17.0–18.8 s | 36–52 ms |
+
+The first pass over six arenas had several long frames with no new shaders. Repeating Night Shift and Sundial twice on both presets gave 27 of 28 steps under 50 ms. The other took 116 ms, also with no new shaders. Climbing back to High built at most two pipelines.
+
+### Costs and limits
+
+- Keeping lights and the composer means Medium and Low save less GPU time until the next arena load. Storerooms keeps all eight ceiling spots. Resolution, multisampling, mirrors, moving shadows and crowd reductions still apply. The saving on a weaker GPU is unmeasured.
+- Replaying the same arena after a drop to Low rebuilds shaders behind the loading screen. One Ultra run stalled for 3.6 s there, about 2.6 s before the countdown.
+- The packaged Electron game was not tested with this change.
+
+The probes are `b.mjs`, `p.mjs`, `p2.mjs` and `first.mjs` with `r-*.json` traces in the `quality-freeze` worktree under `.diag-captures/drop/`.

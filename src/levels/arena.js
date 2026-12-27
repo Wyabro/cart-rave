@@ -1,6 +1,7 @@
 // arena.js — dancefloor record, pit wall, and spawn booth geometry + physics
 
 import { arenaShadows } from "./arenaShadows.js";
+import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { buildPlatterBack } from "./ravePlatter.js";
 import { buildBoothPanels } from "./raveBooths.js";
 import { buildServiceBays } from "./raveBays.js";
@@ -4328,9 +4329,11 @@ export async function initArena(scene, world, config, options = {}) {
       shadowKey.removeFromParent();
       shadowRing.removeFromParent();
     }
-    const on = knobs.arenaFillLights;
-    pitUplight.visible = on;
-    pitRimFill.visible = on;
+    if (!isLiveQualityStep()) {
+      const on = knobs.arenaFillLights;
+      pitUplight.visible = on;
+      pitRimFill.visible = on;
+    }
 
     // * Ablation LAST — same rule as effects.js. Without this, a live tier change re-shows
     // * the lights and silently un-ablates a ?ablate= session, which reads as "this cut is
