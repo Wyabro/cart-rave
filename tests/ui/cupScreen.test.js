@@ -165,6 +165,18 @@ it("shows all five objectives, earned parts and an earned seal, without granting
   expect(localStorage.getItem("cartRaveStaff")).toBe('{"identity":true}');
 });
 
+it("shows Gary's newly earned second stamp on the board only for the victory return", () => {
+  finish([1,1,3,2,1]);
+  model.boss.wins = 2;
+  for (const stamp of model.boss.stamps) stamp.earned = true;
+  renderCupScreen(dialog, model, actions, ["banana"]);
+  expect(find(".shift-seal").dataset.stamp).toBe("banana");
+  expect(find(".shift-seal").hasAttribute("data-fresh")).toBe(true);
+  expect(find('[data-sheet="stamps"]').querySelectorAll("[data-earned]")).toHaveLength(2);
+  draw();
+  expect(find(".shift-seal").hasAttribute("data-fresh")).toBe(false);
+});
+
 it("keeps progress messages safe, puts scoring and dialogue on demand and backs out one layer", () => {
   model.message = "<b>Save unavailable</b>";
   model.reaction = { speaker:"Karen", text:"I have documented everything." };

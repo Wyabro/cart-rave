@@ -44,7 +44,7 @@ if (process.argv.includes("--dist-only")) {
   process.exit(0);
 }
 const { portableDir, portableZip, portableZipSha256 } =
-  JSON.parse(readFileSync("release/FROZEN_COMPARISON.json")).artifacts;
+  JSON.parse(readFileSync(process.argv[2] ?? "release/FROZEN_COMPARISON.json")).artifacts;
 assert(portableZip, "Missing portable ZIP");
 assert.equal(hash(readFileSync(portableZip)), portableZipSha256);
 function verify(relative, original) {
