@@ -469,7 +469,9 @@ if (!gotSingleInstanceLock) {
     void pending.finally(() => {
       reportsFlushed = true;
       flushingReports = false;
-      app.quit();
+      // An empty queue resolves immediately. Let Electron finish cancelling
+      // this will-quit event before asking it to quit again.
+      setImmediate(() => app.quit());
     });
   });
 

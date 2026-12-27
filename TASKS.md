@@ -4,6 +4,8 @@
 
 ## Next
 
+**DESK-QUIT · Review · Codex.** Outcome | Let Electron exit after the final save when no reports are pending. Owned files | `electron/main.cjs`, `scripts/check-desktop-cup.mjs` and this board. Invariants | Keep save acknowledgement, report timeout and privacy settings. Proof | With analytics off, `354bdd1f / Daj2j6sT` closed its last window but ignored the immediate quit retry. Deferring it one event loop turn let both Quit and window close finish after saving. The packaged campaign check now waits for the process to exit. Use the newer manifest for playtesting.
+
 **PLAYTEST-02 · Active · Codex + Wyatt.** Outcome | Resume [item 18](docs/planning/playtest-02.md#item-18-live-feedback) in a fresh Windows build, then return to Chapter 1. Owned files | Task board, roadmap, playtest and developer guides, status, architecture sources and generated docs, portable instructions. Separate tooling cleanup covers Knip and two tracked agent log entries. Invariants | Keep the approved game, saves, earlier packages and review evidence intact. Proof | Game through `2d65cb53` passed the client build, size check, types, 4,729 tests and four replay fixtures. Cart Rave passed High and Ultra drives. A fresh Medium recording matched 1,200 steps with bot decisions. See the [Windows guide](docs/planning/windows-playtest.md#start-here) for package identity and the next hit.
 
 After item 18, complete the Chapter 1 test before resuming the numbered Steam order. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
 
 const build = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
@@ -27,6 +28,7 @@ page.on("response", response => {
 const shot = label => page.screenshot({ path:resolve(dir, label + ".jpg"), quality:90 });
 const click = selector => page.locator(selector).click();
 const gate = "#cr-cup-scene";
+let moved;
 try {
   await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout:45000 });
   assert.ok(await page.evaluate(async hash => (await window.__cartClashDesktop.getInfo()).packaged
@@ -88,12 +90,19 @@ try {
   await page.keyboard.up("w");
   const last = await pose();
   await shot("drive");
-  const moved = Math.hypot(first.cart.x - last.cart.x, first.cart.z - last.cart.z);
+  moved = Math.hypot(first.cart.x - last.cart.x, first.cart.z - last.cart.z);
   assert.ok(moved > .5, "Player did not drive");
   assert.deepEqual(errors, []);
-  console.log("Packaged Chapter 1 passed", build.gitSha, build.bundle, "Movement (m)", moved.toFixed(2), dir);
 } catch (error) {
   await shot("failed").catch(() => {});
   console.error(errors, (await page.locator("body").innerText()).slice(-500));
   throw error;
-} finally { await app.close(); }
+} finally {
+  // With analytics off the report queue can be empty. The process must still
+  // exit after the save flush, even if the window has already disappeared.
+  await Promise.race([
+    app.close(),
+    delay(10000, null, { ref:false }).then(() => { throw new Error("Electron did not exit with analytics off"); }),
+  ]);
+}
+console.log("Packaged Chapter 1 and quit passed", build.gitSha, build.bundle, "Movement (m)", moved.toFixed(2), dir);
