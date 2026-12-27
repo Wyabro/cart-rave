@@ -131,7 +131,7 @@ Use one run for overlapping checks. Record the build, hardware, result and first
 
 ## 1 · Active & Review Board
 
-**PT2-WAVE · Swarm QA · Review · Codex.** Outcome | Match training prompts to actual boost timing and correct Classic trials. Owned files | Training guide, lesson and tests, `scripts/classic-matrix.mjs`, host input test in `cc66d3a9` and review notes. Invariants | Keep handling, scoring, input limits, test budgets, saves, Earl Phase 2 and Windows builds intact. Proof | [Browser and QA results](docs/planning/pt2-wave.md#swarm-follow-up) on `index-BlmsxFsm.js`. Merge `be9e5a09` with the room and UI updates at `8d126113`. Check the combined build and rerun full QA. Keep timing failures open until the combined checks pass.
+**PT2-WAVE · Swarm QA · Review · Codex.** Outcome | Match training prompts to actual boost timing and correct Classic trials. Owned files | Training guide, lesson and tests, `scripts/classic-matrix.mjs`, host input test in `cc66d3a9` and review notes. Invariants | Keep handling, scoring, input limits, test budgets, saves, Earl Phase 2 and Windows builds intact. Proof | [Browser and QA results](docs/planning/pt2-wave.md#swarm-follow-up) on `index-BlmsxFsm.js`. Merged `be9e5a09` into `cart-clash` at `aaca5c38` with the live room settings and UI changes. [Full QA](docs/planning/pt2-wave.md#merged-qa) passed on the merge and again at `8bf89831` with 4,878 tests and four replays. Test limits stayed unchanged.
 
 Use Ready, Active, Review, Blocked, Deferred or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and

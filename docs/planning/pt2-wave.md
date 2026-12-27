@@ -54,6 +54,18 @@ The follow-up uses the same game source as the package, plus a [training cue fix
 
 **QA on `21e4c3fb` plus the follow-up.** The host input test now checks the 80 ms test threshold and expiry at 81 ms using a controlled clock. The architecture, ZIP and input checks passed in the integrated run. Build, typecheck, Knip, generated indexes, health and all four replay regressions passed, including 7,200 bot decisions.
 
-Full QA with four workers ran all 451 files. 4,848 of 4,861 tests passed. The other 13 timed out across ten files. Running those ten files with one worker passed all 326 tests with the original limits. The full run remains red. The machine reached 100% CPU use during testing. A quiet full run is still needed.
+Full QA with four workers ran all 451 files. 4,848 of 4,861 tests passed. The other 13 timed out across ten files. Running those ten files with one worker passed all 326 tests with the original limits. The machine reached 100% CPU use during that run.
 
 Local evidence starts in `.diag-captures/pt2-swarm-qa/.diag-captures/` under the main checkout. See `before-course.json`, `after-course.json`, `classic.jsonl`, `drives/`, `sundial-perf.json`, `qa-integrated.log` and `isolated-groups.log`.
+
+## Merged QA
+
+Merge `aaca5c38` combined `be9e5a09` with the live Break Room settings and UI changes at `8d126113`. Build `index-BIvYtSCc.js` passed full QA with three test workers. All 4,864 tests across 451 files passed, including the previous timeouts. Test limits and replay tolerances stayed unchanged. Typecheck, Knip, generated indexes, health checks and four replay regressions passed. Chrome also verified 1,200 Storerooms steps with bot decisions.
+
+Both 10-second Sundial drives passed without browser errors. The 15-second samples recorded maximum frame gaps of 103.5 ms on High and 410.8 ms on Ultra. On `8bf89831`, both drives passed again and maximum gaps were 60.8 ms and 75.0 ms respectively. The builds and system loads differed, so these samples do not establish the cause of the spike.
+
+In the next full run at `94f6572c`, the Storerooms floor test exceeded five seconds and the tutorial playback worker timed out on startup. CPU use reached 100%. All 19 tests in those two files passed in isolation.
+
+After the graphics, arena and UI merges, `8bf89831` built `index-CFW5PPQq.js`. With two workers, full QA passed all 4,878 tests in 452 files, including both affected files. All four replay regressions passed with 7,200 bot decisions. The 13 capture and Windows tooling tests also passed separately at `8b31ed3e`.
+
+The Windows candidate above is unchanged. See `qa.log` under `.diag-captures/merge-<commit>/.diag-captures/` for `aaca5c38`, `94f6572c` and `8bf89831`. The first and last directories also contain `merge-sundial.json` and `drives/`.
