@@ -56,7 +56,12 @@ export class RoomDirectory {
       this.sql.exec("DELETE FROM rooms WHERE name = ?", room);
       return;
     }
-    this.sql.exec("INSERT OR REPLACE INTO rooms VALUES (?,?,?,?,?)",
+    // Keep the primary key in place on renewal. REPLACE deletes the old row
+    // and writes its unchanged name index again on every heartbeat.
+    this.sql.exec(`INSERT INTO rooms (name, occupied, playing, expires, heldUntil)
+      VALUES (?,?,?,?,?)
+      ON CONFLICT(name) DO UPDATE SET occupied = excluded.occupied, playing = excluded.playing,
+        expires = excluded.expires, heldUntil = excluded.heldUntil`,
       room, occupied, playing, now + LIVE_MS, occupied > playing ? now + HOLD_MS : 0);
   }
 
