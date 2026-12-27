@@ -23,6 +23,7 @@ import { enterPlayMode, ensureSessionCartsReady } from "../bootstrap.js";
 // * reached through the hook table instead of imported. Every one of those static edges kept
 // * the in-round graph eager; the hooks default to no-ops and gameBoot registers the real
 // * implementations. NEVER destructure a hook into a local — read through the object.
+import { onDesktopRoomInvite } from "../utils/desktopBridge.js";
 import { gameTeardownHooks } from "./gameTeardownHooks.js";
 import { hideRotatePrompt, showRotatePromptIfNeeded } from "../ui/rotatePrompt.js";
 import {
@@ -37,7 +38,6 @@ import { setGamepadUiActive } from "../ui/gamepadNav.js";
 import { syncAllAudioUi } from "../ui/audioControls.js";
 import { resolveServerColorPick } from "../carts/customization.js";
 import {
-  generateRoomCode,
   isQuickplayRoom,
   isReservedRoomName,
   normalizeRoomCode,
@@ -328,10 +328,10 @@ export function createMenuPlayEntry(deps) {
   }
 
   /** @returns {Promise<boolean>} true when initNetcode was invoked without throwing. */
-  async function bootstrapNetcodeFromMenu(mode, roomOverride) {
+  async function bootstrapNetcodeFromMenu(mode, roomOverride, ticket = "") {
     try {
       await preparePlayNetworking();
-      requireNetcode().initNetcode(roomOverride);
+      requireNetcode().initNetcode(roomOverride, 0, ticket);
       return true;
     } catch (err) {
       onMenuBootstrapError(mode, err);
@@ -372,10 +372,20 @@ export function createMenuPlayEntry(deps) {
    * @param {string} [roomOverride]
    * @returns {(report: (pct: number, label: string) => void) => Promise<void>}
    */
-  function makeMultiplayerArenaReadyHook(modeLabel, roomOverride) {
+  function makeMultiplayerArenaReadyHook(modeLabel, roomOverride, fresh = false) {
     return async (report) => {
       report?.(94, "Connecting…");
-      if (!(await bootstrapNetcodeFromMenu(modeLabel, roomOverride))) {
+      // Reserve after arena warmup so a slow cold start cannot exhaust the lease.
+      let ticket = "";
+      if (fresh) {
+        const entry = await requireNetcode().reserveMultiplayerRoom(modeLabel === "Friends" ? "friends" : "quickplay");
+        roomOverride = entry.room;
+        ticket = entry.ticket;
+        const url = new URL(window.location.href);
+        url.searchParams.set("room", entry.room);
+        history.replaceState({}, "", url);
+      }
+      if (!(await bootstrapNetcodeFromMenu(modeLabel, roomOverride, ticket))) {
         throw makeMenuBootstrapAbortError(modeLabel);
       }
       report?.(97, "Rolling out carts…");
@@ -600,6 +610,39 @@ export function createMenuPlayEntry(deps) {
     }
   }
 
+  function renderInviteButton() {
+    document.getElementById("cr-btn-join-invite")?.remove();
+    if (getPendingInviteRoomFromUrl()) {
+      const btnRow = document.querySelector(".cr-buttons");
+      if (btnRow) {
+        const btn = document.createElement("button");
+        btn.id = "cr-btn-join-invite";
+        btn.type = "button";
+        btn.className = "cr-btn";
+        btn.dataset.action = "joinroom";
+        btn.dataset.colorkey = "secondary";
+        btn.dataset.page = "home";
+        btn.hidden = (document.getElementById("cr-root")?.dataset.menuPage ?? "home") !== "home";
+        btn.innerHTML =
+          '<span class="cr-btn-inner"><span class="cr-btn-label">JOIN LOBBY</span></span>';
+        btnRow.insertBefore(btn, btnRow.firstChild);
+        btn.addEventListener("click", () => {
+          trackGlitchEvent("engagement", "menu_click", {
+            action: "joinroom",
+            location: "invite_banner",
+          });
+          window.dispatchEvent(new CustomEvent("cartrave:menu", { detail: { action: "joinroom" } }));
+        });
+        window.CartRave?.wireMenuButton?.(btn, { delay: 0, duration: 340, y: 18 });
+      }
+    }
+  }
+
+  onDesktopRoomInvite((code) => {
+    setPendingInviteRoomFromUrl(code);
+    if (getMenuVisible() && !playEntryInFlight && !cupSceneActive()) renderInviteButton();
+  });
+
   function initMenu() {
     leaveCupMatch();
     noteBootMilestone(90);
@@ -710,35 +753,12 @@ export function createMenuPlayEntry(deps) {
       void startPlay("Quickplay", {
         gameMode: "quickplay",
         commitMenuHidden: false,
-        onArenaReady: makeMultiplayerArenaReadyHook("Quickplay"),
+        onArenaReady: makeMultiplayerArenaReadyHook("Quickplay", roomParam, roomParam === "quickplay"),
       }).catch((err) => onMenuBootstrapError("Quickplay", err));
       return;
     }
 
-    document.getElementById("cr-btn-join-invite")?.remove();
-    if (getPendingInviteRoomFromUrl()) {
-      const btnRow = document.querySelector(".cr-buttons");
-      if (btnRow) {
-        const btn = document.createElement("button");
-        btn.id = "cr-btn-join-invite";
-        btn.type = "button";
-        btn.className = "cr-btn";
-        btn.dataset.action = "joinroom";
-        btn.dataset.colorkey = "secondary";
-        btn.dataset.page = "home";
-        btn.innerHTML =
-          '<span class="cr-btn-inner"><span class="cr-btn-label">JOIN LOBBY</span></span>';
-        btnRow.insertBefore(btn, btnRow.firstChild);
-        btn.addEventListener("click", () => {
-          trackGlitchEvent("engagement", "menu_click", {
-            action: "joinroom",
-            location: "invite_banner",
-          });
-          window.dispatchEvent(new CustomEvent("cartrave:menu", { detail: { action: "joinroom" } }));
-        });
-        window.CartRave?.wireMenuButton?.(btn, { delay: 0, duration: 340, y: 18 });
-      }
-    }
+    renderInviteButton();
 
     // Wire new menu button events (once — initMenu may run again after failed joins).
     if (!menuActionListenerWired) {
@@ -764,6 +784,9 @@ export function createMenuPlayEntry(deps) {
       if (action === "joinroom") {
         const inviteRoom = getPendingInviteRoomFromUrl();
         if (!inviteRoom) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set("room", inviteRoom);
+        history.replaceState({}, "", url);
         setPendingInviteRoomFromUrl(null);
         document.getElementById("cr-btn-join-invite")?.remove();
         void startPlay("Friends", {
@@ -784,23 +807,13 @@ export function createMenuPlayEntry(deps) {
         void startPlay("Quickplay", {
           gameMode: "quickplay",
           commitMenuHidden: false,
-          onArenaReady: makeMultiplayerArenaReadyHook("Quickplay"),
+          onArenaReady: makeMultiplayerArenaReadyHook("Quickplay", undefined, true),
         }).catch((err) => onMenuBootstrapError("Quickplay", err));
       } else if (action === "friends") {
-        // * FRIENDS-JOIN-1: creating a room now JOINS it. The old flow parked the
-        // * creator on an invite screen that opened no socket, so an invited player who
-        // * pressed JOIN LOBBY connected alone and became host of a room its creator had
-        // * never entered — same code on both screens, same room in both URLs, no shared
-        // * room (cap-224/225, 08-01). CHECKOUT LINE already shows the code, the COPY
-        // * button and the roster, so the middle screen had no job left.
-        const roomId = generateRoomCode();
-        const url = new URL(window.location.href);
-        url.searchParams.set("room", roomId);
-        history.pushState({}, "", url);
         void startPlay("Friends", {
           gameMode: "friends",
           commitMenuHidden: false,
-          onArenaReady: makeMultiplayerArenaReadyHook("Friends"),
+          onArenaReady: makeMultiplayerArenaReadyHook("Friends", undefined, true),
         }).catch((err) => onMenuBootstrapError("Friends", err));
       }
     });

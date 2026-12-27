@@ -8,8 +8,8 @@
 // over Discord is the wrong primitive for a mode whose whole job is "play with the
 // people you are already talking to".
 //
-// The shape is a grocery word plus one digit — `KALE7`, spoken "kale seven". Five
-// characters, on-theme, and every ambiguous glyph is designed out: the letters come
+// New invites use a grocery word and four digits. Legacy five-character codes
+// like `KALE7` still work. Ambiguous glyphs are excluded: the letters come
 // from real words (self-correcting when misheard), and the digit set omits 0 and 1
 // so nothing collides with O or I.
 //
@@ -89,7 +89,7 @@ export const ROOM_CODE_WORDS = Object.freeze([
 const ROOM_CODE_PATTERN = /^[A-Za-z0-9]{2,16}$/;
 
 /**
- * QUICKPLAY-SHARD-1. Public quickplay is sharded: shard 1 is `quickplay`, and overflow
+ * Regional rooms use quickplay + region + 5 characters. For old links, shard 1 is `quickplay`, and overflow
  * shards are `quickplay2` … `quickplay<MAX_QUICKPLAY_SHARDS>`. This predicate is the single
  * definition of "is this a public quickplay room", and every mode/policy decision on both
  * planes must route through it — `detectGameMode` (src/netcode.js), `isContinuousModeRoom`
@@ -113,7 +113,7 @@ const ROOM_CODE_PATTERN = /^[A-Za-z0-9]{2,16}$/;
  */
 export function isQuickplayRoom(room) {
   if (typeof room !== "string") return false;
-  if (room === "quickplay") return true;
+  if (room === "quickplay" || quickplayRegion(room)) return true;
   const match = /^quickplay([1-9][0-9]*)$/.exec(room);
   if (!match) return false;
   const index = Number(match[1]);
@@ -121,11 +121,18 @@ export function isQuickplayRoom(room) {
 }
 
 /**
- * Highest shard index the overflow chain will walk to. 20 shards × 4 seats = 80 concurrent
- * humans; past that a joiner gets the same "room full" toast it gets today, so the cap can
- * only ever be as bad as current behaviour, never worse.
+ * Legacy links and older clients only. Fresh searches use the regional directory.
  */
 export const MAX_QUICKPLAY_SHARDS = 20;
+
+export const MATCH_REGIONS = Object.freeze(["NA", "SA", "EU", "AF", "AS", "OC"]);
+
+/** @param {unknown} room */
+export function quickplayRegion(room) {
+  if (typeof room !== "string" || !/^quickplay[A-Z]{2}[a-z0-9]{5}$/.test(room)) return null;
+  const code = room.slice(9, 11);
+  return MATCH_REGIONS.includes(code) ? code : null;
+}
 
 /**
  * Next shard in the overflow chain, or `null` once the cap is reached.
@@ -193,12 +200,9 @@ export function normalizeRoomCode(raw) {
 }
 
 /**
- * Generates a fresh private-room code, e.g. `KALE7`.
+ * Generates a grocery word and one digit, e.g. `KALE7`.
  *
- * No registry exists, so collisions cannot be detected: with this word list and eight
- * digits the space is `words × 8`, which at playtest scale (a handful of concurrent
- * rooms) makes a shared code a low-single-digit percentage risk whose worst outcome is
- * a stranger appearing in the lobby. Revisit only if real traffic arrives.
+ * The Worker adds three digits and reserves the result in the target room.
  *
  * @param {() => number} [rng] Injectable for tests; defaults to Math.random.
  * @returns {string}

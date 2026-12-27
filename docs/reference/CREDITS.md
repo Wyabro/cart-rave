@@ -89,7 +89,7 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 | Name | Purpose | Link |
 |---|---|---|
 | Cloudflare Workers | Serverless host for assets + partyserver Durable Objects (free tier capable) | `https://workers.cloudflare.com/` |
-| Cloudflare Calls | TURN credential minting for WebRTC P2P (env: `CF_ACCOUNT_ID`, `CF_CALLS_KEY_ID`, `CF_API_TOKEN`) | `https://developers.cloudflare.com/calls/` |
+| Cloudflare Realtime | TURN credential minting for WebRTC P2P (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`) | `https://developers.cloudflare.com/realtime/turn/` |
 | unpkg | CDN fallback for Eruda (local/LAN dev only) | `https://unpkg.com/` |
 | jsDelivr | CDN fallback for Eruda (local/LAN dev only) | `https://www.jsdelivr.com/` |
 

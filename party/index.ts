@@ -3,7 +3,7 @@ import { Server, routePartykitRequest, type Connection, type ConnectionContext }
 /**
  * Worker / DO bindings (PARTY-ENVTYPE-1). Typed so a binding-name typo is a
  * compile error instead of a runtime 500. Optional to mirror the runtime guards
- * (`if (!env.ERROR_LOG)` — bindings may be absent pre-deploy; CF_* may be unset).
+ * (`if (!env.ERROR_LOG)` — bindings may be absent pre-deploy; TURN_* may be unset).
  */
 /** Minimal structural binding shapes — @cloudflare/workers-types is not a direct dep. */
 type EnvFetcher = {
@@ -25,21 +25,16 @@ export interface Env {
   /** F8 capture SQLite DO (singleton "v1"). */
   CAPTURE_LOG?: EnvDurableObjectNamespace;
   /** Per-room lobby / signaling DO (PartyKit). QP-PLAYING-1 reads playingCount(). */
-  CartRaveServer?: EnvDurableObjectNamespace & {
-    get(id: unknown): EnvFetcher & { playingCount(): Promise<number> };
+  CartRaveServer?: {
+    idFromName(name: string): unknown;
+    get(id: unknown): EnvFetcher & { playingCount(): Promise<number>; reserveSeat(friends: boolean): Promise<string | null> };
   };
   /** Admin token secret (SEC-TOKEN-1 — Authorization: Bearer only). */
   ERROR_LOG_TOKEN?: string;
-  /** Cloudflare Calls TURN credentials (requestTurnCredentials). */
-  CF_ACCOUNT_ID?: string;
-  CF_CALLS_KEY_ID?: string;
-  /**
-   * Account API token used to mint Calls TURN tokens. SEC-TOKEN-2: scope it to
-   * Cloudflare Calls permissions ONLY (least privilege) — it is one code path
-   * away from arbitrary Cloudflare API calls. Never set an account-wide token
-   * here. Set via `wrangler secret put CF_API_TOKEN`, not in any committed file.
-   */
-  CF_API_TOKEN?: string;
+  MATCH_DIRECTORY?: EnvDurableObjectNamespace;
+  /** Realtime TURN key ID and its key secret. Never an account token. */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
 }
 
 function getMonotonicNow() { return performance.timeOrigin + performance.now(); }
@@ -105,7 +100,7 @@ import { validateHostRound, type RoundState } from './roundValidation';
 import { ClientIdTokenRegistry } from './clientIdAuth';
 import { pickNextHostId } from './hostSelection';
 import { advanceRateLimit, type RateLimitBucket } from './rateLimit';
-import { TURN_FAIL_RETRY_MS, TURN_TOKEN_TTL_MS, extractCacheableServers, isTurnCacheFresh, type TurnCache } from './turnCache';
+import { RoomTurnCredentials } from './turnCache';
 import {
   listSilentConnectionsToReap,
   listStalePendingPickers,
@@ -118,7 +113,7 @@ import {
 } from './slotReconcile';
 import { NPC_NAME_POOL, takeNpcNameAvoidingPersonalities } from '../shared/npcNames.js';
 import { isAllowedHostLevelId, QUICKPLAY_ARENA_IDS } from '../shared/arenaPool.js';
-import { isQuickplayRoom, nextQuickplayShard } from '../shared/roomCodes.js';
+import { isQuickplayRoom, nextQuickplayShard, quickplayRegion } from '../shared/roomCodes.js';
 import {
   PLAYING_CACHE_MAX_AGE_S,
   allowPlayingCount,
@@ -139,6 +134,8 @@ export { AnalyticsLog } from './analyticsLog';
 // * F8 / ?diag capture bundles — both playtest machines POST here so the agent can
 // * pull without emailing JSONs (migration v4).
 export { CaptureLog } from './captureLog';
+export { MatchDirectory } from './matchDirectory';
+import { SeatHolds, assignRoom, reportSeats, regionalPlaying } from './matchmaking';
 
 // * PROTOCOL_VERSION lives in shared/protocol.js (single source of truth for client + server).
 
@@ -201,16 +198,14 @@ export class CartRaveServer extends Server {
   readonly #pendingPickerAtMs = new Map<string, number>();
   readonly #pendingNames = new Map<string, string>();
   readonly #rateLimitWindows = new Map<string, RateLimitBucket>();
-  // * TURN-CACHE-1: per-room mint-once for CF Calls TURN credentials. One token
-  // * is valid for TURN_TOKEN_TTL_MS and shared by every client in the room —
-  // * requests inside the fresh window are served from cache with no API call.
-  // * #turnMintInFlight dedupes concurrent mints; #turnMintRetryAtMs damps
-  // * refetch after a failed mint. Wall-clock (Date.now), NOT #serverNowMs
-  // * monotonic: CF token expiry is wall-clock. Ephemeral like all room state —
-  // * a DO eviction drops the cache and the next request mints fresh.
-  #turnCache: TurnCache | null = null;
-  #turnMintInFlight: Promise<unknown[]> | null = null;
-  #turnMintRetryAtMs = 0;
+  readonly #turn = new RoomTurnCredentials();
+  readonly #holds: SeatHolds;
+  readonly #lifetime: { waitUntil(task: Promise<void>): void };
+  readonly #bookedPickers = new Set<string>();
+  readonly #reconnectUntil = new Map<string, number>();
+  #reportedSeats = "";
+  #nextReport = 0;
+  #reporting = false;
   // * Per-connection last-activity timestamp. A missing entry is intentionally
   // * treated as epoch (0) so that connections already present at reaper-deploy
   // * time (no prior lastSeenAtMs ever set) are reap-eligible on the first pass.
@@ -242,6 +237,51 @@ export class CartRaveServer extends Server {
   constructor(state: any, env: Env) {
     super(state, env);
     this.env = env;
+    this.#holds = new SeatHolds(state.storage.kv);
+    this.#lifetime = state;
+  }
+
+  // A dropped guest still has to prove session ownership. Never hold play or
+  // host migration while waiting. A normal Leave frees the seat immediately.
+  #holdForReconnect(connId: string) {
+    const id = this.#connClientId.get(connId);
+    if (!id || !quickplayRegion(this.name) || this.#pendingPickers.has(connId)) return;
+    const until = Date.now() + 12_000;
+    this.#reconnectUntil.set(id, until);
+    setTimeout(() => {
+      if (this.#reconnectUntil.get(id) !== until) return;
+      this.#reconnectUntil.delete(id);
+      this.#publishSeats();
+    }, 12_000);
+  }
+
+  /** RPC from the Worker. The directory only suggests a room. */
+  reserveSeat(friends: boolean) {
+    if (friends === Boolean(quickplayRegion(this.name))) return null;
+    const ticket = this.#holds.reserve(Date.now(), this.#connections.size + this.#reconnectUntil.size, friends);
+    if (!ticket && !friends) this.#publishSeats(true);
+    return ticket;
+  }
+
+  // Send changes in order, coalescing overlapping writes. Keepalives renew
+  // active listings. Neither a failed report nor a directory reset stops play.
+  #publishSeats(force = false) {
+    const region = quickplayRegion(this.name);
+    if (!region || !this.env.MATCH_DIRECTORY || this.#reporting) return;
+    const now = Date.now();
+    const playing = this.playingCount();
+    const occupied = Math.min(4, this.#connections.size + this.#holds.count(now) + this.#reconnectUntil.size);
+    const key = occupied + "/" + playing;
+    if (!force && this.#reportedSeats === key && now < this.#nextReport) return;
+    this.#reportedSeats = key;
+    this.#nextReport = now + 45_000;
+    this.#reporting = true;
+    this.#lifetime.waitUntil(reportSeats(this.env, region, this.name, occupied, playing)
+      .catch(() => { this.#nextReport = Date.now() + 5_000; })
+      .finally(() => {
+        this.#reporting = false;
+        this.#publishSeats();
+      }));
   }
 
   #safeStructuredClone<T>(value: T): T {
@@ -291,6 +331,7 @@ export class CartRaveServer extends Server {
    *   #reapStalePendingPickers own these.
    */
   #forgetConnectionTracking(connId: string) {
+    this.#bookedPickers.delete(connId);
     this.#releaseIp(connId);
     this.#connections.delete(connId);
     this.#removeFromJoinOrder(connId);
@@ -382,6 +423,7 @@ export class CartRaveServer extends Server {
       // * A CLOSING socket still owns its id until onClose. Keep it tracked so a
       // * simultaneous ?_pk= collision is rejected instead of inheriting the id.
       if (this.#connections.get(connId)?.readyState === 2) continue;
+      this.#holdForReconnect(connId);
       this.#forgetConnectionTracking(connId);
     }
   }
@@ -539,6 +581,7 @@ export class CartRaveServer extends Server {
 
   /** Every MSG.slots broadcast — seats plus connect order. One helper so a site cannot omit joinOrder. */
   #broadcastSlots() {
+    this.#publishSeats();
     this.#broadcastJson({
       v: PROTOCOL_VERSION,
       type: MSG.slots,
@@ -784,30 +827,6 @@ export class CartRaveServer extends Server {
     );
     this.#rateLimitWindows.set(connId, nextBucket);
     return allowed;
-  }
-
-  /**
-   * TURN-CACHE-1: the single live CF Calls mint path. Writes the room cache on
-   * success only — a failed mint must not poison it (an empty servers[] cached
-   * for 2h would block every future mint). Expiry is wall-clock (Date.now),
-   * NOT #serverNowMs monotonic: CF's ttl counts from its own clock.
-   */
-  async #mintTurnCredentials(env: Env, callsApiUrl: string): Promise<unknown[]> {
-    const response = await fetch(callsApiUrl, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${env.CF_API_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ttl: 7200 }) // 2 hours
-    });
-    const resBody: unknown = await response.json();
-    // * Throws on every failure shape (non-ok status, error envelope, empty
-    // * list) so the caller's catch/backoff path runs and no empty servers[]
-    // * gets latched into the cache for the full TTL.
-    const servers = extractCacheableServers(response.ok, resBody);
-    this.#turnCache = { servers, expiresAtMs: Date.now() + TURN_TOKEN_TTL_MS };
-    return servers;
   }
 
   /** @returns true if at least one stale pending picker was removed. */
@@ -1148,6 +1167,7 @@ export class CartRaveServer extends Server {
       if (conn) {
         try { conn.close(); } catch {}
       }
+      this.#holdForReconnect(id);
       this.#forgetConnectionTracking(id);
       if (this.#pendingPickers.has(id)) {
         this.#pendingPickers.delete(id);
@@ -1205,6 +1225,19 @@ export class CartRaveServer extends Server {
     const currentConnections = this.#ipConnectionCounts.get(ip) ?? 0;
     if (currentConnections >= IP_CONNECTION_CAP) {
       conn.close(4029, "Too many connections");
+      return;
+    }
+    const ticket = new URL(ctx.request.url).searchParams.get("ticket");
+    const now = Date.now();
+    if (ticket) {
+      if (!this.#holds.claim(now, ticket)) {
+        this.#rejectPendingConn(conn, 4004, "Reservation expired");
+        return;
+      }
+      this.#bookedPickers.add(conn.id);
+    } else if (!isQuickplayRoom(this.name) && this.#holds.count(now)) {
+      // A Friends creator has exclusive access until the first connection.
+      this.#rejectPendingConn(conn, 4004, "Room opening");
       return;
     }
     this.#ipConnectionCounts.set(ip, currentConnections + 1);
@@ -1287,12 +1320,13 @@ export class CartRaveServer extends Server {
     this.#checkAllReady();
   }
 
-  onClose(conn: Connection) {
+  onClose(conn: Connection, code = 1000) {
     const tracked = this.#connections.get(conn.id);
     // * Spoof close: a different socket still owns this id and is open.
     // * Server close() of the owner may pass a new wrapper — if the tracked
     // * socket is already closing, treat this as a real departure.
     if (tracked && tracked !== conn && this.#isSocketOpen(tracked)) return;
+    if (code !== 1000) this.#holdForReconnect(conn.id);
     this.#forgetConnectionTracking(conn.id);
     if (this.#pendingPickers.has(conn.id)) {
       this.#pendingPickers.delete(conn.id);
@@ -1373,6 +1407,7 @@ export class CartRaveServer extends Server {
     // * Keepalive: refresh lastSeenAtMs (above) and echo Party serverNowMs so clients
     // * can maintain a Party clock offset separate from host tHost (NET-CLK-1).
     if (type === MSG.keepalive) {
+      if (Date.now() >= this.#nextReport) this.#publishSeats();
       this.#sendJson(connection, {
         v: PROTOCOL_VERSION,
         type: MSG.keepalive,
@@ -1439,6 +1474,8 @@ export class CartRaveServer extends Server {
               serverNowMs: this.#serverNowMs(),
               sessionToken: verdict.token,
             });
+          } else if (verdict.action === "verified" && this.#reconnectUntil.delete(clientId)) {
+            this.#bookedPickers.add(connection.id);
           } else if (verdict.action === "unverified") {
             clientId = "";
           }
@@ -1537,10 +1574,14 @@ export class CartRaveServer extends Server {
           const pickColor = PALETTE.includes(requestedColor as (typeof PALETTE)[number])
             ? requestedColor
             : undefined;
-          if (!this.#assignHumanToSlot(connection.id, pickColor)) {
+          // Existing links and reconnects may claim only unreserved seats.
+          const held = quickplayRegion(this.name) && !this.#bookedPickers.has(connection.id)
+            ? this.#holds.count(Date.now()) + this.#bookedPickers.size + this.#reconnectUntil.size : 0;
+          if ((held && this.playingCount() + held >= 4) || !this.#assignHumanToSlot(connection.id, pickColor)) {
             this.#rejectPendingConn(connection, 4004, "Room full");
             return;
           }
+          this.#bookedPickers.delete(connection.id);
           assignedFromPending = true;
           this.#pendingPickers.delete(connection.id);
           this.#pendingPickerAtMs.delete(connection.id);
@@ -1751,62 +1792,8 @@ export class CartRaveServer extends Server {
           this.#connClientId.has(connection.id)
           || Boolean(this.#slots?.some((s) => s.kind === "human" && s.connId === connection.id));
         if (!isJoinedOrSeated) return;
-        const env = this.env;
-        if (!env?.CF_ACCOUNT_ID || !env?.CF_CALLS_KEY_ID || !env?.CF_API_TOKEN) {
-          console.error('[cart-rave] Missing Cloudflare credentials in environment bindings.');
-          return;
-        }
-        // * TURN-CACHE-1: reuse the room's minted token across its whole validity
-        // * window instead of minting per request. A connected client can spam
-        // * request_turn_credentials at the message rate limit; without this every
-        // * one fired a live CF Calls API call with the account token (flood →
-        // * CF throttle → TURN dead for real players mid-match). One token is
-        // * shared by every client in the room — the credential is per Calls key,
-        // * not per peer — and the mint body is unchanged (ttl: 7200).
-        const cached = this.#turnCache;
-        if (cached && isTurnCacheFresh(cached, Date.now())) {
-          this.#sendJson(connection, {
-            v: PROTOCOL_VERSION,
-            type: MSG.turnCredentials,
-            servers: cached.servers,
-          });
-          return;
-        }
-        // * Failure backoff: after a mint error, refuse another live fetch for
-        // * TURN_FAIL_RETRY_MS so an error storm cannot hammer the account token.
-        // * Requests inside the window still get servers: [] so the client's
-        // * ICE wait settles immediately on its STUN-only fallback instead of
-        // * burning the full turnCredentialsTimeoutMs on silence.
-        if (Date.now() < this.#turnMintRetryAtMs) {
-          this.#sendJson(connection, {
-            v: PROTOCOL_VERSION,
-            type: MSG.turnCredentials,
-            servers: [],
-          });
-          return;
-        }
-        const callsApiUrl = `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/calls/turn_keys/${env.CF_CALLS_KEY_ID}/tokens`;
-        // * In-flight dedupe: concurrent requests (e.g. a burst at the message
-        // * rate limit) await the same mint promise instead of firing N parallel
-        // * fetches; a failed mint resolves to [] so every waiter gets the same
-        // * STUN-only fallback the client already applies to an empty servers[].
-        if (!this.#turnMintInFlight) {
-          this.#turnMintInFlight = this.#mintTurnCredentials(env, callsApiUrl).catch(
-            (err) => {
-              console.error('[cart-rave] TURN minting failed:', err);
-              this.#turnMintRetryAtMs = Date.now() + TURN_FAIL_RETRY_MS;
-              return [] as unknown[];
-            },
-          ).finally(() => {
-            this.#turnMintInFlight = null;
-          });
-        }
-        const servers = await this.#turnMintInFlight;
-        this.#sendJson(connection, {
-          v: PROTOCOL_VERSION,
-          type: MSG.turnCredentials,
-          servers,
-        });
+        const credentials = await this.#turn.get(this.env);
+        this.#sendJson(connection, { v: PROTOCOL_VERSION, type: MSG.turnCredentials, ...credentials });
         return;
       }
 
@@ -1820,6 +1807,7 @@ export class CartRaveServer extends Server {
               v: PROTOCOL_VERSION,
               type: MSG.sdpOffer,
               fromConnId: connection.id,
+              ...(data.iceRestart === true ? { iceRestart: true } : {}),
               sdp: data.sdp
             });
           }
@@ -1992,6 +1980,9 @@ export default {
     // * /x/api/errors) before the /parties/ check and before ASSETS. Do not loosen
     // * these back; `startsWith` at the isParty check below is different — that one
     // * really is a prefix route with sub-paths beneath it.
+    if (url.pathname === "/api/match/quickplay" || url.pathname === "/api/match/friends") {
+      return assignRoom(request, env, url.pathname === "/api/match/friends");
+    }
     if (url.pathname === "/api/playing") {
       if (request.method !== "GET") return new Response(null, { status: 405 });
       const ip = request.headers.get("cf-connecting-ip");
@@ -2000,7 +1991,8 @@ export default {
       }
       let n = 0;
       try {
-        if (env.CartRaveServer) n = await sumQuickplayPlaying(env.CartRaveServer);
+        if (env.MATCH_DIRECTORY) n = await regionalPlaying(env);
+        else if (env.CartRaveServer) n = await sumQuickplayPlaying(env.CartRaveServer);
       } catch {
         n = 0;
       }
@@ -2261,6 +2253,6 @@ export default {
     // * today (verified against /definitely-not-real-xyz, 07-30). SEC-ROUTE-1 makes
     // * that reachable for near-miss API paths like /api/errorsfoo, which used to be
     // * swallowed by the old substring match, so the fallback lands with it.
-    return (await routePartykitRequest(request, env)) ?? new Response("not found", { status: 404 });
+    return (await routePartykitRequest(request, { CartRaveServer: env.CartRaveServer })) ?? new Response("not found", { status: 404 });
   },
 };

@@ -25,6 +25,10 @@ try {
     localStorage.setItem("cartRaveUsername", "PromptQA");
     localStorage.setItem("cartRaveHowToSeen", "1");
   });
+  await page.route("**/api/match/quickplay", route => route.fulfill({
+    headers: { "access-control-allow-origin": "*" },
+    json: { room: "quickplayNAabc12", ticket: crypto.randomUUID() },
+  }));
   let response;
   const joins = [];
   await page.routeWebSocket(/.*/, socket => {

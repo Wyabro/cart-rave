@@ -93,10 +93,10 @@ the fix in the message instead of a bogus scenario failure.
 - **Input is real dispatched `keydown`/`keyup` on `window`** (WASD/Shift/Space) — the exact
   production input path (`getAxis` → prediction → P2P send → host apply), no source change to
   drive it.
-- **`?room=quickplay`** is one shared room (main.js), so both clients land together
-  deterministically with the quickplay auto-ready/mid-round-seat path. Auto-enter needs no
-  DOM clicking: the rig seeds `localStorage.cartRaveUsername`, and loading `?room=quickplay`
-  triggers the auto-rejoin path.
+- **`?room=quickplay`** runs a fresh [regional reservation](../planning/net-10k.md).
+  The rig seeds `localStorage.cartRaveUsername` and uses an isolated local Worker
+  so a second search can fill the first room. Reload uses the assigned room URL.
+  Explicit numbered rooms still support the legacy overflow test.
 - **Cold-load gate:** a freshly-joined client blocks its main thread on world bootstrap; the
   rig waits until that stall is over (`__ccLoopDbg.maxDt` stabilizes) before driving, so it
   measures netcode and not the load.

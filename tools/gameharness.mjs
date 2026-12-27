@@ -94,6 +94,7 @@ async function scenarioRoundflow(browser, baseUrl, tally) {
   log("[scenario] roundflow — solo round advances countdown→running→podium");
   const mark = tally.count;
   const { context, page } = await makeClient(browser, {
+    initScripts: [() => sessionStorage.setItem("cartRaveSoftGlDismissed", "1")],
     baseUrl,
     label: "solo",
     username: "SoloBot",
@@ -246,6 +247,7 @@ async function scenarioUnlockFunnel(browser, baseUrl, tally) {
   log("[scenario] unlockFunnel — KO credit crosses a real unlock gate");
   const mark = tally.count;
   const { context, page } = await makeClient(browser, {
+    initScripts: [() => sessionStorage.setItem("cartRaveSoftGlDismissed", "1")],
     baseUrl,
     label: "unlock",
     username: "UnlockBot",
@@ -347,6 +349,7 @@ async function scenarioArenas(browser, baseUrl, tally) {
     log(`[scenario] arenas — ${levelId} boots, runs, and ends cleanly`);
     const mark = tally.count;
     const { context, page } = await makeClient(browser, {
+      initScripts: [() => sessionStorage.setItem("cartRaveSoftGlDismissed", "1")],
       baseUrl,
       label: `arena-${levelId}`,
       username: "ArenaBot",
@@ -420,6 +423,7 @@ async function scenarioSoak(browser, baseUrl, tally) {
   log(`[scenario] soak — ${cycles} rematch cycles, resource counts must stay flat`);
   const mark = tally.count;
   const { context, page } = await makeClient(browser, {
+    initScripts: [() => sessionStorage.setItem("cartRaveSoftGlDismissed", "1")],
     baseUrl,
     label: "soak",
     username: "SoakBot",

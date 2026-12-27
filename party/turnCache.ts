@@ -1,58 +1,105 @@
-// Pure per-room TURN credential cache rule extracted from CartRaveServer so the
-// mint-once-per-TTL reuse + safety-skew decisions are unit-testable without a
-// Workers runtime or a live CF Calls fetch. index.ts owns the single per-room
-// (per-DO) cache instance, the in-flight mint promise, and the failure-backoff
-// timestamp.
-//
-// Invariant: a room mints at most one CF Calls token per TURN_TOKEN_TTL_MS;
-// every request inside the token's usable window is answered from cache, so a
-// connected client flooding request_turn_credentials cannot translate into a
-// flood of live API calls carrying the account token.
-
-/** Cloudflare Calls TURN token validity (matches the mint body ttl: 7200). */
+// One ephemeral credential lease per room. Concurrent arrivals share a single
+// request. No account-wide API token or TURN key secret crosses the socket.
 export const TURN_TOKEN_TTL_MS = 7_200_000;
-
-/**
- * Safety skew: stop handing out a cached token during its final minute so a
- * client never receives a credential that expires mid-ICE handshake. Costs at
- * most one extra mint per ~2h per room.
- */
 export const TURN_CACHE_SAFETY_MS = 60_000;
-
-/** After a failed mint, refuse another live CF Calls fetch for this long. */
 export const TURN_FAIL_RETRY_MS = 5_000;
+const MINT_TIMEOUT_MS = 2_000;
 
-export type TurnCache = {
-  /** TURN server entries from the CF Calls mint (client consumes verbatim). */
-  servers: unknown[];
-  /** Wall-clock ms when the minted token expires (mint time + TTL). */
-  expiresAtMs: number;
-};
+type TurnBindings = { TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string };
+type TurnCache = { servers: RTCIceServer[]; expiresAtMs: number };
+type TurnReply = { servers: RTCIceServer[]; refreshInMs: number };
 
-/** True when the cached token still has usable validity left to hand out. */
 export function isTurnCacheFresh(cache: TurnCache | undefined, nowMs: number): boolean {
   return cache !== undefined && nowMs < cache.expiresAtMs - TURN_CACHE_SAFETY_MS;
 }
 
-/**
- * Validate a CF Calls mint response into a cacheable server list. Throws on
- * every failure shape so the caller's catch/backoff path runs and nothing
- * empty gets latched into the room cache for the full TTL:
- * - non-ok HTTP status,
- * - a body without an array `servers` field (error envelope),
- * - a 200 with an empty `servers` array.
- */
-export function extractCacheableServers(responseOk: boolean, resBody: unknown): unknown[] {
-  if (!responseOk) {
-    throw new Error('CF Calls TURN mint request failed');
+// Cloudflare's /credentials/generate-ice-servers returns STUN and TURN entries.
+// A STUN-only list, or even one bad URL, must not poison the room for two hours.
+export function extractCacheableServers(responseOk: boolean, resBody: unknown): RTCIceServer[] {
+  const entries = (resBody as { iceServers?: unknown })?.iceServers;
+  if (!responseOk || !Array.isArray(entries)) throw new Error("TURN request failed");
+  let hasRelay = false;
+  const servers: RTCIceServer[] = [];
+  for (const item of entries) {
+    const urls = Array.isArray(item?.urls) ? item.urls : [item?.urls];
+    if (!urls.length || !urls.every((url: unknown) => typeof url === "string"
+        && /^(stun|turn|turns):[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/.test(url))) {
+      throw new Error("Invalid ICE server URL");
+    }
+    if (urls.some((url: string) => url.startsWith("turn"))) {
+      if (typeof item.username !== "string" || !item.username ||
+          typeof item.credential !== "string" || !item.credential) {
+        throw new Error("Missing TURN credentials");
+      }
+      servers.push({ urls: item.urls, username: item.username, credential: item.credential });
+      hasRelay = true;
+    } else {
+      servers.push({ urls: item.urls });
+    }
   }
-  let servers: unknown[] = [];
-  if (resBody && typeof resBody === 'object' && 'servers' in resBody) {
-    const raw = (resBody as Record<string, unknown>).servers;
-    if (Array.isArray(raw)) servers = raw;
-  }
-  if (servers.length === 0) {
-    throw new Error('CF Calls TURN mint returned no usable servers');
-  }
+  if (!hasRelay) throw new Error("No TURN relay");
   return servers;
+}
+
+// Cloudflare can skip the key lookup on later mints in this warm isolate.
+// Reuse only the cookie for the matching key and keep it server-side.
+let lookupCookie: { key: string; value: string } | undefined;
+
+async function mint(key: string, secret: string): Promise<TurnCache> {
+  const expiresAtMs = Date.now() + TURN_TOKEN_TTL_MS;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), MINT_TIMEOUT_MS);
+  try {
+    const url = `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(key)}/credentials/generate-ice-servers`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+        ...(lookupCookie?.key === key ? { Cookie: lookupCookie.value } : {}),
+      },
+      body: JSON.stringify({ ttl: TURN_TOKEN_TTL_MS / 1000 }),
+      redirect: "manual", // Never forward the TURN key to a redirect target.
+      signal: abort.signal,
+    });
+    const servers = extractCacheableServers(response.ok, await response.json());
+    const cookie = response.headers.get("set-cookie")?.split(";")[0];
+    if (cookie) lookupCookie = { key, value: cookie };
+    return { servers, expiresAtMs };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export class RoomTurnCredentials {
+  #cache?: TurnCache;
+  #inFlight?: Promise<void>;
+  #retryAtMs = 0;
+
+  async get(env: TurnBindings): Promise<TurnReply> {
+    const { TURN_KEY_ID: key, TURN_KEY_API_TOKEN: secret } = env;
+    if (!key || !secret) return { servers: [], refreshInMs: 0 };
+
+    const now = Date.now();
+    if (!isTurnCacheFresh(this.#cache, now) && now >= this.#retryAtMs) {
+      this.#inFlight ??= mint(key, secret)
+        .then((cache) => { this.#cache = cache; })
+        .catch(() => {
+          this.#cache = undefined;
+          this.#retryAtMs = Date.now() + TURN_FAIL_RETRY_MS;
+          // Provider responses and exception details can contain credentials.
+          console.warn("[cart-rave] TURN unavailable, retrying after backoff");
+        })
+        .finally(() => { this.#inFlight = undefined; });
+      await this.#inFlight;
+    }
+    const cache = this.#cache;
+    const sentAt = Date.now();
+    if (!isTurnCacheFresh(cache, sentAt)) return { servers: [], refreshInMs: TURN_FAIL_RETRY_MS };
+    return {
+      servers: cache.servers,
+      // Relative delay avoids relying on the player's system clock.
+      refreshInMs: cache.expiresAtMs - sentAt - TURN_CACHE_SAFETY_MS,
+    };
+  }
 }

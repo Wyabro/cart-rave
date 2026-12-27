@@ -4,6 +4,7 @@ import { ramContactFeedback } from "./effects/ramApproach.js";
 import { noteHit, noteSpill } from "./scoring/combatFeedback.js";
 import { podiumReplay, receiveReplay } from "./effects/replayTape.js";
 import PartySocket from "partysocket";
+import { reserveRoom } from "./netcode/matchmaking.js";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
 import { CART_COLORS, CONFIG, LOCAL_WORKER_PORT, MSG, PALETTE, WORKER_PAGE_HOSTS, WORKER_PUBLIC_HOST } from "./config.js";
@@ -1545,6 +1546,11 @@ function partyHostFromWindowLocation() {
   if (isLocal) return `${hostname}:${LOCAL_WORKER_PORT}`;
   if (WORKER_PAGE_HOSTS.includes(hostname)) return window.location.host;
   return WORKER_PUBLIC_HOST;
+}
+
+/** @param {"friends"|"quickplay"} kind */
+export function reserveMultiplayerRoom(kind) {
+  return reserveRoom(partyHostFromWindowLocation(), kind);
 }
 
 /** Shards walked this search, for `quickplay_shard_assigned`. Reset when a hop chain starts. */
@@ -3483,7 +3489,7 @@ export function shouldMarkReconnecting({ suppressRetry, helloReceived }) {
  *
  * @param {string} [roomOverride] Optional room code override (alphanumeric, 2–16 chars).
  */
-export function initNetcode(roomOverride, hops = 0) {
+export function initNetcode(roomOverride, hops = 0, ticket = "") {
   quickplayHopCount = hops;
   if (typeof window === "undefined") return;
   _suppressRetry = false;
@@ -3661,6 +3667,8 @@ export function initNetcode(roomOverride, hops = 0) {
     host: partyHostFromWindowLocation(),
     party: "cart-rave-server",
     room: resolvedRoom,
+    // A reconnect proves ownership with the existing session token instead.
+    ...(ticket ? { query: () => ticket ? { ticket } : {} } : {}),
   });
 
   const sessionSocket = partySocket;
@@ -3703,6 +3711,7 @@ export function initNetcode(roomOverride, hops = 0) {
 
   sessionSocket.addEventListener("open", () => {
     if (partySocket !== sessionSocket) return;
+    ticket = "";
     connectionState = "ok";
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
@@ -3762,7 +3771,7 @@ export function initNetcode(roomOverride, hops = 0) {
     }
 
     if (type === MSG.turnCredentials) {
-      P2P.setTurnServers(msg.servers);
+      P2P.setTurnServers(msg.servers, msg.refreshInMs);
       return;
     }
 

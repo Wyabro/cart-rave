@@ -302,6 +302,185 @@ describe("non-host answers and opens the channel", () => {
 });
 
 describe("TURN credentials applied to live peer connections", () => {
+  const turn = [{ urls: "turn:turn.example:3478", username: "user", credential: "secret" }];
+  const start = (host = true) => {
+    const sent = [];
+    P2P.initP2P({ host, sendSignal: (m) => sent.push(m), onInput: () => {}, onState: () => {} });
+    return sent;
+  };
+  afterEach(() => {
+    P2P.closeAllConnections();
+    vi.useRealTimers();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("refreshes before expiration, retries timed-out renewals, clears stale relay state and cancels on teardown", async () => {
+    vi.useFakeTimers();
+    const sent = start(false);
+    P2P.setTurnServers(turn, 60_000);
+    vi.advanceTimersByTime(59_999);
+    expect(sent).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(sent).toEqual([{ type: MSG.requestTurnCredentials }]);
+    vi.advanceTimersByTime(2500);
+    await P2P.handleSignalingMessage({ type: MSG.sdpOffer, fromConnId: "host", sdp: { type: "offer", sdp: "A" } });
+    expect(createdPCs[0].config.iceServers[0].urls).toMatch(/^stun:/);
+    vi.advanceTimersByTime(7100);
+    expect(sent.filter(m => m.type === MSG.requestTurnCredentials)).toHaveLength(2);
+    P2P.setTurnServers(turn, 60_000);
+    expect(createdPCs[0].config.iceServers).toEqual(turn);
+    P2P.closeAllConnections();
+    vi.advanceTimersByTime(80_000);
+    expect(sent.filter(m => m.type === MSG.requestTurnCredentials)).toHaveLength(2);
+    start();
+    await P2P.initiateP2PConnection("other");
+    expect(createdPCs[1].config.iceServers[0].urls).toMatch(/^stun:/);
+  });
+
+  it("enforces relay-only QA through reconfiguration and starts an in-place ICE restart for a live relay", async () => {
+    window.history.replaceState({}, "", "/?relayOnly=1");
+    const sent = start();
+    P2P.setTurnServers(turn);
+    await P2P.initiateP2PConnection("guest");
+    const pc = createdPCs[0];
+    expect(pc.config.iceTransportPolicy).toBe("relay");
+    await P2P.handleSignalingMessage({ type: MSG.sdpAnswer, fromConnId: "guest", sdp: { type: "answer", sdp: "A" } });
+    pc.dataChannels[0]._open();
+    const createOffer = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers([{ ...turn[0], credential: "renewed" }]);
+    await flush();
+    expect(pc.config.iceTransportPolicy).toBe("relay");
+    expect(createOffer).toHaveBeenCalledWith({ iceRestart: true });
+    expect(sent.at(-1)).toMatchObject({ type: MSG.sdpOffer, iceRestart: true, targetConnId: "guest" });
+    expect(pc.closed).toBe(false);
+    expect(createdPCs).toHaveLength(1);
+  });
+
+  async function liveHost() {
+    const sent = start();
+    await P2P.initiateP2PConnection("guest");
+    const pc = createdPCs[0];
+    await P2P.handleSignalingMessage({ type: MSG.sdpAnswer, fromConnId: "guest", sdp: { type: "answer", sdp: "A" } });
+    pc.dataChannels[0]._open();
+    return { pc, sent };
+  }
+
+  it.each([
+    ["relay", "host", 0.05, true],
+    ["host", "host", 0.05, false],
+    ["host", "relay", undefined, true],
+    ["host", "srflx", undefined, false],
+    ["host", undefined, 0.05, true],
+    ["host", "unknown", 0.05, true],
+  ])("checks both candidate types (%s, %s) independently of RTT %s", async (local, remote, rtt, restart) => {
+    const { pc, sent } = await liveHost();
+    pc.statsReport = new Map([
+      ["pair", { type: "candidate-pair", state: "succeeded", nominated: true, currentRoundTripTime: rtt, localCandidateId: "here", remoteCandidateId: "there" }],
+      ["here", { candidateType: local }],
+      ["there", { candidateType: remote }],
+    ]);
+    P2P.setTurnServers(turn);
+    await flush();
+    expect(sent.some(m => m.iceRestart)).toBe(restart);
+    if (rtt == null) expect(await P2P.getPeerTransportStats("guest")).toBeNull();
+  });
+
+  it("renews an unknown route once when stats throw and the credential arrives twice", async () => {
+    const { pc, sent } = await liveHost();
+    vi.spyOn(pc, "getStats").mockRejectedValue(new Error("unavailable"));
+    const offers = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers(turn);
+    P2P.setTurnServers([{ ...turn[0] }]);
+    await flush();
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+  });
+
+  it("waits for stable signaling and retries a failed offer without closing the channel", async () => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    pc.signalingState = "have-local-offer";
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValueOnce(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(offers).not.toHaveBeenCalled();
+    pc.signalingState = "stable";
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(offers).toHaveBeenCalledTimes(2);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+    expect(pc.closed).toBe(false);
+  });
+
+  it("resends the existing offer after a signaling error", async () => {
+    vi.useFakeTimers();
+    const { pc } = await liveHost();
+    const sendSignal = vi.fn().mockRejectedValueOnce(new Error("busy"));
+    P2P.initP2P({ host: true, sendSignal, onInput: () => {}, onState: () => {} });
+    const offers = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sendSignal).toHaveBeenCalledTimes(2);
+    expect(sendSignal.mock.calls[0]).toEqual(sendSignal.mock.calls[1]);
+  });
+
+  it("retries rejected relay configuration before sending an offer", async () => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    const configure = vi.spyOn(pc, "setConfiguration").mockImplementationOnce(() => { throw new Error("busy"); });
+    P2P.setTurnServers(turn);
+    expect(sent.some(m => m.iceRestart)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(configure).toHaveBeenCalledTimes(2);
+    expect(sent.filter(m => m.iceRestart)).toHaveLength(1);
+  });
+
+  it("stops restarting before the safety window closes", async () => {
+    vi.useFakeTimers();
+    const { pc } = await liveHost();
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValue(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(offers.mock.calls.length).toBeGreaterThan(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(pc.closed).toBe(false);
+  });
+
+  it.each(["migration", "peer removal", "lost credentials"])("cancels a retry after %s", async reason => {
+    vi.useFakeTimers();
+    const { pc, sent } = await liveHost();
+    const offers = vi.spyOn(pc, "createOffer").mockRejectedValueOnce(new Error("busy"));
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(10);
+    if (reason === "migration") P2P.closeAllConnections();
+    if (reason === "peer removal") P2P.prunePeers([]);
+    if (reason === "lost credentials") P2P.setTurnServers([]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sent.some(m => m.iceRestart)).toBe(false);
+  });
+
+  it("keeps the answerer's connected peer across a host-requested ICE restart", async () => {
+    const sent = start(false);
+    const offer = { type: MSG.sdpOffer, fromConnId: "host", sdp: { type: "offer", sdp: "A" } };
+    await P2P.handleSignalingMessage(offer);
+    await P2P.handleSignalingMessage({ ...offer, iceRestart: true });
+    expect(sent.filter(m => m.type === MSG.sdpAnswer)).toHaveLength(2);
+    expect(createdPCs).toHaveLength(1);
+    expect(createdPCs[0].closed).toBe(false);
+  });
+
+  it("clears the relay on credential failure and does not poll without bindings", async () => {
+    vi.useFakeTimers();
+    const sent = start();
+    P2P.setTurnServers(turn, 60_000);
+    await P2P.initiateP2PConnection("guest");
+    P2P.setTurnServers([], 0);
+    expect(createdPCs[0].config.iceServers[0].urls).toMatch(/^stun:/);
+    vi.advanceTimersByTime(100_000);
+    expect(sent.some(m => m.type === MSG.requestTurnCredentials)).toBe(false);
+  });
+
   it("setTurnServers updates iceServers on already-created PCs", async () => {
     P2P.initP2P({ host: true, sendSignal: () => {}, onInput: () => {}, onState: () => {} });
     await P2P.initiateP2PConnection("clientA");
