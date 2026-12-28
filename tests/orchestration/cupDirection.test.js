@@ -88,3 +88,36 @@ it("waits for full coverage when reversing a fade", async () => {
   expect(done).toHaveBeenCalledTimes(2);
   expect(curtain()?.style.opacity).toBe("1");
 });
+
+it.each([false,true])("carries only the closing image into the arena (reduced=%s)", async reduced => {
+  const drawImage = vi.fn();
+  const context = vi.spyOn(HTMLCanvasElement.prototype,"getContext")
+    .mockReturnValue(/** @type {any} */ ({drawImage}));
+  try {
+    vi.mocked(playCupScene).mockImplementation(async (_cue, options) => {
+      const canvas = document.createElement("canvas");
+      Object.defineProperty(canvas,"clientHeight",{value:window.innerHeight*.75});
+      options.onHandoff(canvas,reduced);
+    });
+    const done = showCupScene("lockdown",{hold:true,gameplay:true});
+    await vi.advanceTimersByTimeAsync(300);
+    await done;
+    expect(drawImage).toHaveBeenCalledOnce();
+    expect(curtain().querySelectorAll("[data-scope]")).toHaveLength(reduced?0:2);
+    const dissolve=lowerCurtain();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(curtain().querySelector("[data-closing-shot]").style.opacity).toBe("0");
+    await vi.advanceTimersByTimeAsync(400);
+    await dissolve;
+    expect(curtain()).toBeNull();
+  } finally { context.mockRestore(); }
+});
+
+it("keeps the cinema shelf and between-scene holds free of arena callbacks", async () => {
+  for (const hold of [true,false]) {
+    const done=showCupScene("lockdown",{hold});
+    await vi.advanceTimersByTimeAsync(300);
+    await done;
+    expect(vi.mocked(playCupScene).mock.lastCall[1].onHandoff).toBeUndefined();
+  }
+});

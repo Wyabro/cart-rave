@@ -727,7 +727,7 @@ function evidence(kit, cast, id) {
   peel.rotation.set(1.15, .3, 0);
   bag.add(peel);
   const film = pad(bag, 0, -.46, 0, .82, .76, .15, .05, 0xcfeaff);
-  Object.assign(film.material, { transparent:true, opacity:.29, roughness:.08, metalness:.1, depthWrite:false });
+  Object.assign(film.material, { transparent:true, opacity:.21, roughness:.18, metalness:.1, depthWrite:false });
   film.userData.noShadow = true;
   for (const side of [-1, 1]) {
     pad(bag, side*.4, -.45, .055, .018, .75, .02, .006, 0x97b7cf);
@@ -735,7 +735,46 @@ function evidence(kit, cast, id) {
   pad(bag, 0, -.824, .055, .81, .024, .02, .005, 0x97b7cf);
   pad(bag, 0, -.05, 0, .84, .09, .05, .015, 0xd8232f);
   plaque(kit, bag, 0, -.77, .084, .7, .17, ["EVIDENCE  B"], "#fff7e6", "#b3202b", 0, .14);
-  return { pose(s) { bag.rotation.z = s.still ? 0 : .025*Math.sin(s.t*1.6); } };
+  const fixture = id === "lockdown" ? buildTripPanel(kit) : null;
+  return { pose(s) {
+    bag.rotation.z = s.still ? 0 : .013*Math.sin(s.t*1.6);
+    fixture?.(s);
+  } };
+}
+
+// Use the existing gate motor housing. Its line indicator dies first, then
+// the two inspection tubes. The lever reads with flashes disabled.
+function buildTripPanel(kit) {
+  const { world, group, box } = kit;
+  const { pad, pin, steel, ink } = produceHardware(kit);
+  const panel = group(world, 3.85, .6, 2.13);
+  pad(panel, 0, 0, 0, .39, .49, .083, .015, ink);
+  pad(panel, 0, 0, .044, .35, .45, .02, .008, steel);
+  plaque(kit, panel, 0, .15, .057, .3, .09, ["GATE  05"], "#182432", "#dce4df");
+  pad(panel, -.05, -.047, .06, .15, .25, .02, .01, ink);
+  const lever = group(panel, -.05, -.047, .08);
+  pad(lever, 0, 0, .063, .055, .055, .16, .008, steel);
+  pad(lever, 0, 0, .141, .17, .045, .052, .01, 0xb32619);
+  const line = glow(pin(panel, .102, .04, .061, .028, .022, 0x183424), 0x7fffb1, 2);
+  const fault = glow(pin(panel, .102, -.093, .061, .028, .022, 0x521614), 0xff250d, 0);
+  // The arm travels from x=3.85 to x=-.62. Sleeve the end and seat it
+  // against the fixed rubber stop instead of letting the arm swing through.
+  const stop = group(world, -.52, 0, 1.85);
+  pad(stop, 0, .06, 0, .4, .12, .39, .021, ink);
+  pad(stop, 0, .52, 0, .17, .87, .22, .016, 0xe6aa2d);
+  pad(stop, 0, .961, 0, .22, .068, .24, .012, ink);
+  for (const y of [.32, .58, .84]) box(stop, 0, y, 0, .176, .085, .227, ink);
+  const hood = group(world, -.15, 3.8, -.83);
+  pad(hood, 0, 0, 0, 1.47, .12, .47, .024, ink);
+  pad(hood, 0, .18, -2.42, .085, .25, 5.17, .016, steel);
+  const tubes = [-.13, .13].map(z => glow(pad(hood, 0, -.066, z, 1.3, .043, .095, .018, 0xcce7fc), 0xd4ebff, 2));
+  return s => {
+    lever.rotation.x = -.76 + 1.52*s.trip;
+    line.material.emissiveIntensity = 2*(1-s.trip);
+    fault.material.emissiveIntensity = 2.8*s.red;
+    tubes[0].material.emissiveIntensity = 2*Math.max(0, 1-2*s.powerLoss);
+    tubes[1].material.emissiveIntensity = 2*Math.min(1, 2-2*s.powerLoss);
+  };
 }
 
 /** A photocopier, warm from use. */

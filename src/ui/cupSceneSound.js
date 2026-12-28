@@ -1,5 +1,6 @@
 // Reuse the running game context. Each cue starts on a shot boundary or its
 // dialogue mark. Closing the scene fades this mix without stopping the game.
+import { renderCupFoley } from "./cupFoley.js";
 import { Howler } from "howler";
 import { audioStore } from "../stores/audioStore.js";
 import { publicUrl } from "../utils/publicUrl.js";
@@ -13,7 +14,31 @@ const EFFECT_SCENES = ["expression", "principle", "award", "road", "refreshments
 
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
-  if (!ctx || ctx.state === "closed") return;
+  if (!ctx || ctx.state === "closed" || signal.aborted) return;
+  // Chrome can report unhandled AbortErrors if a skip interrupts arrayBuffer().
+  // Cancel pending requests, let active reads finish and release the scene now.
+  const pending = new Set();
+  let finish;
+  const skipped = new Promise(resolve => { finish = resolve; });
+  function cancel() {
+    finish();
+    for (const request of pending) request.abort();
+  }
+  signal.addEventListener("abort", cancel, { once: true });
+  async function recording(path) {
+    const request = new AbortController();
+    pending.add(request);
+    let response;
+    try {
+      response = await fetch(publicUrl(path), { signal: request.signal });
+    } finally {
+      pending.delete(request);
+    }
+    if (signal.aborted) return;
+    if (!response.ok) throw Error(String(response.status));
+    const bytes = await response.arrayBuffer();
+    if (!signal.aborted) return ctx.decodeAudioData(bytes);
+  }
   const fanfare=shots[0]?.principle||shots[0]?.dennis;
   const patrol=shots[0]?.zeroTolerance;
   const night=NIGHT_SCORES[shots[0]?.music?.[0]];
@@ -26,9 +51,7 @@ export async function prepareCupVoices(shots, signal) {
   async function stem(path, field, applies) {
     if (!path) return;
     try {
-      const response = await fetch(publicUrl(path), { signal });
-      if (!response.ok) throw Error(String(response.status));
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const buffer = await recording(path);
       if (!signal.aborted) for (const shot of shots) if (applies(shot)) shot[field] = buffer;
     } catch (error) {
       if (!signal.aborted) console.warn("[Shift Cups] Missing " + path, error);
@@ -38,12 +61,10 @@ export async function prepareCupVoices(shots, signal) {
     || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
   if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
   if (opening) stems.push(stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
-  await Promise.all([...stems, ...shots.map(async shot => {
+  const voices = shots.map(async shot => {
     if (!shot.line) return;
     try {
-      const response = await fetch(publicUrl("sounds/cup/" + shot.line + ".opus"), { signal });
-      if (!response.ok) throw new Error("Voice " + response.status);
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const buffer = await recording("sounds/cup/" + shot.line + ".opus");
       if (signal.aborted) return;
       shot.voice = buffer;
       // Longer deliveries hold the shot. Short takes keep the reaction beat.
@@ -52,7 +73,12 @@ export async function prepareCupVoices(shots, signal) {
     } catch (error) {
       if (!signal.aborted) console.warn("[Shift Cups] Subtitles only", shot.line, error);
     }
-  })]);
+  });
+  try {
+    await Promise.race([Promise.all([...stems, ...voices]), skipped]);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
 export function createCupSceneSound() {
@@ -62,7 +88,24 @@ export function createCupSceneSound() {
   mix.connect(Howler.masterGain ?? ctx.destination);
   const groups = { voice: ctx.createGain(), music: ctx.createGain(), sfx: ctx.createGain() };
   for (const group of Object.values(groups)) group.connect(mix);
+  // A short scattering tail from the SFX bus only. Keep it inaudible during
+  // the film and open it only on a natural exit into a ready playable arena.
+  const tail = ctx.createDelay ? ctx.createGain() : null;
+  const taps = [];
+  if (tail) {
+    tail.gain.value = 0;
+    tail.connect(Howler.masterGain ?? ctx.destination);
+    for (const seconds of [.091, .173, .291, .391]) {
+      const tap = ctx.createDelay(.4);
+      tap.delayTime.value = seconds;
+      groups.sfx.connect(tap);
+      tap.connect(tail);
+      taps.push(tap);
+    }
+  }
+  let stopped = false;
   function volumes({ isMuted, voiceVolume, musicVolume, sfxVolume }) {
+    if (stopped && tail && (isMuted || !sfxVolume)) tail.disconnect();
     for (const [bus, level] of [[groups.voice, voiceVolume], [groups.sfx, sfxVolume], [groups.music, musicVolume]]) {
       bus.gain.setTargetAtTime(isMuted ? 0 : level, ctx.currentTime, .008);
     }
@@ -118,6 +161,12 @@ export function createCupSceneSound() {
         play(source, gain, at, from);
         source.stop(at + length);
       };
+      const layers = renderCupFoley(shot, ctx.sampleRate);
+      if (layers && offset < layers[0].length / ctx.sampleRate) {
+        const detail = ctx.createBuffer(2, layers[0].length, ctx.sampleRate);
+        for (let i = 0; i < 2; i++) detail.getChannelData(i).set(layers[i]);
+        segment(detail, groups.sfx, 0);
+      }
       if (shot?.foley) segment(shot.foley, groups.sfx, mark);
       if (shot?.opening) {
         if (shot.score) segment(shot.score, groups.music, shot.tape ?? 27);
@@ -463,11 +512,25 @@ export function createCupSceneSound() {
       source.buffer = buffer;
       play(source, groups.voice, ctx.currentTime, offset);
     },
-    stop() {
-      unsubscribe();
-      mix.gain.setTargetAtTime(0, ctx.currentTime, .014);
-      for (const source of active) source.stop(ctx.currentTime + .07);
-      setTimeout(() => mix.disconnect(), 100);
+    stop(handoff = false) {
+      if (stopped) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      const { isMuted, sfxVolume } = audioStore.getState();
+      const decay = handoff && tail && !isMuted && sfxVolume > 0;
+      if (decay) {
+        tail.gain.setValueAtTime(0, now);
+        tail.gain.linearRampToValueAtTime(.115, now + .008);
+        tail.gain.exponentialRampToValueAtTime(.0001, now + .4);
+      } else unsubscribe();
+      mix.gain.setTargetAtTime(0, now, .014);
+      for (const source of active) source.stop(now + .07);
+      setTimeout(() => {
+        if (decay) unsubscribe();
+        mix.disconnect();
+        tail?.disconnect();
+        for (const tap of taps) tap.disconnect();
+      }, decay ? 425 : 100);
     },
   };
 }

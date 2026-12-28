@@ -133,10 +133,10 @@ export function directZeroTolerance(steady = false, flashes = true) {
       camera = [2.95, 2.4, 4.43, -1.37 - (steady ? .72 : 1.25*c.retreat), 1.04, -1.96, 41];
     } else if (s.id === "searchlight") {
       const rise = steady ? 0 : c.entrance;
-      camera = [-.65 + .48*rise, 1.54 - .63*rise, .75 - .31*rise, 3.05, 1.41 + .07*rise, .25, 47];
+      camera = [-.65 + .48*rise, 1.42 - .58*rise, .75 - .31*rise, 3.05, 1.41 + .07*rise, .25, 49];
       focus = [6.88 - 3.7*c.earlRoll, 1.46, 5];
     } else if (s.id === "sixteen" && t < 15.92) {
-      camera = [1.52, 1.97, -.94, 2.8, 1.93, -.2, 27];
+      camera = [1.52, 1.97, -.94, 2.8, 1.93, -.2, 26];
       focus = [1.48, .35, 5];
     } else if (s.id === "sixteen" && t < 17.3) {
       // He hears the count and checks to see if anyone else noticed.
@@ -151,7 +151,7 @@ export function directZeroTolerance(steady = false, flashes = true) {
       focus = [5.1, 1.35, 4];
     } else if (s.id === "lockdown") {
       camera = [-2.7, 1.63, 5.3, -2.8, 1.1, -.55, 40];
-      if (!steady) camera = creep(camera, (t-20.62)/1.88, .055);
+      // Hold the final frame so the player’s look and Greg’s peek land together.
       focus = [5.8, 1.55, 5];
     }
 

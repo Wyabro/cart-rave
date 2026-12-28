@@ -38,7 +38,8 @@ export function choreography({steady=false,reducedMotion=false}) {
   }
   const calm=steady||reducedMotion;
   track("door",0,[4.21,.83,2.94]);
-  track("spill",0,[4.21,.83,1]);
+  // The door has to crack before the aisle lights the floor.
+  track("spill",0,[4.29,.67,1]);
   track("entry",-6.1,[4.49,1.01,-4.55],[7.53,.45,-4.71],[9,.65,-4.32],[10.79,1.21,-2.85]);
   track("lean",0,[1.4,.66,-.067],[2.06,.75,0],[3,.62,-.12],[4.49,.63,0],[9.38,.45,.055],[9.83,.38,0],[15,.65,-.065],[16.81,.86,0]);
   track("eyes",0,[4.54,.22,.27],[4.93,.55,0],[9.48,.48,-.13],[10.34,.54,0],[12,.48,-.21],[13.05,.55,0],[14.62,.48,-.21]);
@@ -53,7 +54,8 @@ export function choreography({steady=false,reducedMotion=false}) {
   track("down",0,[5.1,.22,.047],[5.32,.2,0],[11.78,.45,.13],[12.36,.54,0]);
   track("tilt",0,[12.59,.52,.125],[13.76,.43,0]);
   track("copy",0,[13.02,.52,.125],[14.19,.43,0]);
-  track("dolly",0,[10,3.95,calm?0:1]);
+  // Kevin copies the player after the camera reaches the pair.
+  track("dolly",0,[10,2.89,calm?0:1]);
   track("form",0,[1.06,1.45,calm?0:1]);
   track("line",0,[8.15,1.39,calm?0:1]);
   track("mug",0,[18.79,.66,calm?0:1]);
@@ -98,7 +100,7 @@ export function choreography({steady=false,reducedMotion=false}) {
       camera[4]+=.06*c.dolly;
       camera[6]-=1.4*c.dolly;
     }
-    if(!calm&&s.t>=15&&s.t<18)camera=creep(camera,(s.t-15)/3,.08);
+    if(!calm&&s.t>=15&&s.t<18)camera=creep(camera,(s.t-15.2)/1.94,.065);
     // Let Wayne's look move the audience down into the empty cup.
     if(s.t>=18.78){
       camera[1]+=.36*c.mug;camera[2]+=.21*c.mug;

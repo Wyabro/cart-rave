@@ -44,6 +44,37 @@ async function load(scene, context = {}) {
   return shots;
 }
 
+it("skips during a voice read without aborting the body or decoding late audio", async () => {
+  const scene = new AbortController();
+  const shots = [{ principle: true, line: "test", at: 0, duration: 1 }];
+  const decode = vi.spyOn(Howler.ctx, "decodeAudioData");
+  let release;
+  const body = new Promise(resolve => { release = resolve; });
+  const reading = [], pending = [];
+  fetch.mockImplementation(async (url, { signal }) => {
+    if (url.endsWith("-effects.opus")) {
+      pending.push(signal);
+      return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    }
+    return { ok: true, arrayBuffer: () => { reading.push(signal); return body; } };
+  });
+  const done = vi.fn();
+  const loading = prepareCupVoices(shots, scene.signal).then(done);
+  try {
+    await vi.waitFor(() => expect(reading).toHaveLength(2));
+    scene.abort();
+    expect(pending[0].aborted).toBe(true);
+    expect(reading.every(signal => !signal.aborted)).toBe(true);
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+  } finally {
+    release("delayed");
+    await loading;
+  }
+  expect(decode).not.toHaveBeenCalled();
+  expect(shots[0].voice).toBeUndefined();
+  expect(shots[0].score).toBeUndefined();
+});
+
 // Ogg Opus stores the final sample position and decoder pre-skip at 48 kHz.
 // Check the actual files too. Mocked decodeAudioData cannot detect a long
 // replacement take that would shift the next picture and its effects.
@@ -236,4 +267,31 @@ it("guards invalid segment bounds and trims or skips dennis tuesday chord on res
   ctx.createOscillator.mockClear();
   mix.cue("tuesday", 1.5, { dennis: true, foley: { duration: 30 }, startSec: 10, duration: 3 });
   expect(ctx.createOscillator).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("reserves acoustic decay for a gameplay handoff (%s)", handoff => {
+  vi.useFakeTimers();
+  try {
+    const ctx = Howler.ctx;
+    ctx.createDelay = vi.fn(() => ({ ...node(), delayTime: {} }));
+    audioStore.setState({ isMuted: false, sfxVolume: .8 });
+    const scene = createCupSceneSound();
+    const [, speech, score, effects, wet] = outputs(ctx.createGain).slice(-5);
+    const taps = outputs(ctx.createDelay);
+    expect(taps).toHaveLength(4);
+    for (const tap of taps) {
+      expect(speech.connect).not.toHaveBeenCalledWith(tap);
+      expect(score.connect).not.toHaveBeenCalledWith(tap);
+      expect(effects.connect).toHaveBeenCalledWith(tap);
+      expect(tap.connect).toHaveBeenCalledWith(wet);
+    }
+    scene.stop(handoff);
+    if (handoff) {
+      expect(wet.gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(.0001, 10.4);
+      audioStore.setState({ isMuted: true });
+      expect(wet.disconnect).toHaveBeenCalled();
+    } else expect(wet.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(430);
+    for (const tap of taps) expect(tap.disconnect).toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
 });

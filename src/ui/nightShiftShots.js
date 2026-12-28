@@ -70,7 +70,7 @@ const binderBeats = layoutBeats([
     fx: [scrape(.1, .91, .1, .9), tone(1, 126, .16, .08, 52), tone(end, 330, .36, .025, 190)],
   })],
   ["binder", { camera: [.25, 1.46, -1.62, -1.35, 1.12, -1.62, 38], seconds: 1.62, sharp: .8 }, () => ({
-    tracks: { up: [[.11, .35, 1, "back.out(2)"], [1.61, .01, 0, "none"]] },
+    tracks: { up: [[.11, .35, 1, "power2.out"], [1.61, .01, 0, "none"]] },
     faces: { gary: [[.35, "smug", .2]] },
     fx: [scrape(.1, .25, .09, .6), ...thud(.46)],
   })],
@@ -79,7 +79,7 @@ const binderBeats = layoutBeats([
     tracks: { clock: [[.37, .01, 1, "none"], [.86, .01, 2, "none"], [1.35, .01, 3, "none"]], here: [[2, .01, 1, "none"]] },
     fx: [.37, .86, 1.35].flatMap(relay),
   })],
-  ["question", { camera: GARY, line: ["UB03_GARY_02", .54, .94], hold: .4, sharp: 1.3, push: .06 }, end => ({
+  ["question", { camera: GARY, line: ["UB03_GARY_02", .54, .94], hold: .4, sharp: 1.04 }, end => ({
     tracks: { close: [[0, .75, 1]] },
     moves: { gary: [["nod", end-.65, .075, .55]] },
     faces: { gary: [[0, "glare", .28]] },
@@ -121,7 +121,7 @@ export const nightScenes = {
       beat("footage", 3.35, [-.2, 3.15, 4.4, 0, 1.9, -4.2, 36], { ...say("UB02_EARL_01", .25), move: [0, 2.04, [.4, 3.28, 3.55, .12, 1.86, -4.2, 35]], fx: [tone(.05, 84, 2.5, .03, 96), ...relay(.2), scrape(2.27, .35, .05, .85), ...thud(2.8)] }),
       beat("worse", 2.25, [-.2, 3.1, 2.6, .1, 1.95, -4.2, 37], { ...say("UB02_EARL_02", .2), insert: [.85, 1.92, [3.96, .65, -3.09, 1.82, .53, -3.37, 41], .87], fx: [scrape(1.04, .35, .05, .85), ...thud(1.6), tone(1.64, 310, .3, .07, 520)] }),
       beat("worst", 1.45, TUBE, { quiet: true, fx: [...thud(.48), tone(.54, 210, .4, .08, 130), tone(.93, 240, .49, .035, 175)] }),
-      beat("goodSide", 2.05, [-.25, 1.5, -3.75, -.72, 1.24, -.9, 40], { ...say("UB02_KEVIN_01", .5), quiet: true, sharp: 1.5, push: .06 }),
+      beat("goodSide", 2.05, [-.25, 1.34, -3.75, -.72, 1.24, -.9, 36], { ...say("UB02_KEVIN_01", .5), quiet: true, sharp: 1.17 }),
       beat("sixteen", 3.15, [.29, 1.12, -3.9, 1.58, 1.29, -1.7, 42], { ...say("UB02_EARL_03", .32), sharp: 1.6, push: .05 }),
       beat("reaction", 1.05, [-2.05, 1.55, -3.75, -2.75, 1.1, -.5, 42], { quiet: true, sharp: 1.8 }),
       beat("warranty", 2.45, [-.2, 3.56, 4.4, 0, 1.95, -4.2, 36], { title: "NIGHT SHIFT", insert: [.83, 2.45, [.38, 2.19, -2.31, .42, 1.25, -.34, 56], 1.92], fx: [tone(.12, 260, .45, .05, 120), ...thud(.65), scrape(.68, .3, .16, .3), tone(1.66, 1046, .3, .03)] }),
@@ -169,9 +169,9 @@ export const nightScenes = {
     cast: ["kevin", "earl", "karen", "player"], props: ["sensors"], music: ["night", 6.4],
     beats: [
       beat("permit", 2.9, [.7, .88, 5.9, .1, 1.2, -1.3, 48], { ...say("UB04_EARL_01", .28), fx: [tone(.05, 84, 2.45, .03, 96), ...relay(.2)] }),
-      beat("hold", 1.65, [.2, 1.42, 3.25, 0, 1.12, -.4, 34], { quiet: true, sharp: 1.4, push: .09, fx: [.18, .8, 1.42].map(at => tone(at, 1240, .03, .04)) }),
+      beat("hold", 1.65, [.2, 1.32, 3.25, 0, 1.12, -.4, 31], { quiet: true, sharp: 1.32, fx: [.18, .8, 1.42].map(at => tone(at, 1240, .03, .04)) }),
       beat("nobody", .95, [-2.6, 1.55, 3.1, -3.1, 1.15, -1.1, 40], { quiet: true, sharp: 2.2, fx: [.39].map(at => tone(at, 1240, .03, .04)) }),
-      beat("squeak", 1.45, [-1.61, .46, 1.41, -.62, .33, .13, 29], { quiet: true, sharp: .47, move: [0, .67, [-1.57, .33, 1.13, -.62, .33, .13, 30]], fx: [tone(.08, 1240, .03, .04), tone(.77, 1900, .24, .11, 2600), scrape(.77, .14, .05, .3)] }),
+      beat("squeak", 1.45, [-1.61, .4, 1.41, -.62, .33, .13, 26], { quiet: true, sharp: .47, move: [0, .67, [-1.57, .33, 1.13, -.62, .33, .13, 30]], fx: [tone(.08, 1240, .03, .04), tone(.77, 1900, .24, .11, 2600), scrape(.77, .14, .05, .3)] }),
       beat("rolling", 2.65, [-.9, 1.95, 4.7, .75, 1.35, -1.5, 46], { ...say("UB04_EARL_02", .26), move: [.47, 1.74, [.5, 1.38, 4.24, 1.18, 1.25, -.9, 42]], fx: [...relay(.02), ...siren(.08), scrape(.77, .8, .12, .8), ...siren(1.75), ...relay(1.66)] }),
       beat("caughtHim", 2.5, [1.35, 1.5, 2.35, 2.05, 1.3, -1.1, 40], { quiet: true, sharp: 1.6, push: .06, fx: [tone(.19, 1240, .03, .05), tone(.76, 1240, .03, .05), tone(1.29, 1700, .3, .1, 2300), ...siren(1.53)] }),
       beat("breathed", 1.75, [-3.35, 1.5, 1.95, -4.05, 1.26, -1.3, 38], { ...say("UB04_KAREN_01", .18), sharp: 1.4 }),
@@ -200,7 +200,7 @@ export const nightScenes = {
     cast: ["greg", "player", "kevin", "karen"], props: ["hideout", "tug", "disguise"], music: ["night", 0],
     beats: [
       beat("plant", 2.7, [-.2, .87, 6.65, -.15, .98, -1.2, 48], { move: [.2, 2.15, [-.65, 1.56, 5.35, .65, .96, -1.05, 38]], fx: [tone(.05, 84, 2.6, .03, 96), scrape(.4, 1.4, .06, .92), tone(2.36, 1240, .04, .03, 1500)] }),
-      beat("eagle", 4.55, [.94, 1.48, 2.15, 1.74, .95, -2.1, 36], { ...say("UB05_GREG_01", .27), move: [.69, 3.64, [.35, 1.29, 1.23, 1.68, 1.03, -1.86, 36]], sharp: 1.5, fx: [scrape(.2, .2, .1, .5), ...relay(.14), ...relay(4.17)] }),
+      beat("eagle", 4.55, [.94, 1.48, 2.15, 1.74, .95, -2.1, 36], { ...say("UB05_GREG_01", .27), move: [.43, 2.83, [.35, 1.29, 1.23, 1.68, 1.03, -1.86, 36]], sharp: 1.5, fx: [scrape(.2, .2, .1, .5), ...relay(.14), ...relay(4.17)] }),
       beat("suspect", 1.05, [.23, 1.4, -1.3, -2.3, 1.1, .2, 38], { quiet: true, sharp: 1.7, push: .08 }),
       beat("backup", 3.15, [.64, 1.44, .59, 1.48, 1.12, -1.51, 35], { ...say("UB05_GREG_02", .93), quiet: true, sharp: .9, fx: [scrape(.17, .12, .1, .4), tone(.22, 320, .08, .06, 160), scrape(2.12, .12, .12, .4), tone(2.19, 420, .1, .07, 210)] }),
       beat("shuffle", 2.55, [-.42, 1.88, 5.25, .52, .98, -1.2, 41], { move: [.31, 2.23, [.2, 1.47, 4.95, 2.34, .94, -1.5, 39]], fx: [scrape(.23, .49, .13, .6), scrape(1.13, .49, .13, .6), scrape(1.93, .22, .13, .6)] }),
@@ -208,7 +208,7 @@ export const nightScenes = {
     ],
     tracks: {
       arrive: [[.04, 1.55, 1, "power2.out"]], radio: [[2.84, .1, 1, "none"], [6.87, .1, 0, "none"]],
-      drop: [[8.47, .53, 1, "none"]], swap: [[10.42, .36, 1, "back.out(1.8)"]],
+      drop: [[8.47, .53, 1, "none"]], swap: [[10.42, .31, 1.025, "power2.out"], [10.73, .1, 1]],
       sneak: [[11.68, .49, .4], [12.58, .49, .8], [13.38, .22, .93]], tug: [[14, 3, 1, "none"]],
     },
     moves: {
@@ -230,17 +230,20 @@ export const nightScenes = {
     cast: ["earl", "gary", "kevin", "greg"], props: ["evidence", "barrier", "disguise"], music: ["brown", 0],
     beats: [
       beat("exhibit", 2, [-.3, 2.18, 6.45, 1.13, 1.21, -1.45, 42], { ...say("UB06_EARL_01", .44), move: [.19, 1.63, [.95, 1.7, 4.65, .14, 1.32, -1.1, 35]], fx: [...relay(.2)] }),
-      beat("peel", 1.2, [-.34, 1.61, 1.28, -.15, 1.5, -.83, 31], { sharp: .65, push: .08, fx: [tone(.08, 311, 1.06, .045, 294)] }),
+      beat("peel", 1.2, [-.34, 1.61, 1.28, -.15, 1.5, -.83, 29], { sharp: .48, fx: [tone(.08, 311, 1.06, .045, 294)] }),
       beat("notMine", 3.05, [-.48, 2.31, 1.46, -1.92, 1.32, -1.75, 40], { ...say("UB06_GARY_01", 1.32), insert: [0, 1.09, [-1.5, 4.13, -.05, -1.82, 1.95, -1.61, 33], .68], move: [1.1, 1.67, [-.2, 1.52, 1.12, -1.78, 1.21, -1.58, 38]], quiet: true, sharp: 1.4, fx: [scrape(.25, .1, .06, .3), scrape(.54, .1, .06, .3), scrape(.83, .22, .07, .3)] }),
       beat("glances", 1.55, [.42, 1.42, 5.15, 1.13, 1.13, -1.45, 44], { quiet: true }),
-      beat("someone", 2.5, [1.59, 1.09, 1.4, 1.63, 1.32, -1.65, 32], { ...say("UB06_EARL_02", .24), sharp: 1.5, push: .08 }),
-      beat("seal", 2.15, [-3.92, 1.73, 5.16, 1.55, 1.22, 1.24, 48], { ...say("UB06_EARL_03", .11), fx: [...siren(.12), ...thud(1.35), ...relay(1.76)] }),
-      beat("wrongSide", 3.65, [.52, 1.51, .38, 1.88, 1.13, 3.35, 40], { ...say("UB06_GREG_01", 1.66), move: [1.38, 1.98, [1.21, 1.34, .24, 1.95, 1.15, 3.21, 33]], quiet: true, title: "NIGHT SHIFT", sharp: 1.9, fx: [...[.4, .9, 1.32].flatMap(at => [tone(at, 315, .12, .067, 146), scrape(at, .05, .12, .5)])] }),
+      beat("someone", 2.5, [1.59, 1.09, 1.4, 1.63, 1.32, -1.65, 28], { ...say("UB06_EARL_02", .24), sharp: 1.36, push: .045 }),
+      beat("seal", 2.15, [-3.92, 1.73, 5.16, 1.55, 1.22, 1.24, 48], { ...say("UB06_EARL_03", .11), insert: [0, .74, [3.58, .79, 3.21, 3.85, .61, 2.17, 30], .31], fx: [...siren(.12), ...thud(1.35), ...relay(1.76)] }),
+      beat("wrongSide", 3.65, [.52, 1.51, .38, 1.88, 1.13, 3.35, 40], { ...say("UB06_GREG_01", 1.66), move: [1.39, 1.94, [1.21, 1.27, .24, 1.95, 1.21, 3.21, 32]], quiet: true, title: "NIGHT SHIFT", sharp: 1.9, fx: [...[.4, .9, 1.32].flatMap(at => [tone(at, 315, .12, .067, 146), scrape(at, .05, .12, .5)])] }),
     ],
     tracks: {
       lean: [[3.22, .36, 1], [4.42, .39, 0]], turn: [[8.17, .5, 1]],
       barrier: [[11.2, .45, 1.06, "power3.in"], [11.65, .14, .96], [11.79, .16, 1]],
-      red: [[10.4, .1, 1, "none"]], approach: [[9.87, 1.99, 1, "power1.out"]],
+      // The contactor trips first. Both work lamps lose power before the warning circuit takes over.
+      trip: [[10.36, .14, 1, "power3.in"]],
+      powerLoss: [[10.48, .06, .54], [10.66, .08, 1]],
+      red: [[10.82, .12, 1, "none"]], approach: [[9.87, 1.99, 1, "power1.out"]],
       count: [[3.25, .2, -.17], [3.53, .2, 0], [3.82, .2, .17], [4.11, .2, 0]],
     },
     moves: {
@@ -263,10 +266,10 @@ export const nightScenes = {
     beats: [
       beat("active", 2.65, [1.84, 2.48, 6.27, .07, 1.23, -.9, 42], { ...say("UB07_EARL_01", .19), move: [0, 1.88, [.23, 1.37, 5.2, .75, 1.2, -.66, 42]], fx: [...relay(.1)] }),
       beat("interfering", 2.9, [.55, 1.75, 3.7, -1.35, 1.1, -1.4, 43], { ...say("UB07_EARL_02", .21), sharp: 2.4, fx: [.84, 1.18, 1.48].map(at => tone(at, 1600, .1, .035, 2000)) }),
-      beat("arrest", 3.45, [.25, 1.42, 1.75, 3.3, 1.42, .35, 37], { ...say("UB07_EARL_03", .32), sharp: 1.8, push: .07 }),
+      beat("arrest", 3.45, [.25, 1.02, 1.75, 3.3, 1.32, .35, 33], { ...say("UB07_EARL_03", .32), sharp: 1.58, push: .045 }),
       beat("lineup", 1.15, [-1.6, 1.9, 4.3, -2.32, 1.12, -1.6, 46], { quiet: true, move: [.03, 1.12, [-3.29, 1.55, 3.5, -3.76, 1.13, -1.75, 40]] }),
       beat("meToo", 1.55, [-4.38, 1.5, 1.38, -4.91, 1.12, -2.0, 37], { ...say("UB07_GREG_01", .26), quiet: true, sharp: 1.5 }),
-      beat("yes", 1, [.25, 1.42, 1.75, 3.3, 1.42, .35, 35], { quiet: true, sharp: 1.8, fx: [tone(.49, 126, .2, .1, 50)] }),
+      beat("yes", 1, [.25, 1.02, 1.75, 3.3, 1.32, .35, 31], { quiet: true, sharp: 1.8, fx: [tone(.49, 126, .2, .1, 50)] }),
       beat("challenge", 2.1, [-.5, .85, 3.96, 1.64, 1.14, .1, 48], { move: [.16, 1.36, [1.11, 1.02, 3.78, 1.71, 1.09, .02, 46]], title: "OFFICER EARL", fx: [scrape(.15, .8, .08, .9), tone(.95, 126, .2, .1, 50), ...siren(1.2)] }),
     ],
     tracks: { step: [[12.85, .9, 1, "power2.out"]], red: [[13.9, .1, 1, "none"]] },
@@ -289,7 +292,7 @@ export const nightScenes = {
   arrestAgain: {
     cast: ["earl", "player"], music: ["brown", 4.2],
     beats: [
-      beat("again", 3, [.25, 1.42, 1.75, 3.3, 1.42, .35, 37], { ...say("UB07_EARL_04", .4), sharp: 1.8 }),
+      beat("again", 3, [.25, 1.02, 1.75, 3.3, 1.32, .35, 33], { ...say("UB07_EARL_04", .4), sharp: 1.8 }),
       beat("challenge", 2, [-.5, .85, 3.96, 1.64, 1.14, .1, 48], { move: [.16, 1.36, [1.11, 1.02, 3.78, 1.71, 1.09, .02, 46]], title: "OFFICER EARL", fx: siren(.3) }),
     ],
     tracks: { step: [[3, .9, 1, "power2.out"]], red: [[3.3, .1, 1, "none"]] },
@@ -301,9 +304,9 @@ export const nightScenes = {
   codeBrown: {
     cast: ["earl", "greg"], props: ["night", "disguise"], music: ["code", 0],
     beats: [
-      beat("whisper", 2, [2.0, 1.04, 1.9, 0, 1.35, -1.4, 30], { ...say("UB08_EARL_01", .49), quiet: true, sharp: 1.6, push: .1 }),
+      beat("whisper", 2, [2.0, 1.04, 1.9, 0, 1.35, -1.4, 26], { ...say("UB08_EARL_01", .49), quiet: true, sharp: 1.6, push: .045 }),
       beat("armor", 1.1, [3.51, .91, .06, .82, 1.16, -1.32, 38], { sharp: 1.04, fx: [scrape(.05, .4, .14, .75), ...thud(.45), ...thud(.58)] }),
-      beat("stuck", 3.05, [-2.0, .95, 3.4, 0, 2.0, -1.4, 50], { insert: [.27, 1.04, [-1.42, 2.52, 1.98, 0, 3.44, -1.5, 32], 1], fx: [tone(.05, 190, .55, .08, 420), tone(.6, 420, .1, .07, 300), tone(1.24, 200, .22, .05, 260), tone(1.65, 200, .22, .05, 260), ...thud(2.1), ...relay(2.15), ...relay(2.27), ...relay(2.39), ...relay(2.51), ...siren(2.14)] }),
+      beat("stuck", 3.05, [-2.0, .8, 3.4, 0, 2.0, -1.4, 54], { insert: [.27, 1.04, [-1.42, 2.52, 1.98, 0, 3.44, -1.5, 32], 1], fx: [tone(.05, 190, .55, .08, 420), tone(.6, 420, .1, .07, 300), tone(1.24, 200, .22, .05, 260), tone(1.65, 200, .22, .05, 260), ...thud(2.1), ...relay(2.15), ...relay(2.27), ...relay(2.39), ...relay(2.51), ...siren(2.14)] }),
       beat("gate", 2.35, [.1, 1.62, -3.55, 0, 1.12, -7.4, 42], { ...say("UB08_GREG_01", .19), sharp: 2.2, fx: [scrape(1.53, .6, .13, .85), ...thud(2.15)] }),
       beat("leave", 3.6, [.55, .8, 3.35, 0, 1.85, -1.4, 48], { ...say("UB08_EARL_02", .3), title: "CODE BROWN", move: [.19, 2.82, [1.27, .57, 3.04, 0, 1.78, -1.34, 47]], fx: siren(.1) }),
     ],
@@ -323,7 +326,7 @@ export const nightScenes = {
     cast: ["earl", "player"], props: ["barrier"], music: ["brown", 0],
     beats: [
       beat("escorted", 2.4, [-1.1, 2.1, 6.9, 1.6, 1.05, 1.6, 42], { insert: [1.48, 2.4, [.31, 1.65, 2.05, 1.97, 1.11, 4.65, 43], 1.5], move: [0, 1.19, [-1.65, 1.58, 7.45, 1.71, 1.03, 2.08, 42]], fx: [scrape(.1, 1.1, .07, .92), ...thud(1.35)] }),
-      beat("appeal", 3.65, [.5, 1.14, 3.7, 1.75, 1.15, .1, 35], { ...say("UB09_EARL_01", .28), quiet: true, sharp: 1.7, push: .06 }),
+      beat("appeal", 3.65, [.5, 1.08, 3.7, 1.75, 1.15, .1, 31], { ...say("UB09_EARL_01", .28), quiet: true, sharp: 1.5 }),
     ],
     tracks: { out: [[0, 1.05, 1, "power2.out"]], barrier: [[.9, .45, 1.06, "power3.in"], [1.35, .14, .96], [1.49, .16, 1]], off: [[5.35, .69, 1]] },
     moves: { earl: [["hop", 1.39, .08], ["nod", 4.62, .09, .49]], player: [["hop", 1.39, .15], ["sink", 1.86, .09, 4]] },
@@ -340,11 +343,11 @@ export const nightScenes = {
       beat("fifteen", 1.1, [-4.35, 1.61, 3.22, -4.35, 1.14, -1.4, 43], { quiet: true, sharp: 2 }),
       beat("sixteen", 1.95, [-.54, 1.36, 1.09, -2.62, 1.12, -.92, 38], { ...say("UB10_KEVIN_01", .47), quiet: true, sharp: 1.6 }),
       beat("clockOut", 1.9, [1.2, 2.2, 5.6, -.6, 1.15, -1.3, 43], { fx: [tone(.7, 880, .5, .05), tone(.85, 1318, .6, .04), scrape(.17, 1.59, .06, .92)] }),
-      beat("break", 2.55, [1.7, 1.5, 3.2, 1.2, 1.2, -1.7, 42], { move: [.77, 2.27, [1.15, 1.02, 2.77, 1.19, 1.06, -1.48, 39]], sharp: 1.88, fx: [scrape(.04, .94, .06, .9), tone(1.44, 330, .6, .025, 190), tone(1.97, 1046, .35, .04)] }),
+      beat("break", 2.55, [1.7, 1.5, 3.2, 1.2, 1.2, -1.7, 42], { move: [.51, 1.7, [1.15, 1.02, 2.77, 1.19, 1.06, -1.48, 39]], sharp: 1.88, fx: [scrape(.04, .94, .06, .9), tone(1.44, 330, .6, .025, 190), tone(1.97, 1046, .35, .04)] }),
     ],
     start: { open: 1 },
     tracks: {
-      sag: [[.05, 1.1, .8, "bounce.out"], [2.07, .58, .3], [2.69, .31, 1, "bounce.out"]], open: [[.53, .87, .3, "bounce.out"], [1.46, .16, .22]],
+      sag: [[.05, .53, .85, "power2.in"], [.58, .17, .74], [.75, .4, .8], [2.07, .58, .3], [2.69, .31, 1, "power2.in"]], open: [[.53, .87, .3, "bounce.out"], [1.46, .16, .22]],
       near: [[8.72, .61, 1, "power2.out"]], leave: [[10.83, 1.76, 1, "power1.in"]], join: [[12.64, .97, 1, "power2.out"]],
     },
     moves: {
@@ -370,7 +373,7 @@ export const nightScenes = {
       beat("notices", 1.15, [2.95, 1.72, -3.84, 1.25, 1.18, -1.53, 47], { quiet: true, sharp: 1.4, push: .06 }),
       beat("copies", 2.45, [2.75, 2.3, 1.0, 3.05, .95, -2.2, 40], { insert: [1.19, 2.45, [2.14, 1.85, -3.07, 3.02, .8, -2.59, 28], .38], fx: [scrape(.15, 1.06, .08, .93), tone(.15, 340, .98, .035, 420), scrape(1.27, .4, .1, .7)] }),
       beat("wrongBanana", 3.45, [-4.05, 1.36, 1.55, -4.73, 1.2, -1.7, 36], { ...say("UB11_GARY_01", .81), quiet: true, sharp: 1.5, move: [.25, 2.49, [-4.72, 1.41, 1.12, -4.22, 1.17, -1.77, 41]] }),
-      beat("roster", 2.4, [-6.05, 1.75, -1.67, -6.05, 1.75, -4.28, 40], { quiet: true, sharp: .58, move: [.56, 1.62, [-6.05, 1.19, -2.24, -6.05, 1.19, -4.28, 39]], fx: [tone(.72, 311, 1.64, .045, 294)] }),
+      beat("roster", 2.4, [-6.05, 1.75, -1.67, -6.05, 1.75, -4.28, 40], { quiet: true, sharp: .58, move: [.43, 1.36, [-6.05, 1.19, -2.24, -6.05, 1.19, -4.28, 37]], fx: [tone(.72, 311, 1.64, .045, 294)] }),
       beat("tug", 3.25, [-1.0, 1.25, 1.12, 1.1, .87, 5.5, 42], { move: [.16, 2.74, [.35, .74, 1.21, -1.42, .73, 5.5, 38]], title: "CHAPTER 2 COMPLETE", fx: [scrape(.1, 3, .07, .95), tone(.1, 62, 3, .05, 56), tone(1.27, 587, .16, .03), tone(1.57, 587, .16, .03)] }),
     ],
     tracks: {
@@ -474,7 +477,7 @@ export function directNight(id, steady = false, flashes = true, still = false) {
     const shot = shots.findLast(s => s.startSec <= t) ?? shots[0];
     const elapsed = t - shot.startSec;
     return {
-      ...controls, t, id: shot.id, elapsed, ...frameNight(shot, elapsed, steady || still),
+      ...controls, t, still, id: shot.id, elapsed, ...frameNight(shot, elapsed, steady || still),
       alarm: controls.red ? controls.red*(flashes ? .5 + .5*Math.sin(t*15) : .5) : 0,
       screen: scene.screen?.(controls) ?? "",
       poses: applyMoves(scene.blocking(controls), scene.moves, t, still),

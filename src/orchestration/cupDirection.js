@@ -16,12 +16,52 @@ function limitHold() {
   holdTimer = setTimeout(lowerCurtain, LONGEST_HOLD);
 }
 
+// The curtain survives disposal of the scene renderer. Keep only a single
+// raster, never its GL context, controls or captions. The arena owner decides
+// when to reveal the next frame, even on a slow load.
+function carryPicture(canvas, reduced) {
+  if (!curtain || !canvas.width || !canvas.height) return;
+  const picture = document.createElement("canvas");
+  const scale = Math.min(1, 1920 / canvas.width, 1080 / canvas.height);
+  picture.width = Math.round(canvas.width * scale);
+  picture.height = Math.round(canvas.height * scale);
+  const brush = picture.getContext("2d", { alpha: false });
+  if (!brush) return;
+  brush.drawImage(canvas, 0, 0, picture.width, picture.height);
+  const inset = Math.max(0, (1 - canvas.clientHeight / window.innerHeight) * 50);
+  picture.style.cssText = `position:absolute;inset:0;margin:auto;width:100%;height:${100-2*inset}%;pointer-events:none`;
+  picture.dataset.closingShot = "";
+  // A long scene already elapsed behind the dialog. Restart the slow-load
+  // hint here so it never stamps the closing shot on a normal reveal.
+  const note = curtain.querySelector("span");
+  note.style.transition = "none";
+  note.style.opacity = "0";
+  curtain.prepend(picture);
+  void note.offsetWidth;
+  note.style.transition = "opacity .4s 2s";
+  note.style.opacity = ".75";
+  if (!reduced && inset > 0) {
+    for (const side of ["top", "bottom"]) {
+      const bar = document.createElement("div");
+      bar.dataset.scope = side;
+      bar.style.cssText = `position:absolute;left:0;right:0;${side}:0;height:${inset}%;background:#08090c;pointer-events:none`;
+      curtain.append(bar);
+    }
+  }
+}
+
+function clearPicture(sheet) {
+  sheet.querySelectorAll("[data-closing-shot],[data-scope]").forEach(node => node.remove());
+  sheet.style.background = "var(--paper,#090914)";
+}
+
 // One dark sheet sits between the game, the menu and every scene, so loading
 // screens and half-built rooms never show through a cut.
 export async function raiseCurtain() {
   revision++;
   limitHold();
   if (curtain) {
+    clearPicture(curtain);
     curtain.style.pointerEvents = "";
     if (curtain.style.opacity !== "1") {
       curtain.style.transition = `opacity ${FADE_IN}ms ease-in`;
@@ -60,7 +100,19 @@ export async function lowerCurtain() {
   // Give the picture underneath a frame before showing it.
   await wait(60);
   if (request !== revision) return;
-  sheet.style.opacity = "0";
+  const picture = sheet.querySelector("[data-closing-shot]");
+  if (picture) {
+    sheet.style.background = "transparent";
+    const note = sheet.querySelector("span");
+    note.style.transition = "none";
+    note.style.opacity = "0";
+    picture.style.transition = `opacity ${FADE_OUT}ms ease-out`;
+    picture.style.opacity = "0";
+    for (const bar of sheet.querySelectorAll("[data-scope]")) {
+      bar.style.transition = `transform ${FADE_OUT}ms ease-in-out`;
+      bar.style.transform = bar.dataset.scope === "top" ? "translateY(-100%)" : "translateY(100%)";
+    }
+  } else sheet.style.opacity = "0";
   await wait(FADE_OUT);
   if (request !== revision) return;
   sheet.remove();
@@ -69,16 +121,19 @@ export async function lowerCurtain() {
 
 /**
  * @param {Parameters<typeof import("../ui/cupScene.js").playCupScene>[0]} cue
- * @param {{hold?:boolean,[key:string]:any}} [options] `hold` leaves the curtain up. Call lowerCurtain() once the next view is ready.
+ * @param {{hold?:boolean,gameplay?:boolean,[key:string]:any}} [options] `hold` leaves the curtain up. Call lowerCurtain() once the next view is ready.
  */
-export async function showCupScene(cue, { hold = false, ...context } = {}) {
+export async function showCupScene(cue, { hold = false, gameplay = false, ...context } = {}) {
   if (current) return;
   const controller = new AbortController();
   current = controller;
   try {
     const [{ playCupScene }] = await Promise.all([import("../ui/cupScene.js"), raiseCurtain()]);
     clearTimeout(holdTimer);
-    if (!controller.signal.aborted) await playCupScene(cue, { ...context, signal: controller.signal });
+    if (!controller.signal.aborted) await playCupScene(cue, {
+      ...context, signal: controller.signal,
+      ...(hold && gameplay ? { onHandoff: carryPicture } : {}),
+    });
   } catch (error) {
     console.warn("[Shift Cups] Skipped a scene that could not play", error);
   } finally {

@@ -82,7 +82,7 @@ function build(kit,{replay,reducedMotion}){
       // away as the lift shuts. The press holds still throughout.
       rim.color.setHex(hall.visible?0xffb35e:0x95eeff);
       rim.position.set(.26,3.42,s.roof?2:hall.visible?-5.14:1.82);
-      rim.intensity=pass<3?0:s.roof?s.elevator.lightning*76:hall.visible?10*s.elevator.doorOpen:9;
+      rim.intensity=pass<3?0:s.roof?s.elevator.lightning*76:hall.visible?14*s.elevator.doorOpen:9;
     }
   };
 }

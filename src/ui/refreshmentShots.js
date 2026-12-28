@@ -24,7 +24,7 @@ export function directRefreshments(steady=false,flashes=true){
     }
   }
   track("door",[0,.86,1]);
-  track("push",[.48,3.52,1]);
+  track("push",[1.05,2.32,1]);
   track("pride",[.76,.48,.085],[1.48,.34,0],[2.52,.42,.095],[3.4,.52,0]);
   track("leave",[4,2.31,5.08]);
   track("serve",[5,2.91,8.15]);
@@ -47,7 +47,7 @@ export function directRefreshments(steady=false,flashes=true){
     if(t>=4)camera=[-.55,1.51,-.59,-3.48,1.21,-.65,32];
     if(t>=4.43)camera=[-3.97,1.95,-2.38,-.68,1.25,-1.3,43];
     if(t>=6.8)camera=[-.82,1.34,-1.04,.48,1.19,-1.06,27];
-    if(!steady&&t>=6.8&&t<8)camera=creep(camera,(t-6.8)/.84,.086);
+    if(!steady&&t>=6.8&&t<8)camera=creep(camera,(t-6.8)/.67,.072);
     if(t>=8)camera=[-.45,1.52,-.24,-3.38,1.25,-.65,29];
     if(t>=8.78)camera=[-.68,1.43,-.97,2.17,1.32,-.34,31];
     if(t>=9.69)camera=[.43,1.58,.34,2.1,1.41,.44,33];

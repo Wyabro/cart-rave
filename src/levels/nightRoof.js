@@ -311,5 +311,5 @@ export function lightNightRoof(kit, renderer) {
       if (!kit.signal.aborted) console.warn("Night Shift sky unavailable", error);
     }));
   }
-  return { spotlight, strobeLight, skyAt: t => weather?.update(t * 1000) };
+  return { spotlight, strobeLight, key, cabLight, skyAt: t => weather?.update(t * 1000) };
 }

@@ -214,7 +214,8 @@ export function createLate(canvas,context={},pass=8){
     displays[0].visible=s.tick<.5;displays[1].visible=!displays[0].visible;
     slip.material.map.repeat.y=s.feed;slip.material.map.offset.y=1-s.feed;
     paper.scale.y=Math.max(.001,s.feed);
-    key.intensity=pass>=3?4.3-1.85*s.sink:0;
+    // A dim pool remains around the clock when the security head turns.
+    key.intensity=pass>=3?4.3-1.43*s.sink-.42*s.turn:0;
     light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?2.65+.65*s.feed:0;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);

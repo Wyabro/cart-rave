@@ -16,7 +16,7 @@ export function directLate(steady=false){
     tl.fromTo(c,{[k]:0},{[k]:1,duration,ease,immediateRender:false},start);
   }
   track("drop",0,.51,"power2.in");track("rock",.51,.72);
-  track("pan",1.85,2.15);track("feed",4.04,.87);
+  track("pan",1.85,1.54);track("feed",4.04,.87);
   track("look",6.21,.41);track("sink",7.11,.71);track("tick",8.82,.078);
   track("turn",9.37,.53,"power2.inOut");track("shine",0,1.79);
   // Kevin rolls back first. Only the basket takes a second to catch up.
@@ -32,7 +32,7 @@ export function directLate(steady=false){
       focus=[2.44,.38,5];
     }
     if(t>=4){camera=[-2.31,1.52,1.56,-2.21,1.316,-.08,37];focus=[1.44,.28,5];}
-    if(t>=5.84){camera=creep([-3.25,1.82,3.84,-3.52,1.68,-.47,42],steady?0:(t-5.84)/2.16);focus=[3.15,.81,5];}
+    if(t>=5.84){camera=creep([-3.25,1.82,3.84,-3.52,1.68,-.47,42],steady?0:(t-5.84)/.77,.045);focus=[3.15,.81,5];}
     // Cut in on the last second he thinks he's safe. He drifts away
     // from us and smiles just before the minute flips.
     if(t>=6.79){camera=[-3.91,1.49,1.92,-3.57,1.23,-.16,33];focus=[1.98,.46,5];}

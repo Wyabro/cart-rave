@@ -103,7 +103,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     plaque(kit, cast.player.body, 0, .23, .994, 1.16, .23, [cupPlayerName()], "#162945", "#ffedb7", 0, .15);
   }
   world.background = new T.Color(0x0b1630);
-  const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
+  const { spotlight, strobeLight, key, cabLight, skyAt } = lightNightRoof(kit, renderer);
 
   // The checkpoint lamp illuminates evidence or the inspection lane, even
   // across reverse angles. Keep the key's shadow when the lamp cuts out.
@@ -114,7 +114,11 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   spotlight.shadow.normalBias = .018;
   spotlight.shadow.bias = -.00035;
   own(spotlight.shadow);
-  if (id === "lockdown") strobeLight.position.set(1.4, 2.55, .45);
+  if (id === "lockdown") {
+    spotlight.position.set(-.15, 3.65, -.68);
+    spotlight.angle = .39;
+    strobeLight.position.set(1.4, 2.55, .45);
+  }
 
   const length = motion.length;
   const props = propNames.filter(name => name !== "barrier").map(name => {
@@ -176,13 +180,19 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const beacon = Boolean(s.alarm);
     greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0, still: steady, steady });
     earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm, beacon, sweep: !beacon, still: steady, steady });
-    checkpoint.pose({ t: lampTime, barrier: s.barrier ?? 0, alarm: s.alarm, beacon, still: steady, steady });
+    checkpoint.pose({ t: lampTime, barrier: Math.min(1, s.barrier ?? 0), alarm: s.alarm, beacon, still: steady, steady });
     for (const prop of props) prop.pose(s);
 
     const [x, y, z, a, b, d, fov] = s.camera;
-    const blackout = id === "lockdown" ? s.red : 0;
-    spotlight.intensity = 61*(1-blackout);
-    strobeLight.intensity = 24*s.alarm + 18*blackout;
+    if (id === "lockdown") {
+      spotlight.intensity = 14*(1-s.powerLoss);
+      cabLight.intensity = 31*(1-s.powerLoss);
+      key.intensity = 2.1-1.48*s.powerLoss;
+      strobeLight.intensity = 27*s.alarm + 26*s.red;
+    } else {
+      spotlight.intensity = 61;
+      strobeLight.intensity = 24*s.alarm;
+    }
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
     camera.aspect = shotAspect(w, h, camera.aspect);

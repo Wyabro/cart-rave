@@ -215,8 +215,9 @@ function build({world,box,group,cast,pass,own,signal}){
       ceiling.castShadow=false;
       // Follow Kevin's gaze from the coffee to the name sticker.
       if(pass>=3){
-        wash.intensity=9-4*s.focus;
-        aisle.intensity=5+4*s.focus;
+        // Let the machine light die away as the sticker comes into focus.
+        wash.intensity=9-5.5*s.focus;
+        aisle.intensity=5+5.5*s.focus;
       }
       for(const [i,wisp] of steam.entries()){
         const phase=i*2.4+(s.steady?0:s.t*4);

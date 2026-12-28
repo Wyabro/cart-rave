@@ -192,6 +192,21 @@ describe("Chapter 2 scenes", () => {
     for (const item of owned) item.dispose();
   });
 
+  it("trips the contactor, kills both lamps and powers the warning circuit before the barrier drops", () => {
+    for (const steady of [true, false]) {
+      const dir = directNight("lockdown", steady, !steady, steady);
+      try {
+        const read = dir.renderAt;
+        expect(read(10.32)).toMatchObject({ trip: 0, powerLoss: 0, red: 0 });
+        expect(read(10.58)).toMatchObject({ trip: 1, powerLoss: .54, red: 0 });
+        expect(read(10.79)).toMatchObject({ trip: 1, powerLoss: 1, red: 0 });
+        expect(read(11)).toMatchObject({ powerLoss: 1, red: 1, barrier: 0 });
+        if (steady) expect(read(13).alarm).toBe(.5);
+        expect(read(10.32)).toMatchObject({ trip: 0, powerLoss: 0, red: 0 });
+      } finally { dir.dispose(); }
+    }
+  });
+
   it("shows Greg approaching before the gate shuts and hits the rail on all three cues", () => {
     const dir = directNight("lockdown");
     try {

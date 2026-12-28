@@ -402,3 +402,59 @@ it("stops an existing sound mix before creating a replacement on visible visibil
     hidden.mockRestore();
   }
 });
+
+// Real beat tables and player lifecycle, with rendering and the audio device
+// mocked so the same interruptions can be checked on every cut in CI.
+const campaignCuts = [
+  "opening","expression","principle","award","road","travel","refreshments","gary",
+  "refrigeration","loss","victory","late","zeroTolerance","enhance","binder",
+  "motionSensor","stakeout","lockdown","arrest","codeBrown","earlLoss","earlVictory","paperTrail",
+];
+const playable = new Set(["principle","award","road","travel","refreshments","gary","refrigeration",
+  "enhance","binder","motionSensor","stakeout","lockdown","arrest","codeBrown"]);
+for (const scene of campaignCuts) {
+  it.each(["complete","early","middle","final","context"])("%s exit for "+scene, async exit => {
+    const onHandoff = vi.fn();
+    const args = { rank:2, levelId:"rooftop", phase:3, losses:1, ...(playable.has(scene)?{onHandoff}:{}) };
+    const shots = cupShots(scene, { ...args, imitation:5, complaints:4 });
+    const seconds = shots.reduce((sum,s) => sum+s.duration,0);
+    const finished = vi.fn();
+    const done = playCupScene(scene,args).then(finished);
+    const node = dialog();
+    expect(node).toBeTruthy();
+    if (exit !== "early") {
+      await advance(0);
+      if (exit === "complete") {
+        const hidden = vi.spyOn(document,"hidden","get");
+        try {
+          hidden.mockReturnValue(true);
+          document.dispatchEvent(new Event("visibilitychange"));
+          const draws = view.render.mock.calls.length;
+          await advance(750);
+          expect(view.render).toHaveBeenCalledTimes(draws);
+          hidden.mockReturnValue(false);
+          document.dispatchEvent(new Event("visibilitychange"));
+        } finally { hidden.mockRestore(); }
+      }
+      const target = exit === "complete" ? seconds+shots.length+2 : seconds*.5;
+      for (let t=0; dialog() && t<target; t+=.2) {
+        if (exit === "final" && node.dataset.shot === shots.at(-1).id) break;
+        await advance(200);
+      }
+      if (exit === "final") {
+        for (let n=0; dialog() && node.dataset.shot !== shots.at(-1).id && n<500; n++) await advance(100);
+        expect(dialog()?.dataset.shot).toBe(shots.at(-1).id);
+      }
+    }
+    if (exit === "complete") expect(dialog()).toBeNull();
+    else if (exit === "context") node.querySelector("canvas").dispatchEvent(new Event("webglcontextlost"));
+    else { expect(dialog()).toBe(node); key("Escape"); }
+    await done;
+    node.dispatchEvent(new Event("close"));
+    expect(finished).toHaveBeenCalledOnce();
+    expect(view.dispose).toHaveBeenCalledOnce();
+    expect(dialog()).toBeNull();
+    expect(onHandoff).toHaveBeenCalledTimes(exit === "complete" && playable.has(scene) ? 1 : 0);
+    if (onHandoff.mock.calls.length) expect(sound.stop).toHaveBeenLastCalledWith(true);
+  });
+}

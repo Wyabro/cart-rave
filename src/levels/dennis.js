@@ -37,7 +37,7 @@ function build(kit){
       lamp.position.set(-.65,3.54,1.7);lamp.intensity=13;
     },
     poses(s){
-      return {gary:[-2,s.z,Math.PI,s.pride+s.shock+s.recoil],
+      return {gary:[-2,s.z,Math.PI,s.pride+s.shock+s.recoil-.032*s.bend],
         kevin:[-1.23+.19*s.nudge,3.88-.26*s.nudge+s.escape,-.16-.22*s.nudge-s.accuse,s.chew*.034-s.gulp*.093-s.flinch],
         player:[1.1,3.75,0,s.down-.62*s.flinch],wayne:[-4,2.95,-.32,0],karen:[4.04,3.75,.19,0]};
     },
@@ -67,7 +67,7 @@ function build(kit){
       peel.scale.set(1,1-.23*s.push,1);
       if(act)act(s);
       else halves.forEach((part,i)=>part.rotation.z=(i?1:-1)*s.break);
-      cast.gary.body.scale.x=1-s.bend*.038;
+      // The basket tips against the bending prop. Its steel frame stays rigid.
       const gary=s.t<5.48||s.t>=9&&s.t<13||s.t>=18;
       rim.position.set(gary?-2.54:.31,2.8,1.47);
       const snack=s.t>=5.48&&s.t<9;
