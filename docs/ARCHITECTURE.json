@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-27T23:34:30.052Z",
-    "commit": "09c3f6d0"
+    "at": "2026-12-28T00:38:27.741Z",
+    "commit": "c26dd2bc"
   },
-  "source_digest": "6ed99e6e",
+  "source_digest": "be652afd",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -104,6 +104,7 @@
       ],
       "files": [
         "src/directives/directiveEngine.js",
+        "src/directives/directiveModifiers.js",
         "src/directives/directives.js",
         "src/gameContext.js",
         "src/gameFlow.js",
@@ -140,7 +141,7 @@
         "src/utils/frameLimit.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 36,
+      "file_count": 37,
       "edges": [
         {
           "to": "physics-simulation",
@@ -1522,7 +1523,7 @@
       {
         "title": "Tech Debt",
         "counts": {
-          "Medium": 3,
+          "Medium": 2,
           "Low": 5
         },
         "rows": [
@@ -1538,13 +1539,6 @@
             "id": "SHADOW-HAZARD-SEAM-1",
             "item": "Pre-build contact-shadow hazard API",
             "notes": "**Filed 08-04** when MAIN-1 cut the infeasible C2 hoist. Player bug closed by SHADOW-ORDER-1 (`6560552` — explicit hazards at cluster create). Seam remains: `setContactShadowHazards` still runs after `loadLevel` (`src/orchestration/levelOrchestration.js → applyLoadedLevelSideEffects`); `levelHazards` is **output** of the builder, so “hoist before builder returns” is circular. Closing generically needs static/pre-build hazard data (or keep the per-cluster explicit-passing pattern). **Not** a MAIN-1 lever — level-module design. Trigger: next arena that grounds outboard props during construction without an explicit hazards override.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "id": "DIR-1",
-            "item": "Directive modifiers without mutating `CONFIG`",
-            "notes": "",
             "ship1": null
           },
           {
@@ -1723,7 +1717,7 @@
       },
       {
         "topic": "Big `config.js` knob table",
-        "why": "Fine if knobs stay centralized; DIR-1 stops mid-round mutation."
+        "why": "Keep base tuning centralized. Directives apply multipliers when reading it."
       }
     ]
   },

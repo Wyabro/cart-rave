@@ -4,6 +4,9 @@ import { getCurrentLevelId } from "../../src/levels/levelManager.js";
 import { resetRoundToLobby, setRoundPhase } from "../../src/stores/gameStore.js";
 import { play } from "../../scripts/replay/play.mjs";
 import { decode } from "../../scripts/replay/tape.mjs";
+import { CONFIG } from "../../src/config.js";
+import { getEffectiveMaxSpeed } from "../../src/directives/directiveModifiers.js";
+import { getRapierBuild } from "../../src/physics/rapierInstance.js";
 
 class PropCollider {
   handle = Number.MIN_VALUE;
@@ -30,6 +33,24 @@ afterEach(() => {
   resetRoundToLobby();
   delete window.replayRequest;
   delete window.replay01;
+});
+
+it("plays taped directive factors on each step and clears them after a failed replay", () => {
+  const base = CONFIG.driving.maxSpeed;
+  const frame = { delta: [], ops: [], scores: {}, remote: [], poses: [] };
+  const rush = { ...frame, modifiers: [null, null, null, null, 1.12, 1.25, 1.08] };
+  const tape = {
+    format: 6, variant: getRapierBuild(), version: "test", dt: 1 / 60,
+    snapshot: [], roster: [], npcs: [], frames: [rush, frame, rush],
+  };
+  const speeds = [];
+  expect(() => play(() => {
+    expect(CONFIG.driving.maxSpeed).toBe(base);
+    speeds.push(getEffectiveMaxSpeed());
+    if (speeds.length === 3) throw Error("aborted replay");
+  }, { dt: tape.dt, callbacks: {} }, tape, {})).toThrow("aborted replay");
+  expect(speeds).toEqual([base * 1.12, base, base * 1.12]);
+  expect(getEffectiveMaxSpeed()).toBe(base);
 });
 
 it("round-trips a spill and the same collider's reset between ticks in call order", async () => {

@@ -9,12 +9,13 @@
  * Authority & sync:
  *   - The HOST owns scheduling and picks directives. On fire it broadcasts a one-shot
  *     MSG.directive over the DataChannel (same pattern as MSG.spill); every peer applies
- *     the identical CONFIG overrides locally and self-expires on its own clock.
+ *     the identical read-side directive modifiers locally (CONFIG is never mutated) and
+ *     self-expires on its own clock.
  *   - KO reward boosts (koRewardMul) apply host-side in buildKOEvent via an injected
  *     dep; the falls[] wire already carries the boosted reward to clients, so scoring
  *     display agrees even at window edges.
  *   - Spill Bonus points are host-only awards through the same addScore path as KOs.
- *   - Host migration: every peer restores active CONFIG mutators; scheduleIdx advances
+ *   - Host migration: every peer resets active directive modifiers; scheduleIdx advances
  *     past due/past slots so the new host cannot re-fire a mid-window directive.
  *     Future slots still fire. Active window is cut short (≤20s by design).
  *
@@ -38,6 +39,7 @@ import { ANNOUNCER_EVENTS } from "../announcer/announcerEvents.js";
 import { getRoundClockNowMs } from "../roundClock.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { DIRECTIVES } from "./directives.js";
+import { setDirectiveModifiers } from "./directiveModifiers.js";
 import { grantLifeCargoForSlot } from "../cargoLoad.js";
 import { resolveRecentRammer } from "../scoring/spillCredit.js";
 
@@ -64,9 +66,6 @@ let deps = null;
 /** @type {{ def: import("./directives.js").DirectiveDef, startedAtMs: number, untilMs: number } | null} */
 let active = null;
 
-/** @type {Array<{ obj: object, key: string, old: number }>} Saved values for restore. */
-let savedValues = [];
-
 /** @type {number[]} This round's jittered fire times, in round-elapsed ms. */
 let fireSchedule = [];
 
@@ -86,9 +85,9 @@ export function initDirectiveEngine(d) {
   deps = d;
   // * Phase-exit safety net that doesn't depend on the rAF tick: when the menu/pause
   // * path freezes the game loop mid-window, updateDirectiveEngine stops running and
-  // * a phase change (quit to lobby, round end) would otherwise leave CONFIG mutated
-  // * until the next running-phase frame. Store subscriptions fire synchronously on
-  // * setState, so this restores base rules even with the loop frozen.
+  // * a phase change (quit to lobby, round end) would otherwise leave directive modifiers
+  // * active until the next running-phase frame. Store subscriptions fire synchronously on
+  // * setState, so this resets base rules even with the loop frozen.
   gameStore.subscribe((state) => {
     if (active && (state.roundPhase !== RoundPhase.RUNNING || state.isSuddenDeath)) {
       restoreActive();
@@ -97,42 +96,14 @@ export function initDirectiveEngine(d) {
 }
 
 /**
- * Resolves a dot-path into CONFIG to its parent object + final key.
- * @param {string} path
- * @returns {{ obj: object, key: string } | null}
- */
-function resolveConfigTarget(path) {
-  const parts = path.split(".");
-  let obj = /** @type {any} */ (CONFIG);
-  for (let i = 0; i < parts.length - 1; i += 1) {
-    obj = obj?.[parts[i]];
-    if (obj == null || typeof obj !== "object") return null;
-  }
-  const key = parts[parts.length - 1];
-  if (typeof obj[key] !== "number") return null;
-  return { obj, key };
-}
-
-/**
- * Applies a directive's overrides and marks it active until `untilMs`.
+ * Applies a directive's read-side multipliers and marks it active until `untilMs`.
+ * Never mutates CONFIG.
  * @param {import("./directives.js").DirectiveDef} def
  * @param {number} nowMs performance.now()
  * @param {number} durationMs
  */
 function applyDirective(def, nowMs, durationMs) {
-  if (active) restoreActive();
-
-  savedValues = [];
-  for (const ov of def.overrides ?? []) {
-    const target = resolveConfigTarget(ov.path);
-    if (!target) {
-      // eslint-disable-next-line no-console
-      console.warn(`[directives] Bad override path "${ov.path}" in ${def.id} — skipped.`);
-      continue;
-    }
-    savedValues.push({ obj: target.obj, key: target.key, old: target.obj[target.key] });
-    target.obj[target.key] = target.obj[target.key] * ov.mul;
-  }
+  setDirectiveModifiers(def.overrides);
 
   active = { def, startedAtMs: nowMs, untilMs: nowMs + durationMs };
   activeView = {
@@ -148,25 +119,22 @@ function applyDirective(def, nowMs, durationMs) {
 }
 
 /**
- * Restores every override of the active directive and clears it. Deliberately silent —
- * the HUD chip draining to zero is the end signal; a PA sign-off read as noise.
+ * Clears the active directive and resets all cached multipliers back to 1. Deliberately
+ * silent — the HUD chip draining to zero is the end signal; a PA sign-off read as noise.
  */
 function restoreActive() {
   if (!active) return;
-  for (const s of savedValues) {
-    s.obj[s.key] = s.old;
-  }
-  savedValues = [];
+  setDirectiveModifiers();
   active = null;
   activeView = null;
 }
 
 /**
- * Host migration: drop any mid-window mutators on every peer immediately.
+ * Host migration: drop any mid-window modifiers on every peer immediately.
  *
  * New host starts a fresh schedule (engine doc + living-store-test-plan). Clients must
- * not keep Flash Sale / Rush Hour / Express Lane CONFIG overrides after the old host
- * dies — host physics would be base rules while non-hosts still predict with mutators
+ * not keep Flash Sale / Rush Hour / Express Lane directive modifiers after the old host
+ * dies — host physics would be base rules while non-hosts still predict with modifiers
  * until their local untilMs (up to ~18s of drive desync). Safe no-op when nothing active.
  */
 export function clearDirectiveOnHostMigration() {
@@ -185,9 +153,9 @@ export function clearDirectiveOnHostMigration() {
 }
 
 /**
- * Drop any active mutator without schedule rewinds — menu return / session teardown.
- * updateDirectiveEngine only restores on non-running while the game loop is ticking;
- * menu frames skip the loop, so Flash Sale etc. would stick in CONFIG until next play.
+ * Drop any active modifier without schedule rewinds — menu return / session teardown.
+ * updateDirectiveEngine only clears on non-running while the game loop is ticking;
+ * menu frames skip the loop, so Flash Sale etc. would stay active until next play.
  */
 export function clearActiveDirective() {
   if (active) restoreActive();
@@ -306,7 +274,7 @@ export function applyRemoteDirective(msg) {
   if (!def || isBlockedByZoneScoring(def)) return;
   if (active?.def.id === def.id) return;
   // * Late/stray packet guard: never apply outside a live running phase (a directive
-  // * landing during Sudden Death or podium would mutate CONFIG with no restore tick).
+  // * landing during Sudden Death or podium would leave modifiers active with no clear tick).
   const state = gameStore.getState();
   if (state.roundPhase !== RoundPhase.RUNNING || state.isSuddenDeath) return;
   const durationMs = typeof msg.durationMs === "number" && msg.durationMs > 0

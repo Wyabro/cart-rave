@@ -1,4 +1,4 @@
-import { play, settings } from "./play.mjs";
+import { play, recordModifiers, settings } from "./play.mjs";
 import { getRoundState } from "../../src/stores/gameStore.js";
 import { CONFIG } from "../../src/config.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
@@ -196,9 +196,7 @@ export function drive(run, args) {
     frame = {
       now: args.now,
       roundNowMs: args.roundNowMs,
-      modifiers: config.map(({ obj, key, base }) =>
-        obj[key] === base ? null : obj[key] / base,
-      ),
+      modifiers: recordModifiers(config),
       spills: {},
       spillOps: {},
       spillState: {},

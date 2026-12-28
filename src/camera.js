@@ -2,7 +2,7 @@
  * Render-only match camera. Each mode produces a position, aim and vertical
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
-import { CONFIG } from "./config.js";
+import { getEffectiveBoostChargeTimeMs } from "./directives/directiveModifiers.js";
 import * as THREE from "three";
 import { advanceArenaIntro, applyIntroCartPose, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
@@ -466,7 +466,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   } else {
     const elapsed = (context.now ?? performance.now()) - localCart?.boostChargeStartedAtMs;
     const charge = localCart?.isChargingBoost && Number.isFinite(elapsed)
-      ? clamp(elapsed / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs, 0, 1) : 0;
+      ? clamp(elapsed / getEffectiveBoostChargeTimeMs(), 0, 1) : 0;
     s.charge = damp(s.charge, charge, 8, dt);
     updateBoostRelease(s, dt, cfg);
   }

@@ -2,7 +2,14 @@
 
 > Historical log. Past entries may still say "Cart Rave" / `next-level` — that is intentional. Living naming rules: [brand.md](../brand.md).
 
-**Last Updated:** December 19, 2026
+**Last Updated:** December 27, 2026
+
+## Local backlog implementation · December 27
+
+Local code checks only. No deployment or human sign-off.
+
+- **DIR-1** — Seven tuning values now read live multipliers. Bot decisions, local and guest physics, training, camera and HUD use the same factors. Recording and playback retain the existing tape order. Tests cover live tuning, replacement, expiry, migration and four replay fixtures.
+
 
 ## Local arena implementation · December 10
 

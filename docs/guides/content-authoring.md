@@ -60,10 +60,9 @@ work. Existing pattern, sunglasses, color, arena, daily, and weekly categories n
 
 1. Add a frozen entry to `src/directives/directives.js` using supported effect fields.
 2. Add its announcer event, subtitle lines, and voice takes.
-3. Test apply/expiry/restore behavior in the directive engine.
-
-Do not add new direct `CONFIG` mutation mechanisms. The deferred DIR-1 modifier-stack work is
-separate from content authoring.
+3. For a new tuning path, register its factor and getter in `src/directives/directiveModifiers.js`.
+   Use the getter for gameplay, prediction and presentation. Leave `CONFIG` at the base tune.
+4. Keep existing override paths in replay order. Test activation, replacement, expiry and replay.
 
 ## Add audio
 

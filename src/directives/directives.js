@@ -1,16 +1,15 @@
 // directives.js — data-driven directive table for "The Living Store".
 // Pure data: no imports, no side effects (mirrors announcerEvents.js). The Store PA
 // periodically issues one of these mini-mutators; directiveEngine.js arbitrates
-// scheduling, applies the temporary CONFIG overrides, and restores them on expiry.
+// scheduling and loads the temporary read-side multipliers into directiveModifiers.js
+// without mutating CONFIG.
 
 /**
- * A single temporary CONFIG mutation. `path` is a dot-path into CONFIG (flat-alias
- * space, e.g. "ramming.strength"); the engine multiplies the current value by `mul`
- * for the directive window and restores the saved value afterward — multipliers keep
- * directives robust to future base-tuning changes.
+ * A temporary multiplier for a path supported by directiveModifiers.js.
+ * The order of these paths in the table is also the replay tape order.
  * @typedef {object} DirectiveOverride
- * @property {string} path Dot-path into CONFIG.
- * @property {number} mul Multiplier applied to the value at `path`.
+ * @property {string} path Dot-path identifying a tunable CONFIG value.
+ * @property {number} mul Multiplier applied when reading the value at `path`.
  */
 
 /**
@@ -22,7 +21,7 @@
  *   replaced; it is display-only and nothing reads it but the HUD.
  * @property {string} announceEvent Announcer event id fired when the directive starts.
  * @property {number} weight Relative pick weight (higher = more common).
- * @property {ReadonlyArray<DirectiveOverride>} [overrides] Temporary CONFIG mutations for the window.
+ * @property {ReadonlyArray<DirectiveOverride>} [overrides] Temporary read-side multipliers for the window.
  * @property {number} [koRewardMul] KO reward.total multiplier while active (host-applied
  *   in buildKOEvent via deps; the falls[] wire carries the boosted reward to clients).
  * @property {number} [spillBonusPoints] Points the host awards a rammer whose hit
