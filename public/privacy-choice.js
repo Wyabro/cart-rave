@@ -12,9 +12,9 @@
   }
   try {
     off = localStorage.getItem("cartRaveAnalytics") === "off";
-    status.textContent = off ? "Analytics is off in this browser." : "Analytics is on by default in this browser.";
+    status.textContent = off ? "Analytics is off on this device." : "Analytics is on by default on this device.";
   } catch {
-    status.textContent = "Browser storage is blocked. You can still return to the game with analytics off for that visit.";
+    status.textContent = "Local storage is blocked. You can still return to the game with analytics off for that visit.";
   }
   render();
   button.disabled = false;

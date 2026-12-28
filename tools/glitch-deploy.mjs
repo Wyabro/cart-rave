@@ -6,8 +6,8 @@
  *   GLITCH_DEPLOY_TOKEN      required — gl_deploy_* token (never commit).
  *                            Shell wins; else a line in .env.local / .dev.vars / .env
  *                            (same pattern as ERROR_LOG_TOKEN).
- *   GLITCH_VERSION           optional — default GLITCH_GAME_VERSION from glitchConfig.js
- *   GLITCH_BUILD_TYPE        optional — production|playtest|demo (default from glitchConfig)
+ *   GLITCH_VERSION           optional — default 0.8.6
+ *   GLITCH_BUILD_TYPE        optional — production|playtest|demo (default playtest)
  *   GLITCH_RESUME_BUILD_ID   optional — skip upload; poll this GameBuild id until ready/failed
  *
  * New builds self-activate when ProcessGameDeploymentJob finishes.
@@ -24,7 +24,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { GLITCH_BUILD_TYPE, GLITCH_GAME_VERSION } from "../src/analytics/glitchConfig.js";
+
+// Historical upload defaults stay in tooling, outside the game bundle.
+const GLITCH_GAME_VERSION = "0.8.6";
+const GLITCH_BUILD_TYPE = "playtest";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -67,7 +70,6 @@ if (!token) {
   console.error("[glitch:deploy] Missing GLITCH_DEPLOY_TOKEN (gl_deploy_*).");
   console.error("→ Add GLITCH_DEPLOY_TOKEN=gl_deploy_... to .env.local (gitignored).");
   console.error("→ Mint it once: glitch.fun → Developers Dashboard → Distribution → Cart Clash → Setup with AI → distribution token.");
-  console.error("→ Do not use VITE_GLITCH_TITLE_TOKEN. That is the browser title token.");
   process.exit(1);
 }
 if (!["production", "playtest", "demo"].includes(buildType)) {

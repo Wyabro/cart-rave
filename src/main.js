@@ -1326,7 +1326,6 @@ async function main() {
         : null;
       return Boolean(cart?.body && cart.body.isEnabled());
     },
-    getQuickplayHops: () => getNetcode()?.getQuickplayHopCount() ?? 0,
   });
 
   // * VFX-1: live black-frame flicker monitor on real hardware (?blackmon=1). Opt-in,

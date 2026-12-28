@@ -8,8 +8,7 @@
   <meta name="theme-color" content="#0a0014">
   <title>Cart Clash - Shopping Cart Arena Brawler</title>
   <!-- One public canonical site: the apex cartclash.lol. The same Worker also serves
-       www.cartclash.lol and cart-rave.wyabro.workers.dev, and Glitch ships a festival
-       copy — every twin consolidates here; none should index on its own. -->
+       www.cartclash.lol and cart-rave.wyabro.workers.dev, which share this canonical URL. -->
   <link rel="canonical" href="https://cartclash.lol/">
 
   <!-- Social link previews (invite links are the core sharing loop) -->
@@ -51,28 +50,6 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <!-- Optional analytics: enabled by default; all providers respect the saved opt-out. -->
-  <script id="cc-analytics-loader">
-    (function () {
-      if (location.protocol === "app:" || window.__cartClashDesktop?.runtime === "electron") return; // Website trackers stay off the desktop build.
-      try {
-        var q = new URLSearchParams(location.search).get("analytics");
-        if (q === "off" || q === "0" || q === "false") return;
-        if (localStorage.getItem("cartRaveAnalytics") === "off") return;
-      } catch (e) { /* private mode / blocked storage — still load */ }
-      var cf = document.createElement("script");
-      cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
-      cf.async = true;
-      cf.setAttribute("data-cf-beacon", '{"token":"a70a717112504e64abbf43758adf2fa0"}');
-      document.head.appendChild(cf);
-      var s = document.createElement("script");
-      s.src = "https://api.glitch.fun/js/game-analytics.js";
-      s.async = true;
-      s.setAttribute("data-title-id", "bf9f27c8-27be-4996-a3f0-cc4dc68ad2bb");
-      s.setAttribute("data-tracking-token", "cb1a128342efd80bbd391b085aa17ec6de4fbf01bba2834dbc2b9e684f94888c");
-      document.head.appendChild(s);
-    })();
-  </script>
   <script>
     (function() {
       // * (2026-07 audit) The old 2.5s HTMLAudio menu-music "cache warm" probe was removed:

@@ -101,6 +101,13 @@ export function formatSummary(summary) {
     lines.push("window: (no data yet — empty DO or zero rows)");
   }
   lines.push(`sessions=${s.sessions ?? 0}  clients=${s.clients ?? 0}`);
+  if (Array.isArray(s.startsByRuntime) && s.startsByRuntime.length) {
+    for (const row of s.startsByRuntime) {
+      const rate = row.samplePercent == null ? "unknown" : row.samplePercent + "%";
+      lines.push(`runtime=${row.runtime}  sample=${rate}  sessionStarts=${row.n}`);
+    }
+    lines.push("Counts cover recorded sessions only. Errors are reported independently.");
+  }
   if (s.avgSessionMs != null) lines.push(`avgSessionMs=${s.avgSessionMs}`);
   const ret = s.returningSessions && typeof s.returningSessions === "object"
     ? /** @type {Record<string, unknown>} */ (s.returningSessions)
@@ -246,7 +253,8 @@ Exit: 0 ok · 2 missing token · 1 HTTP/other failure`);
           if (p.country || p.region) {
             extra += `  geo=${p.country ?? "?"}${p.region ? `-${p.region}` : ""}`;
           }
-          if (p.pageHost) extra += `  host=${p.pageHost}`;
+          if (p.runtime) extra += `  runtime=${p.runtime}`;
+          if (p.samplePercent != null) extra += `  sample=${p.samplePercent}%`;
           if (p.ttFirstMatchMs != null) extra += `  ttFirst=${p.ttFirstMatchMs}`;
           if (p.returning != null) extra += `  ret=${p.returning}`;
         }

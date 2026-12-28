@@ -75,7 +75,7 @@ npm run ship:glitch
 
 Poll the returned build id until `ready`. Do not PUT `{ "status": "ready" }` while the job is `processing`. Interrupted wait: `$env:GLITCH_RESUME_BUILD_ID = "<id>"; npm run ship:glitch` (still needs the deploy token; skips re-upload).
 
-Version defaults to `GLITCH_GAME_VERSION` in `src/analytics/glitchConfig.js`. Override with `GLITCH_VERSION` if needed.
+Version defaults to `GLITCH_GAME_VERSION` in `tools/glitch-deploy.mjs`. Override with `GLITCH_VERSION` if needed.
 
 ## Chat → command
 

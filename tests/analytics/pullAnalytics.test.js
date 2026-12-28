@@ -50,6 +50,15 @@ describe("formatSummary null-guards window", () => {
     expect(text).toContain("sessions=0");
   });
 
+  it("labels sampled desktop and historical sessions without projecting counts", () => {
+    const text = formatSummary({ startsByRuntime: [
+      { runtime: "desktop", samplePercent: 5, n: 12 },
+      { runtime: "unknown", samplePercent: null, n: 4 },
+    ] });
+    expect(text).toContain("runtime=desktop  sample=5%  sessionStarts=12");
+    expect(text).toContain("runtime=unknown  sample=unknown  sessionStarts=4");
+  });
+
   it("prints window when present", () => {
     const text = formatSummary({
       window: { rows: 3, oldest: 1, newest: 9 },

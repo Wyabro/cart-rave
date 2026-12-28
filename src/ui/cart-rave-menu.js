@@ -53,7 +53,6 @@ import { getRoundState } from "../stores/gameStore.js";
 import { setMenuBrowseLevel, scheduleMenuLevelPreview } from "../levels/levelManager.js";
 import { setInputMode, updateControlsPanelUI, getInputMode, onInputModeChange } from "../input.js";
 import { readBuildInfo } from "../utils/buildInfo.js";
-import { trackGlitchEvent } from "../analytics/analytics.js";
 import {
   PLAYING_COUNT_PATH,
   PLAYING_COUNT_POLL_MS,
@@ -1934,13 +1933,6 @@ import { getDesktopBridge, isDesktopRuntime } from "../utils/desktopBridge.js";
         const status = getLevelUnlockStatus(pagerLevelId());
         showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`);
         return;
-      }
-      // * Glitch festival custom action (optional Step 2) — menu CTAs are the wishlist-equivalent.
-      if (action) {
-        trackGlitchEvent("engagement", "menu_click", {
-          action: String(action),
-          location: "main_menu",
-        });
       }
       window.dispatchEvent(new CustomEvent('cartrave:menu', {
         detail: { action }

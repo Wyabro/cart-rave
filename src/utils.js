@@ -130,13 +130,16 @@ export function emissiveRefHexForNeonHex(hex) {
 }
 
 import { isTouchLikeDevice } from "./utils/device.js";
+import { isDesktopRuntime } from "./utils/desktopBridge.js";
 
 /**
- * Detects touch-first mobile/tablet devices (coarse pointer, narrow viewport).
+ * Use a virtual controller only in touch-first browsers. A Steam Deck can
+ * report a coarse pointer even when the player is using its gamepad.
  * @returns {boolean}
  */
 export function isTouchDevice() {
-  return isTouchLikeDevice();
+  // The embedded training frame can share app:// without a preload bridge.
+  return !isDesktopRuntime() && globalThis.location?.protocol !== "app:" && isTouchLikeDevice();
 }
 
 /**
