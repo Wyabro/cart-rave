@@ -10,7 +10,7 @@ import { playRamSurge, playSfx } from "../audioManager.js";
 import { playCheckoutBell, playRadioSquelch, playSecurityTone } from "../sfxSynth.js";
 import { headingYawFromQuat } from "../physics/cartHeading.js";
 
-const TICK = 1/60, RAYS = 30, RINGS = 5;
+const TICK = 1/60, RAYS = 30, RINGS = 5, CAMERA_SIZE = 1.5;
 const calm = new THREE.Color(0xffe2a6), sharp = new THREE.Color(0xff2a22), cool = new THREE.Color(0xbfe0ff);
 
 function sound(cue) {
@@ -39,6 +39,24 @@ function hintFor(fight) {
     return level === 2 ? "Ram both cameras. Earl can break them too, if he’s chasing you." : "The cameras do his looking for him.";
   }
   return level === 2 ? "Slip between the lights and ram him off the roof. Every hit knocks him farther." : "Four lights. Four gaps.";
+}
+
+// The job in a few words, on screen from the first second of each phase.
+export function goalFor(fight) {
+  if (fight.phase === 3) return "Knock him off the roof";
+  if (fight.phase === 1) return `Ram him from the dark · ${fight.level.strikes-fight.strikes}/${fight.level.strikes}`;
+  const broken = fight.cameras.filter(c => c.broken).length, all = fight.cameras.length;
+  return broken < all ? `Smash the security cameras · ${broken}/${all}` : "Cameras down. Ram him from the dark";
+}
+
+/** The nearest camera still standing. The arrows point there, not at him. */
+export function nextCamera(fight, p) {
+  let best = null, near = Infinity;
+  if (fight.phase === 2) for (const c of fight.cameras) {
+    const d = Math.hypot(c.x-p.x, c.z-p.z);
+    if (!c.broken && d < near) { near = d; best = c; }
+  }
+  return best;
 }
 
 // A flat patch of light. Its edge stops where a stage blocks it.
@@ -106,7 +124,7 @@ function makeShaft(parent, shape, material) {
 
 export function createEarlDisplay(scene, cart, hero = null) {
   const mesh = cart.mesh;
-  const hud = createBossHud("OFFICER EARL", phase => EARL_PHASES[phase].name, hintFor);
+  const hud = createBossHud("OFFICER EARL", phase => EARL_PHASES[phase].name, hintFor, { goalFor, targetFor:nextCamera });
   const effects = new THREE.Group();
   effects.name = "Unauthorized Break";
   scene.add(effects);
@@ -130,16 +148,25 @@ export function createEarlDisplay(scene, cart, hero = null) {
   cone.setAttribute("color", new THREE.BufferAttribute(glow, 4));
   const lamps = Array.from({ length:4 }, () => ({ pool:makePool(effects, light), shaft:makeShaft(effects, cone, haze) }));
 
+  const puff = softPuff();
   const cameras = CAMERA_SPOTS.map(spot => {
     const model = createSecurityCamera(tools.kit);
     model.root.position.set(spot.x, 0, spot.z);
     model.root.visible = false;
     effects.add(model.root);
-    return { ...model, spot, pool:makePool(effects, light), shaft:makeShaft(effects, cone, haze), broke:0 };
+    return { ...model, spot, pool:makePool(effects, light), shaft:makeShaft(effects, cone, haze), record:recordLamp(), broke:0 };
   });
-  const puff = softPuff();
   const flareSkin = new THREE.SpriteMaterial({ map:puff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending });
   const flares = [amberFlare(), amberFlare()];
+  // The red light every camera has, seen across the roof and through the stages.
+  function recordLamp() {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:puff, color:0xff2433, transparent:true, depthTest:false, depthWrite:false, blending:THREE.AdditiveBlending,
+    }));
+    sprite.visible = false;
+    effects.add(sprite);
+    return sprite;
+  }
   function amberFlare() {
     const sprite = new THREE.Sprite(flareSkin.clone());
     sprite.visible = false;
@@ -201,6 +228,7 @@ export function createEarlDisplay(scene, cart, hero = null) {
     for (let i=0; i<cameras.length; i++) {
       const c = cameras[i], live = state.cameras[i];
       c.root.visible = !!live;
+      c.record.visible = !!live && !live.broken;
       if (!live || live.broken) {
         c.pool.mesh.visible = c.shaft.mesh.visible = false;
         if (live) topple(c, live, dt, gentle);
@@ -210,12 +238,15 @@ export function createEarlDisplay(scene, cart, hero = null) {
       const rise = THREE.MathUtils.clamp((time-live.at)/.7, 0, 1);
       c.root.position.set(live.x, 0, live.z);
       c.root.rotation.set(0,0,0);
-      c.root.scale.setScalar(Math.max(.01, 1.15*(1-(1-rise)**3)));
+      c.root.scale.setScalar(Math.max(.01, CAMERA_SIZE*(1-(1-rise)**3)));
+      c.record.position.set(live.x, 3.35*CAMERA_SIZE, live.z);
+      c.record.scale.setScalar(4.6*rise);
+      c.record.material.opacity = flashes && !gentle ? .55+.45*(Math.sin(time*5) > 0 ? 1 : 0) : .9;
       c.head.rotation.set(-.32, live.yaw, 0, "YXZ");
       const ready = time-live.at > 1.2 ? 1 : 0;
       const red = tint.copy(cool).lerp(sharp, angry ? .8 : THREE.MathUtils.smoothstep(state.exposure, .05, .9));
-      c.pool.update(live, red, .3*ready);
-      c.shaft.update(live, 2.9, red, .13*ready);
+      c.pool.update(live, red, .42*ready);
+      c.shaft.update(live, 2.52*CAMERA_SIZE, red, .17*ready);
     }
 
     // Two beacons at the back of the cart. They only light up for an alarm.
@@ -280,7 +311,7 @@ export function createEarlDisplay(scene, cart, hero = null) {
       pool.mesh.geometry.dispose();
       /** @type {THREE.Material} */ (shaft.mesh.material).dispose();
     }
-    for (const sprite of flares) sprite.material.dispose();
+    for (const sprite of [...flares, ...cameras.map(c => c.record)]) sprite.material.dispose();
     for (const item of [cone, light, haze, puff, flareSkin]) item.dispose();
   }
   void hero;

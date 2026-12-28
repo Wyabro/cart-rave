@@ -10,15 +10,15 @@ import { yawFromQuaternion, wrapAngleRad } from "../physics/cartHeading.js";
 const tuning = {
   easy: {
     strikes: 2, notice: 1.15, range: 15, half: .36, sweep: .7, cruise: 11, chase: 17, wind: 1.2, homing: 0,
-    slam: 6, winded: 2.8, charges: 1, turn: .34, hunch: 13, search: 2.4, stagger: 1.6,
+    slam: 6, winded: 2.8, charges: 1, turn: .34, hunch: 8, hear: 1.5, search: 2.4, stagger: 1.6,
   },
   medium: {
     strikes: 3, notice: .8, range: 17, half: .42, sweep: .95, cruise: 13, chase: 20.5, wind: .95, homing: .22,
-    slam: 7, winded: 2.2, charges: 1, turn: .5, hunch: 9.5, search: 3, stagger: 1.3,
+    slam: 7, winded: 2.2, charges: 1, turn: .5, hunch: 8, hear: 1.5, search: 3, stagger: 1.3,
   },
   hard: {
     strikes: 3, notice: .5, range: 19.5, half: .47, sweep: 1.25, cruise: 15, chase: 23, wind: .72, homing: .6,
-    slam: 11, winded: 1.6, charges: 2, turn: .68, hunch: 7, search: 3.6, stagger: 1,
+    slam: 11, winded: 1.6, charges: 2, turn: .68, hunch: 7, hear: 1.7, search: 3.6, stagger: 1,
   },
 };
 const SOLID_HIT = 7; // closing speed. Leaning on the bumper does not count.
@@ -158,7 +158,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   let carts = null, closing = 0, swing = 0, spin = 0, stop = 0, goal = beat[0], goalUntil = 0;
   let quietSince = 0, lostFor = 0, chain = 0, tippedFor = 0, stuckFor = 0, backUntil = 0;
   let slowRate = 0, slowUntil = 0, hitReady = 0, route = null, routeUntil = 0, halted = false, graceUntil = 1.5;
-  let warned = 0, hits = 0, turnWanted = 0, outburst = 0;
+  let warned = 0, hits = 0, turnWanted = 0, outburst = 0, grudge = false, noise = 0;
   const lastSeen = { x:0, z:0 }, knock = { x:0, z:0, speed:0, until:0 };
   if (phase === 2) deploy();
 
@@ -226,6 +226,11 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     lastSeen.z = p.z;
   }
 
+  // A hit used to send him off to look somewhere else, so a player who kept
+  // ramming never met a charge. Now he comes back at whoever is still in reach.
+  // Get behind a stage, or far away, and he still has to search for you.
+  const inReach = (p, g, d) => d < 26 && d > 5 && p.y < HIGH && pathClear(g,p);
+
   function search(p, seconds = level.search) {
     look(p);
     quietSince = state.time;
@@ -254,6 +259,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     state.openUntil = 0;
     state.exposure = 0;
     state.creditUntil = 0;
+    grudge = false;
     stun(state.phase === 3 ? 1.9 : 1.4);
     move("patrol", 0);
     graceUntil = state.stunUntil + 1.4;
@@ -329,6 +335,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       slowUntil = 0; // Let him slide.
       search(a);
       state.moveUntil = state.stunUntil + level.search;
+      grudge = true;
       if (hits === 1) say("This vehicle is evidence!");
       progress();
       cue("strike");
@@ -341,6 +348,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       stun(level.stagger);
       search(a);
       state.moveUntil = state.stunUntil + level.search;
+      grudge = true;
       cue("strike");
       impact(20, .6);
       say("The cameras saw that.", 1.8);
@@ -352,6 +360,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     // He turns toward the noise. Be somewhere else.
     search(a);
     state.moveUntil = state.stunUntil + level.search;
+    grudge = true;
     say(state.strikes === 1 ? "Watch the antenna!" : "Who's there?", 2);
     cue("strike");
     impact(30, .8);
@@ -531,10 +540,13 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       if (speed > 6) slow(boss, 3.2, dt);
       if (state.time < state.moveUntil) return;
       const n = distance(aim,g) || 1;
-      state.rushDir = { x:(aim.x-g.x)/n, z:(aim.z-g.z)/n };
+      // Get around behind him in time and he still goes, past you. He has
+      // committed, and a miss is what opens him.
+      const past = Math.abs(diff) > 1.3 ? yawFromQuaternion(boss.rotation())+Math.sign(diff)*1.3 : null;
+      state.rushDir = past === null ? { x:(aim.x-g.x)/n, z:(aim.z-g.z)/n } : { x:-Math.sin(past), z:-Math.cos(past) };
       axis.boostHeld = false;
       axis.forward = 1;
-      if (Math.abs(diff) > .8 || !pathClear(g, p, 2)) {
+      if (!pathClear(g, p, 2)) {
         axis.boostCancel = true;
         chain = 0;
         state.exposure = 0;
@@ -587,6 +599,25 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       return;
     }
 
+    if (grudge) {
+      if (state.move !== "search") grudge = false;
+      else if (inReach(p, g, d)) {
+        grudge = false;
+        quietSince = state.time;
+        return startWind();
+      }
+    }
+    // He has ears. Keep racing around him and he comes for the noise.
+    // A straight run-up from the dark is over before he can place it.
+    noise = d < 17 && p.y < HIGH && pathClear(g,p,0) ? noise + dt*Math.min(1.5, Math.hypot(v.x,v.z)/16) : Math.max(0, noise-dt*.6);
+    if (noise > level.hear && state.time > graceUntil) {
+      noise = 0;
+      quietSince = state.time;
+      if (inReach(p, g, d)) return startWind();
+      look(p);
+      move("search", level.search);
+    }
+
     if (state.move === "search") {
       if (state.time >= state.moveUntil) move("patrol", 0);
       else {
@@ -602,9 +633,9 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     }
 
     // Too quiet for too long and he acts on a hunch. That is not an alarm.
-    if (state.time - quietSince > level.hunch*(state.phase === 3 ? 1 : 1.6)) {
+    if (state.time - quietSince > level.hunch*(state.phase === 3 ? 1 : 1.25)) {
       quietSince = state.time;
-      if (state.phase === 3 && d < 26 && d > 6 && p.y < HIGH && pathClear(g,p)) {
+      if (inReach(p, g, d)) {
         say("I have a feeling about this.", 1.8);
         return startWind();
       }
@@ -622,6 +653,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
 
   function reset(recover, p) {
     recover(carts[1], p);
+    grudge = false;
     knock.until = 0;
     state.openUntil = 0;
     state.exposure = 0;
