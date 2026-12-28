@@ -1,6 +1,7 @@
 /**
- * crowd.js — Classic-Record rave dressing: instanced crowd (cart / compact cart / glowstick
- * silhouettes), glow ring, searchlights, stadium bowl, and the crowd dance update.
+ * crowd.js — Classic-Record rave dressing: venue-lit 3D shopping-cart audience
+ * with Light-Ocean choreographed 3D glowsticks, pit-rim barricade, glow ring,
+ * searchlights, stadium bowl, and GPU-driven crowd animation (PT3-CROWD).
  *
  * Extracted from src/effects.js (EFFECTS-SPLIT-1). Cross-cutting visibility / quality
  * (setRaveExtrasVisible, applyRaveExtrasQuality) stay in effects.js and read this
@@ -15,115 +16,42 @@ import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
 import { registerMirrorExclude } from "../utils/cheapMirror.js";
-import { BEAT_MS, beatPhase } from "./beatClock.js";
+import { beatPhase } from "./beatClock.js";
 import { getWebGpuTsl } from "../scene.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
-let crowdInstanceCount = 5000;
+let crowdInstanceCount = 3000;
 const CROWD_SEARCHLIGHT_SPEEDS = [0.2, 0.35, 0.5, 0.25];
 const CROWD_SEARCHLIGHT_COLORS = [0xff2bd6, 0x22e6ff, 0xffe53d, 0x2bff7a];
-// * Per-spectator lag on the beat bounce. The dance used to offset each instance by 0.7
-// * rad of a free-running sine; one beat is a full 2π turn of that wave at ARENA_BPM, so
-// * the same 0.7 rad is 0.7 / 2π ≈ 0.111 beat ≈ 52.2 ms of lag — the stands ripple
-// * across the bowl instead of heaving as one mass.
-const CROWD_BOUNCE_LAG_MS = (0.7 / (Math.PI * 2)) * BEAT_MS;
-const CROWD_BOUNCE_LAG_BEATS = CROWD_BOUNCE_LAG_MS / BEAT_MS;
 
-// * CROWD-BEAT-1: the beat bounce runs on the GPU. It used to be folded into the instance
-// * matrices inside the round-robin batcher — 50 instances per layer per frame, so with 2,600
-// * carts in layer 0 each spectator was re-solved once every 52 frames (~1.15 Hz). Band-limiting
-// * a 2.13 Hz envelope to 1.15 Hz froze every instance on a stale pulse and stepped it on the
-// * next visit, which is why the stands twitched in clumps instead of landing on the kick. The
-// * envelope is now evaluated per vertex from two instance attributes, so every spectator hits
-// * every beat and the per-frame CPU cost is two uniform writes.
-/** Beat phase 0 → 1 for the whole crowd, written once per frame by `updateCrowd`. */
-const crowdBeatPhase = { value: 0 };
-/** Host-scaled bounce multiplier (KO flare), written once per frame by `updateCrowd`. Starts at
- * 0 so a crowd whose animation is off (Low tier, `crowdAnimate: false`, or a paused round)
- * sits on the deck instead of holding the downbeat lift. */
-const crowdBeatAmp = { value: 0 };
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 let crowdStill = false;
-
-/**
- * Amplitude the dance gives one spectator, from the same deterministic energy hash the CPU
- * path used: 18% of the crowd drives hard, 30% barely moves, the rest bounces between.
- *
- * @param {number} index Instance index, stable across frames.
- * @param {number} layerIndex Energy-hash layer key.
- * @returns {number} Metres at full pulse.
- */
-function crowdBeatAmplitude(index, layerIndex) {
-  const energy = ((index * 7919 + layerIndex * 104729) % 100) / 100;
-  if (energy > 0.7) return 0.3 * 1.8;
-  if (energy < 0.3) return 0.3 * 0.12;
-  return 0.3;
-}
-
-/**
- * Installs the shared beat-bounce vertex offset on one crowd layer.
- *
- * Carries the per-spectator amplitude and the per-spectator lag the old code spelled as
- * `beatPulse(nowMs - i * CROWD_BOUNCE_LAG_MS, 2)`, so the ripple across the bowl survives;
- * only the sampling rate changes. The offset is divided by the instance scale because
- * `transformed` is pre-instance-matrix, i.e. pre-`dummy.scale`.
- *
- * @param {THREE.InstancedMesh} mesh
- * @param {number} capacity Instance capacity of the layer.
- * @param {number} layerIndex Energy-hash layer key — the HOST layer for a synced glowstick
- *   layer, so the sticks keep bouncing with the hand that holds them.
- */
-function attachCrowdBeatBounce(mesh, capacity, layerIndex) {
-  const amp = new Float32Array(capacity);
-  const lag = new Float32Array(capacity);
-  for (let i = 0; i < capacity; i += 1) {
-    amp[i] = crowdBeatAmplitude(i, layerIndex);
-    // * Fractional beat only: `fract` in the shader drops whole turns, which carry no phase.
-    lag[i] = (i * CROWD_BOUNCE_LAG_BEATS) % 1;
-  }
-  mesh.geometry.setAttribute("aCrowdBeatAmp", new THREE.InstancedBufferAttribute(amp, 1));
-  mesh.geometry.setAttribute("aCrowdBeatLag", new THREE.InstancedBufferAttribute(lag, 1));
-  const tsl = getWebGpuTsl();
-  if (tsl) {
-    tsl.applyCrowdBeatTsl(mesh, crowdBeatPhase, crowdBeatAmp);
-    return;
-  }
-  const mat = /** @type {THREE.Material & { onBeforeCompile: Function }} */ (mesh.material);
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uCrowdBeatPhase = crowdBeatPhase;
-    shader.uniforms.uCrowdBeatAmp = crowdBeatAmp;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-attribute float aCrowdBeatAmp;
-attribute float aCrowdBeatLag;
-uniform float uCrowdBeatPhase;
-uniform float uCrowdBeatAmp;`,
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-{
-  // * Same curve as beatPulse(timeMs, 2): 1 on the downbeat, decaying to 0 at the next.
-  float crowdPhase = fract(uCrowdBeatPhase - aCrowdBeatLag);
-  float crowdBounce = aCrowdBeatAmp * uCrowdBeatAmp * (1.0 - crowdPhase) * (1.0 - crowdPhase);
-  #ifdef USE_INSTANCING
-  // * The CPU path wrote this in world metres; undo the per-spectator scale bias.
-  crowdBounce /= max(length(vec3(instanceMatrix[1].xyz)), 0.001);
-  #endif
-  transformed.y += crowdBounce;
-}`,
-      );
-  };
-}
+const crowdUniforms = {
+  uTime: { value: 0 },
+  uBeatPhase: { value: 0 },
+  uBeatAmp: { value: 0 },
+  uKoPulse: { value: 0 },
+  uKoWave: { value: -0.5 },
+  uKoColor: { value: new THREE.Color(0xff2bd6) },
+  uAccentColor: { value: new THREE.Color(0xff2bd6) },
+  uReducedMotion: { value: 0 },
+};
+let manualKoUntil = 0;
+const manualKoDurationMs = 950;
+const manualKoColor = new THREE.Color(0xff2bd6);
+let lastKoStartMs = -10000;
+let prevKoT = 0;
 
 /** @type {THREE.InstancedMesh | null} */
 let crowdCarts = null;
 
 /**
- * Multi-mesh crowd layers (cart / compact cart / neon cart / paired blooming glowsticks).
+ * Multi-mesh GPU-animated crowd layers:
+ *   [0] Venue-lit 3D shopping carts (`classicCrowdVipCarts`)
+ *   [1] Single slender concert glowsticks (`classicCrowdGlowsticksSingle`)
+ *   [2] Staggered twin concert glowsticks (`classicCrowdGlowsticksTwin`)
+ *   [3] Subtle front-bumper neon visor accents (`classicCrowdVisorAccents`)
  * `crowdCarts` aliases layer[0] for any legacy single-mesh callers.
  * @type {{
  *   mesh: THREE.InstancedMesh,
@@ -134,7 +62,6 @@ let crowdCarts = null;
  *   batchCursor: number,
  *   lastBatchStart: number,
  *   lastBatchEnd: number,
- *   syncLayer?: number,
  * }[]}
  */
 let crowdLayers = [];
@@ -145,17 +72,12 @@ let crowdGlowMat = null;
 /** @type {THREE.Mesh | null} */
 let crowdGlow = null;
 
-// * Per-instance deck height for the stadium tiers — the dance animation rewrites
-// * position.y each batch, so it must restore this instead of a flat baseline.
-// * Kept as the first layer's baseY for any code that still reads the flat array.
 /** @type {Float32Array | null} */
 let crowdBaseY = null;
 
-// * Coliseum bowl architecture (seating shell + fascia neon) built with the crowd.
+// * Coliseum bowl architecture (seating shell + fascia neon + pit barricade) built with the crowd.
 /** @type {THREE.Group | null} */
 let stadiumGroup = null;
-/** @type {THREE.Mesh | null} */
-let crowdExtras = null;
 
 // * Additive stadium bands (fascia/parapet) whose opacity pulses with the music vibe.
 /** @type {THREE.MeshBasicMaterial[]} */
@@ -184,18 +106,7 @@ let crowdPointLightEntries = [];
 /** @type {THREE.InstancedMesh | null} */
 let crowdBulbInstancedMesh = null;
 
-// Plain math objects avoid syncing unused Euler angles on every yaw update.
-const crowdAnimDummy = {
-  matrix: new THREE.Matrix4(),
-  position: new THREE.Vector3(),
-  scale: new THREE.Vector3(),
-  quaternion: new THREE.Quaternion(),
-};
-const crowdWiggleAxisY = new THREE.Vector3(0, 1, 0);
-const crowdWiggleQuat = new THREE.Quaternion();
 const _crowdColorScratch = new THREE.Color();
-/** Cool near-black the crowd silhouettes are pulled toward, so the bowl reads as one mass. */
-const _crowdMassTint = new THREE.Color(0x14121f);
 
 /**
  * Deterministic PRNG (mulberry32) so crowd placement, bowl wear, and festoon
@@ -395,63 +306,390 @@ function buildLatticeMastGeometry(height) {
 }
 
 /**
- * The four unlit crowd layers use positions and per-instance attributes only.
- * Share each corner across three faces while keeping BoxGeometry triangle order.
- * @param {number} w
- * @param {number} h
- * @param {number} d
+ * Sleek, tapered concert glowstick baton geometry tucked cleanly into the
+ * cart basket rim (two variants: single baton & staggered asymmetric twin pair)
+ * so the crowd never reads as cloned symmetric rabbit ears.
+ * @param {boolean} twin
+ * @returns {THREE.BufferGeometry}
  */
-function crowdBox(w, h, d) {
-  const x = w / 2, y = h / 2, z = d / 2;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute([
-    -x, -y, -z,  x, -y, -z,  -x, y, -z,  x, y, -z,
-    -x, -y,  z,  x, -y,  z,  -x, y,  z,  x, y,  z,
-  ], 3));
-  geometry.setIndex([
-    7, 5, 3, 5, 1, 3,  2, 0, 6, 0, 4, 6,
-    2, 6, 3, 6, 7, 3,  4, 0, 5, 0, 1, 5,
-    6, 4, 7, 4, 5, 7,  3, 1, 2, 1, 0, 2,
-  ]);
-  return geometry;
-}
-
-// Four tapered basket faces and four caster silhouettes. Retain the old
-// 12-triangle budget per distant seat and the vertical bounds used by bankPad.
-function buildCompactCrowdCart(w, h) {
-  const geometry = new THREE.BufferGeometry();
-  const positions = [], indices = [];
-  for (const z of [-1, 1]) {
-    for (const x of [-1, 1]) {
-      const i = positions.length / 3;
-      positions.push(x*w, h, z*.62, x*w*.78, -.19, z*.48,
-        x*w*.78, -h, z*.48, x*w*.35, -.19, z*.48);
-      indices.push(i+1, i+2, i+3);
-    }
+function buildRaveGlowstickGeometry(twin) {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const makeBaton = (x, y, z, rz, height) => {
+    const g = new THREE.CylinderGeometry(0.054, 0.068, height, 6);
+    g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(g);
+  };
+  if (twin) {
+    makeBaton(-0.62, 1.18, 0.06, 0.28, 0.96);
+    makeBaton(0.64, 1.10, 0.14, -0.34, 0.86);
+  } else {
+    makeBaton(0.60, 1.18, 0.08, -0.28, 0.98);
   }
-  for (const [a,b] of [[0,4],[4,12],[12,8],[8,0]]) indices.push(a,b,a+1,b,b+1,a+1);
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  return geometry;
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged ?? new THREE.BoxGeometry(0.06, 0.6, 0.06);
 }
 
 /**
- * Twin blooming glowsticks positioned at the rim of
- * the compact cart so they sit on a dedicated toneMapped:false
- * additive InstancedMesh layer and genuinely bloom above the stands.
+ * Modular industrial steel crowd barricade section (2.8m wide x 1.15m tall)
+ * with angled front kick-plate, twin stanchions, and top handrail.
  * @returns {THREE.BufferGeometry}
  */
-function buildCrowdGlowstickPropGeometry() {
-  const leftStick = crowdBox(0.085, 0.62, 0.085);
-  leftStick.rotateZ(0.45);
-  leftStick.translate(-0.5, .92, 0.1);
-  const rightStick = crowdBox(0.085, 0.62, 0.085);
-  rightStick.rotateZ(-0.45);
-  rightStick.translate(0.5, .92, 0.1);
-  const merged = mergeGeometries([leftStick, rightStick], false);
-  leftStick.dispose();
-  rightStick.dispose();
-  return merged ?? new THREE.BoxGeometry(0.1, 0.6, 0.1);
+function buildBarricadeSegmentGeometry() {
+  const parts = [
+    new THREE.BoxGeometry(2.8, 0.09, 0.11).translate(0, 1.08, 0),
+    new THREE.BoxGeometry(2.8, 0.06, 0.07).translate(0, 0.62, 0.04),
+    new THREE.BoxGeometry(2.8, 0.34, 0.06).translate(0, 0.2, 0.08),
+  ];
+  for (const sx of [-1.1, 1.1]) {
+    parts.push(new THREE.BoxGeometry(0.09, 1.08, 0.14).translate(sx, 0.54, 0.04));
+    parts.push(new THREE.BoxGeometry(0.24, 0.08, 0.42).translate(sx, 0.04, 0.14));
+  }
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged ?? new THREE.BoxGeometry(2.8, 1.1, 0.15);
+}
+
+/**
+ * Brushed dark steel + acoustic speaker grille textures for the pit barricade
+ * and front-rim subwoofer boxes (Rule 1: textured wear & roughness).
+ * @param {() => number} rng
+ */
+function buildCrowdHardwareTextures(rng) {
+  const size = 256;
+  const steelCanvas = document.createElement("canvas");
+  steelCanvas.width = steelCanvas.height = size;
+  const sctx = steelCanvas.getContext("2d");
+
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = roughCanvas.height = size;
+  const rctx = roughCanvas.getContext("2d");
+
+  const grilleCanvas = document.createElement("canvas");
+  grilleCanvas.width = grilleCanvas.height = size;
+  const gctx = grilleCanvas.getContext("2d");
+
+  if (sctx && rctx) {
+    sctx.fillStyle = "#1a1b22";
+    sctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = "#8a8a8a";
+    rctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 2) {
+      const v = Math.round(24 + (rng() - 0.5) * 8);
+      sctx.fillStyle = `rgb(${v},${v + 1},${v + 5})`;
+      sctx.fillRect(0, y, size, 1);
+    }
+    for (let i = 0; i < 200; i += 1) {
+      const x = Math.floor(rng() * size);
+      const y = Math.floor(rng() * size);
+      sctx.fillStyle = rng() > 0.55 ? "rgba(185,195,215,0.08)" : "rgba(6,6,10,0.22)";
+      sctx.fillRect(x, y, 2 + Math.floor(rng() * 5), 2);
+      const rv = Math.round(105 + rng() * 95);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(x, y, 3, 3);
+    }
+  }
+  if (gctx) {
+    gctx.fillStyle = "#101118";
+    gctx.fillRect(0, 0, size, size);
+    for (const cy of [70, 186]) {
+      const grad = gctx.createRadialGradient(128, cy, 8, 128, cy, 52);
+      grad.addColorStop(0, "#232533");
+      grad.addColorStop(0.65, "#151621");
+      grad.addColorStop(1, "#090a10");
+      gctx.fillStyle = grad;
+      gctx.beginPath();
+      gctx.arc(128, cy, 52, 0, Math.PI * 2);
+      gctx.fill();
+    }
+    gctx.fillStyle = "rgba(5,5,9,0.78)";
+    for (let y = 4; y < size; y += 8) {
+      const off = y % 16 === 0 ? 0 : 4;
+      for (let x = off; x < size; x += 8) gctx.fillRect(x, y, 4, 4);
+    }
+    gctx.strokeStyle = "#2c2e3c";
+    gctx.lineWidth = 8;
+    gctx.strokeRect(4, 4, size - 8, size - 8);
+  }
+
+  const steelMap = new THREE.CanvasTexture(steelCanvas);
+  steelMap.colorSpace = THREE.SRGBColorSpace;
+  steelMap.wrapS = steelMap.wrapT = THREE.RepeatWrapping;
+  steelMap.anisotropy = 4;
+
+  const steelRough = new THREE.CanvasTexture(roughCanvas);
+  steelRough.wrapS = steelRough.wrapT = THREE.RepeatWrapping;
+  steelRough.anisotropy = 4;
+
+  const grilleMap = new THREE.CanvasTexture(grilleCanvas);
+  grilleMap.colorSpace = THREE.SRGBColorSpace;
+  grilleMap.wrapS = grilleMap.wrapT = THREE.RepeatWrapping;
+  grilleMap.anisotropy = 4;
+
+  return { steelMap, steelRough, grilleMap };
+}
+
+/**
+ * Venue-lit UV-neon 3D spectator cart material (WebGL2 ShaderMaterial or WebGPU TSL).
+ * @param {THREE.Texture} map
+ * @param {{ ambientShadow?: number, neonGlow?: number, spotGain?: number, rimGain?: number, bounceScale?: number }} [opts]
+ */
+function createLitCrowdCartMaterial(map, opts = {}) {
+  const tsl = getWebGpuTsl();
+  if (tsl?.createLitCrowdCartTsl) {
+    return tsl.createLitCrowdCartTsl(map, crowdUniforms, opts);
+  }
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: map },
+      uTime: crowdUniforms.uTime,
+      uBeatPhase: crowdUniforms.uBeatPhase,
+      uBeatAmp: crowdUniforms.uBeatAmp,
+      uKoPulse: crowdUniforms.uKoPulse,
+      uKoWave: crowdUniforms.uKoWave,
+      uKoColor: crowdUniforms.uKoColor,
+      uAccentColor: crowdUniforms.uAccentColor,
+      uReducedMotion: crowdUniforms.uReducedMotion,
+      uAmbientShadow: { value: opts.ambientShadow ?? 0.68 },
+      uNeonGlow: { value: opts.neonGlow ?? 0.34 },
+      uSpotGain: { value: opts.spotGain ?? 1.55 },
+      uRimGain: { value: opts.rimGain ?? 0.56 },
+      uBounceScale: { value: opts.bounceScale ?? 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aCrowdMeta;
+      attribute vec3 aCrowdTint;
+      uniform float uBeatPhase;
+      uniform float uBeatAmp;
+      uniform float uKoPulse;
+      uniform float uKoWave;
+      uniform float uReducedMotion;
+      uniform float uBounceScale;
+      varying vec2 vUv;
+      varying vec4 vMeta;
+      varying vec3 vTint;
+      varying float vLocalY;
+      varying float vNormalY;
+      void main() {
+        vUv = uv;
+        vMeta = aCrowdMeta;
+        vTint = aCrowdTint;
+        vLocalY = position.y;
+        vNormalY = normal.y;
+        float motionOn = 1.0 - uReducedMotion;
+        float tier = aCrowdMeta.y;
+        float energy = aCrowdMeta.z;
+        float lag = aCrowdMeta.w;
+        float p = fract(uBeatPhase - lag);
+        float oneMinusP = 1.0 - p;
+        float beatHop = energy * uBeatAmp * oneMinusP * oneMinusP * 0.24 * uBounceScale;
+        float waveDist = abs(tier - uKoWave);
+        float waveBump = exp(-14.0 * waveDist * waveDist) * uKoPulse * 0.42 * uBounceScale;
+        float lift = (beatHop + waveBump) * motionOn;
+        float sway = sin(uBeatPhase * 6.283185 + aCrowdMeta.x * 5.0 + lag * 6.283185)
+          * 0.055 * energy * motionOn * clamp((position.y + 1.0) * 0.5, 0.0, 1.0);
+        vec3 pos = position + vec3(sway, lift, 0.0);
+        vec4 worldPos = vec4(pos, 1.0);
+        #ifdef USE_INSTANCING
+          worldPos = instanceMatrix * worldPos;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uKoPulse;
+      uniform float uKoWave;
+      uniform vec3 uKoColor;
+      uniform vec3 uAccentColor;
+      uniform float uReducedMotion;
+      uniform float uAmbientShadow;
+      uniform float uNeonGlow;
+      uniform float uSpotGain;
+      uniform float uRimGain;
+      varying vec2 vUv;
+      varying vec4 vMeta;
+      varying vec3 vTint;
+      varying float vLocalY;
+      varying float vNormalY;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        if (tex.a < 0.3) discard;
+        float az = vMeta.x;
+        float tier = vMeta.y;
+        float energy = vMeta.z;
+        float t = uTime * (1.0 - uReducedMotion);
+        float tierFalloff = mix(1.0, 0.36, tier);
+
+        float s0 = pow(max(0.0, cos(az - t * 0.26)), 8.5);
+        float s1 = pow(max(0.0, cos(az - (-t * 0.34 + 1.57))), 9.5);
+        float s2 = pow(max(0.0, cos(az - (t * 0.42 + 3.14))), 10.5);
+        float s3 = pow(max(0.0, cos(az - (-t * 0.22 + 4.71))), 8.5);
+
+        vec3 spotCol = vec3(1.0, 0.17, 0.84) * s0
+          + vec3(0.13, 0.90, 1.0) * s1
+          + vec3(1.0, 0.86, 0.28) * s2 * 0.75
+          + vec3(0.17, 1.0, 0.50) * s3 * 0.68;
+
+        float waveDist = abs(tier - uKoWave);
+        float koGlow = exp(-12.0 * waveDist * waveDist) * uKoPulse;
+
+        float isTopFace = smoothstep(0.55, 0.85, abs(vNormalY));
+        float cavityMul = mix(1.0, 0.18, isTopFace);
+        float verticalMask = 1.0 - isTopFace;
+        float edgeRim = smoothstep(0.52, 1.02, vLocalY) * verticalMask;
+
+        vec3 cartAlbedo = tex.rgb * vTint * cavityMul;
+        vec3 uvPop = cartAlbedo * uNeonGlow * verticalMask * (tierFalloff * 0.82 + 0.18);
+
+        vec3 ambient = (vec3(0.14, 0.13, 0.22) + uAccentColor * 0.08) * uAmbientShadow * (tierFalloff * 0.75 + 0.25);
+        vec3 keyLight = spotCol * uSpotGain * (tierFalloff * 0.75 + 0.25) * (0.76 + energy * 0.34);
+        vec3 rimHue = mix(uAccentColor, vTint, 0.45);
+        vec3 rimLight = rimHue * uRimGain * edgeRim * tierFalloff
+          + spotCol * 0.52 * edgeRim * tierFalloff
+          + uKoColor * koGlow * 0.95 * (0.35 + edgeRim * 0.65);
+
+        vec3 col = cartAlbedo * (ambient + keyLight) + uvPop + rimLight;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+/**
+ * Light-Ocean choreographed 3D glowstick & front-bumper visor neon material
+ * (WebGL2 ShaderMaterial or WebGPU TSL parity).
+ * @param {{ mode: "glowstick" | "visor", intensity?: number }} opts
+ */
+function createCrowdGlowstickMaterial(opts) {
+  const tsl = getWebGpuTsl();
+  if (tsl?.createCrowdGlowstickTsl) {
+    return tsl.createCrowdGlowstickTsl(crowdUniforms, opts);
+  }
+  const isStick = opts.mode === "glowstick" ? 1.0 : 0.0;
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: crowdUniforms.uTime,
+      uBeatPhase: crowdUniforms.uBeatPhase,
+      uBeatAmp: crowdUniforms.uBeatAmp,
+      uKoPulse: crowdUniforms.uKoPulse,
+      uKoWave: crowdUniforms.uKoWave,
+      uKoColor: crowdUniforms.uKoColor,
+      uReducedMotion: crowdUniforms.uReducedMotion,
+      uGain: { value: opts.intensity ?? 1.0 },
+      uIsStick: { value: isStick },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aCrowdMeta;
+      attribute vec3 aBeaconColor;
+      uniform float uBeatPhase;
+      uniform float uBeatAmp;
+      uniform float uKoPulse;
+      uniform float uKoWave;
+      uniform float uReducedMotion;
+      uniform float uIsStick;
+      varying vec4 vMeta;
+      varying vec3 vColor;
+      varying float vLocalY;
+      void main() {
+        vMeta = aCrowdMeta;
+        vColor = aBeaconColor;
+        vLocalY = position.y;
+        float motionOn = 1.0 - uReducedMotion;
+        float tier = aCrowdMeta.y;
+        float energy = aCrowdMeta.z;
+        float lag = aCrowdMeta.w;
+        float p = fract(uBeatPhase - lag);
+        float oneMinusP = 1.0 - p;
+        float beatHop = energy * uBeatAmp * oneMinusP * oneMinusP * 0.24;
+        float wd = abs(tier - uKoWave);
+        float waveBump = exp(-14.0 * wd * wd) * uKoPulse * 0.42;
+        float lift = (beatHop + waveBump) * motionOn;
+
+        float sway = 0.0;
+        if (uIsStick > 0.5) {
+          float tipFactor = clamp((position.y - 0.55) * 1.4, 0.0, 1.0);
+          sway = sin(uBeatPhase * 6.283185 + aCrowdMeta.x * 5.0 + lag * 6.283185)
+            * 0.14 * (0.5 + energy * 0.5) * motionOn * tipFactor;
+        } else {
+          sway = sin(uBeatPhase * 6.283185 + aCrowdMeta.x * 5.0 + lag * 6.283185)
+            * 0.055 * energy * motionOn * clamp((position.y + 1.0) * 0.5, 0.0, 1.0);
+        }
+        vec3 pos = position + vec3(sway, lift, 0.0);
+        vec4 worldPos = vec4(pos, 1.0);
+        #ifdef USE_INSTANCING
+          worldPos = instanceMatrix * worldPos;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBeatPhase;
+      uniform float uBeatAmp;
+      uniform float uKoPulse;
+      uniform float uKoWave;
+      uniform vec3 uKoColor;
+      uniform float uReducedMotion;
+      uniform float uGain;
+      uniform float uIsStick;
+      varying vec4 vMeta;
+      varying vec3 vColor;
+      varying float vLocalY;
+      void main() {
+        float az = vMeta.x;
+        float tier = vMeta.y;
+        float lag = vMeta.w;
+        float t = uTime * (1.0 - uReducedMotion);
+        float bp = 1.0 - fract(uBeatPhase);
+        float kick = bp * bp * uBeatAmp;
+        float wd = abs(tier - uKoWave);
+        float koRing = exp(-14.0 * wd * wd) * uKoPulse;
+
+        vec3 col;
+        if (uIsStick < 0.5) {
+          float spotSweep = pow(max(0.0, cos(az - t * 0.26)), 6.0)
+            + pow(max(0.0, cos(az - (-t * 0.34 + 1.57))), 6.0);
+          float tierFade = mix(1.0, 0.36, tier);
+          float pulse = 0.32 + spotSweep * 0.68 + kick * 0.26 + koRing * 1.05;
+          col = mix(vColor, uKoColor, koRing * 0.65) * pulse * tierFade * uGain;
+        } else {
+          float arc1 = pow(sin(az * 2.0 - t * 0.55 + tier * 2.0) * 0.5 + 0.5, 2.8);
+          float arc2 = pow(cos(az * 3.0 + t * 0.38 - tier * 2.5) * 0.5 + 0.5, 3.4);
+          float beatWave = exp(-6.5 * abs(tier - fract(uBeatPhase))) * uBeatAmp * 0.62;
+          float sparkle = pow(sin(t * 2.0 + lag * 62.8318) * 0.5 + 0.5, 6.0) * 0.35;
+
+          vec3 colA = vec3(1.0, 0.17, 0.84);
+          vec3 colB = vec3(0.13, 0.90, 1.0);
+          vec3 colC = vec3(1.0, 0.86, 0.28);
+          float wm = sin(az * 1.5 - t * 0.32 + tier * 1.5) * 0.5 + 0.5;
+          vec3 waveCol = mix(colA, colB, wm);
+          waveCol = mix(waveCol, colC, arc2 * 0.45);
+
+          float waveStrength = clamp(arc1 * 0.85 + arc2 * 0.45 + beatWave * 0.5, 0.0, 1.0);
+          col = mix(vColor, waveCol, waveStrength * 0.72);
+          col = mix(col, uKoColor, koRing * 0.88);
+
+          float stickGrad = smoothstep(0.65, 1.55, vLocalY) * 0.55 + 0.45;
+          float tierScale = mix(1.0, 0.85, tier);
+          float brightness = 0.24 + arc1 * 1.25 + arc2 * 0.58 + beatWave * 0.95 + sparkle * 0.65 + koRing * 1.55;
+          col = col * brightness * stickGrad * tierScale * uGain;
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
 }
 
 function crowdTexture(name) {
@@ -509,173 +747,56 @@ function buildCrowdCartGeometry() {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
 }
 /**
- * Builds instanced crowd (cart / compact cart / glowstick variants), glow ring, searchlights,
- * and point lights around the pit.
+ * Builds the venue-lit 3D shopping-cart crowd, Light-Ocean choreographed 3D
+ * glowsticks, pit-rim barricade, glow ring, searchlights, and point lights.
  * @param {THREE.Scene} scene
  * @param {CartColorMap} cartColors Palette source for crowd tinting.
  * @param {number} pitInnerRadius Inner pit radius used for crowd placement rings.
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
   crowdStill = false;
-  crowdBeatAmp.value = 0;
+  manualKoUntil = 0;
+  lastKoStartMs = -10000;
+  prevKoT = 0;
+  crowdUniforms.uTime.value = 0;
+  crowdUniforms.uBeatPhase.value = 0;
+  crowdUniforms.uBeatAmp.value = 0;
+  crowdUniforms.uKoPulse.value = 0;
+  crowdUniforms.uKoWave.value = -0.5;
+  crowdUniforms.uReducedMotion.value = reducedMotion?.matches ? 1 : 0;
+
   const rng = makeCrowdRng(0xca27b001);
-  const cartGeo = buildCrowdCartGeometry();
-  const compactGeo = buildCompactCrowdCart(.49, .675);
-  const neonGeo = buildCompactCrowdCart(.44, .65);
-  const glowstickPropGeo = buildCrowdGlowstickPropGeometry();
-
-  // * Always allocate full capacity (5000) so the quality toggle can draw all instances.
-  // * Keep the original seat distribution and energy layers.
-  // * Layer 3 holds paired blooming twin glowsticks locked 1:1 to layer 2 (neon carts).
-  crowdInstanceCount = 5000;
-  const VARIANT_WEIGHTS = [0.52, 0.33, 0.15]; // cart / compact cart / neon cart
-  const capacities = VARIANT_WEIGHTS.map((w) => Math.max(1, Math.round(crowdInstanceCount * w)));
-  // * Fix rounding so capacities sum exactly to crowdInstanceCount.
-  capacities[0] += crowdInstanceCount - capacities.reduce((a, b) => a + b, 0);
-
-  const variantGeos = [cartGeo, compactGeo, neonGeo];
-  // * Needed for seat-lift math so cart wheels / feet rest on the deck, not through it.
-  for (const geo of variantGeos) {
-    if (geo && !geo.boundingBox) geo.computeBoundingBox();
-  }
-  if (!glowstickPropGeo.boundingBox) glowstickPropGeo.computeBoundingBox();
-  // * Scale bias — spectators stand tall above carts so the stands read lively.
-  const variantScaleMul = [1.0, 1.18, 1.24];
   const rawPalette = Object.values(cartColors ?? {}).map((entry) => entry.hex);
   const crowdPalette = rawPalette.length > 0 ? rawPalette : CROWD_SEARCHLIGHT_COLORS;
   const dummy = new THREE.Object3D();
 
-  crowdLayers = [];
-  for (let v = 0; v < variantGeos.length; v += 1) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      side: THREE.DoubleSide,
-    });
-    if (v === 0) {
-      mat.map = crowdTexture("cart");
-      mat.alphaTest = .3;
-    }
-    const mesh = new THREE.InstancedMesh(variantGeos[v], mat, capacities[v]);
-    mesh.count = 0;
-    mesh.frustumCulled = true;
-    // * Crowd matrices are rewritten every frame (updateCrowd), so the instance buffer
-    // * needs dynamic usage — static usage makes every partial needsUpdate a full teardown.
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // * Out of the vinyl mirror so carts read cleanly (not drowned by 5k silhouettes).
-    registerMirrorExclude(mesh);
-    attachCrowdBeatBounce(mesh, capacities[v], v);
-    crowdLayers.push({
-      mesh,
-      baseY: new Float32Array(capacities[v]),
-      baseQuat: new Float32Array(capacities[v] * 4),
-      capacity: capacities[v],
-      fullCount: capacities[v],
-      batchCursor: v,
-      lastBatchStart: 0,
-      lastBatchEnd: 0,
-    });
-  }
-  // * Layer 3 — blooming twin glowsticks paired 1:1 with layer 2 (neon carts).
-  const glowPropMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.92,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const glowPropMesh = new THREE.InstancedMesh(glowstickPropGeo, glowPropMat, capacities[2]);
-  glowPropMesh.name = "classicCrowdGlowsticks";
-  glowPropMesh.count = 0;
-  glowPropMesh.frustumCulled = true;
-  glowPropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  registerMirrorExclude(glowPropMesh);
-  // * Host layer 2's amplitudes and lags: the CPU path copied the host matrices, so the
-  // * sticks have always shared the body's bounce.
-  attachCrowdBeatBounce(glowPropMesh, capacities[2], 2);
-  crowdLayers.push({
-    mesh: glowPropMesh,
-    baseY: new Float32Array(capacities[2]),
-    baseQuat: new Float32Array(capacities[2] * 4),
-    capacity: capacities[2],
-    fullCount: capacities[2],
-    batchCursor: 2,
-    lastBatchStart: 0,
-    lastBatchEnd: 0,
-    syncLayer: 2,
-  });
-
-  // * Legacy alias — first layer is still the cart InstancedMesh.
-  crowdCarts = crowdLayers[0]?.mesh ?? null;
-  crowdBaseY = crowdLayers[0]?.baseY ?? null;
-
-  // * Stadium bowl — three banked spectator decks (coliseum) instead of a flat
-  // * annulus. Radii derive from pitInnerRadius (≈44.3): a 3m "moat" at the pit rim,
-  // * then lower bowl / mid deck / upper deck at rake 0.4 with 5m fascia gaps.
+  // * Stadium bowl — three banked spectator decks (coliseum).
   const CROWD_RAKE = 0.4;
-  // * Keep instances off deck lips / fascia risers so wheels don't bury into shell edges.
   const DECK_EDGE_INSET = 1.35;
-  // * Seat mesh sits shellSurfaceY under the nominal deck y0; cushion rises ~this much.
   const SHELL_SURFACE_Y = -0.1;
   const SEAT_CUSHION_H = 0.1;
-  // * Hairline clearance above the cushion top so wheels/feet don't z-fight the seat mesh.
-  // * (Was 0.28 — floated the whole crowd.) Foot lift uses full AABB min.y so origins
-  // * that already sit above the mesh bottom (compact carts) sink correctly.
-  const SEAT_SURFACE_PAD = 0.05;
+  const SEAT_SURFACE_PAD = 0.04;
   const decks = [
     { r0: pitInnerRadius + 2.7, r1: pitInnerRadius + 28.7, y0: -2.9 },
     { r0: pitInnerRadius + 33.7, r1: pitInnerRadius + 55.7, y0: 12 },
     { r0: pitInnerRadius + 59.7, r1: pitInnerRadius + 79.7, y0: 25 },
   ];
-  const deckWeights = decks.map((d) => {
-    const r0 = d.r0 + DECK_EDGE_INSET;
-    const r1 = d.r1 - DECK_EDGE_INSET;
-    return Math.max(0, r1 * r1 - r0 * r0);
-  });
-  const deckWeightSum = deckWeights.reduce((sum, w) => sum + w, 0);
-  // * Stage footprint (must match initStage): 24m wide × 10.4m stageBase deep at pit+15.
-  // * Wedge half-angle from half-width + 2.4m margin so the radial cheek wall and its
-  // * thickness clear the rectangular stage corners at every radius (not just mid-stage).
   const STAGE_CENTER_R = pitInnerRadius + 15;
   const STAGE_HALF_WIDTH = 12.0;
   const STAGE_HALF_DEPTH = 5.2;
   const stageWedgeHalf = Math.atan2(STAGE_HALF_WIDTH + 2.4, STAGE_CENTER_R);
   const crowdTilt = Math.atan(CROWD_RAKE);
-  const sinTilt = Math.sin(crowdTilt);
-  const tiltQuat = new THREE.Quaternion();
-  const tiltAxis = new THREE.Vector3();
-  const layerWriteIdx = [0, 0, 0, 0];
-  const weightPrefix = [];
-  let wAcc = 0;
-  for (const w of VARIANT_WEIGHTS) {
-    wAcc += w;
-    weightPrefix.push(wAcc);
-  }
 
-  // * Per-variant seat lift so mesh bottoms rest ON the deck (cart origin is mid-body;
-  // * compact cart origins sit nearer the feet — min.y can be ≥ 0, so footLift may
-  // * be negative). Bank tilt digs the downhill edge in — pad by a fraction of
-  // * half-length × sin(rake).
-  /** @type {{ footLift: number, bankPad: number }[]} */
-  const variantSeat = variantGeos.map((geo) => {
-    if (!geo.boundingBox) geo.computeBoundingBox();
-    const box = geo.boundingBox;
-    if (!box) return { footLift: 0.55, bankPad: 0.1 };
-    const footLift = -box.min.y;
-    const halfLen = 0.5 * Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 0.2);
-    return { footLift, bankPad: halfLen * sinTilt * 0.55 };
-  });
-
-  // * Hard keep-outs for stage, opposite billboard, and searchlight masts so crowd
-  // * instances don't spawn inside arena props that sit in the same radial band.
+  // * Hard keep-outs for stage, opposite billboard, and searchlight masts.
   const bbRadius = pitInnerRadius + 25;
   /** @type {{ x: number, z: number, radius: number }[]} */
   const crowdKeepOuts = [
-    { x: STAGE_CENTER_R, z: 0, radius: 17 }, // main stage platform + truss towers
-    { x: -bbRadius, z: 0, radius: 11 }, // CART RAVE billboard spine
+    { x: STAGE_CENTER_R, z: 0, radius: 17 },
+    { x: -bbRadius, z: 0, radius: 11 },
   ];
   for (let mi = 0; mi < 4; mi += 1) {
     const a = mi * Math.PI * 0.5;
@@ -701,204 +822,343 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     return false;
   }
 
-  for (let i = 0; i < crowdInstanceCount; i += 1) {
-    // * Weighted variant pick first so seat lift matches the mesh we place.
-    const roll = rng();
-    let variant = 0;
-    while (variant < weightPrefix.length - 1 && roll >= weightPrefix[variant]) variant += 1;
-    if (layerWriteIdx[variant] >= capacities[variant]) {
-      variant = capacities.findIndex((cap, vi) => layerWriteIdx[vi] < cap);
-      if (variant < 0) continue;
-    }
-
-    // * Retry samples that land inside stage / billboard / mast volumes.
-    let placed = false;
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    let angle = 0;
-    let scale = 0.3;
-    for (let attempt = 0; attempt < 12 && !placed; attempt += 1) {
-      // * Deck picked by annulus area so density stays uniform across the bowl.
-      let pick = rng() * deckWeightSum;
-      let deckIndex = 0;
-      while (deckIndex < decks.length - 1 && pick > deckWeights[deckIndex]) {
-        pick -= deckWeights[deckIndex];
-        deckIndex += 1;
+  // * Curved-row audience placement across all three decks (upright carts facing the dance floor).
+  const seatRng = makeCrowdRng(0xca27c0de);
+  const deckRows = [8, 7, 6];
+  const colSpacing = [2.02, 2.30, 2.62];
+  const scaleRange = [[0.62, 0.80], [0.68, 0.86], [0.74, 0.92]];
+  /** @type {{
+   *   x: number, z: number, surfaceY: number, a: number, deckIndex: number,
+   *   tierNorm: number, scale: number, yawJitter: number, energy: number,
+   *   phaseLag: number, seed: number, colorHex: number, isDarkClub: boolean,
+   * }[]} */
+  const seats = [];
+  const darkClubPalette = [0x3c3e56, 0x2f3248, 0x4b4462, 0x363d4f];
+  for (let d = 0; d < decks.length; d += 1) {
+    const rows = deckRows[d];
+    const deck = decks[d];
+    const rStart = deck.r0 + 2.2;
+    const rEnd = deck.r1 - 1.9;
+    const wedge = d === 0 ? stageWedgeHalf + 0.036 : d === 1 ? stageWedgeHalf * 0.48 : 0;
+    const arcSpan = Math.PI * 2 - wedge * 2;
+    for (let row = 0; row < rows; row += 1) {
+      const rowT = rows === 1 ? 0.5 : row / (rows - 1);
+      const rBase = rStart + rowT * (rEnd - rStart);
+      const cols = Math.max(8, Math.floor((rBase * arcSpan) / colSpacing[d]));
+      for (let col = 0; col < cols; col += 1) {
+        if (seatRng() < 0.14) continue;
+        const frac = (col + 0.35 + seatRng() * 0.3) / cols;
+        const a = wedge + frac * arcSpan;
+        const r = rBase + (seatRng() - 0.5) * 0.40;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        if (inAisle(d, a, r) || isInCrowdKeepOut(x, z)) continue;
+        const surfaceY = deck.y0 + SHELL_SURFACE_Y + (r - deck.r0) * CROWD_RAKE + SEAT_CUSHION_H;
+        const [sMin, sMax] = scaleRange[d];
+        const scale = sMin + seatRng() * (sMax - sMin);
+        const tierNorm = (d + rowT) / decks.length;
+        const seed = seatRng();
+        // 74% vivid brand-palette neon finishes + 26% dark club obsidian/slate for rhythm & contrast
+        const isDarkClub = seed >= 0.74;
+        const colorHex = isDarkClub
+          ? darkClubPalette[Math.floor(seed * 571) % darkClubPalette.length]
+          : crowdPalette[Math.floor(seed * 997) % crowdPalette.length];
+        seats.push({
+          x,
+          z,
+          surfaceY,
+          a,
+          deckIndex: d,
+          tierNorm,
+          scale,
+          yawJitter: (seatRng() - 0.5) * 0.42,
+          energy: 0.28 + seatRng() * 0.72,
+          phaseLag: ((a / (Math.PI * 2)) * 2.0 + tierNorm * 0.65 + seatRng() * 0.14) % 1,
+          seed,
+          colorHex,
+          isDarkClub,
+        });
       }
-      const deck = decks[deckIndex];
-      const r0 = deck.r0 + DECK_EDGE_INSET;
-      const r1 = deck.r1 - DECK_EDGE_INSET;
-      if (r1 <= r0) continue;
-
-      // * Lower bowl skips the stage wedge at angle 0 — the stage owns that
-      // * grandstand end; mid/upper decks rise behind it like end-stand seating.
-      // * Extra 0.028 rad (~1.3–2.0 m) clearance on deck 0 keeps spectators off
-      // * the cheek walls and magenta cheek neon rails.
-      const wedge = deckIndex === 0
-        ? stageWedgeHalf + 0.028
-        : (deckIndex === 1 ? stageWedgeHalf * 0.45 : 0);
-      angle = wedge > 0
-        ? wedge + rng() * (Math.PI * 2 - wedge * 2)
-        : rng() * Math.PI * 2;
-
-      // * sqrt-lerp of r² keeps per-area density uniform within the deck.
-      const r = Math.sqrt(r0 * r0 + rng() * (r1 * r1 - r0 * r0));
-      // * Match seat lathe baseline (shellSurfaceY + cushion) so figures sit ON seats.
-      const surfaceY =
-        deck.y0 + SHELL_SURFACE_Y + (r - deck.r0) * CROWD_RAKE + SEAT_CUSHION_H;
-      x = Math.cos(angle) * r;
-      z = Math.sin(angle) * r;
-      if (inAisle(deckIndex, angle, r) || isInCrowdKeepOut(x, z)) continue;
-
-      // Reserve the first rows for the cart model without adding any
-      // seats or a second animation path. Keep the glowsticks in the mix.
-      const front = r < pitInnerRadius + (variant === 2 ? 11 : 16);
-      if (front && layerWriteIdx[0] < capacities[0]) variant = 0;
-      scale = (0.25 + rng() * 0.2) * variantScaleMul[variant];
-      const seat = variantSeat[variant];
-      // * Foot clearance + bank-tilt pad so wheels/feet don't bury into seats/shell.
-      y = surfaceY + SEAT_SURFACE_PAD + (seat.footLift + seat.bankPad) * scale;
-      placed = true;
     }
-    if (!placed) continue;
+  }
 
-    const layer = crowdLayers[variant];
-    const li = layerWriteIdx[variant];
-    layerWriteIdx[variant] += 1;
+  const cartGeo = buildCrowdCartGeometry();
+  cartGeo.computeBoundingBox();
+  const cartBox = cartGeo.boundingBox;
+  const footLift = cartBox ? -cartBox.min.y : 0.9;
+  const halfLen = cartBox ? 0.5 * Math.max(cartBox.max.x - cartBox.min.x, cartBox.max.z - cartBox.min.z, 0.5) : 0.8;
+  // Keep carts upright on stepped treads so sunglasses & smiles face the arena cleanly.
+  const appliedTilt = crowdTilt * 0.08;
+  const bankPad = halfLen * Math.sin(appliedTilt) * 0.5;
+  const tiltQuat = new THREE.Quaternion();
+  const tiltAxis = new THREE.Vector3();
 
-    dummy.position.set(x, y, z);
-    dummy.scale.set(scale, scale, scale);
-    // The model faces local -Z. Point the visor towards the dance floor
-    // before applying the bank angle about the ring tangent.
-    const yaw = variant === 0 ? Math.PI / 2 - angle : angle + Math.PI;
-    dummy.rotation.set(0, yaw + (rng() - 0.5) * 0.8, 0);
-    tiltAxis.set(-Math.sin(angle), 0, Math.cos(angle));
-    tiltQuat.setFromAxisAngle(tiltAxis, crowdTilt);
+  const cartCount = seats.length;
+  crowdInstanceCount = Math.max(1, cartCount);
+  const cartMeta = new Float32Array(cartCount * 4);
+  const cartTint = new Float32Array(cartCount * 3);
+  const cartTex = crowdTexture("cart");
+  const cartMat = createLitCrowdCartMaterial(cartTex, {
+    ambientShadow: 0.68,
+    neonGlow: 0.34,
+    spotGain: 1.55,
+    rimGain: 0.56,
+    bounceScale: 1.0,
+  });
+  const cartMesh = new THREE.InstancedMesh(cartGeo, cartMat, Math.max(1, cartCount));
+  cartMesh.name = "classicCrowdVipCarts";
+  cartMesh.count = cartCount;
+  cartMesh.frustumCulled = false;
+
+  const cartBaseY = new Float32Array(cartCount);
+  const cartBaseQuat = new Float32Array(cartCount * 4);
+  const _darkMix = new THREE.Color(0x201d32);
+  for (let i = 0; i < cartCount; i += 1) {
+    const s = seats[i];
+    const y = s.surfaceY + SEAT_SURFACE_PAD + (footLift + bankPad) * s.scale;
+    dummy.position.set(s.x, y, s.z);
+    dummy.scale.setScalar(s.scale);
+    dummy.rotation.set(0, Math.PI / 2 - s.a + s.yawJitter, 0);
+    tiltAxis.set(-Math.sin(s.a), 0, Math.cos(s.a));
+    tiltQuat.setFromAxisAngle(tiltAxis, appliedTilt);
     dummy.quaternion.premultiply(tiltQuat);
     dummy.updateMatrix();
-    layer.mesh.setMatrixAt(li, dummy.matrix);
-    layer.baseY[li] = y;
-    dummy.quaternion.toArray(layer.baseQuat, li * 4);
-    _crowdColorScratch.setHex(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
-    // Preserve the seeded draws so changing the tint keeps every spectator in the same seat.
-    const highlightRoll = rng();
-    const spectatorHighlight = highlightRoll < (variant === 2 ? 0.12 : 0.05);
-    const shade = spectatorHighlight ? 0 : rng();
-    if (variant === 0) {
-      _crowdColorScratch.multiplyScalar(highlightRoll < 0.12 ? 1.45 : 0.88 + shade * 0.22);
-    } else {
-      _crowdColorScratch.multiplyScalar(spectatorHighlight ? 0.88 : 0.62 + shade * 0.16);
-      _crowdColorScratch.lerp(_crowdMassTint, 0.12);
-    }
-    layer.mesh.setColorAt(li, _crowdColorScratch);
+    cartMesh.setMatrixAt(i, dummy.matrix);
+    cartBaseY[i] = y;
+    dummy.quaternion.toArray(cartBaseQuat, i * 4);
 
-    // * Pair blooming twin glowsticks 1:1 with each neon cart (layer 2 -> layer 3).
-    if (variant === 2) {
-      const stickLayer = crowdLayers[3];
-      const si = layerWriteIdx[3];
-      layerWriteIdx[3] += 1;
-      stickLayer.mesh.setMatrixAt(si, dummy.matrix);
-      stickLayer.baseY[si] = y;
-      dummy.quaternion.toArray(stickLayer.baseQuat, si * 4);
-      _crowdColorScratch.setHex(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
-      _crowdColorScratch.multiplyScalar(0.96 + rng() * 0.22);
-      stickLayer.mesh.setColorAt(si, _crowdColorScratch);
+    cartMeta[i * 4 + 0] = s.a;
+    cartMeta[i * 4 + 1] = s.tierNorm;
+    cartMeta[i * 4 + 2] = s.energy;
+    cartMeta[i * 4 + 3] = s.phaseLag;
+
+    _crowdColorScratch.setHex(s.colorHex);
+    if (!s.isDarkClub) _crowdColorScratch.lerp(_darkMix, 0.08);
+    cartTint[i * 3 + 0] = _crowdColorScratch.r;
+    cartTint[i * 3 + 1] = _crowdColorScratch.g;
+    cartTint[i * 3 + 2] = _crowdColorScratch.b;
+  }
+  cartGeo.setAttribute("aCrowdMeta", new THREE.InstancedBufferAttribute(cartMeta, 4));
+  cartGeo.setAttribute("aCrowdTint", new THREE.InstancedBufferAttribute(cartTint, 3));
+  cartMesh.instanceMatrix.needsUpdate = true;
+  if (typeof /** @type {any} */ (cartMat)._syncCrowd === "function") {
+    cartMesh.onBeforeRender = () => /** @type {any} */ (cartMat)._syncCrowd();
+  }
+  registerMirrorExclude(cartMesh);
+  scene.add(cartMesh);
+
+  // * Light-Ocean choreographed 3D glowstick subsets (~24% single baton, ~18% staggered twin batons)
+  // * plus sleek front-bumper neon visor accents on ~26% of lower/mid carts.
+  /** @param {typeof seats} subset @param {THREE.BufferGeometry} geo @param {"glowstick" | "visor"} mode @param {string} name @param {number} intensity @param {boolean} mirrorAlternating */
+  function buildPropLayer(subset, geo, mode, name, intensity, mirrorAlternating) {
+    const n = subset.length;
+    const pMeta = new Float32Array(n * 4);
+    const pCol = new Float32Array(n * 3);
+    const mat = createCrowdGlowstickMaterial({ mode, intensity });
+    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+    mesh.name = name;
+    mesh.count = n;
+    mesh.frustumCulled = false;
+    const pBaseY = new Float32Array(n);
+    const pBaseQuat = new Float32Array(n * 4);
+    for (let i = 0; i < n; i += 1) {
+      const s = subset[i];
+      const y = s.surfaceY + SEAT_SURFACE_PAD + (footLift + bankPad) * s.scale;
+      dummy.position.set(s.x, y, s.z);
+      const sx = mirrorAlternating && i % 2 === 1 ? -s.scale : s.scale;
+      dummy.scale.set(sx, s.scale, s.scale);
+      dummy.rotation.set(0, Math.PI / 2 - s.a + s.yawJitter, 0);
+      tiltAxis.set(-Math.sin(s.a), 0, Math.cos(s.a));
+      tiltQuat.setFromAxisAngle(tiltAxis, appliedTilt);
+      dummy.quaternion.premultiply(tiltQuat);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      pBaseY[i] = y;
+      dummy.quaternion.toArray(pBaseQuat, i * 4);
+
+      pMeta[i * 4 + 0] = s.a;
+      pMeta[i * 4 + 1] = s.tierNorm;
+      pMeta[i * 4 + 2] = s.energy;
+      pMeta[i * 4 + 3] = s.phaseLag;
+
+      const stickHex = s.isDarkClub ? crowdPalette[i % crowdPalette.length] : s.colorHex;
+      _crowdColorScratch.setHex(stickHex);
+      pCol[i * 3 + 0] = _crowdColorScratch.r;
+      pCol[i * 3 + 1] = _crowdColorScratch.g;
+      pCol[i * 3 + 2] = _crowdColorScratch.b;
     }
+    geo.setAttribute("aCrowdMeta", new THREE.InstancedBufferAttribute(pMeta, 4));
+    geo.setAttribute("aBeaconColor", new THREE.InstancedBufferAttribute(pCol, 3));
+    mesh.instanceMatrix.needsUpdate = true;
+    if (typeof /** @type {any} */ (mat)._syncCrowd === "function") {
+      mesh.onBeforeRender = () => /** @type {any} */ (mat)._syncCrowd();
+    }
+    registerMirrorExclude(mesh);
+    scene.add(mesh);
+    return {
+      mesh,
+      baseY: pBaseY,
+      baseQuat: pBaseQuat,
+      capacity: n,
+      fullCount: n,
+      batchCursor: 0,
+      lastBatchStart: 0,
+      lastBatchEnd: 0,
+    };
   }
 
-  for (let v = 0; v < crowdLayers.length; v += 1) {
-    const layer = crowdLayers[v];
-    layer.fullCount = layerWriteIdx[v];
-    layer.mesh.instanceMatrix.needsUpdate = true;
-    if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
-    scene.add(layer.mesh);
+  const singleStickSeats = seats.filter((s) => {
+    const h = (s.seed * 13.37) % 1;
+    return h < (s.deckIndex === 0 ? 0.20 : 0.26);
+  });
+  const twinStickSeats = seats.filter((s) => {
+    const h = (s.seed * 13.37) % 1;
+    const lo = s.deckIndex === 0 ? 0.20 : 0.26;
+    const hi = s.deckIndex === 0 ? 0.36 : 0.45;
+    return h >= lo && h < hi;
+  });
+  const visorSeats = seats.filter((s) => s.deckIndex < 2 && ((s.seed * 29.7) % 1) < 0.28);
+
+  const singleStickLayer = buildPropLayer(
+    singleStickSeats,
+    buildRaveGlowstickGeometry(false),
+    "glowstick",
+    "classicCrowdGlowsticksSingle",
+    1.35,
+    true,
+  );
+  const twinStickLayer = buildPropLayer(
+    twinStickSeats,
+    buildRaveGlowstickGeometry(true),
+    "glowstick",
+    "classicCrowdGlowsticks",
+    1.28,
+    false,
+  );
+  const visorLayer = buildPropLayer(
+    visorSeats,
+    new THREE.BoxGeometry(0.96, 0.09, 0.1).translate(0, 0.36, -0.84),
+    "visor",
+    "classicCrowdVisorAccents",
+    0.92,
+    false,
+  );
+
+  crowdLayers = [
+    {
+      mesh: cartMesh,
+      baseY: cartBaseY,
+      baseQuat: cartBaseQuat,
+      capacity: cartCount,
+      fullCount: cartCount,
+      batchCursor: 0,
+      lastBatchStart: 0,
+      lastBatchEnd: 0,
+    },
+    singleStickLayer,
+    twinStickLayer,
+    visorLayer,
+  ];
+  crowdCarts = crowdLayers[0].mesh;
+  crowdBaseY = crowdLayers[0].baseY;
+  applyCrowdBudget(getQualityKnobs().crowdCount);
+
+  if (typeof window !== "undefined") {
+    /** @type {any} */ (window).__pt3Crowd = {
+      mode: "vip-neon-glowsticks",
+      triggerReaction(type, hex = 0xff2bd6) {
+        if (type === "ko") {
+          manualKoUntil = performance.now() + manualKoDurationMs;
+          manualKoColor.setHex(hex);
+        }
+      },
+      getStats() {
+        return {
+          mode: "vip-neon-glowsticks",
+          layers: crowdLayers.map((l) => ({ name: l.mesh.name, count: l.mesh.count, capacity: l.capacity })),
+        };
+      },
+    };
   }
-  // * Seating shell — modest stepped rows + muted club-plastic seats (readable
-  // * grandstand, not a rainbow lathe). Crowd Y is keyed to SHELL_SURFACE_Y + cushion.
+
+  // * Seating shell — modest stepped rows + muted club-plastic seats + steel pit barricade.
   stadiumGroup = new THREE.Group();
   stadiumGroup.add(buildAisles(decks, CROWD_RAKE, stageWedgeHalf));
-  // Three poses share a texture. Bake separate cards into one static mesh so
-  // neighbours can vary in height, colour and spacing without extra draws.
   {
-    const map = crowdTexture("fans");
-    const count = 5400;
-    const positions = new Float32Array(count * 12);
-    const colors = new Float32Array(count * 12);
-    const uvs = new Float32Array(count * 8);
-    const indices = new Uint16Array(count * 6);
-    const rand = makeCrowdRng(0x51de);
-    // Visit 3 decks x 10 rows x 200 seats in a coprime stride. Lower quality
-    // draws a prefix that still covers the whole bowl. Leave gaps at the rigs.
-    let placed = 0;
-    for (let i = 0; i < 6000 && placed < count; i++) {
-      const slot = (i * 2293) % 6000;
-      const tier = slot % 3;
-      const row = Math.floor(slot / 3) % 10;
-      const column = Math.floor(slot / 30);
-      const deck = decks[tier];
-      const wedge = tier === 0 ? stageWedgeHalf + 0.028 : tier === 1 ? stageWedgeHalf * 0.45 : 0;
-      const a = wedge + (column + 0.25 + rand() * 0.5) / 200 * (Math.PI * 2 - 2 * wedge);
-      const r = deck.r0 + 2 + (row + 0.25 + rand() * 0.5) / 10 * (deck.r1 - deck.r0 - 4);
-      const cos = Math.cos(a);
-      const sin = Math.sin(a);
-      const x = r * cos;
-      const z = r * sin;
-      if (inAisle(tier, a, r) || isInCrowdKeepOut(x, z)) continue;
-      const y = deck.y0 + (r - deck.r0) * CROWD_RAKE;
-      const height = 1.5 + rand() * 0.6;
-      const pose = Math.floor(rand() * 3);
-      const tint = (column + row * 3 + tier + Math.floor(rand() * 3) * 2) % crowdPalette.length;
-      // A few runs of matching glow sticks in each section. Keep the
-      // brightest spectators down front and the upper rows in half-light.
-      const section = Math.floor(a * 8 / Math.PI + 0.5);
-      const fanColor = (column + row * 2) % 5 < 2 ? (section + tier) % crowdPalette.length : tint;
-      // Preserve the palette colours, metallic wheels and white glowstick cores.
-      _crowdColorScratch.setScalar((1.25 + rand() * 1.25) * (1 - 0.21 * tier));
-      const base = placed * 4;
-      for (let j = 0; j < 4; j++) {
-        const side = j % 2;
-        const top = j >> 1;
-        const offset = (side - 0.5) * height * .75;
-        positions.set([x - sin * offset, y + height * (top - .075), z + cos * offset], (base + j) * 3);
-        _crowdColorScratch.toArray(colors, (base + j) * 3);
-        uvs.set([(fanColor * 3 + pose + side) / (crowdPalette.length * 3), top], (base + j) * 2);
-      }
-      indices.set([base, base + 1, base + 2, base + 2, base + 1, base + 3], placed * 6);
-      placed++;
+    const hw = buildCrowdHardwareTextures(makeCrowdRng(0xba221ca0));
+    const barricadeMat = new THREE.MeshStandardMaterial({
+      color: 0x262833,
+      map: hw.steelMap,
+      roughnessMap: hw.steelRough,
+      metalness: 0.72,
+      roughness: 0.45,
+    });
+    const deck0 = decks[0];
+    const barR = deck0.r0 + 0.55;
+    const barY = deck0.y0 + SHELL_SURFACE_Y + (barR - deck0.r0) * CROWD_RAKE + 0.06;
+    const barWedge = stageWedgeHalf + 0.03;
+    const barSpan = Math.PI * 2 - barWedge * 2;
+    const barSlots = Math.floor((barR * barSpan) / 2.95);
+    const barPlacements = [];
+    for (let i = 0; i < barSlots; i += 1) {
+      const a = barWedge + ((i + 0.5) / barSlots) * barSpan;
+      if (inAisle(0, a, barR)) continue;
+      const x = Math.cos(a) * barR;
+      const z = Math.sin(a) * barR;
+      if (isInCrowdKeepOut(x, z)) continue;
+      barPlacements.push({ x, y: barY, z, a });
     }
-    const cards = new THREE.BufferGeometry();
-    cards.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    cards.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    cards.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-    cards.setIndex(new THREE.BufferAttribute(indices.subarray(0, placed * 6), 1));
-    const tsl = getWebGpuTsl();
-    const extrasMat = tsl
-      ? tsl.createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp)
-      : new THREE.MeshBasicMaterial({ map, alphaTest: 0.32, vertexColors: true });
-    const extras = new THREE.Mesh(cards, extrasMat);
-    if (tsl) {
-      extras.onBeforeRender = () => {
-        /** @type {any} */ (extrasMat)._syncBeat?.();
-      };
-    } else {
-      extras.material.onBeforeCompile = shader => {
-        shader.uniforms.uFanBeat = crowdBeatPhase;
-        shader.uniforms.uFanAmp = crowdBeatAmp;
-        shader.vertexShader = "uniform float uFanBeat, uFanAmp;\n" + shader.vertexShader.replace(
-          "#include <begin_vertex>", `#include <begin_vertex>
-        float fan = floor(float(gl_VertexID) * 0.25);
-        float beat = uFanBeat * 6.283185 + sin(fan * 13.71) * 0.85;
-        transformed.y += uFanAmp * (0.18 + 0.08 * sin(fan)) * (1.0 - cos(beat));
-        transformed.x += uFanAmp * uv.y * 0.16 * sin(beat + fan);
-        `);
-      };
+    const barMesh = new THREE.InstancedMesh(
+      buildBarricadeSegmentGeometry(),
+      barricadeMat,
+      Math.max(1, barPlacements.length),
+    );
+    barMesh.name = "classicCrowdBarricade";
+    barMesh.userData.noMerge = true;
+    for (let i = 0; i < barPlacements.length; i += 1) {
+      const p = barPlacements[i];
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, Math.PI / 2 - p.a, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      barMesh.setMatrixAt(i, dummy.matrix);
     }
-    extras.name = "classicCrowdSilhouettes";
-    extras.userData.noMerge = true;
-    stadiumGroup.add(extras);
-    crowdExtras = extras;
-    applyCrowdBudget(getQualityKnobs().crowdCount);
+    barMesh.instanceMatrix.needsUpdate = true;
+    stadiumGroup.add(barMesh);
+
+    const subMat = new THREE.MeshStandardMaterial({
+      color: 0x353746,
+      map: hw.grilleMap,
+      roughnessMap: hw.steelRough,
+      metalness: 0.42,
+      roughness: 0.65,
+    });
+    const subPlacements = [];
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      const norm = a > Math.PI ? a - Math.PI * 2 : a;
+      if (Math.abs(norm) < stageWedgeHalf + 0.1) continue;
+      const r = deck0.r0 + 1.15;
+      if (inAisle(0, a, r)) continue;
+      subPlacements.push({ a, r, y: deck0.y0 + SHELL_SURFACE_Y + (r - deck0.r0) * CROWD_RAKE + 0.68 });
+    }
+    const subMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.2, 1.35, 1.4),
+      subMat,
+      Math.max(1, subPlacements.length),
+    );
+    subMesh.name = "classicVipRimSubs";
+    subMesh.userData.noMerge = true;
+    for (let i = 0; i < subPlacements.length; i += 1) {
+      const p = subPlacements[i];
+      dummy.position.set(Math.cos(p.a) * p.r, p.y, Math.sin(p.a) * p.r);
+      dummy.rotation.set(0, Math.PI / 2 - p.a, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      subMesh.setMatrixAt(i, dummy.matrix);
+    }
+    subMesh.instanceMatrix.needsUpdate = true;
+    stadiumGroup.add(subMesh);
   }
   {
     const shellSurfaceY = SHELL_SURFACE_Y;
@@ -2057,12 +2317,6 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
  */
 function applyCrowdBudget(budget) {
   const safeBudget = Number.isNaN(budget) ? crowdInstanceCount : budget;
-  if (crowdExtras) {
-    const ratio = THREE.MathUtils.clamp(safeBudget / crowdInstanceCount, 0, 1);
-    const cards = Math.round(crowdExtras.geometry.index.count / 6 * ratio);
-    crowdExtras.geometry.setDrawRange(0, cards * 6);
-    crowdExtras.visible = cards > 0;
-  }
   if (safeBudget <= 0 || crowdInstanceCount <= 0) {
     for (const layer of crowdLayers) layer.mesh.count = 0;
     return;
@@ -2077,16 +2331,18 @@ function applyCrowdBudget(budget) {
 const _crowdReactiveColor = new THREE.Color();
 
 /**
- * Animates crowd searchlights, point lights, glow ring, and instanced cart wiggle/bounce.
+ * Animates crowd searchlights, point lights, glow ring, and GPU-driven crowd uniforms.
  * @param {number} nowMs Current time (ms).
  */
 export function updateCrowd(nowMs, sync = null) {
   if (reducedMotion?.matches) {
     if (crowdStill) return;
-    // Freeze seats and spot aims in place. Clear the lift and any brief KO
-    // flash once so neither gets held for the rest of the round.
+    // Freeze seats, glowsticks, and spot aims in place. Clear bounce & any KO wave once.
     crowdStill = true;
-    crowdBeatAmp.value = 0;
+    crowdUniforms.uReducedMotion.value = 1;
+    crowdUniforms.uBeatAmp.value = 0;
+    crowdUniforms.uKoPulse.value = 0;
+    crowdUniforms.uKoWave.value = -0.5;
     for (const entry of crowdSearchlightEntries) {
       entry.light.intensity = entry.forceOff ? 0 : (entry.baseIntensity ?? 28) * .55;
       if (entry.baseColor) entry.light.color.copy(entry.baseColor);
@@ -2099,8 +2355,33 @@ export function updateCrowd(nowMs, sync = null) {
     return;
   }
   crowdStill = false;
+  crowdUniforms.uReducedMotion.value = 0;
   const reactive = sampleArenaReactive(nowMs);
   const koT = reactive.koT;
+  const perfNow = typeof performance !== "undefined" ? performance.now() : nowMs;
+  if (koT > 0.2 && prevKoT <= 0.2) {
+    lastKoStartMs = perfNow;
+  }
+  prevKoT = koT;
+  let wavePulse = 0;
+  let wavePos = -0.5;
+  if (perfNow < manualKoUntil) {
+    const frac = 1 - (manualKoUntil - perfNow) / manualKoDurationMs;
+    wavePos = frac * 1.25;
+    wavePulse = Math.sin(Math.min(1, frac) * Math.PI);
+    crowdUniforms.uKoColor.value.copy(manualKoColor);
+  } else if (perfNow - lastKoStartMs < 950) {
+    const frac = Math.max(0, (perfNow - lastKoStartMs) / 950);
+    wavePos = frac * 1.25;
+    wavePulse = Math.max(koT, Math.sin(Math.min(1, frac) * Math.PI) * 0.9);
+    crowdUniforms.uKoColor.value.copy(reactive.accentColor);
+  }
+  crowdUniforms.uTime.value = nowMs * 0.001;
+  crowdUniforms.uBeatPhase.value = sync?.phase ?? beatPhase(nowMs);
+  crowdUniforms.uBeatAmp.value = (1 + wavePulse * 0.55) * (sync ? 0.55 + 0.6 * sync.low : 1);
+  crowdUniforms.uKoPulse.value = wavePulse;
+  crowdUniforms.uKoWave.value = wavePos;
+  crowdUniforms.uAccentColor.value.copy(reactive.accentColor);
 
   if (crowdSearchlightEntries.length > 0) {
     const nowSec = nowMs * 0.001;
@@ -2181,84 +2462,6 @@ export function updateCrowd(nowMs, sync = null) {
     for (let i = 0; i < stadiumPulseMats.length; i += 1) {
       const mat = stadiumPulseMats[i];
       mat.opacity = mat.userData.baseOpacity * (0.8 + Math.sin(nowSec * 1.3 + i * 1.7) * 0.25) * (1 + koT * 0.5);
-    }
-  }
-
-  if (crowdLayers.length > 0) {
-    const nowSec = nowMs * 0.001;
-    const koBounceMul = 1 + koT * 0.65;
-    // * The bounce rides the vertex shader, so the only per-frame cost of a tempo-locked
-    // * crowd is these two writes — see attachCrowdBeatBounce.
-    crowdBeatPhase.value = sync?.phase ?? beatPhase(nowMs);
-    crowdBeatAmp.value = koBounceMul * (sync ? 0.5 + 0.65 * sync.low : 1);
-    // * Round-robin a batch across each layer so multi-mesh crowds stay lively
-    // * without rewriting every instance every frame. Paired prop layers (syncLayer)
-    // * copy their host layer's exact mutated slice so glowsticks stay locked to the basket.
-    for (let li = 0; li < crowdLayers.length; li += 1) {
-      const layer = crowdLayers[li];
-      const n = layer.mesh.count;
-      if (n <= 0 || !layer.mesh.visible) continue;
-      if (layer.syncLayer != null) {
-        const host = crowdLayers[layer.syncLayer];
-        if (!host || !host.mesh.visible || host.lastBatchEnd <= host.lastBatchStart) continue;
-        const start = Math.min(host.lastBatchStart, n);
-        const end = Math.min(host.lastBatchEnd, n);
-        if (end <= start) continue;
-        const im = layer.mesh.instanceMatrix;
-        const hostArr = host.mesh.instanceMatrix.array;
-        const dstArr = im.array;
-        const offsetF = start * im.itemSize;
-        const countF = (end - start) * im.itemSize;
-        dstArr.set(hostArr.subarray(offsetF, offsetF + countF), offsetF);
-        im.clearUpdateRanges();
-        im.addUpdateRange(start * im.itemSize, (end - start) * im.itemSize);
-        im.needsUpdate = true;
-        continue;
-      }
-      const batchSize = Math.max(40, Math.floor(200 / crowdLayers.length));
-      const batches = Math.max(1, Math.ceil(n / batchSize));
-      const offset = layer.batchCursor % batches;
-      layer.batchCursor = (offset + 1) % batches;
-      const start = offset * batchSize;
-      const end = Math.min(start + batchSize, n);
-      layer.lastBatchStart = start;
-      layer.lastBatchEnd = end;
-      for (let i = start; i < end; i += 1) {
-        layer.mesh.getMatrixAt(i, crowdAnimDummy.matrix);
-        // Seat scales are positive. Read only translation and scale because yaw
-        // always starts from baseQuat, never from the previous frame's rotation.
-        crowdAnimDummy.position.setFromMatrixPosition(crowdAnimDummy.matrix);
-        crowdAnimDummy.scale.setFromMatrixScale(crowdAnimDummy.matrix);
-
-        const energy = ((i * 7919 + li * 104729) % 100) / 100;
-        // * Beat-locked: the vertical bounce is `aCrowdBeatAmp`/`aCrowdBeatLag` on the GPU
-        // * (attachCrowdBeatBounce), which is the only way every spectator can land on the
-        // * kick. This pass carries what the batcher does sample fast enough: the slow yaw
-        let wiggleYaw = 0;
-        if (energy > 0.7) {
-          wiggleYaw = Math.sin(nowSec * 6.0 + i * 0.9) * (0.18 * ((energy - 0.7) / 0.3));
-        } else if (energy < 0.3) {
-          wiggleYaw = Math.sin(nowSec * 0.8 + i * 0.6) * 0.04;
-        }
-
-        // * Restore saved deck height & base orientation before applying wiggle so
-        // * yaw never accumulates drift across frames.
-        crowdAnimDummy.position.y = layer.baseY[i];
-        crowdAnimDummy.quaternion.fromArray(layer.baseQuat, i * 4);
-        if (wiggleYaw !== 0) {
-          crowdWiggleQuat.setFromAxisAngle(crowdWiggleAxisY, wiggleYaw);
-          crowdAnimDummy.quaternion.multiply(crowdWiggleQuat);
-        }
-        crowdAnimDummy.matrix.compose(crowdAnimDummy.position, crowdAnimDummy.quaternion, crowdAnimDummy.scale);
-        layer.mesh.setMatrixAt(i, crowdAnimDummy.matrix);
-      }
-      // * Partial upload bounded to the mutated batch instead of the whole buffer.
-      // * clearUpdateRanges is mandatory first: ranges accumulate across frames, and an
-      // * uncleared union would eventually re-upload everything.
-      const im = layer.mesh.instanceMatrix;
-      im.clearUpdateRanges();
-      im.addUpdateRange(start * im.itemSize, (end - start) * im.itemSize);
-      im.needsUpdate = true;
     }
   }
 }

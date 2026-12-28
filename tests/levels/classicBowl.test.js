@@ -15,6 +15,7 @@ import {
   crowdBulbInstancedMesh,
   applyCrowdBudget,
 } from "../../src/effects/crowd.js";
+import { setRaveExtrasVisible } from "../../src/effects.js";
 import { CART_COLORS } from "../../shared/palette.js";
 import { clearMirrorExcludes, getMirrorExcludeCount } from "../../src/utils/cheapMirror.js";
 import { disposeObject3D } from "../../src/effects/meshHelpers.js";
@@ -130,7 +131,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(bulbPosA).toEqual(bulbPosB);
   });
 
-  it("builds 4 mirror-excluded crowd layers (carts, compact carts, neon carts, blooming glowsticks) with valid bounds & sync", () => {
+  it("builds 4 mirror-excluded GPU crowd layers (lit 3D carts, single & twin Light-Ocean glowsticks, neon visor accents) with valid bounds", () => {
     const pitR = 44.3;
     const scene = new THREE.Scene();
     clearMirrorExcludes();
@@ -138,13 +139,16 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
 
     expect(crowdLayers.length).toBe(4);
     expect(crowdCarts).toBe(crowdLayers[0].mesh);
-    // * Layer 2 (neon carts) and layer 3 (blooming twin glowsticks) are paired 1:1.
-    expect(crowdLayers[3].mesh.name).toBe("classicCrowdGlowsticks");
-    expect(crowdLayers[3].fullCount).toBe(crowdLayers[2].fullCount);
-    expect(crowdLayers[3].syncLayer).toBe(2);
-    const glowMat = /** @type {THREE.MeshBasicMaterial} */ (crowdLayers[3].mesh.material);
-    expect(glowMat.toneMapped).toBe(false);
-    expect(glowMat.blending).toBe(THREE.AdditiveBlending);
+    expect(crowdLayers[0].mesh.name).toBe("classicCrowdVipCarts");
+    expect(crowdLayers[1].mesh.name).toBe("classicCrowdGlowsticksSingle");
+    expect(crowdLayers[2].mesh.name).toBe("classicCrowdGlowsticks");
+    expect(crowdLayers[3].mesh.name).toBe("classicCrowdVisorAccents");
+
+    for (const idx of [1, 2, 3]) {
+      const glowMat = /** @type {THREE.ShaderMaterial} */ (crowdLayers[idx].mesh.material);
+      expect(glowMat.toneMapped).toBe(false);
+      expect(glowMat.blending).toBe(THREE.AdditiveBlending);
+    }
 
     // * 4 crowd layers + stadiumGroup + 1 instanced festoon bulbs mesh = 6 mirror exclusions.
     expect(getMirrorExcludeCount()).toBe(6);
@@ -152,32 +156,34 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       assertFiniteGeometry(layer.mesh);
     }
 
-    // Textured carts fit in the same draw, with room below the old 250k limit.
+    // Textured upright 3D carts fit in one instanced draw well below the old 250k tri limit.
     const carts = crowdLayers[0];
     const cartGeo = carts.mesh.geometry;
     expect(carts.mesh.material.side).toBe(THREE.DoubleSide);
-    expect(carts.fullCount).toBe(2600);
-    expect(cartGeo.index.count / 3 * carts.fullCount).toBeLessThan(150000);
-    expect(carts.mesh.material.map.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(carts.fullCount).toBeGreaterThan(2000);
+    expect(cartGeo.index.count / 3 * carts.fullCount).toBeLessThan(200000);
+    const cartMat = /** @type {THREE.ShaderMaterial} */ (carts.mesh.material);
+    expect(cartMat.uniforms.uMap.value.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(cartGeo.attributes.uv.count).toBe(cartGeo.attributes.position.count);
-    expect(Array.from(cartGeo.attributes.uv.array).every(n => n >= 0 && n <= 1)).toBe(true);
-    // Sample front seats all the way around the floor. Their visors face
-    // the stage floor, independent of the yaw jitter and the deck incline.
-    const pose = new THREE.Matrix4(), pos = new THREE.Vector3();
+    expect(cartGeo.attributes.normal.count).toBe(cartGeo.attributes.position.count);
+    expect(Array.from(cartGeo.attributes.uv.array).every((n) => n >= 0 && n <= 1)).toBe(true);
+
+    // Front-row carts all around the floor face inward toward the dance floor.
+    const pose = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
     const look = new THREE.Vector3();
     let near = 0;
-    for (const layer of crowdLayers.slice(0,3)) {
-      for (let i=0; i<layer.fullCount; i++) {
-        layer.mesh.getMatrixAt(i, pose);
-        pos.setFromMatrixPosition(pose);
-        if (Math.hypot(pos.x,pos.z) >= pitR+11) continue;
-        if (layer !== carts) continue;
-        near++;
-        look.set(0,0,-1).transformDirection(pose);
-        expect(look.dot(pos.normalize())).toBeLessThan(-.75);
-      }
+    for (let i = 0; i < carts.fullCount; i += 1) {
+      carts.mesh.getMatrixAt(i, pose);
+      pos.setFromMatrixPosition(pose);
+      if (Math.hypot(pos.x, pos.z) >= pitR + 11) continue;
+      near += 1;
+      look.set(0, 0, -1).transformDirection(pose);
+      expect(look.dot(pos.normalize())).toBeLessThan(-0.75);
     }
     expect(near).toBeGreaterThan(100);
+
+    // Every triangle in the cart geometry has positive area.
     const point = (i) => new THREE.Vector3().fromBufferAttribute(
       cartGeo.attributes.position, cartGeo.index.getX(i),
     );
@@ -186,37 +192,29 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       expect(face.getArea()).toBeGreaterThan(0);
     }
 
-    // Compact fans keep the old 12-triangle cost and vertical seat bounds.
-    expect(crowdLayers.map(({mesh})=>mesh.geometry.attributes.position.count))
-      .toEqual([112,16,16,16]);
-    for (const [index, width, height] of [[1,.98,1.35],[2,.88,1.3]]) {
-      const {geometry,material} = crowdLayers[index].mesh;
-      expect(material.side).toBe(THREE.DoubleSide);
-      expect(geometry.index.count).toBe(36);
-      const size = geometry.boundingBox.getSize(new THREE.Vector3());
-      expect(size.x).toBeCloseTo(width);
-      expect(size.y).toBeCloseTo(height);
-      expect(size.z).toBeCloseTo(1.24);
-      const pts = Array.from(geometry.index.array, i =>
-        new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,i));
-      for(let i=0;i<pts.length;i+=3){
-        expect(new THREE.Triangle(pts[i],pts[i+1],pts[i+2]).getArea()).toBeGreaterThan(0);
-      }
-      expect(pts.filter(p=>p.y<-.5)).toHaveLength(4);
-    }
+    // Pit barricade and rim subwoofers are mounted in stadiumGroup.
+    expect(stadiumGroup?.getObjectByName("classicCrowdBarricade")).toBeTruthy();
+    expect(stadiumGroup?.getObjectByName("classicVipRimSubs")).toBeTruthy();
 
-    // * Budget scaling keeps paired layers locked in count.
+    // * Budget scaling scales all 4 layers proportionally and hides cleanly at 0.
     applyCrowdBudget(1000);
-    expect(crowdLayers[3].mesh.count).toBe(crowdLayers[2].mesh.count);
     expect(crowdLayers[0].mesh.count).toBeLessThan(crowdLayers[0].fullCount);
+    expect(crowdLayers[1].mesh.count).toBeLessThan(crowdLayers[1].fullCount);
+    applyCrowdBudget(0);
+    for (const layer of crowdLayers) expect(layer.mesh.count).toBe(0);
 
-    // * updateCrowd steps paired glowsticks cleanly without NaN.
+    // * updateCrowd updates GPU uniforms cleanly without NaN.
     expect(() => updateCrowd(2500)).not.toThrow();
-    const mBody = new THREE.Matrix4();
-    const mStick = new THREE.Matrix4();
-    crowdLayers[2].mesh.getMatrixAt(0, mBody);
-    crowdLayers[3].mesh.getMatrixAt(0, mStick);
-    expect(mStick.elements[13]).toBeCloseTo(mBody.elements[13], 5);
+    expect(Number.isFinite(cartMat.uniforms.uBeatPhase.value)).toBe(true);
+    expect(cartMat.uniforms.uBeatAmp.value).toBeGreaterThan(0);
+
+    // * Arena switching hides every crowd layer & stadiumGroup, then restores cleanly.
+    setRaveExtrasVisible(false);
+    expect(stadiumGroup?.visible).toBe(false);
+    for (const layer of crowdLayers) expect(layer.mesh.visible).toBe(false);
+    setRaveExtrasVisible(true);
+    expect(stadiumGroup?.visible).toBe(true);
+    for (const layer of crowdLayers) expect(layer.mesh.visible).toBe(true);
 
     disposeObject3D(scene);
   });
@@ -419,7 +417,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       }
     }
 
-    // 5. Lower-bowl spectators (3D carts & fan silhouettes) stay clear of the stage cheek walls.
+    // 5. Lower-bowl spectators (3D carts, glowsticks & visor accents) stay clear of the stage cheek walls.
     const pose = new THREE.Matrix4();
     const pos = new THREE.Vector3();
     for (const layer of crowdLayers) {
@@ -431,18 +429,6 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
         const a = Math.abs(Math.atan2(pos.z, pos.x));
         expect(a).toBeGreaterThan(wedgeHalf + 0.02);
       }
-    }
-    const fans = stadiumGroup.getObjectByName("classicCrowdSilhouettes");
-    expect(fans && "geometry" in fans).toBe(true);
-    const fanPos = /** @type {THREE.Mesh} */ (fans).geometry.getAttribute("position");
-    const fanCount = /** @type {THREE.Mesh} */ (fans).geometry.index.count / 6;
-    for (let f = 0; f < fanCount; f += 1) {
-      const vi = f * 4;
-      const cx = (fanPos.getX(vi) + fanPos.getX(vi + 1)) * 0.5;
-      const cz = (fanPos.getZ(vi) + fanPos.getZ(vi + 1)) * 0.5;
-      if (Math.hypot(cx, cz) > lowerR1) continue;
-      const a = Math.abs(Math.atan2(cz, cx));
-      expect(a).toBeGreaterThan(wedgeHalf + 0.02);
     }
 
     disposeObject3D(scene);
