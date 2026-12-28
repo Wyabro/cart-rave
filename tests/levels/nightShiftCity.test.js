@@ -566,6 +566,32 @@ describe("Night Shift city architecture", () => {
     material.dispose();
   });
 
+  it("omits only wholly buried boxes in the skyline reflection and retains full culling bounds", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const city = createNightShiftCityArchitecture(root, createNightShiftCityPlan(), [], createTestMaterials(material));
+    try {
+      city.applyQualityTier({ skyExtras: true });
+      let skipped = 0;
+      const matrix = new THREE.Matrix4();
+      for (const name of ["skyline-core", "skyline-extended", "skyline-trim", "neon"]) {
+        const mesh = root.getObjectByName("night-shift-" + name);
+        const limit = mesh.userData.mirrorCount;
+        expect(mesh.boundingSphere).toBeTruthy();
+        mesh.geometry.computeBoundingBox();
+        for (let i = limit; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          expect(mesh.geometry.boundingBox.clone().applyMatrix4(matrix).max.y).toBeLessThan(0);
+          skipped++;
+        }
+      }
+      expect(skipped).toBeGreaterThan(0);
+    } finally {
+      city.dispose();
+      material.dispose();
+    }
+  });
+
   it("mounts transoms and cove lights on facades and seats the new panes on their roof structures", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();

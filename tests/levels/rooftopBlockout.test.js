@@ -212,6 +212,23 @@ describe("Night Shift blockout", () => {
       const mainRoof = scene.getObjectByName("night-shift-blockout").children.find((object) =>
         object.geometry?.parameters?.width === roofSize.width && object.position.y < 0);
       expect(mainRoof.material[2].lightMap).toBeNull();
+      const { groups, index, attributes } = mainRoof.geometry;
+      expect(groups.map(g => [g.count, g.materialIndex])).toEqual([[30, 0], [6, 2]]);
+      for (const group of groups) {
+        for (let n = group.start; n < group.start + group.count; n++) {
+          expect(attributes.normal.getY(index.getX(n)) === 1).toBe(group.materialIndex === 2);
+        }
+      }
+      const decks = scene.getObjectByName("night-shift-spawn-platforms");
+      const matrix = new THREE.Matrix4();
+      expect(decks.count).toBe(4);
+      getNightShiftSpawnPlatforms(config).forEach((platform, i) => {
+        decks.getMatrixAt(i, matrix);
+        expect(matrix.elements[12]).toBeCloseTo(platform.x, 5);
+        expect(matrix.elements[13]).toBeCloseTo(platform.y, 5);
+        expect(matrix.elements[14]).toBeCloseTo(platform.z, 5);
+        expect(matrix.elements[8]).toBeCloseTo(Math.sin(platform.yaw), 5);
+      });
       for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
         const name = ramp.x < 0 ? "west" : "east";
         const mesh = scene.getObjectByName(`night-shift-prop-${name}-ramp`);

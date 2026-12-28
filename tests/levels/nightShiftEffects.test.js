@@ -222,7 +222,11 @@ it("skips below-deck scenery and particles and restores visibility after a faile
   tower.visible = false;
   const slab = new T.Group();
   slab.userData.belowNightDeck = true;
-  root.add(streets, tower, slab);
+  const vent = new T.Group();
+  vent.name = "StockProp:vent";
+  const skyline = get("skyline-core");
+  skyline.userData.mirrorCount = 0;
+  root.add(streets, tower, slab, vent);
   effects.applyQualityTier({ skyExtras: true, reflector: true });
   const scene = root.parent;
   const camera = new T.PerspectiveCamera();
@@ -237,13 +241,17 @@ it("skips below-deck scenery and particles and restores visibility after a faile
       expect(streets.visible).toBe(false);
       expect(tower.visible).toBe(false);
       expect(slab.visible).toBe(false);
-      expect(get("skyline-core").visible).toBe(true);
+      expect(skyline.visible).toBe(true);
+      expect(skyline.count).toBe(0);
+      expect(vent.visible).toBe(true);
+      expect(get("ac-bases").visible).toBe(true);
       throw new Error("test reflection");
     },
   };
   expect(() => get("reflection").onBeforeRender(renderer, scene, camera)).toThrow("test reflection");
   expect(get("air").visible).toBe(true);
   expect(streets.visible).toBe(true);
+  expect(skyline.count).toBe(1);
   expect(tower.visible).toBe(false);
   expect(slab.visible).toBe(true);
   expect(scene.matrixWorldAutoUpdate).toBe(true);

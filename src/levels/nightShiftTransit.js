@@ -372,6 +372,8 @@ export function createNightShiftTraffic(random) {
   traffic.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   traffic.add(lamps);
   const tint = new THREE.Color();
+  const trafficArray = traffic.instanceMatrix.array;
+  const lampsArray = lamps.instanceMatrix.array;
   const deltas = new Float32Array(parts.length);
   parts.forEach(({ transform, delta, color }, i) => {
     traffic.setMatrixAt(i, transform);
@@ -393,9 +395,9 @@ export function createNightShiftTraffic(random) {
         const head = min + THREE.MathUtils.euclideanModulo(start + dir * speed * seconds - min, span);
         const axis = alongX ? 12 : 14;
         for (let j = first; j < first + count; j++) {
-          traffic.instanceMatrix.array[j * 16 + axis] = head + deltas[j];
+          trafficArray[j * 16 + axis] = head + deltas[j];
         }
-        if (i < streetCars) lamps.instanceMatrix.array[i * 16 + axis] = head;
+        if (i < streetCars) lampsArray[i * 16 + axis] = head;
       }
       traffic.instanceMatrix.needsUpdate = true;
       lamps.instanceMatrix.needsUpdate = true;

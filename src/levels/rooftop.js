@@ -240,7 +240,11 @@ function addBox(
     if (!ownedMaterials.includes(entry)) ownedMaterials.push(entry);
   }
 
-  if (!world) return mesh;
+  if (world) addBoxCollider(world, spec, bodies, handles, surface);
+  return mesh;
+}
+
+function addBoxCollider(world, spec, bodies, handles, surface) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed().setTranslation(spec.x, spec.y, spec.z),
   );
@@ -262,7 +266,6 @@ function addBox(
   const collider = world.createCollider(desc, body);
   bodies.push(body);
   handles.push(collider.handle);
-  return mesh;
 }
 
 /**
@@ -284,6 +287,10 @@ export function initRooftop(scene, world, config, options = {}) {
   function ownEquipment(item) {
     resources.push(item);
     if (!item.isInstancedMesh) return;
+    // Only skip batches whose actual highest point is below the deck. Stage
+    // vents and breaker panels use the same loader and must stay reflected.
+    item.computeBoundingBox();
+    if (item.boundingBox.max.y < FLOOR_TOP_Y) item.userData.belowNightDeck = true;
     const finish = item.material;
     if (item.name === "StockProp:vent") {
       // The black impellers disappear in the unlit service bays. Give
@@ -373,6 +380,7 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     fascia: slabSideMaterial,
   } = materialBundle.materials;
   const ownedGeometries = [];
+  const boxBatches = [];
   const ownedMaterials = [
     ...Object.values(materialBundle.materials),
   ];
@@ -446,11 +454,30 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     moonHemi, roofKey, stageBounceWest, stageBounceEast, ...copingPracticals,
   );
 
+  // Each group uses one box size and material. Keep the fixed bodies in their
+  // original insertion order and use the same surface rules as individual boxes.
+  function addBoxBatch(name, specs, material, handles, surface) {
+    const { width, height, depth } = specs[0];
+    const geometry = new THREE.BoxGeometry(width, height, depth);
+    const batch = new THREE.InstancedMesh(geometry, material, specs.length);
+    batch.name = name;
+    batch.receiveShadow = true;
+    const matrix = new THREE.Matrix4();
+    specs.forEach((spec, index) => {
+      matrix.makeRotationY(spec.yaw ?? 0).setPosition(spec.x, spec.y, spec.z);
+      batch.setMatrixAt(index, matrix);
+      if (world) addBoxCollider(world, spec, bodies, handles, surface);
+    });
+    ownedGeometries.push(geometry);
+    boxBatches.push(batch);
+    root.add(batch);
+  }
+
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs) {
     // * NIGHT-SHIFT-SLAB-EDGE-1: BoxGeometry group order is +X, -X, +Y, -Y, +Z, -Z. Only the top
     // * face can use the 72 m plan bake; the four 72 x 0.6 m sides and the underside get the tiled
     // * roof surface, which is the band a player looks along with a cart on the lip.
-    addBox(root, world, {
+    const slab = addBox(root, world, {
       ...roof,
       y: FLOOR_TOP_Y - FLOOR_THICKNESS / 2,
       height: FLOOR_THICKNESS,
@@ -458,15 +485,24 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
       slabSideMaterial, slabSideMaterial, roofMaterial, slabSideMaterial,
       slabSideMaterial, slabSideMaterial,
     ], ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
+    // Draw the five identical fascia groups together. Move the top face
+    // behind them without changing its UVs, winding or material slot.
+    const geometry = slab.geometry;
+    const index = geometry.getIndex().array;
+    const top = index.slice(12, 18);
+    index.copyWithin(12, 18);
+    index.set(top, 30);
+    geometry.clearGroups();
+    geometry.addGroup(0, 30, 0);
+    geometry.addGroup(30, 6, 2);
   }
 
-  for (const plinth of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths) {
-    addBox(root, world, {
-      ...plinth,
-      y: FLOOR_TOP_Y + HIGH_ROOF_PLINTH_HEIGHT / 2,
-      height: HIGH_ROOF_PLINTH_HEIGHT,
-    }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface);
-  }
+  const plinths = NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.map(plinth => ({
+    ...plinth,
+    y: FLOOR_TOP_Y + HIGH_ROOF_PLINTH_HEIGHT / 2,
+    height: HIGH_ROOF_PLINTH_HEIGHT,
+  }));
+  addBoxBatch("night-shift-stage-plinths", plinths, utilityPlinthMaterial, edgeColliderHandles, wallSurface);
 
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs) {
     const deck = addBox(root, world, {
@@ -719,17 +755,7 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     }
   }
 
-  for (const platform of spawnPlatforms) {
-    addBox(root, world, {
-      x: platform.x,
-      y: platform.y,
-      z: platform.z,
-      width: platform.width,
-      height: platform.height,
-      depth: platform.depth,
-      yaw: platform.yaw,
-    }, spawnPlatformMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, spawnDeckSurface);
-  }
+  addBoxBatch("night-shift-spawn-platforms", spawnPlatforms, spawnPlatformMaterial, recordColliderHandles, spawnDeckSurface);
 
   // One solid hull closes all four corners. Slope the 40 cm facade projection
   // out from the slab underside so it cannot catch a cart on a horizontal ledge.
@@ -833,6 +859,7 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     cityArchitecture.dispose();
     for (const resource of resources) resource.dispose();
     acBases.dispose();
+    for (const batch of boxBatches) batch.dispose();
     scene.remove(root);
     if (world) {
       config.record.centerHole = previousCenterHole;

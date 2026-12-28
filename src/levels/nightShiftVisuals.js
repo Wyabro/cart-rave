@@ -2003,15 +2003,30 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   updraft.instanceMatrix.needsUpdate = true;
   if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
 
-  const animMatrix = new THREE.Matrix4();
-  const animQuat = new THREE.Quaternion();
-  const animPos = new THREE.Vector3();
-  const animScale = new THREE.Vector3();
   const animColor = new THREE.Color();
   const peakColor = new THREE.Color(0xf2ae5a);
   const pulseFlashColor = new THREE.Color(0xfff4d6);
   const baseColor = new THREE.Color();
-  const yAxis = new THREE.Vector3(0, 1, 0);
+
+  // InstancedMesh starts with identity matrices. Write static positions once.
+  // Each frame only updates the columns that move (Y scale, yaw or translation).
+  const eqArray = eqBars.instanceMatrix.array;
+  for (let i = 0; i < eqSpecs.length; i += 1) {
+    const spec = eqSpecs[i];
+    const o = i * 16;
+    eqArray[o + 12] = spec.x; eqArray[o + 13] = spec.baseY; eqArray[o + 14] = spec.z;
+  }
+  const rotorArray = rotors.instanceMatrix.array;
+  const rotorScales = new Float32Array(layout.acLaunchers.length);
+  for (let i = 0; i < layout.acLaunchers.length; i += 1) {
+    const launcher = layout.acLaunchers[i];
+    const o = i * 16;
+    rotorScales[i] = (launcher.halfWidth - 0.31) / 1.79;
+    rotorArray[o + 12] = launcher.x;
+    rotorArray[o + 13] = (launcher.surfaceY ?? 0) + 0.143;
+    rotorArray[o + 14] = launcher.z;
+  }
+  const moteArray = partyMotes.instanceMatrix.array;
 
   // Per-launcher burst pulse state triggered when a cart fires off an AC vent.
   const LAUNCHER_PULSE_SEC = 0.55;
@@ -2025,15 +2040,15 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const koBoost = 1 + reactive.koT * 0.45;
     const sdMix = reactive.koT > 0 ? reactive.koT * 0.42 : (reactive.intensityMul > 1.05 ? 0.18 : 0);
 
-    for (const [index, spec] of eqSpecs.entries()) {
+    for (let index = 0; index < eqSpecs.length; index += 1) {
+      const spec = eqSpecs[index];
       const level = music
         ? 0.12 + 0.33 * (music.bands[spec.band] + music.bands[spec.band + 1]) + 0.19 * music.meters[spec.channel]
         : spec.baseHeight * (0.81 + 0.36 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5));
       const height = THREE.MathUtils.clamp(level * koBoost, 0.12, 0.98);
-      animPos.set(spec.x, spec.baseY + height * 0.5, spec.z);
-      animScale.set(1, height, 1);
-      animMatrix.compose(animPos, animQuat.identity(), animScale);
-      eqBars.setMatrixAt(index, animMatrix);
+      const o = index * 16;
+      eqArray[o + 5] = height;
+      eqArray[o + 13] = spec.baseY + height * 0.5;
       baseColor.setHex(spec.accent);
       animColor.copy(baseColor).lerp(peakColor, THREE.MathUtils.smoothstep(height, 0.56, 0.92));
       if (sdMix > 0) animColor.lerp(reactive.accentColor, sdMix);
@@ -2043,7 +2058,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     if (eqBars.instanceColor) eqBars.instanceColor.needsUpdate = true;
 
     let updraftDirty = false;
-    for (const [index, launcher] of layout.acLaunchers.entries()) {
+    for (let index = 0; index < layout.acLaunchers.length; index += 1) {
+      const launcher = layout.acLaunchers[index];
       const elapsed = timeSeconds - launcherPulseStartSec[index];
       const pulseT = elapsed >= 0 && elapsed < LAUNCHER_PULSE_SEC
         ? 1 - elapsed / LAUNCHER_PULSE_SEC
@@ -2051,12 +2067,14 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       const pulseEnv = pulseT * pulseT;
       const speed = launcher.kind === "route" ? 2.4 : 3.6;
       const yaw = (timeSeconds * speed + index * 0.8 + pulseEnv * 7.5) % (Math.PI * 2);
-      animPos.set(launcher.x, (launcher.surfaceY ?? 0) + 0.143, launcher.z);
-      animQuat.setFromAxisAngle(yAxis, yaw);
-      const fanScale = (launcher.halfWidth - 0.31) / 1.79;
-      animScale.set(fanScale, 1, fanScale);
-      animMatrix.compose(animPos, animQuat, animScale);
-      rotors.setMatrixAt(index, animMatrix);
+      const fanScale = rotorScales[index];
+      const c = Math.cos(yaw) * fanScale;
+      const s = Math.sin(yaw) * fanScale;
+      const o = index * 16;
+      rotorArray[o] = c;
+      rotorArray[o + 2] = -s;
+      rotorArray[o + 8] = s;
+      rotorArray[o + 10] = c;
 
       if (updraft.visible && (pulseEnv > 0 || (elapsed >= LAUNCHER_PULSE_SEC && elapsed < LAUNCHER_PULSE_SEC + 0.15))) {
         const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
@@ -2077,7 +2095,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
     }
 
-    for (const [index, tile] of stageTileSpecs.entries()) {
+    for (let index = 0; index < stageTileSpecs.length; index += 1) {
+      const tile = stageTileSpecs[index];
       const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 3.1 + tile.phase);
       baseColor.setHex(tile.accent);
       animColor.setHex(tile.alt);
@@ -2089,18 +2108,18 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     if (stageTiles.instanceColor) stageTiles.instanceColor.needsUpdate = true;
 
     if (partyMotes.visible) {
-      for (const [index, mote] of moteSpecs.entries()) {
+      for (let index = 0; index < moteSpecs.length; index += 1) {
+        const mote = moteSpecs[index];
         const cycle = ((mote.baseY + timeSeconds * mote.speed) % 7.2) + 0.35;
         const fade = Math.sin(Math.min(1, (cycle - 0.35) / 7.2) * Math.PI);
         const scaleVal = mote.size * (0.45 + 0.55 * fade);
-        animPos.set(
-          mote.x + Math.sin(timeSeconds * 0.9 + mote.phase) * mote.sway,
-          cycle,
-          mote.z + Math.cos(timeSeconds * 0.75 + mote.phase) * mote.sway,
-        );
-        animScale.set(scaleVal, scaleVal, scaleVal);
-        animMatrix.compose(animPos, animQuat.identity(), animScale);
-        partyMotes.setMatrixAt(index, animMatrix);
+        const o = index * 16;
+        moteArray[o] = scaleVal;
+        moteArray[o + 5] = scaleVal;
+        moteArray[o + 10] = scaleVal;
+        moteArray[o + 12] = mote.x + Math.sin(timeSeconds * 0.9 + mote.phase) * mote.sway;
+        moteArray[o + 13] = cycle;
+        moteArray[o + 14] = mote.z + Math.cos(timeSeconds * 0.75 + mote.phase) * mote.sway;
       }
       partyMotes.instanceMatrix.needsUpdate = true;
     }
@@ -2984,6 +3003,23 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const metroHorizon = compileMetroHorizonTrim(craneHost);
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
+  // Keep the Low tier prefix intact. Within each extra batch, move only boxes
+  // entirely under the roof to the end. Facade attributes follow the same order.
+  function mirrorFirst(specs) {
+    const above = [], below = [];
+    for (const spec of specs) {
+      // YXZ rotation leaves the vertical extent independent of yaw.
+      const pitch = spec.pitch ?? 0;
+      const halfY = (Math.abs(Math.cos(pitch)) * spec.height + Math.abs(Math.sin(pitch)) * spec.depth) / 2;
+      (spec.y + halfY < 0 ? below : above).push(spec);
+    }
+    specs.splice(0, specs.length, ...above, ...below);
+    return above.length;
+  }
+  const coreCount = mirrorFirst(coreSpecs);
+  const extendedCount = mirrorFirst(extendedSpecs);
+  const trimCount = coreTrimSpecs.length + mirrorFirst(extendedTrimSpecs);
+
   const attachSkylineFacadeAttrs = (baseGeo, specs) => {
     const layouts = new Float32Array(specs.length * 4);
     const tints = new Float32Array(specs.length * 3);
@@ -3096,6 +3132,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     toneMapped: false,
   });
   const signBase = neonMaterial.color.clone();
+  const neonCount = neonSignSpecs.core.length + mirrorFirst(neonSignSpecs.extended);
   const allNeonSpecs = [...neonSignSpecs.core, ...neonSignSpecs.extended];
   const skylineNeon = new THREE.InstancedMesh(unitBox, neonMaterial, Math.max(1, allNeonSpecs.length));
   skylineNeon.name = "night-shift-neon";
@@ -3107,9 +3144,13 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     mesh.frustumCulled = true;
     root.add(mesh);
   }
+  coreSkyline.userData.mirrorCount = coreCount;
+  extendedSkyline.userData.mirrorCount = extendedCount;
+  skylineTrim.userData.mirrorCount = trimCount;
+  skylineNeon.userData.mirrorCount = neonCount;
   // Three.js caches the first culling sphere. Include the entire city even
   // if the first frame uses only the Low prefix of each instance buffer.
-  for (const mesh of [skylineWindows, skylineNeon, skylineTrim, rooftopTanks]) {
+  for (const mesh of [coreSkyline, extendedSkyline, skylineWindows, skylineNeon, skylineTrim, rooftopTanks]) {
     mesh.computeBoundingSphere();
   }
   root.add(skylineWindows, skylineNeon);

@@ -861,6 +861,7 @@ export function createNightDeck(geometry, pass, roofMap, banks, puddles = null) 
   node.updateBefore = frame => pass(frame.scene, () => update(frame));
   mesh.add(reflection.target);
   return Object.assign(mesh, {
+    getRenderTarget(camera) { return node.getRenderTarget(node.getVirtualCamera(camera)); },
     dispose(){reflection.dispose(); mat.dispose();}
   });
 }

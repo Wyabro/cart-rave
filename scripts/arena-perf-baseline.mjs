@@ -11,9 +11,11 @@
  *   node scripts/arena-perf-baseline.mjs
  *   node scripts/arena-perf-baseline.mjs --dist .diag-captures/five/fog-build --out shots/arena-perf-01/baseline.json
  *   node scripts/arena-perf-baseline.mjs --dist dist --arenas classicRecord --presets high --duration 15000
+ *   Add --idle-cpu 25 to wait for two quiet seconds before each launch.
  */
 
 import http from "node:http";
+import { cpus } from "node:os";
 import { createHash } from "node:crypto";
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -184,6 +186,47 @@ function summarizeFrameTimes(samples) {
   };
 }
 
+// Sample on the Node side, outside the page's animation callbacks. Windows
+// already includes interrupt time in sys. Never discard a slow frame.
+function readCpu() {
+  const cores = cpus();
+  let idle = 0, total = 0;
+  for (const { times } of cores) {
+    idle += times.idle;
+    total += times.user + times.nice + times.sys + times.idle;
+  }
+  return { idle, total, count: cores.length };
+}
+
+function busyPercent(before, after) {
+  const elapsed = after.total - before.total;
+  if (!before.count || before.count !== after.count || elapsed <= 0) return null;
+  const idle = after.idle - before.idle;
+  if (idle < 0 || idle > elapsed) return null;
+  return Math.round(1000 * (1 - idle / elapsed)) / 10;
+}
+
+async function waitForIdle(limit) {
+  if (limit === undefined) return null;
+  if (typeof limit !== "string" || !(Number(limit) > 0 && Number(limit) <= 100)) {
+    throw new Error("--idle-cpu requires a percentage in (0, 100]");
+  }
+  const start = Date.now();
+  let before = readCpu();
+  const quiet = [];
+  while (Date.now() - start < 120000) {
+    await sleep(1000);
+    const after = readCpu();
+    const busy = busyPercent(before, after);
+    if (busy === null) throw new Error("Host CPU counters unavailable");
+    if (busy <= Number(limit)) quiet.push(busy);
+    else quiet.length = 0;
+    if (quiet.length === 2) return { limit: Number(limit), waitedMs: Date.now() - start, busyPct: quiet };
+    before = after;
+  }
+  throw new Error(`Host CPU did not settle at or below ${limit}% within two minutes`);
+}
+
 async function holdKey(page, code) {
   await page.evaluate((c) => {
     window.dispatchEvent(new KeyboardEvent("keydown", { code: c, bubbles: true }));
@@ -231,6 +274,9 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
               window.__arenaLongFrames.push({
                 startMs: frame.startTime,
                 durationMs: frame.duration,
+                renderStartMs: frame.renderStart,
+                styleAndLayoutStartMs: frame.styleAndLayoutStart,
+                blockingMs: frame.blockingDuration,
                 scriptDurationsMs: frame.scripts.map((script) => script.duration),
               });
             }
@@ -387,6 +433,8 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       { keys: ["KeyW", "KeyA"], ms: 1200 },
     ];
     const startMs = Date.now();
+    const hostCpu = [];
+    let previousCpu = readCpu();
     let phaseIdx = 0;
     while (Date.now() - startMs < durationMs) {
       const step = phases[phaseIdx % phases.length];
@@ -395,6 +443,9 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       const remaining = Math.max(200, Math.min(step.ms, durationMs - (Date.now() - startMs)));
       await sleep(remaining);
       for (const k of step.keys) await releaseKey(page, k);
+      const currentCpu = readCpu();
+      hostCpu.push({ driveMs: Date.now() - startMs, busyPct: busyPercent(previousCpu, currentCpu) });
+      previousCpu = currentCpu;
     }
 
     const captured = await page.evaluate(() => {
@@ -450,6 +501,7 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       startup,
       botCount: captured.botCount,
       sample: captured.sample,
+      hostCpu,
       longAnimationFrames: captured.longAnimationFrames,
       loopRound: captured.loopRound,
       memory: captured.memory,
@@ -504,16 +556,19 @@ async function main() {
     console.log(`[arena-perf] build=${buildBefore.dist} (${buildBefore.index}) duration=${durationMs}ms presets=${presets.join(",")}`);
     for (const preset of presets) {
       for (const arena of arenas) {
+        const idleCheck = await waitForIdle(args["idle-cpu"]);
         const res = await runSingle(chromium, baseUrl, arena, preset, durationMs, headed);
-        runs.push(res);
+        runs.push({ ...res, idleCheck });
         const f = res.frameSummary;
         const lr = res.loopRound;
+        const busy = res.hostCpu.map((s) => s.busyPct).filter(Number.isFinite);
         console.log(
           `[arena-perf] ${preset.padEnd(4)} ${arena.id.padEnd(16)} `
           + `avg=${f?.avgMs}ms (${f?.avgFps}fps) p95=${f?.p95Ms} p99=${f?.p99Ms} 1%low=${f?.onePercentLowFps}fps max=${f?.maxHitchMs}ms `
           + `calls=${lr?.callsMean ?? "?"}/${lr?.callsMax ?? "?"} tris=${lr?.trianglesMean ?? "?"}/${lr?.trianglesMax ?? "?"} `
           + `sim=${lr?.simMeanMs ?? "?"}ms vis=${lr?.visMeanMs ?? "?"}ms ren=${lr?.visRenderMeanMs ?? "?"}ms `
           + `entryMax=${res.entrySummary?.maxHitchMs}ms `
+          + `hostCpuPeak=${busy.length ? Math.max(...busy) + "%" : "unknown"} `
           + `heap=${res.memory.peakHeapMB}MB errs=${res.errors.pageErrors.length}/${res.errors.asset404s.length}`,
         );
       }

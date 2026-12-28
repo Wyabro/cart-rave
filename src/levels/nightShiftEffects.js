@@ -12,10 +12,12 @@ import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { BatchedRenderer, ParticleSystem, PointEmitter, ConstantValue } from "three.quarks";
 
-// Skip below-deck scenery and small particles in the half-resolution reflection.
-// Keep the skyline, lights and moving carts in both views.
+// Clip buried skyline instances before drawing the mirror. Keep stage equipment,
+// launcher fans and moving carts in both views.
 function nightMirrorPass(root, carts) {
   const excluded = [];
+  /** @type {Array<{ mesh: T.InstancedMesh, mirrorCount: number, prevCount: number }>} */
+  const clamped = [];
   root.traverse(object => {
     if (object.userData.belowNightDeck ||
         object.name === "night-shift-air" ||
@@ -24,7 +26,13 @@ function nightMirrorPass(root, carts) {
         object.name === "night-shift-street-grid" ||
         object.name === "night-shift-street-traffic" ||
         object.name === "night-shift-tower-shell" ||
-        object.name === "night-shift-tower-structure") excluded.push(object);
+        object.name === "night-shift-tower-structure") {
+      excluded.push(object);
+      return;
+    }
+    if (object instanceof T.InstancedMesh && object.userData.mirrorCount < object.instanceMatrix.count) {
+      clamped.push({ mesh: object, mirrorCount: object.userData.mirrorCount, prevCount: 0 });
+    }
   });
   const hidden = [];
   return (scene, render) => {
@@ -33,16 +41,26 @@ function nightMirrorPass(root, carts) {
       // The outer render already updated the world. The reflection camera
       // still updates its own matrices.
       scene.matrixWorldAutoUpdate = false;
-      for (const object of excluded) {
+      for (let i = 0; i < excluded.length; i++) {
+        const object = excluded[i];
         if (!object.visible) continue;
         hidden.push(object);
         object.visible = false;
+      }
+      for (let i = 0; i < clamped.length; i++) {
+        const entry = clamped[i];
+        entry.prevCount = entry.mesh.count;
+        if (entry.mesh.count > entry.mirrorCount) entry.mesh.count = entry.mirrorCount;
       }
       carts.begin();
       return render();
     } finally {
       carts.end();
-      for (const object of hidden) object.visible = true;
+      for (let i = 0; i < clamped.length; i++) {
+        const entry = clamped[i];
+        entry.mesh.count = entry.prevCount;
+      }
+      for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
       hidden.length = 0;
       scene.matrixWorldAutoUpdate = autoUpdate;
     }
@@ -69,7 +87,10 @@ function wetDeck(tsl, root, roofMap, carts, ramps, puddles) {
     roof.holes.push(hole);
   }
   const geometry = new T.ShapeGeometry(roof, 32);
-  if (tsl) return tsl.createNightDeck(geometry, pass, roofMap, banks, puddles);
+  if (tsl) {
+    const mirror = tsl.createNightDeck(geometry, pass, roofMap, banks, puddles);
+    return limitMirrorRows(mirror, camera => mirror.getRenderTarget(camera), true, margin);
+  }
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
     uniforms: { ...base.uniforms, banks: { value: banks } },
@@ -291,11 +312,10 @@ function marquee(building){
   fascia.userData.belowNightDeck = true;
   fascia.setMatrixAt(0, new T.Matrix4().makeTranslation(0, y, z));
   fascia.setMatrixAt(1, new T.Matrix4().makeRotationY(Math.PI).setPosition(0, y, -z));
-  for(const x of [-13,-5,5,13]){
-    const post=new T.Mesh(new T.BoxGeometry(.32,2,.4),new T.MeshBasicMaterial({color:0x132038}));
-    post.position.set(x,1,0);
-    group.add(post);
-  }
+  const posts = new T.InstancedMesh(new T.BoxGeometry(.32,2,.4),new T.MeshBasicMaterial({color:0x132038}),4);
+  const matrix = new T.Matrix4();
+  [-13,-5,5,13].forEach((x,i) => posts.setMatrixAt(i, matrix.makeTranslation(x,1,0)));
+  group.add(posts);
   // Include the italic overhang in each word's width. Leave a gap even after bloom.
   ctx.font = "italic 900 143px Arial";
   ctx.textAlign = "left";
