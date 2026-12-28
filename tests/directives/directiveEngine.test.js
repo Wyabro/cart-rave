@@ -19,12 +19,14 @@ import {
   shiftDirectiveTimersBy,
 } from "../../src/directives/directiveEngine.js";
 import {
+  getDirectiveMultiplier,
   getEffectiveRammingStrength, getEffectiveBoostChargeTimeMs, getEffectiveBoostCooldownMs,
   getEffectiveBoostCooldownSec, getEffectiveMaxSpeed, getEffectiveAccel, getEffectiveBoostedMaxSpeed,
 } from "../../src/directives/directiveModifiers.js";
 import { startRamBoost } from "../../src/physics/boost.js";
 import { cruiseSpeed } from "../../src/bots/cartPrediction.js";
 import { settings, recordModifiers } from "../../scripts/replay/play.mjs";
+import { DIRECTIVES } from "../../src/directives/directives.js";
 
 const { getRoundClockNowMs } = roundClock;
 
@@ -260,6 +262,20 @@ describe("pause compensation (FIX-DIRPAUSE)", () => {
 });
 
 describe("live tuning and replay recording", () => {
+  it("registers each authored override exactly once for recording and playback", () => {
+    const paths = new Set();
+    for (const directive of Object.values(DIRECTIVES)) {
+      forceDirectiveForTest(directive.id);
+      for (const { path, mul } of directive.overrides ?? []) {
+        expect(paths.has(path)).toBe(false);
+        paths.add(path);
+        expect(getDirectiveMultiplier(path)).toBe(mul);
+      }
+    }
+    clearActiveDirective();
+    for (const path of paths) expect(getDirectiveMultiplier(path)).toBe(1);
+  });
+
   it("keeps the authored tape order and replaces every factor when switching windows", () => {
     const config = settings();
     const rb = CONFIG.cart.ramBoost;
