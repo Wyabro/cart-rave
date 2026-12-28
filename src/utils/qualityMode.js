@@ -1,5 +1,5 @@
 /**
- * qualityMode.js — graphics quality tier ("low" | "medium" | "high-lite" | "high").
+ * qualityMode.js — resolves the active graphics tier from Low through Ultra.
  *
  * Kept separate from utils.js so config.js can read quality without a circular
  * import (utils.js imports CART_COLORS from config.js).
@@ -124,7 +124,7 @@ export function getConfiguredQualityTier() {
 }
 
 /**
- * One tier down ("high"→"high-lite"→"medium"→"low"); returns null when already at "low".
+ * Step down through Ultra → High → High Lite → Medium → Low. Returns null at Low.
  * @param {QualityTier} tier
  * @returns {QualityTier | null}
  */

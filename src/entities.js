@@ -7,7 +7,7 @@ import { RAPIER } from "./physics/rapierInstance.js";
 import { buildCart } from "./carts/cart.js";
 import { transferCartFace } from "./carts/cartFace.js";
 import { disposeCupActor } from "./carts/cupActors.js";
-import { normalizeThemeId } from "./carts/cartThemeConfig.js";
+import { DEFAULT_CART_THEME, normalizeThemeId } from "./carts/cartThemeConfig.js";
 import {
   createRaveGltfCartInstance,
   disposeRaveGltfInstance,
@@ -16,7 +16,7 @@ import {
   setEmissiveTrimMul,
 } from "./carts/cartRaveGltf.js";
 import { CONFIG, computeSpawnAngleForSlot } from "./config.js";
-import { resolveCartThemeForSlot, resolveCartSunglassesStyleForSlot, resolveCartBasketForSlot } from "./carts/customization.js";
+import { resolveCartSunglassesStyleForSlot, resolveCartBasketForSlot } from "./carts/customization.js";
 import { isGlbBasket, normalizeBasketId } from "../shared/baskets.js";
 import {
   removeThemedBasketFromCart,
@@ -977,7 +977,6 @@ export function rematchResetWorld() {
  *   youConnId: string | null | undefined,
  *   CART_COLORS: Record<string, { hex: number }>,
  *   colorHexForSlot: (slot: any | null | undefined) => number,
- *   themeForSlot?: (slot: any | null | undefined) => string,
  *   sunglassesStyleForSlot?: (slot: any | null | undefined) => string,
  *   pendingMidRoundJoinRespawnConnId: string | null | undefined,
  *   spawnForSlot?: (slotIndex: number, slot: any | null | undefined) => { x: number, y: number, z: number },
@@ -992,7 +991,6 @@ export function initCarts({
   youConnId,
   CART_COLORS,
   colorHexForSlot,
-  themeForSlot,
   sunglassesStyleForSlot,
   pendingMidRoundJoinRespawnConnId,
   spawnForSlot,
@@ -1005,8 +1003,6 @@ export function initCarts({
   const cartsBySlotId = [];
   let nextPendingMidRoundJoinRespawnConnId = pendingMidRoundJoinRespawnConnId;
 
-  const resolveTheme = themeForSlot
-    ?? ((slot) => resolveCartThemeForSlot(slot, { youConnId }));
   const resolveSunglassesStyle = sunglassesStyleForSlot
     ?? ((slot) => resolveCartSunglassesStyleForSlot(slot, { youConnId }));
   const resolveBasket = (slot) => resolveCartBasketForSlot(slot, { youConnId });
@@ -1018,7 +1014,6 @@ export function initCarts({
       ? spawnForSlot(slotIndex, slot)
       : spawnOnRingForSlot(slotIndex);
     const cartColorHex = colorHexForSlot(slot);
-    const cartThemeId = resolveTheme(slot);
     const cartSunglassesStyle = resolveSunglassesStyle(slot);
     const cartBasketId = resolveBasket(slot);
 
@@ -1026,7 +1021,7 @@ export function initCarts({
       scene,
       world,
       color: cartColorHex,
-      themeId: cartThemeId,
+      themeId: DEFAULT_CART_THEME,
       sunglassesStyle: cartSunglassesStyle,
       basketId: cartBasketId,
       spawn,

@@ -12,6 +12,7 @@ import {
   savePlayerCustomization,
   loadPlayerCustomization,
   invalidateCustomizationCache,
+  CUSTOMIZE_STORAGE_KEY,
   CUSTOM_COLOR_ID,
   hueToNeonCss,
   resolveCartNeonHex,
@@ -28,6 +29,19 @@ beforeEach(() => {
 });
 
 describe("savePlayerCustomization partial saves", () => {
+  it("ignores a retired theme on load and drops it on the next save", () => {
+    const legacy = JSON.stringify({ theme: "retro", colorMode: "preset", color: PALETTE[2] });
+    localStorage.setItem(CUSTOMIZE_STORAGE_KEY, legacy);
+
+    expect(loadPlayerCustomization()).not.toHaveProperty("theme");
+    expect(localStorage.getItem(CUSTOMIZE_STORAGE_KEY)).toBe(legacy);
+
+    savePlayerCustomization({ pattern: "stripes" });
+    const saved = JSON.parse(localStorage.getItem(CUSTOMIZE_STORAGE_KEY));
+    expect(saved).not.toHaveProperty("theme");
+    expect(saved).toMatchObject({ color: PALETTE[2], pattern: "stripes" });
+  });
+
   it("keeps custom color mode when only the sunglasses style changes", () => {
     savePlayerCustomization({ colorMode: "custom", customHue: 140 });
 

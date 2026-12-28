@@ -1,13 +1,10 @@
 /**
  * rapierInstance.js — Shared, lazily-initialized Rapier3D WASM module.
  *
- * Loads the standard `@dimforge/rapier3d` by default. The `-simd` build is
- * OPT-IN (`?rapier=simd` or localStorage `cartRaveRapierSimd=1`). 0.20.0 wraps
- * Rust 0.35 (new sleep, CCD, and solver). The 0.19.3 SIMD wasm tripped a
- * wasm-bindgen "recursive use of an object … unsafe aliasing" RefCell error
- * mid-gameplay (e.g. `RigidBody.translation()` in updateGameFlow) that the
- * standard build did not. Keep SIMD opt-in until 0.20's `-simd` build is
- * proven stable. Do not flip the default without Wyatt's ack.
+ * Standard `@dimforge/rapier3d` is the default and the only production build.
+ * In development, opt into SIMD with `?rapier=simd` or localStorage
+ * `cartRaveRapierSimd=1`. Version 0.19.3 of the SIMD package hit an unsafe
+ * aliasing error during gameplay. Keep the default until Wyatt approves a change.
  *
  * All consumers import the mutable `RAPIER` variable. The actual WASM blob
  * is deferred until `initRapier()` is called (see `ensureRapierPhysics` in
@@ -86,13 +83,13 @@ function unwrapModule(mod) {
 }
 
 /**
- * Whether the SIMD build was explicitly opted into. Default is the standard build
- * because the 0.19.3 `-simd` wasm threw a "recursive use / unsafe aliasing" borrow
- * error mid-gameplay (see module docstring). 0.20 is unproven on that path. Opt
- * in with `?rapier=simd` or localStorage `cartRaveRapierSimd=1` to test SIMD.
+ * Whether this build can honor a SIMD request.
  * @returns {boolean}
  */
 function simdRequested() {
+  // Match vite.config.js. Production aliases the SIMD package to standard,
+  // so taking the SIMD branch would record the wrong variant on replay tapes.
+  if (import.meta.env?.MODE === "production") return false;
   try {
     if (typeof location !== "undefined" && /[?&]rapier=simd\b/.test(location.search)) {
       return true;
@@ -107,7 +104,7 @@ function simdRequested() {
 }
 
 /**
- * Dynamically loads Rapier on first call (SIMD when available) and returns it.
+ * Dynamically loads Rapier on first call and returns it.
  * Idempotent — subsequent calls return the cached instance.
  *
  * @returns {Promise<typeof import("@dimforge/rapier3d")>}
@@ -116,9 +113,6 @@ export async function initRapier() {
   if (RAPIER) return RAPIER;
   if (!_initPromise) {
     _initPromise = (async () => {
-      // * SIMD is opt-in only — the 0.19.3 -simd build broke gameplay with a wasm
-      // * "recursive use / unsafe aliasing" RefCell error. 0.20 is unproven (see
-      // * module docstring).
       const simdOk = simdRequested() && supportsWasmSimd();
       if (simdOk) {
         try {

@@ -125,9 +125,8 @@ export default defineConfig(({ mode }) => ({
     __CC_BUILD__: JSON.stringify(buildStamp()),
   },
 
-  // * Production ships the standard Rapier build only (SIMD is opt-in at runtime but
-  // * broken on 0.19.3). Aliasing -simd → standard drops the duplicate ~1.6 MB wasm blob
-  // * from dist while dev keeps both packages for ?rapier=simd testing.
+  // * Production ships standard Rapier only. Keep this mode check in sync with
+  // * simdRequested() in rapierInstance.js so replays identify the loaded build.
   resolve: mode === "production" ? {
     alias: {
       "@dimforge/rapier3d-simd": "@dimforge/rapier3d",
@@ -193,7 +192,7 @@ export default defineConfig(({ mode }) => ({
               test: /node_modules[/\\]three[/\\]examples[/\\]jsm[/\\](loaders|utils|objects|geometries)[/\\]/,
             },
             { name: "three", test: /node_modules[/\\]three[/\\]/ },
-            // * Matches rapier3d and rapier3d-simd (SIMD is preferred at runtime).
+            // * Match standard Rapier and the optional development SIMD build.
             { name: "rapier", test: /node_modules[/\\]@dimforge[/\\]rapier3d(?:-simd)?[/\\]/ },
             { name: "howler", test: /node_modules[/\\]howler/ },
             { name: "animejs", test: /node_modules[/\\]animejs/ },
