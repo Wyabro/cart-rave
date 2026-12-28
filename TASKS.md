@@ -4,7 +4,7 @@
 
 ## Next
 
-**PT3-ZONES · Active.** Outcome | Continuously moving checkout and a Night Shift fan stop. Owned files | Checkout layout, state and markers, Blue Light schedule, chapter patrol, mode tests and notes. Invariants | Fixed-step scoring, unchanged rewards, fan physics and shared rooms. Proof | Check movement, pickups, bot targets, fan warnings and scoring, then QA and replay checks.
+**PT3-ZONES · Review.** Outcome | Continuously moving checkout and a Night Shift fan stop. Owned files | Checkout layout, state, markers and diagnostics, Blue Light schedule, chapter patrol, mode tests and notes. Invariants | Fixed-step scoring, unchanged rewards, fan physics and shared rooms. Proof | [Windows checks](docs/planning/playtest-03.md#moving-objectives) on `4041975e`. 5,180 tests, four unchanged fixtures and both 4,200-step AI replays passed. Wyatt reviews checkout speed and fan pressure.
 
 **PT3-FIX · Review.** Outcome | Match 5 menu transition, wired rumble, Part-Time ring challenges and Home training. Owned files | Session and schedule, Electron HID and haptics, bot goals, menu layout and tests. Invariants | Preserve saves, unrelated permissions, scoring and driving. Proof | [Windows follow-up](docs/planning/playtest-03.md#windows-follow-up) on local build `873a4444`. High return gap fell from 3,767 to 175 ms. Ultra measured 190 ms. QA passed. Check perceived hitch, physical rumble and ring pressure with Wyatt. Podium lighting and tilt-shift remain open.
 

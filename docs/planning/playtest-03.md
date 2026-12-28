@@ -29,6 +29,13 @@ Local build `873a4444 / rvf6qyzE` uses `release/PT3_FIX3.json`. The local shortc
 
 **Measured return.** A disposable Part-Time profile retried Chapter 1 Match 5 at 1280 × 720 in muted Electron. The diagnostic staged scores and left 4.5 seconds on the clock. Longest animation callback gap after pressing Standings fell from 3,767 ms to 175 ms on High. Ultra measured 190 ms on the final build, with no new WebGPU pipelines after the click. Both final runs showed replay, podium, receipt, schedule clock and navigation back through the Break Room to Home without page errors. A short hitch remains. Verify a natural finish and the separate Main Menu button in person. Local traces are under `.diag-captures/pt2-before3-high-5`, `pt2-final-high-5` and `pt2-final-ultra-5`. Build, typecheck, 5,170 tests and four unchanged replay fixtures passed.
 
+### Moving objectives
+
+Local Windows build `4041975e / B8lPTu_x` includes the previous fixes. Use `.diag-captures/Playtest 3 zones.lnk` for the separate playtest profile. Manifest in `release/PT3_ZONES.json`.
+
+- **17 · Checkout Rush.** The scanner circles Cart Rave every 60 seconds at about 1.63 m/s. Stock sits either side of its path. In a packaged Part-Time Solo run, all three bots made deliveries in every quarter of the first lap. Review speed and pressure in Chapter 1 Match 3 and Chapter 2 Match 4.
+- **16 · Night Shift.** The fan is stop two of three in standard Solo and Chapter 2 Match 2, and stop three of five in Lockdown. During the first 26 seconds of the packaged Solo fan stop, all three bots scored. The warning and HUD showed FAN. Mode tests covered Lockdown, the alternate routes and seeded Friends behavior. Play Lockdown to judge the combined pressure. Friends still uses the outer positions.
+
 ## Progress
 
 - [x] 1. How to Play — short and full boosts, coasting and braking, hop steering.
