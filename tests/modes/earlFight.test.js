@@ -112,7 +112,7 @@ describe("Officer Earl · live host rules", () => {
     hit();
     expect(fight.strikes).toBe(1);
     hero.pos.z = 14; // still in the open, a few meters off
-    until(() => fight.move === "wind", 420);
+    until(() => fight.move === "rush", 420);
     expect(fight.alarms).toBe(0); // he never needed to spot him
   });
 

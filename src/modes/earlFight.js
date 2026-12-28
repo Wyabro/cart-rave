@@ -540,10 +540,13 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
       if (speed > 6) slow(boss, 3.2, dt);
       if (state.time < state.moveUntil) return;
       const n = distance(aim,g) || 1;
-      state.rushDir = { x:(aim.x-g.x)/n, z:(aim.z-g.z)/n };
+      // Get around behind him in time and he still goes, past you. He has
+      // committed, and a miss is what opens him.
+      const past = Math.abs(diff) > 1.3 ? yawFromQuaternion(boss.rotation())+Math.sign(diff)*1.3 : null;
+      state.rushDir = past === null ? { x:(aim.x-g.x)/n, z:(aim.z-g.z)/n } : { x:-Math.sin(past), z:-Math.cos(past) };
       axis.boostHeld = false;
       axis.forward = 1;
-      if (Math.abs(diff) > 1.3 || !pathClear(g, p, 2)) {
+      if (!pathClear(g, p, 2)) {
         axis.boostCancel = true;
         chain = 0;
         state.exposure = 0;

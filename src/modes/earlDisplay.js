@@ -158,10 +158,10 @@ export function createEarlDisplay(scene, cart, hero = null) {
   });
   const flareSkin = new THREE.SpriteMaterial({ map:puff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending });
   const flares = [amberFlare(), amberFlare()];
-  // The red light every camera has, big enough to find from across the roof.
+  // The red light every camera has, seen across the roof and through the stages.
   function recordLamp() {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:puff, color:0xff2433, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+      map:puff, color:0xff2433, transparent:true, depthTest:false, depthWrite:false, blending:THREE.AdditiveBlending,
     }));
     sprite.visible = false;
     effects.add(sprite);
@@ -240,8 +240,8 @@ export function createEarlDisplay(scene, cart, hero = null) {
       c.root.rotation.set(0,0,0);
       c.root.scale.setScalar(Math.max(.01, CAMERA_SIZE*(1-(1-rise)**3)));
       c.record.position.set(live.x, 3.35*CAMERA_SIZE, live.z);
-      c.record.scale.setScalar(3.4*rise);
-      c.record.material.opacity = flashes && !gentle ? .35+.55*(Math.sin(time*5) > 0 ? 1 : 0) : .8;
+      c.record.scale.setScalar(4.6*rise);
+      c.record.material.opacity = flashes && !gentle ? .55+.45*(Math.sin(time*5) > 0 ? 1 : 0) : .9;
       c.head.rotation.set(-.32, live.yaw, 0, "YXZ");
       const ready = time-live.at > 1.2 ? 1 : 0;
       const red = tint.copy(cool).lerp(sharp, angry ? .8 : THREE.MathUtils.smoothstep(state.exposure, .05, .9));
