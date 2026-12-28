@@ -710,69 +710,273 @@ export function createMoatClubHazeTsl(colors) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Crowd Beat Bounce (src/effects/crowd.js)
+// 6. Crowd Venue-Lit Carts & Kinetic Glowstick Waves (src/effects/crowd.js)
 // ---------------------------------------------------------------------------
 
 /**
- * Replaces an instanced crowd mesh's material with a TSL NodeMaterial carrying the
- * exact `aCrowdBeatAmp` / `aCrowdBeatLag` downbeat bounce in `positionNode`.
- * @param {THREE.InstancedMesh} mesh
- * @param {{ value: number }} crowdBeatPhase
- * @param {{ value: number }} crowdBeatAmp
+ * Venue-lit 3D spectator cart TSL material (WebGPU parity for Cart Rave crowd).
+ * Shades the playable 3D cart atlas with UV-neon blacklight vibrancy, dark
+ * top-cavity shading (using raw geometry coords so every deck tier matches),
+ * 4 sweeping colored arena spotlight pools, front-to-back depth falloff,
+ * GPU beat bounce/sway, and radial KO stadium waves.
+ *
+ * @param {THREE.Texture} map
+ * @param {{
+ *   uTime: { value: number },
+ *   uBeatPhase: { value: number },
+ *   uBeatAmp: { value: number },
+ *   uKoPulse: { value: number },
+ *   uKoWave: { value: number },
+ *   uKoColor: { value: THREE.Color },
+ *   uAccentColor: { value: THREE.Color },
+ *   uReducedMotion: { value: number },
+ * }} shared
+ * @param {{
+ *   ambientShadow?: number,
+ *   neonGlow?: number,
+ *   spotGain?: number,
+ *   rimGain?: number,
+ *   bounceScale?: number,
+ * }} [opts]
  */
-export function applyCrowdBeatTsl(mesh, crowdBeatPhase, crowdBeatAmp) {
-  const srcMat = /** @type {any} */ (mesh.material);
-  const dstMat = srcMat?.isMeshBasicMaterial
-    ? new MeshBasicNodeMaterial()
-    : new MeshStandardNodeMaterial();
-  copyPbrProps(dstMat, srcMat);
+export function createLitCrowdCartTsl(map, shared, opts = {}) {
+  const mat = new MeshBasicNodeMaterial({
+    map,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+  });
 
-  const uPhase = uniform(crowdBeatPhase.value);
-  const uAmp = uniform(crowdBeatAmp.value);
-  const aAmp = attribute("aCrowdBeatAmp", "float");
-  const aLag = attribute("aCrowdBeatLag", "float");
+  const uTime = uniform(shared.uTime.value);
+  const uBeatPhase = uniform(shared.uBeatPhase.value);
+  const uBeatAmp = uniform(shared.uBeatAmp.value);
+  const uKoPulse = uniform(shared.uKoPulse.value);
+  const uKoWave = uniform(shared.uKoWave.value);
+  const uKoColor = uniform(shared.uKoColor.value.clone());
+  const uAccentColor = uniform(shared.uAccentColor.value.clone());
+  const uReducedMotion = uniform(shared.uReducedMotion.value);
 
-  dstMat.positionNode = Fn(() => {
-    const p = fract(uPhase.sub(aLag));
+  const uAmbientShadow = uniform(opts.ambientShadow ?? 0.68);
+  const uNeonGlow = uniform(opts.neonGlow ?? 0.34);
+  const uSpotGain = uniform(opts.spotGain ?? 1.55);
+  const uRimGain = uniform(opts.rimGain ?? 0.56);
+  const uBounceScale = uniform(opts.bounceScale ?? 1.0);
+
+  // Per-instance attributes:
+  // aCrowdMeta = vec4(azimuthRad, tierNorm 0..1, energy 0..1, phaseLag 0..1)
+  // aCrowdTint = vec3(r, g, b)
+  const aMeta = attribute("aCrowdMeta", "vec4");
+  const aTint = attribute("aCrowdTint", "vec3");
+
+  mat.positionNode = Fn(() => {
+    const motionOn = float(1.0).sub(uReducedMotion);
+    const tier = aMeta.y;
+    const energy = aMeta.z;
+    const lag = aMeta.w;
+
+    const p = fract(uBeatPhase.sub(lag));
     const oneMinusP = float(1.0).sub(p);
-    const bounce = aAmp.mul(uAmp).mul(oneMinusP).mul(oneMinusP);
-    return positionLocal.add(vec3(0.0, bounce, 0.0));
+    const beatHop = energy.mul(uBeatAmp).mul(oneMinusP).mul(oneMinusP).mul(0.24).mul(uBounceScale);
+
+    // Radial KO stadium wave rolling from lower deck (0) -> upper deck (1)
+    const waveDist = abs(tier.sub(uKoWave));
+    const waveBump = exp(waveDist.mul(waveDist).mul(-14.0)).mul(uKoPulse).mul(0.42).mul(uBounceScale);
+
+    const lift = beatHop.add(waveBump).mul(motionOn);
+    const sway = sin(uBeatPhase.mul(6.283185).add(aMeta.x.mul(5.0)).add(lag.mul(6.283185)))
+      .mul(0.055)
+      .mul(energy)
+      .mul(motionOn)
+      .mul(clamp(positionLocal.y.add(1.0).mul(0.5), 0.0, 1.0));
+
+    return positionLocal.add(vec3(sway, lift, 0.0));
   })();
 
-  const prevBeforeRender = mesh.onBeforeRender;
-  mesh.onBeforeRender = function syncCrowdBeatUniforms(renderer, scene, camera, geometry, material, group) {
-    uPhase.value = crowdBeatPhase.value;
-    uAmp.value = crowdBeatAmp.value;
-    if (typeof prevBeforeRender === "function") {
-      prevBeforeRender.call(this, renderer, scene, camera, geometry, material, group);
-    }
+  mat.colorNode = Fn(() => {
+    const tex = texture(map, uv());
+    const az = aMeta.x;
+    const tier = aMeta.y;
+    const energy = aMeta.z;
+    const t = uTime.mul(float(1.0).sub(uReducedMotion));
+
+    // Front-to-back depth falloff: vivid neon pop down front/mid, moody atmospheric depth aloft
+    const tierFalloff = mix(float(1.0), float(0.36), tier);
+
+    // 4 sweeping arena spotlights carving colored pools across the stands
+    const s0 = pow(max(float(0.0), cos(az.sub(t.mul(0.26)))), float(8.5));
+    const s1 = pow(max(float(0.0), cos(az.sub(t.mul(-0.34).add(1.57)))), float(9.5));
+    const s2 = pow(max(float(0.0), cos(az.sub(t.mul(0.42).add(3.14)))), float(10.5));
+    const s3 = pow(max(float(0.0), cos(az.sub(t.mul(-0.22).add(4.71)))), float(8.5));
+
+    const spotCol = vec3(1.0, 0.17, 0.84).mul(s0)
+      .add(vec3(0.13, 0.90, 1.0).mul(s1))
+      .add(vec3(1.0, 0.86, 0.28).mul(s2).mul(0.75))
+      .add(vec3(0.17, 1.0, 0.50).mul(s3).mul(0.68));
+
+    const waveDist = abs(tier.sub(uKoWave));
+    const koGlow = exp(waveDist.mul(waveDist).mul(-12.0)).mul(uKoPulse);
+
+    // Raw local geometry coords (pre-instanceMatrix) so every tier gets identical
+    // cavity darkening on the open basket top & crisp neon rim along vertical edges.
+    const isTopFace = smoothstep(0.55, 0.85, abs(normalGeometry.y));
+    const cavityMul = mix(float(1.0), float(0.18), isTopFace);
+    const verticalMask = float(1.0).sub(isTopFace);
+    const edgeRim = smoothstep(0.52, 1.02, positionGeometry.y).mul(verticalMask);
+
+    const cartAlbedo = tex.rgb.mul(aTint).mul(cavityMul);
+
+    // Blacklight / UV-reactive neon self-pop on vertical faces (keeps sunglasses & dark wheels crisp!)
+    const uvPop = cartAlbedo.mul(uNeonGlow).mul(verticalMask).mul(tierFalloff.mul(0.82).add(0.18));
+
+    const ambient = vec3(0.14, 0.13, 0.22).add(uAccentColor.mul(0.08)).mul(uAmbientShadow).mul(tierFalloff.mul(0.75).add(0.25));
+    const keyLight = spotCol.mul(uSpotGain).mul(tierFalloff.mul(0.75).add(0.25)).mul(float(0.76).add(energy.mul(0.34)));
+    const rimHue = mix(uAccentColor, aTint, float(0.45));
+    const rimLight = rimHue.mul(uRimGain).mul(edgeRim).mul(tierFalloff)
+      .add(spotCol.mul(0.52).mul(edgeRim).mul(tierFalloff))
+      .add(uKoColor.mul(koGlow).mul(0.95).mul(float(0.35).add(edgeRim.mul(0.65))));
+
+    return cartAlbedo.mul(ambient.add(keyLight)).add(uvPop).add(rimLight.mul(tex.a));
+  })();
+
+  /** @type {any} */ (mat)._syncCrowd = () => {
+    uTime.value = shared.uTime.value;
+    uBeatPhase.value = shared.uBeatPhase.value;
+    uBeatAmp.value = shared.uBeatAmp.value;
+    uKoPulse.value = shared.uKoPulse.value;
+    uKoWave.value = shared.uKoWave.value;
+    uKoColor.value.copy(shared.uKoColor.value);
+    uAccentColor.value.copy(shared.uAccentColor.value);
+    uReducedMotion.value = shared.uReducedMotion.value;
   };
-  mesh.material = dstMat;
-  srcMat?.dispose?.();
+  return mat;
 }
 
 /**
- * Builds the background fan-card billboard TSL material with vertex-ID beat bounce.
- * @param {THREE.Texture} map
- * @param {{ value: number }} crowdBeatPhase
- * @param {{ value: number }} crowdBeatAmp
+ * Light-Ocean choreographed 3D glowsticks & front-bumper visor neon accents
+ * (WebGPU TSL parity for Cart Rave crowd). Glowsticks stay locked 1:1 to their
+ * host cart's GPU bounce/KO lift, sway smoothly on the beat, and flow in
+ * sweeping 120° arena-wide concert aurora waves + radial KO shockwaves.
+ *
+ * @param {{
+ *   uTime: { value: number },
+ *   uBeatPhase: { value: number },
+ *   uBeatAmp: { value: number },
+ *   uKoPulse: { value: number },
+ *   uKoWave: { value: number },
+ *   uKoColor: { value: THREE.Color },
+ *   uAccentColor: { value: THREE.Color },
+ *   uReducedMotion: { value: number },
+ * }} shared
+ * @param {{ mode: "glowstick" | "visor", intensity?: number }} opts
  */
-export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
-  const mat = new MeshBasicNodeMaterial({ map, alphaTest: 0.32, vertexColors: true });
-  const uPhase = uniform(crowdBeatPhase.value);
-  const uAmp = uniform(crowdBeatAmp.value);
+export function createCrowdGlowstickTsl(shared, opts) {
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    opacity: 1.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+
+  const uTime = uniform(shared.uTime.value);
+  const uBeatPhase = uniform(shared.uBeatPhase.value);
+  const uBeatAmp = uniform(shared.uBeatAmp.value);
+  const uKoPulse = uniform(shared.uKoPulse.value);
+  const uKoWave = uniform(shared.uKoWave.value);
+  const uKoColor = uniform(shared.uKoColor.value.clone());
+  const uReducedMotion = uniform(shared.uReducedMotion.value);
+  const uGain = uniform(opts.intensity ?? 1.0);
+
+  // aCrowdMeta  = vec4(azimuthRad, tierNorm 0..1, energy 0..1, phaseLag 0..1)
+  // aBeaconColor = vec3(r, g, b)
+  const aMeta = attribute("aCrowdMeta", "vec4");
+  const aColor = attribute("aBeaconColor", "vec3");
 
   mat.positionNode = Fn(() => {
-    const fan = floor(float(vertexIndex).mul(0.25));
-    const beat = uPhase.mul(6.283185).add(sin(fan.mul(13.71)).mul(0.85));
-    const dy = uAmp.mul(float(0.18).add(float(0.08).mul(sin(fan)))).mul(float(1.0).sub(cos(beat)));
-    const dx = uAmp.mul(uv().y).mul(0.16).mul(sin(beat.add(fan)));
-    return positionLocal.add(vec3(dx, dy, 0.0));
+    const motionOn = float(1.0).sub(uReducedMotion);
+    const tier = aMeta.y;
+    const energy = aMeta.z;
+    const lag = aMeta.w;
+
+    // Exact 1:1 bounce & KO stadium wave matching host cart
+    const p = fract(uBeatPhase.sub(lag));
+    const oneMinusP = float(1.0).sub(p);
+    const beatHop = energy.mul(uBeatAmp).mul(oneMinusP).mul(oneMinusP).mul(0.24);
+    const waveDist = abs(tier.sub(uKoWave));
+    const waveBump = exp(waveDist.mul(waveDist).mul(-14.0)).mul(uKoPulse).mul(0.42);
+    const lift = beatHop.add(waveBump).mul(motionOn);
+
+    if (opts.mode === "glowstick") {
+      // Gentle concert baton wave pivoting above the cart basket rim (y ~ 0.65)
+      const tipFactor = clamp(positionLocal.y.sub(0.55).mul(1.4), 0.0, 1.0);
+      const stickWave = sin(uBeatPhase.mul(6.283185).add(aMeta.x.mul(5.0)).add(lag.mul(6.283185)))
+        .mul(0.14)
+        .mul(float(0.5).add(energy.mul(0.5)))
+        .mul(motionOn)
+        .mul(tipFactor);
+      return positionLocal.add(vec3(stickWave, lift, 0.0));
+    }
+    const sway = sin(uBeatPhase.mul(6.283185).add(aMeta.x.mul(5.0)).add(lag.mul(6.283185)))
+      .mul(0.055)
+      .mul(energy)
+      .mul(motionOn)
+      .mul(clamp(positionLocal.y.add(1.0).mul(0.5), 0.0, 1.0));
+    return positionLocal.add(vec3(sway, lift, 0.0));
   })();
 
-  /** @type {any} */ (mat)._syncBeat = () => {
-    uPhase.value = crowdBeatPhase.value;
-    uAmp.value = crowdBeatAmp.value;
+  mat.colorNode = Fn(() => {
+    const az = aMeta.x;
+    const tier = aMeta.y;
+    const lag = aMeta.w;
+    const t = uTime.mul(float(1.0).sub(uReducedMotion));
+    const bp = float(1.0).sub(fract(uBeatPhase));
+    const kick = bp.mul(bp).mul(uBeatAmp);
+    const wd = abs(tier.sub(uKoWave));
+    const koRing = exp(wd.mul(wd).mul(-14.0)).mul(uKoPulse);
+
+    if (opts.mode === "visor") {
+      const spotSweep = pow(max(float(0.0), cos(az.sub(t.mul(0.26)))), float(6.0))
+        .add(pow(max(float(0.0), cos(az.sub(t.mul(-0.34).add(1.57)))), float(6.0)));
+      const tierFade = mix(float(1.0), float(0.36), tier);
+      const pulse = float(0.32).add(spotSweep.mul(0.68)).add(kick.mul(0.26)).add(koRing.mul(1.05));
+      return mix(aColor, uKoColor, koRing.mul(0.65)).mul(pulse).mul(tierFade).mul(uGain);
+    }
+
+    // Kinetic Light-Ocean glowstick choreography:
+    // Smooth 120° arena-wide aurora waves + radial beat equalizer ripple + subtle organic shimmer
+    const arc1 = pow(sin(az.mul(2.0).sub(t.mul(0.55)).add(tier.mul(2.0))).mul(0.5).add(0.5), float(2.8));
+    const arc2 = pow(cos(az.mul(3.0).add(t.mul(0.38)).sub(tier.mul(2.5))).mul(0.5).add(0.5), float(3.4));
+    const beatWave = exp(abs(tier.sub(fract(uBeatPhase))).mul(-6.5)).mul(uBeatAmp).mul(0.62);
+    const sparkle = pow(sin(t.mul(2.0).add(lag.mul(62.8318))).mul(0.5).add(0.5), float(6.0)).mul(0.35);
+
+    // Harmonious sweeping concert colors blended with each cart's neon stick hue
+    const colA = vec3(1.0, 0.17, 0.84);
+    const colB = vec3(0.13, 0.90, 1.0);
+    const colC = vec3(1.0, 0.86, 0.28);
+    const wm = sin(az.mul(1.5).sub(t.mul(0.32)).add(tier.mul(1.5))).mul(0.5).add(0.5);
+    let waveCol = mix(colA, colB, wm);
+    waveCol = mix(waveCol, colC, arc2.mul(0.45));
+
+    // In shadow between waves, keep rich cart-matched neon hue; inside the wave, blend into arena aurora
+    const waveStrength = clamp(arc1.mul(0.85).add(arc2.mul(0.45)).add(beatWave.mul(0.5)), 0.0, 1.0);
+    let col = mix(aColor, waveCol, waveStrength.mul(0.72));
+    col = mix(col, uKoColor, koRing.mul(0.88));
+
+    // Tip-to-base stick brightness gradient so glowsticks feel like real glowing batons, not solid bars
+    const stickGrad = smoothstep(0.65, 1.55, positionGeometry.y).mul(0.55).add(0.45);
+    const tierScale = mix(float(1.0), float(0.85), tier);
+    const brightness = float(0.24).add(arc1.mul(1.25)).add(arc2.mul(0.58)).add(beatWave.mul(0.95)).add(sparkle.mul(0.65)).add(koRing.mul(1.55));
+    return col.mul(brightness).mul(stickGrad).mul(tierScale).mul(uGain);
+  })();
+
+  /** @type {any} */ (mat)._syncCrowd = () => {
+    uTime.value = shared.uTime.value;
+    uBeatPhase.value = shared.uBeatPhase.value;
+    uBeatAmp.value = shared.uBeatAmp.value;
+    uKoPulse.value = shared.uKoPulse.value;
+    uKoWave.value = shared.uKoWave.value;
+    uKoColor.value.copy(shared.uKoColor.value);
+    uReducedMotion.value = shared.uReducedMotion.value;
   };
   return mat;
 }

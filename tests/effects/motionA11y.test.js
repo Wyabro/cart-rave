@@ -120,27 +120,29 @@ describe("live reduced motion", () => {
     initCrowd(new THREE.Scene(), { p1: { hex: 0xff2bd6 }, p2: { hex: 0x22e6ff } }, 44.3);
     applyCrowdBudget(500);
     const mesh = crowdLayers[0].mesh;
-    const shader = { uniforms: {}, vertexShader: "" };
-    mesh.material.onBeforeCompile(shader);
-    const { uCrowdBeatAmp } = shader.uniforms;
+    const mat = /** @type {THREE.ShaderMaterial} */ (mesh.material);
+    const { uBeatAmp, uReducedMotion, uTime } = mat.uniforms;
     const search = crowdSearchlightEntries[0];
     const point = crowdPointLightEntries.find(entry => entry.light).light;
     const snapshot = () => [
-      mesh.instanceMatrix.version, crowdBulbInstancedMesh.instanceColor.version,
+      uTime.value, crowdBulbInstancedMesh.instanceColor.version,
       ...search.target.position.toArray(), search.light.intensity, point.intensity,
     ];
     updateCrowd(1200);
-    expect(uCrowdBeatAmp.value).toBeGreaterThan(0);
+    expect(uBeatAmp.value).toBeGreaterThan(0);
+    expect(uReducedMotion.value).toBe(0);
     motion.matches = true;
     updateCrowd(1400);
     const still = snapshot();
     updateCrowd(3100, { phase: .8, low: .9 });
-    expect(uCrowdBeatAmp.value).toBe(0);
+    expect(uBeatAmp.value).toBe(0);
+    expect(uReducedMotion.value).toBe(1);
     expect(snapshot()).toEqual(still);
     motion.matches = false;
     updateCrowd(3300);
-    expect(uCrowdBeatAmp.value).toBeGreaterThan(0);
-    expect(mesh.instanceMatrix.version).toBeGreaterThan(still[0]);
+    expect(uBeatAmp.value).toBeGreaterThan(0);
+    expect(uReducedMotion.value).toBe(0);
+    expect(uTime.value).toBeGreaterThan(still[0]);
     expect(search.light.intensity).not.toBe(still.at(-2));
     expect(point.intensity).not.toBe(still.at(-1));
   });
