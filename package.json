@@ -69,6 +69,7 @@
     "net:steam": "node scripts/check-steam-net.mjs",
     "netharness": "node tools/netharness.mjs",
     "gameharness": "node tools/gameharness.mjs",
+    "playtest": "node tools/playtest.mjs",
     "net:bill": "node tools/netbill.mjs",
     "net:capacity": "node tools/netcapacity.mjs",
     "net:local": "node tools/netload-local.mjs",

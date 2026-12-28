@@ -4,6 +4,8 @@
 
 ## Next
 
+**PW-REGRESSION · Local tooling.** Outcome | [Playwright checks](docs/guides/playtest.md) for campaign saves, visuals, bot endurance and performance. Owned files | tools/playtest.mjs, package.json, docs/guides/playtest.md, TASKS.md. Invariants | Isolated browser data and explicit baseline updates. Proof | Five accelerated Chapter 1 saves, two arena comparisons, two quick matches and one full Cart Rave match on `88cc56a2`. Performance references are machine-local. Eight-hour soak remains open.
+
 **PT3-BALANCE · Review.** Outcome | Tune Part-Time Produce Problems Match 3 and Unauthorized Break Matches 3 and 5. Owned files | Cup rival tagging, round lifecycle, bot goals, Checkout Rush timing, focused tests and balance notes. Invariants | Preserve scoring, player handling, saved difficulty, other matches, Solo outside Cups, Friends and boss fights. Proof | [18 Sundial trials and retest](docs/planning/playtest-03.md#part-time-balance-follow-up), checkout and ring timing checks, 5,195 tests and four unchanged replay fixtures passed. Wyatt reviews difficulty.
 
 **PT3-PODIUM · Approved by Wyatt.** Outcome | Upward wash lighting and tilt-shift on by default. Owned files | Podium effects and tests, scene.js and webgpuBackend.js. Invariants | Preserve approved visuals and legacy toggles. Proof | High WebGL2 and Ultra WebGPU on Night Shift and Storerooms, reduced motion, narrow layout and return checks in `.diag-captures/pt3-podium-review/final/Review.html`.
