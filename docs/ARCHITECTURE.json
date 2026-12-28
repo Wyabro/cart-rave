@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T00:38:27.741Z",
-    "commit": "c26dd2bc"
+    "at": "2026-12-28T00:38:37.365Z",
+    "commit": "2d9c4cc0"
   },
-  "source_digest": "be652afd",
+  "source_digest": "b648bc9a",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -293,11 +293,12 @@
         "party/matchDirectory.ts",
         "party/matchmaking.ts",
         "party/rateLimit.ts",
+        "party/roomClone.ts",
         "party/roundValidation.ts",
         "party/slotReconcile.ts",
         "party/turnCache.ts"
       ],
-      "file_count": 12,
+      "file_count": 13,
       "edges": [
         {
           "to": "networking-client",
@@ -1330,7 +1331,7 @@
         "title": "Engineering",
         "counts": {
           "High": 1,
-          "Medium": 2,
+          "Medium": 1,
           "Partial": 1,
           "Low": 3
         },
@@ -1345,12 +1346,6 @@
             "pri": "Medium",
             "item": "WARM-SOLO-1 — solo post-`carts-ready` stall (WARM-IGPU-1 residual)",
             "notes": "Menu warmup alone cannot verify this countdown stall. Laptop A cap-206 (**solo**) took a 6.4s longtask ~1.9s after `carts-ready`, inside the countdown. WARM-IGPU-1's Lever A does **not** cover it: arena rotation is quickplay-only, and solo's flyover warm already runs inside `ensureSessionCartsReady`. Proxy evidence says the residual is driver-side first-draw cost (a 13.1s menu-warm frame carried only 235ms of attributed span time), so raising budgets will not help. Candidate mechanism worth checking first: scene content added *after* the warm pass (CSS2D nametags, cargo bays — CARGO-RACE-1's self-heal adds 18–30 meshes per cart, announcer/VFX) introduces new materials whose programs link at the first live countdown draw. **Work only on real telemetry** (`warmupSettle` / longframe spans from a weak-GPU playtester), never on speculation — no iGPU hardware available to reproduce.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "PARTY-SERIALIZE-1 — `structuredClone` → flat serializer in `party/index.ts`",
-            "notes": "Only after profiling shows it matters.",
             "ship1": null
           },
           {

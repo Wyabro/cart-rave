@@ -44,16 +44,6 @@ const MAX_CARTS = 4;
 
 type SlotId = 0 | 1 | 2 | 3;
 
-type CartState = {
-  p: [number, number, number];
-  q: [number, number, number, number];
-  lv: [number, number, number];
-  av: [number, number, number];
-  flags?: Record<string, unknown>;
-  seq?: number;
-  tHost?: number;
-};
-
 type Slot = {
   slotId: SlotId;
   kind: "human" | "npc";
@@ -97,6 +87,7 @@ import {
 } from './constants';
 import { COUNTDOWN_ABORT_GRACE_MS, isContinuousModeRoom, seatReadyState } from '../shared/readiness.js';
 import { validateHostRound, type RoundState } from './roundValidation';
+import { cloneCartsState, cloneRoundState, type CartState } from './roomClone';
 import { ClientIdTokenRegistry } from './clientIdAuth';
 import { pickNextHostId } from './hostSelection';
 import { advanceRateLimit, type RateLimitBucket } from './rateLimit';
@@ -282,16 +273,6 @@ export class CartRaveServer extends Server {
         this.#reporting = false;
         this.#publishSeats();
       }));
-  }
-
-  #safeStructuredClone<T>(value: T): T {
-    try {
-      // PartyKit runs on a modern runtime where structuredClone should exist.
-      return structuredClone(value);
-    } catch {
-      // Fallback: keep server alive even if clone fails.
-      return JSON.parse(JSON.stringify(value)) as T;
-    }
   }
 
   #removeFromJoinOrder(connId: string) {
@@ -573,8 +554,8 @@ export class CartRaveServer extends Server {
       // * FRIENDS-LOBBY-ORDER-1: display-only connect order. Copy so clients
       // * cannot share the live #joinOrder array.
       joinOrder: [...this.#joinOrder],
-      round: this.#round,
-      carts: this.#safeStructuredClone(this.#carts),
+      round: cloneRoundState(this.#round),
+      carts: cloneCartsState(this.#carts),
       seq: this.#lastSeq,
     };
   }
@@ -807,7 +788,7 @@ export class CartRaveServer extends Server {
       rulesetId: this.#rulesetId,
       zoneSeed: this.#zoneSeed,
       aiDifficulty: this.#currentAiDifficulty,
-      round: this.#safeStructuredClone(this.#round),
+      round: cloneRoundState(this.#round),
     });
   }
 
@@ -1848,7 +1829,7 @@ export class CartRaveServer extends Server {
             rulesetId: this.#rulesetId,
             zoneSeed: this.#zoneSeed,
             aiDifficulty: this.#currentAiDifficulty,
-            round: this.#safeStructuredClone(this.#round),
+            round: cloneRoundState(this.#round),
             rejected: true,
           });
           return;

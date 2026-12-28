@@ -162,6 +162,7 @@ export const SYSTEMS = [
       "party/constants.ts",
       "party/clientIdAuth.ts",
       "party/hostSelection.ts",
+      "party/roomClone.ts",
       "party/roundValidation.ts",
       "party/rateLimit.ts",
       "party/connectionReaper.ts",
