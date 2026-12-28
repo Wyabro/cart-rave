@@ -12,7 +12,6 @@ import { getQualityTier } from "../utils/qualityMode.js";
 export const MOTION_BLUR = {
   drive: 0.007,
   boost: 0.014,
-  drift: 0.008,
   impact: 0.013,
   max: 0.028,
   /** Share of camera turning, tilting and zoom that still blurs. */
@@ -73,7 +72,7 @@ export class MotionBlurState {
     this.travel = new THREE.Matrix4();
     /** View-space cart centres. w is 0 for unused, 1 for a rival, 2 for the followed cart. */
     this.carts = Array.from({ length: MAX_CARTS }, () => new THREE.Vector4());
-    this.boost = this.drift = this.impact = 0;
+    this.boost = this.impact = 0;
     this.gate = 0;
     this.ready = false;
     this.lastAt = 0;
@@ -101,7 +100,7 @@ export class MotionBlurState {
   /**
    * Call once for each drawn frame, just before drawing.
    * @param {THREE.PerspectiveCamera} camera
-   * @param {null | {now: number, active: boolean, carts?: any[], focus?: number, pace?: number, boost?: boolean, drift?: number, impact?: number}} drive
+   * @param {null | {now: number, active: boolean, carts?: any[], focus?: number, pace?: number, boost?: boolean, impact?: number}} drive
    *   null for menus, warm-up and cinematics.
    * @param {number} intensity 0 to 1
    */
@@ -115,13 +114,12 @@ export class MotionBlurState {
 
     if (active && continuous) {
       this.boost = ease(this.boost, drive.boost ? 1 : 0, drive.boost ? 10 : 5, dt);
-      this.drift = ease(this.drift, unit(drive.drift), 7, dt);
       this.impact = ease(this.impact, unit(drive.impact), drive.impact > this.impact ? 40 : 9, dt);
       this.gate = ease(this.gate, 1, 9, dt);
       const m = MOTION_BLUR;
       // Use the chase lens's filtered cart speed. Camera rotation alone should
       // not smear the arena at a standstill. A hit can still move the view.
-      const moving = (m.drive + m.boost * this.boost + m.drift * this.drift) * unit(drive.pace ?? 1);
+      const moving = (m.drive + m.boost * this.boost) * unit(drive.pace ?? 1);
       const exposure = Math.min(m.max, moving + m.impact * this.impact);
       // An exposure longer than the frame extrapolates the same motion.
       this.scale = exposure < 1e-5 ? 0 : exposure * intensity * this.gate / Math.max(dt, 1 / 500);
@@ -130,7 +128,7 @@ export class MotionBlurState {
       this.placeCarts(camera, drive, dt);
     } else {
       this.scale = this.gate = 0;
-      this.boost = this.drift = this.impact = 0;
+      this.boost = this.impact = 0;
       if (active) this.placeCarts(camera, drive, Math.max(dt, 0));
     }
 
@@ -178,7 +176,7 @@ export class MotionBlurState {
   }
 }
 
-const drive = { now: 0, active: false, carts: /** @type {any[]} */ ([]), focus: -1, pace: 0, boost: false, drift: 0, impact: 0 };
+const drive = { now: 0, active: false, carts: /** @type {any[]} */ ([]), focus: -1, pace: 0, boost: false, impact: 0 };
 
 /**
  * Hands one driving frame to the pass. A frame drawn without this call stays sharp.
@@ -202,7 +200,6 @@ export function driveMotionBlur(composer, camera, carts, { now, running, pulse }
   drive.focus = focus;
   drive.pace = unit(follow?.pace);
   drive.boost = cart?.ramBoostActiveUntilMs > now && !cart.isChargingBoost;
-  drive.drift = cart?.driftMix ?? 0;
   drive.impact = pulse && pulse.until > now ? pulse.strength * (pulse.until - now) / pulse.durationMs : 0;
   blur.next = drive;
 }

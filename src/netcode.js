@@ -1766,7 +1766,7 @@ export function applySnapshotToCartBody(cart, snap) {
     const charge = CONFIG.cart?.ramBoost?.boostCharge;
     // A host conversion can precede local release. Estimate the missing
     // duration from the live meter before the snapshot clears it.
-    let estimated = convertingCharge && cart.driftEnabled && charge && Number.isFinite(cart.boostChargeStartedAtMs)
+    let estimated = convertingCharge && cart.humanDriver && charge && Number.isFinite(cart.boostChargeStartedAtMs)
       ? clamp((nowBoostMs - cart.boostChargeStartedAtMs) / getEffectiveBoostChargeTimeMs(charge.boostChargeTimeMs),
         charge.boostMinMultiplier, charge.boostMaxMultiplier) : 1;
     // The packet carries the trail class, not the precise charge. A delayed

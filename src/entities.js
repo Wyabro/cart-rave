@@ -536,7 +536,7 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, bask
     lastRamBoostTimeMs: Number.NEGATIVE_INFINITY,
     ramBoostActiveUntilMs: 0,
     ramBoostDurationMs: 0,
-    boostPoweredExit: false,
+    humanDriver: false,
     boostLaunchSpeed: 0,
     boostHudUntilMs: 0,
     boostHudDurationMs: 0,
@@ -634,7 +634,6 @@ export function resetCartTransientState(cart) {
   cart.centerRecovery = null;
   cart.ramBoostActiveUntilMs = 0;
   cart.ramBoostDurationMs = 0;
-  cart.boostPoweredExit = false;
   cart.boostLaunchSpeed = 0;
   cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
   cart.ramBoostStreakCarry = 0;
@@ -652,16 +651,6 @@ export function resetCartTransientState(cart) {
   // * Hop landing one-shot — clear so mid-hop death cannot thud on the first
   // * floor contact after respawn (timeout alone is not enough if respawn is fast).
   cart.hopAwaitingLand = false;
-  if (cart.driftEnabled) {
-    cart.driftHopSeen = cart.lastHopAtMs;
-    cart.driftUntilMs = 0;
-    cart.driftMix = 0;
-    cart.driftSide = 0;
-    cart.driftChargeSec = 0;
-    cart.driftLandingHop = null;
-    cart.driftSprayHop = null;
-    cart.driftPressMs = null;
-  }
   cart.hopAirborne = false;
   cart.takeoffPy = undefined;
   // * Rampage Combo state reset

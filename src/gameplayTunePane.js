@@ -42,7 +42,7 @@ const GROUPS = [
       ["driving.yawResponsiveness", "Turn snappiness", 4, 50, 1],
       ["driving.maxLateralDecel", "Side skid braking (m/s²)", 30, 150, 1],
       ["driving.lateralGrip", "Lateral grip", 4, 45, 0.5],
-      ["driving.driftGripFactor", "Drift grip ×", 0, 1, 0.01],
+      ["driving.turnGripFactor", "Turn grip ×", 0, 1, 0.01],
       ["driving.extraYawDamping", "Straight-line damping", 0, 30, 0.5],
     ],
   },

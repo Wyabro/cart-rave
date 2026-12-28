@@ -39,7 +39,7 @@ import { missedBoost, sampleRamApproach, updateFlyby, updateRamRise } from "./ef
 import { setSfxRate, updateFallAudio, updateWheelRoll } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
 import { sampleCartMotion, poseCartMotion } from "./effects/cartMotion.js";
-import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
+import { updateBoostReady, shoveHaze, wheelFeedback } from "./effects/wheelFeedback.js";
 import { resetCartSounds, updateCartSounds } from "./effects/cartSounds.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { getLastForwardAxis } from "./input.js";
@@ -702,19 +702,16 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     for (const object of offStage) object.visible = false;
   }
   const listener = allCarts?.[localSlotIndexThisFrame];
-  const driftDriver = listener?.driftEnabled && inRunningPhase && !frameCtx.followSpectator
+  const hopDriver = listener?.humanDriver && inRunningPhase && !frameCtx.followSpectator
     && !listener.respawnAtMs && !listener.isShattering && !listener.isSuddenDeathSpectator ? listener : null;
-  const restoreDrift = beginDriftFeedback(
-    driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
-    now, getEffectiveBoostChargeTimeMs(deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500), _reducedMotionQuery?.matches,
-  );
+  updateBoostReady(hopDriver, now, getEffectiveBoostChargeTimeMs(deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500));
   stepSurfaceFx(
     now,
     inRunningPhase && !_reducedMotionQuery?.matches && !settingsStore.getState().steadyCamera,
     deps.camera,
   );
   const restoreMotion = poseCartMotion(allCarts, now, animateMotion);
-  const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
+  const restoreHop = poseHop(hopDriver, now, _reducedMotionQuery?.matches);
   const restoreEvents = poseRoundEvents(roundState, allCarts, netSlotsForFrame, deps.colorHexForSlot,
     now, _reducedMotionQuery?.matches, localSlotIndexThisFrame, deps.camera.userData?.followState?.transition);
   try {
@@ -748,7 +745,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     restoreEvents?.();
     restoreHop?.();
     restoreMotion?.();
-    if (restoreDrift) restoreDrift();
     endCartSilhouettes();
     if (offStage) for (const object of offStage) object.visible = true;
   }

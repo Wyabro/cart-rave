@@ -1,5 +1,5 @@
 // One renderer for the desktop HUD. The game clock drives the Rive timelines.
-// The DOM still owns the text, the powered-drift cue and the CSS fallback.
+// The DOM owns the text and the CSS fallback.
 import { loadAnimation } from "./riveRuntime.js";
 
 export async function createBoostDial() {

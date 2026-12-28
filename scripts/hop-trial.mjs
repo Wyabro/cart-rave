@@ -9,7 +9,7 @@ export function hopTrial() {
     if (id.endsWith("/src/orchestration/gameBoot.js")) {
       replace("const driverSlots = Netcode.getNetSlots();",
         "$&\n    const turnScale = trialMultiplier(Netcode.detectGameMode());");
-      replace("if (driver) driver.driftEnabled =", "if (driver) driver.trialTurn = turnScale;\n      $&");
+      replace("if (driver) driver.humanDriver =", "if (driver) driver.trialTurn = turnScale;\n      $&");
       return 'import {trialMultiplier} from "/scripts/hop-trial.js";\n'+code;
     }
     if (id.endsWith("/src/simulation.js")) {
@@ -17,7 +17,7 @@ export function hopTrial() {
       return code;
     }
     if (id.endsWith("/src/frameVisuals.js")) {
-      replace("poseHop(driftDriver, now, ", "$&trialMotionOff() || ");
+      replace("poseHop(hopDriver, now, ", "$&trialMotionOff() || ");
       return 'import {trialMotionOff} from "/scripts/hop-trial.js";\n'+code;
     }
   }};

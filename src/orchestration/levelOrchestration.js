@@ -53,7 +53,6 @@ import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
-import { prepareDriftSparks } from "../effects/driftFeedback.js";
 import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
 import { installReplayProgramWarmup } from "../effects/replayStage.js";
 import { prepareReflectedStreaks } from "../effects/ramBoostStreaks.js";
@@ -748,7 +747,6 @@ export function createLevelOrchestration(deps) {
       /** @type {(() => void) | null} */
       let finishBay = null;
       /** @type {(() => void) | null} */
-      let finishDrift = null;
       /** @type {(() => void) | null} */
       let finishContact = null;
       /** @type {(() => void) | null} */
@@ -777,7 +775,6 @@ export function createLevelOrchestration(deps) {
         if (isStale()) return;
         finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
         finishBay = forPlay && composer?.isWebGpuPipeline ? GroceryPool.prepareSpareBay(scene) : null;
-        finishDrift = forPlay ? prepareDriftSparks(scene) : null;
         finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop", {
           id: getCurrentLevelId(), hazards: levelHazards, radius: CONFIG.record.radius,
           axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
@@ -930,7 +927,6 @@ export function createLevelOrchestration(deps) {
         finishCheckout?.();
         finishContact?.();
         finishSparks?.();
-        finishDrift?.();
         finishBay?.();
         finishImpacts?.();
         finishKoWarmup?.();

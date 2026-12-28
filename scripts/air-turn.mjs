@@ -11,7 +11,7 @@ function controls(cart, axis) {
   const yaw = Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.x*q.x))*180/Math.PI;
   const turn = step >= 34 && step < 66 ? 0.58 : 0;
   trial.rows.push({step,ms:performance.now()-trial.start,x:p.x,y:p.y,z:p.z,yaw,
-    speed:Math.hypot(vel.x,vel.z),turn,air:!!cart.hopAirborne,mix:cart.driftMix||0});
+    speed:Math.hypot(vel.x,vel.z),turn,air:!!cart.hopAirborne});
   if (step===27 && trial.name!=="ground") {
     for (const type of ["keydown","keyup"])
       document.body.dispatchEvent(new KeyboardEvent(type,{code:"Space",bubbles:true}));

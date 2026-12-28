@@ -1,8 +1,8 @@
-# GAME-15 driving checks
+# Driving checks
 
-Human drivers can turn and hop to slide. All drivers fire automatically at full charge. No URL switch is required.
+FEEL-02 keeps airborne steering. Hopping and turning no longer start a separate slide, change the charge rate or add a combo bonus. The earlier measurements below describe the builds tested at the time.
 
-## BOOST-B checks
+## Earlier BOOST-B checks
 
 - f1cecc29 disabled automatic firing for human slots. A held Shift capture on 3394876d in Cart Rave Classic matched all 150 steps before the fix. With automatic fire, step 90 first changes cart 0 X from 0.08231084793806076 to -0.0764344111084938.
 - The first change to instant NPC speed changed step 23 of both regression fixtures. Instant bots now keep their runway speed and braking. Both original fixtures match. No baseline changed.
@@ -14,15 +14,20 @@ Human drivers can turn and hop to slide. All drivers fire automatically at full 
 
 ## How to drive
 
-- Hop and then steer for a tighter turn. Release steering before landing to stop rotation. Steering at takeoff above 5 m/s also starts the existing slide charge. There is no sideways kick.
-- Hold boost through the turn. Full charge fires along the nose. Release early for a smaller burst. A press of 100 ms or less cancels.
-- Fire within 1.25 seconds of takeoff with at least 0.2 seconds of slide charge and a burst multiplier of 0.7 or more for a 15% impulse bonus within the powered speed limit. The launch limits are 2, 6 and 7 m/s above nitro cruise for a tap, full charge and powered exit. The normal cooldown still applies.
+- Steer before or during a hop. Release steering before landing to stop the rotation.
+- Hold boost to fire automatically at full charge. Release early for a smaller burst. A press of 100 ms or less cancels.
+- In Classic, each qualifying ram advances one combo tier up to 3×.
+- Run `node scripts/drift-drive.mjs .diag-captures/drive-new` to compare keyboard and analog inputs on Night Shift. Use `--air-turn rooftop` to compare airborne and ground steering.
 
 ## Ownership
 
-Codex owns human slot selection in gameBoot.js, movement in simulation.js, charge start in physics/boost.js and respawn cleanup in entities.js. frameVisuals.js applies driftFeedback.js for the local driver. contactShadows.js supplies the wheel surface height. The HUD, tutorial and loading tips describe automatic firing and early release. No room protocol changes.
+Codex owns human slot selection in gameBoot.js, movement in simulation.js, charge start in physics/boost.js and respawn cleanup in entities.js. frameVisuals.js applies wheelFeedback.js for the local driver. contactShadows.js supplies the wheel surface height. The HUD, tutorial and loading tips describe automatic firing and early release. No room protocol changes.
 
-## Codex self-review
+## Historical driving studies
+
+These runs used the former slide mechanics. The isolated `--study` recorder and its effect variants belong to the earlier builds, through `c946f892`.
+
+### Codex self-review
 
 Local checks used 1d6c0ffb with the integration edits. Test logs are in the drift-live worktree under .diag-captures.
 

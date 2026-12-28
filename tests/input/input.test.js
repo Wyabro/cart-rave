@@ -137,7 +137,7 @@ describe("input.js getAxis", () => {
   });
 
   describe("turn sensitivity", () => {
-    it("meets the drift threshold at minimum sensitivity", () => {
+    it("starts steering on the hop frame at minimum sensitivity", () => {
       settingsStore.getState().setTurnSensitivity(50);
       keydown("KeyA");
       requestHop();

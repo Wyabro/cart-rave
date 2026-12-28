@@ -28,7 +28,7 @@ Tap boost for a quick shove or hold it for a harder hit. A full charge fires aft
 
 In Classic, land successive rams within five seconds to raise your knockout multiplier from **1.5×** to **2×** to **3×**. A knockout refreshes the timer. Falling clears the combo.
 
-To start at **2×**, drive forward, hop into a turn and hold boost through the slide. Release when **POWER** appears, before the automatic boost. Hit a rival squarely within half a second at 16 m/s or more. **POWER RAM** confirms the bonus. If you miss, you spent the boost early.
+You can steer in the air. Turning and hopping do not change how fast boost charges.
 
 Each round lasts **2 minutes 30 seconds**. A tie for the lead can trigger Sudden Death.
 

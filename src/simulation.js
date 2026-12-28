@@ -1,5 +1,5 @@
 import { applyCartRaveHit } from "./physics/cartRaveCombat.js";
-import { poweredExitReady, powerRamWindow, startRamBoost } from "./physics/boost.js";
+import { startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
@@ -582,14 +582,12 @@ const boostFrames = new WeakMap();
 function applyBoostLaunch(cart, rb, nitroSpeed, vForward, mass) {
   const chargeCfg = rb.boostCharge;
   const proportionalMultiplier = cart.boostChargeMultiplier;
-  const poweredExit = cart.boostPoweredExit;
   const strength = (proportionalMultiplier - chargeCfg.boostMinMultiplier)
     / (chargeCfg.boostMaxMultiplier - chargeCfg.boostMinMultiplier);
-  const bonus = poweredExit ? rb.overspeedCapBonus
-    : THREE.MathUtils.lerp(rb.tapCapBonus, rb.fullCapBonus, strength);
+  const bonus = THREE.MathUtils.lerp(rb.tapCapBonus, rb.fullCapBonus, strength);
   // Limit only the added speed. A collision can already have sent us faster.
   const launchDelta = Math.min(Math.max(0, nitroSpeed + bonus - vForward),
-    chargeCfg.burstImpulse * proportionalMultiplier * (poweredExit ? 1.15 : 1));
+    chargeCfg.burstImpulse * proportionalMultiplier);
   // Track only speed supplied by this burst, never collision overspeed.
   cart.boostLaunchSpeed = launchDelta > 0 ? vForward + launchDelta : 0;
   const burstMag = mass * launchDelta;
@@ -644,29 +642,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   const vz = linvel.z - (surface?.z ?? 0);
   const vForward = _forward.x * vx + _forward.y * linvel.y + _forward.z * vz;
   const vRight = _right.x * vx + _right.y * linvel.y + _right.z * vz;
-
-  // Consume each accepted hop once, including straight hops.
-  // Reconciliation reuses live grip. Replayed inputs must never advance the
-  // slide timer, consume another hop or accumulate any extra charge.
-  const axleOffset = 0.88; // metres from the center to either caster pair
-  const liveDrift = cart.driftEnabled && !callbacks?.isReconcileReplay;
-  let slide = cart.driftEnabled ? cart.driftMix ?? 0 : 0;
-  if (liveDrift) {
-    const turning = Math.abs(axis.turn) >= 0.1;
-    const canSlide = turning && vForward > 5 && !cart.pendingRam && !axis.chargeLocked
-      && !(cart.ramBoostActiveUntilMs > nowMs);
-    if (cart.hopAwaitingLand && cart.driftHopSeen !== cart.lastHopAtMs) {
-      cart.driftHopSeen = cart.lastHopAtMs;
-      if (canSlide && !cart.driftMix && nowMs - cart.lastHopAtMs < 80) {
-        cart.driftUntilMs = nowMs + 750;
-      }
-    }
-    if (!canSlide) cart.driftUntilMs = 0;
-    const active = cart.driftUntilMs > nowMs;
-    slide = clamp((cart.driftMix ?? 0) + dtFixed * (active ? 10 : -5), 0, 1);
-    cart.driftMix = slide;
-    cart.driftSide = vRight + axleOffset * _scratchAngvel.y;
-  }
 
   if (axis.forward !== 0 || axis.turn !== 0) {
     cart.body.wakeUp();
@@ -739,19 +714,12 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   }
 
   // * Auto-Charge Boost: while charging, standard nitro is suppressed. The cart still
-  // * drives normally (grip/yaw/drift untouched). Three release paths:
+  // * drives and steers normally. Three release paths:
   // *   1. Early release > 100ms — proportional burst (tap = small dash, hold = big boom).
   // *   2. Early release <= 100ms — silent cancel (no boost, just stop SFX).
-  // *   3. Full charge fires automatically, including accelerated drift charges.
+  // *   3. Full charge fires automatically.
   if (chargeCfg?.enabled && cart.isChargingBoost && !axis.chargeLocked) {
     const boostChargeTimeMs = getEffectiveBoostChargeTimeMs();
-    // Advance the existing meter only while holding boost in a turning slide.
-    if (liveDrift && slide && cart.driftUntilMs > nowMs && axis.boostHeld) {
-      cart.driftPressMs ??= cart.boostChargeStartedAtMs;
-      const room = boostChargeTimeMs - (nowMs - cart.boostChargeStartedAtMs);
-      cart.boostChargeStartedAtMs -= Math.min(Math.max(0, room), dtFixed * 2000 * slide);
-      cart.driftChargeSec = Math.min(0.25, (cart.driftChargeSec ?? 0) + dtFixed * slide);
-    }
     const chargeElapsedMs = nowMs - cart.boostChargeStartedAtMs;
     // * Reconcile replays older nitro:false samples that would cancel a live hold and
     // * reset charge progress (inconsistent fire). Only honor release/cancel on live ticks;
@@ -762,9 +730,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     if (axis.boostCancel) {
       cancelNpcBoostCharge(cart, nowMs, callbacks);
     } else if (fullCharge || (!axis.boostHeld && honorRelease)) {
-      const heldMs = liveDrift && cart.driftPressMs != null ? nowMs - cart.driftPressMs : chargeElapsedMs;
+      const playerCharge = cart.humanDriver && !replay;
       // Fractional fixed-step timestamps can put six ticks just over 100 ms.
-      if (fullCharge || heldMs > (liveDrift ? 100.000001 : 100)) {
+      if (fullCharge || chargeElapsedMs > (playerCharge ? 100.000001 : 100)) {
         // Proportional burst — tap for a small dash, hold for the big boom.
         const proportionalMultiplier = clamp(
           chargeElapsedMs / boostChargeTimeMs,
@@ -775,8 +743,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         cart.boostChargeMultiplier = proportionalMultiplier;
         // Short player bursts spend less time in nitro. The cooldown
         // starts after propulsion ends so rapid taps cannot overlap windows.
-        const boostDurationMs = rb.durationSec * 1.5 * 1000 * (liveDrift ? proportionalMultiplier : 1);
-        cart.boostCooldownUntilMs = nowMs + getEffectiveBoostCooldownMs() + (cart.driftEnabled ? boostDurationMs : 0);
+        const boostDurationMs = rb.durationSec * 1.5 * 1000 * (playerCharge ? proportionalMultiplier : 1);
+        cart.boostCooldownUntilMs = nowMs + getEffectiveBoostCooldownMs() + (cart.humanDriver ? boostDurationMs : 0);
         cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
         cart.ramBoostDurationMs = boostDurationMs;
         cart.lastRamBoostTimeMs = nowMs;
@@ -785,8 +753,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         cart.nitroStreakCharged = proportionalMultiplier >= 0.85;
 
         // * Launch burst impulse — forward kick scaled by mass × proportional multiplier.
-        const poweredExit = cart.driftEnabled && poweredExitReady(cart, proportionalMultiplier, nowMs);
-        cart.boostPoweredExit = Boolean(poweredExit);
         launchDelta = applyBoostLaunch(cart, rb, nitroSpeed, vForward, mass);
         if (guestInput) boostFrames.set(guestInput, { start: nowMs, launch: true });
 
@@ -808,18 +774,16 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     && !cart.isChargingBoost
     && nowMs <= cart.ramBoostActiveUntilMs;
   if (!beforeLaunch && !nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
-    cart.boostPoweredExit = false;
     cart.boostLaunchSpeed = 0;
     cart.ramBoostDurationMs = 0;
   }
   const nitroForward = nitroActive && axis.forward > 0;
 
-  // * Continuous grip: full grip at zero steer, drift grip at full lock — eliminates the
-  // * step-function snap that caused violent jitter when transitioning into/out of a drift.
+  // Normal steering reduces lateral grip smoothly up to full lock.
   const steerMag = Math.abs(axis.turn);
   const gripBase = THREE.MathUtils.lerp(
     CONFIG.driving.lateralGrip,
-    CONFIG.driving.lateralGrip * CONFIG.driving.driftGripFactor,
+    CONFIG.driving.lateralGrip * CONFIG.driving.turnGripFactor,
     steerMag,
   );
   let grip = gripBase;
@@ -845,23 +809,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     -Math.abs(vRight),
     Math.abs(vRight),
   );
-  // The front casters sit 0.88 m ahead of the center. Their lateral speed
-  // is vRight - yaw * 0.88. Account for the heading change over this step.
-  // Steer around that axle without adding speed or absorbing a ram.
-  const pivot = !cart.pendingRam && !nitroActive && vForward > 5 ? slide : 0;
-  if (pivot) {
-    const yaw = _scratchAngvel.y;
-    const target = yaw * (axleOffset - vForward * dtFixed);
-    const correction = (target - vRight) * Math.min(1, 42 * dtFixed);
-    const limit = 120 * dtFixed;
-    const braking = clamp(correction, Math.max(-limit, Math.min(0, -vRight)),
-      Math.min(limit, Math.max(0, -vRight)));
-    dvRight += pivot * (braking - dvRight);
-  }
-  // Keep normal grip during forward driving, drift hops and nitro. Blend back to
-  // full grip at both ends so extreme launches still brake quickly.
+  // Ease sideways braking between 8 and 32 m/s, except during hops or nitro.
   const slip = Math.abs(vRight);
-  if (!slide && !nitroActive && !cart.hopAwaitingLand && slip > 8 && slip > Math.abs(vForward)) {
+  if (!nitroActive && !cart.hopAwaitingLand && slip > 8 && slip > Math.abs(vForward)) {
     const limit = CONFIG.driving.maxLateralDecel * dtFixed;
     const mix = THREE.MathUtils.smoothstep(slip, 8, 12) * (1 - THREE.MathUtils.smoothstep(slip, 20, 32));
     dvRight += mix * (clamp(dvRight, -limit, limit) - dvRight);
@@ -899,11 +849,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         accelRate *= rb.launchAccelMul;
       }
     }
-    // Budget for sideways momentum. Do not add a second source of speed.
-    if (slide && targetSpeed > 0 && !nitroForward) {
-      const available = Math.sqrt(Math.max(0, targetSpeed ** 2 - vRight ** 2));
-      targetSpeed = Math.min(targetSpeed, Math.max(vForward, available));
-    }
     // The cached body velocity predates the launch. Do not accelerate twice
     // or brake away the peak on the release step.
     // Rapier already removes speed through drag and floor friction. Follow
@@ -935,17 +880,17 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
 
   // Only player hops get extra yaw. Keep torque at neutral to arrest spin
   // when the driver releases steering before the tires touch down.
-  const airTurn = cart.driftEnabled && cart.hopAwaitingLand && cart.hopAirborne
+  const airTurn = cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne
     && pos.y > CONFIG.fall.yThreshold && !cart.pendingRam;
   if (airTurn && axis.turn !== 0) cart.lastAirTurnHop = cart.lastHopAtMs;
   const settleTurn = airTurn && cart.lastAirTurnHop === cart.lastHopAtMs;
-  if (axis.turn !== 0 || pivot || settleTurn) {
+  if (axis.turn !== 0 || settleTurn) {
     // * angvel is stable across linear impulses — safe to read from the cached scratch.
     const av = _scratchAngvel;
-    // Restore yaw only on launch bounces. Keep throttle, drift and the
+    // Restore yaw only on launch bounces. Keep throttle and the
     // initial impact unchanged. Intentional hops use a separate target.
     const recovery = _stepIsHost ? cart.centerRecovery : null;
-    let steering = controlFactor + (1 - controlFactor) * 0.5 * slide;
+    let steering = controlFactor;
     if (recovery && groundBlend > 0 && !cart.hopAwaitingLand && !cart.pendingRam
         && pos.y > CONFIG.fall.yThreshold) {
       const fadeIn = THREE.MathUtils.smoothstep(recovery.age, 0.05, 0.15);
@@ -957,8 +902,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     if (airTurn) steering = CONFIG.cart.hop.turnMultiplier * 0.74;
     const desiredYawRate = axis.turn * CONFIG.driving.tankYawRate * steering;
     const yawError = desiredYawRate - av.y;
-    const torqueImpulseY = yawError * CONFIG.driving.yawResponsiveness * mass * dtFixed
-      * (axis.turn === 0 && !airTurn ? pivot * 0.35 : 1);
+    const torqueImpulseY = yawError * CONFIG.driving.yawResponsiveness * mass * dtFixed;
     _torqueImpulse.x = 0;
     _torqueImpulse.y = torqueImpulseY;
     _torqueImpulse.z = 0;
@@ -976,22 +920,21 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
       cart.body.applyTorqueImpulse(_torqueImpulse, true);
     }
 
-    const speedForDrift = Math.abs(vForward);
-    if (axis.turn !== 0 && speedForDrift > 0.25) {
-      const driftMul = nitroActive && rb.nitroDriftMul != null ? rb.nitroDriftMul : 1;
-      const driftMag =
-        speedForDrift *
-        CONFIG.driving.driftImpulseStrength *
-        (1 - pivot) *
-        driftMul *
+    const turnSpeed = Math.abs(vForward);
+    if (axis.turn !== 0 && turnSpeed > 0.25) {
+      const turnMul = nitroActive && rb.nitroTurnMul != null ? rb.nitroTurnMul : 1;
+      const turnMag =
+        turnSpeed *
+        CONFIG.driving.turnImpulseStrength *
+        turnMul *
         controlFactor *
         mass *
         dtFixed *
         axis.turn *
         Math.sign(vForward || 1);
-      _impulse.x = _right.x * driftMag;
-      _impulse.y = _right.y * driftMag;
-      _impulse.z = _right.z * driftMag;
+      _impulse.x = _right.x * turnMag;
+      _impulse.y = _right.y * turnMag;
+      _impulse.z = _right.z * turnMag;
       cart.body.applyImpulse(_impulse, true);
     }
   }
@@ -1756,17 +1699,11 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   ) {
     const maxTier = CONFIG.combo?.maxTier ?? 3;
     const decayMs = CONFIG.combo?.decayMs ?? 5000;
-    // Only a square, high-speed opening shove qualifies. Do not reward a
-    // solver-arrested contact, the other cart's rebound, or repeated overlap.
-    const powerRam = !rammer.comboTier && direct && force > 0
-      && incoming >= CONFIG.scoring.criticalVelocityThreshold
-      && powerRamWindow(rammer, nowMs) && callbacks?.allowsPowerCombo?.();
-    rammer.comboTier = Math.min(powerRam ? 2 : (rammer.comboTier || 0) + 1, maxTier);
+    rammer.comboTier = Math.min((rammer.comboTier || 0) + 1, maxTier);
     rammer.comboExpiryMs = nowPerf + decayMs;
 
     if (callbacks?.localCart === rammer) {
       GameState.setLocalCombo(rammer.comboTier, rammer.comboExpiryMs);
-      if (powerRam) callbacks.onPowerCombo?.();
       if (rammer.comboTier === 2) ChallengeTracker.record(PROGRESSION_EVENTS.COMBO_T2);
       if (rammer.comboTier === 3) ChallengeTracker.record(PROGRESSION_EVENTS.COMBO_T3);
     }
@@ -2260,7 +2197,7 @@ function cartPairKey(c1, c2) {
 // Never undo a ram, a wall hit, a moving surface or a change of direction.
 function preserveHopSpeed(world, cart, callbacks, velocity) {
   const before = cart._preWorldLinvel;
-  if (!cart.driftEnabled || cart.pendingRam || !before || before.y >= 0 || velocity.y < 0
+  if (!cart.humanDriver || cart.pendingRam || !before || before.y >= 0 || velocity.y < 0
       || !world.contactPairsWith || !world.contactPair || isRapierExclusive()) return;
   const speed = Math.hypot(velocity.x, velocity.z);
   const incoming = Math.hypot(before.x, before.z);
@@ -3102,7 +3039,7 @@ export function runFixedPhysicsStep({
     // Snapshot after controls and pending impulses, before contact friction.
     const diagnose = typeof window !== "undefined" && window.__ccDiagActive;
     for (const cart of allCarts || []) {
-      if (!cart?.body || (!diagnose && !(cart.driftEnabled && cart.hopAwaitingLand && cart.hopAirborne))) continue;
+      if (!cart?.body || (!diagnose && !(cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne))) continue;
       const lv = cart.body.linvel();
       const preWorld = cart._preWorldLinvel || (cart._preWorldLinvel = { x: 0, y: 0, z: 0 });
       preWorld.x = lv.x;

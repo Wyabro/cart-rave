@@ -149,8 +149,7 @@ html:root {
       --meter:var(--hot);
       &[data-state=charging] { --meter:var(--hud-live) }
       &[data-state=charged] { --meter:var(--hud-white) }
-      &[data-state=active], &[data-powered="1"] { --meter:var(--hud-gold) }
-      &[data-powered="1"] .hud-boost-label { color:var(--hud-gold); text-shadow:0 0 8px #ffa000 }
+      &[data-state=active] { --meter:var(--hud-gold) }
       &[data-state=cooldown] { --meter:var(--hud-soft) }
     }
     .hud-boost-value,.hud-boost-label {
@@ -436,12 +435,6 @@ html:root {
       &[data-boost-state=charged] { border-color:var(--hud-white) }
       &[data-boost-state=active] { border-color:var(--hud-gold); color:var(--hud-gold) }
       &[data-boost-state=cooldown] { border-color:var(--hud-soft); color:var(--hud-soft) }
-      /* The outline stays visible when the player's thumb covers POWER. */
-      &.is-powered {
-        --gtc-boost-color:rgba(34,230,255,.35);
-        color:var(--hud-white); border-color:var(--hud-info);
-        outline:2px solid var(--hud-info); outline-offset:2px;
-      }
     }
     .gtc-nipple-zone .joystick .back,.gtc-nipple-zone .joystick .front {
       background:var(--hud-deck) !important; border:2px solid var(--hud-soft) !important; box-shadow:none !important;

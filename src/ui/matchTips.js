@@ -38,13 +38,11 @@ export function createMatchTips(matchIndex) {
   function fighting(player, carts, score, now) {
     if (player.ramBoostActiveUntilMs > now) known.add("boost");
     if (now - (player.lastHopAtMs || -Infinity) < 300) known.add("hop");
-    if (player.driftMix > .5) known.add("drift");
     if (score > 0) known.add("pit");
     const gap = nearest(player, carts);
     if (open("boost") && time > (gap < 12 ? 8 : 16)) return "boost";
     if (open("pit") && time > 22 && gap < 14) return "pit";
     if (open("hop") && time > 30 && gap < 9) return "hop";
-    if (open("drift") && time > 45 && known.has("hop")) return "drift";
     return "";
   }
 
@@ -91,7 +89,6 @@ export function tipText(tip, mode = "keyboard", stealPoints = STEAL_POINTS) {
     case "boost": return `Hold ${key.boost} to charge, then let go to ram`;
     case "pit": return "Knock a rival into a pit to score";
     case "hop": return `Press ${key.hop} to hop over a ram`;
-    case "drift": return "Hop while turning to drift";
     case "bank": return "Bags only score at the green checkout";
     case "steal": return `Ram a loaded cart. Stolen bags are worth ${stealPoints}`;
     case "keep": return "Bank stolen bags before you get hit";
