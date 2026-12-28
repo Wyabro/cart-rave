@@ -2,11 +2,10 @@
 // analytics.test.js — the analytics core: gating (uninitialized / opted-out = no-op),
 // bounded queue, deferred batching, sink abstraction. Deterministic (memory sink, no network).
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   initAnalytics,
   trackEvent,
-  trackGlitchEvent,
   flushAnalytics,
   getAnalyticsDebugState,
   isAnalyticsOptedOut,
@@ -75,24 +74,14 @@ describe("analytics — queue + batching", () => {
     expect(() => JSON.stringify(batch)).not.toThrow();
   });
 
-  it("stamps pageHost on each event at flush (props; list-view proof)", () => {
+  it("labels sessions with the runtime and sample rate without adding browser attribution", () => {
     const sink = memorySink();
     initAnalytics({ sink });
-    // * happy-dom location.hostname is typically "localhost"
     trackEvent("session_start", { mode: "solo" });
-    flushAnalytics("test");
-    const evt = sink.batches[0].events[0];
-    expect(typeof evt.pageHost).toBe("string");
-    expect(evt.pageHost.length).toBeGreaterThan(0);
-    expect(evt.pageHost).toBe(location.hostname);
-  });
-
-  it("does not overwrite an explicit pageHost prop", () => {
-    const sink = memorySink();
-    initAnalytics({ sink });
-    trackEvent("session_start", { pageHost: "explicit.example" });
-    flushAnalytics("test");
-    expect(sink.batches[0].events[0].pageHost).toBe("explicit.example");
+    flushAnalytics();
+    const event = sink.batches[0].events[0];
+    expect(event).toMatchObject({ runtime: "web", samplePercent: 100 });
+    expect(event).not.toHaveProperty("pageHost");
   });
 
   it("keeps props flat: drops nested objects, non-finite numbers, clamps long strings", () => {
@@ -252,49 +241,88 @@ describe("gameplayAnalytics — challenge_completed from isComplete", () => {
   });
 });
 
-describe("analytics — Glitch bridge", () => {
-  it("trackGlitchEvent is a no-op without GameAnalyticsTracker", () => {
-    expect(trackGlitchEvent("engagement", "menu_click", { action: "solo" })).toBe(false);
+describe("desktop analytics sampling", () => {
+  let random;
+  let beacon;
+  beforeEach(() => {
+    window.__cartClashDesktop = { runtime: "electron", getInfo: vi.fn() };
+    random = vi.fn(() => [0xffffffff]);
+    vi.stubGlobal("crypto", { randomUUID: () => "test-id", getRandomValues: random });
+    beacon = vi.fn(() => true);
+    vi.stubGlobal("navigator", { sendBeacon: beacon });
+  });
+  afterEach(() => {
+    __resetAnalyticsForTest();
+    delete window.__cartClashDesktop;
+    window.history.replaceState({}, "", "/");
+    vi.unstubAllGlobals();
   });
 
-  it("trackGlitchEvent forwards when the tracker exists", () => {
-    const trackEventSpy = vi.fn();
-    window.GameAnalyticsTracker = { trackEvent: trackEventSpy };
-    expect(trackGlitchEvent("engagement", "menu_click", { action: "solo", location: "main_menu" })).toBe(
-      true,
-    );
-    expect(trackEventSpy).toHaveBeenCalledWith("engagement", "menu_click", {
-      action: "solo",
-      location: "main_menu",
-    });
-    delete window.GameAnalyticsTracker;
+  it("makes one production draw and keeps all events from a selected session", async () => {
+    random.mockReturnValueOnce([Math.floor(0.049 * 2 ** 32)]);
+    const onPageHide = () => trackEvent("session_end");
+    expect(initAnalytics({ dev: false, onPageHide })).toBe(true);
+    expect(initAnalytics({ dev: false })).toBe(true);
+    trackEvent("session_start");
+    trackEvent("match_started");
+    flushAnalytics();
+    trackEvent("match_ended", { maxFrameMs: 38, framesOver33: 1 });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(beacon).toHaveBeenCalledTimes(2);
+    const batches = await Promise.all(beacon.mock.calls.map(async ([, payload]) => JSON.parse(await payload.text())));
+    expect(batches[0].events[0]).toMatchObject({ runtime: "desktop", samplePercent: 5 });
+    expect(batches[1].events[0]).toMatchObject({ maxFrameMs: 38, framesOver33: 1 });
+    expect(batches.flatMap(b => b.events.map(e => e.name))).toEqual([
+      "session_start", "match_started", "match_ended", "session_end",
+    ]);
   });
 
-  it("trackGlitchEvent refuses when analytics is opted out", () => {
-    localStorage.setItem(STORAGE_KEYS.analytics, "off");
-    const trackEventSpy = vi.fn();
-    window.GameAnalyticsTracker = { trackEvent: trackEventSpy };
-    expect(trackGlitchEvent("engagement", "menu_click", { action: "solo" })).toBe(false);
-    expect(trackEventSpy).not.toHaveBeenCalled();
-    delete window.GameAnalyticsTracker;
+  it("skips routine reporting without losing client errors", async () => {
+    random.mockReturnValueOnce([Math.ceil(0.05 * 2 ** 32)]);
+    const onPageHide = vi.fn();
+    expect(initAnalytics({ dev: false, onPageHide })).toBe(false);
+    expect(initAnalytics({ dev: false })).toBe(false);
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(trackEvent("player_quit")).toBe(false);
+    expect(trackEvent("match_started")).toBe(false);
+    expect(flushAnalytics()).toBe(0);
+    expect(localStorage.getItem(STORAGE_KEYS.clientId)).toBeNull();
+    expect(trackEvent("client_error", { context: "physics" })).toBe(true);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(onPageHide).not.toHaveBeenCalled();
+    expect(beacon).toHaveBeenCalledTimes(1);
+    const { events } = JSON.parse(await beacon.mock.calls[0][1].text());
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ name: "client_error", context: "physics" });
   });
 
-  it("buffers trackGlitchEvent while async game-analytics.js is loading and drains on load", () => {
-    const prev = window.happyDOM?.settings?.handleDisabledFileLoadingAsSuccess;
-    if (window.happyDOM?.settings) window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
-    const script = document.createElement("script");
-    script.src = "https://api.glitch.fun/js/game-analytics.js";
-    document.head.appendChild(script);
-    try {
-      expect(trackGlitchEvent("engagement", "session_start", { referrerHost: "direct" })).toBe(false);
-      const trackEventSpy = vi.fn();
-      window.GameAnalyticsTracker = { trackEvent: trackEventSpy };
-      script.dispatchEvent(new Event("load"));
-      expect(trackEventSpy).toHaveBeenCalledWith("engagement", "session_start", { referrerHost: "direct" });
-    } finally {
-      script.remove();
-      delete window.GameAnalyticsTracker;
-      if (window.happyDOM?.settings) window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = prev;
-    }
+  it("keeps the packaged local report test deterministic", () => {
+    window.history.replaceState({}, "", "/?party=127.0.0.1:8899");
+    expect(initAnalytics({ dev: false })).toBe(true);
+    expect(getAnalyticsDebugState()).toMatchObject({ sampled: true, samplePercent: 100 });
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it("does not bypass sampling for a non-loopback receiver", () => {
+    window.history.replaceState({}, "", "/?party=127.0.0.1.example:8899");
+    expect(initAnalytics({ dev: false })).toBe(false);
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
+  it("respects opt-out for all analytics including error events and local checks", () => {
+    window.history.replaceState({}, "", "/?party=127.0.0.1:8899&analytics=off");
+    expect(initAnalytics({ dev: false })).toBe(false);
+    expect(trackEvent("client_error")).toBe(false);
+    expect(flushAnalytics()).toBe(0);
+    expect(random).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
+  });
+
+  it("covers every explicit test sink and development session", () => {
+    expect(initAnalytics({ dev: false, sink: memorySink() })).toBe(true);
+    __resetAnalyticsForTest();
+    expect(initAnalytics({ dev: true })).toBe(true);
+    expect(random).not.toHaveBeenCalled();
   });
 });

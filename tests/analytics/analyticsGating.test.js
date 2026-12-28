@@ -73,6 +73,22 @@ afterEach(() => {
 });
 
 describe("ANLX-ATTRACT-1 — participation gate", () => {
+  it("keeps performance signals without browser attribution, touch detection or public room IDs", () => {
+    cartActive = true;
+    install();
+    setPhase(RoundPhase.RUNNING);
+    flushAnalytics();
+    const events = sink.batches.flatMap(b => b.events);
+    expect(events.map(e => e.name)).toEqual(["session_start", "match_started"]);
+    expect(events[0]).toMatchObject({ runtime: "web", samplePercent: 100 });
+    expect(events[1]).toHaveProperty("ttFirstMatchMs");
+    for (const event of events) {
+      for (const field of ["touch", "dpr", "pageHost", "referrerHost", "site", "shard"]) {
+        expect(event).not.toHaveProperty(field);
+      }
+    }
+  });
+
   it("emits nothing when a client adopts RUNNING with no cart (the phantom)", () => {
     install();
     setPhase(RoundPhase.RUNNING);

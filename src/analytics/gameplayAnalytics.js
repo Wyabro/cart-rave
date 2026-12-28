@@ -15,14 +15,9 @@
  *                        + the onPageHide hook) — { reason, phase }
  *   client_error         rate-limited error beacons (emitted in errorReporter.js)
  *   session_end          pagehide — session duration + matches played
- *   quickplay_shard_assigned  first quickplay match of a page load — { shard, hops }.
- *                        QUICKPLAY-SHARD-1's evidence: `hops > 0` over all of these is the
- *                        overflow rate, and deep chains are the signal that the sequential
- *                        hop needs replacing with an occupancy registry.
  *
  * Nothing here is per-frame; store subscriptions fire only on transitions. When analytics
- * are opted out, initAnalytics() declines and every subscription callback exits on the
- * trackEvent() null check.
+ * are opted out or skipped by sampling, no gameplay subscriptions are installed.
  *
  * If ?diag is active, an `analytics` probe exposes the queue/sink internals through
  * __ccDiag.snapshot("analytics") — the observability systems observe each other.
@@ -39,17 +34,9 @@ import { registerDiagProbe } from "../utils/diagnostics.js";
 import { getAutoQualityStepLog } from "../utils/autoQuality.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { probeGpu } from "../utils/gpuCaps.js";
-import { initAnalytics, trackEvent, trackGlitchEvent, getAnalyticsDebugState } from "./analytics.js";
+import { initAnalytics, trackEvent, getAnalyticsDebugState } from "./analytics.js";
 // * CHUNK-MEMBER-1 L1: leaf only — never import gameLoop (re-eagers the deferred graph).
 import { resetMatchFrameTelemetry, getMatchFrameTelemetry } from "./matchFrameTelemetry.js";
-import {
-  getGlitchInstallId,
-  getGlitchSessionId,
-  getGlitchUserInstallId,
-  getGlitchValidation,
-  installGlitchPlatform,
-  trackGlitchGameEvent,
-} from "./glitchPlatform.js";
 
 /**
  * @typedef {object} GameplayAnalyticsDeps
@@ -59,8 +46,6 @@ import {
  * @property {() => boolean} [getLocalCartActive] True when the local player has a live,
  *   enabled cart body — i.e. is actually IN this round. Absent ⇒ treated as true, so a
  *   caller that does not wire it keeps the old behaviour.
- * @property {() => number} [getQuickplayHops] Overflow shards walked before this seat
- *   (QUICKPLAY-SHARD-1). Absent ⇒ 0.
  */
 
 /**
@@ -72,8 +57,6 @@ import {
  */
 export function installGameplayAnalytics(deps) {
   let matchesThisSession = 0;
-  /** QUICKPLAY-SHARD-1: one shard-assignment datapoint per page load, not per rematch. */
-  let shardAssignedEmitted = false;
   let matchStartedPerfMs = 0;
   let sawSuddenDeath = false;
   let startedEmitted = false;
@@ -95,11 +78,6 @@ export function installGameplayAnalytics(deps) {
         (phase === RoundPhase.COUNTDOWN && hasLocalCart());
       if (participated) {
         trackEvent("player_quit", { reason: "pagehide", phase, arena: arena(), mode: mode() });
-        trackGlitchEvent("engagement", "player_quit", {
-          reason: "pagehide",
-          phase,
-          mode: mode(),
-        });
       }
       // * WARM-IGPU-1 Phase 0b + PERF-WATCH-1: the tier a session ENDED on, plus every
       // * auto step. `steps` stays the demotion count (dir !== "up", missing dir = down).
@@ -124,21 +102,11 @@ export function installGameplayAnalytics(deps) {
         firstStepAtMs: log[0]?.tMs ?? null,
         firstStepP95: log[0]?.p95 ?? null,
       });
-      trackGlitchEvent("engagement", "session_end", {
-        durationMs,
-        matches: matchesThisSession,
-      });
     },
   });
+  // Keep local diagnostics visible in sessions without routine uploads.
+  registerDiagProbe("analytics", getAnalyticsDebugState);
   if (!enabled) return;
-
-  // * Glitch festival install + validate + 30s heartbeat (title token via Vite env).
-  void installGlitchPlatform().then((res) => {
-    if (!res?.installId || res.valid === false) return;
-    void trackGlitchGameEvent("session", "session_start", {
-      referrerHost: readReferrerHost(),
-    }, { step_label: "Session", event_label: "Session Start" });
-  });
 
   trackEvent("session_start", {
     mode: mode(),
@@ -147,15 +115,7 @@ export function installGameplayAnalytics(deps) {
     // * (discrete → high, unknown/iGPU → medium), so a demotion pattern can be read per
     // * hardware class instead of per anecdote. WARM-IGPU-1 Phase 0b.
     gpuClass: safeCall(() => probeGpu().gpuClass) ?? null,
-    dpr: typeof window !== "undefined" ? Math.round((window.devicePixelRatio ?? 1) * 100) / 100 : null,
-    touch: typeof navigator !== "undefined" ? (navigator.maxTouchPoints ?? 0) > 0 : null,
     menuReadyMs: readMenuReadyMs(),
-    // * Wave A: arrival channel only (hostname or "direct") — no full URL.
-    referrerHost: readReferrerHost(),
-  });
-  trackGlitchEvent("engagement", "session_start", {
-    referrerHost: readReferrerHost(),
-    touch: typeof navigator !== "undefined" ? (navigator.maxTouchPoints ?? 0) > 0 : null,
   });
   const sessionStartPerfMs = performance.now();
   let firstMatchTimed = false;
@@ -203,37 +163,6 @@ export function installGameplayAnalytics(deps) {
       startedProps.ttFirstMatchMs = Math.round(performance.now() - sessionStartPerfMs);
     }
     trackEvent("match_started", startedProps);
-    trackGlitchEvent("gameplay", "match_started", {
-      arena: startedProps.arena,
-      mode: startedProps.mode,
-      joinedMidRound: startedProps.joinedMidRound,
-    });
-    void trackGlitchGameEvent("match", "match_started", {
-      arena: startedProps.arena,
-      mode: startedProps.mode,
-      joinedMidRound: startedProps.joinedMidRound,
-    }, { step_label: "Match", event_label: "Match Started" });
-    maybeEmitShardAssigned();
-  };
-
-  // * QUICKPLAY-SHARD-1. Fires on a SUCCESSFUL seat (not on a reject), once per page load, and
-  // * only for quickplay — so hops:0 is the denominator and `hops > 0` over all of them is the
-  // * overflow rate. This is the evidence that decides whether the sequential hop chain ever
-  // * needs replacing with an occupancy registry: the hop costs one connect round-trip per full
-  // * shard, which only bites at high concurrency, and guessing at that in advance would have
-  // * meant building a registry DO nobody may need. Deep or frequent chains here are the signal.
-  const maybeEmitShardAssigned = () => {
-    if (shardAssignedEmitted) return;
-    if (mode() !== "quickplay") return;
-    shardAssignedEmitted = true;
-    let shard = null;
-    try {
-      shard = new URLSearchParams(window.location.search || "").get("room") || "quickplay";
-    } catch { /* non-browser */ }
-    trackEvent("quickplay_shard_assigned", {
-      shard,
-      hops: typeof deps.getQuickplayHops === "function" ? deps.getQuickplayHops() : 0,
-    });
   };
 
   const pollParticipation = () => {
@@ -324,18 +253,6 @@ export function installGameplayAnalytics(deps) {
           maxFrameMs: frameTelemetry.maxFrameMs,
           framesOver33: frameTelemetry.framesOver33,
         });
-        trackGlitchEvent("gameplay", "match_ended", {
-          arena: arena(),
-          mode: mode(),
-          durationMs,
-          result,
-        });
-        void trackGlitchGameEvent("match", "match_ended", {
-          arena: arena(),
-          mode: mode(),
-          durationMs,
-          result,
-        }, { step_label: "Match", event_label: "Match Ended" });
       });
     } else if (phase !== RoundPhase.RUNNING) {
       startedEmitted = false;
@@ -346,7 +263,6 @@ export function installGameplayAnalytics(deps) {
   // — Unlocks: every grant (levels + cosmetics) already funnels through one notifier —
   onUnlockGranted((msg) => {
     trackEvent("unlock_earned", { unlock: msg });
-    trackGlitchEvent("engagement", "unlock_earned", { unlock: msg });
   });
 
   // — Challenge completions: diff completed ids on store change —
@@ -356,20 +272,10 @@ export function installGameplayAnalytics(deps) {
     for (const id of done) {
       if (!prevDone.has(id)) {
         trackEvent("challenge_completed", { id });
-        trackGlitchEvent("engagement", "challenge_completed", { id });
       }
     }
     prevDone = done;
   });
-
-  // — Observability of the observer: expose internals as a diag probe (?diag only) —
-  registerDiagProbe("analytics", () => ({
-    ...getAnalyticsDebugState(),
-    glitchInstallId: getGlitchInstallId(),
-    glitchUserInstallId: getGlitchUserInstallId(),
-    glitchSessionId: getGlitchSessionId(),
-    glitchValid: getGlitchValidation()?.valid ?? null,
-  }));
 }
 
 /** @param {any} state @returns {Set<string>} */
@@ -391,19 +297,6 @@ function readMenuReadyMs() {
     return e ? Math.round(e.startTime) : null;
   } catch {
     return null;
-  }
-}
-
-/** Referrer hostname only ("direct" when absent) — Wave A arrival channel. */
-function readReferrerHost() {
-  try {
-    if (typeof document === "undefined") return "direct";
-    const ref = document.referrer;
-    if (!ref) return "direct";
-    const host = new URL(ref).hostname;
-    return host ? host.slice(0, 80) : "direct";
-  } catch {
-    return "direct";
   }
 }
 
