@@ -2,13 +2,7 @@ import * as THREE from "three";
 import { CONFIG } from "../config.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { getQualityTier } from "../utils/qualityMode.js";
-
-// Visual sizes and arc acceleration (m/s²) for ocean swells breaking against the hull and rim.
-const EDGE_SPLASH = { scale: 1, opacity: .86, gravity: 17.8 };
-const WATERLINE_Y = -6.0;
-// Coastal breeze vector matching zanzibarPlatform.js ocean chop & foam drift (~(0.84, -0.54)).
-const BREEZE_X = 0.84;
-const BREEZE_Z = -0.54;
+import { createBreakers, SPRAY_CAPACITY } from "./sundialBreakers.js";
 
 function glowTexture() {
   const pixels = new Uint8Array(64 * 64 * 4).fill(255);
@@ -125,87 +119,11 @@ function batch(root, name, capacity, additive) {
 export function sundialFx() {
   const root = new THREE.Group();
   root.name = "sundialCoast";
-  // The configured radius already measures to the flat face of the octagon.
-  const rim = CONFIG.record.radiusByLevel.zanzibar;
   const sun = CONFIG.postFx.sunAzimuthByLevel.zanzibar;
   let seed = 74321;
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296;
-  const sides = Array.from({ length: 8 }, (_,i) => {
-    const x = Math.sin(i*Math.PI/4), z = Math.cos(i*Math.PI/4);
-    // Project the coastal breeze onto this face's local frame (tangential x, outward normal z).
-    const breezeT = z * BREEZE_X - x * BREEZE_Z;
-    const breezeN = x * BREEZE_X + z * BREEZE_Z;
-    return { x, z, breezeT, breezeN, sunlight: .5+.5*(x*Math.cos(sun)+z*Math.sin(sun)) };
-  });
-  // Group breaking swells into 3 organic wave-crest pockets along the hull instead of uniform
-  // comb-teeth jets. Lower waterline plumes erupt straight from WATERLINE_Y (-6 m) up the
-  // octagonal skirt, transitioning into cresting rim mist and fine backlit ballistic droplets.
-  const pockets = [
-    { x: -2.4, width: 1.5, scale: .82, delay: .06 },
-    { x: .15, width: 1.9, scale: 1.08, delay: .0 },
-    { x: 2.55, width: 1.35, scale: .76, delay: .09 },
-  ];
-  const jets = Array.from({ length: 15 }, (_,i) => {
-    const p = pockets[i % pockets.length];
-    const spread = (rand() - .5) * 2;
-    const x = p.x + spread * p.width;
-    const energy = p.scale * (.74 + .36 * (1 - Math.abs(spread) * .55));
-    return {
-      x, z: rim + .72 + rand() * .78,
-      delay: p.delay + Math.abs(spread) * .065 + rand() * .075,
-      vx: spread * .75 + (rand() - .5) * .65,
-      vz: .25 + rand() * .85,
-      vy: (7.6 + rand() * 3.1) * energy,
-      energy,
-    };
-  });
-  const spray = [];
-  // Draw soft rising mist/plumes first (waterline base -> mid-hull -> cresting rim veil),
-  // followed by fine sunlit ballistic droplets that arc cleanly over the rim and back toward the sea.
-  for (const foam of [true, false]) {
-    for (const jet of jets) {
-      const count = foam ? 8 : 16;
-      for (let i = 0; i < count; i++) {
-        if (foam) {
-          // Stratum 0..3: waterline hull-impact surge rising right off the ocean (-5.5..-3.5 m).
-          // Stratum 4..7: mid-to-upper hull spray plume cresting softly above the fascia (-2.2..-0.35 m).
-          const lower = i < 4;
-          const y0 = lower ? -5.5 + rand() * 2.0 : -2.2 + rand() * 1.85;
-          const vy = lower ? 6.6 + rand() * 4.6 : (jet.vy * (1.02 + rand() * .28));
-          const delay = jet.delay * (lower ? .45 : 1.0) + rand() * .085;
-          const life = Math.min(1.18 - delay, lower ? .68 + rand() * .34 : .74 + rand() * .32);
-          spray.push({
-            foam: true, lower,
-            x: jet.x + (rand() - .5) * (lower ? 1.15 : .72),
-            z: jet.z + (lower ? .35 + rand() * .95 : rand() * .42),
-            y0, delay, vy, life: Math.max(.42, life),
-            vx: jet.vx * (lower ? .45 : .72) + (rand() - .5) * 1.15,
-            vz: jet.vz * (lower ? .65 : .85) + (rand() - .5) * .55,
-            size: lower ? 1.05 + rand() * .95 : .68 + rand() * .64,
-            glint: rand(),
-          });
-        } else {
-          // Fine wind-blown spray droplets launched from the breaking crest near the upper hull.
-          const y0 = -1.25 + rand() * .95;
-          const vy = jet.vy * (1.00 + rand() * .32);
-          const delay = jet.delay + .02 + rand() * .095;
-          const naturalLife = (vy + Math.sqrt(vy * vy + 2 * EDGE_SPLASH.gravity * Math.max(.2, y0 - WATERLINE_Y))) / EDGE_SPLASH.gravity;
-          const cap = i % 6 === 0 ? 1.29 : 1.20;
-          const life = Math.min(cap - delay, naturalLife * (.66 + rand() * .22));
-          spray.push({
-            foam: false, lower: false,
-            x: jet.x + (rand() - .5) * .52,
-            z: jet.z + rand() * .35,
-            y0, delay, vy, life: Math.max(.55, life),
-            vx: jet.vx + (rand() - .5) * 1.55,
-            vz: jet.vz + (rand() - .5) * .72,
-            size: .030 + rand() ** 2 * .056,
-            glint: rand(),
-          });
-        }
-      }
-    }
-  }
+  const water = batch(root, "coastalWater", SPRAY_CAPACITY, false);
+  const drawBreakers = createBreakers(root, water, rand);
   seed = 878706721; // Keep the established sparkle pattern independent of water counts.
   const gold = Array.from({ length: 720 }, () => ({
     x: rand()*68, z: rand()*68, y: .18+rand()*6.8, phase: rand()*Math.PI*2,
@@ -215,10 +133,6 @@ export function sundialFx() {
     origin: new THREE.Vector3(), vx: 1+rand()*6, vz: -1-rand()*5, vy: rand()*3.3+.85,
     life: .19+rand()*.34, delay: rand()*.058,
   }));
-  // Reserve only the overlapping waves. A new face fires every 1.25 seconds.
-  const waveEnd = spray.reduce((end,p) => Math.max(end,p.delay+p.life), 0);
-  const interval = 1.25;
-  const water = batch(root, "coastalWater", Math.ceil(waveEnd/interval)*spray.length, false);
   const light = batch(root, "coastalLight", gold.length+sparks.length, true);
   const contact = [new THREE.Vector3(), new THREE.Vector3()];
   const lateral = new THREE.Vector3(), back = new THREE.Vector3();
@@ -257,59 +171,8 @@ export function sundialFx() {
       const t = now*.001;
       water.begin(camera);
       light.begin(camera);
-      const { right, up } = water;
+      drawBreakers(camera, densityStep);
       if (densityStep > 0) {
-        for (let i = 0; i < sides.length; i++) {
-          const side = sides[i], nx = side.x, nz = side.z;
-          // Visit all eight edges in a staggered order. Move the break along each edge.
-          const clock = t+((i*3)%8)*interval;
-          const age = clock%(8*interval);
-          if (age>=waveEnd) continue;
-          const center = 5.4*Math.sin(Math.floor(clock/(8*interval))*2.4+i);
-          for (let j = 0; j < spray.length; j += densityStep) {
-            const p = spray[j];
-            const u = age-p.delay;
-            if (u<=0 || u>=p.life) continue;
-            const y = p.y0 + p.vy*u - .5*EDGE_SPLASH.gravity*u*u;
-            if (y < WATERLINE_Y + .15) continue;
-            // Advect gently with the coastal breeze while keeping velocity linear for ballistic alignment.
-            const windMul = p.foam ? .95 : .55;
-            const bvx = p.vx + side.breezeT * windMul;
-            const bvz = p.vz + Math.max(-.15, side.breezeN * .35) * windMul;
-            const x = center + p.x + bvx * u;
-            const z = p.z + bvz * u;
-            const wx = nx*z+nz*x, wz = nz*z-nx*x;
-            const distanceSq = (wx-camera.position.x)**2+(y-camera.position.y)**2+(wz-camera.position.z)**2;
-            const age01 = u/p.life;
-            const waterLift = THREE.MathUtils.smoothstep(y, WATERLINE_Y + .15, WATERLINE_Y + 1.45);
-            const fade = THREE.MathUtils.smoothstep(distanceSq, .64, 7.5)
-              * waterLift
-              * Math.min(1, u * (p.foam ? 5.5 : 10))
-              * ((1 - age01) ** (p.foam ? 1.35 : 1.15));
-            // Project velocity onto the camera plane, so each arc rounds off
-            // at its apex, including when seen end-on or from a banked camera.
-            const vx = nx*bvz+nz*bvx, vz = nz*bvz-nx*bvx, vy = p.vy-EDGE_SPLASH.gravity*u;
-            const dx = vx*right.x+vy*right.y+vz*right.z, dy = vx*up.x+vy*up.y+vz*up.z;
-            // Mist plumes expand and soften as they disperse; droplets taper cleanly as they break up.
-            const size = p.foam
-              ? EDGE_SPLASH.scale * p.size * (.68 + .78 * Math.sqrt(age01))
-              : EDGE_SPLASH.scale * p.size * (1 - .48 * age01 * age01);
-            const stretch = p.foam
-              ? 1.15 + Math.min(.75, Math.abs(vy) * .065)
-              : 1 + Math.sqrt(dx*dx+dy*dy) * .185;
-            // Physically shade spray from shadowed under-hull dusk up into warm backlit golden-hour sun.
-            // Eliminates artificial cyan tint on the anti-sun side and white chalk blowouts on the sun side.
-            const sunClear = THREE.MathUtils.smoothstep(y, -4.6, .15);
-            const sunLit = side.sunlight * (.28 + .72 * sunClear) + .22 * p.glint * sunClear;
-            const skyAmb = .38 + .62 * THREE.MathUtils.smoothstep(y, -5.6, -1.2);
-            const r = (.44 + sunLit * 1.12) * skyAmb;
-            const g = (.38 + sunLit * .68) * skyAmb;
-            const b = (.40 + sunLit * .34) * skyAmb;
-            const baseAlpha = p.foam ? (p.lower ? .44 : .42) : .85;
-            water.put(wx, y, wz, size, size*stretch, Math.atan2(-dx,dy),
-              EDGE_SPLASH.opacity * fade * baseAlpha, r, g, b, p.foam);
-          }
-        }
         const sunCos = Math.cos(sun), sunSin = Math.sin(sun);
         for (let j = 0; j < gold.length; j += densityStep) {
           const p = gold[j];
