@@ -198,15 +198,12 @@ export function setUiMode(enabled) {
   const transitioningFromUi = _isUiMode && !enabled;
   _isUiMode = enabled;
   if (enabled) {
-    lastForwardAxis = 0;
+    resetKeyboardAxes();
     gamepadAxis = { forward: 0, turn: 0 };
     gamepadBoostHeld = false;
     localNitroHeld = false;
     suppressGamepadBoostUntilRelease = false;
     resetTouchControls();
-    respawnTurnSign = 0;
-    keyboardForwardEased = 0;
-    keyboardTurnEased = 0;
   } else if (transitioningFromUi) {
     gamepadAxis = { forward: 0, turn: 0 };
     gamepadBoostHeld = false;
@@ -272,6 +269,7 @@ export function resetGamepadInput() {
  */
 function resetHeldInput() {
   keys.clear();
+  resetKeyboardAxes();
   localNitroHeld = false;
   hopRequested = false;
   resetTouchControls();
@@ -434,7 +432,7 @@ let hopRequested = false;
 
 // * Keyboard axis is inherently digital (a key is either fully pressed or not), but the
 // * drive physics (simulation.js: desiredYawRate, drift grip, drift impulse) all read
-// * axis.turn/forward directly as if it were an analog stick deflection — a gamepad player
+// * axis.turn directly as if it were an analog stick deflection — a gamepad player
 // * dials in a gentle turn by how far they push the stick; a keyboard player's every A/D
 // * tap was instantly a full-lock max-rate turn with full drift grip. That mismatch, not a
 // * wiring gap, is why keyboard driving feels harsh next to a gamepad. Ramping the raw
@@ -453,6 +451,13 @@ let keyboardForwardEased = 0;
 let keyboardTurnEased = 0;
 let respawnTurnSign = 0;
 let respawnStartMs = 0;
+
+function resetKeyboardAxes() {
+  lastForwardAxis = 0;
+  keyboardForwardEased = 0;
+  keyboardTurnEased = 0;
+  respawnTurnSign = 0;
+}
 
 // Only the local death-to-drive transition arms this. Let the cart clear the
 // spawn ramp before easing the inherited turn back in. New input wins.
@@ -473,6 +478,9 @@ let lastAxisEaseMs = /** @type {number|null} */ (null);
  * @param {number} dtS Elapsed seconds since the last ease step.
  */
 function easeKeyAxis(current, target, dtS) {
+  // Start countersteering or braking from neutral. The rigid body carries
+  // momentum, so the old command must not keep accelerating it for 70 ms.
+  if (current * target < 0) current = 0;
   const rampS = target === 0 ? KEY_AXIS_RELEASE_S : KEY_AXIS_ATTACK_S;
   const maxDelta = rampS > 0 ? dtS / rampS : 1;
   if (current < target) return Math.min(target, current + maxDelta);
@@ -490,7 +498,7 @@ export function requestHop() {
   // Only an accepted hop can start above the drift threshold on a short frame.
   const turn = keyboardTurnTarget();
   const sensitivity = settingsStore.getState().turnSensitivity / 100;
-  if (!_isUiMode && turn && Math.abs(keyboardTurnEased) * sensitivity < 0.1) {
+  if (!_isUiMode && turn && turn * keyboardTurnEased * sensitivity < 0.1) {
     keyboardTurnEased = turn * Math.max(0.15, 0.101 / sensitivity);
   }
   hopRequested = true;
@@ -631,8 +639,10 @@ export function getAxis() {
   const dtS =
     lastAxisEaseMs == null ? 0 : Math.min(KEY_AXIS_MAX_DT_S, Math.max(0, (nowMs - lastAxisEaseMs) / 1000));
   lastAxisEaseMs = nowMs;
-  keyboardForwardEased = easeKeyAxis(keyboardForwardEased, Math.max(-1, Math.min(1, targetForward)), dtS);
-  keyboardTurnEased = easeKeyAxis(keyboardTurnEased, Math.max(-1, Math.min(1, targetTurn)), dtS);
+  // Any nonzero throttle requests drive in applyArcadeControls. Cut it on
+  // release so the cart coasts under drag and friction on the next step.
+  keyboardForwardEased = targetForward === 0 ? 0 : easeKeyAxis(keyboardForwardEased, targetForward, dtS);
+  keyboardTurnEased = easeKeyAxis(keyboardTurnEased, targetTurn, dtS);
 
   // * UI-active parity with gamepad (INPUT-KB-1): setUiMode(true) already zeroes
   // * gamepadAxis so a controller can't steer while a menu/overlay is open (MP round
@@ -682,9 +692,7 @@ export function getAxis() {
 
 /** Test-only: clears keyboard-axis ease state (module-level, persists across tests). */
 export function __resetInputAxisEaseForTest() {
-  lastForwardAxis = 0;
-  keyboardForwardEased = 0;
-  keyboardTurnEased = 0;
+  resetKeyboardAxes();
   lastAxisEaseMs = null;
 }
 

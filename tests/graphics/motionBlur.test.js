@@ -50,6 +50,15 @@ describe("motion blur length", () => {
     expect(drive(60, { intensity: 0 }).state.scale).toBe(0);
   });
 
+  it("keeps stalled boosts sharp, opens the shutter with cart speed and retains impact blur", () => {
+    // Hold camera travel constant to isolate the cart-speed contribution.
+    const exposure = pace => drive(60, { boost: true, drift: 0.35, pace }).state.scale;
+    expect(exposure(0)).toBe(0);
+    expect(exposure(0.5)).toBeCloseTo(exposure(1) / 2, 6);
+    expect(exposure(2)).toBe(exposure(1));
+    expect(drive(60, { pace: 0, impact: 0.5 }).state.scale).toBeGreaterThan(0);
+  });
+
   it("keeps camera turning out of the travel motion", () => {
     const { state, view } = drive(60, { speed: 0 });
     view.rotation.y += 0.03;
@@ -125,6 +134,7 @@ describe("driving frames", () => {
   });
 
   it("reads boost and fading impacts", () => {
+    expect(frame({ followState: { slot: 0, pace: 0.4 } }).pace).toBe(0.4);
     expect(frame({}, { cart: { ramBoostActiveUntilMs: 200 } }).boost).toBe(true);
     expect(frame({}, { cart: { ramBoostActiveUntilMs: 200, isChargingBoost: true } }).boost).toBe(false);
     expect(frame({}, { frame: { pulse: { until: 150, durationMs: 100, strength: 0.8 } } }).impact).toBeCloseTo(0.4);

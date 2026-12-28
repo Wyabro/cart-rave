@@ -63,6 +63,27 @@ it("composes speed and boost with the viewport lens and settles after braking", 
   expect(cam.position.z).toBeCloseTo(CONFIG.camera.baseDistance, 2);
 });
 
+it.each([30, 60, 120])("responds to acceleration and braking without zooming a pinned cart at %s Hz", hz => {
+  const { cam, tick, cart, velocity } = rig(hz);
+  cart.ramBoostActiveUntilMs = 500;
+  tick(hz);
+  expect(cam.fov).toBe(55);
+  expect(cam.position.z).toBe(CONFIG.camera.baseDistance);
+  cart.ramBoostActiveUntilMs = 0;
+  tick(hz * 2);
+  velocity.z = -CONFIG.cart.ramBoost.boostedMaxSpeed;
+  tick(hz / 5);
+  const surge = cam.position.z;
+  expect(cam.fov - 55).toBeGreaterThan(4);
+  tick(hz * 2);
+  expect(surge).toBeGreaterThan(cam.position.z);
+  velocity.z = 0;
+  tick(hz / 5);
+  expect(cam.position.z).toBeLessThan(CONFIG.camera.baseDistance);
+  tick(hz * 2);
+  expect(cam.position.z).toBeCloseTo(CONFIG.camera.baseDistance, 3);
+});
+
 it.each([17, 23.5, 28])("keeps a steady screen position at %s m/s across uneven render times", speed => {
   const { cam, cart, pos, rot, velocity } = rig();
   velocity.z = -speed;
@@ -244,6 +265,54 @@ it("scales recoil opposite the contact, without frame-rate drift or permanent zo
   expect(run(120, 1)).toBeCloseTo(heavy, 8);
   expect(run(60, 0.2)).toBeCloseTo(heavy * 0.2);
   expect(run(60, 1.4)).toBeLessThan(heavy);
+});
+
+it("rings in the direction of the hit, varies repeated hits and decays in seconds", () => {
+  const hit = (hz, side, strength) => {
+    const { cam, tick, velocity, state } = rig(hz);
+    velocity.z = -5;
+    tick();
+    kickCamera(cam, side, 0, 0, strength);
+    tick(hz / 30);
+    const peak = state.roll;
+    tick(hz / 15);
+    expect(state.roll * peak).toBeLessThan(0);
+    tick(hz);
+    expect(state.roll).toBe(0);
+    kickCamera(cam, side, 0, 0, strength);
+    tick(hz / 30);
+    expect(Math.abs(state.roll / peak - 1)).toBeGreaterThan(0.001);
+    return peak;
+  };
+  const roll = hit(60, 1, 1);
+  expect(Math.abs(roll)).toBeGreaterThan(0.004);
+  expect(Math.abs(roll)).toBeLessThan(0.012);
+  expect(hit(30, -1, 1)).toBeCloseTo(-roll, 8);
+  expect(hit(120, 1, 0.5)).toBeCloseTo(roll * 0.5, 8);
+});
+
+it("pitches on landing, bounds repeated hits and clears motion as soon as reduced motion switches on", () => {
+  const { cam, tick, velocity, state } = rig();
+  velocity.z = -5;
+  tick();
+  kickCamera(cam, 0, -1, 0, 0.5);
+  tick(2);
+  expect(state.shake.y).toBeLessThan(0);
+  expect(state.roll).toBe(0);
+  for (let i = 0; i < 90; i++) {
+    kickCamera(cam, 1, 0, 0, 1.4);
+    tick();
+    expect(Math.abs(state.roll)).toBeLessThanOrEqual(CONFIG.camera.maxRollDeg * Math.PI / 180);
+  }
+  velocity.z = -27;
+  motion.matches = true;
+  tick(60);
+  expect(cam.fov).toBe(55);
+  expect(state.roll).toBe(0);
+  expect(state.shake.length()).toBe(0);
+  motion.matches = false;
+  tick();
+  expect(state.roll).toBe(0);
 });
 
 it.each(["steady", "reduced"])("disables sway, bank and recoil with %s motion", mode => {

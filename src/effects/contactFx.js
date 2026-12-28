@@ -35,9 +35,8 @@ export function clearContactFx() {
 // clash ring starts at .25, so listen to the contact before that cutoff.
 export function strike(scene, position, angle, intensity) {
   if (!pool || pool.scene !== scene || !Number.isFinite(intensity) || intensity < .20) return;
-  const strength = Math.min(1, .55 + (intensity - .20) * 5);
   const tier = pool.detailedContacts && getQualityTier();
-  pool.hit(position.x, (position.y ?? 0) + .38, position.z, angle ?? 0, strength,
+  pool.hit(position.x, (position.y ?? 0) + .38, position.z, Number.isFinite(angle) ? angle : 0, intensity,
     tier === "high" || tier === "ultra");
 }
 
@@ -52,24 +51,32 @@ export function wetRate(speed) {
 }
 
 const right = new THREE.Vector3();
-export function sprayWater(mesh, hubs, count, rate) {
-  if (!pool?.rooftop) return;
+const across = new THREE.Vector3();
+export function sprayWater(mesh, hubs, count, rate, velocity = null) {
+  if (!pool?.rooftop || !count) return;
   right.set(1, 0, 0).applyQuaternion(mesh.quaternion);
+  // Fan around the actual wake, even when reversing or sliding broadside.
+  // Project the wheel pair onto that axis so each jet stays on its own side.
+  if (velocity) across.set(-velocity.z, 0, velocity.x).normalize();
+  else across.copy(right);
+  const sign = across.dot(right) < 0 ? -1 : 1;
   for (let i = 0; i < count; i++) {
     point.copy(hubs[i]).applyQuaternion(mesh.quaternion).add(mesh.position);
     point.y += .085;
-    pool.tire(i, point, rate, right, Math.sign(hubs[i].x));
+    pool.tire(i, point, rate, across, sign * Math.sign(hubs[i].x));
   }
 }
 
 const point = new THREE.Vector3();
 export function tireHaze(mesh, hubs, count, slip, strength, slot = 0) {
-  if (!pool || Math.abs(slip) <= .15) return;
-  const rate = Math.min(90, Math.abs(slip) * 185) * strength;
+  if (!pool || !count || (slip != null && Math.abs(slip) <= .15)) return;
+  // Shoves have no measured axle slip. Keep that haze centered.
+  const rate = Math.min(90, Math.abs(slip ?? 1) * 185) * strength;
+  right.set(slip ?? 0, 0, 0).applyQuaternion(mesh.quaternion);
   for (let i = 0; i < count; i++) {
     point.copy(hubs[i]).applyQuaternion(mesh.quaternion).add(mesh.position);
     point.y += .12;
-    pool.tire(slot * 2 + i, point, rate);
+    pool.tire(slot * 2 + i, point, rate, right);
   }
 }
 

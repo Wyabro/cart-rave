@@ -101,7 +101,7 @@ export class MotionBlurState {
   /**
    * Call once for each drawn frame, just before drawing.
    * @param {THREE.PerspectiveCamera} camera
-   * @param {null | {now: number, active: boolean, carts?: any[], focus?: number, boost?: boolean, drift?: number, impact?: number}} drive
+   * @param {null | {now: number, active: boolean, carts?: any[], focus?: number, pace?: number, boost?: boolean, drift?: number, impact?: number}} drive
    *   null for menus, warm-up and cinematics.
    * @param {number} intensity 0 to 1
    */
@@ -119,10 +119,12 @@ export class MotionBlurState {
       this.impact = ease(this.impact, unit(drive.impact), drive.impact > this.impact ? 40 : 9, dt);
       this.gate = ease(this.gate, 1, 9, dt);
       const m = MOTION_BLUR;
-      const exposure = Math.min(m.max,
-        m.drive + m.boost * this.boost + m.drift * this.drift + m.impact * this.impact);
+      // Use the chase lens's filtered cart speed. Camera rotation alone should
+      // not smear the arena at a standstill. A hit can still move the view.
+      const moving = (m.drive + m.boost * this.boost + m.drift * this.drift) * unit(drive.pace ?? 1);
+      const exposure = Math.min(m.max, moving + m.impact * this.impact);
       // An exposure longer than the frame extrapolates the same motion.
-      this.scale = exposure * intensity * this.gate / Math.max(dt, 1 / 500);
+      this.scale = exposure < 1e-5 ? 0 : exposure * intensity * this.gate / Math.max(dt, 1 / 500);
       this.reach = m.reach * intensity;
       this.reproject(camera);
       this.placeCarts(camera, drive, dt);
@@ -176,7 +178,7 @@ export class MotionBlurState {
   }
 }
 
-const drive = { now: 0, active: false, carts: /** @type {any[]} */ ([]), focus: -1, boost: false, drift: 0, impact: 0 };
+const drive = { now: 0, active: false, carts: /** @type {any[]} */ ([]), focus: -1, pace: 0, boost: false, drift: 0, impact: 0 };
 
 /**
  * Hands one driving frame to the pass. A frame drawn without this call stays sharp.
@@ -195,9 +197,10 @@ export function driveMotionBlur(composer, camera, carts, { now, running, pulse }
   drive.now = now;
   // Respawn and countdown swoops blend between two shots. Keep them sharp.
   drive.active = Boolean(running && follow && view.cameraMode === "follow" && !view.cinematicState
-    && !follow.transition && !cart?.respawnAtMs);
+    && !follow.transition && cart && !cart.respawnAtMs && !cart.isShattering);
   drive.carts = drive.active ? carts : [];
   drive.focus = focus;
+  drive.pace = unit(follow?.pace);
   drive.boost = cart?.ramBoostActiveUntilMs > now && !cart.isChargingBoost;
   drive.drift = cart?.driftMix ?? 0;
   drive.impact = pulse && pulse.until > now ? pulse.strength * (pulse.until - now) / pulse.durationMs : 0;

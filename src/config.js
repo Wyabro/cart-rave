@@ -580,6 +580,7 @@ export const CONFIG = {
   },
 
   combo: {
+    powerRamMs: 500, // Includes descent from a turning hop before a ground-level hit.
     decayMs: 5000, // ms — time before combo tier resets to 0
     maxTier: 3, // count — maximum combo tier cap
     tiers: {

@@ -301,7 +301,7 @@ function applySfxVolumes() {
       sound.volume(volume * trim, id);
     }
     if (key === "cartRoll" && wheelId != null) {
-      if (!volume) updateWheelRoll(0);
+      if (!volume) stopWheelRoll();
       else sound.volume(volume * wheelGain(wheelStep), wheelId);
     }
   }
@@ -328,6 +328,7 @@ function installDevMusicGate() {
 const MUSIC_LPF_CUTOFF_ON = 280;
 /** Fully-open cutoff (Hz) — transparent for Opus content. */
 const MUSIC_LPF_CUTOFF_OFF = 20000;
+let driveCutoff = MUSIC_LPF_CUTOFF_OFF;
 /** setTargetAtTime time constant (s) for the cutoff glide in/out. */
 const MUSIC_LPF_RAMP_TC = 0.15;
 
@@ -390,6 +391,7 @@ function buildMusicLpGraph(audioContext) {
   }
   _musicFilter = audioContext.createBiquadFilter();
   _musicFilter.type = "lowpass";
+  driveCutoff = MUSIC_LPF_CUTOFF_OFF;
   _musicFilter.frequency.value = _musicLpActive
     ? MUSIC_LPF_CUTOFF_ON
     : MUSIC_LPF_CUTOFF_OFF;
@@ -430,8 +432,8 @@ function ensureMusicLpGraph() {
 
 /**
  * Route a music Howl's html5 <audio> elements through the shared low-pass filter.
- * Howler creates the pooled element synchronously in the Howl constructor, so
- * calling this right after construction covers even preload:false tracks.
+ * Howler creates the pooled element in load(). Lazy tracks need a second
+ * check at playback, once the element exists.
  * Never calls createMediaElementSource on a closed context — that permanently
  * detaches the element from speakers with no recovery path.
  * @param {Howl | null | undefined} howl
@@ -1012,6 +1014,7 @@ export function getRaveMusicFrame() {
 function startGameTrack(track) {
   if (!track) return;
   if (track.state() === "unloaded") track.load();
+  wrapMusicElements(track);
   track.play();
 }
 
@@ -1038,6 +1041,27 @@ function advanceGameTrack() {
   }
 }
 
+// Open the top octave as the cart gains speed, loads the casters or builds a
+// combo. The same filter serves every track. No seeking or gain changes here.
+function updateDriveMusic(speed, turn, comboTier) {
+  if (!_musicFilter || !musicCtxIsLive(_musicCtx)) return;
+  let cutoff = MUSIC_LPF_CUTOFF_OFF;
+  if (gameMusicPlaying && comboTier != null && !_tabHidden && !_isMuted && _musicVol
+      && playlistGain === 1 && countdown?.id == null) {
+    const pace = speed / CONFIG.driving.maxSpeed;
+    const combo = howlerVol(comboTier / CONFIG.combo.maxTier);
+    // Quantize changes before scheduling Web Audio automation. A slow release
+    // carries the high end through brief losses of wheel contact on a hop.
+    const energy = howlerVol(.72 * pace + .16 * turn + .28 * combo);
+    cutoff = 10000 + Math.round(energy * 20) * 500;
+  }
+  if (cutoff === driveCutoff) return;
+  const opening = cutoff > driveCutoff;
+  driveCutoff = cutoff;
+  if (_musicLpActive || _musicLpPulseTimer) return;
+  _musicFilter.frequency.setTargetAtTime(cutoff, _musicCtx.currentTime, opening ? .16 : .74);
+}
+
 /**
  * Glide the shared music filter's cutoff down (Sudden Death) or back up.
  * Independent of duckMusic — that is a per-announcement volume fade, this is the
@@ -1048,11 +1072,11 @@ function advanceGameTrack() {
  */
 export function setMusicLowPass(active) {
   const on = Boolean(active);
+  if (on === _musicLpActive && !_musicLpPulseTimer) return;
   if (_musicLpPulseTimer) {
     clearTimeout(_musicLpPulseTimer);
     _musicLpPulseTimer = null;
   }
-  if (on === _musicLpActive) return;
   _musicLpActive = on;
   // * Re-bind if Howler closed the stash mid-session (should not happen once
   // * _mobileUnloaded is pinned; still a safe no-op when LPF is unavailable).
@@ -1060,7 +1084,7 @@ export function setMusicLowPass(active) {
   const t = _musicCtx.currentTime;
   _musicFilter.frequency.cancelScheduledValues(t);
   _musicFilter.frequency.setTargetAtTime(
-    on ? MUSIC_LPF_CUTOFF_ON : MUSIC_LPF_CUTOFF_OFF,
+    on ? MUSIC_LPF_CUTOFF_ON : driveCutoff,
     t,
     MUSIC_LPF_RAMP_TC,
   );
@@ -1087,7 +1111,7 @@ export function pulseMusicLowPass(durationMs = 180) {
     const rt = _musicCtx.currentTime;
     _musicFilter.frequency.cancelScheduledValues(rt);
     _musicFilter.frequency.setTargetAtTime(
-      MUSIC_LPF_CUTOFF_OFF,
+      driveCutoff,
       rt,
       MUSIC_LPF_RAMP_TC,
     );
@@ -1399,24 +1423,35 @@ export function playSfx(key, sprite, options = {}) {
 
 let wheelId = null;
 let wheelStep = -1;
-const wheelGain = step => Math.min(1, .054 * step);
+let wheelTurn = 0;
+const wheelGain = step => Math.min(1, .054 * step * (1 + .05 * wheelTurn));
+
+function stopWheelRoll() {
+  if (wheelId != null) fadeOutSfx("cartRoll", wheelId, 32);
+  wheelId = null;
+  wheelStep = -1;
+}
 
 // One local loop. Quantize the rate so Howler doesn't restart its loop timer
 // for every tiny change in velocity. The sample already has a crossfaded seam.
-export function updateWheelRoll(speed) {
+// turnLoad is grounded speed × absolute yaw rate (m/s²). A null tier means
+// no local driver, including the countdown, spectator view and round teardown.
+export function updateWheelRoll(speed, turnLoad = 0, comboTier = null) {
+  const turn = howlerVol((turnLoad - 8) / (CONFIG.driving.maxLateralDecel - 8));
+  updateDriveMusic(speed, turn, comboTier);
   const key = "cartRoll";
   const sound = sfxRegistry[key];
   if (!sound) return;
   if (!(speed > (wheelId == null ? 1.3 : .7)) || _tabHidden || _isMuted || !_sfxVol) {
-    if (wheelId != null) fadeOutSfx(key, wheelId, 32);
-    wheelId = null;
-    wheelStep = -1;
+    stopWheelRoll();
     return;
   }
   if (sound.state() !== "loaded") return;
   const step = Math.min(36, Math.ceil(speed));
-  if (step === wheelStep) return;
-  const rate = .62 + .029 * step;
+  const turnStep = Math.round(4 * turn);
+  if (step === wheelStep && turnStep === wheelTurn) return;
+  wheelTurn = turnStep;
+  const rate = .62 + .029 * step + .016 * wheelTurn;
   const volume = wheelGain(step);
   if (wheelId == null) {
     wheelId = playSfx(key, undefined, { rate, volume });
@@ -1723,14 +1758,23 @@ export function playRamRise(rate) {
   return playSfx("powerSurge", "rise", { rate });
 }
 
+let surgeTake = 0;
 export function playRamSurge(kind, strength) {
   if (!usePowerSurge(kind) || getSfxPerVolume("powerSurge") <= 0) return false;
-  const id = playSfx("powerSurge", "hit", { volume: .82 * (.55 + .45 * strength) });
+  const force = howlerVol(strength);
+  // Vary the impact tail by just over 1% without moving the contact onset.
+  const variation = (rates[surgeTake] - 1) * .4;
+  const id = playSfx("powerSurge", "hit", {
+    volume: .82 * (.55 + .45 * force),
+    rate: (kind === "nitro" ? 1.075 : 1.04) - .08 * force + variation,
+  });
+  if (id == null) return false;
+  surgeTake = (surgeTake + 1) % rates.length;
   // An announcement or KO already has priority over the short music dip.
-  if (id != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0 && getSfxPerVolume("powerSurge") > 0) {
-    duckMusic(.32, 165);
+  if (gameMusicPlaying && !_duckTimer && _sfxVol > 0) {
+    duckMusic(.62 - .30 * force, 100 + 65 * force);
   }
-  return id != null;
+  return true;
 }
 
 /**

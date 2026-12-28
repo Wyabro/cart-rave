@@ -197,15 +197,25 @@ function scheduleLayoutSync() {
  *
  * @param {number | null} fillPct 0..100 charge/cooldown fill.
  * @param {"ready" | "charging" | "charged" | "active" | "cooldown"} [state]
+ * @param {boolean} [powered] The desktop meter's drift release or ram cue.
  */
-export function updateBoostRing(fillPct, state = "ready") {
+export function updateBoostRing(fillPct, state = "ready", powered = false) {
   if (!boostBtnEl) return;
+  const cue = fillPct != null && powered;
+  const label = cue ? (state === "active" ? "RAM" : "POWER") : "BOOST";
+  if (boostBtnEl.textContent !== label) {
+    boostBtnEl.textContent = label;
+    boostBtnEl.classList.toggle("is-powered", cue);
+  }
   if (fillPct == null) {
     if (boostBtnEl.dataset.boostState) delete boostBtnEl.dataset.boostState;
     boostBtnEl.style.removeProperty("--gtc-boost-pct");
     return;
   }
-  boostBtnEl.style.setProperty("--gtc-boost-pct", String(Math.round(fillPct)));
+  const percent = String(Math.round(fillPct));
+  if (boostBtnEl.style.getPropertyValue("--gtc-boost-pct") !== percent) {
+    boostBtnEl.style.setProperty("--gtc-boost-pct", percent);
+  }
   if (boostBtnEl.dataset.boostState !== state) boostBtnEl.dataset.boostState = state;
 }
 
@@ -339,6 +349,7 @@ export function resetTouchControls() {
   setRubberBandOffset(0, 0);
   clearReleasePop();
   resetBoost();
+  updateBoostRing(null);
   if (hopBtnEl) {
     hopBtnEl.classList.remove("is-pressed");
     animateTouchControlRelease(hopBtnEl);
