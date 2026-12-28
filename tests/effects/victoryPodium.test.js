@@ -5,6 +5,8 @@ import { beginCinematicPodium, initCameraFollow, PODIUM_WINNER_CAM_MS, updateCin
 import { CONFIG } from "../../src/config.js";
 import { rankPodiumSlots } from "../../src/scoring/podiumOrder.js";
 import { createVictoryPodium } from "../../src/effects/victoryPodium.js";
+import { setPodiumOptionsOverride } from "../../src/effects/podiumOptions.js";
+import { getPodiumTiltShiftState } from "../../src/effects/podiumTiltShift.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import { playSfx, stopSfx } from "../../src/audioManager.js";
 import { playPodiumCannon, playPodiumNote } from "../../src/sfxSynth.js";
@@ -42,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   podium?.dispose();
+  setPodiumOptionsOverride(null);
   vi.restoreAllMocks();
   vi.clearAllMocks();
   settingsStore.setState(initial);
@@ -121,47 +124,77 @@ describe("Top of the World", () => {
     },
   );
 
-  it.each([1, "draw"])("anchors four beams to each deck for result %s", result => {
+  it.each([1, "draw"])("renders broad parallel upward washes anchored to each deck without cones for result %s", result => {
     podium = createVictoryPodium(scene, camera, "classicRecord", result, 1);
     const pose = ms => podium.update(ms, false, carts, slots, scores);
     pose(540);
-    const first = stage().children[0].getObjectByName("corner-beams");
-    const initial = first.material.opacity;
+    const firstWash = stage().children[0].getObjectByName("podium-wash-primary");
+    const initial = firstWash.material.opacity;
     pose(1800);
-    if (result === 1) expect(first.material.opacity).toBeGreaterThan(initial);
+    if (result === 1) expect(firstWash.material.opacity).toBeGreaterThan(initial);
     expect(stage().children).toHaveLength(4);
+    const angles = [];
+    let lightCount = 0;
+    stage().traverse(node => { if (node.isLight) lightCount += 1; });
+    expect(lightCount).toBe(0);
     for (const column of stage().children) {
-      const glow = column.getObjectByName("corner-beams");
-      const deck = column.getObjectByName("podium-deck");
-      expect(glow.material.opacity).toBeGreaterThan(.8);
-      expect(glow.material.depthWrite).toBe(false);
-      const points = glow.geometry.attributes.position;
-      const metal = deck.geometry.attributes.position;
-      expect(points.count).toBe(16);
-      const corners = new Set();
-      for (let i = 0; i < points.count; i += 4) {
-        const base = new THREE.Vector3().fromBufferAttribute(points, i)
-          .lerp(new THREE.Vector3().fromBufferAttribute(points, i+1), .5);
-        const tip = new THREE.Vector3().fromBufferAttribute(points, i+2)
-          .lerp(new THREE.Vector3().fromBufferAttribute(points, i+3), .5);
-        expect(tip.x).toBeCloseTo(base.x);
-        expect(tip.z).toBeCloseTo(base.z);
-        expect(tip.y).toBeGreaterThan(base.y);
-        const local = deck.worldToLocal(glow.localToWorld(base));
-        expect(Math.abs(local.x)).toBeGreaterThan(1.4);
-        expect(Math.abs(local.z)).toBeGreaterThan(1.2);
-        corners.add([Math.sign(local.x), Math.sign(local.z)].join(","));
-        const lens = Array.from({ length: metal.count }, (_, j) =>
-          new THREE.Vector3().fromBufferAttribute(metal, j)).filter(p => p.distanceTo(local) < .12);
-        expect(lens).toHaveLength(8);
-        for (const p of lens) expect(p.y).toBeCloseTo(local.y);
+      const rig = column.getObjectByName("podium-light-wash");
+      const pivot = column.getObjectByName("podium-wash-pivot");
+      const primary = column.getObjectByName("podium-wash-primary");
+      const veil = column.getObjectByName("podium-wash-veil");
+      const deckGlow = column.getObjectByName("podium-deck-glow");
+      expect(rig).toBeDefined();
+      expect(primary.material.depthWrite).toBe(false);
+      expect(primary.material.blending).toBe(THREE.AdditiveBlending);
+      expect(primary.material.opacity).toBeGreaterThan(0.3);
+      expect(veil.material.depthWrite).toBe(false);
+      expect(deckGlow.material.depthWrite).toBe(false);
+      // Wash stays strictly behind the cart and within the 3.70 half-pitch (1.85) so neighbors never intersect.
+      expect(pivot.position.z).toBeLessThan(-0.5);
+      const pts = primary.geometry.attributes.position;
+      for (let i = 0; i < pts.count; i += 1) {
+        expect(Math.abs(pts.getX(i))).toBeLessThanOrEqual(1.85);
       }
-      expect(corners.size).toBe(4);
+      angles.push(pivot.rotation.z);
     }
-    const release = vi.spyOn(first.geometry, "dispose");
+    // Common parallel direction across all four platforms and restrained movement.
+    for (const angle of angles) {
+      expect(angle).toBeCloseTo(angles[0], 6);
+      expect(Math.abs(angle)).toBeLessThanOrEqual(0.05);
+    }
+    // Continuous subtle movement persists after the receipt arrives, and stops in reduced motion.
+    pose(3500);
+    const movingAngleA = stage().children[0].getObjectByName("podium-wash-pivot").rotation.z;
+    pose(4600);
+    const movingAngleB = stage().children[0].getObjectByName("podium-wash-pivot").rotation.z;
+    expect(movingAngleB).not.toBeCloseTo(movingAngleA, 4);
+    settingsStore.setState({ steadyCamera: true });
+    pose(4800);
+    const stillAngle = stage().children[0].getObjectByName("podium-wash-pivot").rotation.z;
+    const stillOpacity = stage().children[0].getObjectByName("podium-wash-primary").material.opacity;
+    expect(stillAngle).toBe(0);
+    pose(6000);
+    expect(stage().children[0].getObjectByName("podium-wash-pivot").rotation.z).toBe(0);
+    expect(stage().children[0].getObjectByName("podium-wash-primary").material.opacity).toBe(stillOpacity);
+    const release = vi.spyOn(firstWash.geometry, "dispose");
     podium.dispose();
     podium = null;
     expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("supports legacy corner beams independently for matched baseline comparison", () => {
+    setPodiumOptionsOverride({ lighting: "legacy", tiltShift: false });
+    podium = createVictoryPodium(scene, camera, "classicRecord", 1, 1);
+    podium.update(1800, false, carts, slots, scores);
+    for (const column of stage().children) {
+      const glow = column.getObjectByName("corner-beams");
+      expect(glow).toBeDefined();
+      expect(glow.geometry.attributes.position.count).toBe(16);
+      expect(column.getObjectByName("podium-light-wash")).toBeUndefined();
+    }
+    expect(getPodiumTiltShiftState(camera)).toBeNull();
+    podium.dispose();
+    podium = null;
   });
 
   it("keeps the fireworks at the screen edges before and during the cannon burst", () => {

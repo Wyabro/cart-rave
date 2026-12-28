@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { bindStageFace } from "../carts/cartFace.js";
+import { createPodiumLightingKit } from "./podiumLighting.js";
+import { getPodiumOptions } from "./podiumOptions.js";
 
 // Borrow the player's meshes only for the shot. Avoid cloning live userData,
 // which can contain references to the scene, gameplay objects and audio.
@@ -447,26 +449,7 @@ function deckGeometry(height, accent) {
   return geometry;
 }
 
-function cornerBeams() {
-  // The podium camera stays in front. A soft tapered strip per lens avoids
-  // adding sixteen dynamic lights or lighting the rest of the arena.
-  const positions = [], uv = [], indices = [];
-  for (const [x,z] of SOCKETS) {
-    const i = positions.length / 3;
-    // Diffuse upright cones. Leave more headroom behind the carts than in front.
-    const endY = z > 0 ? 3.8 : 5.4;
-    positions.push(x-.25,LENS_Y,z, x+.25,LENS_Y,z, x-1.15,endY,z, x+1.15,endY,z);
-    uv.push(0,0, 1,0, 0,1, 1,1);
-    indices.push(i,i+1,i+2, i+2,i+1,i+3);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(indices);
-  return geometry;
-}
-
-export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
+export function buildPodiumStage(scene, arena, entries, draw, focusSlot, options = getPodiumOptions()) {
   const stage = new THREE.Group();
   stage.name = "victoryPodium";
   // The record's point light reflects directly into the podium camera.
@@ -480,9 +463,8 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   scene.add(stage);
   const box = new THREE.BoxGeometry();
   const plane = new THREE.PlaneGeometry();
-  const beam = cornerBeams();
   /** @type {Set<{ dispose(): void }>} */
-  const owned = new Set([box, plane, beam]);
+  const owned = new Set([box, plane]);
   function surface(color, options = {}) {
     const material = new THREE.MeshBasicMaterial({ color, toneMapped: false, ...options });
     owned.add(material);
@@ -501,28 +483,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
       ctx.fillRect(0, 0, 128, 128);
     }),
   });
-  const shaft = paint(128, 256, ctx => {
-    const fade = ctx.createLinearGradient(0, 0, 0, 256);
-    fade.addColorStop(0, "#ffffff00");
-    fade.addColorStop(.45, "#ffffff12");
-    fade.addColorStop(.82, "#ffffff48");
-    fade.addColorStop(.97, "#ffffff91");
-    fade.addColorStop(1, "#ffffffcf");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 128, 256);
-    const edge = ctx.createLinearGradient(0, 0, 128, 0);
-    edge.addColorStop(0, "#ffffff00");
-    edge.addColorStop(.17, "#ffffff18");
-    edge.addColorStop(.35, "#ffffffa8");
-    edge.addColorStop(.5, "#ffffffff");
-    edge.addColorStop(.65, "#ffffffa8");
-    edge.addColorStop(.83, "#ffffff18");
-    edge.addColorStop(1, "#ffffff00");
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, 128, 256);
-  });
-  owned.add(shaft);
+  const lightingKit = createPodiumLightingKit(options?.lighting ?? "wash", owned, surface);
 
   const towers = entries.map((entry, i) => {
     const winner = !draw && i === 0;
@@ -546,14 +507,11 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     foot.scale.set(3.59, 3.05, 1);
     foot.position.y = .04;
     foot.rotation.x = -Math.PI / 2;
-    const glow = new THREE.Mesh(beam, surface(accent, {
-      transparent: true, depthWrite: false, map: shaft, blending: THREE.AdditiveBlending,
-    }));
-    glow.name = "corner-beams";
-    column.add(front, foot, glow);
+    column.add(front, foot);
+    const lighting = lightingKit.attach(column, accent, winner, i);
     const paper = !draw && entry.slot === focusSlot
       ? podiumPaper(column, winner, surface, box, owned) : null;
-    return { column, glow, height, winner, paper, slot: entry.slot, model: null, instances: [] };
+    return { column, lighting, height, winner, paper, slot: entry.slot, model: null, instances: [] };
   });
 
   function checklist(column) {
@@ -584,13 +542,13 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     };
   }
 
-  function pose(seconds, carts, shotTime = 0, still = false) {
+  function pose(seconds, carts, shotTime = 0, still = false, clockSeconds = seconds) {
     // The arena refreshes the light before each visual update.
     if (spindle) spindle.intensity = 0;
     // Reapply the resting pose even if motion was switched off mid-hop.
     if (still) shotTime = 0;
     for (const [i, tower] of towers.entries()) {
-      const { column, glow, height, winner, slot } = tower;
+      const { column, lighting, height, winner, slot } = tower;
       const prior = tower.model;
       const cart = carts?.[slot];
       mountCart(tower, cart);
@@ -603,7 +561,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
       const rise = still ? 1 : 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
       const turn = still ? 0 : .12 * Math.sin(seconds * 1.5 + i);
       column.position.y = height * (.14 + .86 * rise);
-      glow.material.opacity = (winner ? 1 : .87) * rise;
+      lighting.update(clockSeconds, still, rise);
       if (model) {
         model.position.y = 1.217;
         const yaw = Math.PI + [.4, .48, -.25, -.46][i] + turn;
@@ -628,5 +586,11 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     for (const tower of towers) mountCart(tower, null);
     for (const resource of owned) resource.dispose();
   }
-  return { stage, pose, dispose, projectCannons: towers.find(tower => tower.paper)?.paper.project };
+  return {
+    stage,
+    columns: towers,
+    pose,
+    dispose,
+    projectCannons: towers.find(tower => tower.paper)?.paper.project,
+  };
 }

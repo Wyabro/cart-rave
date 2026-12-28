@@ -76,9 +76,12 @@ describe("live reduced motion", () => {
       expect(winner.rotation.y).toBeCloseTo(Math.PI + .4);
       expect(winner.scale.y).toBe(1);
       const eye = camera.position.clone();
+      const washPivot = scene.getObjectByName("podium-slot-0").getObjectByName("podium-wash-pivot");
+      expect(washPivot.rotation.z).toBe(0);
       ctx.rotate.mockClear();
       pose(1650);
       expect(camera.position.equals(eye)).toBe(true);
+      expect(washPivot.rotation.z).toBe(0);
       expect(scene.getObjectByName("podium-slot-1").children.at(-1).position.y).toBeCloseTo(1.217);
       expect(scene.getObjectByName("basket-confetti").visible).toBe(false);
       expect(ctx.rotate).not.toHaveBeenCalled();
