@@ -1,4 +1,5 @@
 import { MSG } from "../../shared/protocol.js";
+import { INPUT_PROTOCOL, encodeInputFrame, decodeInputFrame } from "./inputFrame.js";
 import { isP2PBinaryWithinLimit, isP2PJsonWithinLimit } from "./p2pLimits.js";
 import { devLog } from "../utils/devLog.js";
 
@@ -534,7 +535,7 @@ export async function initiateP2PConnection(connId) {
 
   const pc = createPeerConnection(connId);
   try {
-    const dc = pc.createDataChannel("physics", { ordered: false, maxRetransmits: 0 });
+    const dc = pc.createDataChannel("physics", { ordered: false, maxRetransmits: 0, protocol: INPUT_PROTOCOL });
     setupDataChannel(dc, connId);
 
     const offer = await pc.createOffer();
@@ -696,6 +697,18 @@ function coerceToArrayBuffer(data) {
 }
 
 /**
+ * Choose at send time, including queued frames after migration to a different host.
+ * @param {RTCDataChannel} dc
+ * @param {object | ArrayBuffer} data
+ */
+function sendInput(dc, data) {
+  const frame = data instanceof ArrayBuffer ? data :
+    dc.protocol === INPUT_PROTOCOL ? encodeInputFrame(data) : null;
+  if (frame) dc.send(frame);
+  else dc.send(JSON.stringify(data));
+}
+
+/**
  * Setup data channel event listeners.
  * @param {RTCDataChannel} dc
  * @param {string} connId
@@ -710,11 +723,7 @@ function setupDataChannel(dc, connId) {
     // Flush buffered input immediately to prevent input drop during migration
     if (pendingInputPayload && pendingInputTarget === connId) {
       try {
-        if (pendingInputPayload instanceof ArrayBuffer) {
-          dc.send(pendingInputPayload);
-        } else {
-          dc.send(JSON.stringify(pendingInputPayload));
-        }
+        sendInput(dc, pendingInputPayload);
       } catch (e) {
         console.error('[p2p] Failed to flush pending input', e);
       }
@@ -732,33 +741,35 @@ function setupDataChannel(dc, connId) {
 
   dc.onclose = () => devLog(`[p2p] DataChannel closed with ${connId}`);
   
+  /** @param {ArrayBuffer} binary */
+  function receiveBinary(binary) {
+    // Blob conversion may finish after a host migration or channel replacement.
+    if (dataChannels.get(connId) !== dc) return;
+    if (!isP2PBinaryWithinLimit(binary.byteLength)) {
+      console.warn("[p2p] Oversized binary frame dropped:", binary.byteLength);
+      return;
+    }
+    if (!isHost) {
+      onStateCallback?.(binary, connId);
+    } else if (dc.protocol === INPUT_PROTOCOL && onInputCallback) {
+      const frame = decodeInputFrame(binary);
+      if (frame) onInputCallback(frame.input, connId, frame.seq);
+    }
+  }
+
   dc.onmessage = (event) => {
     if (dataChannels.get(connId) !== dc) return;
     try {
       const binary = coerceToArrayBuffer(event.data);
       if (binary) {
-        // * DataChannel frames come from a semi-trusted peer with no server relay; drop
-        // * anything past the size ceiling before it reaches decode/parse (see p2pLimits).
-        if (!isP2PBinaryWithinLimit(binary.byteLength)) {
-          console.warn("[p2p] Oversized binary frame dropped:", binary.byteLength);
-          return;
-        }
-        // * Binary payloads are always host->client transform snapshots.
-        if (!isHost && onStateCallback) {
-          onStateCallback(binary, connId);
-        }
+        receiveBinary(binary);
         return;
       }
 
       // * Blob fallback (binaryType not honored): async path keeps the channel alive.
       if (typeof Blob !== "undefined" && event.data instanceof Blob) {
-        event.data.arrayBuffer().then((buf) => {
-          if (buf && !isP2PBinaryWithinLimit(buf.byteLength)) {
-            console.warn("[p2p] Oversized binary frame dropped:", buf.byteLength);
-            return;
-          }
-          if (!isHost && onStateCallback) onStateCallback(buf, connId);
-        }).catch((e) => console.error("[p2p] Blob→ArrayBuffer failed", e));
+        if (!isP2PBinaryWithinLimit(event.data.size)) return;
+        event.data.arrayBuffer().then(receiveBinary).catch((e) => console.error("[p2p] Blob→ArrayBuffer failed", e));
         return;
       }
 
@@ -812,9 +823,8 @@ export function sendToPeer(targetConnId, data) {
       pendingInputTarget = null;
       return;
     }
-    const payload = data instanceof ArrayBuffer ? data : JSON.stringify(data);
     try {
-      dc.send(payload);
+      sendInput(dc, data);
       pendingInputPayload = null;
       pendingInputTarget = null;
       return;
