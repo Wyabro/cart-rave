@@ -7,7 +7,7 @@ Picking up immediately after [Chapter 1 Scene 10 (*One Minute Late*)](produce-pr
 ## Scene 1 — *Zero Tolerance*
 
 - **Cue / ID:** `zeroTolerance` (`ch2-s1-zero-tolerance`)
-- **Runtime:** `24.0 s` (`720` frames @ `30 fps`)
+- **Runtime:** `22.5 s`
 - **Location:** Night Shift rooftop security checkpoint outside the `PH` freight elevator penthouse
 - **Cast:** Greg (Undercover Loss Prevention), Officer Earl (Director of Overnight Loss Prevention), Karen, Kevin (with live Chapter 1 imitation continuity), Player (live in-engine paint, pattern, sunglasses, basket, and menu name)
 - **Rules held:** Zero people on screen, zero cart limbs, live customized Player cart + Kevin imitation, GSAP paused timeline with deterministic forward/reverse/direct seeking, `createLens` enhanced finish, and `reducedMotion` / `steadyCamera` / `impactFlashesEnabled` parity.
@@ -23,20 +23,20 @@ Picking up immediately after [Chapter 1 Scene 10 (*One Minute Late*)](produce-pr
 
 | # | Beat ID | Window (s) | Line ID | Spoken Line | Visual & Silent Gag |
 |---|---|---:|---|---|---|
-| 1 | `checkpoint` | `0.0–3.2` | — | *(silent)* | Rooftop wide under sweeping security spotlight. `OVERNIGHT SECURITY / ZERO TOLERANCE / BREAK LIMIT: 15 MIN` sign left; closed `PH` freight elevator center; Greg crouching behind a single reflective traffic cone in a bright neon `UNDERCOVER LOSS PREVENTION` vest. |
-| 2 | `undercover` | `3.2–6.4` | `UB01_GREG_01` (`@ 0.25`) | *"They still haven't detected my presence."* | Medium on Greg behind his tiny cone, walkie-talkie red TX LED blinking, fake bushy mustache gleaming. Behind him, the `PH` elevator dings and doors slide open onto the crew. |
-| 3 | `blocked` | `6.4–9.4` | `UB01_KAREN_01` (`@ 0.35`) | *"Greg, you're blocking the elevator."* | Over-the-shoulder past Greg's glowing `UNDERCOVER LOSS PREVENTION` vest backplate onto Karen braking in the illuminated doorway, `TAKE A NUMBER 001` reel perched atop her basket, glaring flatly. |
-| 4 | `compromised` | `9.4–13.0` | `UB01_GREG_02` (`@ 0.35`) | *"My cover has been compromised."* | Tight on Greg: fake mustache slips crooked across his shocked O-mouth, front wheels whip left/right, then wide retreat as Greg scoots sideways into the shadows dragging his traffic cone with him. |
-| 5 | `searchlight` | `13.0–16.8` | `UB01_EARL_01` (`@ 0.85`) | *"Zero tolerance on the overnight shift."* | Rooftop spotlight locks onto Kevin as the crew rolls out. Hero 3/4 entrance of **Officer Earl**: navy striped hull, silver-mirror aviator visor, golden `AUTHORIZED PERSONNEL / OVERNIGHT SECURITY` push-bumper, tiny peaked cap, glowing searchlight, basket CRT monitor, and Stage 1 telescopic antenna zipping skyward against the Night Shift skyline. |
-| 6 | `sixteen` | `16.8–20.8` | `UB01_EARL_02` (`@ 0.35`) | *"Sixteen minutes. The limit was fifteen. This is a security incident."* | Square-on close-up onto Earl's green-phosphor CRT (`REC CAM-04 BREAK ROOM / BREAK START 8:00 / 08:16 / UNAUTHORIZED BREAK +01:00`), cutting to a tense standoff as Earl closes in and extends Stage 2 of his absurdly tall telescopic antenna against trembling Kevin. |
-| 7 | `lockdown` | `20.8–24.0` | — | *(silent + title card)* | Motorized red-and-white security barrier slams shut with amber strobe pulse; Kevin inches nervously behind Player; Player swivels dead-on into the camera lens with a stoic stare as Greg peeks from behind his cone on the left. Title card: **`CHAPTER 2 · UNAUTHORIZED BREAK`**. |
+| 1 | `checkpoint` | `0.0–2.0` | — | *(silent)* | Rooftop wide under sweeping security spotlight. `OVERNIGHT SECURITY / ZERO TOLERANCE / BREAK LIMIT: 15 MIN` sign left; closed `PH` freight elevator center; Greg crouching behind a single reflective traffic cone in a bright neon `UNDERCOVER LOSS PREVENTION` vest. |
+| 2 | `undercover` | `2.0–5.0` | `UB01_GREG_01` (`@ 0.2`) | *"They still haven't detected my presence."* | Medium on Greg behind his tiny cone, walkie-talkie red TX LED blinking, fake bushy mustache gleaming. Behind him, the `PH` elevator dings and doors slide open onto the crew. |
+| 3 | `blocked` | `5.0–7.7` | `UB01_KAREN_01` (`@ 0.18`) | *"Greg, you're blocking the elevator."* | Over-the-shoulder past Greg's glowing `UNDERCOVER LOSS PREVENTION` vest backplate onto Karen braking in the illuminated doorway, `TAKE A NUMBER 001` reel perched atop her basket, glaring flatly. |
+| 4 | `compromised` | `7.7–11.2` | `UB01_GREG_02` (`@ 0.32`) | *"My cover has been compromised."* | Greg's mustache slips. His wheels turn and he pushes the cone around two bends to clear the elevator. |
+| 5 | `searchlight` | `11.2–14.5` | `UB01_EARL_01` (`@ 0.52`) | *"Zero tolerance on the overnight shift."* | Rooftop spotlight locks onto Kevin as the crew rolls out. Hero 3/4 entrance of **Officer Earl**: navy striped hull, silver-mirror aviator visor, golden `AUTHORIZED PERSONNEL / OVERNIGHT SECURITY` push-bumper, tiny peaked cap, glowing searchlight, basket CRT monitor, and Stage 1 telescopic antenna zipping skyward against the Night Shift skyline. |
+| 6 | `sixteen` | `14.5–19.5` | `UB01_EARL_02` (`@ 0.16`) | *"Sixteen minutes. The limit was fifteen. This is a security incident."* | Square-on close-up onto Earl's green-phosphor CRT (`REC CAM-04 BREAK ROOM / BREAK START 8:00 / 08:16 / UNAUTHORIZED BREAK +01:00`), cutting to a tense standoff as Earl closes in and extends Stage 2 of his absurdly tall telescopic antenna against trembling Kevin. |
+| 7 | `lockdown` | `19.5–22.5` | — | *(silent + title card)* | The barrier slams shut. Kevin turns to face Earl, then backs behind Player. Player looks straight at the camera. Greg peeks out beside his cone. **`CHAPTER 2 · UNAUTHORIZED BREAK`**. |
 
 ### Audio & Temporary Voice Status
 
-- **Underscore (`public/sounds/cup/UB01-patrol.opus`, 24.0 s):** Original procedural stealth upright bass, brushed clicks, vibraphone chords, and authoritative procedural brass rendered via [`scripts/cine/zero-tolerance-score.mjs`](../../scripts/cine/zero-tolerance-score.mjs), paired with deterministic Web Audio Foley in `src/ui/cupSceneSound.js` (walkie squelch, elevator ding/slide, cone concrete scrape, searchlight relay clack, dual telescopic antenna zips, barrier slam, and alarm pings).
-- **Dialogue (`public/sounds/cup/UB01_*.opus`):** Five temporary internal TTS timing takes (Microsoft Mark for Greg, Zira for Karen, David pitched low for Officer Earl). Replace with final recorded human performances before Steam release; `prepareCupVoices()` automatically extends any beat whose replacement take exceeds the base beat window without shifting picture timing.
+- The [original patrol score](../../scripts/cine/zero-tolerance-score.mjs) now follows the 22.5 s cut. The elevator, cone, antenna and barrier have a separate effects track. The game adds the alarm signals.
+- Greg and Earl use four prerecorded OpenAI Sound lines. Karen retains her Microsoft Zira timing take. See [audio status](#audio-status) for the whole chapter.
 
-### Eight-Pass Verification Summary
+### Eight-Pass Verification Summary (original 24 s cut)
 
 All eight passes in [`docs/guides/cinematic-workflow.md`](../guides/cinematic-workflow.md) ran against real GPU Chrome into `.diag-captures/cine-ch2-s1-zero-tolerance/`:
 
@@ -59,93 +59,93 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 
 ### Scene 2: Match 1 intro: Enhance
 
-- **Cue:** `enhance` · **Plays:** Night Shift, Classic · **Length:** 25.0 s
+- **Cue:** `enhance` · **Plays:** Night Shift, Classic · **Length:** 15.75 s
 - Earl keeps zooming in on the break-room footage. Every zoom shows less, because Earl works the controls with his bumper. The third hit leaves four squares and a tube that no longer stands up straight. At the end it falls over.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `footage` | 0.0–4.2 | `UB02_EARL_01` | Camera four. Enhance. |
-| `worse` | 4.2–7.2 | `UB02_EARL_02` | Enhance. |
-| `worst` | 7.2–11.0 | — | *(silent)* |
-| `goodSide` | 11.0–14.4 | `UB02_KEVIN_01` | That's my good side. |
-| `sixteen` | 14.4–19.2 | `UB02_EARL_03` | There. Sixteen minutes. |
-| `reaction` | 19.2–21.8 | — | *(silent)* |
-| `warranty` | 21.8–25.0 | — | *(silent)* |
+| `footage` | 0.0–3.35 | `UB02_EARL_01` | Camera four. Enhance. |
+| `worse` | 3.35–5.6 | `UB02_EARL_02` | Enhance. |
+| `worst` | 5.6–7.05 | — | *(silent)* |
+| `goodSide` | 7.05–9.1 | `UB02_KEVIN_01` | That's my good side. |
+| `sixteen` | 9.1–12.25 | `UB02_EARL_03` | There. Sixteen minutes. |
+| `reaction` | 12.25–13.3 | — | *(silent)* |
+| `warranty` | 13.3–15.75 | — | *(silent)* |
 
 ### Scene 3: Match 2 intro: Sixteen Minutes
 
-- **Cue:** `binder` · **Plays:** Night Shift, Blue Light Special · **Length:** 28.3 s
+- **Cue:** `binder` · **Plays:** Night Shift, Blue Light Special · **Length:** 17.48 s
 - Gary comes back demoted, carrying a binder of stills. The clock on the tape jumps from 8:00 to 8:16 and Kevin does not move. Gary asks his one question. Kevin looks both ways, answers and backs out of the shot.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `reassigned` | 0.0–4.4 | `UB03_GARY_01` | I have been reassigned. |
-| `binder` | 4.4–6.9 | — | *(silent)* |
-| `still` | 6.9–13.1 | `UB03_EARL_01` | Sixteen minutes. He never blinks. |
-| `question` | 13.1–17.1 | `UB03_GARY_02` | What was he eating? |
-| `answer` | 17.1–22.6 | `UB03_KEVIN_01` | Nothing with a sticker. |
-| `lunch` | 22.6–25.3 | — | *(silent)* |
-| `pursuit` | 25.4–28.3 | — | *(silent)* |
+| `reassigned` | 0.0–2.7 | `UB03_GARY_01` | I have been reassigned. |
+| `binder` | 2.7–4.32 | — | *(silent)* |
+| `still` | 4.32–8.62 | `UB03_EARL_01` | Sixteen minutes. He never blinks. |
+| `question` | 8.62–10.5 | `UB03_GARY_02` | What was he eating? |
+| `answer` | 10.5–13.93 | `UB03_KEVIN_01` | Nothing with a sticker. |
+| `lunch` | 13.93–15.38 | — | *(silent)* |
+| `pursuit` | 15.38–17.48 | — | *(silent)* |
 
 ### Scene 4: Match 3 intro: Motion Sensor
 
-- **Cue:** `motionSensor` · **Plays:** Sundial Station, Classic · **Length:** 25.7 s
+- **Cue:** `motionSensor` · **Plays:** Sundial Station, Classic · **Length:** 15.6 s
 - A thousand motion sensors surround four carts on wheels. A long hold, one squeak, and every sensor finds Kevin. Earl charges in to make the arrest, so the sensors turn and find Earl.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `permit` | 0.0–3.6 | `UB04_EARL_01` | Nobody moves without a permit. |
-| `hold` | 3.6–6.8 | — | *(silent)* |
-| `nobody` | 6.8–9.1 | — | *(silent)* |
-| `squeak` | 9.1–11.6 | — | *(silent)* |
-| `rolling` | 11.6–15.5 | `UB04_EARL_02` | Suspect is rolling! |
-| `caughtHim` | 15.5–19.6 | — | *(silent)* |
-| `breathed` | 19.6–22.7 | `UB04_KAREN_01` | He also breathed. |
-| `caught` | 22.7–25.7 | — | *(silent)* |
+| `permit` | 0.0–2.9 | `UB04_EARL_01` | Nobody moves without a permit. |
+| `hold` | 2.9–4.55 | — | *(silent)* |
+| `nobody` | 4.55–5.5 | — | *(silent)* |
+| `squeak` | 5.5–6.95 | — | *(silent)* |
+| `rolling` | 6.95–9.6 | `UB04_EARL_02` | Suspect is rolling! |
+| `caughtHim` | 9.6–12.1 | — | *(silent)* |
+| `breathed` | 12.1–13.85 | `UB04_KAREN_01` | He also breathed. |
+| `caught` | 13.85–15.6 | — | *(silent)* |
 
 ### Scene 5: Match 4 intro: Stakeout
 
-- **Cue:** `stakeout` · **Plays:** Cart Rave, Checkout Rush · **Length:** 26.0 s
-- Greg pops out of a box marked NOT GREG, loses one mustache and puts on another. Then the box tries to leave in three short dashes. Behind everybody, a tug pulls twelve carts through the door marked CARTS IN. Nobody mentions it.
+- **Cue:** `stakeout` · **Plays:** Cart Rave, Checkout Rush · **Length:** 17.0 s
+- Greg pops out of a box marked NOT GREG, loses one mustache and puts on another. He keeps the replacement through the verdict, including match four and five retries. The box tries to leave in three short dashes. Behind everybody, a tug pulls twelve carts through the door marked CARTS IN. Nobody mentions it.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `plant` | 0.0–4.2 | — | *(silent)* |
-| `eagle` | 4.2–9.3 | `UB05_GREG_01` | Eagle One, the suspect is looking directly at me. Over. |
-| `suspect` | 9.3–12.0 | — | *(silent)* |
-| `backup` | 12.0–16.8 | `UB05_GREG_02` | Switching to the backup. |
-| `shuffle` | 16.8–21.8 | — | *(silent)* |
-| `tug` | 21.8–26.0 | — | *(silent)* |
+| `plant` | 0.0–2.7 | — | *(silent)* |
+| `eagle` | 2.7–7.25 | `UB05_GREG_01` | Eagle One, the suspect is looking directly at me. Over. |
+| `suspect` | 7.25–8.3 | — | *(silent)* |
+| `backup` | 8.3–11.45 | `UB05_GREG_02` | Switching to the backup. |
+| `shuffle` | 11.45–14.0 | — | *(silent)* |
+| `tug` | 14.0–17.0 | — | *(silent)* |
 
 ### Scene 6: Match 5 intro: Exhibit B
 
-- **Cue:** `lockdown` · **Plays:** Night Shift, Blue Light Special · **Length:** 25.8 s
+- **Cue:** `lockdown` · **Plays:** Night Shift, Blue Light Special · **Length:** 16.1 s
 - Earl has a peel from the night Dennis went missing. Gary counts his own bananas before he says it is not one of his. Three carts look at each other. The barrier drops with Greg on the wrong side, and he tries it three times.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `exhibit` | 0.0–3.4 | `UB06_EARL_01` | Exhibit B. |
-| `peel` | 3.4–5.9 | — | *(silent)* |
-| `notMine` | 5.9–10.9 | `UB06_GARY_01` | That is not one of mine. |
-| `glances` | 10.9–14.1 | — | *(silent)* |
-| `someone` | 14.1–17.7 | `UB06_EARL_02` | Then someone brought it in. |
-| `seal` | 17.7–20.8 | `UB06_EARL_03` | Lock down the roof! |
-| `wrongSide` | 20.8–25.8 | `UB06_GREG_01` | I'm on the wrong side. |
+| `exhibit` | 0.0–2.0 | `UB06_EARL_01` | Exhibit B. |
+| `peel` | 2.0–3.2 | — | *(silent)* |
+| `notMine` | 3.2–6.25 | `UB06_GARY_01` | That is not one of mine. |
+| `glances` | 6.25–7.8 | — | *(silent)* |
+| `someone` | 7.8–10.3 | `UB06_EARL_02` | Then someone brought it in. |
+| `seal` | 10.3–12.45 | `UB06_EARL_03` | Lock down the roof! |
+| `wrongSide` | 12.45–16.1 | `UB06_GREG_01` | I'm on the wrong side. |
 
 ### Scene 7: Earl's intro: Interfering
 
-- **Cue:** `arrest` · **Plays:** Boss fight, first try · **Length:** 21.1 s
+- **Cue:** `arrest` · **Plays:** Boss fight, first try · **Length:** 14.8 s
 - Earl reads the charges to five carts, then arrests all of them. The line-up looks at Greg. Greg looks for somebody else.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `active` | 0.0–3.3 | `UB07_EARL_01` | This is an active investigation. |
-| `interfering` | 3.3–7.0 | `UB07_EARL_02` | And you are all interfering with it. |
-| `arrest` | 7.0–11.0 | `UB07_EARL_03` | You're under arrest. All of you. |
-| `lineup` | 11.0–13.1 | — | *(silent)* |
-| `meToo` | 13.1–15.9 | `UB07_GREG_01` | Me too? |
-| `yes` | 15.9–18.1 | — | *(silent)* |
-| `challenge` | 18.1–21.1 | — | *(silent)* |
+| `active` | 0.0–2.65 | `UB07_EARL_01` | This is an active investigation. |
+| `interfering` | 2.65–5.55 | `UB07_EARL_02` | And you are all interfering with it. |
+| `arrest` | 5.55–9.0 | `UB07_EARL_03` | You're under arrest. All of you. |
+| `lineup` | 9.0–10.15 | — | *(silent)* |
+| `meToo` | 10.15–11.7 | `UB07_GREG_01` | Me too? |
+| `yes` | 11.7–12.7 | — | *(silent)* |
+| `challenge` | 12.7–14.8 | — | *(silent)* |
 
 ### Scene 8: Earl's rematch
 
@@ -159,56 +159,56 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 
 ### Scene 9: Phase 3: Code Brown
 
-- **Cue:** `codeBrown` · **Plays:** Boss fight, between phases 2 and 3 · **Length:** 14.7 s
+- **Cue:** `codeBrown` · **Plays:** Boss fight, between phases 2 and 3 · **Length:** 12.1 s
 - He whispers it. The riot plates drop on, and the floodlights stick halfway until he jumps. Greg shuts the gate behind him.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `whisper` | 0.0–3.0 | `UB08_EARL_01` | Code Brown. |
-| `armor` | 3.0–4.6 | — | *(silent)* |
-| `stuck` | 4.6–8.4 | — | *(silent)* |
-| `gate` | 8.4–11.3 | `UB08_GREG_01` | Good luck, everyone. |
-| `leave` | 11.3–14.7 | `UB08_EARL_02` | You have been asked to leave the premises. |
+| `whisper` | 0.0–2.0 | `UB08_EARL_01` | Code Brown. |
+| `armor` | 2.0–3.1 | — | *(silent)* |
+| `stuck` | 3.1–6.15 | — | *(silent)* |
+| `gate` | 6.15–8.5 | `UB08_GREG_01` | Good luck, everyone. |
+| `leave` | 8.5–12.1 | `UB08_EARL_02` | You have been asked to leave the premises. |
 
 ### Scene 10: Loss: Appeal
 
-- **Cue:** `earlLoss` · **Plays:** Boss fight, player falls · **Length:** 7.4 s
+- **Cue:** `earlLoss` · **Plays:** Boss fight, player falls · **Length:** 6.05 s
 - The barrier drops behind the player.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `escorted` | 0.0–2.6 | — | *(silent)* |
-| `appeal` | 2.6–7.4 | `UB09_EARL_01` | You may appeal in sixteen business days. |
+| `escorted` | 0.0–2.4 | — | *(silent)* |
+| `appeal` | 2.4–6.05 | `UB09_EARL_01` | You may appeal in sixteen business days. |
 
 ### Scene 11: Victory: Take Sixteen
 
-- **Cue:** `earlVictory` · **Plays:** Boss fight, Earl falls · **Length:** 24.0 s
+- **Cue:** `earlVictory` · **Plays:** Boss fight, Earl falls · **Length:** 15.15 s
 - Earl tries to stand up with dignity and drops again. He needs fifteen minutes. Kevin gives him sixteen, and Greg rolls over to take the break with him.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `wreck` | 0.0–3.0 | — | *(silent)* |
-| `dignity` | 3.0–6.0 | — | *(silent)* |
-| `sitDown` | 6.0–10.8 | `UB10_EARL_01` | I need to sit down. Fifteen minutes. |
-| `fifteen` | 10.8–13.1 | — | *(silent)* |
-| `sixteen` | 13.1–16.8 | `UB10_KEVIN_01` | Take sixteen. |
-| `clockOut` | 16.8–19.8 | — | *(silent)* |
-| `break` | 19.8–24.0 | — | *(silent)* |
+| `wreck` | 0.0–1.95 | — | *(silent)* |
+| `dignity` | 1.95–3.5 | — | *(silent)* |
+| `sitDown` | 3.5–7.65 | `UB10_EARL_01` | I need to sit down. Fifteen minutes. |
+| `fifteen` | 7.65–8.75 | — | *(silent)* |
+| `sixteen` | 8.75–10.7 | `UB10_KEVIN_01` | Take sixteen. |
+| `clockOut` | 10.7–12.6 | — | *(silent)* |
+| `break` | 12.6–15.15 | — | *(silent)* |
 
 ### Scene 12: Ending: Paper Trail
 
-- **Cue:** `paperTrail` · **Plays:** After the win, on the way back to the break room · **Length:** 27.1 s
+- **Cue:** `paperTrail` · **Plays:** After the win, on the way back to the break room · **Length:** 17.1 s
 - Karen counts the recycling log: twelve carts in, none out. The copier makes banana notices. The staff roster has one cart too few, and its last line is an employee number with no name. The tug goes past again.
 
 | Beat | Window (s) | Line | Spoken |
 |---|---:|---|---|
-| `wentIn` | 0.0–3.7 | `UB11_KAREN_01` | Twelve carts went in. |
-| `cameOut` | 3.7–7.7 | `UB11_KAREN_02` | None came out. |
-| `notices` | 7.7–10.3 | — | *(silent)* |
-| `copies` | 10.3–13.6 | — | *(silent)* |
-| `wrongBanana` | 13.6–19.2 | `UB11_GARY_01` | I have been investigating the wrong banana. |
-| `roster` | 19.2–22.8 | — | *(silent)* |
-| `tug` | 22.8–27.1 | — | *(silent)* |
+| `wentIn` | 0.0–2.5 | `UB11_KAREN_01` | Twelve carts went in. |
+| `cameOut` | 2.5–4.4 | `UB11_KAREN_02` | None came out. |
+| `notices` | 4.4–5.55 | — | *(silent)* |
+| `copies` | 5.55–8.0 | — | *(silent)* |
+| `wrongBanana` | 8.0–11.45 | `UB11_GARY_01` | I have been investigating the wrong banana. |
+| `roster` | 11.45–13.85 | — | *(silent)* |
+| `tug` | 13.85–17.1 | — | *(silent)* |
 
 ### Scene 13: Travel card
 
@@ -222,4 +222,15 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 ### Audio status
 
 - **Scores:** `UB02-night.opus` (patrol), `UB02-brown.opus` (pressure) and `UB02-code.opus` (Code Brown) are original procedural music from [`scripts/cine/night-shift-score.mjs`](../../scripts/cine/night-shift-score.mjs).
-- All 32 `UB02` to `UB11` voice lines are temporary synthetic timing takes. Record people before the Steam release. A longer take holds its shot automatically. In the binder scene, which is written in beats, set the new take length in `binderBeats` and everything after it moves.
+- OpenAI Sound provided 29 prerecorded lines. Earl has 19, Greg seven and Kevin three. Gary and Karen each retain four temporary synthetic lines. Record the final human voices before release. Check the voice change in Exhibit B and Earl's rematch during review.
+- All 13 cuts have separate `UB-*-effects.opus` tracks made from the original Chapter 1 Sound recordings. The effects slider controls them. Web Audio supplies electronic signals and fallback cues when a track cannot load.
+
+To recut from the local WAV masters, run these commands at the repository root with FFmpeg on the path. Keep the source recordings out of the build. Recheck dialogue and effects timing after changing the shots.
+
+```sh
+node scripts/cine/night-officer-voices.mjs .diag-captures/c13-cast/.diag-captures/officers
+node scripts/cine/night-returning-voices.mjs .diag-captures/c13-actors/.diag-captures/returning
+node scripts/cine/night-foley.mjs
+node scripts/cine/zero-tolerance-score.mjs
+npx vitest run tests/ui/cupSceneSound.test.js
+```

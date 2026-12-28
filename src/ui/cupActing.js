@@ -74,11 +74,11 @@ export const moods={
   late:{kevin:[[0,"smile"],[6.14,"flat",.22],[6.42,"worry",.25,3],[6.85,"flat",.22,-1],
     [7.18,"smug",.34,-3],[7.57,"smile",.34],[8.88,"flat",.12]]},
   zeroTolerance:{
-    greg:[[0,"smug"],[3.2,"smug"],[6.55,"flat",.25],[9.42,"shock",.12],[10.9,"worry",.3],[22.65,"smug",.25]],
-    earl:[[0,"glare"],[13.4,"glare"],[16.8,"teeth",.25],[18.5,"glare",.3],[20.8,"glare"]],
-    karen:[[0,"glare"],[5.4,"flat",.3],[6.4,"glare",.25],[13.2,"worry",.3],[20.8,"glare",.3]],
-    kevin:[[0,"smile"],[5.4,"grin",.3],[8.0,"worry",.3],[13.1,"shock",.14],[16.8,"worry",.35],[20.8,"sulk",.3]],
-    player:[[0,"flat"],[6.6,"flat"],[9.5,"smug",.3],[13.1,"worry",.3],[20.9,"flat",.3],[22.25,"flat"]],
+    greg:[[0,"smug"],[5.15,"flat",.25],[7.73,"shock",.12],[8.92,"worry",.3],[21.1,"smug",.25]],
+    earl:[[0,"glare"],[14.5,"teeth",.25],[16.2,"glare",.3]],
+    karen:[[0,"glare"],[3.95,"flat",.3],[5,"glare",.25],[11.4,"worry",.3],[19.5,"glare",.3]],
+    kevin:[[0,"smile"],[4.1,"grin",.3],[6.6,"worry",.3],[15.93,"shock",.14],[16.66,"worry",.28],[20.7,"sulk",.3]],
+    player:[[0,"flat"],[7.8,"smug",.3],[11.4,"worry",.3],[21.24,"flat",.26]],
   },
   enhance:{
     earl:[[0,"glare"],[2.82,"smug",.2],[3.74,"glare",.2],[4.98,"smug",.2],[5.6,"glare",.15],[6.16,"smug",.3],[9.51,"teeth",.25],[11.53,"smug",.3],[13.98,"shock",.1],[14.85,"flat",.31]],

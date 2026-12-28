@@ -25,6 +25,8 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
   const visor = mesh.getObjectByName("SunglassesVisor");
   const rest = visor?.position.clone();
+  const restAngle = visor?.quaternion.clone();
+  const forward = new T.Vector3();
   const up = new T.Vector3(0, 1, 0);
   const lateral = new T.Vector3(1, 0, 0);
   if (visor) {
@@ -33,16 +35,18 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
     const origin = new T.Vector3().setFromMatrixPosition(local);
     lateral.applyMatrix4(local).sub(origin);
     up.applyMatrix4(local).sub(origin);
+    forward.crossVectors(lateral, up).normalize();
   }
   const axis = new T.Vector3(0, 1, 0);
-  actor.apply = (s, face) => {
+  actor.apply = (s, face, cant = 0) => {
     contact.update();
     const travel = s.travel ?? 0;
     const steer = s.steer ?? 0;
     for (const { c, home } of wheels) {
       c.swivelPivot.quaternion.copy(home);
       if (c.axle === "front") c.swivelPivot.rotateOnWorldAxis(axis, steer);
-      if (c.rollPivot) c.rollPivot.rotation[c.wheelRollAxis] = -travel / 0.316;
+      const distance = travel + (s.turn ?? 0)*c.swivelPivot.position.x;
+      if (c.rollPivot) c.rollPivot.rotation[c.wheelRollAxis] = -distance / 0.316;
     }
     const weights = mouth?.morphTargetInfluences;
     const indices = mouth?.morphTargetDictionary;
@@ -56,6 +60,8 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
         (s.adjust ?? 0) + 0.034 * (face.hop ?? 0) + 0.014 * (face.boost ?? 0) - 0.018 * (face.charge ?? 0) - 0.022 * (face.fall ?? 0),
       );
       visor.position.addScaledVector(lateral, glance * 0.24);
+      visor.quaternion.copy(restAngle);
+      if (cant) visor.rotateOnWorldAxis(forward, cant);
     }
   };
   actor.dispose = () => {

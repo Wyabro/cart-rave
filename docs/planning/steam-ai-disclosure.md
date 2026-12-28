@@ -15,7 +15,7 @@ Use Valve’s [Content Survey guidance](https://partner.steamgames.com/doc/getti
 
 ## Before submission
 
-The current Chapter 1 build uses prerecorded OpenAI Sound narration, character dialogue, effects and opening music. The approved wording above needs review if this audio ships. Wyatt recorded the English announcer.
+Chapter 1 uses prerecorded OpenAI Sound narration, character dialogue, effects and opening music. [Chapter 2](unauthorized-break-screenplay.md#audio-status) uses 29 prerecorded Sound lines and 13 effects tracks, plus eight temporary synthetic lines. The approved wording above needs review if this audio ships. Wyatt recorded the English announcer.
 
 1. Wyatt recalls using Suno for some effects. If those effects ship, add “We also used generative AI for some sound effects.” Check the individual files before submitting.
 2. Use “recorded the voices myself” only if Wyatt recorded all voices in the submission build, including the film. If temporary synthetic voices remain, credit Wyatt specifically for the announcer and disclose the synthetic dialogue and narration.

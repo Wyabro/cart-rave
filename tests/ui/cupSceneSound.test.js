@@ -90,8 +90,53 @@ it("loads a single shared effects track only for the active Chapter 1 scene", as
   }
   fetch.mockClear();
   await load("travel", { levelId: "backrooms", retry: true });
-  await load("zeroTolerance");
   expect(fetch.mock.calls.some(([url]) => url.endsWith("-effects.opus"))).toBe(false);
+});
+
+const rooftop = [
+  "zeroTolerance", "enhance", "binder", "motionSensor", "stakeout", "lockdown", "arrest",
+  "codeBrown", "earlLoss", "earlVictory", "paperTrail", "arrestAgain", "nightTravel",
+];
+function nightRoute(id) {
+  if (id === "arrestAgain") return cupShots("arrest", { retry: true });
+  if (id === "nightTravel") return cupShots("travel", { chapter: 2, levelId: "rooftop", retry: true });
+  return cupShots(id, {});
+}
+
+it("fits every Chapter 2 performance and prop track to its own picture, including retries", () => {
+  const lines = new Set();
+  for (const id of rooftop) {
+    const shots = nightRoute(id);
+    const end = shots.reduce((sum, shot) => sum + shot.duration, 0);
+    expect(duration("UB-" + id + "-effects"), id).toBeCloseTo(end, 4);
+    if (id === "zeroTolerance") expect(duration("UB01-patrol")).toBeCloseTo(end, 4);
+    for (const shot of shots) if (shot.line) {
+      lines.add(shot.line);
+      expect(shot.at + duration(shot.line) + .27, shot.line).toBeLessThanOrEqual(shot.duration + .0001);
+    }
+  }
+  expect(lines.size).toBe(37);
+});
+
+it("resumes the matching night effects and keeps electronic cues without doubling impacts", async () => {
+  for (const id of rooftop) {
+    const shots = nightRoute(id);
+    await prepareCupVoices(shots, new AbortController().signal);
+    expect(shots.every(s => s.foley === shots[0].foley)).toBe(true);
+    expect(shots[0].foley.url).toContain("/sounds/cup/UB-" + id + "-effects.opus");
+  }
+  const [first, second] = await load("enhance");
+  const ctx = Howler.ctx;
+  mix.cue(second.id, .1, second);
+  const [fx] = outputs(ctx.createBufferSource);
+  expect(fx.buffer).toBe(second.foley);
+  expect(fx.start).toHaveBeenCalledWith(10, second.startSec + .1);
+  mix.cue(first.id, 0, first);
+  expect(ctx.createBuffer).not.toHaveBeenCalled();
+  expect(outputs(ctx.createOscillator).some(osc =>
+    osc.frequency.setValueAtTime.mock.calls.some(([hz]) => hz === 1480))).toBe(true);
+  mix.cue(first.id, 0, { ...first, foley: undefined });
+  expect(ctx.createBuffer).toHaveBeenCalled();
 });
 
 it("keeps the recording out of a long speech hold and the following shot", async () => {

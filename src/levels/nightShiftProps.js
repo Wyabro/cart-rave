@@ -92,6 +92,35 @@ screens.lunch = (g, W, H, atlas) => {
   g.font = "900 54px monospace";
   g.fillText("UNIDENTIFIED PRODUCE", W/2, H-40);
 };
+// The one thing left in the corridor is also the subject of Karen's notice.
+function peelPrint(g, x, y, size) {
+  g.save();
+  g.translate(x, y);
+  g.scale(size, size);
+  g.fillStyle = "#ffce28";
+  g.strokeStyle = "#261d18";
+  g.lineJoin = "round";
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(-11,-18);
+  g.quadraticCurveTo(-4,-64, -36,-79);
+  g.lineTo(-22,-92);
+  g.quadraticCurveTo(17,-74, 15,-20);
+  g.bezierCurveTo(40,-2, 82,7, 130,-12);
+  g.quadraticCurveTo(111,47, 33,24);
+  g.quadraticCurveTo(42,62, 88,72);
+  g.quadraticCurveTo(6,99, -16,24);
+  g.quadraticCurveTo(-118,57, -136,4);
+  g.quadraticCurveTo(-76,18, -11,-18);
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-34,-81); g.lineTo(-24,-91);
+  g.lineWidth = 14;
+  g.stroke();
+  g.restore();
+}
+
 function corridor(label, count, full) {
   return (g, W, H, atlas) => {
     g.fillStyle = BACK;
@@ -112,10 +141,7 @@ function corridor(label, count, full) {
       }
     } else {
       // The only thing that ever left.
-      g.strokeStyle = "#ffd21f";
-      g.lineWidth = 12;
-      g.lineCap = "round";
-      for (const [a, b] of [[-46,18],[-8,30],[38,14]]) { g.beginPath(); g.moveTo(650, 592); g.quadraticCurveTo(650+a*.5, 586, 650+a, 592+b); g.stroke(); }
+      peelPrint(g, 650, 570, .6);
     }
     recording(g, W, H, label, "00:00–06:00");
     g.fillStyle = full ? "#123f2b" : "#5a1712";
@@ -158,6 +184,24 @@ function enhanceSwitch(kit, desk) {
   };
 }
 
+// Two ends of a sliding linkage, in the coordinate space of its parent.
+// The barrel, piston and eye stay joined when a plate or tray changes angle.
+function strut(kit, parent, x, y, z, radius) {
+  const { disc, steel, ink, brass } = produceHardware(kit);
+  const stem = kit.group(parent, x, y, z);
+  const axis = new T.Vector3(0, 1, 0), travel = new T.Vector3();
+  const piston = disc(stem, .5, radius, 1, steel);
+  const barrel = disc(stem, .25, radius*1.6, .5, ink);
+  const collar = disc(stem, .5, radius*1.67, radius, brass);
+  return tip => {
+    const length = travel.subVectors(tip, stem.position).length();
+    stem.quaternion.setFromUnitVectors(axis, travel.normalize());
+    piston.scale.y = barrel.scale.y = length;
+    piston.position.y = collar.position.y = length*.5;
+    barrel.position.y = length*.25;
+  };
+}
+
 /** Earl's review desk. The large tube carries the footage and its own animation. */
 function monitor(kit, cast, id) {
   const { world, group, box, own } = kit, { pad, disc, pipe, pin, steel, ink, red } = produceHardware(kit);
@@ -166,11 +210,17 @@ function monitor(kit, cast, id) {
   pad(desk, 0, 1.03, 0, 3.7, .08, .9, .025, steel);
   for (const x of [-1.2, 0, 1.2]) { pad(desk, x, .52, .38, 1.04, .72, .03, .012, 0x263c63); pad(desk, x, .74, .41, .3, .04, .04, .01, steel); }
   const press = id === "enhance" && enhanceSwitch(kit, desk);
-  // The tube turns on its left foot. It is not under warranty.
+  // The housing rocks on its foot, then the stand gives way at the desk lip.
   const tube = group(desk, -.62, 1.07, 0);
   pad(tube, .62, 1.23, -.06, 3.3, 2.16, .5, .07, 0x2a3547);
   pad(tube, .62, 1.23, .18, 3.06, 1.94, .05, .03, ink);
   pad(tube, .62, .07, 0, 1.3, .2, .5, .03, ink);
+  if (press) {
+    // The back becomes the top of the set after the last impact.
+    pad(tube, .62, 1.08, -.32, 1.64, 1.18, .09, .04, ink);
+    for (let i=0; i<10; i++) box(tube, -.03+i*.144, 1.25, -.37, .067, .56, .02, 0x090f18);
+    plaque(kit, tube, .62, .7, -.369, 1.1, .24, ["PROPERTY OF SECURITY"], "#b5c0bb", "#122638", Math.PI, .04);
+  }
   stock(kit, "monitor", model => {
     const panel = model?.children.find(mesh => mesh.material.name.endsWith("_screen_a"));
     if (panel) {
@@ -245,8 +295,13 @@ function monitor(kit, cast, id) {
     pose(s) {
       if (press) press(s);
       const jolt = s.still ? 0 : (s.jolt ?? 0)*Math.sin(s.t*62);
-      tube.rotation.z = (s.tilt ?? 0) + .02*jolt;
-      tube.position.y = 1.07 + .02*Math.abs(jolt);
+      const tilt = s.tilt ?? 0;
+      const fall = T.MathUtils.clamp((tilt-.13)/.27, 0, 1);
+      const rock = Math.min(.13, tilt)*(1-fall);
+      const bounce = s.still ? 0 : Math.max(0, tilt-.4);
+      tube.rotation.set(fall*Math.PI/2 - bounce*2, 0, rock + .012*jolt);
+      tube.position.y = 1.1 + .19*fall + .02*Math.abs(jolt);
+      spill.intensity = 5*(1-fall);
       if (textures[s.screen] && face.material.map !== textures[s.screen]) {
         face.material.map = textures[s.screen];
         face.material.needsUpdate = true;
@@ -260,8 +315,9 @@ function monitor(kit, cast, id) {
 function binder(kit, cast) {
   const { group } = kit, { pad, pin, steel, ink } = produceHardware(kit);
   const holder = group(cast.gary.body, 0, .1, -1.42);
-  const arm = pad(group(cast.gary.body), 0, -.5, -1.12, .09, .07, .5, .02, steel);
-  void arm;
+  const arm = strut(kit, cast.gary.body, 0, -.42, -.74, .047);
+  const joint = new T.Vector3();
+  pin(holder, 0, -.36, .135, .079, .43, steel, "x");
   const cover = group(holder, .51, 0, -.08);
   stock(kit, "binder", model => {
     if (!model) {
@@ -301,6 +357,7 @@ function binder(kit, cast) {
     const k = s.up ?? 0;
     holder.rotation.x = .12 - 1.55*(1-k);
     holder.position.set(0, -.44 + .56*k, -1.68 + .26*k);
+    arm(joint.set(0, -.36, .135).applyQuaternion(holder.quaternion).add(holder.position));
   } };
 }
 
@@ -313,7 +370,7 @@ function sensors(kit) {
     root.position.set(x, 0, z);
     root.scale.setScalar(.72 + .06*(i%2));
     world.add(root);
-    const lamp = box(root, 0, 2.95, 0, 1, 1, 1, 0x35ff8a, own(new T.SphereGeometry(.12, 16, 12)));
+    const lamp = box(head, 0, .29, .05, 1, 1, 1, 0x35ff8a, own(new T.SphereGeometry(.12, 16, 12)));
     const beam = new T.Mesh(own(new T.ConeGeometry(.52, 1, 28, 1, true).translate(0, -.5, 0).rotateX(-Math.PI/2)),
       own(new T.MeshBasicMaterial({ color:0xff3322, transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending })));
     beam.userData.noShadow = true;
@@ -344,12 +401,18 @@ function sensors(kit) {
     const kx = kevin[0]+(earl[0]-kevin[0])*turn, kz = kevin[1]+(earl[1]-kevin[1])*turn;
     for (const u of units) {
       // The camera faces local -Z, like the carts.
-      const aim = Math.atan2(u.x-kx, u.z-kz);
-      u.head.rotation.set(-.2, u.home + (aim-u.home)*(s.swivel ?? 0), 0, "YXZ");
+      const aim = Math.atan2(u.x-kx, u.z-kz) - u.home;
+      const swivel = s.swivel ?? 0;
+      const yaw = u.home + Math.atan2(Math.sin(aim), Math.cos(aim))*swivel;
+      const pitch = Math.atan2(1-u.head.position.y*u.root.scale.y, Math.hypot(u.x-kx,u.z-kz));
+      u.head.rotation.set(T.MathUtils.lerp(-.2, pitch, swivel), yaw, 0, "YXZ");
       glow(u.lamp, red ? 0xff2211 : 0x22ff77, red ? 1.2 + 2.2*s.alarm : 1.1);
       u.lamp.material.color.setHex(red ? 0xff3a28 : 0x35ff8a);
-      from.set(u.x, 1.95, u.z);
-      to.set(kx, 1.0, kz);
+      // The beam leaves the glass and sweeps with the housing, including
+      // the overshoot when the operator sets off his own alarm.
+      u.head.localToWorld(from.set(0, -.01, -.61));
+      const length = Math.hypot(u.x-kx, u.z-kz, u.head.position.y*u.root.scale.y-1);
+      u.head.localToWorld(to.set(0, -.01, -length/u.root.scale.y));
       u.beam.position.copy(from);
       u.beam.lookAt(to);
       u.beam.scale.set(1, 1, from.distanceTo(to));
@@ -472,16 +535,17 @@ function disguise(kit, cast, id) {
     return pivot;
   }
   const backup = pair(true);
-  // Greg is still wearing the replacement at the checkpoint.
-  if (id === "lockdown") return { pose() {} };
+  // Once he swaps, Greg wears the handlebar through the arrest and verdict.
+  const lip = s => .094 + .03*(s.gregSpeech ?? 0);
+  if (id !== "stakeout") return { pose(s) { backup.position.y = lip(s); } };
   const original = pair(false);
   return { pose(s) {
     const { drop, swap } = s;
     original.visible = drop < 1;
-    original.position.set(.065*drop, .062 - .55*drop*drop, -1.09 - .11*drop);
+    original.position.set(.065*drop, lip(s) - .55*drop*drop, -1.09 - .11*drop);
     original.rotation.z = s.still ? 0 : -.95*drop;
     backup.visible = swap > 0;
-    backup.position.set(0, .062 - .51*(1-swap), -1.09 - .11*(1-swap));
+    backup.position.set(0, lip(s) - .51*(1-swap), -1.09 - .11*(1-swap));
     backup.rotation.z = s.still ? 0 : .32*(1-swap);
   } };
 }
@@ -652,8 +716,9 @@ function evidence(kit, cast, id) {
   const stand = group(world, x, 0, z);
   disc(stand, .03, .34, .06, ink);
   disc(stand, .95, .03, 1.84, steel);
-  pipe(stand, [[0, 1.86, 0], [0, 2.02, .06], [0, 2.02, .2], [0, 1.94, .27]], .025, steel);
+  pipe(stand, [[0, 1.86, 0], [0, 2.02, .06], [0, 2.02, .2], [0, 1.89, .27]], .025, steel);
   const bag = group(stand, 0, 1.92, .27);
+  pad(bag, 0, -.015, 0, .13, .115, .085, .012, ink);
   const peel = createGaryPeel();
   own(peel.geometry);
   own(peel.material);
@@ -662,8 +727,12 @@ function evidence(kit, cast, id) {
   peel.rotation.set(1.15, .3, 0);
   bag.add(peel);
   const film = pad(bag, 0, -.46, 0, .82, .76, .15, .05, 0xcfeaff);
-  Object.assign(film.material, { transparent:true, opacity:.2, roughness:.08, metalness:.1, depthWrite:false });
+  Object.assign(film.material, { transparent:true, opacity:.29, roughness:.08, metalness:.1, depthWrite:false });
   film.userData.noShadow = true;
+  for (const side of [-1, 1]) {
+    pad(bag, side*.4, -.45, .055, .018, .75, .02, .006, 0x97b7cf);
+  }
+  pad(bag, 0, -.824, .055, .81, .024, .02, .005, 0x97b7cf);
   pad(bag, 0, -.05, 0, .84, .09, .05, .015, 0xd8232f);
   plaque(kit, bag, 0, -.77, .084, .7, .17, ["EVIDENCE  B"], "#fff7e6", "#b3202b", 0, .14);
   return { pose(s) { bag.rotation.z = s.still ? 0 : .025*Math.sin(s.t*1.6); } };
@@ -671,7 +740,7 @@ function evidence(kit, cast, id) {
 
 /** A photocopier, warm from use. */
 function copier(kit) {
-  const { world, group, box } = kit, { pad, pin, steel, ink } = produceHardware(kit);
+  const { world, group, box, own } = kit, { pad, pin, steel, ink } = produceHardware(kit);
   const root = group(world, 3.75, 0, -2.25);
   root.rotation.y = -.5;
   stock(kit, "printer", model => {
@@ -690,8 +759,11 @@ function copier(kit) {
     for (const y of [.24, .52]) { pad(root, 0, y, .486, 1.12, .24, .02, .01, 0xb4bfcc); pad(root, 0, y+.07, .505, .34, .035, .03, .01, ink); }
   });
   pad(root, 0, 1.09, 0, 1.34, .09, 1, .03, 0xe6ebf0);
-  const glass = box(root, -.1, 1.139, 0, .92, .012, .7, 0x1c2b33);
-  const bar = glow(box(root, -.5, 1.15, 0, .07, .014, .7, 0xe9ffff), 0xbdf6ff, 0);
+  box(root, -.1, 1.139, 0, .92, .012, .7, 0x1c2b33);
+  // The master lies on the glass. The scan strip shines through the paper.
+  const master = box(root, -.1, 1.147, 0, .68, .004, .52, 0xddd7c6);
+  master.rotation.y = -.07;
+  const bar = glow(box(root, -.5, 1.15, 0, .07, .004, .7, 0xe9ffff), 0xbdf6ff, 0);
   const lid = group(root, 0, 1.15, -.46);
   pad(lid, 0, .03, .46, 1.24, .06, .92, .02, 0xb9c3ce);
   lid.rotation.x = -.62;
@@ -699,21 +771,40 @@ function copier(kit) {
   pin(root, .56, 1.2, .3, .03, .02, 0x3dff9a, "x");
   const slot = group(root, -.66, .8, .05);
   pad(slot, -.2, -.05, 0, .42, .03, .62, .01, steel);
-  const page = group(slot, 0, 0, 0);
-  plaque(kit, page, 0, 0, 0, .5, .38, ["EXIT LOG", "OUT  0"], "#fffdf4", "#1c2a44", 0, .1).rotation.set(-Math.PI/2, 0, -Math.PI/2, "YXZ");
+  const print = lettering(sheet(800, 620, (g, w, h) => {
+    g.fillStyle = "#fff8e3";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#1c2a44";
+    g.lineWidth = 10;
+    g.strokeRect(18, 18, w-36, h-36);
+    g.fillStyle = "#ab1c28";
+    g.fillRect(34, 34, w-68, 149);
+    g.fillStyle = "#fff8e3";
+    g.textAlign = "center";
+    g.font = "900 138px Arial, sans-serif";
+    g.fillText("WANTED", w/2, 156, w-84);
+    peelPrint(g, w/2, 354, 1.6);
+    g.fillStyle = "#1c2a44";
+    g.font = "900 78px Arial, sans-serif";
+    g.fillText("EXHIBIT B", w/2, 577);
+  }), own);
+  const page = box(slot, 0, 0, 0, .52, .4, 1, 0xffffff, own(new T.PlaneGeometry()));
+  page.material.map = print;
+  page.rotation.set(-Math.PI/2, 0, -Math.PI/2, "YXZ");
   const light = new T.PointLight(0xc6f8ff, 0, 4);
   light.position.set(0, 1.5, 0);
   root.add(light);
-  void glass;
   return { pose(s) {
     const k = s.copy ?? 0, on = k > 0 && k < 1 ? 1 : 0;
     // Out, then back, like every copier ever made.
     bar.position.x = -.5 + .82*(k < .5 ? k*2 : 2-k*2);
     bar.material.emissiveIntensity = 3.2*on;
-    light.intensity = 9*on;
+    light.intensity = s.calm ? 0 : 2*on;
     light.position.x = bar.position.x;
-    page.position.x = .3 - .5*(s.page ?? 0);
-    page.visible = (s.page ?? 0) > 0;
+    const feed = s.page ?? 0;
+    page.position.x = .22 - .43*feed;
+    page.position.y = -.032*feed;
+    page.visible = feed > 0;
   } };
 }
 
@@ -766,12 +857,36 @@ function night(kit, cast) {
   holder.scale.setScalar(.79);
   holder.position.y = 1.26*.79 - 1;
   holder.add(rig.group);
+  const { disc, pad, steel, ink, brass } = produceHardware(kit);
+  const [left, right, hub] = rig.group.children;
+  // Keep the sliding mast behind the surveillance monitor at every height.
+  hub.position.z = .49;
+  const base = kit.group(rig.group, 0, 0, hub.position.z);
+  disc(base, .69, .19, .75, ink);
+  disc(base, 1.06, .2, .065, brass);
+  const piston = disc(base, 1.05, .102, 1, steel);
+  disc(hub, -.13, .14, .1, ink);
+  // The two plates ride on the same frame even after the lights buckle.
+  const links = [left, right].map((plate, i) => {
+    const side = i ? 1 : -1;
+    const socket = new T.Vector3();
+    pad(plate, -side*.085, -.16, 0, .11, .16, 1.28, .025, steel);
+    const front = strut(kit, rig.group, side*.57, .14, -.43, .053);
+    const rear = strut(kit, rig.group, side*.57, .14, .55, .053);
+    return () => {
+      front(socket.set(-side*.1, -.16, -.48).applyQuaternion(plate.quaternion).add(plate.position));
+      rear(socket.set(-side*.1, -.16, .5).applyQuaternion(plate.quaternion).add(plate.position));
+    };
+  });
   // Painted letters over the stencil, sharp enough for the close shot.
   rig.group.children.slice(0, 2).forEach((plate, i) => plaque(kit, plate, i ? .128 : -.128, .13, 0, 1.6, .32,
     ["CODE BROWN"], "#101d3b", "#f4ecd2", i ? Math.PI/2 : -Math.PI/2, .2));
   return { pose(s) {
     rig.pose(s.open ?? 0, s.still ? .4 : .4 + 5*(s.spin ?? 0));
     rig.group.rotation.z = -.16*(s.sag ?? 0);
+    piston.scale.y = hub.position.y-1.05;
+    piston.position.y = (1.05+hub.position.y)*.5;
+    for (const adjust of links) adjust();
   } };
 }
 
