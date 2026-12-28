@@ -13,14 +13,16 @@ const labels = (name) => [...page.querySelectorAll(`#cr-commandlist .cr-cmd[data
   .map((el) => el.textContent);
 
 describe("menu pages", () => {
-  it("keeps the main menu to six destinations", () => {
-    expect(labels("home")).toEqual(["CAMPAIGN", "SOLO", "ONLINE", "CUSTOMIZE", "SETTINGS", "QUIT"]);
+  it("shares one How to Play command between Home and Solo", () => {
+    expect(page.querySelectorAll('[data-cmd="howto"]')).toHaveLength(1);
+    expect(labels("home")).toEqual(["CAMPAIGN", "SOLO", "ONLINE", "CUSTOMIZE", "HOW TO PLAY", "SETTINGS", "QUIT"]);
     expect(labels("solo")).toEqual(["PLAY", "HOW TO PLAY", "BACK"]);
     expect(labels("online")).toEqual(["QUICKPLAY", "FRIENDS", "BACK"]);
   });
 
   it("starts with only the main menu on screen", () => {
-    for (const el of page.querySelectorAll("#cr-commandlist [data-page]:not([data-page=home])")) {
+    expect(page.querySelector('[data-cmd="howto"]').hasAttribute("hidden")).toBe(false);
+    for (const el of page.querySelectorAll("#cr-commandlist [data-page]:not([data-page~=home])")) {
       expect(el.hasAttribute("hidden"), el.id || el.dataset.cmd).toBe(true);
     }
     // The web build never shows Quit. The desktop build reveals it.

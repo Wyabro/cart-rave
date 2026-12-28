@@ -355,19 +355,6 @@
               <span class="cr-btn-label">CUSTOMIZE</span>
             </span>
           </button>
-          <button class="cr-btn cr-cmd" data-action="settings" data-cmd="settings" data-page="home" type="button">
-            <span class="cr-btn-inner">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-              <span class="cr-btn-label">SETTINGS</span>
-            </span>
-          </button>
-          <button class="cr-btn cr-cmd" id="cr-quit" data-cmd="quit" data-page="home" hidden type="button">
-            <span class="cr-btn-inner">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>
-              <span class="cr-btn-label">QUIT</span>
-            </span>
-          </button>
-
           <button class="cr-btn cr-cmd" id="cr-solo" data-action="solo" data-cmd="solo" data-page="solo" hidden type="button">
             <span class="cr-btn-inner"><span class="cr-btn-label">PLAY</span></span>
           </button>
@@ -440,10 +427,22 @@
             <p class="cr-join-error" id="cr-join-error" role="alert" hidden>BAD CODE · TRY AGAIN</p>
           </div>
 
-          <button class="cr-btn cr-cmd" data-action="howto" data-cmd="howto" data-page="solo" hidden type="button">
+          <button class="cr-btn cr-cmd" data-action="howto" data-cmd="howto" data-page="home solo" type="button">
             <span class="cr-btn-inner">
               <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.1"/></svg>
               <span class="cr-btn-label">HOW TO PLAY</span>
+            </span>
+          </button>
+          <button class="cr-btn cr-cmd" data-action="settings" data-cmd="settings" data-page="home" type="button">
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+              <span class="cr-btn-label">SETTINGS</span>
+            </span>
+          </button>
+          <button class="cr-btn cr-cmd" id="cr-quit" data-cmd="quit" data-page="home" hidden type="button">
+            <span class="cr-btn-inner">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>
+              <span class="cr-btn-label">QUIT</span>
             </span>
           </button>
           <button class="cr-btn cr-cmd" data-action="back" data-cmd="back" data-page="solo online" hidden type="button">

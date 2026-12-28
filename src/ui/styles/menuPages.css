@@ -21,13 +21,13 @@ html:root #cr-root {
       &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--ink) !important; outline-offset:3px }
       &:hover { background:var(--ink); color:var(--on-action) }
     }
-    [data-cmd=howto] { margin-top:1.4vh }
     .cr-cmd-playing {
       margin-left:auto; white-space:normal;
       font-size:clamp(10px,1.2vw,15px); letter-spacing:0; text-wrap:balance; text-align:right;
     }
     .cr-setup { background:#09091073 }
   }
+  &[data-menu-page=solo] [data-cmd=howto],
   &[data-menu-page=online] [data-cmd=back] { margin-top:1.4vh }
 
   .cr-step {
