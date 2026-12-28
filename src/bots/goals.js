@@ -455,7 +455,8 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
       ? { x: 0, z: 0 } : clampAiTargetAwayFromHazards(zone.nextX, zone.nextZ, cautious);
     return { ...next, aiDriveIntent: distance <= radiusM ? "patrol" : "chase", preview: true };
   }
-  if (distance > radiusM * AI_ZONE_HOLD_FRACTION) {
+  const holdRadius = radiusM * AI_ZONE_HOLD_FRACTION;
+  if (distance > holdRadius) {
     if (podium) return { x: 0, z: 0, aiDriveIntent: "chase" };
     return { ...clampAiTargetAwayFromHazards(zone.zoneX, zone.zoneZ, cautious), aiDriveIntent: "chase" };
   }
@@ -475,8 +476,15 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
     if (!op) continue;
     const dzx = op.x - zone.zoneX;
     const dzz = op.z - zone.zoneZ;
-    if (dzx * dzx + dzz * dzz > nearZone * nearZone) continue;
+    const centerD2 = dzx * dzx + dzz * dzz;
     const d2 = (op.x - fromPos.x) ** 2 + (op.z - fromPos.z) ** 2;
+    if (centerD2 > nearZone * nearZone) {
+      // A defender can stop farther from center than it normally defends.
+      // Contest a slow neighbor sharing that same space, even in a 1v1.
+      if (centerD2 > holdRadius * holdRadius || d2 > holdRadius * holdRadius) continue;
+      const v = other.body.linvel?.();
+      if (!v || Math.hypot(v.x, v.z) > ZONE_CROWD_SPEED) continue;
+    }
     if (d2 < bestD2) {
       bestD2 = d2;
       best = op;

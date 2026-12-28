@@ -229,6 +229,44 @@ describe("Blue Light crowded ring", () => {
     return { axis, zone, human, runner, guard };
   }
 
+  it.each([["Storerooms", store], ["Night Shift", roof]])(
+    "drives at a lone rival sharing the inner ring on Easy in %s", (_, hazards) => {
+      setActiveAiDifficulty("easy");
+      const { axis, human, runner, guard } = group(hazards);
+      guard.m.z = 15;
+      runner.m.z = 0;
+      human.m.x = runner.m.x;
+      human.m.z = -RADIUS / 2;
+      for (let now = 1000; now < 2000; now += 50) {
+        const move = axis(now);
+        advanceMotion(runner.m, move.forward, move.turn, false);
+        // Stop at bumper contact. The prediction model omits collisions.
+        if (runner.m.z - human.m.z <= CONFIG.cart.size.z) break;
+      }
+      expect(runner.m.z - human.m.z).toBeLessThanOrEqual(CONFIG.cart.size.z);
+      expect(Math.abs(runner.m.x - human.m.x)).toBeLessThan(CONFIG.cart.size.x / 2);
+      expect(-runner.m.vz).toBeGreaterThan(CONFIG.ramming.minSpeed);
+      expect(runner.aiTarget).toMatchObject({ defending: true, targetSlot: 0 });
+      expect(runner.aiRunUpUntilMs).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ["a fast arrival", -4, 9, 0],
+    ["a cart near the rim", -7, 0, 0],
+    ["a cart across the ring", -4, 0, 3],
+  ])("keeps the Easy hold against %s", (_, z, speed, startZ) => {
+    setActiveAiDifficulty("easy");
+    const { axis, human, runner, guard } = group(store);
+    guard.m.z = 15;
+    runner.m.z = startZ;
+    human.m.x = runner.m.x;
+    human.m.z = z;
+    human.m.vz = speed;
+    axis(1000);
+    expect(runner.aiTarget.zoneHold).toBe(true);
+  });
+
   it.each([["easy", store], ["medium", roof], ["hard", null]])(
     "backs well outside and returns through the group on %s", (difficulty, hazards) => {
       setActiveAiDifficulty(difficulty);
