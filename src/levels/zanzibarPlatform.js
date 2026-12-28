@@ -3674,6 +3674,13 @@ function buildSeascape(scene, circumR, booth) {
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_Y;
+  // Surface FX follows the same animated clock (including host offset)
+  // without importing the lazy arena into the main bundle.
+  water.name = "sundialOcean";
+  Object.assign(water.userData, {
+    time: () => oceanUniforms.uOceanTime.value, lift: sundialWaveLift,
+    sunDir, waterY: WATER_Y, pileRadius: circumR - 1.8,
+  });
   group.add(water);
   ownedGeometries.push(waterGeo);
   ownedMaterials.push(waterMat);
