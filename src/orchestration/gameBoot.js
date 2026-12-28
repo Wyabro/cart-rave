@@ -1788,13 +1788,12 @@ export function bootGameSystems(ctx) {
     onBoostRelease,
     onBoostCancel,
     onHopLand,
-    onAcLauncherFired: (launcherId, firedCart) => {
+    onAcLauncherFired: (_launcherId, firedCart) => {
       const isLocal = firedCart === localCartForConnIdBound();
       AudioManager.playSfx("ventWhoosh", undefined, {
         volume: isLocal ? 0.85 : 0.42,
         rate: 0.94 + Math.random() * 0.14,
       });
-      level.triggerLauncherPulse?.(launcherId);
       if (isLocal) triggerLocalRamShake(0.28, false);
     },
     triggerSpillNetcode,

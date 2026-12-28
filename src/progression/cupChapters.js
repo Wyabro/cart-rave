@@ -10,8 +10,8 @@ export const PRODUCE_PROBLEMS = /** @type {const} */ ([
 ]);
 // Three nights at home. The other two follow the red vehicle.
 // Lockdown moves the light four times and adds two corners of the roof
-// that the first Blue Light match never uses. Each spot clears the stages, vents and edge.
-const LOCKDOWN_PATROL = /** @type {const} */ ([[0, 17.4], [-23, -17], [0, -17.4], [23, 17], [0, 17.4]]);
+// that the first Blue Light match never uses. Each spot clears the banks, fan and edge.
+const LOCKDOWN_PATROL = /** @type {const} */ ([[0, 17.4], [-16, -27], [0, -17.4], [16, 27], [0, 17.4]]);
 export const UNAUTHORIZED_BREAK = /** @type {const} */ ([
   { levelId: "rooftop", rules: "classic" },
   { levelId: "rooftop", rules: "blueLightSpecial" },

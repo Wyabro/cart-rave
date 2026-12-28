@@ -1,6 +1,7 @@
 // nightShiftVisuals.js — deterministic, visual-only architecture for Night Shift.
 
 import * as THREE from "three";
+import { createNightShiftFanVisual } from "./nightShiftFanVisual.js";
 import { facadeLayout } from "./nightShiftFacades.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -1070,101 +1071,6 @@ function addNightShiftTowerRim(hardware, lights, halfExtent) {
   }
 }
 
-const AC_UPDRAFT_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  varying vec3 vNormalDir;
-  varying vec3 vViewDir;
-  varying vec3 vTint;
-  void main() {
-    vUv = uv;
-    #ifdef USE_INSTANCING_COLOR
-      vTint = instanceColor;
-    #else
-      vTint = vec3(1.0);
-    #endif
-    vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    vec4 mvPos = viewMatrix * worldPos;
-    vNormalDir = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-    vViewDir = normalize(cameraPosition - worldPos.xyz);
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const AC_UPDRAFT_FRAGMENT = /* glsl */ `
-  uniform float uTime;
-  varying vec2 vUv;
-  varying vec3 vNormalDir;
-  varying vec3 vViewDir;
-  varying vec3 vTint;
-  void main() {
-    float vertical = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
-    float angle = vUv.x * 6.2831853;
-    float wispA = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 5.2 + sin(angle * 3.0) * 1.4);
-    float wispB = 0.5 + 0.5 * sin(vUv.y * 23.0 - uTime * 7.8 + cos(angle * 5.0) * 1.1);
-    float streak = pow(wispA * 0.65 + wispB * 0.35, 1.7);
-    float fresnel = pow(1.0 - abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.35);
-    float alpha = vertical * (0.14 + 0.28 * streak) * (0.45 + 0.55 * fresnel);
-    gl_FragColor = vec4(vTint * (0.72 + 0.45 * streak), alpha * 0.36);
-    // * Instance tints are linear from setColorAt; without this the plume renders ~57% too dark.
-    #include <colorspace_fragment>
-  }
-`;
-
-const STAGE_LED_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  varying vec3 vColor;
-  void main() {
-    vUv = uv;
-    #ifdef USE_INSTANCING_COLOR
-      vColor = instanceColor;
-    #else
-      vColor = vec3(0.25, 0.85, 0.92);
-    #endif
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-  }
-`;
-
-const STAGE_LED_FRAGMENT = /* glsl */ `
-  varying vec2 vUv;
-  varying vec3 vColor;
-  void main() {
-    // Touring concert LED floor panel: dark anodized outer frame, corner lock-screw recesses,
-    // high-contrast 4x4 sub-cell matrix with crisp black mullions and focused diode cores.
-    vec2 edge = min(vUv, 1.0 - vUv);
-    float minEdge = min(edge.x, edge.y);
-    float outerFrame = smoothstep(0.055, 0.095, minEdge);
-    float innerGroove = smoothstep(0.032, 0.055, minEdge) * (1.0 - outerFrame);
-
-    vec2 subUv = fract(vUv * 4.0);
-    vec2 subEdge = min(subUv, 1.0 - subUv);
-    float cellMask = smoothstep(0.11, 0.19, min(subEdge.x, subEdge.y));
-    float dCenter = length(subUv - vec2(0.5));
-    float cellGlow = 1.0 - smoothstep(0.10, 0.44, dCenter);
-    float diodeHotspot = 1.0 - smoothstep(0.03, 0.16, dCenter);
-
-    // Subtle 2x2 micro-pitch grid inside each sub-cell so tiles read as real LED arrays up close.
-    vec2 microUv = fract(subUv * 2.0);
-    vec2 microEdge = min(microUv, 1.0 - microUv);
-    float microMask = 0.78 + 0.22 * smoothstep(0.06, 0.16, min(microEdge.x, microEdge.y));
-
-    // Corner fastener pins in the outer metal bezel.
-    vec2 cornerPos = abs(vUv - vec2(0.5)) - vec2(0.455);
-    float fastener = (1.0 - smoothstep(0.012, 0.024, length(cornerPos))) * (1.0 - outerFrame);
-
-    vec3 bezel = vec3(0.018, 0.025, 0.042);
-    vec3 grooveCol = vec3(0.055, 0.072, 0.105);
-    vec3 led = vColor * (0.34 + 0.56 * cellGlow + 0.38 * diodeHotspot) * microMask;
-    vec3 col = mix(bezel, led, outerFrame * cellMask)
-      + grooveCol * innerGroove * 0.85
-      + vColor * innerGroove * 0.28
-      + vec3(0.24, 0.30, 0.38) * fastener;
-    float alpha = mix(0.76, 0.92, outerFrame * cellMask);
-    gl_FragColor = vec4(col, alpha);
-    // * Instance tints are linear from setColorAt; without this the panel renders too dark.
-    #include <colorspace_fragment>
-  }
-`;
-
 const CLUB_WASH_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -1188,15 +1094,14 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    // Anchor washes to the actual Side A (west, cyan) & Side B (east, violet) stage aprons
-    // plus the north/south lanes so lighting feels physically motivated.
-    vec2 westStage = vec2(0.24 + 0.04 * sin(uTime * 0.36), 0.50 + 0.08 * cos(uTime * 0.31));
-    vec2 eastStage = vec2(0.76 + 0.04 * cos(uTime * 0.34), 0.50 + 0.08 * sin(uTime * 0.33));
+    // Light the bank approaches and the open north/south lanes.
+    vec2 westBank = vec2(0.24 + 0.04 * sin(uTime * 0.36), 0.50 + 0.08 * cos(uTime * 0.31));
+    vec2 eastBank = vec2(0.76 + 0.04 * cos(uTime * 0.34), 0.50 + 0.08 * sin(uTime * 0.33));
     vec2 northLane = vec2(0.50 + 0.09 * sin(uTime * 0.28 + 1.2), 0.28 + 0.04 * cos(uTime * 0.41));
     vec2 southLane = vec2(0.50 + 0.09 * cos(uTime * 0.31 + 2.4), 0.72 + 0.04 * sin(uTime * 0.39));
 
-    float bWest = goboPool(vUv, westStage, 0.19, uTime * 0.25);
-    float bEast = goboPool(vUv, eastStage, 0.19, -uTime * 0.22);
+    float bWest = goboPool(vUv, westBank, 0.19, uTime * 0.25);
+    float bEast = goboPool(vUv, eastBank, 0.19, -uTime * 0.22);
     float bNorth = goboPool(vUv, northLane, 0.15, uTime * 0.19);
     float bSouth = goboPool(vUv, southLane, 0.15, -uTime * 0.21);
 
@@ -1222,11 +1127,6 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
 `;
 
 const ROOF_MARKING_PAINT = 0xa59c85;
-const STAGE_LANE_OFFSET = 3.02;
-
-function stageLaneColor(x) {
-  return x < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
-}
 
 /** Draw an open chevron with its point in the supplied direction. */
 function addRoofChevron(parts, x, y, z, dx, dz, color, scale = 1) {
@@ -1238,159 +1138,70 @@ function addRoofChevron(parts, x, y, z, dx, dz, color, scale = 1) {
   }
 }
 
-function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
-  const segments = ramp.heights.length - 1;
-  const run = ramp.crestZ - ramp.toeZ;
-  const toeZ = ramp.toeZ + run * startSegment / segments;
-  const stripeRun = ramp.crestZ - toeZ;
-  const stripeSegments = segments - startSegment;
-  const geometry = new THREE.BoxGeometry(0.13, 0.012, Math.abs(stripeRun), 1, 1, stripeSegments);
-  const positions = geometry.getAttribute("position");
-  for (let i = 0; i < positions.count; i++) {
-    const index = startSegment + Math.round((positions.getZ(i) / stripeRun + 0.5) * stripeSegments);
-    positions.setY(i, positions.getY(i) + ramp.heights[index]);
+// Compress the intake, spinning blades and steel guard into the top ten
+// centimetres of the solid roof. The fan has no step or gameplay collider.
+function addFanGuard(parts, fan) {
+  const radius = fan.halfWidth;
+  const steel = 0x667789;
+  const dark = 0x172334;
+  function band(inner, outer, height, color) {
+    const geometry = inner === 0
+      ? new THREE.CircleGeometry(outer, 96)
+      : new THREE.RingGeometry(inner, outer, 96);
+    geometry.rotateX(-Math.PI / 2).translate(fan.x, fan.surfaceY + height, fan.z);
+    parts.push(colorGeometry(geometry, color));
   }
-  geometry.translate(x, 0.023, (toeZ + ramp.crestZ) / 2);
-  geometry.computeVertexNormals();
-  parts.push(colorGeometry(geometry, color));
+  band(0, radius, .036, 0x061020);
+  band(radius - .6, radius, .060, dark);
+  band(radius - .60, radius - .44, .068, steel);
+  band(0, .83, .085, dark);
+  band(0, .55, .090, steel);
+  for (let i = 1; i <= 8; i++) {
+    const r = .55 + i * .49;
+    band(r - .027, r + .027, .080, 0x506274);
+  }
+  for (let i = 0; i < 48; i++) {
+    const angle = i * Math.PI / 24;
+    const x = Math.cos(angle), z = -Math.sin(angle);
+    const accent = i % 6 === 0;
+    const panel = (r, y, length, width, color, skew = 0) =>
+      addPaintedBox(parts, length, .012, width, fan.x + r * x, fan.surfaceY + y,
+        fan.z + r * z, color, angle + skew);
+    // Alternating lock plates and diagonal yellow paint around the rim.
+    if (accent) {
+      panel(radius - .35, .070, .18, .30, steel);
+      panel(radius - .35, .084, .09, .09, dark);
+    } else {
+      panel(radius - .35, .070, .16, .26, 0xffb635, -.34);
+    }
+    if (i % 3 === 0) {
+      panel(radius / 2 + .12, .087, radius - 1.26, accent ? .135 : .065, accent ? steel : dark);
+    }
+  }
 }
 
 /**
- * Detail shared by both graphics tiers. Hardware hugs existing prop faces and stage
- * plinths. Wayfinding is painted into the deck or onto the AC grilles. Animated EQ bars,
- * turbine rotors, stage floor tiles, club washes, party motes, and High/Med updraft shimmer
- * run deterministically in `update(timeMs)`.
+ * Shared trim and animated fan. The fan follows the round clock independently of scenery.
  * @param {THREE.Group} root
  * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout
- * @param {number} stageTop
- * @param {number} plinthHeight
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
  * @param {{ webgl?: boolean, reducedMotion?: boolean, hardwareMetal?: THREE.MeshStandardMaterial, rotor?: { geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, dispose: () => void } }} [options]
  */
-export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}, equipment = null) {
+export function createNightShiftArenaFinish(root, layout, spawnPlatforms, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
   );
   const hardware = [];
   const lights = [];
-  const eqSpecs = [];
   const steel = 0x778698;
-  const dark = 0x202635;
-  const route = 0xffbb4f;
-  const vertical = 0xf458db;
-
-  // Quiet warm paint marks the safe side of the roof edge. Color is reserved
-  // for stage access and the two kinds of launcher.
   const mainRoof = layout.mainRoofs[0];
   addNightShiftMarquee(hardware, lights);
   addNightShiftTowerRim(hardware, lights, mainRoof.width / 2);
-  for (const axis of ["x", "z"]) {
-    const edge = (axis === "x" ? mainRoof.width : mainRoof.depth) / 2 - 0.85;
-    for (const side of [-1, 1]) {
-      for (const run of [-25, -19, -13, -7, 7, 13, 19, 25]) {
-        addPaintedBox(hardware, 3.6, 0.012, 0.18,
-          axis === "x" ? side * edge : run, 0.020, axis === "z" ? side * edge : run,
-          ROOF_MARKING_PAINT, axis === "x" ? Math.PI / 2 : 0);
-      }
-    }
-  }
-
-  // Each ramp has a matched pair of lines that follow its actual curvature.
-  // Carry those lines onto the stage, with a gap through the vent zone.
-  for (const ramp of layout.stageRamps) {
-    const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
-    const accent = stageLaneColor(ramp.x);
-    for (const side of [-1, 1]) {
-      const x = ramp.x + side * STAGE_LANE_OFFSET;
-      addRampLaneStripe(lights, ramp, x, accent, side === uphill ? 0 : ramp.sideEntry.endSegment);
-      addPaintedBox(lights, 0.13, 0.012, 3.8, x, stageTop + 0.023, ramp.crestZ + uphill * 1.9, accent);
-      addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, -ramp.crestZ - uphill * 2.2, accent);
-    }
-    // Leave the bank perimeter clear so the membrane flows into the roof.
-    const bendZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-    const bankRadius = ramp.halfWidth + ramp.sideEntry.width;
-    addRoofChevron(hardware, ramp.x - uphill * (bankRadius + 1.24), 0.025, bendZ,
-      uphill, 0, ROOF_MARKING_PAINT, 1.4);
-    for (const distance of [1.3, 3.2]) {
-      addRoofChevron(hardware, ramp.x, 0.025, ramp.toeZ - uphill * distance,
-        0, uphill, ROOF_MARKING_PAINT, 1.6);
-    }
-
-    // Flush steel transition plates at the ramp toe and crest (strictly < stageTop + 0.024).
-    const plateWidth = ramp.halfWidth * 2 - 0.16;
-    addPaintedBox(hardware, plateWidth, 0.012, 0.62, ramp.x, 0.014, ramp.toeZ - uphill * 0.24, 0x4b5b6c);
-    addPaintedBox(hardware, plateWidth, 0.012, 0.54, ramp.x, stageTop + 0.012, ramp.crestZ + uphill * 0.22, 0x4b5b6c);
-    for (const boltX of [-ramp.halfWidth + 0.55, -1.6, 1.6, ramp.halfWidth - 0.55]) {
-      addPaintedBox(hardware, 0.14, 0.014, 0.14, ramp.x + boltX, 0.017, ramp.toeZ - uphill * 0.24, 0x7d8f9f);
-      addPaintedBox(hardware, 0.14, 0.014, 0.14, ramp.x + boltX, stageTop + 0.015, ramp.crestZ + uphill * 0.22, 0x7d8f9f);
-    }
-
-    // Warn only along the raised edge beyond the driveable bank.
-    const segments = ramp.heights.length - 1;
-    const run = ramp.crestZ - ramp.toeZ;
-    const outerEdgeX = ramp.x + uphill * (ramp.halfWidth - 0.16);
-    for (let seg = 1; seg < segments; seg += 2) {
-      const z0 = ramp.toeZ + run * (seg / segments);
-      const z1 = ramp.toeZ + run * (Math.min(segments, seg + 1) / segments);
-      const y0 = ramp.heights[seg];
-      const y1 = ramp.heights[Math.min(segments, seg + 1)];
-      const segLen = Math.hypot(z1 - z0, y1 - y0);
-      const pitch = Math.atan2(y1 - y0, (z1 - z0) * uphill);
-      const dash = new THREE.BoxGeometry(0.18, 0.016, segLen * 0.78);
-      dash.rotateX(-pitch * uphill);
-      dash.translate(outerEdgeX, (y0 + y1) * 0.5 + 0.018, (z0 + z1) * 0.5);
-      hardware.push(colorGeometry(dash, seg % 4 === 1 ? 0xd9a84e : 0x394756));
-    }
-  }
-
-  // Center-deck visual anchor: weathered rooftop service/party ring + gaffer-taped cable mats
-  // linking SIDE A and SIDE B (strictly flush <= 0.020m, zero colliders).
-  const centerRingRadius = 7.4;
-  const centerRingSegments = 16;
-  for (let s = 0; s < centerRingSegments; s += 1) {
-    const a = (s / centerRingSegments) * Math.PI * 2;
-    const segLen = (2 * Math.PI * centerRingRadius) / centerRingSegments;
-    addPaintedBox(
-      hardware,
-      segLen * 0.86,
-      0.011,
-      0.24,
-      Math.sin(a) * centerRingRadius,
-      0.014,
-      Math.cos(a) * centerRingRadius,
-      s % 2 === 0 ? ROOF_MARKING_PAINT : 0x3b4a5b,
-      a,
-    );
-  }
-  // Inner hub plate + cardinal cross-ticks at (0, 0).
-  addPaintedBox(hardware, 1.8, 0.011, 1.8, 0, 0.014, 0, 0x263140, Math.PI / 4);
-  addPaintedBox(hardware, 1.2, 0.012, 1.2, 0, 0.016, 0, 0x49596b, Math.PI / 4);
-  for (const dir of [-1, 1]) {
-    addPaintedBox(hardware, 1.9, 0.011, 0.18, dir * 5.1, 0.014, 0, ROOF_MARKING_PAINT);
-    addPaintedBox(hardware, 0.18, 0.011, 1.9, 0, 0.014, dir * 5.1, ROOF_MARKING_PAINT);
-    // Gaffer-taped power cable mats connecting the center ring to SIDE A (west) and SIDE B (east).
-    const matX = dir * 12.1;
-    const accent = stageLaneColor(dir);
-    addPaintedBox(hardware, 8.6, 0.011, 0.68, matX, 0.014, 0, 0x1b222e);
-    for (const tapeX of [-3.2, -1.1, 1.1, 3.2]) {
-      addPaintedBox(hardware, 0.24, 0.012, 0.72, matX + tapeX, 0.016, 0, 0x627385);
-    }
-    addPaintedBox(lights, 7.8, 0.010, 0.055, matX, 0.018, 0.26, accent);
-    addPaintedBox(lights, 7.8, 0.010, 0.055, matX, 0.018, -0.26, accent);
-  }
-
-  // Put amber lead-in arrows before each corner launcher in the direction of flight.
-  for (const launcher of layout.acLaunchers) {
-    if (launcher.kind !== "route") continue;
-    const dx = launcher.targetX - launcher.x;
-    const dz = launcher.targetZ - launcher.z;
-    const distanceToDeck = Math.hypot(dx, dz);
-    const fx = dx / distanceToDeck;
-    const fz = dz / distanceToDeck;
-    for (const distance of [3.1, 4.7, 6.3]) {
-      addRoofChevron(lights, launcher.x - fx * distance, 0.026, launcher.z - fz * distance,
-        fx, fz, route);
+  for (const side of [-1, 1]) {
+    for (const run of [-25, -19, -13, -7, 7, 13, 19, 25]) {
+      addPaintedBox(hardware, 3.6, 0.012, 0.18, run, 0.020,
+        side * (mainRoof.depth / 2 - 0.85), ROOF_MARKING_PAINT);
     }
   }
 
@@ -1450,310 +1261,6 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
   }
 
-  for (const stage of layout.highRoofPlinths) {
-    const inward = -Math.sign(stage.x);
-    const faceX = stage.x + inward * (stage.width / 2 + 0.025);
-    const accent = stage.x < 0 ? 0x43cfd8 : 0xa979ff;
-    const panelY = plinthHeight * 0.5;
-    // Amber jambs mark the launcher-facing landing span without crossing the deck.
-    for (const side of [-1, 1]) {
-      const z = stage.z + side * 3.75;
-      addPaintedBox(hardware, 0.12, 0.62, 0.85, faceX, plinthHeight - 0.42, z, dark);
-      addPaintedBox(lights, 0.04, 0.14, 0.68, faceX + inward * 0.08, plinthHeight - 0.24, z, route);
-      addPaintedBox(lights, 0.04, 0.37, 0.14, faceX + inward * 0.08, plinthHeight - 0.46, z + side * 0.27, route);
-    }
-    addPaintedBox(hardware, 0.09, 1.19, 8.3, faceX, panelY, stage.z, dark);
-    for (const side of [-1, 1]) {
-      addPaintedBox(hardware, 0.115, 0.14, 8.65, faceX, panelY + side * 0.78, stage.z, 0x46525d);
-      addPaintedBox(hardware, 0.115, 1.62, 0.16, faceX, panelY, stage.z + side * 4.24, 0x46525d);
-      // Recessed vertical backlit acrylic channel framing the EQ bay.
-      addPaintedBox(hardware, 0.10, 1.46, 0.14, faceX, panelY, stage.z + side * 4.52, 0x161f2b);
-      addPaintedBox(lights, 0.036, 1.24, 0.045, faceX + inward * 0.055, panelY, stage.z + side * 4.52, accent);
-    }
-    // Lower touring base kick-plate & recessed amplifier vents beneath the EQ frame.
-    addPaintedBox(hardware, 0.11, 0.34, 9.4, faceX, 0.20, stage.z, 0x263140);
-    for (const ventZ of [-2.8, 0, 2.8]) {
-      addPaintedBox(hardware, 0.125, 0.18, 2.1, faceX, 0.21, stage.z + ventZ, 0x101620);
-      addPaintedBox(hardware, 0.132, 0.035, 1.95, faceX, 0.21, stage.z + ventZ, 0x4b5968);
-    }
-    addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY - 0.65, stage.z, accent);
-    addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY + 0.65, stage.z, accent);
-    // Outer (cliff-facing) stage plinth service fascia: ballast ribs, cable box, and accent trim.
-    const backFaceX = stage.x - inward * (stage.width / 2 + 0.025);
-    // Keep the wall fixtures shallower than the corner bumpers. The three
-    // centre bays take fans and the two narrower ends house breaker panels.
-    const fitted = equipment?.vent || equipment?.panel;
-    addPaintedBox(hardware, fitted ? 0.036 : 0.09, 1.56, 9.2, backFaceX, plinthHeight * 0.54, stage.z, 0x161f2a);
-    if (fitted) {
-      const x = backFaceX - inward * 0.064;
-      const yaw = inward > 0 ? Math.PI : 0;
-      for (const z of [-2.4, 0, 2.4]) {
-        equipment.vent?.(x, panelY + 0.05, stage.z + z, 0.09, 1.35, 1.35, yaw);
-      }
-      for (const z of [-4.14, 4.14]) {
-        equipment.panel?.(x, panelY + 0.05, stage.z + z, 0.09, 1.34, 0.73, yaw);
-      }
-    }
-    addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, plinthHeight * 0.84, stage.z, 0x566472);
-    addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, 0.24, stage.z, 0x3b4856);
-    for (const ribZ of [-3.6, -1.2, 1.2, 3.6]) {
-      addPaintedBox(hardware, 0.13, plinthHeight - 0.45, 0.22, backFaceX, plinthHeight * 0.52, stage.z + ribZ, 0x455362);
-    }
-    addPaintedBox(lights, 0.04, 0.05, 7.6, backFaceX - inward * 0.045, plinthHeight * 0.78, stage.z, accent);
-    // Beveled structural corner bumper ribs on each raised stage plinth (strictly below deck top).
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const cx = stage.x + sx * (stage.width * 0.5 + 0.04);
-        const cz = stage.z + sz * (stage.depth * 0.5 + 0.04);
-        addPaintedBox(hardware, 0.28, plinthHeight - 0.14, 0.28, cx, plinthHeight * 0.5, cz, 0x3b4858);
-        for (const bandY of [0.32, plinthHeight * 0.52, plinthHeight - 0.34]) {
-          addPaintedBox(hardware, 0.34, 0.11, 0.34, cx, bandY, cz, 0x677988);
-        }
-      }
-    }
-    // Animated equalizers on the existing plinth face give the stages live club motion.
-    const columns = [2, 4, 3, 6, 8, 5, 7, 4, 2];
-    for (const [bankIndex, offset] of [-2.05, 2.05].entries()) {
-      for (const [colIndex, baseBars] of columns.entries()) {
-        const barZ = stage.z + offset + (colIndex - 4) * 0.31;
-        eqSpecs.push({
-          x: faceX + inward * 0.068,
-          baseY: panelY - 0.46,
-          z: barZ,
-          baseHeight: baseBars * 0.115,
-          // Mirror the spectrum across the two panels on each stage.
-          band: Math.round((bankIndex ? colIndex : 8 - colIndex) * 14 / 8),
-          channel: bankIndex * 3 + Math.floor((bankIndex ? colIndex : 8 - colIndex) / 3),
-          phase: colIndex * 0.72 + bankIndex * 2.1 + (stage.x < 0 ? 0 : 1.4),
-          accent,
-        });
-      }
-    }
-
-    const stageName = stage.x < 0 ? "SIDE A" : "SIDE B";
-    for (const face of [-1, 1]) {
-      const faceZ = stage.z + face * stage.depth / 2;
-      const front = (offset) => faceZ + face * offset;
-      const topRail = plinthHeight * 0.84;
-      const bottomRail = plinthHeight * 0.33;
-      addPaintedBox(hardware, stage.width - 0.38, 1.59, 0.053,
-        stage.x, plinthHeight * 0.585, front(0.031), 0x151d27);
-      addPaintedBox(hardware, stage.width - 0.16, 0.16, 0.091, stage.x, topRail, front(0.05), 0x5a656e);
-      addPaintedBox(hardware, stage.width - 0.16, 0.12, 0.091, stage.x, bottomRail, front(0.05), 0x3e4753);
-      // Heavy steel base kick-plate + recessed road-case tie-down latches along bottom of flank.
-      addPaintedBox(hardware, stage.width - 0.16, 0.28, 0.082, stage.x, 0.18, front(0.042), 0x283342);
-      for (const latchX of [-2.8, -1.65, 1.65, 2.8]) {
-        addPaintedBox(hardware, 0.24, 0.14, 0.095, stage.x + latchX, 0.18, front(0.052), 0x647585);
-      }
-      addPaintedBox(hardware, 2.64, 0.75, 0.044,
-        stage.x, plinthHeight * 0.58, front(0.068), 0x2f3b48);
-      addPaintedBox(hardware, 2.41, 0.51, 0.015,
-        stage.x, plinthHeight * 0.58, front(0.092), 0x15181e);
-      addNightShiftStencil(hardware, stageName, 0.063, stage.x, plinthHeight * 0.58, front(0.104), face);
-
-      for (const side of [-1, 1]) {
-        addPaintedBox(hardware, 0.18, 1.46, 0.083,
-          stage.x + side * 3.3, plinthHeight * 0.585, front(0.055), 0x56636d);
-        // Vertical backlit acrylic channel accent flanking the SIDE A / SIDE B nameplate.
-        addPaintedBox(hardware, 0.12, 0.94, 0.064,
-          stage.x + side * 1.48, plinthHeight * 0.58, front(0.056), 0x121924);
-        addPaintedBox(lights, 0.042, 0.78, 0.022,
-          stage.x + side * 1.48, plinthHeight * 0.58, front(0.088), accent);
-
-        // Recessed dual-18" touring subwoofer driver array with steel surround rings & dust caps.
-        const x = stage.x + side * 2.44;
-        const subY = plinthHeight * 0.55;
-        addPaintedBox(hardware, 1.56, 0.74, 0.032, x, subY, front(0.056), 0x0e131b);
-        for (const subOffset of [-0.38, 0.38]) {
-          const sx = x + subOffset;
-          for (const [radius, depthOffset, col] of [
-            [0.31, 0.072, 0x5a6a79],
-            [0.255, 0.082, 0x121822],
-            [0.105, 0.092, 0x3b4858],
-          ]) {
-            const cone = new THREE.CylinderGeometry(radius, radius, 0.022, 16);
-            cone.rotateX(Math.PI / 2).translate(sx, subY, front(depthOffset));
-            hardware.push(colorGeometry(cone, col));
-          }
-        }
-        // Protective touring grille crossbars across the subwoofer bay.
-        for (const row of [-1, 1]) {
-          addPaintedBox(hardware, 1.52, 0.032, 0.026, x, subY + row * 0.25, front(0.096), 0x4a5866);
-        }
-        for (const section of [-1, 0, 1]) {
-          addPaintedBox(lights, 0.42, 0.052, 0.014,
-            stage.x + side * 2.44 + section * 0.5, topRail - 0.145, front(0.083), accent);
-        }
-      }
-    }
-
-    // Flush touring stage-edge coping rails around the top perimeter (strictly < 3.43).
-    for (const side of [-1, 1]) {
-      const x = stage.x + side * (stage.width / 2 - 0.31);
-      addPaintedBox(hardware, 0.24, 0.014, stage.depth - 0.28, stage.x + side * (stage.width / 2 - 0.16), stageTop + 0.011, stage.z, 0x4d5c6c);
-      addPaintedBox(hardware, stage.width - 0.28, 0.014, 0.24, stage.x, stageTop + 0.011, stage.z + side * (stage.depth / 2 - 0.16), 0x4d5c6c);
-      addPaintedBox(lights, 0.063, 0.012, 7.5, x, stageTop + 0.018, stage.z, accent);
-      for (const end of [-1, 1]) {
-        // Corner tie-down plates + inner landing brackets framing the stage without covering its center.
-        addPaintedBox(hardware, 0.56, 0.016, 0.56,
-          stage.x + side * (stage.width / 2 - 0.36), stageTop + 0.013, stage.z + end * (stage.depth / 2 - 0.36), 0x67798a);
-        addPaintedBox(hardware, 1.24, 0.014, 0.12,
-          stage.x + side * 2.25, stageTop + 0.016, stage.z + end * 2.8, steel);
-        addPaintedBox(hardware, 0.12, 0.014, 1.24,
-          stage.x + side * 2.82, stageTop + 0.016, stage.z + end * 2.23, steel);
-      }
-    }
-  }
-
-  for (const prop of layout.propBoxes) {
-    const face = prop.x < 0 ? 1 : -1;
-    const frontZ = prop.z + face * (prop.depth / 2 + 0.024);
-    // Folded corner caps and rubbed edges follow the cabinet face.
-    for (const side of [-1, 1]) {
-      const x = prop.x + side * prop.width * 0.44;
-      for (const end of [-1, 1]) {
-        const y = prop.y + end * prop.height * 0.42;
-        addPaintedBox(hardware, prop.width * 0.12, 0.1, 0.08, x - side * 0.09, y, frontZ, steel);
-        addPaintedBox(hardware, 0.1, prop.height * 0.18, 0.075, x, y - end * prop.height * 0.08, frontZ, 0x4b5867);
-      }
-    }
-    if (prop.kind === "speaker") {
-      addPaintedBox(hardware, prop.width * 0.79, prop.height * 0.84, 0.05,
-        prop.x, prop.y, frontZ, dark);
-      for (const [offset, size] of [[-0.19, 0.26], [0.24, 0.15]]) {
-        const driverY = prop.y + prop.height * offset;
-        const radius = Math.min(prop.width, prop.height) * size;
-        for (const [scale, faceOffset, color] of [[1, 0.042, steel], [0.81, 0.063, 0x101421], [0.35, 0.082, 0x475263]]) {
-          const driver = new THREE.CylinderGeometry(radius * scale, radius * scale, 0.032, 18);
-          driver.rotateX(Math.PI / 2).translate(prop.x, driverY, frontZ + face * faceOffset);
-          hardware.push(colorGeometry(driver, color));
-        }
-      }
-      // Top rigging fly-bar, rubber bumpers, and recessed side carry handles.
-      const topY = prop.y + prop.height * 0.5;
-      addPaintedBox(hardware, prop.width * 0.86, 0.06, prop.depth * 0.72, prop.x, topY + 0.03, prop.z, 0x262e3a);
-      for (const side of [-1, 1]) {
-        const sideX = prop.x + side * (prop.width * 0.5 + 0.02);
-        addPaintedBox(hardware, 0.04, 0.44, 0.32, sideX, prop.y + 0.08, prop.z, dark);
-        addPaintedBox(hardware, 0.055, 0.06, 0.26, sideX, prop.y + 0.08, prop.z, steel);
-        addPaintedBox(hardware, 0.26, 0.10, prop.depth * 0.86, prop.x + side * (prop.width * 0.42), topY + 0.05, prop.z, 0x526170);
-      }
-      // 3-step clip-meter LED stack on the upper right baffle.
-      for (const [barIndex, barColor] of [0x3fe0a8, 0xf2ae5a, 0xff4c75].entries()) {
-        addPaintedBox(lights, 0.15, 0.052, 0.028,
-          prop.x + prop.width * 0.32, prop.y + prop.height * 0.25 + barIndex * 0.095,
-          frontZ + face * 0.035, barColor);
-      }
-    } else {
-      addPaintedBox(hardware, 1.49, 1.04, 0.035, prop.x, prop.y, frontZ, dark);
-      for (let louver = -3; louver <= 3; louver++) {
-        const blade = new THREE.BoxGeometry(1.39, 0.058, 0.10);
-        blade.rotateX(-0.32).translate(prop.x, prop.y + louver * 0.136, frontZ + face * 0.04);
-        hardware.push(colorGeometry(blade, louver === 2 ? 0x9b9889 : steel));
-      }
-      // Top condenser fan shroud + guard crossbars and side service disconnect box.
-      const topY = prop.y + prop.height * 0.5;
-      const shroud = new THREE.CylinderGeometry(0.56, 0.62, 0.10, 14);
-      shroud.translate(prop.x, topY + 0.05, prop.z);
-      hardware.push(colorGeometry(shroud, 0x26313e));
-      const well = new THREE.CylinderGeometry(0.46, 0.46, 0.03, 14);
-      well.translate(prop.x, topY + 0.095, prop.z);
-      hardware.push(colorGeometry(well, 0x101620));
-      addPaintedBox(hardware, 0.96, 0.03, 0.05, prop.x, topY + 0.115, prop.z, steel);
-      addPaintedBox(hardware, 0.05, 0.03, 0.96, prop.x, topY + 0.115, prop.z, steel);
-      const sideSign = -Math.sign(prop.x);
-      addPaintedBox(hardware, 0.12, 0.48, 0.34, prop.x + sideSign * (prop.width * 0.5 + 0.05), prop.y + 0.06, prop.z, 0x3b4856);
-      addPaintedBox(lights, 0.08, 0.06, 0.026,
-        prop.x - prop.width * 0.34, prop.y + prop.height * 0.36, frontZ + face * 0.032, 0x45e69a);
-    }
-  }
-
-  for (const launcher of layout.acLaunchers) {
-    const { x, z, halfWidth } = launcher;
-    const border = halfWidth - 0.13;
-    const diameter = border * 2;
-    const surfaceY = launcher.surfaceY ?? 0;
-    const color = launcher.kind === "route" ? route : vertical;
-    // Recessed dark fan intake well strictly above acBases top (0.13) and below 0.185 clearance.
-    addPaintedBox(hardware, diameter - 0.18, 0.012, diameter - 0.18, x, surfaceY + 0.136, z, 0x090e16);
-    // Flush circular turbine bellmouth shroud collar + inner brushed intake ring.
-    const bellRadius = border - 0.18;
-    const segments = 16;
-    for (let s = 0; s < segments; s += 1) {
-      const angle = (s / segments) * Math.PI * 2;
-      const segLen = (2 * Math.PI * bellRadius) / segments + 0.05;
-      addPaintedBox(
-        hardware,
-        segLen,
-        0.026,
-        0.16,
-        x + Math.sin(angle) * bellRadius,
-        surfaceY + 0.146,
-        z + Math.cos(angle) * bellRadius,
-        0x364454,
-        angle,
-      );
-      addPaintedBox(
-        hardware,
-        segLen * 0.92,
-        0.022,
-        0.055,
-        x + Math.sin(angle) * (bellRadius - 0.09),
-        surfaceY + 0.151,
-        z + Math.cos(angle) * (bellRadius - 0.09),
-        0x6c7e90,
-        angle,
-      );
-    }
-    // Outer steel curb frame + corner bolted tie-down plates.
-    for (const side of [-1, 1]) {
-      addPaintedBox(hardware, 0.16, 0.028, diameter, x + side * border, surfaceY + 0.145, z, steel);
-      addPaintedBox(hardware, diameter, 0.028, 0.16, x, surfaceY + 0.145, z + side * border, steel);
-      for (const end of [-1, 1]) {
-        addPaintedBox(hardware, 0.50, 0.034, 0.50, x + side * (border - 0.15), surfaceY + 0.149,
-          z + end * (border - 0.15), 0x3b4958);
-        addPaintedBox(hardware, 0.12, 0.036, 0.12, x + side * (border - 0.06), surfaceY + 0.151,
-          z + end * (border - 0.06), 0x778899);
-        addPaintedBox(lights, 0.26, 0.022, 0.26, x + side * (border - 0.25), surfaceY + 0.164,
-          z + end * (border - 0.25), color);
-      }
-    }
-    // Structural louver cross-frame (4-spoke guard spider + recessed intake slats).
-    addPaintedBox(hardware, diameter - 0.28, 0.018, 0.09, x, surfaceY + 0.156, z, 0x485869);
-    addPaintedBox(hardware, 0.09, 0.018, diameter - 0.28, x, surfaceY + 0.156, z, 0x485869);
-    for (let slat = -6; slat <= 6; slat++) {
-      if (slat === 0) continue;
-      const offset = slat * bellRadius / 7;
-      const span = 2 * Math.sqrt(bellRadius ** 2 - offset ** 2);
-      addPaintedBox(hardware, span, 0.009, 0.054, x, surfaceY + 0.156, z + offset, 0x718497);
-    }
-
-    if (launcher.kind === "route") {
-      const yaw = Math.atan2(z - launcher.targetZ, launcher.targetX - x);
-      for (const offset of [-1.13, 1.13]) {
-        for (const side of [-1, 1]) {
-          const cx = x + offset * Math.cos(yaw) + side * 0.24 * Math.sin(yaw);
-          const cz = z - offset * Math.sin(yaw) + side * 0.24 * Math.cos(yaw);
-          // Dark housing bevel beneath each chevron light pipe for crisp contrast.
-          addPaintedBox(hardware, 0.80, 0.018, 0.18, cx, surfaceY + 0.159,
-            cz, 0x101620, yaw + side * Math.PI / 4);
-          addPaintedBox(lights, 0.74, 0.022, 0.10, cx, surfaceY + 0.171,
-            cz, color, yaw + side * Math.PI / 4);
-        }
-      }
-    } else {
-      const diamond = Math.PI / 4;
-      for (const side of [-1, 1]) {
-        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, surfaceY + 0.159, z + side * 0.45, 0x101620, diamond);
-        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, surfaceY + 0.159, z - side * 0.45, 0x101620, -diamond);
-        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, surfaceY + 0.171, z + side * 0.45, color, diamond);
-        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, surfaceY + 0.171, z - side * 0.45, color, -diamond);
-      }
-      addPaintedBox(hardware, 0.50, 0.018, 0.50, x, surfaceY + 0.159, z, 0x101620, diamond);
-      addPaintedBox(lights, 0.38, 0.022, 0.38, x, surfaceY + 0.171, z, color, diamond);
-    }
-  }
-
   // Brushed zinc grain on the casings and impeller. The lamps have a separate diffuser.
   const finishMap = (diffuser) => {
     const grain = makeRng(0x414354);
@@ -1783,6 +1290,10 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   } : {};
   const zinc = finishMap(false);
   const lens = finishMap(true);
+  addFanGuard(hardware, layout.acLaunchers[0]);
+  const fan = createNightShiftFanVisual(root, layout.acLaunchers[0], {
+    reducedMotion, rotor: options.rotor, zinc, lens, hardwareDetail,
+  });
   const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
     ...hardwareDetail,
     map: zinc,
@@ -1790,8 +1301,6 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     metalness: 0.22,
     roughness: 0.72,
     polygonOffset: true,
-    // A slope bias pulls the faceplate over the equalizer in the oblique
-    // wet-roof reflection. Keep only the constant bias for flush paint.
     polygonOffsetFactor: 0,
     polygonOffsetUnits: -2,
   }));
@@ -1806,51 +1315,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }));
   signals.name = "night-shift-stage-signals";
 
-  // Animated flush dance-floor light tiles on Side A (cyan) & Side B (violet) raised stages.
-  const stageTileSpecs = [];
-  for (const stage of layout.highRoofPlinths) {
-    const accent = stageLaneColor(stage.x);
-    const alt = stage.x < 0 ? NIGHT_SHIFT_NEON_COLORS.blue : NIGHT_SHIFT_NEON_COLORS.pink;
-    for (const side of [-1, 1]) {
-      for (const offset of [-4.2, -2.75, 2.75, 4.2]) {
-        stageTileSpecs.push({
-          x: stage.x + side * STAGE_LANE_OFFSET,
-          y: stageTop + 0.019,
-          z: stage.z + offset,
-          phase: Math.abs(offset) * 0.48 + (stage.x < 0 ? 0 : 1.8),
-          accent,
-          alt,
-        });
-      }
-    }
-  }
-  const stageTileGeometry = new THREE.PlaneGeometry(0.42, 1.18);
-  stageTileGeometry.rotateX(-Math.PI / 2);
   const stageTsl = options.webgl ? null : getWebGpuTsl();
-  const stageTileMaterial = stageTsl?.createNightShiftStageLedTsl
-    ? stageTsl.createNightShiftStageLedTsl()
-    : new THREE.ShaderMaterial({
-      vertexShader: STAGE_LED_VERTEX,
-      fragmentShader: STAGE_LED_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -4,
-    });
-  if (!stageTsl?.createNightShiftStageLedTsl) {
-    stageTileMaterial.customProgramCacheKey = () => "night-shift-stage-led-v2";
-  }
-  const stageTiles = new THREE.InstancedMesh(stageTileGeometry, stageTileMaterial, stageTileSpecs.length);
-  stageTiles.name = "night-shift-stage-floor-tiles";
-  const tileMatrix = new THREE.Matrix4();
-  for (const [index, tile] of stageTileSpecs.entries()) {
-    tileMatrix.makeTranslation(tile.x, tile.y, tile.z);
-    stageTiles.setMatrixAt(index, tileMatrix);
-  }
-  stageTiles.instanceMatrix.needsUpdate = true;
-
   // Slow-drifting colored club light-wash pools flush across the wet roof deck (High/Med only).
   const clubWashGeometry = new THREE.PlaneGeometry(70, 70);
   clubWashGeometry.rotateX(-Math.PI / 2);
@@ -1872,7 +1337,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const clubWashes = new THREE.Mesh(clubWashGeometry, clubWashMaterial);
   clubWashes.name = "night-shift-club-washes";
 
-  // Subtle rising glowing party embers / bokeh motes around the roof perimeter & stages (High/Med).
+  // Subtle rising glowing party embers / bokeh motes around the roof perimeter (High/Med).
   const moteRandom = makeRng(0x4e534d54);
   const motePalette = [
     NIGHT_SHIFT_NEON_COLORS.cyan,
@@ -1914,199 +1379,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
   if (partyMotes.instanceColor) partyMotes.instanceColor.needsUpdate = true;
 
-  // Live animated equalizer columns (1 instanced draw call).
-  const eqGeometry = new THREE.BoxGeometry(0.036, 1, 0.23);
-  const eqMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const eqBars = new THREE.InstancedMesh(eqGeometry, eqMaterial, eqSpecs.length);
-  eqBars.name = "night-shift-stage-eq";
-
-  function fallbackRotor() {
-    const rotorParts = [];
-    const hub = new THREE.CylinderGeometry(0.28, 0.36, 0.014, 12);
-    rotorParts.push(hub);
-    const hubRing = new THREE.CylinderGeometry(0.46, 0.48, 0.008, 12);
-    hubRing.translate(0, -0.002, 0);
-    rotorParts.push(hubRing);
-    for (let blade = 0; blade < 6; blade += 1) {
-      const angle = blade * (Math.PI / 3);
-      const fin = new THREE.BoxGeometry(1.22, 0.008, 0.36);
-      fin.translate(0.96, 0, 0.12);
-      fin.rotateY(angle);
-      rotorParts.push(fin);
-      const innerVane = new THREE.BoxGeometry(0.87, 0.006, 0.15);
-      innerVane.translate(1.03, -0.001, 0.36);
-      innerVane.rotateY(angle);
-      rotorParts.push(innerVane);
-    }
-    const geometry = mergeOwnedGeometries(rotorParts);
-    const material = new THREE.MeshStandardMaterial({
-      ...hardwareDetail,
-      map: zinc,
-      // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2,
-      color: 0x526478,
-      metalness: 0.24,
-      roughness: 0.78,
-    });
-    return { geometry, material, dispose() { geometry.dispose(); material.dispose(); } };
-  }
-
-  // The floor intake ends at .142 and the cross guard begins at .147.
-  // Compress only the height of the blades, preserving their pitched normals.
-  const rotor = options.rotor ?? fallbackRotor();
-  if (options.rotor) {
-    // The three blades are asymmetric. Restore the original hub axis after
-    // normalization instead of spinning the centre of the bounding box.
-    const { rotorOffset: offset, rotorExtent: extent } = rotor.geometry.userData;
-    const pos = rotor.geometry.getAttribute("position");
-    const radius = 1.6;
-    for (let i = 0; i < pos.count; i++) {
-      const x = (pos.getX(i) * extent[0] + offset[0]) * radius;
-      const z = (pos.getZ(i) * extent[1] + offset[1]) * radius;
-      pos.setXYZ(i, x, pos.getY(i) * 0.004 + 0.0015, z);
-    }
-    rotor.geometry.computeBoundingBox();
-    rotor.geometry.computeBoundingSphere();
-    Object.assign(rotor.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  }
-  const rotors = new THREE.InstancedMesh(rotor.geometry, rotor.material, layout.acLaunchers.length);
-  rotors.name = "night-shift-ac-rotors";
-
-  // Subtle rising updraft air-shimmer columns above each launcher (High/Med only, 1 draw call).
-  const updraftGeometry = new THREE.CylinderGeometry(1.52, 1.62, 1.35, 16, 1, true);
-  updraftGeometry.translate(0, 0.675, 0);
-  const updraftMaterial = stageTsl?.createNightShiftUpdraftTsl
-    ? stageTsl.createNightShiftUpdraftTsl()
-    : new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: AC_UPDRAFT_VERTEX,
-    fragmentShader: AC_UPDRAFT_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  });
-  const updraft = new THREE.InstancedMesh(updraftGeometry, updraftMaterial, layout.acLaunchers.length);
-  updraft.name = "night-shift-ac-updraft";
-  const updraftMatrix = new THREE.Matrix4();
-  const updraftColor = new THREE.Color();
-  for (const [index, launcher] of layout.acLaunchers.entries()) {
-    const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
-    updraftMatrix.makeScale(plumeScale, 1, plumeScale);
-    updraftMatrix.setPosition(launcher.x, (launcher.surfaceY ?? 0) + 0.16, launcher.z);
-    updraft.setMatrixAt(index, updraftMatrix);
-    updraft.setColorAt(index, updraftColor.setHex(launcher.kind === "route" ? route : vertical));
-  }
-  updraft.instanceMatrix.needsUpdate = true;
-  if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
-
-  const animColor = new THREE.Color();
-  const peakColor = new THREE.Color(0xf2ae5a);
-  const pulseFlashColor = new THREE.Color(0xfff4d6);
-  const baseColor = new THREE.Color();
-
-  // InstancedMesh starts with identity matrices. Write static positions once.
-  // Each frame only updates the columns that move (Y scale, yaw or translation).
-  const eqArray = eqBars.instanceMatrix.array;
-  for (let i = 0; i < eqSpecs.length; i += 1) {
-    const spec = eqSpecs[i];
-    const o = i * 16;
-    eqArray[o + 12] = spec.x; eqArray[o + 13] = spec.baseY; eqArray[o + 14] = spec.z;
-  }
-  const rotorArray = rotors.instanceMatrix.array;
-  const rotorScales = new Float32Array(layout.acLaunchers.length);
-  for (let i = 0; i < layout.acLaunchers.length; i += 1) {
-    const launcher = layout.acLaunchers[i];
-    const o = i * 16;
-    rotorScales[i] = (launcher.halfWidth - 0.31) / 1.79;
-    rotorArray[o + 12] = launcher.x;
-    rotorArray[o + 13] = (launcher.surfaceY ?? 0) + 0.143;
-    rotorArray[o + 14] = launcher.z;
-  }
   const moteArray = partyMotes.instanceMatrix.array;
-
-  // Per-launcher burst pulse state triggered when a cart fires off an AC vent.
-  const LAUNCHER_PULSE_SEC = 0.55;
-  const launcherIndexById = new Map(layout.acLaunchers.map((l, idx) => [l.id, idx]));
-  const launcherPulseStartSec = new Float32Array(layout.acLaunchers.length).fill(-10);
-  let lastAnimTimeSec = 0;
-
-  function writeAnimatedState(timeSeconds, music = null) {
-    lastAnimTimeSec = timeSeconds;
-    const reactive = sampleArenaReactive(timeSeconds * 1000);
-    const koBoost = 1 + reactive.koT * 0.45;
-    const sdMix = reactive.koT > 0 ? reactive.koT * 0.42 : (reactive.intensityMul > 1.05 ? 0.18 : 0);
-
-    for (let index = 0; index < eqSpecs.length; index += 1) {
-      const spec = eqSpecs[index];
-      const level = music
-        ? 0.12 + 0.33 * (music.bands[spec.band] + music.bands[spec.band + 1]) + 0.19 * music.meters[spec.channel]
-        : spec.baseHeight * (0.81 + 0.36 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5));
-      const height = THREE.MathUtils.clamp(level * koBoost, 0.12, 0.98);
-      const o = index * 16;
-      eqArray[o + 5] = height;
-      eqArray[o + 13] = spec.baseY + height * 0.5;
-      baseColor.setHex(spec.accent);
-      animColor.copy(baseColor).lerp(peakColor, THREE.MathUtils.smoothstep(height, 0.56, 0.92));
-      if (sdMix > 0) animColor.lerp(reactive.accentColor, sdMix);
-      eqBars.setColorAt(index, animColor);
-    }
-    eqBars.instanceMatrix.needsUpdate = true;
-    if (eqBars.instanceColor) eqBars.instanceColor.needsUpdate = true;
-
-    let updraftDirty = false;
-    for (let index = 0; index < layout.acLaunchers.length; index += 1) {
-      const launcher = layout.acLaunchers[index];
-      const elapsed = timeSeconds - launcherPulseStartSec[index];
-      const pulseT = elapsed >= 0 && elapsed < LAUNCHER_PULSE_SEC
-        ? 1 - elapsed / LAUNCHER_PULSE_SEC
-        : 0;
-      const pulseEnv = pulseT * pulseT;
-      const speed = launcher.kind === "route" ? 2.4 : 3.6;
-      const yaw = (timeSeconds * speed + index * 0.8 + pulseEnv * 7.5) % (Math.PI * 2);
-      const fanScale = rotorScales[index];
-      const c = Math.cos(yaw) * fanScale;
-      const s = Math.sin(yaw) * fanScale;
-      const o = index * 16;
-      rotorArray[o] = c;
-      rotorArray[o + 2] = -s;
-      rotorArray[o + 8] = s;
-      rotorArray[o + 10] = c;
-
-      if (updraft.visible && (pulseEnv > 0 || (elapsed >= LAUNCHER_PULSE_SEC && elapsed < LAUNCHER_PULSE_SEC + 0.15))) {
-        const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
-        const xz = plumeScale * (1 + 0.24 * pulseEnv);
-        const sy = 1 + 1.85 * pulseEnv;
-        updraftMatrix.makeScale(xz, sy, xz);
-        updraftMatrix.setPosition(launcher.x, (launcher.surfaceY ?? 0) + 0.16, launcher.z);
-        updraft.setMatrixAt(index, updraftMatrix);
-        updraftColor.setHex(launcher.kind === "route" ? route : vertical);
-        if (pulseEnv > 0) updraftColor.lerp(pulseFlashColor, pulseEnv * 0.72);
-        updraft.setColorAt(index, updraftColor);
-        updraftDirty = true;
-      }
-    }
-    rotors.instanceMatrix.needsUpdate = true;
-    if (updraftDirty) {
-      updraft.instanceMatrix.needsUpdate = true;
-      if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
-    }
-
-    for (let index = 0; index < stageTileSpecs.length; index += 1) {
-      const tile = stageTileSpecs[index];
-      const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 3.1 + tile.phase);
-      baseColor.setHex(tile.accent);
-      animColor.setHex(tile.alt);
-      baseColor.lerp(animColor, pulse * 0.65);
-      if (reactive.koT > 0) baseColor.lerp(reactive.accentColor, reactive.koT * 0.45);
-      baseColor.multiplyScalar((0.45 + 0.55 * pulse) * (1 + reactive.koT * 0.35));
-      stageTiles.setColorAt(index, baseColor);
-    }
-    if (stageTiles.instanceColor) stageTiles.instanceColor.needsUpdate = true;
-
+  function writeAnimatedState(timeSeconds) {
     if (partyMotes.visible) {
       for (let index = 0; index < moteSpecs.length; index += 1) {
         const mote = moteSpecs[index];
@@ -2124,12 +1398,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       partyMotes.instanceMatrix.needsUpdate = true;
     }
 
-    if (updraft.visible) updraftMaterial.uniforms.uTime.value = timeSeconds % 3600;
     if (clubWashes.visible) clubWashMaterial.uniforms.uTime.value = timeSeconds % 3600;
   }
   writeAnimatedState(0);
 
-  for (const mesh of [fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes]) {
+  for (const mesh of [fixtures, signals, clubWashes]) {
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = true;
@@ -2145,34 +1418,28 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   partyMotes.frustumCulled = false;
   root.add(partyMotes);
   return {
-    eqBars,
-    rotors,
-    updraft,
-    stageTiles,
+    rotors: fan.rotors,
+    phaseRing: fan.phaseRing,
+    updraft: fan.updraft,
+    debris: fan.debris,
     clubWashes,
     partyMotes,
     applyQualityTier(knobs) {
       const highExtras = knobs.skyExtras !== false;
-      updraft.visible = highExtras;
+      fan.applyQualityTier(highExtras);
       clubWashes.visible = highExtras;
       partyMotes.visible = highExtras;
     },
-    update(timeMs, music = null) {
-      if (reducedMotion) return;
-      writeAnimatedState(timeMs * 0.001, music);
-    },
-    triggerLauncherPulse(launcherId) {
-      const idx = launcherIndexById.get(launcherId);
-      if (idx == null) return;
-      launcherPulseStartSec[idx] = lastAnimTimeSec;
+    update(timeMs, _music = null, elapsedMs = 0) {
+      fan.update(elapsedMs);
+      if (!reducedMotion) writeAnimatedState(timeMs * 0.001);
     },
     dispose() {
-      root.remove(fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes);
+      fan.dispose();
+      root.remove(fixtures, signals, clubWashes, partyMotes);
       zinc.dispose();
       lens.dispose();
-      rotors.dispose();
-      rotor.dispose();
-      for (const mesh of [fixtures, signals, eqBars, updraft, stageTiles, clubWashes, partyMotes]) {
+      for (const mesh of [fixtures, signals, clubWashes, partyMotes]) {
         if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -2321,26 +1588,19 @@ function createNightShiftRoofDressing(root, _plan, materials) {
   };
 
   // Flush perimeter drain grates read as roof hardware beneath the painted edge marks.
-  const drainAxes = ["x", "z"];
-  for (const axis of drainAxes) {
-    const yaw = axis === "x" ? Math.PI / 2 : 0;
-    for (const side of [-1, 1]) {
-      const x = axis === "x" ? side * 33.4 : 0;
-      const z = axis === "z" ? side * 33.4 : 0;
-      addPaintedBox(solidParts, 13.6, 0.016, 0.54, x, 0.020, z, 0x182330, yaw);
-      for (const rib of [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4]) {
-        addPaintedBox(solidParts, 0.12, 0.016, 0.48,
-          x + (axis === "z" ? rib : 0), 0.023, z + (axis === "x" ? rib : 0), 0x384654, yaw);
-      }
+  for (const side of [-1, 1]) {
+    addPaintedBox(solidParts, 13.6, 0.016, 0.54, 0, 0.020, side * 33.4, 0x182330);
+    for (const rib of [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4]) {
+      addPaintedBox(solidParts, 0.12, 0.016, 0.48, rib, 0.023, side * 33.4, 0x384654);
     }
   }
 
   // Orthogonal flush steel rooftop access hatches aligned cleanly to the rolled-membrane seams.
   const flushProps = [
-    { x: -28.4, z: 16.5, width: 3.4, depth: 2.1 },
-    { x: 28.4, z: -16.5, width: 3.4, depth: 2.1 },
-    { x: -29.2, z: -24.0, width: 1.8, depth: 1.2 },
-    { x: 29.2, z: 24.0, width: 1.8, depth: 1.2 },
+    { x: -10.4, z: 24.5, width: 3.4, depth: 2.1 },
+    { x: 10.4, z: -24.5, width: 3.4, depth: 2.1 },
+    { x: -25.2, z: -26.0, width: 1.8, depth: 1.2 },
+    { x: 25.2, z: 26.0, width: 1.8, depth: 1.2 },
   ];
   for (const prop of flushProps) {
     addSolid(new THREE.BoxGeometry(prop.width, 0.016, prop.depth), new THREE.Vector3(prop.x, 0.020, prop.z), 0x1a2330);
@@ -2365,8 +1625,8 @@ function createNightShiftRoofDressing(root, _plan, materials) {
   }
 
   const puddles = [
-    { x: -27.5, z: -14.8, width: 4.4, depth: 2.6, yaw: 0.35 },
-    { x: 26.8, z: 15.5, width: 3.9, depth: 2.3, yaw: -0.48 },
+    { x: -7.5, z: -18.8, width: 4.4, depth: 2.6, yaw: 0.35 },
+    { x: 7.8, z: 18.5, width: 3.9, depth: 2.3, yaw: -0.48 },
     { x: -18.5, z: 28.8, width: 3.4, depth: 2.0, yaw: 0.22 },
     { x: 20.5, z: -28.4, width: 4.0, depth: 2.2, yaw: -0.28 },
   ];
@@ -2397,7 +1657,7 @@ function createNightShiftRoofDressing(root, _plan, materials) {
   const diagnostics = Object.freeze({
     fullDrawCalls: 2,
     fullTriangles: triangleCount(solidGeometry) + triangleCount(wetGeometry),
-    flushPlayablePartCount: drainAxes.length * 2 + flushProps.length + puddles.length,
+    flushPlayablePartCount: 2 + flushProps.length + puddles.length,
     unreachableSolidPropCount: 0,
     hasGameplayCollider: false,
   });
@@ -2420,7 +1680,7 @@ function createNightShiftRoofDressing(root, _plan, materials) {
 
 /**
  * Exterior festoons run between the four spawn corners. Posts and cables sit beyond the
- * roof outline so the lit spans frame the drop and keep the stage approaches clear.
+ * roof outline so the lit spans frame the drop and keep the bank approaches clear.
  *
  * @param {THREE.Group} root
  * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout

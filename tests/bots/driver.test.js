@@ -9,7 +9,7 @@ import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { checkoutLaneVelocity, resolveCheckoutRoundSeconds } from "../../src/levels/lastCheckout.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
 import { gameStore } from "../../src/stores/gameStore.js";
-import { advanceMotion, createMotion, followFloor, timeToLand } from "../../src/bots/cartPrediction.js";
+import { advanceMotion, createMotion, followFloor } from "../../src/bots/cartPrediction.js";
 import { getAiAxis } from "../../src/bots/brain.js";
 import { getArenaMap } from "../../src/bots/arenaMap.js";
 import { npcBoostPathIsUnsafe, npcHopIsUnsafe } from "../../src/bots/boost.js";
@@ -49,10 +49,9 @@ function trip(start, goal, { seconds = 8, carts = [], isPrey = () => true } = {}
     setScratch(m);
     const move = drive(map, 1000 + t * 1000, cart, carts, isPrey, false);
     advanceMotion(m, move.forward, move.turn, true, map.floorVelocity?.(m.x, m.z, 0));
-    if (map.ramps) followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
+    if (map.banked) followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
     least = Math.min(least, map.floorLeft(m.x, m.z), map.solidLeft(m.x, m.z, m.floor + m.y));
     if (Math.hypot(goal.x - m.x, goal.z - m.z) < 2 && !(goal.y > 1 && m.floor < 1)) return { seconds: t, least, m, cart };
-    if (goal.y > 1 && map.launches(m.x, m.z, m.floor + m.y)) return { seconds: t, least, m, cart };
   }
   return { seconds: Infinity, least, m, cart };
 }
@@ -297,12 +296,13 @@ describe("boosts and hops", () => {
     expect(open([24, 0], [28, 0])).toBe(false);
   });
 
-  it("goes around a Night Shift stage on the deck, and across it on top", () => {
+  it("leaves landing room before boosting up a bank, and permits inward attacks", () => {
     setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
-    expect(open([-12, 10], [-4, 10])).toBe(true);
-    expect(open([0, 28], [0, 34])).toBe(false);
-    expect(open([-10, 1.5], [-20, 1.5])).toBe(false);
-    expect(open([-10, 1.5], [-20, 1.5], 4.1)).toBe(true);
+    for (const side of [-1, 1]) {
+      expect(open([12 * side, 0], [21 * side, 0])).toBe(false);
+      expect(open([29 * side, 0], [20 * side, 0], 3.4)).toBe(true);
+      expect(open([12 * side, 24], [21 * side, 24])).toBe(true);
+    }
   });
 
   it("does not hop toward a drop", () => {
@@ -310,7 +310,7 @@ describe("boosts and hops", () => {
     expect(npcHopIsUnsafe({ x: 28, z: 0 }, { x: -20, z: 0 })).toBe(false);
   });
 
-  it("rejects boosts whose 18.9 m runway lands inside a hole, suction band, solid plinth, or launcher", () => {
+  it("rejects boosts whose 18.9 m runway lands inside a hole, suction band or solid plinth", () => {
     // Cart Rave: runwayEnd lands inside the center hole (0, 0).
     setLevelHazards(null, "classicRecord");
     expect(open([18.9, 0], [12, 0])).toBe(false);
@@ -320,71 +320,72 @@ describe("boosts and hops", () => {
     expect(open([1.1, 20], [8, 20])).toBe(false);
     expect(open([-4.5, 20], [5, 20])).toBe(false);
     expect(open([18.9, 0], [12, 0])).toBe(false);
-
-    // Night Shift: runwayEnd lands inside the east stage plinth or on the center launcher on the deck.
-    setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
-    expect(open([4.1, 0], [12, 0], FLOOR_Y)).toBe(false);
-    expect(open([4.1, 0], [12, 0], 4.1)).toBe(true);
-    expect(open([-18.9, 0], [-10, 0], FLOOR_Y)).toBe(false);
   });
 });
 
 describe("Night Shift", () => {
-  const STAGE_TOP = 3.4;
-  beforeEach(() => setLevelHazards(getNightShiftBlockoutHazards(), "rooftop"));
+  const start = 50000;
+  beforeEach(() => {
+    setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
+    gameStore.setState({ roundStartedAtMs: start });
+    setStepRoundNowMs(start);
+  });
+  afterEach(() => gameStore.getState().resetRoundToLobby());
 
-  /** A goal up on the east stage, at the height of a cart parked there. */
-  const upstairs = { x: 23, y: STAGE_TOP + FLOOR_Y, z: 1 };
-
-  it("knows the height of the stages, ramps and the space under the bridge", () => {
+  it("follows the actual bank surface, regardless of starting height", () => {
     const map = getArenaMap();
-    expect(map.floorY(23, 0, 4)).toBeCloseTo(STAGE_TOP, 5);
-    expect(map.floorY(23, -20, 1)).toBeGreaterThan(0.4);
-    expect(map.floorY(23, -8, 3.5)).toBeGreaterThan(2.8);
-    expect(map.floorY(23, -8, 0.4)).toBe(0);
+    expect(map.floorY(29, 0, 4)).toBeCloseTo(3);
+    expect(map.floorY(20, 0, 0.4)).toBeGreaterThan(0);
+    expect(map.floorY(20, 0, 4)).toBe(map.floorY(20, 0, 0.4));
     expect(map.floorY(0, 0, 0.4)).toBe(0);
   });
 
-  it("climbs to a player on a stage from all over the deck", () => {
+  it("chases a player up the bank from all over the deck", () => {
+    const upstairs = { x: 29, y: 3 + FLOOR_Y, z: 1 };
     const times = [];
     for (const [x, z] of [[23, -32], [32, -20], [10, -20], [30, 12], [23, -8], [16, 0], [5, 30], [-30, 10], [-10, -30]]) {
-      // The trip ends up there, or on a grille that throws the cart up.
-      for (let yaw = 0; yaw < 6; yaw += 1) times.push(trip({ x, z, yaw, y: FLOOR_Y }, upstairs, { seconds: 10 }).seconds);
+      const floor = getArenaMap().floorY(x, z, 0);
+      for (let yaw = 0; yaw < 6; yaw += 1) times.push(trip({ x, z, yaw, floor, y: FLOOR_Y }, upstairs, { seconds: 10 }).seconds);
     }
     times.sort((a, b) => a - b);
     expect(times[Math.floor(times.length * 0.5)]).toBeLessThan(3.5);
     expect(times[Math.floor(times.length * 0.9)]).toBeLessThan(7);
   });
 
-  it("drives around a launcher that it does not need", () => {
-    const { seconds, m, cart } = trip({ x: -14, z: 1, yaw: -Math.PI / 2 }, { x: 14, y: 0, z: 0 });
-    expect(seconds).toBeLessThan(3);
-    expect(m.floor).toBe(0);
-    expect(cart.aiReverseUntilMs).toBe(0);
-    const map = getArenaMap();
-    expect(map.launches(0, 0, 0.4)).toBe(true);
-    expect(map.nextCorner({ x: -14, z: 1 }, { x: 14, z: 0 }, 1.9, 0.4)).not.toBeNull();
+  it("crosses the idle grille and detours during suction, warning and blast", () => {
+    const from = { x: -14, z: 1 };
+    const to = { x: 14, z: 0 };
+    const idle = getArenaMap();
+    expect(idle.nextCorner(from, to, 1.9)).toBeNull();
+    expect(npcBoostPathIsUnsafe(from, to)).toBe(false);
+    for (const elapsed of [10000, 12500, 13500]) {
+      setStepRoundNowMs(start + elapsed);
+      const active = getArenaMap();
+      expect(active.inFan(0, 0)).toBe(true);
+      expect(active.inFan(5, 5)).toBe(false);
+      const corner = active.nextCorner(from, to, 1.9);
+      expect(Math.hypot(corner.x, corner.z)).toBeGreaterThan(10);
+      expect(npcBoostPathIsUnsafe(from, to)).toBe(true);
+    }
+    setStepRoundNowMs(start + 14000);
+    expect(getArenaMap()).toBe(idle);
   });
 
-  it("does not sail off the roof when it leaves a stage", () => {
-    const start = { x: 23, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: STAGE_TOP };
-    const { least, seconds } = trip(start, { x: 33, y: 0, z: 0 });
+  it("can still cross the roof during suction and drive off a live grille", () => {
+    setStepRoundNowMs(start + 10000);
+    const to = { x: 14, z: 0, y: FLOOR_Y };
+    for (const x of [-14, 0]) {
+      const { seconds, least } = trip({ x, z: 1, yaw: -Math.PI / 2, y: FLOOR_Y }, to);
+      expect(least).toBeGreaterThan(0);
+      expect(seconds).toBeLessThan(3);
+    }
+  });
+
+  it("brakes before overshooting a chase on the outer lip", () => {
+    const position = { x: 23, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: getArenaMap().floorY(23, 0, 0) };
+    const { least, seconds } = trip(position, { x: 33, y: 3 + FLOOR_Y, z: 0 });
     expect(least).toBeGreaterThan(0);
     expect(seconds).toBeLessThan(6);
-  });
-
-  it("flies off a ledge and lands", () => {
-    const map = getArenaMap();
-    const m = Object.assign(createMotion(), { x: 25, z: 0, vx: 20, yaw: -Math.PI / 2, y: FLOOR_Y, floor: STAGE_TOP });
-    let flight = 0;
-    for (let t = 0; t < 1.5; t += 0.05) {
-      advanceMotion(m, 0, 0, false);
-      followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
-      flight = Math.max(flight, timeToLand(m));
-    }
-    expect(flight).toBeGreaterThan(0.4);
-    expect(m.floor).toBe(0);
-    expect(timeToLand(m)).toBe(0);
   });
 });
 

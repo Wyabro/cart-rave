@@ -42,7 +42,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Chapter 1 private test
 
-Use the Chapter 1 candidate in the [Windows guide](docs/planning/windows-playtest.md#start-here). Match the selected manifest’s commit and bundle with `BUILD_INFO.json` beside the executable. Reserve `release/FROZEN_COMPARISON.json` for comparisons. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
+Use the Chapter 1 candidate in the [Windows guide](docs/planning/windows-playtest.md#start-here). Match the selected manifest’s commit and bundle with `BUILD_INFO.json` beside the executable. Reserve `release/FROZEN_COMPARISON.json` for comparisons. Check Night Shift banks and the fan on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH in Solo and on two PCs.
 
 **Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). Keep earlier packages for comparison. Follow the [Windows guide](docs/planning/windows-playtest.md#start-here) for the current build. Record results below under [Results](#results).
 
@@ -77,7 +77,7 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 ## Group the next review by setup
 
-**Wave 1** — Play Night Shift Blue Light. Check the spawn, ramp descent, vents and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
+**Wave 1** — Play Night Shift Blue Light. Check the spawn, bank descent, fan timing and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
 
 **RAM-SCATTER** — Drive through settled groceries on Cart Rave. Pass close to one side and hop over a second pile. Check that the wheels scatter the loose items without a change in steering or score. In Friends, item positions can differ between screens. Compare the short metal flecks on a regular hit with the lightning on a boosted hit.
 
@@ -247,13 +247,13 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **MENU-LIFE** On desktop above Low quality, watch the main menu for 20 seconds. Move the pointer during the nod. Check that the cart follows it. Watch the tires during the nod and charge. All four must stay on the platform with a shadow under each tire.
 
-The browser backlog has **15 human checks and one launch-day check** after separating desktop effects and mobile HUD readability.
+The browser backlog has **16 human checks and one launch-day check** after separating desktop effects and mobile HUD readability.
 Keep the [original steps](docs/planning/BACKLOG.md). Shared setup does not merge verdicts.
 The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay check.
 
 | Setup | Disposition | What to judge | Existing checks |
 |---|---|---|---|
-| Solo | Human | Launcher feel, impact and boost clarity, sunset contrast | NIGHT-SHIFT-POLISH-PT-1, PREMIUM-UPGRADE-1, SUNDIAL-COAST-1 |
+| Solo | Human | Bank airtime, fan timing, impact and boost clarity, sunset contrast | NIGHT-SHIFT-POLISH-PT-1, NIGHT-SHIFT-CENTER-ROUTE-PT-1, PREMIUM-UPGRADE-1, SUNDIAL-COAST-1 |
 | Mobile | Human | HUD readability during boosts | PREMIUM-HUD-PT-1 |
 | Slickrock | Human | Canyon depth, fin bases, wall shapes, daylight and dust at speed | SLICKROCK-ART-PT-1, SLICKROCK-FACES-PT-1, SLICKROCK-GEOLOGY-PT-1, SLICKROCK-LIGHT-PT-1, SLICKROCK-SPINDRIFT-PT-1, SLICKROCK-WALLS-PT-1 |
 | Storerooms | Human | Sign size, inward dust and wet floor visibility | STORE-SIGN-SIZE-PT-1, STORE-SUCTION-DRIFT-PT-1, STOREROOMS-FLOOR-PT-1 |

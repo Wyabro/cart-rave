@@ -116,11 +116,11 @@ function clearZoneRun(map, cart, allCarts, crowd, ring) {
     }
   }
   const end = { x: p.x + dx * back, z: p.z + dz * back };
-  return map.floorLeft(p.x, p.z) >= GOAL_MARGIN_M + map.pull && !map.launches(p.x, p.z, p.y)
+  return map.floorLeft(p.x, p.z) >= GOAL_MARGIN_M + map.pull && !map.inFan(p.x, p.z)
     && map.outerFloorLeft(end.x, end.z) >= GOAL_EDGE_M
     && map.holeLeft(end.x, end.z) >= GOAL_EDGE_M + map.pull
     && map.solidLeft(end.x, end.z, p.y) >= GOAL_MARGIN_M
-    && !map.launches(end.x, end.z, p.y)
+    && !map.inFan(end.x, end.z)
     && map.pathClear(p, end, GOAL_MARGIN_M, p.y)
     && map.pathClear(end, crowd, GOAL_MARGIN_M, p.y);
 }
@@ -251,7 +251,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
 
   // * Spawn platform: force bots to drive toward the arena center until they roll
   // * off the booth and land on the main floor. Uses isOnSpawnBooth so elevated
-  // * arenas (Night Shift's 3.4m high roofs) don't trigger a false spawn-deck override.
+  // * arenas (Night Shift's raised banks) don't trigger a false spawn-deck override.
   if (isOnSpawnBooth(p)) {
     cart.aiDriveIntent = "recover";
     const dCenter = Math.hypot(p.x, p.z) || 1;

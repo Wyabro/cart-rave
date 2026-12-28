@@ -10,10 +10,8 @@ import { getDebugParams } from "../utils/debugParams.js";
 import { QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { BatchedRenderer, ParticleSystem, PointEmitter, ConstantValue } from "three.quarks";
 
-// Clip buried skyline instances before drawing the mirror. Keep stage equipment,
-// launcher fans and moving carts in both views.
+// Clip buried skyline instances while keeping the fan and carts in both views.
 function nightMirrorPass(root, carts) {
   const excluded = [];
   /** @type {Array<{ mesh: T.InstancedMesh, mirrorCount: number, prevCount: number }>} */
@@ -23,6 +21,7 @@ function nightMirrorPass(root, carts) {
         object.name === "night-shift-air" ||
         object.name === "night-shift-party-motes" ||
         object.name === "night-shift-ac-updraft" ||
+        object.name === "night-shift-fan-debris" ||
         object.name === "night-shift-street-grid" ||
         object.name === "night-shift-street-traffic" ||
         object.name === "night-shift-tower-shell" ||
@@ -68,37 +67,31 @@ function nightMirrorPass(root, carts) {
 }
 
 // A slightly rippled, broken reflection in damp patches on the flat roof only.
-function wetDeck(tsl, root, roofMap, carts, ramps, puddles) {
+function wetDeck(tsl, root, roofMap, carts, fan, puddles) {
   const pass = nightMirrorPass(root, carts);
   const margin = puddles ? .034 : .020;
-  // The mirror sits above the flat membrane. Cut out each shallow bank
-  // so the mirror cannot cross its rim or draw over the toe plate.
+  // The banks rise above the mirror. Cut around the flush intake to keep its grille dry.
   const edge = 35.9;
   const roof = new T.Shape();
   roof.moveTo(-edge, -edge).lineTo(-edge, edge).lineTo(edge, edge).lineTo(edge, -edge).closePath();
-  const banks = [];
-  for (const ramp of ramps) {
-    const z = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-    const hole = new T.Path();
-    // Local Y maps to world -Z after the horizontal rotation.
-    const radius = ramp.halfWidth + ramp.sideEntry.width;
-    banks.push(new T.Vector3(ramp.x, -z, radius));
-    hole.absarc(ramp.x, -z, radius + 0.02, 0, Math.PI * 2, false);
-    roof.holes.push(hole);
-  }
+  // Local Y maps to world -Z after the horizontal rotation.
+  const intake = new T.Vector3(fan.x, -fan.z, fan.halfWidth);
+  const hole = new T.Path();
+  hole.absarc(fan.x, -fan.z, fan.halfWidth, 0, Math.PI * 2, false);
+  roof.holes.push(hole);
   const geometry = new T.ShapeGeometry(roof, 32);
   if (tsl) {
-    const mirror = tsl.createNightDeck(geometry, pass, roofMap, banks, puddles);
+    const mirror = tsl.createNightDeck(geometry, pass, roofMap, intake, puddles);
     return limitMirrorRows(mirror, camera => mirror.getRenderTarget(camera), true, margin);
   }
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
-    uniforms: { ...base.uniforms, banks: { value: banks } },
+    uniforms: { ...base.uniforms, intake: { value: intake } },
     vertexShader:base.vertexShader.replace("void main()", "varying vec2 deck; void main()")
       .replace("vUv = textureMatrix", "deck = position.xy; vUv = textureMatrix"),
     fragmentShader:base.fragmentShader.replace("void main()",`
       varying vec2 deck;
-      uniform vec3 banks[2];
+      uniform vec3 intake;
       uniform sampler2D roofMap;
       ${puddles ? `uniform vec4 wakeBounds, waves[${puddles.waves.length}];` : ""}
       void main()`).replace("vec4 base = texture2DProj( tDiffuse, vUv );",`
@@ -128,10 +121,8 @@ function wetDeck(tsl, root, roofMap, carts, ramps, puddles) {
         reflected+=texture2D(tDiffuse,uv-offset).rgb*.25;
         ${puddles ? "reflected+=vec3(.09,.24,.38)*min(crest,1.)*wet;" : ""}
         float mask=(.21+.56*pool+.38*clarity)*(.68+.32*grain);
-        for (int i=0;i<2;i++) {
-          float rim=distance(deck,banks[i].xy)-banks[i].z;
-          mask*=smoothstep(.03,1.8,rim);
-        }
+        float rim=distance(deck,intake.xy)-intake.z;
+        mask*=smoothstep(.03,1.8,rim);
       `).replace("vec4( blendOverlay( base.rgb, color ), 1.0 )","vec4(min(reflected,vec3(1.6)) * vec3(.68,.78,.93) * mask, 1.)")
   };
   const mirror=new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
@@ -151,7 +142,7 @@ function wetDeck(tsl, root, roofMap, carts, ramps, puddles) {
   return limitMirrorRows(mirror, () => mirror.getRenderTarget(), false, margin);
 }
 
-function air(scene, tsl) {
+function air(scene) {
   let detailed = false;
   const group=new T.Group();
   const canvas=document.createElement("canvas");
@@ -164,58 +155,7 @@ function air(scene, tsl) {
   ctx.fillStyle=gradient;
   ctx.fillRect(0,0,128,128);
   const map=new T.CanvasTexture(canvas);
-  const batch=tsl ? tsl.createVentBatch() : new BatchedRenderer();
-  batch.name="night-shift-steam";
-  const systems=[];
-  group.add(batch);
-  const vents=scene.getObjectByName("night-shift-ac-bases");
-  const m=new T.Matrix4();
-  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  for(let i=0;i<vents.count;i++){
-    vents.getMatrixAt(i,m);
-    let serial=0;
-    const wind = {
-        type:"Wind", reset(){}, frameUpdate(){},
-        clone(){ return {...this}; }, toJSON(){ return {type:this.type}; },
-        initialize(p){
-          const a=serial++*2.4;
-          if (detailed) p.plumePhase = a + i * 1.7;
-          p.position.x+=Math.cos(a)*.65;
-          p.position.z+=Math.sin(a)*.65;
-          p.velocity.set(.36+.24*Math.sin(a),1.25+.34*Math.cos(a*4),.08);
-        },
-        update(p){
-          const t=p.age/p.life;
-          if (detailed) {
-            // Each puff curls around the rising column, then disperses downwind.
-            const phase = (p.plumePhase ?? 0) + t * 6.8;
-            const curl = Math.sin(phase);
-            const swirl = Math.cos(phase);
-            const fade = Math.sin(Math.PI*t);
-            p.size.setScalar(.42 + t * (2.8 + .42 * curl));
-            p.color.set(.44 + .27*t, .81 + .12*t, 1, (.075 + .022*swirl)*fade);
-            p.velocity.set(.3 + 1.36*t + .58*curl, 1.6 - .68*t + .25*swirl, .55*swirl);
-            return;
-          }
-          p.size.setScalar(.65+t*2.25);
-          p.color.set(.37,.74,1.,.043*Math.sin(Math.PI*t));
-          p.velocity.x=.4+.65*t;
-        }
-    };
-    const system=new ParticleSystem({
-      duration:5,looping:true,worldSpace:true,shape:new PointEmitter(),material:mat,
-      emissionOverTime:new ConstantValue(26),startLife:new ConstantValue(2.4),
-      startSpeed:new ConstantValue(0),startSize:new ConstantValue(1),behaviors:[wind]
-    });
-    systems.push(system);
-    system.emitter.position.setFromMatrixPosition(m);
-    system.emitter.position.y=.25;
-    group.add(system.emitter);
-    batch.addSystem(system);
-  }
   scene.add(group);
-  group.updateMatrixWorld(true);
-  // Let the plumes build naturally instead of simulating 90 frames at load.
   const lights=[];
   for(const [x,y,z] of [[-32,22,-132],[48,19,121]]){
     const craft=new T.Group();
@@ -239,8 +179,7 @@ function air(scene, tsl) {
   group.add(flecks);
   // Reuse the existing points and sprite map. Three independent gusts avoid
   // moving the entire field as one sheet.
-  // Keep original positions in packed form. Cap dust uploads independently
-  // of the vent simulation and use absolute time so gusts never drift.
+  // Use absolute time so gusts never drift.
   const base = points.array.slice();
   points.setUsage(T.DynamicDrawUsage);
   let lastDust = -1;
@@ -255,12 +194,8 @@ function air(scene, tsl) {
     }
   }
   return {group,setDetail,dispose(){
-    for(const system of systems) system.dispose();
-    batch.dispose?.();
-    mat.dispose();
     map.dispose();
-  },update(t,dt){
-    batch.update(dt);
+  },update(t){
     for(let i=0;i<lights.length;i++){
       const craft=lights[i];
       craft.position.x=(i?48:-32)+Math.sin(t*.1)*38;
@@ -352,7 +287,7 @@ function marquee(building){
   }};
 }
 
-export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnly = false, reducedMotion = false } = {}) {
+export function createNightShiftEffects(root, plan, roofMap, fan, { sceneryOnly = false, reducedMotion = false } = {}) {
   const tsl = getWebGpuTsl();
   const reduced = reducedMotion || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   // The skyline material owns the window grid. A second room mesh crosses its mullions.
@@ -363,7 +298,6 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
   root.add(sign.group, sign.fascia);
   sign.update(0);
   let deck, carts;
-  let previous;
   function releaseDeck() {
     if (!deck) return;
     root.userData.puddles?.reset();
@@ -381,7 +315,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
       sign.group.visible = !sceneryOnly && knobs.skyExtras !== false;
       if (sceneryOnly) return;
       if (!atmosphere && sign.group.visible && !isLiveQualityStep()) {
-        atmosphere = air(root, tsl);
+        atmosphere = air(root);
         atmosphere.group.name = "night-shift-air";
       }
       if (atmosphere) {
@@ -392,7 +326,7 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
       else if (!deck && !isLiveQualityStep()) {
         carts = createRecordCartReflections(root.parent);
         const puddles = !reduced && shaderTrial("puddles") ? nightPuddles(roofMap) : null;
-        deck = wetDeck(tsl, root, roofMap, carts, ramps, puddles);
+        deck = wetDeck(tsl, root, roofMap, carts, fan, puddles);
         root.userData.puddles = puddles;
         deck.name = "night-shift-reflection";
         root.add(deck);
@@ -401,10 +335,8 @@ export function createNightShiftEffects(root, plan, roofMap, ramps, { sceneryOnl
     update(ms) {
       if (reduced || !sign.group.visible) return;
       const t = ms * .001;
-      const dt = Math.min(.05,Math.max(0,t-(previous ?? t)));
-      previous = t;
       sign.update(t);
-      atmosphere?.update(t,dt);
+      atmosphere?.update(t);
     },
     dispose() {
       releaseDeck();

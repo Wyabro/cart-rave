@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../../src/config.js";
 import { setupInput, getAxis, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
-import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
@@ -166,14 +165,14 @@ it("coasts on release and brakes against forward momentum on the first reverse t
 });
 
 it("keeps normal throttle on a Night Shift ramp while a hop over it uses air control", () => {
-  const hazards = getNightShiftBlockoutHazards();
-  setLevelHazards(hazards);
-  const ramp = hazards.stageRamps[0];
-  const midpoint = (ramp.heights.length - 1) / 2;
-  const rise = ramp.heights[midpoint + 1] - ramp.heights[midpoint];
-  const driveImpulse = (x, clearance, verticalVelocity) => {
+  // Two perpendicular approaches to the same deck.
+  setLevelHazards({
+    isSquareArena: true, arenaHalf: 36,
+    sampleDriveSurface: (x, z) => ({ onCap: true, y: Math.max(0, x - 4, -z - 4) / 4 }),
+  });
+  const driveImpulse = (z, clearance, verticalVelocity) => {
     const cart = makeCart();
-    cart.pos = { x, y: ramp.heights[midpoint] + clearance, z: (ramp.toeZ + ramp.crestZ) / 2 };
+    cart.pos = { x: 0, y: Math.max(0, -z - 4) / 4 + clearance, z };
     cart.vel = { x: 0, y: verticalVelocity, z: -16 };
     const forwardImpulses = [];
     cart.body.applyImpulse.mockImplementation(({ z }) => forwardImpulses.push(-z));
@@ -181,27 +180,14 @@ it("keeps normal throttle on a Night Shift ramp while a hop over it uses air con
     return Math.max(...forwardImpulses);
   };
 
-  const ascentSpeed = -16 * rise * (ramp.heights.length - 1) / (ramp.crestZ - ramp.toeZ);
   const flatThrottle = driveImpulse(0, 0.4, 0);
-  expect(driveImpulse(ramp.x, 0.4, ascentSpeed)).toBeCloseTo(flatThrottle);
-  expect(driveImpulse(ramp.x, 2, ascentSpeed)).toBeLessThan(flatThrottle / 2);
+  expect(driveImpulse(-8, 0.4, 4)).toBeCloseTo(flatThrottle);
+  expect(driveImpulse(-8, 2, 4)).toBeLessThan(flatThrottle / 2);
 
-  // Climbing the curved rear entrance at the midpoint of its radius.
-  const bank = ramp.sideEntry;
-  const h = ramp.heights[bank.endSegment];
-  const direction = Math.sign(ramp.crestZ - ramp.toeZ);
-  const cols = bank.weights.length - 1;
-  const dw = bank.weights[cols/2 + 1] - bank.weights[cols/2];
-  const radius = bank.width / 2;
-  const pivot = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * bank.endSegment / (ramp.heights.length - 1);
-  const wallX = ramp.x - direction * (ramp.halfWidth + radius);
-  const wallZ = pivot;
-  const w = bank.weights[cols/2];
-  const lateralClimbVy = 20 * h * dw * cols / bank.width;
   const wallCart = makeCart();
-  wallCart.pos = { x: wallX, y: h * w + 0.4, z: wallZ };
+  wallCart.pos = { x: 8, y: 1.4, z: 0 };
   wallCart.quat = { x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 };
-  wallCart.vel = { x: 20 * direction, y: lateralClimbVy, z: 0 };
+  wallCart.vel = { x: 20, y: 5, z: 0 };
   const wallImpulses = [];
   wallCart.body.applyImpulse.mockImplementation(({ x }) => wallImpulses.push(x));
   step({ localCart: wallCart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });

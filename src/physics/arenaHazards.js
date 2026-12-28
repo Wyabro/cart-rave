@@ -49,18 +49,17 @@ export let _octagonHazards = null;
 
 /**
  * Open-square arena hazard descriptor (e.g. Night Shift rooftop): all four outer edges
- * are kill drops, plus optional axis-aligned solid `boxKeepOuts` (raised stage plinths,
+ * are kill drops, plus optional axis-aligned solid `boxKeepOuts` (walls,
  * ground props, corner spawn supports).
  *
  * @type {{
  *   arenaHalf?: number,
  *   boxKeepOuts?: readonly {
  *     x: number, z: number, hx: number, hz: number,
- *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
+ *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean,
  *   }[],
  *   acLaunchers?: readonly any[],
- *   stageRamps?: readonly { x: number, halfWidth: number, crestZ: number, toeZ: number, heights: readonly number[],
- *     sideEntry?: { width: number, endSegment: number, weights: readonly number[] } }[],
+ *   isHighGround?: (x: number, z: number) => boolean,
  * } | null}
  */
 export let _squareArenaHazards = null;
@@ -104,7 +103,7 @@ export function setArenaHazards(hazards, levelId = null) {
 
 /**
  * True when a position sits on arena high ground (Sundial's center podium or a Night Shift
- * raised stage at y >= 2.8m). Used at ram time to credit the HIGH GROUND scoring bonus.
+ * bank deck at y >= 2.8m). Used at ram time to credit the HIGH GROUND scoring bonus.
  *
  * @param {number} x
  * @param {number} z
@@ -121,17 +120,7 @@ export function isOnPodiumHighGround(x, z, y = 0) {
       if (dx * dx + dz * dz <= r * r) return true;
     }
   }
-  const boxes = _squareArenaHazards?.boxKeepOuts;
-  if (boxes && boxes.length > 0 && y >= 2.8) {
-    for (let i = 0; i < boxes.length; i += 1) {
-      const box = boxes[i];
-      if (!box.isHighRoof) continue;
-      if (Math.abs(x - box.x) <= box.hx + 0.5 && Math.abs(z - box.z) <= box.hz + 0.5) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return y >= 2.8 && !!_squareArenaHazards?.isHighGround?.(x, z);
 }
 
 /**

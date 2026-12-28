@@ -115,7 +115,7 @@ function isAiCautiousPhase(allCarts, netSlots) {
     if (!cart?.body) continue;
     const pos = cart.body.translation();
     // * "On a spawn booth" = elevated AND out at booth radius (uses isOnSpawnBooth so
-    // * Night Shift's 3.4m high roofs inside the spawn ring don't trigger global caution).
+    // * Night Shift's raised banks inside the spawn ring don't trigger global caution).
     if (isOnSpawnBooth(pos)) return true;
   }
   return false;
@@ -497,9 +497,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
 /** The spot nearest to a cart that a bot at height `fromY` can drive to. */
 function spotNear({ x, y = 0, z }, fromY) {
   const map = getArenaMap();
-  // Nothing on the deck is in the way of a cart up on a stage.
-  const height = map.ramps ? Math.max(fromY, map.floorY(x, z, y)) : fromY;
-  return { ...map.keepInside(x, z, GOAL_MARGIN_M, height, GOAL_EDGE_M), y };
+  return { ...map.keepInside(x, z, GOAL_MARGIN_M, fromY, GOAL_EDGE_M), y };
 }
 
 /**

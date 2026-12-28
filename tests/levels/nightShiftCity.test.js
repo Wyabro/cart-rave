@@ -157,21 +157,18 @@ function touchesFacade(point, building, tolerance = 0.35) {
 }
 
 describe("Night Shift city architecture", () => {
-  it("keeps the outer banks below the stage lights and inside the existing corner trim", () => {
+  it("keeps the old stage trim off the side banks", () => {
     const root = new THREE.Group();
-    const equipment = { vent: vi.fn(), panel: vi.fn() };
-    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, 3.4, 2.8, [], {}, equipment);
-    try {
-      expect(equipment.vent).toHaveBeenCalledTimes(6);
-      expect(equipment.panel).toHaveBeenCalledTimes(4);
-      for (const [x, y, z, w, h, d, yaw] of [...equipment.vent.mock.calls, ...equipment.panel.mock.calls]) {
-        expect(Math.abs(x) - w / 2).toBeGreaterThan(26.5);
-        expect(Math.abs(x) + w / 2).toBeLessThan(26.64);
-        expect(y + h / 2).toBeLessThan(2.8 * 0.78 - 0.025);
-        expect(Math.abs(z) + d / 2).toBeLessThan(4.6);
-        expect(Math.cos(yaw)).toBe(Math.sign(x));
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, []);
+    for (const key of ["stage-hardware", "stage-signals"]) {
+      const pos = root.getObjectByName("night-shift-" + key).geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(pos.getX(i)) >= 14 && Math.abs(pos.getZ(i)) < 24) {
+          expect(pos.getY(i)).toBeLessThanOrEqual(0);
+        }
       }
-    } finally { finish.dispose(); }
+    }
+    finish.dispose();
   });
 
   it("routes insulated runs on the nearby roofs and retains metal trim if an elbow is unavailable", () => {
@@ -727,7 +724,7 @@ describe("Night Shift city architecture", () => {
     expect(dressing.wet.name).toBe("night-shift-roof-dressing-wet");
     expect(dressing.diagnostics).toMatchObject({
       fullDrawCalls: 2,
-      flushPlayablePartCount: 12,
+      flushPlayablePartCount: 10,
       unreachableSolidPropCount: 0,
       hasGameplayCollider: false,
     });
@@ -818,7 +815,7 @@ describe("Night Shift city architecture", () => {
     const normalMap = new THREE.Texture();
     const roughnessMap = new THREE.Texture();
     const hardwareMetal = new THREE.MeshStandardMaterial({ normalMap, roughnessMap });
-    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, 3.4, 2.8, [], { hardwareMetal });
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, [], { hardwareMetal });
     for (const key of ["stage-hardware", "ac-rotors"]) {
       const mesh = root.getObjectByName("night-shift-" + key);
       expect(mesh.geometry.hasAttribute("uv")).toBe(true);
@@ -831,82 +828,61 @@ describe("Night Shift city architecture", () => {
     roughnessMap.dispose();
   });
 
-  it("animates stage EQ bars, AC turbine rotors, and tiered updraft shimmer deterministically", () => {
+  it("syncs the intake, warning and launch to round time across quality changes", () => {
     const root = new THREE.Group();
-    const finish = createNightShiftArenaFinish(
-      root,
-      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
-      3.4,
-      2.8,
-      [],
-      { reducedMotion: false },
-    );
-    expect(finish.eqBars.name).toBe("night-shift-stage-eq");
-    expect(finish.eqBars.count).toBe(36);
-    expect(finish.rotors.name).toBe("night-shift-ac-rotors");
-    expect(finish.rotors.count).toBe(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
-    expect(finish.updraft.name).toBe("night-shift-ac-updraft");
-    expect(finish.updraft.count).toBe(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
-    expect(finish.stageTiles.name).toBe("night-shift-stage-floor-tiles");
-    expect(finish.stageTiles.count).toBe(16);
-    expect(finish.stageTiles.material.isShaderMaterial).toBe(true);
-    expect(finish.clubWashes.name).toBe("night-shift-club-washes");
-    expect(finish.partyMotes.name).toBe("night-shift-party-motes");
-    expect(finish.partyMotes.count).toBe(44);
-
-    const rotorNormals = finish.rotors.geometry.getAttribute("normal");
-    expect(rotorNormals.array.every(Number.isFinite)).toBe(true);
-    const updraftNormals = finish.updraft.geometry.getAttribute("normal");
-    expect(updraftNormals.array.every(Number.isFinite)).toBe(true);
-
-    const m0 = new THREE.Matrix4();
-    const m1 = new THREE.Matrix4();
-    finish.rotors.getMatrixAt(0, m0);
-    finish.update(1200);
-    finish.rotors.getMatrixAt(0, m1);
-    expect(m1.elements).not.toEqual(m0.elements);
-    expect(finish.updraft.material.uniforms.uTime.value).toBeCloseTo(1.2, 6);
-
-    const eqSnapshot = Float32Array.from(finish.eqBars.instanceMatrix.array);
-    finish.update(1200);
-    expect(finish.eqBars.instanceMatrix.array).toEqual(eqSnapshot);
-    const bands = new Float32Array(16);
-    bands[0] = bands[1] = 1;
-    finish.update(1200, { bands, meters: new Float32Array(6) });
-    finish.eqBars.getMatrixAt(8, m0);
-    finish.eqBars.getMatrixAt(0, m1);
-    expect(m0.elements[5]).toBeGreaterThan(m1.elements[5]);
-    finish.update(1200);
-    expect(finish.eqBars.instanceMatrix.array).toEqual(eqSnapshot);
-
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, []);
+    const { phaseRing, rotors, updraft, debris } = finish;
+    const color = () => phaseRing.material.color.getHex();
+    const radius = () => phaseRing.geometry.drawRange.count;
+    const idle = radius();
+    expect(color()).toBe(NIGHT_SHIFT_NEON_COLORS.cyan);
+    expect(updraft.visible || debris.visible).toBe(false);
+    const initial = rotors.instanceMatrix.array.slice();
+    finish.update(25000, null, 10000);
+    expect(color()).toBe(0xffac27);
+    expect(debris.visible).toBe(true);
+    expect(radius()).toBeGreaterThan(idle);
+    const pulling = radius();
+    expect(rotors.instanceMatrix.array).not.toEqual(initial);
+    finish.update(25000, null, 12500);
+    expect(color()).toBe(0xff271a);
+    expect(radius()).toBeGreaterThan(pulling);
+    expect(updraft.visible).toBe(false);
+    finish.update(25000, null, 13500);
+    expect(color()).toBe(0xffffff);
+    expect(updraft.visible).toBe(true);
+    expect(radius()).toBe(idle);
+    const pose = rotors.instanceMatrix.array.slice();
+    const plumes = updraft.instanceMatrix.array.slice();
+    finish.update(25000, null, 14000);
+    expect(color()).toBe(NIGHT_SHIFT_NEON_COLORS.cyan);
+    expect(rotors.instanceMatrix.array).toEqual(initial);
+    expect(updraft.visible || debris.visible).toBe(false);
+    finish.update(76000, null, 27500);
+    expect(rotors.instanceMatrix.array).toEqual(pose);
+    expect(updraft.instanceMatrix.array).toEqual(plumes);
     finish.applyQualityTier({ skyExtras: false });
-    expect(finish.updraft.visible).toBe(false);
-    expect(finish.clubWashes.visible).toBe(false);
-    expect(finish.partyMotes.visible).toBe(false);
-    expect(finish.rotors.visible).toBe(true);
-    expect(finish.eqBars.visible).toBe(true);
-    expect(finish.stageTiles.visible).toBe(true);
+    expect(updraft.visible || debris.visible || finish.clubWashes.visible || finish.partyMotes.visible).toBe(false);
+    expect(rotors.visible && phaseRing.visible).toBe(true);
     finish.applyQualityTier({ skyExtras: true });
-    expect(finish.updraft.visible).toBe(true);
-    expect(finish.clubWashes.visible).toBe(true);
-    expect(finish.partyMotes.visible).toBe(true);
+    expect(updraft.visible && debris.visible && finish.clubWashes.visible && finish.partyMotes.visible).toBe(true);
+    const dispose = vi.spyOn(updraft.material.map, "dispose");
     finish.dispose();
+    expect(dispose).toHaveBeenCalledOnce();
     expect(root.children).toHaveLength(0);
+  });
 
-    const reducedRoot = new THREE.Group();
-    const reducedFinish = createNightShiftArenaFinish(
-      reducedRoot,
-      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
-      3.4,
-      2.8,
-      [],
-      { reducedMotion: true },
-    );
-    const frozenRotors = Float32Array.from(reducedFinish.rotors.instanceMatrix.array);
-    reducedFinish.update(45000);
-    expect(reducedFinish.rotors.instanceMatrix.array).toEqual(frozenRotors);
-    expect(reducedFinish.updraft.material.uniforms.uTime.value).toBe(0);
-    reducedFinish.dispose();
+  it("preserves static phase signals without motion or particle bursts", () => {
+    const root = new THREE.Group();
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, [], { reducedMotion: true });
+    const frozen = finish.rotors.instanceMatrix.array.slice();
+    finish.update(25000, null, 12900);
+    expect(finish.phaseRing.material.color.getHex()).toBe(0xff271a);
+    finish.update(25000, null, 13600);
+    expect(finish.phaseRing.material.color.getHex()).toBe(0xffffff);
+    expect(finish.rotors.instanceMatrix.array).toEqual(frozen);
+    expect(finish.updraft.visible || finish.debris.visible).toBe(false);
+    finish.dispose();
   });
 
   it("adds tiered skyline strobes, sweeping searchlights, and street traffic strictly outside the arena", () => {
@@ -1055,8 +1031,6 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     const finish = createNightShiftArenaFinish(
       root,
       NIGHT_SHIFT_BLOCKOUT_LAYOUT,
-      3.4,
-      2.8,
       spawnPlatforms,
       { reducedMotion: false },
     );
@@ -1094,21 +1068,6 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(endCaps.size).toBe(12);
     expect(soffitGlowVerts).toBeGreaterThan(20);
 
-    // No raised paint strokes interrupt the bank-to-roof blend.
-    const paint = hardware.geometry.getAttribute("position");
-    for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
-      const z = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-      const sectors = new Set();
-      for (let i = 0; i < paint.count; i++) {
-        const dx = paint.getX(i) - ramp.x, dz = paint.getZ(i) - z;
-        if (Math.abs(paint.getY(i) - 0.026) < 0.001 &&
-            Math.abs(Math.hypot(dx, dz) - ramp.halfWidth - ramp.sideEntry.width - 0.14) < 0.09) {
-          sectors.add(Math.floor(Math.atan2(dz, dx) * 24 / Math.PI));
-        }
-      }
-      expect(sectors.size).toBe(0);
-    }
-
     // Every rim cornice, scupper, and corbel vertex outside +-36 stays strictly below y = 0.
     const hwPos = hardware.geometry.getAttribute("position");
     let rimCorbelVerts = 0;
@@ -1126,74 +1085,26 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     finish.dispose();
   });
 
-  it("upgrades club stage plinths, AC turbine bellmouths/rotors, and LED tiles without adding draw calls or breaking clearance", () => {
+  it("fits a single procedural impeller between the intake and guard", () => {
     const root = new THREE.Group();
-    const finish = createNightShiftArenaFinish(
-      root,
-      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
-      3.4,
-      2.8,
-      [],
-      { reducedMotion: false },
-    );
-    // Exact mesh count stays flat (8 arena finish meshes: hardware, signals, eq, rotors, updraft, stageTiles, clubWashes, partyMotes).
-    expect(root.children).toHaveLength(8);
-
-    const hardware = root.getObjectByName("night-shift-stage-hardware");
-    expect(hardware.material.polygonOffsetFactor).toBe(0);
-    const signals = root.getObjectByName("night-shift-stage-signals");
-    const rotors = root.getObjectByName("night-shift-ac-rotors");
-    const stageTiles = root.getObjectByName("night-shift-stage-floor-tiles");
-    expect(rotors).toBeTruthy();
-    expect(stageTiles).toBeTruthy();
-    expect(stageTiles.material.customProgramCacheKey?.()).toBe("night-shift-stage-led-v2");
-    expect(stageTiles.material.fragmentShader).toContain("diodeHotspot");
-    expect(stageTiles.material.fragmentShader).toContain("microMask");
-
-    // 6-blade dual-vane rotor has valid unit normals and stays compact inside the bellmouth.
-    const rPos = rotors.geometry.getAttribute("position");
-    const rNorm = rotors.geometry.getAttribute("normal");
-    expect(rPos.count).toBeGreaterThan(250);
-    expect(rPos.array.every(Number.isFinite)).toBe(true);
-    expect(rNorm.array.every(Number.isFinite)).toBe(true);
-    for (let i = 0; i < rNorm.count; i += 1) {
-      expect(Math.hypot(rNorm.getX(i), rNorm.getY(i), rNorm.getZ(i))).toBeCloseTo(1, 3);
+    const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, []);
+    expect(root.children.length).toBeLessThanOrEqual(8);
+    const { rotors } = finish;
+    expect(rotors.count).toBe(1);
+    const pose = new THREE.Matrix4();
+    rotors.getMatrixAt(0, pose);
+    const point = new THREE.Vector3();
+    const { position, normal } = rotors.geometry.attributes;
+    let radius = 0;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(pose);
+      expect(point.y).toBeGreaterThan(.036);
+      expect(point.y).toBeLessThan(.080);
+      radius = Math.max(radius, Math.hypot(point.x, point.z));
+      expect(point.fromBufferAttribute(normal, i).length()).toBeCloseTo(1);
     }
-
-    // Check stage clearance outside the vents and each turbine against its own surface.
-    for (const mesh of [hardware, signals]) {
-      const pos = mesh.geometry.getAttribute("position");
-      for (let i = 0; i < pos.count; i += 1) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        const z = pos.getZ(i);
-        const vent = NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.find((launcher) =>
-          Math.abs(x - launcher.x) <= launcher.halfWidth
-          && Math.abs(z - launcher.z) <= launcher.halfWidth);
-        if (vent) {
-          expect(y).toBeLessThan(vent.surfaceY + 0.19);
-        } else if (Math.abs(Math.abs(x) - 23) < 6 && Math.abs(z) < 6) {
-          expect(y).toBeLessThan(3.43);
-        }
-      }
-    }
-
-    // Verify cylindrical subwoofer cones exist on stage flanks (N/S faces have non-axis-aligned X/Y cylinder normals).
-    const hwPos = hardware.geometry.getAttribute("position");
-    const hwNorm = hardware.geometry.getAttribute("normal");
-    let subConeVerts = 0;
-    for (let i = 0; i < hwPos.count; i += 1) {
-      const x = hwPos.getX(i);
-      const y = hwPos.getY(i);
-      const z = hwPos.getZ(i);
-      if (Math.abs(Math.abs(x) - 23) < 5.5 && Math.abs(Math.abs(z) - 5.08) < 0.05 && y > 1.0 && y < 2.2) {
-        const nx = Math.abs(hwNorm.getX(i));
-        const ny = Math.abs(hwNorm.getY(i));
-        if (nx > 0.2 && ny > 0.2) subConeVerts += 1;
-      }
-    }
-    expect(subConeVerts).toBeGreaterThan(200);
-
+    expect(radius).toBeGreaterThan(4);
+    expect(radius).toBeLessThan(4.9);
     finish.dispose();
   });
 

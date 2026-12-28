@@ -22,18 +22,15 @@ function setup(reduced = false, initialTier = { skyExtras: true, reflector: true
   const root = new T.Group();
   root.name = "night-shift-blockout";
   scene.add(root);
-  for (const key of ["skyline-core", "skyline-extended", "ac-bases"]) {
+  for (const key of ["skyline-core", "skyline-extended", "ac-rotors"]) {
     const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 1);
     mesh.name = "night-shift-" + key;
     mesh.setMatrixAt(0, new T.Matrix4().makeScale(10, 15, 10));
     root.add(mesh);
   }
-  const ramps = [-1, 1].map(side => ({
-    x: side * 23, toeZ: -side * 24, crestZ: -side * 5, heights: Array(39),
-    halfWidth: 3.5, sideEntry: { width: Math.hypot(7, 3.5) - 3.5, endSegment: 14 },
-  }));
+  const fan = { x: 0, z: 0, halfWidth: 5.5 };
   const roofMap = new T.DataTexture();
-  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, ramps);
+  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, fan);
   effects.applyQualityTier(initialTier);
   return { effects, root, roofMap, get: key => root.getObjectByName("night-shift-" + key) };
 }
@@ -43,16 +40,14 @@ function lampOpacities(group) {
   return values;
 }
 
-it("keeps the smaller marquee, animates the vents and releases the roof mirror when quality drops", () => {
+it("keeps the smaller marquee, animates aircraft lights and releases the roof mirror when quality drops", () => {
   const { effects, root, get } = setup();
   const deck = get("reflection");
   const release = vi.spyOn(deck.getRenderTarget(), "dispose");
   expect(get("marquee").scale.toArray()).toEqual([.8,.8,.8]);
   expect(get("rooms")).toBeUndefined();
   for (let i=0; i<200; i++) effects.update(i * 20);
-  const count = get("steam").children[0].geometry.instanceCount;
-  expect(count).toBeGreaterThan(0);
-  expect(count).toBeLessThan(70);
+  expect(get("steam")).toBeUndefined();
   const lamps = lampOpacities(get("air"));
   expect(lamps).toHaveLength(6);
   expect(lamps.some(opacity => opacity < 0.9)).toBe(true);
@@ -244,7 +239,7 @@ it("skips below-deck scenery and particles and restores visibility after a faile
       expect(skyline.visible).toBe(true);
       expect(skyline.count).toBe(0);
       expect(vent.visible).toBe(true);
-      expect(get("ac-bases").visible).toBe(true);
+      expect(get("ac-rotors").visible).toBe(true);
       throw new Error("test reflection");
     },
   };
@@ -286,17 +281,18 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   fx.initRamBoostStreaks(scene, null);
 });
 
-it("keeps the wet roof reflection off both shallow ramp rims", () => {
+it("keeps the wet roof reflection off the center intake", () => {
   const { effects, root, get } = setup();
   root.updateMatrixWorld(true);
   const mirror = get("reflection");
   const hits = (x, z) => new T.Raycaster(new T.Vector3(x, 5, z), new T.Vector3(0, -1, 0))
     .intersectObject(mirror).length;
-  for (const side of [-1, 1]) {
-    for (const offset of [-7.8, 0, 7.8]) expect(hits(23 * side + offset, -17 * side)).toBe(0);
-    expect(hits(23 * side + 8, -17 * side)).toBeGreaterThan(0);
+  expect(hits(0, 0)).toBe(0);
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    expect(hits(5.48 * Math.cos(a), 5.48 * Math.sin(a))).toBe(0);
+    expect(hits(5.52 * Math.cos(a), 5.52 * Math.sin(a))).toBeGreaterThan(0);
   }
-  expect(hits(0, 0)).toBeGreaterThan(0);
   effects.dispose();
 });
 
@@ -315,7 +311,6 @@ it("reuses the fleck buffer and restores it when the particle trial drops to Med
   expect(pos.version).toBe(version);
   effects.update(3000);
   expect(pos.version).toBeGreaterThan(version);
-  expect(get("steam").children[0].geometry.instanceCount).toBeLessThan(70);
   effects.applyQualityTier(QUALITY_KNOBS.medium);
   expect(pos.array).toEqual(initial);
   effects.dispose();
@@ -330,7 +325,7 @@ it("handles update() safely before applyQualityTier() initializes atmosphere (S1
   });
   const root = new T.Group();
   const roofMap = new T.DataTexture();
-  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, []);
+  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap, { x: 0, z: 0, halfWidth: 5.5 });
   try {
     expect(() => effects.update(250)).not.toThrow();
   } finally {

@@ -16,7 +16,7 @@ const ARENAS = ["classicRecord", "backrooms", "zanzibar", "rooftop", "slickrockD
 const TOLERANCE_M = 0.6;
 
 function compare({ world, map, RAPIER, tolerance }) {
-  const HIGH_Y = 3.6; // above every stage and ramp, below the spawn decks
+  const HIGH_Y = 3.6; // above the banks, below the spawn decks
   const CART_TOP_Y = 1.6;
   const HEADROOM_M = 2.2;
   const BUMPER_Y = 0.7;
@@ -45,9 +45,10 @@ function compare({ world, map, RAPIER, tolerance }) {
           return hit ? from - hit.timeOfImpact : -Infinity;
         }));
       };
-      // Night Shift's ramps end in a bridge. The floor a cart drives on passes under it.
+      // Check for driveable floor below overhead scenery as well as the highest hit.
       const high = fall(HIGH_Y);
-      const low = high > CART_TOP_Y ? fall(CART_TOP_Y) : high;
+      // Banks are continuous terrain over the slab. There is no route underneath.
+      const low = !map.banked && high > CART_TOP_Y ? fall(CART_TOP_Y) : high;
       const under = low > -0.3 && (high === HIGH_Y || !cast({ x, y: low + 0.1, z }, { x: 0, y: 1, z: 0 }, HEADROOM_M));
       const y = under ? low : high;
       heights[i * COUNT + j] = y;

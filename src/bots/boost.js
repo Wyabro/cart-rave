@@ -9,6 +9,7 @@ import { getEdgeVictimBias } from "./avoidance.js";
 import { botTargetPosition } from "./targets.js";
 
 const BOOST_MARGIN_M = 1.5;
+const CREST_CLEAR_S = 0.5; // allow for airtime before a cart can brake on the far side
 const HOP_CLEAR_S = 0.95; // time in the air, and a moment to brake after landing
 
 const _npcChargeFwd = new THREE.Vector3();
@@ -39,10 +40,16 @@ export function npcBoostPathIsUnsafe(from, to) {
   if (!runwayEnd) return true;
   const map = getArenaMap();
   const y = from.y ?? 0;
+  if (map.banked && map.floorY(runwayEnd.x, runwayEnd.z, y) > map.floorY(from.x, from.z, y) + 1) {
+    const dx = runwayEnd.x - from.x;
+    const dz = runwayEnd.z - from.z;
+    const extra = getEffectiveBoostedMaxSpeed() * CREST_CLEAR_S / Math.hypot(dx, dz);
+    if (map.outerFloorLeft(runwayEnd.x + dx * extra, runwayEnd.z + dz * extra) < BOOST_MARGIN_M) return true;
+  }
   return map.outerFloorLeft(runwayEnd.x, runwayEnd.z) < BOOST_MARGIN_M
     || map.holeLeft(runwayEnd.x, runwayEnd.z) < BOOST_MARGIN_M + map.pull
     || map.solidLeft(runwayEnd.x, runwayEnd.z, y) < BOOST_MARGIN_M
-    || map.launches(runwayEnd.x, runwayEnd.z, y)
+    || map.inFan(runwayEnd.x, runwayEnd.z)
     || !map.pathClear(from, runwayEnd, BOOST_MARGIN_M, y);
 }
 

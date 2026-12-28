@@ -8,6 +8,9 @@
  *
  * Distances are meters on the XZ plane. Nothing here changes physics.
  */
+import { FAN_PULL_RADIUS, getFanPhase } from "../physics/nightShiftFan.js";
+import { _stepRoundNowMs } from "../physics/stepState.js";
+import { gameStore } from "../stores/gameStore.js";
 import { CONFIG } from "../config.js";
 import { arenaSource } from "../physics/arenaHazards.js";
 
@@ -15,14 +18,12 @@ import { arenaSource } from "../physics/arenaHazards.js";
  * @typedef {{ kind: "disc", x: number, z: number, radius: number }} Disc
  * @typedef {{ kind: "box", x: number, z: number, hx: number, hz: number }} Box
  * @typedef {(Disc | Box) & { maxY?: number }} Solid `maxY`: a cart above this height clears it.
- * @typedef {Box & { maxY: number, liftsTo: { x: number } | null }} Launcher `liftsTo`: the stage it throws carts onto.
  * @typedef {{ kind: "square", half: number, corner: number }
  *   | { kind: "octagon", half: number }
  *   | { kind: "rim", radii: Float64Array, left: Float32Array }} Floor
  *   `corner`: radius of the corners. `radii`: center to rim, all the way around. `left`: floor
  *   left at every whole meter, see `rimFloor`.
  * @typedef {{ x: number, z: number }} Point
- * @typedef {{ x: number, y?: number, z: number }} Goal
  * @typedef {{ dist: number, x: number, z: number }} Drop `x`/`z` point from the cart toward the drop.
  */
 
@@ -34,16 +35,6 @@ const RIM_TRUST = 0.95; // share of a rim distance to believe
 const RIM_GRID_M = 40; // half the width of the square that covers an uneven rim
 const RIM_GRID_SIDE = 2 * RIM_GRID_M + 1;
 const CIRCLE_CORNERS = 8;
-const NIGHT_SHIFT_STOP_M = 4;
-const STAGE_BODY_M = 3.2; // a cart this high is up on a Night Shift stage
-const BRIDGE_BODY_M = 1.8; // and one this high is on the bridge that leads there, not below it
-const CLIMB_FROM_M = 1.2; // a goal on lower ground than this needs no climb
-const WHEELS_M = 0.6; // the middle of a cart can hang this far over a ledge
-const RAMP_LINE_UP_M = 9; // before the ramp
-const RAMP_FUNNEL = 0.7; // how much wider that gets for each meter before the banks end
-const RAMP_AIM_M = 8; // steer for the middle of the ramp this far ahead
-const RAMP_ENTRY_M = 3; // up the ramp, where its banks let carts on from the side
-const RAMP_TOP_M = 2.5; // past the crest
 const SUNDIAL_BLADE_RADIUS = 0.3;
 const SUNDIAL_BOLLARD_RING = 0.97; // share of the corner radius
 const SUNDIAL_BOLLARD_RADIUS = 0.55;
@@ -119,25 +110,26 @@ function cornersOf(shape, margin) {
 
 class ArenaMap {
   /**
-   * @param {{ floor: Floor, holes?: (Disc | Box)[], solids?: Solid[], launchers?: Launcher[], pull?: number,
-   *   floorY?: (x: number, z: number, y: number) => number, ramps?: readonly any[] | null,
+   * @param {{ floor: Floor, holes?: (Disc | Box)[], solids?: Solid[], fan?: Disc | null, pull?: number,
+   *   floorY?: (x: number, z: number, y: number) => number, banked?: boolean,
    *   floorVelocity?: ((x: number, z: number, roundNowMs: number) => Point | null) | null }} shape
    *   `pull`: width of the band around each hole that drags a cart in. Margins start outside it.
-   *   `launchers`: grilles that throw a cart into the air. The way around them is usually shorter.
+   *   fan: the active grille. It costs time to cross, but it is not a wall.
    *   `floorY`: height of the floor under a cart at height `y`, for arenas that are not flat.
-   *   `ramps`: the ways up to Night Shift's stages.
+   *   banked: follow the terrain through climbs and crests when predicting a drive.
    *   `floorVelocity`: how fast the floor itself moves, for belts.
    */
-  constructor({ floor, holes = [], solids = [], launchers = [], pull = 0, floorY = () => 0, ramps = null,
+  constructor({ floor, holes = [], solids = [], fan = null, pull = 0, floorY = () => 0, banked = false,
     floorVelocity = null }) {
     this.floor = floor;
     this.holes = holes;
     this.solids = solids;
-    this.launchers = launchers;
-    this.obstacles = [...solids, ...launchers];
+    this.fan = fan;
+    /** @type {Solid[]} */
+    this.obstacles = fan ? [...solids, fan] : solids;
     this.pull = pull;
     this.floorY = floorY;
-    this.ramps = ramps;
+    this.banked = banked;
     this.floorVelocity = floorVelocity;
     /** @type {Map<number, { points: Point[], legs: number[][] }>} */
     this.routes = new Map();
@@ -195,39 +187,8 @@ class ArenaMap {
     return left;
   }
 
-  /** Would a cart here be thrown into the air? */
-  launches(x, z, y = 0) {
-    for (const launcher of this.launchers) {
-      if (y < (launcher.maxY ?? Infinity) && distanceTo(launcher, x, z) < 0) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Where to go first when the goal stands up on a stage: onto its ramp, or into the
-   * launcher that throws carts there. `null` when the goal needs no climb.
-   * @param {{ x: number, y: number, z: number }} from
-   * @param {Goal} to
-   * @returns {(Point & { straight: boolean }) | null} `straight`: already lined up, so nothing is in the way.
-   */
-  wayUp(from, to) {
-    if (!this.ramps?.length || !to.y || from.y > STAGE_BODY_M || this.floorY(to.x, to.z, to.y) < CLIMB_FROM_M) return null;
-    const ramp = this.ramps.reduce((a, b) => (Math.abs(to.x - b.x) < Math.abs(to.x - a.x) ? b : a));
-    const run = Math.abs(ramp.crestZ - ramp.toeZ);
-    const up = Math.sign(ramp.crestZ - ramp.toeZ);
-    const progress = (from.z - ramp.toeZ) * up;
-    const banks = (run * ramp.sideEntry.endSegment) / (ramp.heights.length - 1);
-    // Past its banks the ramp is a bridge, and a cart may be under it.
-    const under = progress > banks && from.y < BRIDGE_BODY_M;
-    // Before that, a cart off to one side still has room to steer onto it.
-    const lane = ramp.halfWidth + Math.max(0, banks - progress) * RAMP_FUNNEL;
-    if (Math.abs(from.x - ramp.x) < lane && progress > -RAMP_LINE_UP_M && progress < run + 1 && !under) {
-      return { x: ramp.x, z: ramp.toeZ + up * Math.min(progress + RAMP_AIM_M, run + RAMP_TOP_M), straight: true };
-    }
-    const entry = { x: ramp.x, z: ramp.toeZ + up * RAMP_ENTRY_M, straight: false };
-    const lift = this.launchers.find((launcher) => launcher.liftsTo?.x === ramp.x);
-    const gap = (spot) => Math.hypot(spot.x - from.x, spot.z - from.z);
-    return lift && gap(lift) < gap(entry) ? { x: lift.x, z: lift.z, straight: false } : entry;
+  inFan(x, z) {
+    return this.fan !== null && distanceTo(this.fan, x, z) <= 0;
   }
 
   /**
@@ -252,6 +213,7 @@ class ArenaMap {
 
   /** Meters to keep from a shape for this margin. A hole's danger starts where it pulls. */
   clearance(shape, margin) {
+    if (shape === this.fan) return Math.max(margin, FAN_PULL_RADIUS - shape.radius);
     return this.pull && this.holes.includes(shape) ? margin + this.pull : margin;
   }
 
@@ -389,51 +351,14 @@ function rimFloor(isFloor) {
   return /** @type {Floor} */ ({ kind: "rim", radii, left });
 }
 
-/** @param {number} t 0 to 1 */
-const smooth = (t) => t * t * (3 - 2 * t);
-
-/**
- * Height of Night Shift's floor under a cart at height `y`: the deck, the ramps with the
- * banks beside them, and the stages. A cart below a stage's bridge is on the deck.
- */
-function stageFloorY({ stageRamps, boxKeepOuts }) {
-  const ways = stageRamps.map(({ x, halfWidth, toeZ, crestZ, heights, sideEntry }) => {
-    const last = heights.length - 1;
-    const run = Math.abs(crestZ - toeZ);
-    const stage = boxKeepOuts.find((box) => box.x === x);
-    return {
-      x, halfWidth, toeZ, heights, last, up: Math.sign(crestZ - toeZ), step: run / last, length: run + stage.hz * 2,
-      banks: (run * sideEntry.endSegment) / last, rim: halfWidth + sideEntry.width, bankTop: heights[sideEntry.endSegment],
-    };
-  });
-  return (x, z, y) => {
-    for (const way of ways) {
-      const aside = Math.abs(x - way.x);
-      const along = (z - way.toeZ) * way.up;
-      if (along < 0 || along > way.length + WHEELS_M || aside > way.rim) continue;
-      const row = along / way.step;
-      const at = Math.min(way.last - 1, Math.floor(row));
-      const top = way.heights[at] + (way.heights[at + 1] - way.heights[at]) * Math.min(1, row - at);
-      const past = along - way.banks;
-      if (past > 0 ? aside <= way.halfWidth + WHEELS_M && y > top : aside <= way.halfWidth) return top;
-      if (past > way.banks) return 0;
-      // The banks slope down to the sides, and in a quarter circle behind the last one.
-      const width = Math.sqrt(way.rim ** 2 - Math.max(0, past) ** 2) - way.halfWidth;
-      const out = Math.max(0, aside - way.halfWidth);
-      if (out >= width) return 0;
-      return (past > 0 ? way.bankTop * (1 - smooth(past / way.banks)) : top) * smooth(1 - out / width);
-    }
-    return 0;
-  };
-}
-
 /**
  * Builds the map for a loaded arena.
  * @param {any} hazards The descriptor the arena published, or `null` for Cart Rave.
  * @param {typeof CONFIG.record} record Live record settings. Cart Rave's floor is the record.
+ * @param {boolean} fanActive Whether the grille is pulling or launching carts.
  * @returns {ArenaMap}
  */
-export function createArenaMap(hazards, record = CONFIG.record) {
+export function createArenaMap(hazards, record = CONFIG.record, fanActive = false) {
   /** @type {Solid[]} */
   const solids = [];
   for (const ring of hazards?.circularKeepOuts ?? []) {
@@ -442,17 +367,6 @@ export function createArenaMap(hazards, record = CONFIG.record) {
   }
   for (const box of hazards?.boxKeepOuts ?? []) {
     solids.push({ kind: "box", x: box.x, z: box.z, hx: box.hx, hz: box.hz, maxY: box.maxY });
-  }
-
-  for (const ramp of hazards?.stageRamps ?? []) {
-    // A solid stop fills the space under each Night Shift ramp where its banks end. Carts
-    // drive over it on the ramp, and under the bridge behind it.
-    const run = ramp.crestZ - ramp.toeZ;
-    const from = ramp.toeZ + (run * ramp.sideEntry.endSegment) / (ramp.heights.length - 1);
-    const to = from + Math.sign(run) * NIGHT_SHIFT_STOP_M;
-    solids.push({
-      kind: "box", x: ramp.x, z: (from + to) / 2, hx: ramp.halfWidth, hz: NIGHT_SHIFT_STOP_M / 2, maxY: 1.5,
-    });
   }
 
   if (hazards?.squareHoles?.length) {
@@ -482,15 +396,12 @@ export function createArenaMap(hazards, record = CONFIG.record) {
     // A rounded corner cuts the diagonal short by its radius times (√2 − 1).
     const diagonal = hazards.isOnSurface ? measureRim(hazards.isOnSurface, Math.PI / 4, half * 2) : half * Math.SQRT2;
     const corner = Math.max(0, (half * Math.SQRT2 - diagonal) / (Math.SQRT2 - 1));
-    const launchers = (hazards.acLaunchers ?? []).map(({ kind, x, z, halfWidth, maxBodyY, targetX }) => (
-      /** @type {Launcher} */ ({
-        kind: "box", x, z, hx: halfWidth, hz: halfWidth, maxY: maxBodyY,
-        liftsTo: kind === "route" ? { x: targetX } : null,
-      })));
-    const ramps = hazards.stageRamps;
+    const grille = fanActive && hazards.acLaunchers?.find((item) => item.kind === "fan");
     return new ArenaMap({
-      floor: { kind: "square", half, corner }, solids, launchers, ramps,
-      floorY: ramps ? stageFloorY(hazards) : undefined, floorVelocity: hazards.floorVelocity,
+      floor: { kind: "square", half, corner }, solids,
+      fan: grille ? { kind: "disc", x: grille.x, z: grille.z, radius: grille.halfWidth } : null,
+      banked: Boolean(hazards.sampleDriveSurface),
+      floorY: hazards.sampleFloorY, floorVelocity: hazards.floorVelocity,
     });
   }
   if (hazards?.isOnSurface) {
@@ -508,12 +419,22 @@ export function createArenaMap(hazards, record = CONFIG.record) {
 let mapFor;
 /** @type {ArenaMap | null} */
 let map = null;
+/** @type {ArenaMap | null} */
+let fanMap = null;
 
 /** The map of the loaded arena. */
 export function getArenaMap() {
   if (!map || mapFor !== arenaSource) {
     mapFor = arenaSource;
-    map = createArenaMap(arenaSource.hazards);
+    const { hazards } = arenaSource;
+    map = createArenaMap(hazards);
+    // Cache both route graphs. Only visible suction, warning and blast block the direct line.
+    fanMap = hazards?.acLaunchers?.some((item) => item.kind === "fan")
+      ? createArenaMap(hazards, CONFIG.record, true) : null;
+  }
+  if (fanMap && Number.isFinite(_stepRoundNowMs)) {
+    const start = gameStore.getState().roundStartedAtMs;
+    if (start > 0 && getFanPhase(_stepRoundNowMs - start) !== "idle") return fanMap;
   }
   return map;
 }

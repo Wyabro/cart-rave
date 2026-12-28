@@ -1,5 +1,5 @@
 // Isolated Chrome Solo. Inject staging into a private Vite server only.
-// node scripts/night-shift-contacts.mjs <new folder> [before|current|strong|moderate] [video]
+// node scripts/night-shift-contacts.mjs <new folder> [current] [video]
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
 const [dir, variant = "current", mode] = process.argv.slice(2);
-if (!dir || !["before", "current", "strong", "moderate"].includes(variant)) throw Error("Specify output folder and layout");
+if (!dir || !["current"].includes(variant)) throw Error("Specify output folder and layout");
 mkdirSync(dir);
 const video = mode === "video";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -18,20 +18,20 @@ for (const speed of [16, 23, 27]) {
     scenarios.push({ id: "side" + s + "-" + speed, x: 0, z: 29*s, dx: 0, dz: s, speed });
     for (const t of [-1, 1]) scenarios.push({ id: "corner" + s + "," + t + "-" + speed,
       x: 24*s, z: 24*t, dx: s*Math.SQRT1_2, dz: t*Math.SQRT1_2, speed });
-    scenarios.push({ id: "open" + s + "-" + speed, x: 29*s, z: 12, dx: s, dz: 0, speed });
+    scenarios.push({ id: "open" + s + "-" + speed, x: 29*s, z: 23, dx: s, dz: 0, speed });
   }
 }
 for (const s of [-1, 1]) {
-  for (const offset of [-2.3, 0, 2.3, 2.7]) {
-    scenarios.push({ id: "route" + s + "/" + offset, x: 13*s + offset, z: 23*s, dx: 10*s-offset, dz: -22*s, vent: true });
+  for (const [route,x,z,dx,dz] of [["side",30,24,0,-1], ["face",10,0,1,0], ["corner",14,22,1,-1]]) {
+    for (const pace of ["slow","drive","boost"]) scenarios.push({
+      id: route + "-" + pace + s, x:x*s, z, dx:dx*s, dz, drive:true, pace,
+    });
   }
-  for (const [name, dx, dz] of [["straight", 0, -1], ["angled", 1, -1]]) {
-    scenarios.push({ id: name + s, x: 13*s, z: 23*s, dx: dx*s, dz: dz*s, vent: true });
-  }
-  scenarios.push({ id: "ramp" + s, x: 23*s, z: -30*s, dx: 0, dz: s, drive: true });
+  scenarios.push({ id:"fan-ram"+s, x:0, z:-3*s, dx:0, dz:s, speed:27, elapsed:13350 });
 }
-for (const offset of [0, 2.3, 2.7]) scenarios.push({ id: "center/" + offset, x: offset, z: 0, dx: 0, dz: -1, vent: true });
-const clips = ["side-1-23", "corner1,-1-27", "route1/2.3", "ramp1", "open1-23"];
+for (const [id,x,elapsed] of [["idle",0,500],["pull",8,10000],["launch",0,13500],["outside",6,13500]])
+  scenarios.push({ id, x, z:0, dx:0, dz:-1, elapsed });
+const clips = ["side-1-23", "fan-ram1", "side-drive1", "corner-boost1", "pull"];
 
 // Preserve the host collision, award, fall and respawn paths. Disable random NPC actions.
 function install(ctx, game, flow, physics, entities) {
@@ -45,7 +45,14 @@ function install(ctx, game, flow, physics, entities) {
   let test, row, start, active = false;
   const idle = () => ({ forward: 0, turn: 0, boostHeld: false });
   cb.getAiAxis = idle;
-  cb.getAxis = () => active && test.drive && performance.now() - start < 1500 ? { ...idle(), forward: 1 } : idle();
+  cb.getAxis = () => {
+    if (!active || !test.drive) return idle();
+    const slow = test.pace === "slow";
+    const v = carts[0].body.linvel();
+    const drive = performance.now() - start < (slow ? 2420 : 1500)
+      && (!slow || Math.hypot(v.x,v.z) < 7.5);
+    return { ...idle(), forward: drive ? 1 : 0 };
+  };
   gameFlow.maybeTriggerNpcOpportunisticRamBoost = () => {};
   gameFlow.maybeTriggerNpcOpportunisticHop = () => {};
   cb.onAcLauncherFired = (id, cart) => {
@@ -62,20 +69,22 @@ function install(ctx, game, flow, physics, entities) {
     cart.prevPosition = p;
     cart.prevRotation = q;
   }
-  function setup(s, warmup = true) {
+  function setup(s) {
     active = false;
     test = s;
     row = { id: s.id, fires: [], peak: 0, threshold: deps.CONFIG.fall.yThreshold };
     const yaw = Math.atan2(-s.dx, -s.dz);
     game.setRoundScores({ 0: 0, 1: 0, 2: 0, 3: 0 });
-    place(carts[0], s.x, warmup && s.vent ? s.z + Math.sign(s.z)*3 : s.z, yaw);
+    place(carts[0], s.x, s.z, yaw);
     place(carts[1], s.speed ? s.x - s.dx*4 : 9, s.speed ? s.z - s.dz*4 : 12, yaw);
     place(carts[2], 8, -12, 0);
     place(carts[3], -8, -12, 0);
   }
   function go(s) {
-    setup(s, false);
+    setup(s);
     start = performance.now();
+    game.setRoundStartedAtMs(performance.timeOrigin + start - (s.elapsed ?? 500));
+    if (s.pace === "boost") cb.triggerRamBoost(carts[0], start, { instant: true });
     active = true;
     if (s.speed === 27) {
       cb.triggerRamBoost(carts[1], start, { instant: true });
@@ -94,7 +103,7 @@ function install(ctx, game, flow, physics, entities) {
     else if (row.ko != null) row.back ??= t;
     if (row.ko == null) {
       row.peak = Math.max(row.peak, +p.y.toFixed(2));
-      if (test.vent && row.peak > 4 && Math.abs(v.y) < 1 && p.y < 3.9 && !row.land)
+      if (test.drive && row.peak > 4 && Math.abs(v.y) < 1 && p.y < 3.9 && !row.land)
         row.land = [p.x, p.y, p.z].map(n => +n.toFixed(2));
       row.end = [p.x, p.y, p.z].map(n => +n.toFixed(2));
     }
@@ -107,14 +116,14 @@ function install(ctx, game, flow, physics, entities) {
     try {
       for (const s of list) {
         go(s);
-        for (let i = 0; i < (s.speed ? 270 : 210); i++) {
+        for (let i = 0; i < (s.speed ? 330 : 310); i++) {
           now += dt * 1000;
           ctx.loopState.accumulator = dt;
           physics(ctx.loopState, deps, { now, dt });
           flow(gameFlow, { ...ctx.makePhaseContext(dt), now, dt, roundNowMs: performance.timeOrigin + now });
           observe();
           if (row.back != null) break;
-          if (s.speed && i >= 150 && row.edge == null && row.entry == null) break;
+          if (s.speed && !s.elapsed && i >= 150 && row.edge == null && row.entry == null) break;
         }
         out.push(row);
         if (game.getRoundState().phase !== "running") throw Error("Round ended during batch");
@@ -128,12 +137,6 @@ function install(ctx, game, flow, physics, entities) {
 const server = await createServer({
   server: { host: "127.0.0.1", open: false, watch: null, hmr: false }, logLevel: "error",
   plugins: [{ name: "night-contacts", enforce: "pre", transform(code, id) {
-    if (variant === "before" && /\/src\/levels\/(rooftop|nightShiftVisuals|nightShiftMaterials)\.js$/.test(id))
-      return git("show", "266517fd:" + id.slice(id.lastIndexOf("/src/") + 1));
-    if (variant === "strong" && id.endsWith("/src/levels/rooftop.js"))
-      return code.replace("horizontalSpeed: 27,", "horizontalSpeed: 38,").replace("verticalSpeed: 20,", "verticalSpeed: 25,");
-    if (variant === "moderate" && id.endsWith("/src/levels/rooftop.js"))
-      return code.replace("horizontalSpeed: 27,", "horizontalSpeed: 31,");
     if (!id.endsWith("/src/orchestration/gameBoot.js")) return;
     const anchor = "const physicsStep = runPhysicsStep(";
     if (!code.includes(anchor)) throw Error("Review host hook");
@@ -189,17 +192,25 @@ try {
           assert.ok(row.ko != null, row.id);
         if (row.ko != null) {
           assert.equal(row.score, 2, row.id);
-          assert.ok(row.ko - row.entry >= 650 && row.ko - row.entry <= 750, row.id);
+          if (s.elapsed) {
+            assert.deepEqual(row.fires, ["center-fan"]);
+            assert.ok(row.peak > 9 && row.hit < row.edge && row.edge < row.entry, row.id);
+          } else assert.ok(row.ko - row.entry >= 650 && row.ko - row.entry <= 750, row.id);
           assert.ok(row.back - row.ko >= 999 && row.back - row.ko <= 1018, row.id);
         }
       } else if (s.drive) {
-        assert.ok(row.peak >= 3.7 && row.ko == null, row.id);
+        if (s.pace === "slow") {
+          assert.ok(row.ko == null && Math.abs(row.end[1] - 3.37) < 0.15, row.id);
+        } else {
+          assert.ok(row.peak > 4.5, row.id);
+          if (s.pace === "boost") {
+            const normal = result.rows.find(r => r.id === row.id.replace("boost", "drive"));
+            assert.ok(row.peak > normal.peak + 0.25, row.id);
+          }
+        }
       } else {
-        assert.equal(row.fires.length, s.id.endsWith("/2.7") ? 0 : 1, row.id);
+        assert.equal(row.fires.length, ["launch","pull"].includes(row.id) ? 1 : 0, row.id);
         assert.ok(row.ko == null, row.id);
-        if (row.fires.length && s.id.startsWith("route"))
-          assert.ok(row.land?.[1] > 3.6 && Math.abs(row.land[0] - 23 * Math.sign(s.x)) < 5
-            && Math.abs(row.land[2]) < 5, row.id);
       }
     }
   }

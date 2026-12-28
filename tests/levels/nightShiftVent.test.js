@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as GameState from "../../src/stores/gameStore.js";
-import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import { FAN_PERIOD_MS, getFanPhase } from "../../src/physics/nightShiftFan.js";
 import {
-  computeAcLauncherVelocity,
+  isOnPodiumHighGround,
   runFixedPhysicsStep,
   setLevelHazards,
 } from "../../src/simulation.js";
@@ -20,6 +20,9 @@ function makeCart(x, z, velocity = { x: 0, y: 0, z: 0 }) {
     translation: () => ({ ...cart.position }),
     linvel: () => ({ ...cart.velocity }),
     mass: () => 2,
+    rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+    angvel: () => ({ x: 0, y: 0, z: 0 }),
+    applyTorqueImpulse: vi.fn(),
     applyImpulse: vi.fn((impulse) => {
       cart.velocity.x += impulse.x / 2;
       cart.velocity.y += impulse.y / 2;
@@ -29,147 +32,164 @@ function makeCart(x, z, velocity = { x: 0, y: 0, z: 0 }) {
   return cart;
 }
 
-function step(cart, { now = 1000, isHost = true, callbacks = undefined } = {}) {
+const start = 1_700_000_000_000;
+const fan = { id: "center-fan", kind: "fan", x: 0, z: 0, halfWidth: 5.5, surfaceY: 0, verticalSpeed: 26 };
+
+function step(cart, elapsedMs, { isHost = true, callbacks, local = false, dt = 1 / 60 } = {}) {
   runFixedPhysicsStep({
     world: { step: vi.fn() },
     eventQueue: { drainCollisionEvents: vi.fn() },
     allCarts: [cart],
-    localCart: null,
+    localCart: local ? cart : null,
     remoteInputs: null,
-    dt: 1 / 60,
-    now,
+    dt,
+    now: 500,
+    roundNowMs: elapsedMs == null ? undefined : start + elapsedMs,
     isHost,
-    callbacks,
+    callbacks: { getAxis: () => ({ forward: 0, turn: 0 }), ...callbacks },
   });
 }
+
+beforeEach(() => {
+  GameState.setRoundPhase("running");
+  GameState.setRoundStartedAtMs(start);
+  setLevelHazards({
+    isSquareArena: true, squareHoles: [], arenaHalf: 36, acLaunchers: [fan],
+    isHighGround: (x, z) => Math.abs(x) < 5 && z > 31,
+    sampleDriveSurface: (x, z) => ({ onCap: true, y: z > 31 ? 3 : 0 }),
+  });
+});
 
 afterEach(() => {
   setLevelHazards(null);
   GameState.resetRoundToLobby();
 });
 
-describe("NIGHT-SHIFT-VENT-1", () => {
-  it("registers AC launchers even when the square roof has no internal holes", () => {
-    GameState.setRoundPhase("running");
-    const hazards = getNightShiftBlockoutHazards();
-    expect(hazards.squareHoles).toEqual([]);
-    setLevelHazards(hazards);
-    const cart = makeCart(-13, -23);
-
-    step(cart);
-
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
+describe("Night Shift center fan", () => {
+  it("cycles on elapsed round time with a one-second warning", () => {
+    expect([-1, 0, 9999, 10000, 12499, 12500, 13499, 13500, 13999, 14000].map(getFanPhase))
+      .toEqual(["idle", "idle", "idle", "pull", "pull", "warning", "warning", "blast", "blast", "idle"]);
+    expect(getFanPhase(FAN_PERIOD_MS + 13500)).toBe("blast");
   });
 
-  it("fires a single vertical vent at midfield once per visit and rearms after driving clear", () => {
-    const hazards = getNightShiftBlockoutHazards();
-    setLevelHazards(hazards);
-    GameState.setRoundPhase("running");
-    const vents = hazards.acLaunchers.filter(v => v.kind === "stage");
-    expect(vents).toHaveLength(1);
-    for (const vent of vents) {
-      expect(vent).toMatchObject({ x: 0, z: 0, surfaceY: 0 });
-      const cart = makeCart(0, 0);
-      step(cart);
-      expect(cart.velocity).toEqual({ x: 0, y: 24, z: 0 });
-      for (const dx of [-vent.halfWidth, vent.halfWidth]) {
-        for (const dz of [-vent.halfWidth, vent.halfWidth]) {
-          const pos = { x: vent.x + dx, z: vent.z + dz };
-          const velocity = computeAcLauncherVelocity(vent, pos);
-          expect(velocity).toEqual({ x: 0, y: 24, z: 0 });
-        }
-      }
-      cart.velocity.y = 0;
-      cart.position.z = vent.z + vent.halfWidth + 0.05;
-      step(cart, { now: 2400 });
-      cart.position.z = vent.z;
-      step(cart, { now: 2500 });
-      expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-      cart.position.z += 3;
-      step(cart, { now: 2600 });
-      cart.position.z = vent.z;
-      step(cart, { now: 2700 });
-      expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
-    }
+  it("pulls radially, strengthens during warning and scales with step duration", () => {
+    const cart = makeCart(3, -4);
+    step(cart, 9900);
+    expect(cart.velocity.x).toBe(0);
+    step(cart, 11000);
+    const pull = { ...cart.velocity };
+    expect(pull.x).toBeLessThan(0);
+    expect(pull.z).toBeCloseTo(-pull.x * 4 / 3);
+    expect(pull.y).toBe(0);
+    step(cart, 11001, { dt: 1 / 120 });
+    expect(cart.velocity.x).toBeCloseTo(1.5 * pull.x);
+    step(cart, 12500);
+    expect(cart.velocity.x).toBeLessThan(2.5 * pull.x);
+    const outside = makeCart(8, 7);
+    step(outside, 13000);
+    expect(outside.body.applyImpulse).not.toHaveBeenCalled();
   });
 
-  it("fires instantly on the host during running and cancels incoming velocity", () => {
-    GameState.setRoundPhase("running");
-    setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(-13, -23, { x: 4, y: -2, z: -3 });
-
-    step(cart);
-
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-    const expected = computeAcLauncherVelocity(getNightShiftBlockoutHazards().acLaunchers[0], cart.position);
-    expect(cart.velocity.x).toBeCloseTo(expected.x);
-    expect(cart.velocity.y).toBeCloseTo(expected.y);
-    expect(cart.velocity.z).toBeCloseTo(expected.z);
+  it("pulls beyond the circular blast area and leaves a stationary center cart vertical", () => {
+    const corner = makeCart(5, 5);
+    step(corner, 12500);
+    expect(corner.velocity.x).toBeLessThan(0);
+    step(corner, 13500);
+    expect(corner.velocity.y).toBe(0);
+    const center = makeCart(0, 0);
+    step(center, 13000);
+    step(center, 13500);
+    expect(center.velocity).toEqual({ x: 0, y: 26, z: 0 });
   });
 
-  it("does not fire on a client or outside the running phase", () => {
-    setLevelHazards(getNightShiftBlockoutHazards());
-    const clientCart = makeCart(-13, -23);
-    GameState.setRoundPhase("running");
-    step(clientCart, { isHost: false });
-    expect(clientCart.body.applyImpulse).not.toHaveBeenCalled();
-
-    const lobbyCart = makeCart(-13, -23);
-    GameState.resetRoundToLobby();
-    step(lobbyCart, { isHost: true });
-    expect(lobbyCart.body.applyImpulse).not.toHaveBeenCalled();
+  it("preserves the same-step ram, attacker credit and sideways velocity through the apex", () => {
+    const cart = makeCart(5.5, 0, { x: 22, y: -1, z: -3 });
+    cart.pendingRam = { impulse: { x: 24, y: 0, z: 0 }, remainingSteps: 1, totalSteps: 1 };
+    GameState.recordHit(0, 2, true, 24);
+    const hit = GameState.getLastHitBy().get(0);
+    expect(hit).toBeDefined();
+    step(cart, 13500);
+    expect(cart.velocity).toEqual({ x: 34, y: 26, z: -3 });
+    // The very next step is still less than a metre above the roof.
+    cart.position.y = 0.8;
+    step(cart, 13517, { local: true });
+    expect(cart.velocity.x).toBeCloseTo(34);
+    cart.position.y = 10;
+    cart.velocity.y = 0;
+    step(cart, 14300, { local: true });
+    expect(cart.velocity.x).toBeCloseTo(34);
+    expect(GameState.getLastHitBy().get(0)).toEqual(hit);
   });
 
-  it("latches one unit until exit while allowing a different unit to chain", () => {
-    GameState.setRoundPhase("running");
-    setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(-13, -23);
-
-    step(cart, { now: 1000 });
-    step(cart, { now: 2000 });
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-
-    cart.position.x = 13;
-    cart.position.z = 23;
-    cart.velocity = { x: 0, y: 0, z: 0 };
-    step(cart, { now: 2050 });
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
-    expect(cart.velocity.x).toBeGreaterThan(0);
-    expect(cart.velocity.z).toBeLessThan(0);
+  it("fires once per blast, even on re-entry, and rearms with no exit next cycle", () => {
+    const cart = makeCart(0, 0);
+    const callbacks = { onAcLauncherFired: vi.fn() };
+    step(cart, 13500, { callbacks });
+    expect(callbacks.onAcLauncherFired).toHaveBeenCalledWith(fan.id, cart);
+    cart.velocity.y = 0;
+    cart.position.x = 9;
+    step(cart, 13600, { callbacks });
+    cart.position.x = 0;
+    step(cart, 13800, { callbacks });
+    expect(callbacks.onAcLauncherFired).toHaveBeenCalledTimes(1);
+    step(cart, 13500 + FAN_PERIOD_MS, { callbacks });
+    expect(callbacks.onAcLauncherFired).toHaveBeenCalledTimes(2);
   });
 
-  it("requires the same unit cooldown to expire after the cart exits", () => {
-    GameState.setRoundPhase("running");
-    setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(-13, -23);
-
-    step(cart, { now: 1000 });
-    cart.position.x = -10;
-    cart.velocity = { x: 0, y: 0, z: 0 };
-    step(cart, { now: 1100 });
-    cart.position.x = -13;
-    step(cart, { now: 1200 });
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-
-    cart.position.x = -10;
-    step(cart, { now: 1700 });
-    cart.position.x = -13;
-    step(cart, { now: 1800 });
-    expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
-  });
-
-  it("notifies onAcLauncherFired on host launch and suppresses it during reconcile replay", () => {
-    GameState.setRoundPhase("running");
-    setLevelHazards(getNightShiftBlockoutHazards());
+  it("suppresses replay feedback and lets guests react only to a replicated launch", () => {
+    const cart = makeCart(0, 0);
     const onAcLauncherFired = vi.fn();
-
-    const replayCart = makeCart(-13, -23);
-    step(replayCart, { now: 1000, callbacks: { isReconcileReplay: true, onAcLauncherFired } });
+    step(cart, 13500, { callbacks: { isReconcileReplay: true, onAcLauncherFired } });
+    const guest = makeCart(1, 0);
+    const opts = { isHost: false, local: true, callbacks: { onAcLauncherFired } };
+    step(guest, 12000, opts);
+    step(guest, 13500, opts);
+    expect(guest.velocity).toEqual({ x: 0, y: 0, z: 0 });
     expect(onAcLauncherFired).not.toHaveBeenCalled();
-
-    const liveCart = makeCart(-13, -23);
-    step(liveCart, { now: 1000, callbacks: { isReconcileReplay: false, onAcLauncherFired } });
+    guest.velocity.y = 22;
+    step(guest, 13600, opts);
+    step(guest, 13700, opts);
     expect(onAcLauncherFired).toHaveBeenCalledTimes(1);
-    expect(onAcLauncherFired).toHaveBeenCalledWith("west-route", liveCart);
+    expect(onAcLauncherFired).toHaveBeenCalledWith(fan.id, guest);
+  });
+
+  it("ignores airborne, falling, respawning and spectator carts", () => {
+    for (const cart of [
+      makeCart(1, 1, { x: 0, y: 5, z: 0 }),
+      { ...makeCart(1, 1), isSuddenDeathSpectator: true },
+      { ...makeCart(1, 1), respawnAtMs: 3000 },
+    ]) {
+      step(cart, 12000);
+      step(cart, 13500);
+      expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+    }
+    const cart = makeCart(1, 1);
+    for (const y of [-1, 5]) {
+      cart.position.y = y;
+      step(cart, 12000);
+      step(cart, 13500);
+    }
+    expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+  });
+
+  it("leaves other levels, countdowns and missing round clocks alone", () => {
+    const cart = makeCart(1, 1);
+    GameState.setRoundPhase("countdown");
+    step(cart, 13500);
+    GameState.setRoundPhase("running");
+    step(cart, undefined);
+    setLevelHazards(null);
+    step(cart, 13500);
+    expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+  });
+
+  it("keeps normal sideways grip and HIGH GROUND on the sampled bank deck", () => {
+    const cart = makeCart(0, 33, { x: 5, y: 0, z: 0 });
+    cart.position.y = 4;
+    step(cart, 13500, { local: true });
+    expect(cart.velocity.x).toBeLessThan(5);
+    expect(isOnPodiumHighGround(0, 33, 2.8)).toBe(true);
+    expect(isOnPodiumHighGround(0, 33, 2.7)).toBe(false);
+    expect(isOnPodiumHighGround(0, 0, 10)).toBe(false);
   });
 });

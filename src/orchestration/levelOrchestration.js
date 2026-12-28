@@ -149,8 +149,6 @@ export function createLevelOrchestration(deps) {
   let setReflectorVisible = null;
   /** @type {((knobs: import("../utils/qualityTiers.js").QualityKnobs) => void) | null} */
   let levelApplyQualityTier = null;
-  /** @type {((launcherId: string) => void) | null} */
-  let levelTriggerLauncherPulse = null;
   let raveShellInitialized = false;
   let raveJuiceInitialized = false;
   let raveJuiceJustBuilt = false;
@@ -1114,7 +1112,6 @@ export function createLevelOrchestration(deps) {
     upgradeRecordReflector = null;
     setReflectorVisible = null;
     levelApplyQualityTier = null;
-    levelTriggerLauncherPulse = null;
     warmupGen += 1;
     releaseArenaEnvironment(scene);
     lap("dispose");
@@ -1141,7 +1138,6 @@ export function createLevelOrchestration(deps) {
       upgradeRecordReflector,
       setReflectorVisible,
       applyQualityTier: levelApplyQualityTier = null,
-      triggerLauncherPulse: levelTriggerLauncherPulse = null,
     } = await loadLevel(selected, scene, world, CONFIG, {
       menuPreview: opts.menuPreview === true,
       reflectorTextureSize: opts.reflectorTextureSize,
@@ -1399,7 +1395,6 @@ export function createLevelOrchestration(deps) {
     get recordLabelMat() { return recordLabelMat; },
     get levelUpdate() { return levelUpdate; },
     get updateCameraVisibility() { return updateCameraVisibility; },
-    get triggerLauncherPulse() { return levelTriggerLauncherPulse; },
     get sceneExtras() { return sceneExtras; },
     get pendingArenaRotationLevelId() { return pendingArenaRotationLevelId; },
     set pendingArenaRotationLevelId(v) { pendingArenaRotationLevelId = v; },

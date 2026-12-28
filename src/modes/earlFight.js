@@ -27,14 +27,13 @@ const CAMERA_RANGE = 13, CAMERA_HALF = .3, CAMERA_SWING = 1.15;
 const NIGHT_BEAMS = 4;
 const HIGH = 2.4; // above the light: a stage, or the top of a launch
 
-// Night Shift. The stages with their ramps, then the three launch vents.
+// Earl steers clear of the turbine. Only the high ends block his light.
 const solids = [
-  { x0:-26.5, x1:-19.5, z0:-5, z1:24 }, { x0:19.5, x1:26.5, z0:-24, z1:5 },
+  { x0:-36, x1:-24, z0:-11, z1:11 }, { x0:24, x1:36, z0:-11, z1:11 },
 ];
-const vents = [[0,0],[13,23],[-13,-23]].map(([x,z]) => ({ x0:x-2.5, x1:x+2.5, z0:z-2.5, z1:z+2.5 }));
-// The low end of a ramp hides nobody.
-const covers = [{ x0:-26.5, x1:-19.5, z0:-5, z1:15 }, { x0:19.5, x1:26.5, z0:-15, z1:5 }];
-const RIM = 31, EDGE = 34.5, BODY = 2.9;
+const vents = [{ x0:-5.5, x1:5.5, z0:-5.5, z1:5.5 }];
+const covers = solids;
+const RIM = 31, EDGE = 34.5, BODY = 2.4;
 const beat = [[8,10],[-8,15],[-12,-9],[8,-15]].map(([x,z]) => ({ x, z }));
 export const CAMERA_SPOTS = [{ x:10, z:-21, yaw:Math.PI }, { x:-10, z:21, yaw:0 }];
 

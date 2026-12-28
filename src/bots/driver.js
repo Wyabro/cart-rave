@@ -27,6 +27,7 @@ const TIGHT = 1; // brake until the nose points the right way, then go
 const STOP = 2; // brake to a halt
 const BACK = 3; // reverse, for a cart with its nose in trouble
 const SWEEP = 4; // TIGHT for the open floor: a wider turn that keeps the speed up
+const CLIMB = 5; // keep enough grip to brake after cresting a bank
 const TIGHT_ANGLE = 0.6; // radians off the heading before TIGHT lets go of the brake
 const TIGHT_SPEED = 11;
 const SWEEP_SPEED = 19;
@@ -52,7 +53,6 @@ const PREY_OVERRUN_COST = 0.3; // a good hit soaks up most of the speed
 const BUMP_COST = 1; // running into a cart that is not worth ramming
 const WALL_COST = 1.2;
 const LAUNCH_COST = 2; // a launcher keeps a cart in the air this long
-const LAUNCHER_REACH_M = 4; // from its middle to its corner
 const PEEL_COST = 3; // a spin on a banana peel
 const PEEL_M = 1.5; // a little more than the reach of a peel
 const PEEL_M_SQ = PEEL_M * PEEL_M;
@@ -76,8 +76,8 @@ const IDLE_ROLL_S = 0.45; // a cart that coasts from full speed covers this many
 
 const _motion = createMotion();
 /** The cart as the plan finds it, with the room it has. */
-const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0, onLauncher: false, arrived: false };
-const _way = { x: 0, z: 0, up: false };
+const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0, inFan: false, arrived: false };
+const _way = { x: 0, z: 0 };
 let _cruise = 1;
 /** When the last plan tried runs out of floor, in seconds from now. */
 let _fallsAt = Infinity;
@@ -100,6 +100,7 @@ export function setAiPeelHazards(getter) {
 
 function pedalForward(pedal, yawError, along) {
   if (pedal === GO) return 1;
+  if (pedal === CLIMB) return along > TIGHT_SPEED ? 0 : 1;
   if (pedal === TIGHT || pedal === SWEEP) {
     return Math.abs(yawError) > TIGHT_ANGLE && along > (pedal === TIGHT ? TIGHT_SPEED : SWEEP_SPEED) ? -1 : 1;
   }
@@ -170,7 +171,7 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
     const atMs = Number.isFinite(_stepRoundNowMs) ? _stepRoundNowMs + i * PREDICT_STEP_S * 1000 : undefined;
     const belt = map.floorVelocity?.(m.x, m.z, atMs);
     along = advanceMotion(m, pedalForward(pedal, yawError, along), steer(yawError, gain), depth > 0, belt);
-    if (map.ramps) {
+    if (map.banked) {
       followFloor(m, map.floorY(m.x, m.z, m.floor + m.y));
       y = m.floor + m.y;
     }
@@ -190,8 +191,7 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
     if (map.solidLeft(m.x, m.z, y) < _start.wall) {
       return cost + t + left * WALL_COST + toWay / _cruise + turnTo(way, m) + SPEED_COST;
     }
-    // On the way up to a stage a launcher is the goal. It has to be hit near the middle, not grazed.
-    if (!_start.onLauncher && !(way.up && toWay < LAUNCHER_REACH_M) && map.launches(m.x, m.z, y)) {
+    if (!_start.inFan && map.inFan(m.x, m.z)) {
       return cost + t + toWay / _cruise + LAUNCH_COST;
     }
     if (!slipped && _peels.length && onPeel(m.x, m.z)) {
@@ -245,7 +245,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   _start.depth = pullDepth(map, hole);
   _start.edge = Math.min(EDGE_M, room - 0.1);
   _start.wall = Math.min(WALL_M, map.solidLeft(p.x, p.z, p.y) - 0.05);
-  _start.onLauncher = map.launches(p.x, p.z, p.y);
+  _start.inFan = map.inFan(p.x, p.z);
 
   // A cart that is boosting, or on a peel already, goes straight through.
   const peels = _start.boost > 0 ? null : _aiPeelHazards?.();
@@ -261,8 +261,8 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     if (!op) continue;
     const gap = Math.hypot(op.x - p.x, op.z - p.z);
     const prey = isPrey(other);
-    // On a slope, compare how far both are off the floor. A stage is another floor.
-    const height = map.ramps ? op.y - p.y : op.y - map.floorY(op.x, op.z, op.y) - _start.y;
+    // On a slope, compare how far both are off the floor.
+    const height = op.y - map.floorY(op.x, op.z, op.y) - _start.y;
     if (Math.abs(height) > SAME_LEVEL_M || gap > RIVAL_WITHIN_M || (prey && gap < HIT_M)) continue;
     // Never follow a cart that is already on its way down.
     if (map.floorLeft(op.x, op.z) < 0) continue;
@@ -270,17 +270,15 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2 });
   }
 
-  const climb = map.wayUp(p, goal);
-  const next = climb ?? goal;
-  const corner = climb?.straight ? null : map.nextCorner(p, next, ROUTE_MARGIN_M, p.y);
-  _way.x = (corner ?? next).x;
-  _way.z = (corner ?? next).z;
-  _way.up = climb != null && !corner;
+  const corner = map.nextCorner(p, goal, ROUTE_MARGIN_M, p.y);
+  _way.x = (corner ?? goal).x;
+  _way.z = (corner ?? goal).z;
   // Standing on the spot already. Judge a plan by where it leaves the cart instead.
   _start.arrived = Math.hypot(_way.x - p.x, _way.z - p.z) < ARRIVE_M;
   const direct = Math.atan2(p.x - _way.x, p.z - _way.z);
-  // A fast cart is harder to hit and hits harder. It slows down for corners, ramps and trouble.
-  const turning = corner || climb || cornered ? TIGHT : SWEEP;
+  // A fast cart is harder to hit and hits harder. It slows down for corners and trouble.
+  const uphill = map.banked && map.floorY(_way.x, _way.z, p.y) > _start.floor;
+  const turning = corner || cornered ? TIGHT : SWEEP;
   const lastYaw = cart.aiPlanYaw;
   const swerveCost = treadmill ? BELT_SWERVE_COST : SWERVE_COST;
   let best = Infinity;
@@ -302,6 +300,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     if (best < dash + GOOD_ENOUGH_S) break;
     const heading = direct + offset;
     consider(heading, GO);
+    if (uphill && Math.abs(offset) < 0.7) consider(heading, CLIMB);
     // Without a turn to make, both are the same as GO.
     if (Math.abs(wrapAngleRad(heading - _start.yaw)) > TIGHT_ANGLE) consider(heading, turning);
     if (Math.abs(offset) < 0.1 || Math.abs(offset) > 1.4) consider(heading, STOP);

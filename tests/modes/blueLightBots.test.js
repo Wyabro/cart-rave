@@ -1,3 +1,5 @@
+import { setStepRoundNowMs } from "../../src/physics/stepState.js";
+import { setRoundStartedAtMs } from "../../src/stores/gameStore.js";
 // @vitest-environment happy-dom
 // blueLightBots.test.js — MODE-01: NPCs must be motivated to hold the zone.
 //
@@ -203,10 +205,10 @@ describe("Blue Light crowded ring", () => {
     vi.restoreAllMocks();
   });
 
-  function group(hazards = roof, zoneZ = 0) {
+  function group(hazards = roof, zoneZ = 0, zoneX = 13) {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     setLevelHazards(hazards);
-    const zone = { index: 0, count: 3, zoneX: 13, zoneZ, remainingMs: 30000, warnRemainingMs: null };
+    const zone = { index: 0, count: 3, zoneX, zoneZ, remainingMs: 30000, warnRemainingMs: null };
     setAiZoneObjective(() => zone);
     const slots = [{ kind: "human", connId: "local" }, { kind: "npc" }, { kind: "npc" }];
     const carts = [[-1.25, -1], [0, 3], [1.25, -1]].map(([dx, dz], slotIndex) => {
@@ -257,9 +259,23 @@ describe("Blue Light crowded ring", () => {
     },
   );
 
+  it("rejects a reverse lane across the active center fan", () => {
+    setRoundStartedAtMs(1000);
+    setStepRoundNowMs(12000);
+    try {
+      const { axis, runner } = group(roof, -12, 0);
+      axis(1000);
+      axis(1800);
+      expect(runner.aiTarget.tactic).toBeUndefined();
+      expect(runner.aiRunUpUntilMs).toBeUndefined();
+    } finally {
+      setStepRoundNowMs(undefined);
+      setRoundStartedAtMs(0);
+    }
+  });
+
   it.each([
     ["roof edge", roof, 24],
-    ["air launcher", roof, 12],
     ["pit suction", store, 3],
     ["wall", { isSquareArena: true, arenaHalf: 36, boxKeepOuts: [{ x: 13, z: 7, hx: 1, hz: 1 }] }, 0],
     ["belt", { isSquareArena: true, arenaHalf: 36, floorVelocity: (_, z) => z > 6 ? { x: 8, z: 0 } : null }, 0],

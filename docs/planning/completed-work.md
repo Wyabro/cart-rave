@@ -2,7 +2,11 @@
 
 > Historical log. Past entries may still say "Cart Rave" / `next-level` — that is intentional. Living naming rules: [brand.md](../brand.md).
 
-**Last Updated:** December 27, 2026
+**Last Updated:** December 28, 2026
+
+## Night Shift · December 28
+
+**NIGHT-SHIFT-CENTER-ROUTE-1** — Wyatt chose open sides and a center fan in place of the proposed obstacles. Both banks rise three meters with a 35 cm outer lip. The host pulls nearby carts after ten seconds, warns at 12.5 and launches at 13.5 in each 14-second cycle. The fan preserves horizontal velocity and normal ram credit. Live Solo probes confirmed two-point fan knockouts in both directions. Bank feel and fan readability remain separate human checks.
 
 ## Local backlog implementation · December 27
 

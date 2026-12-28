@@ -11,12 +11,12 @@ vi.mock("../../src/levels/nightShiftMaterials.js", () => ({
     materials: Object.fromEntries([
       "roof", "highRoof", "utility", "spawnPlatform", "tower", "brace", "skylineCore",
       "skylineExtended", "mastMetal", "antennaPaint", "beacon", "roofDressing", "roofWet",
-    ].map(key => [key, new T.MeshBasicMaterial()])),
+    ].map(key => [key, new T.MeshStandardMaterial()])),
     disposeTextures() {},
   }),
 }));
 
-it("fits the authored hub to all three pulsing launcher axes and clears both guards", async () => {
+it("fits the authored hub to the center fan and clears both guards", async () => {
   const bytes = readFileSync(new URL("../../public/models/simready/rotor.glb", import.meta.url));
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
   const [primitive] = gltf.meshes[0].primitives;
@@ -41,14 +41,8 @@ it("fits the authored hub to all three pulsing launcher axes and clears both gua
   try {
     const mesh = stage.getObjectByName("night-shift-ac-rotors");
     expect(mesh.geometry).toBe(geo);
-    expect(mesh.count).toBe(3);
+    expect(mesh.count).toBe(1);
     level.update(250);
-    const before = mesh.instanceMatrix.array.slice();
-    level.triggerLauncherPulse("west-route");
-    level.update(250);
-    // At a fixed timestamp only the pulsed fan should change its angle.
-    expect(mesh.instanceMatrix.array.slice(0, 16)).not.toEqual(before.slice(0, 16));
-    expect(mesh.instanceMatrix.array.slice(16)).toEqual(before.slice(16));
     NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.forEach((launcher, i) => {
       const pose = new T.Matrix4();
       mesh.getMatrixAt(i, pose);
@@ -56,8 +50,8 @@ it("fits the authored hub to all three pulsing launcher axes and clears both gua
       expect(centre.x).toBeCloseTo(launcher.x);
       expect(centre.z).toBeCloseTo(launcher.z);
       const bounds = geo.boundingBox.clone().applyMatrix4(pose);
-      expect(bounds.min.y).toBeGreaterThan(launcher.surfaceY + .142);
-      expect(bounds.max.y).toBeLessThan(launcher.surfaceY + .147);
+      expect(bounds.min.y).toBeGreaterThan(launcher.surfaceY + .036);
+      expect(bounds.max.y).toBeLessThan(launcher.surfaceY + .080);
     });
   } finally {
     level.dispose();
@@ -65,7 +59,7 @@ it("fits the authored hub to all three pulsing launcher axes and clears both gua
   expect(dispose).toHaveBeenCalledOnce();
 });
 
-it("keeps the old turbines available when no compatible rotor was loaded", async () => {
+it("keeps the procedural impeller available when no compatible rotor was loaded", async () => {
   loadStockProp.mockResolvedValueOnce(null);
   expect(await loadRooftopRotor()).toBeNull();
   const dispose = vi.fn();

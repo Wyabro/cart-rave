@@ -42,7 +42,6 @@ import {
   cameraPosition,
   cameraViewMatrix,
   cameraProjectionMatrix,
-  instanceColor,
   abs,
   asin,
   atan,
@@ -401,61 +400,6 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint, fac
 }
 
 /**
- * 6. Night Shift touring concert LED floor tiles (InstancedMesh with instanceColor).
- * @returns {any}
- */
-export function createNightShiftStageLedTsl() {
-  const mat = new MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4,
-  });
-
-  const outNode = Fn(() => {
-    const vUv = uv();
-    const vCol = instanceColor;
-    const edge = min(vUv, vec2(1.0, 1.0).sub(vUv));
-    const minEdge = min(edge.x, edge.y);
-    const outerFrame = smoothstep(0.055, 0.095, minEdge);
-    const innerGroove = smoothstep(0.032, 0.055, minEdge).mul(float(1.0).sub(outerFrame));
-
-    const subUv = fract(vUv.mul(4.0));
-    const subEdge = min(subUv, vec2(1.0, 1.0).sub(subUv));
-    const cellMask = smoothstep(0.11, 0.19, min(subEdge.x, subEdge.y));
-    const dCenter = length(subUv.sub(vec2(0.5, 0.5)));
-    const cellGlow = float(1.0).sub(smoothstep(0.10, 0.44, dCenter));
-    const diodeHotspot = float(1.0).sub(smoothstep(0.03, 0.16, dCenter));
-
-    const microUv = fract(subUv.mul(2.0));
-    const microEdge = min(microUv, vec2(1.0, 1.0).sub(microUv));
-    const microMask = float(0.78).add(float(0.22).mul(smoothstep(0.06, 0.16, min(microEdge.x, microEdge.y))));
-
-    const cornerPos = abs(vUv.sub(vec2(0.5, 0.5))).sub(vec2(0.455, 0.455));
-    const fastener = float(1.0).sub(smoothstep(0.012, 0.024, length(cornerPos))).mul(float(1.0).sub(outerFrame));
-
-    const bezel = vec3(0.018, 0.025, 0.042);
-    const grooveCol = vec3(0.055, 0.072, 0.105);
-    const led = vCol.mul(float(0.34).add(cellGlow.mul(0.56)).add(diodeHotspot.mul(0.38))).mul(microMask);
-    const col = mix(bezel, led, outerFrame.mul(cellMask))
-      .add(grooveCol.mul(innerGroove).mul(0.85))
-      .add(vCol.mul(innerGroove).mul(0.28))
-      .add(vec3(0.24, 0.30, 0.38).mul(fastener));
-    // * NodeMaterial.setupDiffuseColor automatically multiplies colorNode by instanceColor;
-    // * pre-divide by safe instanceColor so bezel/fasteners stay neutral and LEDs don't square it.
-    const safeInst = max(vCol, vec3(1e-3, 1e-3, 1e-3));
-    const alpha = mix(float(0.76), float(0.92), outerFrame.mul(cellMask));
-    return vec4(col.div(safeInst), alpha);
-  })();
-
-  mat.colorNode = outNode.rgb;
-  mat.opacityNode = outNode.a;
-  return mat;
-}
-
-/**
  * 7. Night Shift slow-drifting colored club light-wash pools across the wet roof deck.
  * @returns {any}
  */
@@ -503,42 +447,6 @@ export function createNightShiftClubWashTsl() {
 
     const alpha = clamp(bWest.add(bEast).mul(0.24).add(bNorth.add(bSouth).mul(0.18)), 0.0, 0.32).mul(edgeMask);
     return vec4(col, alpha);
-  })();
-
-  mat.colorNode = outNode.rgb;
-  mat.opacityNode = outNode.a;
-  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
-  return mat;
-}
-
-/**
- * 8. Night Shift AC launcher rising updraft air-shimmer columns (InstancedMesh).
- * @returns {any}
- */
-export function createNightShiftUpdraftTsl() {
-  const u = { uTime: uniform(0.0) };
-
-  const mat = new MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  });
-
-  const outNode = Fn(() => {
-    const vUv = uv();
-    const vertical = smoothstep(0.0, 0.18, vUv.y).mul(float(1.0).sub(smoothstep(0.45, 1.0, vUv.y)));
-    const angle = vUv.x.mul(6.2831853);
-    const wispA = float(0.5).add(float(0.5).mul(sin(vUv.y.mul(14.0).sub(u.uTime.mul(5.2)).add(sin(angle.mul(3.0)).mul(1.4)))));
-    const wispB = float(0.5).add(float(0.5).mul(sin(vUv.y.mul(23.0).sub(u.uTime.mul(7.8)).add(cos(angle.mul(5.0)).mul(1.1)))));
-    const streak = pow(max(wispA.mul(0.65).add(wispB.mul(0.35)), float(1e-5)), float(1.7));
-    const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
-    const fresnel = pow(max(float(1.0).sub(ndv), float(1e-5)), float(1.35));
-    const alpha = vertical.mul(float(0.14).add(streak.mul(0.28))).mul(float(0.45).add(fresnel.mul(0.55))).mul(0.36);
-    // * NodeMaterial.setupDiffuseColor automatically multiplies colorNode by instanceColor (NS-01).
-    const gain = float(0.72).add(streak.mul(0.45));
-    return vec4(vec3(gain, gain, gain), clamp(alpha, 0.0, 1.0));
   })();
 
   mat.colorNode = outNode.rgb;
@@ -802,11 +710,6 @@ export function createNightShiftSkyTsl(init) {
   return mat;
 }
 
-// Keep the WebGPU particle implementation out of the WebGL module graph.
-export function createVentBatch() {
-  return new WebGpuBatch();
-}
-
 // Same contact field as wetDeck in nightShiftEffects. Only evaluate the
 // radial waves inside the active strip. Keep mirror samples unconditional.
 function nightWake(puddles, pool, clarity) {
@@ -830,7 +733,7 @@ function nightWake(puddles, pool, clarity) {
   })();
 }
 
-export function createNightDeck(geometry, pass, roofMap, banks, puddles = null) {
+export function createNightDeck(geometry, pass, roofMap, intake, puddles = null) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   scaleMirror(reflection.reflector);
   const mat = new MeshBasicNodeMaterial({
@@ -841,10 +744,8 @@ export function createNightDeck(geometry, pass, roofMap, banks, puddles = null) 
   const clarity = pool.mul(smoothstep(.56, .88, surface.g).oneMinus());
   const grain = surface.b;
   let mask = pool.mul(.56).add(clarity.mul(.38)).add(.21).mul(grain.mul(.32).add(.68));
-  for (const bank of banks) {
-    const rim = length(positionLocal.xy.sub(vec2(bank.x, bank.y))).sub(bank.z);
-    mask = mask.mul(smoothstep(.03, 1.8, rim));
-  }
+  const rim = length(positionLocal.xy.sub(vec2(intake.x, intake.y))).sub(intake.z);
+  mask = mask.mul(smoothstep(.03, 1.8, rim));
   const wake = puddles ? nightWake(puddles, pool, clarity) : null;
   const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(mix(.024,.003,clarity)).sub(wake?.x ?? 0)));
   const offset = vec2(.0015,.008).mul(mix(1,.18,clarity));

@@ -91,7 +91,6 @@ export function resolveLevelId(raw) {
  *   aiHazards?: any | null,
  *   update?: (timeMs: number) => void,
  *   updateCameraVisibility?: (camera: import("three").PerspectiveCamera) => void,
- *   triggerLauncherPulse?: ((launcherId: string) => void) | null,
  *   upgradeRecordReflector?: ((size: number) => void) | null,
  *   setReflectorVisible?: ((visible: boolean) => void) | null,
  *   applyQualityTier?: ((knobs: import("../utils/qualityTiers.js").QualityKnobs) => void) | null,

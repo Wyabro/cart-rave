@@ -26,7 +26,7 @@ function hashNoise(x, y, seed) {
  * Samples one causal field used by albedo, roughness, and normal generation. The facade uses
  * vertical rain streaks; the roof uses broad damp patches, aggregate, and expansion seams.
  *
- * @param {"roof" | "facade" | "metal" | "masonry"} kind
+ * @param {"roof" | "facade" | "metal" | "masonry" | "concrete"} kind
  * @param {number} x
  * @param {number} y
  * @param {number} [seed]
@@ -79,7 +79,7 @@ export function sampleNightShiftSurface(kind, x, y, seed = SURFACE_SEED) {
 }
 
 /**
- * @param {"roof" | "facade" | "metal" | "masonry"} kind
+ * @param {"roof" | "facade" | "metal" | "masonry" | "concrete"} kind
  * @param {number} seed
  */
 function buildSurfaceTextures(kind, seed) {
@@ -105,12 +105,14 @@ function buildSurfaceTextures(kind, seed) {
       const pixel = index * 4;
       const course = Math.floor(y / 16);
       const brickX = x + (course % 2) * 24;
-      const joint = kind === "masonry" && (y % 16 < 2 || brickX % 48 < 2);
+      const joint = kind === "concrete" ? x % 64 === 0 || y % 64 === 0
+        : kind === "masonry" && (y % 16 < 2 || brickX % 48 < 2);
       const brickTone = kind === "masonry"
         ? 16 * Math.sin(course * 2.7 + Math.floor(brickX / 48) * 3.8) : 0;
       heightField[index] = sample.height - (joint ? 0.48 : 0);
 
       const base = kind === "roof" ? [39, 48, 61]
+        : kind === "concrete" ? [81, 87, 96]
         : kind === "metal" ? [92, 108, 116]
           : kind === "masonry" ? [146, 128, 123] : [21, 29, 43];
       const wear = brickTone - (joint ? 46 : 0) + sample.aggregate * (kind === "metal" ? 19 : 15)
@@ -792,17 +794,12 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
   const metalSource = buildSurfaceTextures("metal", SURFACE_SEED ^ 0xbb67ae85);
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
-  // * NIGHT-SHIFT-PLINTH-1: the `masonry` palette branch existed and was never instantiated, which
-  // * is exactly the surface the plinth and the ramp side walls needed — they shipped flat
-  // * 0x1d293b next to neighbours with full map+roughness+normal triplets.
+  // The masonry return closes the exposed face at the outer lip.
   const masonrySource = buildSurfaceTextures("masonry", SURFACE_SEED ^ 0x5a17c0de);
-  // * Course pitch parity. `buildSurfaceTextures("roof")` draws 8 membrane courses per tile, so a
-  // * 1.5 m course needs a 12 m tile. The stage deck is 12 m (HIGH_ROOF_SIZE) → repeat 1; the
-  // * 7.0 x 5.0 m spawn deck is the same 12 m tile scaled down.
-  const highRoofMaps = cloneSurface(roofSource, 1, 1);
+  // The bank UVs span one slab tile per 12 m.
+  const highRoofMaps = buildSurfaceTextures("concrete", SURFACE_SEED ^ 0x4baa12ac);
   const deckMaps = cloneSurface(roofSource, 7 / 12, 5 / 12);
-  // * One 6 m masonry tile: the 12 x 2.8 m plinth face takes (2, 0.47), which is square in metres.
-  const utilityMaps = cloneSurface(masonrySource, 2, 0.47);
+  const utilityMaps = cloneSurface(masonrySource, 1, 1);
   // * NIGHT-SHIFT-SLAB-EDGE-1: the roof slab is 72 m square and 0.6 m thick, and every one of its
   // * faces used to sample the whole plan-view deck bake — 141 mm per texel across against 1.17 mm
   // * up, a 120:1 smear of 1.5 m courses into the fascia a player looks along from the lip. The

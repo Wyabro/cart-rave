@@ -1,3 +1,4 @@
+import { FAN_PERIOD_MS, FAN_PULL_RADIUS, getFanPhase } from "./physics/nightShiftFan.js";
 import { applyCartRaveHit } from "./physics/cartRaveCombat.js";
 import { startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
@@ -622,7 +623,11 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   // * (airControlFactor). The yThreshold gate still drops authority fully
   // * once the cart is below the arena floor (fallen).
   const vertVel = Math.abs(linvel.y - getRampTravelVelocityY(pos, linvel));
-  const groundBlend = pos.y > CONFIG.fall.yThreshold
+  // A sideways fan launch would otherwise lose its ram speed to tire grip
+  // in midair. Measure clearance so the banks still have normal traction.
+  const aboveRoof = _levelAcLaunchers && pos.y > 0.55
+    && pos.y - (_sampleDriveSurface?.(pos.x, pos.z).y ?? 0) > (linvel.y > 12 ? 0.55 : 1.25);
+  const groundBlend = !aboveRoof && pos.y > CONFIG.fall.yThreshold
     ? THREE.MathUtils.smoothstep(vertVel, 1.5, 2.5)
     : 1;
   const controlFactor = THREE.MathUtils.lerp(
@@ -786,7 +791,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     CONFIG.driving.lateralGrip * CONFIG.driving.turnGripFactor,
     steerMag,
   );
-  let grip = gripBase;
+  let grip = aboveRoof ? 0 : gripBase;
   if (nitroForward && rb.nitroGripFactor != null) {
     grip *= rb.nitroGripFactor;
   }
@@ -1743,89 +1748,49 @@ let _applySurfaceMotion = null;
 let _handleEnvironmentContact = null;
 
 /**
- * Computes the fixed launch velocity for a Night Shift AC unit. Route units aim at a roof
- * center from the cart's live position; the chaos unit cancels planar travel and fires straight
- * up. Exported so the authored route and strength contract can be tested without Rapier.
- *
- * @param {any} launcher
- * @param {{ x: number, y?: number, z: number }} position
- * @returns {{ x: number, y: number, z: number } | null}
- */
-export function computeAcLauncherVelocity(launcher, position) {
-  if (!launcher || !position || !Number.isFinite(launcher.verticalSpeed)) return null;
-  if (
-    (launcher.kind !== "route" && launcher.kind !== "stage")
-    || !Number.isFinite(launcher.targetX)
-    || !Number.isFinite(launcher.targetZ)
-    || !Number.isFinite(launcher.horizontalSpeed)
-  ) {
-    return null;
-  }
-  const dx = launcher.targetX - position.x;
-  const dz = launcher.targetZ - position.z;
-  const distance = Math.hypot(dx, dz);
-  if (launcher.horizontalSpeed === 0 || distance < 1e-4) return { x: 0, y: launcher.verticalSpeed, z: 0 };
-  return {
-    x: (dx / distance) * launcher.horizontalSpeed,
-    y: launcher.verticalSpeed,
-    z: (dz / distance) * launcher.horizontalSpeed,
-  };
-}
-
-/**
- * Applies at most one level AC launch to a cart. A launcher stays latched until the cart exits
- * its footprint, which prevents the vertical unit from re-firing as the same airborne cart
- * descends. The independent cooldowns still allow deliberate chains across different units.
+ * Apply the host's fan once per cart per blast. Ground-level suction fades
+ * at the rim and the axis. The blast leaves both planar components intact,
+ * including any pending ram impulse applied earlier in this step.
  *
  * @param {any} cart
- * @param {number} nowMs
- * @returns {string | null} Fired launcher id.
+ * @param {any} fan
+ * @param {ReturnType<typeof getFanPhase>} phase
+ * @param {number} cycleStartMs
+ * @param {number} dt
  */
-function applyLevelAcLauncher(cart, nowMs) {
-  const launchers = _levelAcLaunchers;
-  if (!launchers?.length || !cart?.body || cart.respawnAtMs != null) return null;
-
+function applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) {
+  if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator
+    || cart._acLauncherState === cycleStartMs) return false;
   const position = cart.body.translation();
-  const state = cart._acLauncherState ??= {
-    latched: Object.create(null),
-    cooldownUntilMs: Object.create(null),
-  };
-
-  for (const launcher of launchers) {
-    const halfWidth = launcher.halfWidth ?? 2.1;
-    const dx = Math.abs(position.x - launcher.x);
-    const dz = Math.abs(position.z - launcher.z);
-    if (dx > halfWidth || dz > halfWidth) {
-      // A vertical launch can settle a few centimeters outside its trigger
-      // after firing at the lip. Rearm only after the cart clears that rim.
-      const releaseHalfWidth = halfWidth + (launcher.kind === "stage" ? 0.25 : 0);
-      if (dx > releaseHalfWidth || dz > releaseHalfWidth) state.latched[launcher.id] = false;
-      continue;
-    }
-    if (
-      state.latched[launcher.id]
-      || (launcher.surfaceY != null && position.y < launcher.surfaceY)
-      || position.y > (launcher.maxBodyY ?? 1.55)
-      || nowMs < (state.cooldownUntilMs[launcher.id] ?? Number.NEGATIVE_INFINITY)
-    ) {
-      continue;
-    }
-
-    const current = cart.body.linvel();
-    if (Math.abs(current.y) > (launcher.maxVerticalSpeed ?? 2)) continue;
-    const velocity = computeAcLauncherVelocity(launcher, position);
-    if (!velocity) continue;
-    const rawMass = cart.body.mass?.() ?? 1;
-    const mass = Number.isFinite(rawMass) && rawMass > 0 ? rawMass : 1;
-    _impulse.x = (velocity.x - current.x) * mass;
-    _impulse.y = (velocity.y - current.y) * mass;
-    _impulse.z = (velocity.z - current.z) * mass;
+  const height = position.y - fan.surfaceY;
+  if (height < 0 || height > 1.55) return false;
+  const dx = fan.x - position.x;
+  const dz = fan.z - position.z;
+  const distance = Math.hypot(dx, dz);
+  const radius = phase === "blast" ? fan.halfWidth : FAN_PULL_RADIUS;
+  if (distance > radius) return false;
+  const vy = cart.body.linvel().y;
+  if (Math.abs(vy) > 2) return false;
+  const mass = getBodyMass(cart.body);
+  if (phase === "blast") {
+    _impulse.x = _impulse.z = 0;
+    _impulse.y = (fan.verticalSpeed - vy) * mass;
     cart.body.applyImpulse(_impulse, true);
-    state.latched[launcher.id] = true;
-    state.cooldownUntilMs[launcher.id] = nowMs + (launcher.cooldownMs ?? 750);
-    return launcher.id;
+    cart._acLauncherState = cycleStartMs;
+    cart.centerRecovery = null;
+    return true;
   }
-  return null;
+  if (distance > 0 && distance < radius) {
+    // Roof friction alone resists about 23 m/s², with lateral tire grip
+    // on top. Both phases can move an idle cart but throttle can escape.
+    const accel = phase === "warning" ? 49 : 36;
+    const scale = mass * dt * accel * Math.min(1, radius - distance) / Math.max(1, distance);
+    _impulse.x = dx * scale;
+    _impulse.y = 0;
+    _impulse.z = dz * scale;
+    cart.body.applyImpulse(_impulse, true);
+  }
+  return false;
 }
 
 /**
@@ -1852,50 +1817,6 @@ export function getRampTravelVelocityY(pos, velocity) {
         return (ahead.y - behind.y) * speed;
       }
     }
-    return 0;
-  }
-  const ramps = _squareArenaHazards?.stageRamps;
-  if (!ramps) return 0;
-  for (const ramp of ramps) {
-    const run = ramp.crestZ - ramp.toeZ;
-    const lateralOffset = Math.abs(pos.x - ramp.x);
-    const progress = (pos.z - ramp.toeZ) / run;
-    if (progress < 0 || progress > 1) continue;
-    const segmentCount = ramp.heights.length - 1;
-    const sample = progress * segmentCount;
-    const index = Math.min(Math.floor(sample), segmentCount - 1);
-    const rise = ramp.heights[index + 1] - ramp.heights[index];
-    const height = ramp.heights[index] + rise * (sample - index);
-    let surfaceY = height;
-    let travelY = velocity.z * rise * segmentCount / run;
-    const entry = ramp.sideEntry;
-    const along = (sample - (entry?.endSegment ?? 0)) * Math.abs(run) / segmentCount;
-    // Below the bridge the bank returns to the floor across its full width.
-    if (entry && along > 0 && (lateralOffset > ramp.halfWidth || pos.y < height)) {
-      const length = entry.endSegment * Math.abs(run) / segmentCount;
-      if (along >= length) continue;
-      const t = along / length;
-      surfaceY = ramp.heights[entry.endSegment] * (1 - t * t * (3 - 2 * t));
-      travelY = -6 * t * (1 - t) * ramp.heights[entry.endSegment] * velocity.z * Math.sign(run) / length;
-    }
-    if (lateralOffset > ramp.halfWidth) {
-      if (!entry) continue;
-      const across = lateralOffset - ramp.halfWidth;
-      const halfSpan = Math.sqrt(Math.max(0, (ramp.halfWidth + entry.width) ** 2 - along ** 2));
-      const width = halfSpan - ramp.halfWidth;
-      if (across > width) continue;
-      const columns = entry.weights.length - 1;
-      const u = (1 - across / width) * columns;
-      const column = Math.min(Math.floor(u), columns - 1);
-      const change = entry.weights[column + 1] - entry.weights[column];
-      const weight = entry.weights[column] + change * (u - column);
-      const widthSpeed = -along * velocity.z * Math.sign(run) / halfSpan;
-      const speed = velocity.x * Math.sign(pos.x - ramp.x) - across * widthSpeed / width;
-      travelY = travelY * weight - speed * surfaceY * change * columns / width;
-      surfaceY *= weight;
-    }
-    const clearance = pos.y - surfaceY;
-    if (clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.25) return travelY;
   }
   return 0;
 }
@@ -1935,10 +1856,10 @@ export function classifyLevelKillZone(p) {
  *   getSurfaceVelocity?: NonNullable<typeof _getSurfaceVelocity>,
  *   resolveCliffContact?: NonNullable<typeof _resolveCliffContact>,
  *   handleEnvironmentContact?: NonNullable<typeof _handleEnvironmentContact>,
- *   stageRamps?: NonNullable<typeof _squareArenaHazards>["stageRamps"],
+ *   isHighGround?: (x: number, z: number) => boolean,
  *   boxKeepOuts?: readonly {
  *     x: number, z: number, hx: number, hz: number,
- *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
+ *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean,
  *   }[],
  * }) | null} hazards
  * @param {string | null} [levelId] Loaded arena, independent of menu selection.
@@ -2877,7 +2798,8 @@ export function runFixedPhysicsStep({
   // 1. Local player
   // * INPUT-LOCK-1: one phase gate for host/solo sampled input. Prediction
   // * (localInputOverride) stays ungated — that path only runs while running.
-  const canDrive = GameState.getRoundState().phase === "running";
+  const round = GameState.getRoundState();
+  const canDrive = round.phase === "running";
   if (localCart?.body && !localCart.isSuddenDeathSpectator) {
     let axis;
     if (localInputOverride) {
@@ -3002,33 +2924,30 @@ export function runFixedPhysicsStep({
     if (cart.pendingRam.remainingSteps <= 0) cart.pendingRam = null;
   }
 
-  // 5. Host-authoritative level launchers. Apply after controls/ram impulses so the authored
-  // launch vector wins this step; ordinary host snapshots carry the result to remote clients.
-  if (isHost && GameState.getRoundState().phase === "running") {
-    for (const cart of allCarts || []) {
-      if (cart?.body && !cart.isSuddenDeathSpectator) {
-        const firedId = applyLevelAcLauncher(cart, now);
-        if (firedId) cart.centerRecovery = null;
-        if (firedId && !callbacks?.isReconcileReplay) {
-          callbacks?.onAcLauncherFired?.(firedId, cart);
+  // 5. Use the recorded round clock for gameplay. Guests only present a
+  // launch once a snapshot actually lifts their cart, even on a late packet.
+  const fan = _levelAcLaunchers?.[0];
+  if (canDrive && fan?.kind === "fan") {
+    if (isHost && roundNowMs != null && round.startedAtMs > 0) {
+      const elapsed = roundNowMs - round.startedAtMs;
+      const phase = getFanPhase(elapsed);
+      if (phase !== "idle") {
+        const cycleStartMs = round.startedAtMs + Math.floor(elapsed / FAN_PERIOD_MS) * FAN_PERIOD_MS;
+        for (const cart of allCarts || []) {
+          if (applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) && !callbacks?.isReconcileReplay) {
+            callbacks?.onAcLauncherFired?.(fan.id, cart);
+          }
         }
       }
-    }
-  } else if (!isHost && _levelAcLaunchers?.length && localCart?.body && !callbacks?.isReconcileReplay
-    && GameState.getRoundState().phase === "running") {
-    // Non-host client presentation-only edge trigger: detect when host snapshot lifts the
-    // local cart off a launcher footprint so remote players hear/see their own launch too.
-    const lp = localCart.body.translation();
-    const lv = localCart.body.linvel();
-    const prevVy = localCart._prevAcLauncherVy ?? 0;
-    localCart._prevAcLauncherVy = lv.y;
-    if (lv.y > 7.5 && prevVy <= 2.5 && now >= (localCart._clientAcFxCooldownUntilMs ?? 0)) {
-      for (const launcher of _levelAcLaunchers) {
-        const hw = (launcher.halfWidth ?? 2.1) + 0.8;
-        if (Math.abs(lp.x - launcher.x) <= hw && Math.abs(lp.z - launcher.z) <= hw) {
-          localCart._clientAcFxCooldownUntilMs = now + (launcher.cooldownMs ?? 750);
-          callbacks?.onAcLauncherFired?.(launcher.id, localCart);
-          break;
+    } else if (!isHost && localCart?.body && !callbacks?.isReconcileReplay) {
+      const vy = localCart.body.linvel().y;
+      const prevVy = localCart._prevAcLauncherVy ?? 0;
+      localCart._prevAcLauncherVy = vy;
+      if (vy > fan.verticalSpeed * 0.6 && prevVy <= 2.5 && now >= (localCart._clientAcFxCooldownUntilMs ?? 0)) {
+        const pos = localCart.body.translation();
+        if (Math.hypot(pos.x - fan.x, pos.z - fan.z) <= fan.halfWidth + 0.8) {
+          localCart._clientAcFxCooldownUntilMs = now + 750;
+          callbacks?.onAcLauncherFired?.(fan.id, localCart);
         }
       }
     }

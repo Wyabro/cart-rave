@@ -42,7 +42,7 @@ function roof(phase = 1, difficulty = "medium") {
   // wait him out, then line up again from the dark.
   const hide = () => {
     const next = hero.pos.x === 8 ? 26 : 8;
-    Object.assign(hero.pos, { x: -31, z: 10 });
+    Object.assign(hero.pos, { x: -31, z: 19 });
     until(() => fight.dark === 0);
     tick(110);
     Object.assign(hero.pos, { x: next, z: 12 });
@@ -57,7 +57,7 @@ describe("Officer Earl · live host rules", () => {
     expect(lit(beam, { x: 10, y: .4, z: 10 })).toBe(false);
     expect(lit(beam, { x: -30, y: .4, z: 10 })).toBe(false); // behind the west stage
     expect(lit(beam, { x: -10, y: 5, z: 10 })).toBe(false); // over his head
-    expect(reachOf(beam, beam.yaw)).toBeCloseTo(19.5, 1);
+    expect(reachOf(beam, beam.yaw)).toBeCloseTo(24, 1);
     const way = wayAround({ x: -14, z: 10 }, { x: -31, z: 10 });
     expect(way && Math.abs(way.z-10)).toBeGreaterThan(5);
   });
@@ -215,21 +215,21 @@ describe("Officer Earl · live host rules", () => {
   });
 
   it("returns a unit knockLine vector when Earl is within 1.9 m of a stage", () => {
-    // East stage spans x: 19.5..26.5, z: -24..5 — x=18.5 lies inside the 1.9 m pad.
-    const nearEast = knockLine({ x: 18.5, z: 0 }, 3, 4);
+    // East stage spans x: 24..36, z: -11..11 — x=23 lies inside the 1.9 m pad.
+    const nearEast = knockLine({ x: 23, z: 0 }, 3, 4);
     expect(Math.hypot(nearEast.x, nearEast.z)).toBeCloseTo(1, 6);
     expect(nearEast.x).toBeCloseTo(0.6, 6);
     expect(nearEast.z).toBeCloseTo(0.8, 6);
 
-    // West stage spans x: -26.5..-19.5, z: -5..24 — x=-18.5 lies inside the 1.9 m pad.
-    const nearWest = knockLine({ x: -18.5, z: 0 }, -0.1, 0.2);
+    // West stage spans x: -36..-24, z: -11..11 — x=-23 lies inside the 1.9 m pad.
+    const nearWest = knockLine({ x: -23, z: 0 }, -0.1, 0.2);
     expect(Math.hypot(nearWest.x, nearWest.z)).toBeCloseTo(1, 6);
     expect(nearWest.x).toBeCloseTo(-0.1 / Math.hypot(0.1, 0.2), 6);
     expect(nearWest.z).toBeCloseTo(0.2 / Math.hypot(0.1, 0.2), 6);
 
     // Phase 3 slide() impulse must not scale up by the unnormalized cart separation.
     const { hero, earl, tick, hit } = roof(3);
-    earl.pos.x = 18.5;
+    earl.pos.x = 23;
     earl.pos.z = 0;
     hero.pos.x = 14.5;
     hero.pos.z = 0;

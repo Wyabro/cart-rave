@@ -7,7 +7,6 @@ import {
   isNpcNearHazardEdge,
   isOnPodiumHighGround,
   isSquareArenaActive,
-  resolveWallKeepOutDeltaV,
   setLevelHazards,
 } from "../../src/simulation.js";
 
@@ -16,13 +15,13 @@ afterEach(() => {
 });
 
 describe("Night Shift square-arena AI & obstacle physics", () => {
-  it("activates square-arena mode with box keep-outs for plinths only", () => {
+  it("activates square-arena mode without interior walls", () => {
     const hazards = getNightShiftBlockoutHazards();
     setLevelHazards(hazards);
 
     expect(isSquareArenaActive()).toBe(true);
     expect(hazards.arenaHalf).toBe(36);
-    expect(hazards.boxKeepOuts).toHaveLength(2);
+    expect(hazards.boxKeepOuts).toHaveLength(0);
     for (const x of [-29.7, 29.7]) {
       for (const z of [-29.7, 29.7]) {
         expect(computeWallKeepOutBounce(x, z, 5, 5, 0.8)).toBeNull();
@@ -30,7 +29,7 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     }
   });
 
-  it("clamps targets inside the safe square roof and pushes them out of solid plinths", () => {
+  it("clamps targets inside the safe square roof and leaves bank approaches open", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
     // Outer edge clamp
@@ -38,25 +37,10 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     expect(Math.abs(rim.x)).toBeLessThanOrEqual(31);
     expect(Math.abs(rim.z)).toBeLessThanOrEqual(31);
 
-    // Inside west plinth (x=-23, z=0, hx=5, hz=5) → pushed outside
-    const pushed = clampSquareArenaAiTarget(-23, 0, false);
-    const insidePlinth = Math.abs(pushed.x - -23) < 5 && Math.abs(pushed.z) < 5;
-    expect(insidePlinth).toBe(false);
-  });
-
-  it("applies wall keep-out bounce against plinths on the ground, never on top of the high roof", () => {
-    setLevelHazards(getNightShiftBlockoutHazards());
-
-    expect(computeWallKeepOutBounce(-17.4, 0, -5, 0, 0.8)).toBeNull();
-    const groundBounce = computeWallKeepOutBounce(-18.9, 0, -5, 0, 0.8);
-    expect(groundBounce).not.toBeNull();
-    expect(groundBounce.outX).toBeGreaterThan(0.9);
-    expect(groundBounce.isBox).toBe(true);
-    const dv = resolveWallKeepOutDeltaV(-6, 0, groundBounce, 1 / 60);
-    expect(dv.dvx).toBeGreaterThan(2.5);
-
-    const roofBounce = computeWallKeepOutBounce(-23, 0, 0, 0, 4.1);
-    expect(roofBounce).toBeNull();
+    expect(clampSquareArenaAiTarget(-23, 0, false)).toMatchObject({x: -23, z: 0});
+    for (const x of [14, 18.9, 23, 30]) {
+      expect(computeWallKeepOutBounce(x, 0, -5, 0, 0.8)).toBeNull();
+    }
   });
 
   it("reports edge victim bias and near-hazard edge on the roof sides", () => {
@@ -71,12 +55,12 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     expect(isNpcNearHazardEdge(0, -34, 3.2)).toBe(true);
   });
 
-  it("credits HIGH GROUND on raised Night Shift stages only when elevated (y >= 2.8)", () => {
+  it("credits HIGH GROUND on Night Shift banks only when elevated (y >= 2.8)", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
-    expect(isOnPodiumHighGround(-23, 0, 3.4)).toBe(true);
-    expect(isOnPodiumHighGround(23, 2, 3.4)).toBe(true);
-    expect(isOnPodiumHighGround(-23, 0, 0.7)).toBe(false);
+    expect(isOnPodiumHighGround(-30, 0, 3.4)).toBe(true);
+    expect(isOnPodiumHighGround(30, 2, 3.4)).toBe(true);
+    expect(isOnPodiumHighGround(-30, 0, 0.7)).toBe(false);
     expect(isOnPodiumHighGround(0, 0, 3.4)).toBe(false);
   });
 });

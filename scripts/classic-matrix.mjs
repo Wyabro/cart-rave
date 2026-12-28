@@ -63,9 +63,9 @@ function simulate(ctx, game, flow, physics, pilot, roof, difficulty, level, dura
   const cargo = { localSlotIndex: 0, netSlots: slots, roundPhase: "running" };
   function area(p) {
     if (level !== "rooftop") return "station";
-    if (roof.highRoofPlinths.some(d => Math.abs(d.x-p.x) <= d.width/2 && Math.abs(p.z) <= d.depth/2)) return "stage";
-    if (roof.stageRamps.some(r => Math.abs(r.x-p.x) <= r.halfWidth && (p.z-r.toeZ)*(p.z-r.crestZ) <= 0)) return "ramp";
-    return roof.acLaunchers.find(l => Math.abs(l.x-p.x) <= l.halfWidth && Math.abs(l.z-p.z) <= l.halfWidth)?.id ?? "deck";
+    if (roof.isHighGround(p.x,p.z)) return "bank";
+    if (roof.sampleFloorY(p.x,p.z) > 0) return "ramp";
+    return roof.acLaunchers.find(l => Math.hypot(l.x-p.x,l.z-p.z) <= l.halfWidth)?.id ?? "deck";
   }
   const random = Math.random;
   let step = 0, steps = 0;
@@ -252,7 +252,7 @@ const server = await createServer({
         import { updateCargoLoad as matrixCargo } from "../cargoLoad.js";
         import { getActiveAiDifficulty as matrixDifficulty } from "../aiDifficulty.js";
         import { chaseNearest } from "/scripts/replay/fast.mjs";
-        import { NIGHT_SHIFT_BLOCKOUT_LAYOUT as roof } from "../levels/rooftop.js";
+        import { getNightShiftBlockoutHazards } from "../levels/rooftop.js";
         (${prepareCup})(matrixCup, window.matrixRequest);
       ` + inject(code, step, `
         // Settle the spawn for exactly one countdown, independent of render speed.
@@ -270,7 +270,7 @@ const server = await createServer({
             if (!window.settled) throw Error("Countdown skipped");
             if (Netcode.detectGameMode() !== "solo" || getActiveRulesetId("solo") !== "classic") throw Error("Wrong mode");
             window.matrixResult = (${simulate})(gameCtx, GameState, updateGameFlow, runPhysicsStep,
-              chaseNearest, roof, matrixDifficulty(), getCurrentLevelId(), ROUND_DURATION_MS, matrixCargo, matrixDirectives);
+              chaseNearest, getNightShiftBlockoutHazards(), matrixDifficulty(), getCurrentLevelId(), ROUND_DURATION_MS, matrixCargo, matrixDirectives);
           } catch (e) { window.matrixResult = { error: e.stack }; }
           return;
         }

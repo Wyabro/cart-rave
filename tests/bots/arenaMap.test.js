@@ -114,10 +114,10 @@ describe("arena shapes", () => {
     expect(map.floorLeft(20, 20)).toBeCloseTo(-4.25, 5);
   });
 
-  it("lets a cart on the high roof cross a stage that blocks one on the floor", () => {
+  it("leaves the bank open from the front and both ends", () => {
     const map = createArenaMap(HAZARDS.rooftop());
-    expect(map.pathClear(point(16, 0), point(30, 0), 1, 0.7)).toBe(false);
-    expect(map.pathClear(point(16, 0), point(30, 0), 1, 4)).toBe(true);
+    expect(map.pathClear(point(16, 0), point(30, 0), 1, 0.7)).toBe(true);
+    expect(map.pathClear(point(29, -25), point(29, 25), 1, 0.7)).toBe(true);
   });
 
   it("rounds The Last Checkout's corners", () => {
@@ -184,7 +184,8 @@ describe("arena shapes", () => {
     // Deep inside a box hole, roomAt is -4.25 so hx + (room - 0.05) <= 0; escaping outward must not invert the slab.
     expect(storerooms.blocks(storerooms.holes[0], point(20, 20), point(20, 10), 1.5)).toBe(false);
 
-    const rooftop = createArenaMap(HAZARDS.rooftop());
-    expect(rooftop.pathClear(point(4, 0), point(23, 0), 1.5, 0.4)).toBe(false);
+    const rooftop = createArenaMap(HAZARDS.rooftop(), undefined, true);
+    expect(rooftop.pathClear(point(-14, 0), point(14, 0), 1.5, 0.4)).toBe(false);
+    expect(rooftop.pathClear(point(4, 0), point(23, 0), 1.5, 0.4)).toBe(true);
   });
 });

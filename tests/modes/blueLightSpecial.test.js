@@ -757,14 +757,13 @@ it("ignores Solo route settings with a shared room seed", () => {
 
 it("follows the fixed Lockdown patrol, clear of every stage, vent and edge", () => {
   const patrol = UNAUTHORIZED_BREAK[4].patrol, r = CONFIG.modes.blueLightSpecial.radiusM;
-  const { arenaHalf, boxKeepOuts, acLaunchers, stageRamps } = getNightShiftBlockoutHazards();
+  const { arenaHalf, boxKeepOuts, acLaunchers, sampleFloorY } = getNightShiftBlockoutHazards();
   patrol.forEach(([x, z], i) => {
     expect(Math.max(Math.abs(x), Math.abs(z)) + r).toBeLessThan(arenaHalf);
     for (const box of boxKeepOuts) expect(Math.abs(x-box.x) > box.hx+r || Math.abs(z-box.z) > box.hz+r).toBe(true);
-    for (const vent of acLaunchers) expect(Math.hypot(x-vent.x, z-vent.z)).toBeGreaterThan(r);
-    for (const ramp of stageRamps) {
-      const low = Math.min(ramp.crestZ, ramp.toeZ), high = Math.max(ramp.crestZ, ramp.toeZ);
-      expect(Math.abs(x-ramp.x) > ramp.halfWidth+r || z < low-r || z > high+r).toBe(true);
+    for (const vent of acLaunchers) expect(Math.hypot(x-vent.x, z-vent.z)).toBeGreaterThan(r + vent.halfWidth);
+    for (let a = 0; a < 2*Math.PI; a += Math.PI/64) {
+      expect(sampleFloorY(x+r*Math.sin(a), z+r*Math.cos(a))).toBe(0);
     }
     if (i) expect(Math.hypot(x-patrol[i-1][0], z-patrol[i-1][1])).toBeGreaterThan(2*r);
   });
@@ -772,7 +771,7 @@ it("follows the fixed Lockdown patrol, clear of every stage, vent and edge", () 
   updateBlueLight(0);
   expect(getBlueLightView()).toMatchObject({ count: 5, zoneX: 0, zoneZ: 17.4, remainingMs: ROUND_MS / 5 });
   runTicks(0, ROUND_MS / 5 + 100, 50);
-  expect(getBlueLightView()).toMatchObject({ index: 1, zoneX: -23 });
+  expect(getBlueLightView()).toMatchObject({ index: 1, zoneX: -16 });
 });
 it("ignores a patrol with a shared room seed", () => {
   initBlueLight(makeDeps({ getPatrol: () => [[1, 1], [9, 9]], getZoneSeed: () => 123 }));

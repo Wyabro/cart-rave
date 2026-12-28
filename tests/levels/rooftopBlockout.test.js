@@ -15,7 +15,7 @@ vi.mock("../../src/levels/nightShiftMaterials.js", async () => {
     createNightShiftMaterialBundle() {
       return {
         materials: Object.fromEntries(
-          materialKeys.map((key) => [key, new THREE.MeshBasicMaterial()]),
+          materialKeys.map((key) => [key, new THREE.MeshStandardMaterial()]),
         ),
         disposeTextures() {},
       };
@@ -36,7 +36,7 @@ describe("Night Shift blockout", () => {
     const hole = CONFIG.record.centerHole;
     const fall = CONFIG.fall.yThreshold;
     const level = createRooftopScenery(scene, CONFIG, true);
-    expect(scene.getObjectByName("night-shift-ac-bases")).toBeDefined();
+    expect(scene.getObjectByName("night-shift-west-bank")).toBeDefined();
     expect(level.recordColliderHandles).toEqual([]);
     expect(CONFIG.record.centerHole).toBe(hole);
     expect(CONFIG.fall.yThreshold).toBe(fall);
@@ -67,30 +67,20 @@ describe("Night Shift blockout", () => {
     expect(hazards.suctionBand).toBeUndefined();
   });
 
-  it("supports two lateral elevated roofs with flush-sided plinths and three active AC launchers", () => {
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs).toHaveLength(2);
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths).toHaveLength(2);
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers).toHaveLength(3);
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs).toEqual([
-      { x: -23, z: 0 },
-      { x: 23, z: 0 },
-    ]);
-
-    for (const [index, roof] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs.entries()) {
-      const plinth = NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths[index];
-      expect(plinth).toMatchObject({ x: roof.x, z: roof.z });
-      expect(plinth.width).toBe(2 * NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps[index].halfWidth);
-      expect(plinth.depth).toBe(10);
-    }
-  });
-
-  it("keeps both aimed vents clear of the four diagonal spawn lanes", () => {
-    for (const vent of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
-      if (vent.kind !== "route") continue;
-      const clearance = Math.abs(Math.abs(vent.x) - Math.abs(vent.z)) / Math.SQRT2;
-      expect(clearance).toBeGreaterThan(vent.halfWidth * Math.SQRT2 + CONFIG.cart.size.x);
-      expect(vent.targetX).toBe(Math.sign(vent.x) * 23);
-      expect(Math.abs(vent.targetZ)).toBeLessThan(3);
+  it("wraps the same rising curve around three sides of each exposed bank", () => {
+    const { sampleFloorY: y, acLaunchers, sampleDriveSurface } = getNightShiftBlockoutHazards();
+    expect(acLaunchers).toMatchObject([{ x: 0, z: 0, halfWidth: 5.5, kind: "fan" }]);
+    for (const sign of [-1, 1]) {
+      for (let run = 0; run <= 12; run += 0.5) {
+        const rise = y(sign * (14 + run), 0);
+        expect(rise).toBeCloseTo(3 * (run / 12) ** 2);
+        expect(y(sign * 30, 22 - run)).toBeCloseTo(rise);
+        expect(y(sign * 30, run - 22)).toBeCloseTo(rise);
+        expect(y(sign * (28 - (14-run)/Math.SQRT2), 8 + (14-run)/Math.SQRT2)).toBeCloseTo(rise);
+      }
+      expect(y(sign * 34, 0)).toBe(3);
+      expect(y(sign * 36, 0)).toBeCloseTo(3.35);
+      expect(sampleDriveSurface(sign * 36.1, 0).onCap).toBe(false);
     }
   });
 
@@ -117,10 +107,6 @@ describe("Night Shift blockout", () => {
       expect(platform.y + platform.height / 2 + CONFIG.cart.size.y / 2 + 0.05)
         .toBeCloseTo(CONFIG.cart.spawnHeight, 6);
     }
-  });
-
-  it("keeps the ground around both stages clear of flanking speaker and AC props", () => {
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes).toEqual([]);
   });
 
   it("leaves both decks open and clears the corners and rim", async () => {
@@ -206,8 +192,8 @@ describe("Night Shift blockout", () => {
       const colliders = level.recordColliderHandles
         .map((handle) => world.getCollider(handle))
         .filter(Boolean);
-      // 1 mainRoof + 2 highRoofs + 2 ramps + 4 spawnPlatforms = 9 floor colliders.
-      expect(colliders).toHaveLength(9);
+      // 1 mainRoof + 2 banks + 4 spawnPlatforms = 7 floor colliders.
+      expect(colliders).toHaveLength(7);
       const roofSize = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
       const mainRoof = scene.getObjectByName("night-shift-blockout").children.find((object) =>
         object.geometry?.parameters?.width === roofSize.width && object.position.y < 0);
@@ -229,197 +215,27 @@ describe("Night Shift blockout", () => {
         expect(matrix.elements[14]).toBeCloseTo(platform.z, 5);
         expect(matrix.elements[8]).toBeCloseTo(Math.sin(platform.yaw), 5);
       });
-      for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
-        const name = ramp.x < 0 ? "west" : "east";
-        const mesh = scene.getObjectByName(`night-shift-prop-${name}-ramp`);
-        const positions = mesh.geometry.getAttribute("position");
-        const normals = mesh.geometry.getAttribute("normal");
-        const uv = mesh.geometry.getAttribute("uv");
-        // * The main roof now carries per-face materials (+X, -X, +Y, -Y, +Z, -Z): index 2 is the
-        // * top face, which is the material and the UV convention the ramp crest must join.
-        const roofTopMaterial = Array.isArray(mainRoof.material) ? mainRoof.material[2] : mainRoof.material;
-        expect(mesh.material).toBe(roofTopMaterial);
-        for (let vertex = 0; vertex < positions.count; vertex++) {
-          if (normals.getY(vertex) > 0.5) {
-            expect(uv.getX(vertex)).toBeCloseTo(0.5 + positions.getX(vertex) / roofSize.width);
-            expect(uv.getY(vertex)).toBeCloseTo(0.5 - positions.getZ(vertex) / roofSize.depth);
-          }
-        }
-        const surface = colliders.find(({ desc }) => desc.indices
-          && Math.abs(desc.vertices[0] - ramp.x) === ramp.halfWidth);
-        const crestLeft = (ramp.heights.length - 1) * 2;
-        const deckStart = (ramp.heights.length - 1) * 6;
-        const deckEnd = deckStart + 6;
-        const deckIndices = surface.desc.indices.slice(deckStart, deckEnd);
-        const entryIndices = surface.desc.indices.slice(deckEnd);
-        const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
-        // Both banks must share every low ramp vertex with the drive surface.
-        for (let row = 0; row <= ramp.sideEntry.endSegment; row++) {
-          expect(entryIndices.includes(row * 2)).toBe(true);
-          expect(entryIndices.includes(row * 2 + 1)).toBe(true);
-        }
-        for (const index of entryIndices) {
-          const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
-          const offset = Math.abs(x - ramp.x);
-
-          expect(offset).toBeLessThanOrEqual(ramp.halfWidth + ramp.sideEntry.width + 1e-5);
-          expect(uphill * (z - ramp.toeZ)).toBeGreaterThanOrEqual(0);
-          if (offset === ramp.halfWidth + ramp.sideEntry.width) expect(y).toBe(0);
-        }
-        const turnZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-        const reach = Math.max(...Array.from(entryIndices, index =>
-          uphill * (surface.desc.vertices[index * 3 + 2] - turnZ)));
-        expect(reach).toBeCloseTo(Math.abs(turnZ - ramp.toeZ));
-        const rim = new Set();
-        for (const index of entryIndices) {
-          const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
-          if (y === 0) {
-            expect(Math.hypot(x - ramp.x, z - turnZ)).toBeCloseTo(ramp.halfWidth + ramp.sideEntry.width);
-            rim.add(index);
-          }
-        }
-        expect(rim.size).toBe(2 * (2 * ramp.sideEntry.endSegment + 1 + 3));
-        // The guard must block a cart below either bank without projecting
-        // through the curved driving surface or blocking the high opening.
-        const guard = level.boothColliderHandles.map(handle => world.getCollider(handle))
-          .find(c => c.body === surface.body && c.desc.indices);
-        const guardTop = new Map();
-        for (const index of guard.desc.indices) {
-          const [x, y, z] = guard.desc.vertices.slice(index * 3, index * 3 + 3);
-          expect(z).toBeCloseTo(turnZ);
-          guardTop.set(x, Math.max(y, guardTop.get(x) ?? 0));
-        }
-        for (const side of [-1, 1]) {
-          const { width, weights, endSegment } = ramp.sideEntry;
-          for (let i = 0; i < weights.length; i++) {
-            const x = ramp.x + side * (ramp.halfWidth + width * (1 - i / (weights.length - 1)));
-            const top = guardTop.get(Math.fround(x)) ?? 0;
-            const bankY = ramp.heights[endSegment] * weights[i];
-            expect(top).toBeLessThanOrEqual(bankY);
-            expect(top).toBeGreaterThanOrEqual(bankY - 0.2);
-          }
-        }
-
-        const entryMesh = scene.getObjectByName(`night-shift-${name}-side-entry`);
-        expect(entryMesh.material).toBe(roofTopMaterial);
-        expect(Array.from(entryMesh.geometry.index.array)).toEqual(Array.from(entryIndices));
-        const entryUV = entryMesh.geometry.getAttribute("uv");
-        const pos = entryMesh.geometry.getAttribute("position");
-        for (const index of entryIndices) {
-          expect(pos.getY(index)).toBe(surface.desc.vertices[index * 3 + 1]);
-          expect(entryUV.getX(index)).toBeCloseTo(0.5 + pos.getX(index) / roofSize.width);
-          expect(entryUV.getY(index)).toBeCloseTo(0.5 - pos.getZ(index) / roofSize.depth);
-        }
-        // The return shares position, texture and shading with both bank edges.
-        const bankNormals = entryMesh.geometry.getAttribute("normal");
-        const joined = new Map();
-        for (const i of entryIndices) {
-          if (Math.abs(pos.getX(i) - ramp.x) === ramp.halfWidth && (pos.getZ(i) - turnZ) * uphill > 0) {
-            joined.set([pos.getX(i), pos.getY(i), pos.getZ(i)].join(), i);
-          }
-        }
-        const matched = new Set();
-        for (let i = 0; i < positions.count; i++) {
-          const j = joined.get([positions.getX(i), positions.getY(i), positions.getZ(i)].join());
-          if (j == null) continue;
-          matched.add(j);
-          expect(uv.getX(i)).toBeCloseTo(entryUV.getX(j), 5);
-          expect(uv.getY(i)).toBeCloseTo(entryUV.getY(j), 5);
-          for (const axis of ["getX", "getY", "getZ"]) {
-            expect(normals[axis](i)).toBeCloseTo(bankNormals[axis](j), 5);
-          }
-        }
-        expect(matched.size).toBe(16);
-        expect(deckIndices.includes(crestLeft)).toBe(true);
-        expect(deckIndices.includes(crestLeft + 1)).toBe(true);
-        expect(ramp.heights.at(-1) - ramp.heights.at(-2)).toBeLessThan(0.01);
-        expect(ramp.halfWidth).toBeGreaterThan(CONFIG.cart.size.x);
-
-        for (const [z, surfaceY] of [[ramp.toeZ, ramp.heights[0]], [ramp.crestZ, ramp.heights.at(-1)]]) {
-          for (const x of [ramp.x - ramp.halfWidth, ramp.x + ramp.halfWidth]) {
-            const ys = [];
-            for (let i = 0; i < positions.count; i++) {
-              if (positions.getX(i) === x && positions.getZ(i) === z) ys.push(positions.getY(i));
-            }
-            expect(Math.min(...ys)).toBeCloseTo(surfaceY - 0.18);
-            expect(Math.max(...ys)).toBeCloseTo(surfaceY);
-          }
-        }
-      }
-      const minCombine = rapier.CoefficientCombineRule?.Min;
-      for (const x of [-23, 23]) {
-        const deck = colliders.find((collider) => {
-          const center = collider.translation();
-          return center.x === x && center.z === 0 && center.y > 2.8;
-        });
-        expect(deck.translation().y + deck.desc.offset.y + deck.desc.halfExtents.y).toBeCloseTo(3.35);
-        expect(deck.desc.halfExtents.x).toBe(3.5);
-        expect(deck.desc.halfExtents.z).toBe(5);
-        expect(deck.desc).toMatchObject({
-          friction: config.record.friction,
-          restitution: config.record.restitution,
+      const minCombine = rapier.CoefficientCombineRule.Min;
+      const surfaces = colliders.filter(c => c.desc.indices);
+      expect(surfaces).toHaveLength(2);
+      for (const [i, name] of ["west", "east"].entries()) {
+        const bank = scene.getObjectByName("night-shift-" + name + "-bank");
+        const { desc } = surfaces[i];
+        expect(desc.vertices).toEqual(bank.geometry.attributes.position.array);
+        expect(Array.from(desc.indices)).toEqual(Array.from(bank.geometry.index.array));
+        expect(desc).toMatchObject({
+          friction: config.record.friction, restitution: config.record.restitution,
           restitutionCombineRule: minCombine,
         });
-        expect(deck.desc.frictionCombineRule).toBeUndefined();
+        const normals = bank.geometry.attributes.normal;
+        expect(desc.indices.every(index => normals.getY(index) > 0.8)).toBe(true);
       }
-      const propColliders = level.bollardColliderHandles
-        .map((handle) => world.getCollider(handle))
-        .filter(Boolean);
-      expect(propColliders).toHaveLength(NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes.length);
-      for (const collider of [...colliders, ...propColliders]) {
-        const half = collider.desc.halfExtents;
-        if (!half) continue;
-        const { x, y, z } = collider.translation();
-        const overlapsDeck = Math.abs(Math.abs(x) - 23) < 5 + half.x
-          && Math.abs(z) < 5 + half.z;
-        if (overlapsDeck) expect(y + half.y).toBeLessThanOrEqual(3.4 + 1e-6);
-      }
-      for (const side of ["west", "east"]) {
-        for (const id of [`speaker-${side}-lip-inner`, `speaker-${side}-lip-outer`, `crate-${side}`]) {
-          expect(scene.getObjectByName(`night-shift-prop-${id}`)).toBeUndefined();
-        }
-      }
-      for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
-        expect(scene.getObjectByName(`night-shift-prop-${prop.id}`), prop.id).toBeTruthy();
-        const collider = propColliders.find((candidate) => {
-          const position = candidate.translation();
-          return Math.abs(position.x - prop.x) < 1e-6
-            && Math.abs(position.y - prop.y) < 1e-6
-            && Math.abs(position.z - prop.z) < 1e-6;
-        });
-        expect(collider, prop.id).toBeTruthy();
-        expect(collider.desc).toMatchObject({
-          friction: 0.25,
-          restitution: 0.5,
-          frictionCombineRule: minCombine,
-        });
-      }
-
+      expect(level.bollardColliderHandles).toEqual([]);
       const signals = scene.getObjectByName("night-shift-stage-signals");
       const hardware = scene.getObjectByName("night-shift-stage-hardware");
       expect(scene.getObjectByName("night-shift-perimeter-casings")).toBeUndefined();
-      for (const finish of [signals, hardware]) {
-        const vertices = finish.geometry.getAttribute("position");
-        const raisedDeckVertices = [];
-        for (let index = 0; index < vertices.count; index++) {
-          if (Math.abs(Math.abs(vertices.getX(index)) - 23) < 5
-            && Math.abs(vertices.getZ(index)) < 5) {
-            if (NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.some(v => v.kind === "stage"
-              && Math.abs(vertices.getX(index) - v.x) <= v.halfWidth && Math.abs(vertices.getZ(index) - v.z) <= v.halfWidth)) continue;
-            raisedDeckVertices.push(vertices.getY(index));
-          }
-        }
-        expect(raisedDeckVertices.length).toBeGreaterThan(0);
-        expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
-      }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      for (const collider of allEdgeColliders.filter(c => c.desc.halfExtents)) {
-        const { x, z } = collider.translation();
-        expect(Math.abs(x) > 27 && Math.abs(z) > 27).toBe(false);
-        expect(Math.abs(z)).toBeLessThan(35);
-      }
-      // 2 plinths, 1 tower, 2 ramp braces and 2 bank guards.
-      expect(allEdgeColliders).toHaveLength(7);
+      expect(allEdgeColliders).toHaveLength(1);
       const shell = scene.getObjectByName("night-shift-tower-shell");
       shell.computeBoundingBox();
       const { min, max } = shell.boundingBox;
@@ -443,62 +259,13 @@ describe("Night Shift blockout", () => {
         expect(Math.abs(points.getX(i))).toBe(roofSize.width / 2);
         expect(Math.abs(points.getZ(i))).toBe(roofSize.depth / 2);
       }
-      for (const collider of allEdgeColliders.slice(2)) {
-        expect(collider.desc.frictionCombineRule).toBe(rapier.CoefficientCombineRule.Min);
-      }
-      const plinthColliders = allEdgeColliders.slice(0, 2);
-      for (const [index, plinth] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.entries()) {
-        expect(plinthColliders[index].translation()).toEqual({ x: plinth.x, y: 1.4, z: plinth.z });
-        expect(plinthColliders[index].desc).toMatchObject({
-          friction: 0.15,
-          restitution: 0.75,
-          frictionCombineRule: minCombine,
-        });
-      }
-      const positions = signals.geometry.getAttribute("position");
-      for (const stage of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths) {
-        const landing = [0, 0];
-        const faceX = stage.x - Math.sign(stage.x) * (stage.width / 2 + 0.105);
-        for (let i = 0; i < positions.count; i++) {
-          const z = positions.getZ(i) - stage.z;
-          if (Math.abs(positions.getX(i) - faceX) < 0.025 && Math.abs(Math.abs(z) - 3.75) < 0.4
-            && positions.getY(i) > 2.1 && positions.getY(i) < 2.7) landing[Number(z > 0)]++;
-        }
-        expect(landing.every(count => count > 0)).toBe(true);
-        for (const face of [-1, 1]) {
-          const edge = stage.z + face * stage.depth / 2;
-          let litVertices = 0;
-          for (let i = 0; i < positions.count; i++) {
-            const projection = (positions.getZ(i) - edge) * face;
-            if (Math.abs(positions.getX(i) - stage.x) < 4.2
-              && projection > 0.07 && projection < 0.11
-              && positions.getY(i) > 2 && positions.getY(i) < 2.5) litVertices++;
-          }
-          expect(litVertices).toBeGreaterThan(0);
-        }
-      }
-      for (const launcher of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
-        const centerVertices = [];
-        for (let index = 0; index < positions.count; index++) {
-          if (Math.abs(positions.getX(index) - launcher.x) < 1.4
-            && Math.abs(positions.getZ(index) - launcher.z) < 1.4) {
-            centerVertices.push(positions.getY(index));
-          }
-        }
-        expect(centerVertices.length, launcher.id).toBeGreaterThan(0);
-        expect(Math.max(...centerVertices), launcher.id).toBeLessThan(launcher.surfaceY + 0.19);
-        expect(Math.max(...centerVertices)).toBeGreaterThan(launcher.surfaceY + 0.15);
-      }
       level.applyQualityTier({ skyExtras: false });
       expect(signals.visible).toBe(true);
       expect(hardware.visible).toBe(true);
       const disposeHardware = vi.spyOn(hardware.geometry, "dispose");
       const disposeSignals = vi.spyOn(signals.material, "dispose");
       const disposeInstances = [
-        "night-shift-ac-bases",
-        "night-shift-stage-floor-tiles",
         "night-shift-party-motes",
-        "night-shift-stage-eq",
         "night-shift-ac-rotors",
         "night-shift-ac-updraft",
       ].map((name) => {
@@ -513,7 +280,7 @@ describe("Night Shift blockout", () => {
       expect(disposeSignals).toHaveBeenCalledOnce();
       for (const disposeInstance of disposeInstances) expect(disposeInstance).toHaveBeenCalledOnce();
       expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
-      for (const collider of [...colliders, ...allEdgeColliders, ...propColliders]) {
+      for (const collider of [...colliders, ...allEdgeColliders]) {
         expect(world.getCollider(collider.handle)).toBeNull();
       }
     } finally {

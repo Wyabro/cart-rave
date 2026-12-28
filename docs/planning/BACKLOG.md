@@ -63,7 +63,7 @@ way the Block table still can.)*
 | **4** — PERF RESIDUAL (measure-first) | 🟡 queued | WARM-SOLO-1 · NET-PERF-1 |
 | **5** — SWEEP (cheap Lows) | ✅ drained | No remaining sweep cards. |
 | **6** — LAUNCH DAY | ⏳ waiting | **SHARD-PT-2** — Fifth concurrent player enters a separate Quickplay room |
-| **7** — LATER (post-launch / parked) | 🧊 parked | DEEPSEC-2 · BRAND-1 · NIGHT-SHIFT-CENTER-ROUTE-1 · AQ-RING-CLEAR-1 |
+| **7** — LATER (post-launch / parked) | 🧊 parked | DEEPSEC-2 · BRAND-1 · AQ-RING-CLEAR-1 |
 
 **Department tables — how much open work is where** (🟢 = shippable, everything else needs work):
 
@@ -72,8 +72,7 @@ way the Block table still can.)*
 |---|---:|---:|---:|---:|
 | [Engineering](#engineering) | 4 | 1 | 1 | 1 (+1 partial) |
 | [Art](#art) | 2 | 0 | 2 | 0 |
-| [Design / Gameplay](#design--gameplay) | 1 | 1 | 0 | 0 |
-| 🟢 [Playtest owed](#playtest-owed) | 16 | 3 | 11 | 2 |
+| 🟢 [Playtest owed](#playtest-owed) | 17 | 4 | 11 | 2 |
 | [Tech Debt](#tech-debt) | 2 | 0 | 1 | 1 |
 
 **25 open rows total.**
@@ -209,7 +208,6 @@ Landed 08-17 — **MIG-KO-DROP-1** (mid-round fall force-flushes on queue).
 - **DEEPSEC-2** — parked DeepSec residuals (token rotate + DO limiters). DEEPSEC-1 + PT-1 closed 08-15.
 - **BRAND-1** — domain / rebrand ceremony (frozen until ship).
 - Trigger-gated: **AQ-RING-CLEAR-1** (reserve if autoQuality still demotes).
-- **NIGHT-SHIFT-CENTER-ROUTE-1** — The proposed obstacles and route changes still need a design decision.
 
 ---
 ## Engineering
@@ -243,7 +241,6 @@ touches). Full writeup in completed-work.md.
 
 | Pri | Item | Notes |
 |-----|------|-------|
-| High | NIGHT-SHIFT-CENTER-ROUTE-1 — center-bay obstacle and route budget | **Plan only, awaiting Wyatt’s approval.** The December 10 proposal predates the vertical dodge vent at midfield. The current roof has two aimed launchers, a center vent, two ramps and no center cover. Record the current layout as the baseline before changing it. The proposal adds two readable obstacles off the z=0 fight lane, gives the center marks a gameplay purpose and checks bot access to ramps and vents. Keep the side-to-side ram lane open. Do not restore the six removed props wholesale. Acceptance requires cart-width KO lanes, a solo round where bots use both a ramp and a vent, and more center contacts than the December 1 baseline. Seed **NIGHT-SHIFT-CENTER-ROUTE-PT-1** after implementation. |
 
 ## Playtest owed
 
@@ -265,7 +262,8 @@ completed-work — do not restack it here.
 | Medium | SLICKROCK-ART-PT-1 — West canyon | **Owed: Wyatt playtest — SLICKROCK-ART-PT-1 — West canyon.** Local build.<br>1. In Solo, load Red Rock Rim. Face the highline between the two west ledges.<br>2. Drive along the rim. Check that the cart and rim stay clear against the pale ledges and trees. Check that the jeeps stay on the mesa tops. |
 | High | SLICKROCK-FACES-PT-1 — Sandstone fin bases | **Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Sandstone fin bases.** Local build.<br>1. In Solo, load Red Rock Rim. Look southwest at the four rock fins.<br>2. Drive along the rim. Check that the fins merge into the spire without gaps or a sharp color change. |
 | Medium | SLICKROCK-SPINDRIFT-PT-1 — Cart dust | **Owed: Wyatt playtest — SLICKROCK-SPINDRIFT-PT-1 — Cart dust.** Local build.<br>1. Drive across Red Rock Rim and slide through a turn. Check for short dust puffs behind moving carts.<br>2. Stop. Check that the dust clears quickly and no lines extend from the rim. |
-| High | NIGHT-SHIFT-POLISH-PT-1 — Night Shift launches | **Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check the roof launchers.** Local build.<br>1. In Solo, line up each lower vent with its stage and drive across it. Check that one launch lands you on the stage.<br>2. Cross the center vent slowly. Check that it lifts you straight up, lets you land, and only launches you again after you leave and return. |
+| High | NIGHT-SHIFT-POLISH-PT-1 — Night Shift banks | **Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Drive both banks.** Local build.<br>1. Approach slowly from the front, both sides and a corner. Check that you can stop on top without snagging.<br>2. Take a side approach at speed, then boost. Check airtime, camera clearance, landing control and the exposed outer lip. |
+| High | NIGHT-SHIFT-CENTER-ROUTE-PT-1 — Night Shift center fan | **Owed: Wyatt playtest — NIGHT-SHIFT-CENTER-ROUTE-PT-1 — Time a fan knockout.** Local build.<br>1. Cross on cyan. Let amber pull you in, then try escaping before red turns white.<br>2. Ram a bot across the grille just before the blast. Check warning visibility, sideways carry, KO credit and whether the open middle gives you enough attack angles. |
 | High | NET-LAG-PT-2 — non-host stays visually stable `[2pc]` | **Owed: Wyatt playtest — NET-LAG-PT-2 — prod `22608488`, Worker `02874c29`, input/boost/hop follow-up.** Assets verified; production Friends 14/14. Human feel is not yet verified.<br>1. Hard-refresh https://www.cartclash.lol/?diag=1&nettest=1 on both machines. Play Friends for two minutes.<br>2. Change steering direction quickly. Charge and release boost, then keep driving until the boost ends.<br>3. Hop near the other cart while both players move. Repeat with the other machine as host.<br>4. FAIL if the non-host snaps, loses current steering, gains extra hop motion, or changes speed after boost should end. Press F8 on both machines. |
 | Low | SHARD-PT-2 — fifth player joins a separate room | **Launch-day check.** Wyatt deferred this on 08-05. SHARD-PT-1 passed on production at `9c333d1`. When four players fill a Quickplay room, check that the next player enters another room. Record a failure if the fifth player sees a dead-end connection error. Keep the check open if there are fewer than five players. |
 | Medium | STORE-SUCTION-DRIFT-PT-1 — Inward dust | **Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — Inward dust.** Local build.<br>1. In Storerooms, approach a void at normal speed.<br>2. Check that dust clearly moves toward the hole before you reach the edge. |
@@ -300,6 +298,8 @@ Priorities below are post-gate unless Wyatt pulls them forward.
 ---
 
 ## Closed / do-not-reopen reference
+
+NIGHT-SHIFT-CENTER-ROUTE-1 — Edge banks and center fan implemented locally. See the two independent playtests above.
 
 Local backlog review, December 27. TOOL-1, DEPS-VITEST-1, DUAL-1, NET-PERF-3, MENU-LOGO-SPARK-CLIP-1.
 
