@@ -75,6 +75,10 @@ export function playRewardMotion(notice, title, kind) {
   };
   const stop = () => {
     active.delete(notice);
+    // Replacing a notice cancels its title and rejects the current finished promise.
+    name.finished?.catch(error => {
+      if (error.name !== "AbortError") throw error;
+    });
     name.cancel();
     clear();
   };

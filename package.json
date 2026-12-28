@@ -96,7 +96,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vitest-pool-workers": "^0.21.2",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@electron/packager": "^20.3.1",
     "@gltf-transform/cli": "4.5.1",
     "@gltf-transform/core": "4.5.1",
@@ -110,7 +110,7 @@
     "esbuild": "0.28.1",
     "fast-check": "5.0.1",
     "gltf-validator": "2.0.0-dev.3.10",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^21.0.4",
     "knip": "^6.53.0",
     "meshoptimizer": "^1.1.1",
     "miniflare": "5.20260811.0-alpha",
@@ -120,7 +120,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-wasm": "^3.6.0",
-    "vitest": "^4.1.10",
+    "vitest": "^5.1.2",
     "wrangler": "^4.171.1"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-// Root Vitest config (Vitest 4): multi-project via test.projects.
+// Root Vitest config groups the Node and Worker projects.
 // - unit: Node / happy-dom suite (Rapier stubbed)
 // - party-do: Workers pool against CartRaveServer (vitest.party.config.js)
 

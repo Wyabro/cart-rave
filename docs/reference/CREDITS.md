@@ -22,7 +22,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`tweakpane`](https://www.npmjs.com/package/tweakpane/v/4.0.5) | dependencies | `^4.0.5` | `4.0.5` | MIT |
 | [`zustand`](https://www.npmjs.com/package/zustand/v/5.1.0) | dependencies | `^5.1.0` | `5.1.0` | MIT |
 | [`@axe-core/playwright`](https://www.npmjs.com/package/@axe-core/playwright/v/4.14.1) | devDependencies | `4.14.1` | `4.14.1` | MPL-2.0 |
-| [`@cloudflare/vitest-pool-workers`](https://www.npmjs.com/package/@cloudflare/vitest-pool-workers/v/0.21.2) | devDependencies | `^0.21.2` | `0.21.2` | MIT |
+| [`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin/v/1.13.2) | devDependencies | `^1.13.2` | `1.13.2` | MIT |
 | [`@electron/packager`](https://www.npmjs.com/package/@electron/packager/v/20.3.1) | devDependencies | `^20.3.1` | `20.3.1` | BSD-2-Clause |
 | [`@gltf-transform/cli`](https://www.npmjs.com/package/@gltf-transform/cli/v/4.5.1) | devDependencies | `4.5.1` | `4.5.1` | MIT |
 | [`@gltf-transform/core`](https://www.npmjs.com/package/@gltf-transform/core/v/4.5.1) | devDependencies | `4.5.1` | `4.5.1` | MIT |
@@ -36,7 +36,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`esbuild`](https://www.npmjs.com/package/esbuild/v/0.28.1) | devDependencies | `0.28.1` | `0.28.1` | MIT |
 | [`fast-check`](https://www.npmjs.com/package/fast-check/v/5.0.1) | devDependencies | `5.0.1` | `5.0.1` | MIT |
 | [`gltf-validator`](https://www.npmjs.com/package/gltf-validator/v/2.0.0-dev.3.10) | devDependencies | `2.0.0-dev.3.10` | `2.0.0-dev.3.10` | Apache-2.0 |
-| [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
+| [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/21.0.4) | devDependencies | `^21.0.4` | `21.0.4` | MIT |
 | [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
 | [`meshoptimizer`](https://www.npmjs.com/package/meshoptimizer/v/1.1.1) | devDependencies | `^1.1.1` | `1.1.1` | MIT |
 | [`miniflare`](https://www.npmjs.com/package/miniflare/v/5.20260811.0-alpha) | devDependencies | `5.20260811.0-alpha` | `5.20260811.0-alpha` | MIT |
@@ -46,7 +46,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`typescript`](https://www.npmjs.com/package/typescript/v/7.0.2) | devDependencies | `^7.0.2` | `7.0.2` | Apache-2.0 |
 | [`vite`](https://www.npmjs.com/package/vite/v/8.4.2) | devDependencies | `^8.4.2` | `8.4.2` | MIT |
 | [`vite-plugin-wasm`](https://www.npmjs.com/package/vite-plugin-wasm/v/3.6.0) | devDependencies | `^3.6.0` | `3.6.0` | MIT |
-| [`vitest`](https://www.npmjs.com/package/vitest/v/4.1.10) | devDependencies | `^4.1.10` | `4.1.10` | MIT |
+| [`vitest`](https://www.npmjs.com/package/vitest/v/5.1.2) | devDependencies | `^5.1.2` | `5.1.2` | MIT |
 | [`wrangler`](https://www.npmjs.com/package/wrangler/v/4.171.1) | devDependencies | `^4.171.1` | `4.171.1` | MIT OR Apache-2.0 |
 
 <!-- npm-credits:end -->

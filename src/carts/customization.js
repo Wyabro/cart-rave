@@ -9,8 +9,7 @@
  *    remote humans → server-synced `slot.lookHex`; NPCs → server slot color via CART_COLORS.
  * 4. `resolveCartPatternForSlot(slot, ctx)` picks the wireframe pattern id: local human → saved;
  *    remote humans → server-synced `slot.patternId`; NPCs → name-seeded pool pick.
- * 4b. `resolveCartThemeForSlot(slot, ctx)` always returns "rave" — the sole permanent base theme.
- * 4c. `resolveCartSunglassesStyleForSlot(slot, ctx)` picks the sunglasses style id: local human →
+ * 4b. `resolveCartSunglassesStyleForSlot(slot, ctx)` picks the sunglasses style id: local human →
  *     saved; remote humans → server-synced `slot.sunglassesStyle`; NPCs → name-seeded pick.
  * 5. `main.js` passes `displayColorHexForSlot` into cart spawn/recolor, calls `applyCartFrameGlow()`
  *    for neon color, then `applyCartPattern()` for the wireframe pattern overlay layer. Color and pattern are independent.
@@ -21,15 +20,14 @@
  *    (NET-LOOK-ACC-1), so a remote peer's style change lands on that cart's next KO respawn or
  *    rebuild, not instantly — pattern and color apply live.
  *
- * Theme selection was removed: "rave" is the only theme. Any legacy `theme` field in localStorage
- * is silently ignored on load (never re-written), so old payloads migrate cleanly.
+ * All carts use the same base theme. Loading an old save ignores its `theme`
+ * field without rewriting storage. The next customization save drops the field.
  */
 
 import { CART_COLORS, PALETTE } from "../config.js";
 import { DEFAULT_BASKET_ID, normalizeBasketId } from "../../shared/baskets.js";
 import { DEFAULT_CART_PATTERN, normalizePatternId } from "./cartPatternConfig.js";
 import {
-  DEFAULT_CART_THEME,
   DEFAULT_SUNGLASSES_STYLE,
   SUNGLASSES_STYLES,
 } from "./cartThemeConfig.js";
@@ -86,7 +84,6 @@ function getDefaultCustomization() {
 /**
  * @typedef {"preset" | "custom"} ColorMode
  * @typedef {import("./cartPatternConfig.js").CartPatternId} CartPatternId
- * @typedef {import("./cartThemeConfig.js").CartThemeId} CartThemeId
  * @typedef {import("./cartThemeConfig.js").SunglassesStyleId} SunglassesStyleId
  * @typedef {import("../../shared/baskets.js").BasketId} BasketId
  * @typedef {{ colorMode: ColorMode, color: string, customHue: number, pattern: CartPatternId, sunglassesStyle: SunglassesStyleId, basketId: BasketId, uniform:string, hex: number, cssHex: string }} PlayerCustomization
@@ -447,20 +444,6 @@ export function resolveCartPatternForSlot(slot, ctx = {}) {
     return NPC_PATTERN_POOL[npcLookSeed(slot) % NPC_PATTERN_POOL.length];
   }
   return normalizePatternId(slot?.patternId);
-}
-
-/**
- * Cart theme id for a cart mesh — always "rave". Theme selection was removed; "rave" is the
- * sole permanent base configuration. The signature is kept so the spawn path
- * (`main.js` / `entities.js`) and `cartThemes.js` continue to resolve a CartThemeDef by id
- * without touching those modules.
- *
- * @param {{ kind?: string, connId?: string } | null | undefined} _slot — unused; kept for API stability
- * @param {{ youConnId?: string | null, isLocalHuman?: boolean }} [_ctx] - unused; kept for API stability
- * @returns {CartThemeId}
- */
-export function resolveCartThemeForSlot(_slot, _ctx = {}) {
-  return DEFAULT_CART_THEME;
 }
 
 /**

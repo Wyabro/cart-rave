@@ -1,5 +1,5 @@
 /**
- * qualityTiers.js — the knob table behind the low/medium/high quality tiers.
+ * qualityTiers.js — rendering budgets for Low, Medium, High Lite, High and Ultra.
  *
  * Principle: MEDIUM keeps the full personality on a leaner budget; LOW must
  * still read as Cart Clash (skybox, stands, stage stay visible) while shedding

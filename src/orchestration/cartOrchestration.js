@@ -51,7 +51,6 @@ import {
   resolveCartPatternForSlot,
   resolveCartSunglassesStyleForSlot,
   resolveCartBasketForSlot,
-  resolveCartThemeForSlot,
 } from "../carts/customization.js";
 import { isGlbBasket } from "../../shared/baskets.js";
 import { syncThemedBasketOnCart } from "../effects/basketVisuals.js";
@@ -65,7 +64,7 @@ import { displayColorHexForSlot, displayCssColorForSlot } from "./cartIdentity.j
 import { isFoilPattern } from "../carts/cartPatternConfig.js";
 import { applyCartPattern } from "../carts/cartPatterns.js";
 import { setEmissiveTrimMul } from "../carts/cartRaveGltf.js";
-import { getCartTheme } from "../carts/cartThemeConfig.js";
+import { DEFAULT_CART_THEME, getCartTheme } from "../carts/cartThemeConfig.js";
 import {
   applyThemeColorToCache,
   buildCartThemeMaterialCache,
@@ -333,8 +332,7 @@ export function createCartOrchestration(deps) {
       }
 
       const finalHex = slot.cupPaint ?? displayColorHexForSlot(slot);
-      const themeId = cart.cartThemeId
-        ?? resolveCartThemeForSlot(slot, { youConnId });
+      const themeId = cart.cartThemeId ?? DEFAULT_CART_THEME;
       let cache = cart._materialCache || (cart._materialCache = buildCartMaterialCache(cart.mesh));
       const trimBefore = /** @type {any} */ (cache).emissiveTrimMul ?? 1;
 
@@ -1049,7 +1047,6 @@ function bootstrapSessionCarts(expectedGen) {
     youConnId: Netcode.getYouConnId(),
     CART_COLORS,
     colorHexForSlot: displayColorHexForSlot,
-    themeForSlot: (slot) => resolveCartThemeForSlot(slot, { youConnId: Netcode.getYouConnId() }),
     pendingMidRoundJoinRespawnConnId: getPendingMidRoundJoinRespawnConnId(),
     ...(boss
       ? bossSpawns(boss)

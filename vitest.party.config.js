@@ -1,7 +1,7 @@
 // Workers Vitest project for CartRaveServer DO harness (A5b / SRV-TEST-1).
-// Runs inside workerd via @cloudflare/vitest-pool-workers — keep out of the Node unit suite.
+// Runs inside workerd via @cloudflare/vitest-plugin. Keep out of the Node unit suite.
 
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

@@ -35,7 +35,6 @@ jobs:
           cache: npm
 
       - name: Install
-        # * .npmrc sets legacy-peer-deps=true (partyserver / workers-types peer skew).
         run: npm ci
 
       - name: QA gate
