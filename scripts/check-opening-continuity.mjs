@@ -59,12 +59,11 @@ async function run(mode){
         if(mode==="second")for(const result of profile.run.results)result.order=["wayne","player","karen","kevin"];
         if(!first||mode==="retry")profile.gary={starts:1,phase:1,losses:1,wins:0,active:false,cleanWin:false,bananaKO:false};
       }
-      if(zeroTolerance&&mode!=="return")profile.lateSeen=true;
       // A Gary win now starts two consecutive scenes. For a shelf replay
-      // use a returning employee who has already seen both, still on Ch. 1.
-      if(manager&&(cue==="victory"||late&&mode!=="return")){
+      // use a returning employee on the chapter that owns the replay.
+      if(manager&&(cue==="victory"||(late||zeroTolerance)&&mode!=="return")){
         profile.lateSeen=true;
-        profile.chapter=1;
+        profile.chapter=zeroTolerance?2:1;
         profile.second={openingSeen:true,run:createCupRun("roof","medium","greg"),memories:createCupMemories("greg")};
       }
       const raw=JSON.stringify({version:2,revision:3,data:profile});

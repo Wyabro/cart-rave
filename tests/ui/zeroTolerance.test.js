@@ -25,6 +25,20 @@ describe("Zero Tolerance (Chapter 2 Scene 1)", () => {
     } finally { dir.dispose(); fixed.dispose(); }
   });
 
+  it("holds the disguise through the slip and widens continuously for the retreat",()=>{
+    const dir=directZeroTolerance(false,true);
+    try{
+      const at=dir.renderAt;
+      expect(at(1.99).camera).toEqual(at(2.01).camera);
+      expect(at(1.99).focus).toEqual(at(2.01).focus);
+      expect(at(7.7).camera).toEqual(at(8.68).camera);
+      expect(at(8).stache).toBeGreaterThan(1);
+      expect(at(8.2).stache).toBe(1);
+      const a=at(9.189).camera,b=at(9.191).camera;
+      at(9.19).camera.forEach((v,i)=>expect(v).toBeCloseTo((a[i]+b[i])/2,4));
+    }finally{dir.dispose();}
+  });
+
   it.each([false, true])("seeks every beat directly and in reverse identically, steady=%s", steady => {
     const dir = directZeroTolerance(steady, !steady);
     const marks = zeroToleranceBeats.flatMap(b => [b.startSec, b.startSec + 0.2, b.startSec + b.duration - 0.001]);

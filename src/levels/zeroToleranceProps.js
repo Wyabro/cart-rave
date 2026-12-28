@@ -121,13 +121,10 @@ function plainCone(kit, cone) {
   }
 }
 
-/** Greg: Undercover Loss Prevention — neon vest, bushy mustache, camera mast, walkie-talkie. */
-export function buildGregRig(kit, actor, pass, detachable = false) {
-  const { box, group, own } = kit;
-  const { steel, ink, red, pad, disc, pipe, pin } = produceHardware(kit);
-  const body = actor.body;
-  const rig = group(body);
-
+// Later scenes swap this disguise for a loose prop during the verdict.
+function standardDisguise(kit,rig,pass,detachable){
+  const {box,group,own}=kit;
+  const {pad,pipe}=produceHardware(kit);
   // High-vis fluorescent vest wrapping his basket walls — impossible to miss.
   const vestYellow = 0xdfff2a;
   const vestMap = makeCanvas(1024, 512, (g, W, H) => {
@@ -196,6 +193,129 @@ export function buildGregRig(kit, actor, pass, detachable = false) {
     }
   }
 
+  return mustache;
+}
+
+// Two swept locks with a central part. Rings follow the upturned tips so
+// the ends taper to points and the ridges follow the grain of the hair.
+function brushLock(kit,parent,side,pass){
+  const {own,box}=kit;
+  const path=new T.CatmullRomCurve3([
+    [0,.018,0],[.086,.034,-.017],[.19,.012,-.028],
+    [.294,-.018,-.017],[.389,.007,.005],[.443,.082,.023],
+  ].map(([x,y,z])=>new T.Vector3(side*x,y,z)));
+  const steps=pass===1?6:36,around=pass===1?6:24;
+  const points=[],colors=[],faces=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,p=path.getPointAt(t),v=path.getTangentAt(t);
+    const r=.083*Math.pow(Math.sin(Math.PI*t),.46)*(1.53-1.35*t);
+    for(let j=0;j<around;j++){
+      const a=j*2*Math.PI/around;
+      const grain=Math.cos(8*a+2*t);
+      const h=r*(1+.053*grain)*Math.cos(a);
+      points.push(p.x-side*v.y*h,p.y+side*v.x*h,p.z+.83*r*Math.sin(a));
+      const tint=new T.Color(0x522b1e).multiplyScalar(.66+.27*grain+.34*Math.cos(a));
+      colors.push(tint.r,tint.g,tint.b);
+      if(i){
+        const k=(i-1)*around+j,l=(i-1)*around+(j+1)%around;
+        faces.push(k,l,k+around,l,l+around,k+around);
+      }
+    }
+  }
+  if(side<0)faces.reverse();
+  const geo=own(new T.BufferGeometry());
+  geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(faces);geo.computeVertexNormals();
+  const lock=box(parent,-side*.009,0,0,1,1,1,0xffffff,geo);
+  lock.material.vertexColors=true;lock.material.roughness=.64;
+  if(pass<3)return;
+  const {pipe}=produceHardware(kit);
+  for(const j of [15,18,21]){
+    const strand=[];
+    for(let i=2;i<steps-3;i+=2){
+      const k=(i*around+j)*3;
+      strand.push([points[k]-side*.009,points[k+1],points[k+2]-.002]);
+    }
+    pipe(parent,strand,.0026,j===21?0xa2683b:0x2b1517);
+  }
+}
+
+function checkpointDisguise(kit,rig,pass){
+  const {own,box,group}=kit;
+  const {pad,pin,steel}=produceHardware(kit);
+  const navy=0x132036,lime=0xd2ef31;
+  const patch=makeCanvas(1024,440,(g,w,h)=>{
+    g.fillStyle="#172339";g.fillRect(0,0,w,h);
+    g.strokeStyle="#889696";g.lineWidth=5;g.setLineDash([11,8]);
+    g.strokeRect(17,17,w-34,h-34);
+    g.textAlign="center";g.textBaseline="middle";
+    g.fillStyle="#eeff68";g.font="1000 152px Arial";
+    g.fillText("UNDERCOVER",512,151,932);
+    g.fillStyle="#fff5d5";g.font="900 101px Arial";
+    g.fillText("LOSS PREVENTION",512,307,918);
+    for(let y=0;y<h;y+=6){g.fillStyle="#10153024";g.fillRect(0,y,w,2);}
+  },own);
+  // A woven shield replaces the third copy of the slogan behind the cone.
+  const shield=makeCanvas(256,286,(g,w,h)=>{
+    g.beginPath();g.moveTo(128,5);g.lineTo(246,47);
+    g.bezierCurveTo(246,182,221,226,128,279);
+    g.bezierCurveTo(35,226,10,182,10,47);g.closePath();
+    g.fillStyle="#14233a";g.fill();g.strokeStyle="#ffcd61";g.lineWidth=10;g.stroke();
+    g.fillStyle="#ffdb77";g.beginPath();
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,r=i%2?37:79;
+      g.lineTo(128+r*Math.sin(a),135-r*Math.cos(a));
+    }
+    g.fill();
+  },own);
+  function bib(x,y,z,yaw,w,h,front=false){
+    const panel=group(rig,x,y,z);panel.rotation.y=yaw;
+    pad(panel,0,0,0,w,h,.052,.025,navy);
+    const cloth=pad(panel,0,0,.019,w-.035,h-.038,.031,.014,lime);
+    cloth.material.emissive.setHex(0x677500);cloth.material.roughness=.85;
+    for(const sign of [-1,1]){
+      if(front){
+        pad(panel,sign*.24,0,.04,.506,.09,.012,.005,navy).rotation.z=sign*.275;
+        pad(panel,sign*.24,0,.049,.506,.05,.008,.003,0xe3edf1).rotation.z=sign*.275;
+      }else pad(panel,0,sign*h*.399,.038,w-.052,h*.061,.01,.004,steel);
+      pad(panel,sign*w*.448,0,.038,.043,h-.04,.019,.008,navy);
+      if(pass>=3)pin(panel,sign*w*.448,0,.052,.014,.009,steel);
+    }
+    if(front){
+      const badge=box(panel,.318,.005,.058,.194,.218,1,0xffffff,own(new T.PlaneGeometry()));
+      Object.assign(badge.material,{map:shield,alphaTest:.45,roughness:.78});
+      return;
+    }
+    const face=box(panel,0,0,.041,w*.819,h*.613,1,0xffffff,own(new T.PlaneGeometry()));
+    Object.assign(face.material,{map:patch,emissiveMap:patch,emissiveIntensity:.36,roughness:.88});
+    face.material.emissive.setHex(0xffffff);
+  }
+  for(const side of [-1,1]){
+    bib(side*.651,.028,.022,side*(Math.PI/2+.045),1.41,.61);
+    for(const z of [-.49,.52]){
+      pad(rig,.646*side,.397,z,.049,.266,.102,.018,navy);
+      pad(rig,.67*side,.406,z,.018,.219,.058,.008,lime);
+      pad(rig,.658*side,.52,z,.077,.044,.126,.012,steel);
+    }
+  }
+  bib(0,.035,.803,0,1.25,.59);
+  bib(0,-.343,-.87,Math.PI,1.19,.304,true);
+  const mustache=group(rig,0,.04,-1.028);
+  for(const side of [-1,1])brushLock(kit,mustache,side,pass);
+  return mustache;
+}
+
+/** Greg: Undercover Loss Prevention — neon vest, bushy mustache, camera mast, walkie-talkie. */
+export function buildGregRig(kit, actor, pass, detachable = false, costume = "standard") {
+  const { box, group, own } = kit;
+  const { steel, ink, red, pad, disc, pin } = produceHardware(kit);
+  const body = actor.body;
+  const rig = group(body);
+
+  const checkpoint = costume === "checkpoint";
+  const mustache = checkpoint ? checkpointDisguise(kit, rig, pass) : standardDisguise(kit, rig, pass, detachable);
+
   // Miniature surveillance camera mounted on a bracket above his rear handle.
   const mast = group(rig, 0.42, 0.52, 0.72);
   disc(mast, 0.16, 0.026, 0.34, steel);
@@ -227,8 +347,8 @@ export function buildGregRig(kit, actor, pass, detachable = false) {
     mustache,
     pose(s) {
       // Mustache drops crooked on shock!
-      mustache.rotation.z = -0.32 * s.stache;
-      mustache.position.y = 0.04 - 0.055 * s.stache;
+      mustache.rotation.z = (checkpoint ? -.24 : -.32) * s.stache;
+      mustache.position.y = .04 - (checkpoint ? .035 : .055) * s.stache;
       txLed.material.emissiveIntensity = s.radio > 0.1 ? 3.2 : 0.15;
       camLed.material.emissiveIntensity = (s.still || s.steady) ? 0.5 : 0.5 + 0.5 * Math.sin(s.t * 4.5);
     },

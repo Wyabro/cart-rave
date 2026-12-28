@@ -269,3 +269,5 @@ CINE-SNACK | Outcome: readable coffee service and continuous Dennis reveal | Own
 CINE-09 | Lockdown and Code Brown review | night cinematic cast, lighting, sound, transition and export | preserve replay and gameplay | 720p mixes, motion checks and timings
 
 CINE-10 | Restore brows in both threat cuts | expressionCast, threatCast, cinematicContact test, export and review guide | preserve mouth profile and other scenes | rendered close-ups and morph checks
+
+CINE-ZERO | Outcome: tailored undercover vest, sculpted slipping mustache, cohesive Greg reveal | Owned files: zeroTolerance, zeroToleranceProps, zeroToleranceShots, Zero Tolerance tests, check-opening-continuity fixture and night notes | Invariants: other costumes, 22.5s, lines, cues, handoff | Proof: close-ups, passes, continuity, QA

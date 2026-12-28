@@ -74,7 +74,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   }
 
   // Attach Greg & Earl's custom Chapter 2 hero rigs + Player's rear menu-name tag.
-  const gregRig = buildGregRig(kit, cast.greg, pass);
+  const gregRig = buildGregRig(kit, cast.greg, pass, false, "checkpoint");
   const earlRig = buildEarlRig(kit, cast.earl, pass);
   if (pass > 1) {
     box(cast.player.body, 0, 0.23, 0.96, 1.21, 0.27, 0.058, 0x162945);

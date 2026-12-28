@@ -4,7 +4,7 @@ These revisions use the [eight passes](../guides/cinematic-workflow.md) and the 
 
 | Cut | Staging, acting and editorial choice | Exit |
 |---|---|---|
-| Zero Tolerance | Bring the camera down as Earl advances, isolate the counter and stop moving for Greg’s last peek. | Chapter introduction |
+| Zero Tolerance | Hold Greg’s vest patch against Karen’s entrance. Let his mustache slip before widening for the retreat. Follow Earl down and hold Greg’s final peek. | Chapter introduction |
 | Enhance | Hold on Kevin after the switch hits. Keep all three bumper contacts, then cut to the recoil as the tube falls. | Night Shift |
 | The Binder | The heavy binder stops at its hinge. Hold Gary’s response so the crossed-out title has time to register. | Night Shift |
 | Do Not Move | Lock the frame during the forbidden movement. Lower and tighten the caster insert so the first squeak has a visible cause. | Sundial Station |
