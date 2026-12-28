@@ -72,7 +72,13 @@ The Windows candidate above is unchanged. See `qa.log` under `.diag-captures/mer
 
 ## PT2-TECH integration
 
-Local Windows x64 build `271bf32b / B8QeeUEi` includes the committed CINE-13 media inventory. The comparison build and player saves remain separate. Find the manifest in `.diag-captures/pt2-finish/release/FROZEN_COMPARISON.json` under the main checkout. Logs below are in that worktree’s `.diag-captures/` directory.
+**Combined Windows build.** `49692b7c / DvrpMf9n` adds the local FEEL-01 driving feedback to the verified PT2 changes. The manifest is `.diag-captures/pt2-finish/release/PT2_COMBINED.json`. The portable ZIP and executable are in the same release directory. The Electron tests used temporary profiles. Keep the earlier Windows candidates and the Earl Phase 2 save separate.
+
+Build, typecheck and full QA passed with three workers. All 5,039 tests in 462 files ran. The four replay fixtures passed and Chrome verified 1,200 Storerooms steps with AI. Both packaged focus runs, the Chapter 1 drive and quit, campaign autosave, manual save, load and restart passed. The ZIP, notices and 407 media files matched. High and Ultra Night Shift drives ran ten seconds each with no browser errors. See `qa-combined.log`, `combined-*.log` and `drives/run-yZccMp` and `drives/run-RpzI5g` in the integration worktree’s `.diag-captures/` folder.
+
+The final 15-second 1080p Solo samples peaked at 117.9 ms on High and 46.4 ms on Ultra. Host CPU peaked at 98.6% and 98.7% respectively. Keep the quiet-machine check open. See `combined-perf.json`.
+
+**Comparison build.** Local Windows x64 build `271bf32b / B8QeeUEi` includes the committed CINE-13 media inventory. The comparison build and player saves remain separate. Find the manifest in `.diag-captures/pt2-finish/release/FROZEN_COMPARISON.json` under the main checkout. Logs below are in that worktree’s `.diag-captures/` directory.
 
 ### QA and desktop
 
