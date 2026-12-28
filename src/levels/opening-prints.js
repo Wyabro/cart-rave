@@ -92,7 +92,9 @@ export function sundial(c,cover) {
 }
 
 export function receipt(c,employee){
-  c.fillStyle="#fff6de";c.fillRect(0,0,1120,1190);
+  fade(c,1120,1190,["#dccfba","#fff9ed","#fdf7ec","#fffdf2","#f5eddf"]);
+  c.save();
+  c.translate(46,0);c.scale(1028/1120,1);
   c.fillStyle="#efe3c4";
   for(let i=0;i<1190;i+=6)c.fillRect(0,i,1120,1);
   type(c,"CART CLASH    /    STAFF",560,54,39,ink,950);
@@ -111,7 +113,20 @@ export function receipt(c,employee){
   type(c,"SCHEDULED FOR RECYCLING",560,960,78,"#fff9ed",1016);
   type(c,"THANK YOU FOR YOUR SERVICE.",560,1099,64,ink,1016,"Courier New");
   for(let i=0;i<108;i++)c.fillRect(73+9*i,1123,2+i*i%7,41);
-  grain(c,1120,1190,481,13);
+  c.restore();
+  c.setLineDash([6,5]);c.strokeStyle="#978a79";c.lineWidth=1.7;
+  for(const x of [45,1075]){
+    c.beginPath();c.moveTo(x,0);c.lineTo(x,1190);c.stroke();
+  }
+  const shadow=c.createLinearGradient(0,0,1120,0);
+  for(const [k,v] of [[0,.16],[.05,.025],[.23,0],[.75,.03],[.95,0],[1,.13]])
+    shadow.addColorStop(k,"rgba(92,66,36,"+v+")");
+  c.fillStyle=shadow;c.fillRect(0,0,1120,1190);
+  grain(c,1120,1190,481,19);
+  c.globalCompositeOperation="destination-out";
+  for(const x of [22,1098])for(let y=27;y<1190;y+=56)dot(c,x,y,10,"black");
+  for(let x=0;x<=1120;x+=12)dot(c,x,0,4,"black");
+  c.globalCompositeOperation="source-over";
 }
 
 export function sign(c,text,bg,fg){

@@ -4,6 +4,8 @@
 
 ## Next
 
+**CINE-EQUIPMENT** Outcome | Rebuild the opening CRT and employee printer through blockout, form, detail and paint. Play the tape on glass. Owned files | Opening stage, equipment, finish, prints, camera, related tests and export tools. Invariants | Approved timing, voice mix, name and receipt copy, stable and still alternatives. Proof | Four matched passes, decoder and seek checks, opening exports.
+
 **CINE-FINISH** Outcome | Direct, mix and review each of the 23 campaign cuts and carry the final image into playable rounds. Owned files | Campaign stages and shots, cupScene and sound, cupDirection, gameBoot, menuPlayEntry, cinematic scripts, associated tests and planning notes. Invariants | Preserve saves, game clocks, approved lines, player settings, skip and replay destinations. Proof | [Individual pass evidence and cut list](docs/planning/cine-finish.md). 69 exports, 115 player scenarios and 14 browser handoffs. Repeated-frame flags and final listening review remain open.
 
 **CINE-CHAIN** Outcome | Unify Cold Chain with the eight passes and revise both campaign chapters. Owned files | cinematic workflow, campaign stages, acting, shots, lens, cinematic audio, tests and review tools. Invariants | Preserve dialogue, saves, gameplay and accessibility. Proof | Scene captures, seek checks, build and QA.

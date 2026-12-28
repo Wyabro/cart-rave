@@ -212,7 +212,7 @@ async function run(mode){
       const hide=value=>p.evaluate(value=>{
         Object.defineProperty(document,"hidden",{configurable:true,value});
         document.dispatchEvent(new Event("visibilitychange"));
-        return document.querySelector(".cs-tape video")?.currentTime??document.querySelector("#cr-cup-scene").dataset.shot;
+        return document.querySelector("#cr-cup-scene video")?.currentTime??document.querySelector("#cr-cup-scene").dataset.shot;
       },value);
       const t=await hide(true);
       await p.waitForTimeout(900);
@@ -221,7 +221,7 @@ async function run(mode){
         await wait("welcome",50);
       }else{
       assert.ok(Math.abs(await hide(false)-t)<.05);
-      await p.waitForFunction(t=>document.querySelector(".cs-tape video").currentTime>t+.1,t,{timeout:4000});
+      await p.waitForFunction(t=>document.querySelector("#cr-cup-scene video").currentTime>t+.1,t,{timeout:4000});
       }
     }
     if(mode==="last"){

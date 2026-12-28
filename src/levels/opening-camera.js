@@ -9,8 +9,6 @@ const moves=[
   [0,3.74,5,[2.06,1.4,6.16],[-.61,1.36,-2],36],
   [5,7.8,8.5,[.37,2.08,1.58],[-.22,.02,.54],36],
   [8.5,10.75,11,[-.14,1.52,.47],[0,1.85,-10],35],
-  [35,40.9,41.38,[-1.5,1.1,-.36],[-1.5,1.1,-2.48],37],
-  [42.18,43.3,44.65,[-.46,1.71,.46],[-1.5,1.13,-2.48],35],
   [45.9,48.6,50.67,[-1.32,1.32,-1.94],[1.55,1.03,1],36],
   [53.6,54.72,55,[-1.36,1.33,-2],[1.55,1.06,1],36],
   [62,63.65,64.36,[-.26,1.88,-.93],[1.04,1.34,.42],34],
@@ -20,6 +18,15 @@ const moves=[
 ];
 
 export function frameOpening(s,locked){
+  // Leave the platen, stock and feed key in frame, even at full travel.
+  if(!s.reaction && ((s.t>=35&&s.t<44.65)||(s.t>=50.67&&s.t<53.6))){
+    const side=s.t>=42&&s.t<44.65;
+    const push=locked?0:T.MathUtils.smoothstep(s.t,35,40.9);
+    s.eye=side?[-.29,1.93,.55]:[-1.61+.11*push,1.34,.52-.26*push];
+    s.target=[-1.5,1.014,-2.24];
+    s.fov=side?38:39.5;
+    return;
+  }
   // Follow the voices through the door. Steady camera cuts directly to the sign.
   if(s.t>=73.86){
     const turn=locked?1:T.MathUtils.smoothstep(s.t,73.86,74.52);

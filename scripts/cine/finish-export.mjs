@@ -102,8 +102,6 @@ try{
             const {shots,root,q,lines}=window;
             const s=shots[index];
             root.dataset.shot=s.id;
-            const tape=q(".cs-tape");
-            if(tape){tape.hidden=s.tape==null;tape.style.visibility="hidden"}
             q(".cs-title").textContent=field==="title"?s.title:"";
             q("span").textContent=field==="line"?lines[s.line]:"";
             const name=s.line?.split("_")[/^(PP|UB|BR_)/.test(s.line)?1:0];
@@ -155,18 +153,15 @@ try{
           }
           for(let i=0;i<frames;i++){
             const t=i/fps,index=starts.findLastIndex(start=>start<=t+1e-7),shot=shots[index],elapsed=Math.max(0,t-starts[index]);
-            view.render(shot,elapsed,1/fps);
-            g.fillStyle=shot.tape!=null?"#090914":"#08090c";g.fillRect(0,0,1280,720);
-            if(shot.tape!=null){
-              const element=reduced?q(".cs-tape img"):tape;
-              if(reduced)await element.decode();
-              else await new Promise((resolve,reject)=>{
+            if(shot.tape!=null&&!reduced){
+              await new Promise((resolve,reject)=>{
                 tape.onseeked=resolve;tape.onerror=reject;
                 tape.currentTime=shot.tape+Math.min(elapsed+.001,shot.pictureDuration-1/fps);
               });
-              const r=q(".cs-tape img").getBoundingClientRect();
-              g.drawImage(element,r.x,r.y,r.width,r.height);
-            }else g.drawImage(canvas,rect.x,rect.y,rect.width,rect.height);
+            }
+            view.render(shot,elapsed,1/fps,true);
+            g.fillStyle="#08090c";g.fillRect(0,0,1280,720);
+            g.drawImage(canvas,rect.x,rect.y,rect.width,rect.height);
             overlay(index+"title");
             for(const [name,{encoder}] of Object.entries(encoders)){
               if(name!=="muted-gag"&&elapsed>=shot.at)overlay(index+"line");

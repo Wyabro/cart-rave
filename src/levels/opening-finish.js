@@ -77,10 +77,9 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
         dust.material.opacity=.44*a;
         world.add(dust);
       }
-    }else if(s.beat.set==="staff"){
-      sheet(world,glass,-1.5,3.65,-2.427,3.02,2.265);
-      sheet(world,gleam,-2.33,3.75,-2.42,.6,1.91).rotation.z=-.41;
-      sheet(world,slot,-1.5,1.48,-2.32,1.55,.56).rotation.x=-.27;
+    }else if(s.beat.set==="staff" && s.feed>0){
+      // Narrow pool of light at the print head. The CRT has its own curved glass.
+      sheet(world,slot,-1.5,.647,-2.165,1.28,.15).rotation.x=-.13;
     }
     return {exposure,fog,reducedMotion,impactFlashesEnabled,tracking:!stable&&s.beat.set==="tape"};
   }

@@ -50,7 +50,7 @@ export function createLighting(){
     parent.add(mesh);
   }
   return {
-    apply(world,s,renderer,box,glint=0){
+    apply(world,s,renderer,_box,glint=0){
       const set=s.beat.set;
       const plot=plots[set];
       renderer.shadowMap.enabled=true;
@@ -80,10 +80,6 @@ export function createLighting(){
         }
       });
       tube.color.set(set==="entrance"?0xfff3ce:0xe1ffff);
-      if(set==="staff"){
-        for(const x of [-3.5,.52])box(world,[x,3.45,-2.73],[.075,2.6,.07]).material=tube;
-        box(world,[-1.5,1.76,-2.43],[1.32,.023,.04]).material=tube;
-      }
       return {plot,keyPower:key.intensity,rimPower:points[0].intensity};
     },
     ground(parent,p,k,press){

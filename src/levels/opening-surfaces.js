@@ -1,3 +1,4 @@
+import { buildEquipment } from "./opening-equipment.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -6,7 +7,7 @@ import { receipt, sign, studio, sundial, surface, title } from "./opening-prints
 import { registrationSwitch } from "./opening-switch.js";
 
 // Material pass for the review stage. All resources belong to this preview.
-export async function createSurfaces(employee,finished=false,forklift=null){
+export async function createSurfaces(employee,finished=false,forklift=null,equipmentPass=4){
   const assets=new Set(), stock=new Map();
   const own=o=>{assets.add(o);return o;};
   const cube=own(new T.BoxGeometry()), drum=own(new T.CylinderGeometry(.5,.5,1,48));
@@ -36,6 +37,7 @@ export async function createSurfaces(employee,finished=false,forklift=null){
     return stock.get(name);
   }
   const slip=key("paper",1120,1190,c=>receipt(c,employee));
+  slip.alphaTest=.45;
   const cover=key("travel",1440,900,c=>sundial(c,true));
   const beach=key("sky",1440,900,c=>sundial(c,false));
   const backdrop=key("studio",1440,900,studio);
@@ -73,7 +75,7 @@ export async function createSurfaces(employee,finished=false,forklift=null){
   const tile=coat(0xe2d4d0,"tile",.46),plate=coat(0x8c99aa,"steel",.58,.65);
   const steel=coat(0xd5dcda,"steel",.43,.6), coal=coat(0x262337), rubber=coat(0x171624,"paint",.98,0);
   const teal=coat(0x22606a), blue=coat(0x478398), yellow=coat(0xffb233), rust=coat(0xe76032);
-  const bone=coat(0xffeccc), plastic=coat(0x52485e), gold=coat(0xffbe21,"steel",.3,.32);
+  const bone=coat(0xffeccc), gold=coat(0xffbe21,"steel",.3,.32);
   const paint=coat(0x58678d,"tile",.48);
   const make=(root,g,m,p,size)=>{
     const o=new T.Mesh(g,m);
@@ -120,34 +122,7 @@ export async function createSurfaces(employee,finished=false,forklift=null){
     pic(card,cover,0,.011,0,1.12,.7,true);
   }
 
-  function printer(r,feed){
-    // The leading edge travels up the guides. Only the strip above the
-    // roller is visible, with a constant distance between printed lines.
-    const slot=.48, advance=.179*feed, radius=.05;
-    soft(r,coal,-1.5,1.09,-2.461,1.33,1.37,.068);
-    for(const x of [-2.11,-.89]){
-      soft(r,steel,x,1.1,-2.414,.064,1.31,.045,.01);
-      box(r,rubber,x,1.1,-2.39,.017,1.26,.006);
-    }
-    soft(r,steel,-1.5,.353,-2.46,1.69,.205,.186);
-    soft(r,rubber,-1.5,.419,-2.397,1.45,.128,.098);
-    if(advance>0){
-      slip.map.repeat.y=feed/7;
-      slip.map.offset.y=1-feed/7;
-      pic(r,slip,-1.5,slot+advance/2,-2.415,1.18,advance);
-    }
-    // Pinch the paper against the back plate. Drive roller rotation from
-    // paper travel so direct seeks and normal playback match.
-    const roller=new T.Group();
-    roller.position.set(-1.5,slot-radius,-2.415+radius);
-    roller.rotation.x=advance/radius;
-    r.add(roller);
-    disk(roller,coal,0,0,0,radius*2,1.35).rotation.z=Math.PI/2;
-    for(const x of [-.658,.658]){
-      disk(roller,steel,x,0,0,.108,.055).rotation.z=Math.PI/2;
-      box(roller,yellow,x,0,.054,.049,.018,.004);
-    }
-  }
+  const equipment=buildEquipment({own,soft,box,pic,disk,coat,texture,slip},equipmentPass);
   const register=registrationSwitch({own,texture,coat,soft,box,disk,pic,steel,plate,rubber,coal});
   function staff(r,s,group,proxy){
     for(const k of [-1,1]){
@@ -192,29 +167,7 @@ export async function createSurfaces(employee,finished=false,forklift=null){
     pic(poster,portrait,0,.21,.073,2.26,1.695);
     pic(poster,label("ONE TEAM   •   ONE FAMILY","#20465c","#fff2cb",175),0,-.879,.073,2.26,.364);
     for(let i=0;i<4;i++)box(poster,plate,i%2?1.046:-1.046,i<2?1:-1,.086,.11,.065,.021);
-    // CRT, cassette deck and service printer share the same pedestal.
-    soft(r,plastic,-1.5,1.16,-3.4,3.59,2.32,1.61);
-    soft(r,plate,-1.5,1.03,-2.59,3.43,1.89,.05);
-    box(r,coal,-1.5,1,-2.55,2.91,1.93,.05);
-    box(r,plastic,-1.5,.96,-2.517,2.82,1.8,.032);
-    for(const x of [-2.81,-.19])for(const y of [.18,1.74]){
-      disk(r,steel,x,y,-2.48,.059,.041,true);
-      box(r,coal,x,y,-2.454,.043,.009,.009).rotation.z=x;
-    }
-    soft(r,coal,-1.5,3.64,-3.43,3.88,2.66,1.71);
-    box(r,plastic,-1.5,3.64,-2.58,3.77,2.54,.085);
-    box(r,rubber,-1.5,3.65,-2.515,3.19,2.41,.14);
-    pic(r,s.t>=72?approved:s.t>=62?offer:s.t>=35?portrait:orientation,-1.5,3.65,-2.436,3.02,2.265);
-    for(const y of [4.35,3.79]){
-      disk(r,coal,.21,y,-2.54,.33,.12,true);
-      disk(r,steel,.21,y,-2.47,.246,.11,true);
-      box(r,coal,.21,y,-2.403,.025,.19,.03).rotation.z=y;
-    }
-    for(let i=0;i<10;i++)box(r,coal,.21,3.4-i*.076,-2.5,.272,.032,.091);
-    box(r,rubber,-1.5,2.14,-2.54,2.49,.22,.2);
-    printer(r,s.feed);
-    pic(r,label("EMPLOYEE SERVICES"),-1.5,1.935,-2.396,1.53,.165);
-    for(let i=0;i<3;i++)box(r,i===0?yellow:coal,-.13+i*.107,2.15,-2.48,.084,.095,.158);
+    equipment(r,s.feed,s.screenImage??(s.t>=72?approved:s.t>=62?offer:s.t>=35?portrait:orientation));
     if(s.cassette>0){
       const z=-2.02-1.21*(1-s.cassette);
       box(r,rubber,-1.5,2.14,z,2.34,.154,1.21);
