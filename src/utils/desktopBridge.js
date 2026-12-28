@@ -23,6 +23,7 @@ import { normalizeRoomCode } from "../../shared/roomCodes.js";
 
 /**
  * @typedef {{
+ *   network?: import("../netcode/steamRoom").SteamNetwork,
  *   getStatus: () => Promise<SteamStatus>,
  *   onRoomInvite?: (callback: (code: string) => void) => () => void,
  *   openInviteOverlay: (roomCode: string) => Promise<{ ok: boolean, reason?: string }>,

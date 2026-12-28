@@ -120,6 +120,20 @@ if (TRUSTED_ORIGIN) {
       return () => ipcRenderer.removeListener("desktop:fullscreen-change", handler);
     },
     steam: Object.freeze({
+      ...(typeof process !== "undefined" && process.isMainFrame && process.argv.includes("--cc-steam-network") ? {
+        network: Object.freeze({
+          reserve: kind => ipcRenderer.invoke("steam:network-reserve", kind),
+          open: room => ipcRenderer.invoke("steam:network-open", room),
+          leave: () => ipcRenderer.invoke("steam:network-leave"),
+          send: (to, lane, bytes, epoch, lobbyId) =>
+            ipcRenderer.invoke("steam:network-send", to, lane, bytes, epoch, lobbyId),
+          onEvent(listener) {
+            const receive = (_event, data) => listener(data);
+            ipcRenderer.on("steam:network-event", receive);
+            return () => ipcRenderer.removeListener("steam:network-event", receive);
+          },
+        }),
+      } : {}),
       getStatus: () => ipcRenderer.invoke("steam:get-status"),
       onRoomInvite(callback) {
         if (typeof callback !== "function") return () => {};

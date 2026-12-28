@@ -7,6 +7,9 @@ const displaySettings = require("./displaySettings.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
 const { createSaves, LOCAL_ONLY } = require("./saves.cjs");
+const { createSteamNetwork } = require("./steamNetwork.cjs");
+const { registerSteamIpc } = require("./steamIpc.cjs");
+let steamNetwork = null;
 const { createSteamAdapter } = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
@@ -232,6 +235,7 @@ function createMainWindow(flags) {
     fullscreen: flags.fullscreen === true || display.fullscreen,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
+      additionalArguments: steamNetwork ? ["--cc-steam-network"] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -357,6 +361,9 @@ function createMainWindow(flags) {
   if (flags.devtools === true) {
     win.webContents.openDevTools({ mode: "detach" });
   }
+  win.webContents.on("did-navigate", () => steamNetwork?.leave());
+  win.webContents.on("render-process-gone", () => steamNetwork?.leave());
+  win.on("closed", () => steamNetwork?.leave());
   mainWindow = win;
 }
 
@@ -445,6 +452,9 @@ function registerIpcHandlers() {
     app.quit();
   }, undefined);
 
+  registerSteamIpc(ipcMain, event =>
+    isTrustedAppFrame(event) && event.sender === mainWindow?.webContents &&
+      event.senderFrame === event.sender.mainFrame ? steamNetwork : null);
   // Isolated Steam IPC surface — delegates strictly to steamAdapter.cjs.
   handleTrusted("steam:get-status", () => steamAdapter.getStatus());
   handleTrusted("steam:take-invite", () => steamAdapter.takeInvite());
@@ -474,6 +484,16 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     const flags = parseCliFlags(process.argv.slice(1));
     steamAdapter.init();
+    const provider = steamAdapter.networkProvider();
+    if (provider) {
+      const info = JSON.parse(require("node:fs").readFileSync(path.join(path.dirname(process.execPath), "BUILD_INFO.json"), "utf8"));
+      steamNetwork = createSteamNetwork({
+        provider, build: info.bundle, protocol: info.protocol,
+        emit: event => {
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("steam:network-event", event);
+        },
+      });
+    }
     steamAdapter.receiveArgs(process.argv.slice(1));
     reports = createReports({
       server: serverFor({ party: flags.party, packaged: app.isPackaged }),

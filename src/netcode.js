@@ -14,7 +14,11 @@ import { consumeHopRequest } from "./input.js";
 import { clearHostCollisionBatch, drainHostCollisionBatch } from "./hostCollisionBatch.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { createLatencyAccumulator, resetLatencyAccumulator, recordLatency, summarizeLatency } from "./netcode/latencyStats.js";
-import * as P2P from "./netcode/p2p.js";
+import * as webRTC from "./netcode/p2p.js";
+import { getSteamInterface } from "./utils/desktopBridge.js";
+import { SteamRoom } from "./netcode/steamRoom";
+/** @type {typeof webRTC | SteamRoom["peers"]} */
+let P2P = webRTC;
 import {
   DECODE_RING_SIZE,
   decodeHostStateSnapshot,
@@ -1551,7 +1555,8 @@ function partyHostFromWindowLocation() {
 
 /** @param {"friends"|"quickplay"} kind */
 export function reserveMultiplayerRoom(kind) {
-  return reserveRoom(partyHostFromWindowLocation(), kind);
+  const steam = getSteamInterface().network;
+  return steam ? steam.reserve(kind) : reserveRoom(partyHostFromWindowLocation(), kind);
 }
 
 /** Shards walked during legacy Quickplay fallback. Reset when a hop chain starts. */
@@ -2707,6 +2712,7 @@ export function disconnectPartySession() {
     partySocket = null;
   }
 
+  P2P = webRTC;
   connectedRoom = null;
   youConnId = null;
   hostId = null;
@@ -3210,6 +3216,11 @@ function maintainHostPeerConnections() {
  * Safe to call multiple times; each call starts a fresh wait window.
  */
 function requestTurnCredentialsAndOpenPeers() {
+  if (P2P !== webRTC) {
+    const session = partySocket;
+    queueMicrotask(() => { if (session === partySocket) ensureHostPeerConnections(); });
+    return;
+  }
   const timeoutMs = CONFIG.net.turnCredentialsTimeoutMs ?? 2500;
   P2P.beginIceServersWait(timeoutMs);
   if (partySocket && partySocket.readyState === WebSocket.OPEN) {
@@ -3664,7 +3675,10 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
   let sessionToken = storageGet(sessionTokenKey)
     || storageGet("cartRaveSessionToken")
     || "";
-  partySocket = new PartySocket({
+  const steam = getSteamInterface().network;
+  const steamRoom = steam ? new SteamRoom(steam, resolvedRoom) : null;
+  P2P = steamRoom?.peers ?? webRTC;
+  partySocket = steamRoom ?? new PartySocket({
     host: partyHostFromWindowLocation(),
     party: "cart-rave-server",
     room: resolvedRoom,
@@ -3995,6 +4009,10 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
     }
 
     if (type === MSG.hostMigrated) {
+      if (steamRoom) {
+        lastSlotsServerMs = 0;
+        resetClockState(partyClock);
+      }
       applyHostMigration(msg);
       return;
     }

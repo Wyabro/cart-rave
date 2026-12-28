@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync, execSync } from "node:child_process";
 import { desktopNotices } from "./desktop-notices.mjs";
+import { PROTOCOL_VERSION } from "../shared/protocol.js";
 import { packager } from "@electron/packager";
 
 function gitSha() {
@@ -158,6 +159,7 @@ async function main() {
 
   const buildInfo = {
     product: "Cart Clash",
+    protocol: PROTOCOL_VERSION,
     platform: "win32",
     arch: "x64",
     version,

@@ -1,0 +1,230 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createSteamNetwork } from "../electron/steamNetwork.cjs";
+import { PROTOCOL_VERSION as protocol } from "../shared/protocol.js";
+import { quickplayRegion, normalizeRoomCode } from "../shared/roomCodes.js";
+
+const build = "bundle-a";
+const [me, peer, guest, extra, fifth] = Array.from({ length: 5 }, (_, i) => "7656119800000000" + (i + 1));
+const lobbyId = "109775241000000000";
+const otherLobby = "109775241000000001";
+const friends = { kind: "friends", build, protocol, room: "KALE2345", lobbyId };
+const quick = { ...friends, kind: "quickplay", room: "quickplayNAabc12" };
+const input = new Uint8Array(32);
+const packet = { type: "packet", from: peer, lane: "input", epoch: 1, lobbyId, payload: input };
+
+function session(fields = {}) {
+  return { ...friends, epoch: 1, members: [me, peer], send: vi.fn(() => true), leave: vi.fn(), ...fields };
+}
+
+function setup() {
+  const emit = vi.fn();
+  const provider = {
+    localId: me,
+    create: vi.fn(async ({ kind }) => session(kind === "quickplay" ? quick : friends)),
+    find: vi.fn(async () => [friends]),
+    join: vi.fn(async () => session()),
+  };
+  const network = createSteamNetwork({ provider, emit, build, protocol });
+  return { provider, emit, network };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("Steam matchmaking boundary", () => {
+  it("does not enable networking without a provider and rejects lossy local IDs", () => {
+    expect(createSteamNetwork()).toBeNull();
+    for (const localId of [Number(me), "0", "001", "18446744073709551616", "1e19", "123/"]) {
+      expect(() => createSteamNetwork({ provider: { localId }, emit: vi.fn(), build, protocol })).toThrow();
+    }
+  });
+
+  it("reserves a four-seat Friends lobby and returns the current roster at open", async () => {
+    const { provider, network, emit } = setup();
+    const reserved = await network.reserve("friends");
+    expect(reserved).toEqual({ room: normalizeRoomCode(friends.room), ticket: "" });
+    expect(provider.find).not.toHaveBeenCalled();
+    expect(provider.create).toHaveBeenCalledWith({ kind: "friends", build, protocol, limit: 4 }, expect.any(Function));
+    const notify = provider.create.mock.calls[0][1];
+    expect(network.send(peer, "input", input, 1)).toBe(false);
+    notify(packet);
+    notify({ type: "members", lobbyId, members: [me, peer, guest], epoch: 2 });
+    expect(emit).not.toHaveBeenCalled();
+    expect(await network.open(reserved.room)).toEqual({ localId: me, lobbyId, members: [me, peer, guest], epoch: 2 });
+    expect(provider.join).not.toHaveBeenCalled();
+    network.leave();
+  });
+
+  it("tries compatible Quickplay results in order then creates when all fills race", async () => {
+    const { network, provider } = setup();
+    provider.find.mockResolvedValue([
+      friends, { ...quick, build: "older" }, { ...quick, protocol: protocol + 1 },
+      { ...quick, room: "quickplayZZabc12" }, { ...quick, lobbyId: Number(lobbyId) },
+      quick, quick, { ...quick, lobbyId: otherLobby },
+    ]);
+    provider.join.mockResolvedValue(null);
+    const result = await network.reserve("quickplay");
+    expect(quickplayRegion(result.room)).toBe("NA");
+    expect(provider.find).toHaveBeenCalledWith({ kind: "quickplay", build, protocol, limit: 4 });
+    expect(provider.join.mock.calls.map(args => args[0])).toEqual([lobbyId, otherLobby]);
+    expect(provider.create).toHaveBeenCalledOnce();
+    network.leave();
+  });
+
+  it("applies membership changes from the same native callback pump as the join", async () => {
+    const { network, provider } = setup();
+    provider.join.mockImplementationOnce(async (id, notify) => {
+      notify({ type: "members", lobbyId: id, epoch: 3, members: [me, guest] });
+      notify({ type: "members", lobbyId: id, epoch: 2, members: [me, peer] });
+      return session();
+    });
+    expect(await network.open(friends.room)).toMatchObject({ epoch: 3, members: [me, guest] });
+    network.leave();
+    const lost = session();
+    provider.join.mockImplementationOnce(async (id, notify) => {
+      notify({ type: "closed", lobbyId: id });
+      return lost;
+    });
+    await expect(network.open(friends.room)).rejects.toThrow();
+    expect(lost.leave).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a successful Quickplay join and discards events from the losing candidate", async () => {
+    const { network, provider, emit } = setup();
+    provider.find.mockResolvedValue([{ ...quick, lobbyId: otherLobby }, quick]);
+    provider.join.mockResolvedValueOnce(null).mockResolvedValueOnce(session(quick));
+    await network.reserve("quickplay");
+    await network.open(quick.room);
+    provider.join.mock.calls[0][1](packet);
+    expect(emit).not.toHaveBeenCalled();
+    provider.join.mock.calls[1][1](packet);
+    expect(emit).toHaveBeenCalledOnce();
+    expect(provider.create).not.toHaveBeenCalled();
+    network.leave();
+  });
+
+  it("never creates or guesses a lobby for a missing, ambiguous or invalid code", async () => {
+    const { network, provider } = setup();
+    for (const code of ["solo11", "TESTDRIVE2", "quickplay", "quickplayNA", "KALE?party=x", "", 123]) {
+      await expect(network.open(code)).rejects.toThrow();
+    }
+    await expect(network.reserve("test")).rejects.toThrow();
+    expect(provider.find).not.toHaveBeenCalled();
+    await expect(network.open("BEAN1234")).rejects.toThrow();
+    provider.find.mockResolvedValue([friends, { ...friends, lobbyId: otherLobby }]);
+    await expect(network.open(friends.room)).rejects.toThrow();
+    expect(provider.join).not.toHaveBeenCalled();
+    expect(provider.create).not.toHaveBeenCalled();
+  });
+
+  it("checks the joined session again after discovery", async () => {
+    const { network, provider } = setup();
+    for (const fields of [
+      { members: [peer] }, { members: [me, me] }, { members: [me, peer, guest, extra, fifth] },
+      { members: [me, Number(peer)] }, { epoch: 0 }, { build: "changed" },
+      { room: "MILK2" }, { protocol: protocol + 1 }, { lobbyId: otherLobby },
+    ]) {
+      const native = session(fields);
+      provider.join.mockResolvedValueOnce(native);
+      await expect(network.open(friends.room)).rejects.toThrow();
+      expect(native.leave).toHaveBeenCalledOnce();
+    }
+  });
+});
+
+describe("Steam packet routing and teardown", () => {
+  it("separates packet reliability and validates both directions", async () => {
+    const { network, provider, emit } = setup();
+    const native = session();
+    provider.join.mockResolvedValue(native);
+    await network.open(friends.room);
+    const notify = provider.join.mock.calls[0][1];
+    for (const lane of ["input", "state", "event", "control"]) {
+      expect(network.send(peer, lane, input, 1, lobbyId)).toBe(true);
+      expect(native.send).toHaveBeenLastCalledWith({
+        to: peer, lane, payload: input, epoch: 1, reliable: ["event", "control"].includes(lane),
+      });
+    }
+    const view = Buffer.alloc(256, 1).subarray(64, 96);
+    notify({ ...packet, payload: view, malicious: true });
+    view.fill(0);
+    const data = emit.mock.calls[0][0];
+    expect(data).toEqual({ ...packet, payload: new Uint8Array(32).fill(1) });
+    expect(data.payload.buffer.byteLength).toBe(32);
+    for (const fields of [
+      { from: me }, { from: guest }, { from: Number(peer) }, { lobbyId: otherLobby }, { epoch: 0 },
+      { lane: "ice" }, { lane: "control", payload: new Uint8Array(65537) },
+      { lane: "event", payload: new Uint8Array() }, { payload: new Uint8Array(33) },
+      { payload: new DataView(input.buffer) }, { payload: "123" },
+    ]) {
+      const bad = { ...packet, ...fields };
+      notify(bad);
+      expect(network.send(bad.from, bad.lane, bad.payload, bad.epoch, bad.lobbyId)).toBe(false);
+    }
+    expect(emit).toHaveBeenCalledOnce();
+    expect(native.send).toHaveBeenCalledTimes(4);
+    native.send.mockImplementation(() => { throw new Error("disconnected"); });
+    expect(network.send(peer, "control", input, 1)).toBe(false);
+    network.leave();
+  });
+
+  it("invalidates stale packets and closes on loss of local membership", async () => {
+    const { network, provider, emit } = setup();
+    const native = session({ members: [peer, me, guest] });
+    provider.join.mockResolvedValue(native);
+    await network.open(friends.room);
+    const notify = provider.join.mock.calls[0][1];
+    const migration = { type: "members", lobbyId, members: [me, guest], epoch: 2 };
+    notify(migration);
+    expect(emit).toHaveBeenLastCalledWith(migration);
+    notify(packet);
+    notify({ ...packet, epoch: 2 });
+    notify({ ...migration, members: [me, peer], epoch: 1 });
+    expect(emit).toHaveBeenCalledOnce();
+    expect(network.send(peer, "input", input, 2)).toBe(false);
+    expect(network.send(guest, "input", input, 1)).toBe(false);
+    expect(network.send(guest, "input", input, 2)).toBe(true);
+    notify({ ...migration, members: [guest], epoch: 3 });
+    expect(emit).toHaveBeenLastCalledWith({ type: "closed", lobbyId });
+    expect(network.send(guest, "input", input, 2)).toBe(false);
+    network.leave();
+    expect(native.leave).toHaveBeenCalledOnce();
+  });
+
+  it("cancels a superseded join and disposes the late handle without touching the new one", async () => {
+    const { network, provider, emit } = setup();
+    const old = session();
+    const pending = Promise.withResolvers();
+    provider.join.mockReturnValueOnce(pending.promise);
+    const first = network.open(friends.room);
+    await Promise.resolve();
+    const failed = expect(first).rejects.toThrow(/cancelled/);
+    await network.open(friends.room);
+    await failed;
+    pending.resolve(old);
+    await Promise.resolve();
+    provider.join.mock.calls[0][1]({ type: "closed", lobbyId });
+    expect(old.leave).toHaveBeenCalledOnce();
+    expect(emit).not.toHaveBeenCalled();
+    expect(network.send(peer, "input", input, 1)).toBe(true);
+    network.leave();
+  });
+
+  it("expires abandoned reservations and releases delayed joins after timeout", async () => {
+    vi.useFakeTimers();
+    const { network, provider } = setup();
+    const abandoned = session();
+    provider.create.mockResolvedValueOnce(abandoned);
+    await network.reserve("friends");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(abandoned.leave).toHaveBeenCalledOnce();
+    const pending = Promise.withResolvers();
+    provider.join.mockReturnValueOnce(pending.promise);
+    const delayed = session();
+    const timeout = expect(network.open(friends.room)).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(15000);
+    await timeout;
+    pending.resolve(delayed);
+    await Promise.resolve();
+    expect(delayed.leave).toHaveBeenCalledOnce();
+  });
+});
