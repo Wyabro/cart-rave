@@ -165,7 +165,7 @@ async function start() {
   const [player, botCart] = carts;
   bot = botCart;
   wheelSwap = createWheelSwap(bot);
-  player.driftEnabled = true;
+  player.humanDriver = true;
   paint(player, look.hex, look.pattern);
   let script = createCoachScript();
   const driver = createCoachDriver(bot);

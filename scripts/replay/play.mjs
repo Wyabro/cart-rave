@@ -63,7 +63,15 @@ function prepareFrame(f, world, carts, bySlot, config, awards) {
     clearActiveCartContactsForCart(cart);
     applyCartFrictionMode(cart, "normal");
   }
-  carts.forEach((c, i) => Object.assign(c, f.delta[i]));
+  carts.forEach((c, i) => {
+    const delta = f.delta[i];
+    Object.assign(c, delta);
+    // Older recordings used this flag for human seats, including their
+    // proportional boost duration and cooldown. Seat changes are deltas too.
+    if (typeof delta?.driftEnabled === "boolean" && delta.humanDriver == null) {
+      c.humanDriver = delta.driftEnabled;
+    }
+  });
   setRoundScores(f.scores);
   // Bots chase harder in Sudden Death.
   if (getRoundState().isSuddenDeath !== !!f.suddenDeath) setSuddenDeath(!!f.suddenDeath);

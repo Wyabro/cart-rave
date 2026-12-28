@@ -12,7 +12,7 @@ it("keeps continuous trails but skips ignition with flashes off", () => {
   try {
     settingsStore.setState({ impactFlashesEnabled: false });
     const cart = booster(true);
-    spawnRamBoostIgnitionBurst(cart, 0, 1, true);
+    spawnRamBoostIgnitionBurst(cart, 0, 1);
     expect(getRamBoostStreaks()).toHaveLength(0);
     emit([cart], 0);
     expect(getRamBoostStreaks().length).toBeGreaterThan(0);
@@ -22,12 +22,12 @@ it("keeps continuous trails but skips ignition with flashes off", () => {
   }
 });
 
-it("fans out immediately and reuses streaks for eight simultaneous powered releases", () => {
+it("fans out immediately and reuses streaks for eight simultaneous full releases", () => {
   const scene = new Scene();
   initRamBoostStreaks(scene, CONFIG.cart.ramBoost);
   const carts = Array.from({ length: 8 }, () => ({ body: {}, mesh: new Object3D(), cartColor: 0xff00ff }));
   const pool = getRamBoostStreaks();
-  const fire = () => carts.forEach(cart => spawnRamBoostIgnitionBurst(cart, 50, 0.7, true));
+  const fire = () => carts.forEach(cart => spawnRamBoostIgnitionBurst(cart, 50, 1));
   fire();
   expect(pool).toHaveLength(Math.min(40, CONFIG.cart.ramBoost.streakMaxActive));
   expect(new Set(pool.slice(-5).map(s => s.group.position.x)).size).toBe(5);

@@ -121,14 +121,13 @@ const physics = {
       boostedMaxSpeed: 27, // m/s — +~15% over base; punchy without runaway speed
       boostedAccel: 205, // m/s² — snappy surge; null falls back to accel × multiplier
       nitroGripFactor: 0.78, // unitless — lateral grip while nitro + throttle forward
-      overspeedCapBonus: 7, // m/s above nitro cruise for a powered exit
       fullCapBonus: 6,
       tapCapBonus: 2,
       overspeedDecayAccel: 28, // m/s²
       nitroCruiseFactor: 1.15,
       launchAccelMul: 1.38, // unitless — extra accel during opening burst
       launchWindowSec: 0.2, // seconds — launch burst window from nitro start
-      nitroDriftMul: 1.12, // unitless — drift impulse scale while nitro active
+      nitroTurnMul: 1.12, // unitless — steering impulse scale while nitro active
       streakDurationSec: 0.27, // seconds per afterimage
       streakSpawnRatePerSec: 28, // particles/s — nitro trail spawn rate
       streakLengthMeters: 1.94, // meters — speed-line segment length
@@ -181,11 +180,11 @@ const physics = {
         leadAimSlackDeg: -6, // degrees — tighter aim cone while leading
       },
 
-      // * Fire at full charge or release early for a smaller burst. A turning hop accelerates charge.
+      // * Fire at full charge or release early for a smaller burst.
       // * NPC attacks may charge for a committed hit; chase / recovery can request instant boost.
       boostCharge: {
         enabled: true, // bool — master toggle for the charge mechanic
-        boostChargeTimeMs: 1500, // ms to full charge without a slide
+        boostChargeTimeMs: 1500, // ms to full charge
         boostMinMultiplier: 0.3, // unitless — burst scale at zero charge (reserved for early-release)
         boostMaxMultiplier: 1.0, // unitless — burst scale at full charge
         boostCooldownMs: 200, // ms — lockout after a released burst before charging again (near-instant re-charge per 07-17 playtest)
@@ -234,8 +233,8 @@ const physics = {
     yawResponsiveness: 22.0, // 1/s — yaw smoothing toward target
     maxLateralDecel: 72, // m/s² during fast sideways slides
     lateralGrip: 20.0, // force scale — sideways slip resistance
-    driftGripFactor: 0.25, // unitless — lateral grip multiplier when drifting
-    driftImpulseStrength: 0.55, // unitless — extra impulse during drift
+    turnGripFactor: 0.25, // unitless — lateral grip at full lock
+    turnImpulseStrength: 0.55, // unitless — lateral steering impulse
     airControlFactor: 0.15, // unitless — steering authority while airborne
     extraYawDamping: 12.0, // 1/s — straight-line yaw torque damping when not steering
   },
@@ -580,7 +579,6 @@ export const CONFIG = {
   },
 
   combo: {
-    powerRamMs: 500, // Includes descent from a turning hop before a ground-level hit.
     decayMs: 5000, // ms — time before combo tier resets to 0
     maxTier: 3, // count — maximum combo tier cap
     tiers: {

@@ -431,10 +431,10 @@ let localNitroHeld = false;
 let hopRequested = false;
 
 // * Keyboard axis is inherently digital (a key is either fully pressed or not), but the
-// * drive physics (simulation.js: desiredYawRate, drift grip, drift impulse) all read
+// * drive physics (simulation.js: desiredYawRate, lateral grip, steering impulse) all read
 // * axis.turn directly as if it were an analog stick deflection — a gamepad player
 // * dials in a gentle turn by how far they push the stick; a keyboard player's every A/D
-// * tap was instantly a full-lock max-rate turn with full drift grip. That mismatch, not a
+// * tap was instantly a full-lock max-rate turn with minimum grip. That mismatch, not a
 // * wiring gap, is why keyboard driving feels harsh next to a gamepad. Ramping the raw
 // * -1/0/1 key target toward its value over a short time — attack (key down) and release
 // * (key up) — gives keyboard the same "ease in, snap stop" feel as an analog stick,
@@ -495,7 +495,7 @@ function keyboardTurnTarget() {
 
 /** Seed the local turn and mark the next outgoing client input. */
 export function requestHop() {
-  // Only an accepted hop can start above the drift threshold on a short frame.
+  // Respond on the first frame of a hop, even at minimum steering sensitivity.
   const turn = keyboardTurnTarget();
   const sensitivity = settingsStore.getState().turnSensitivity / 100;
   if (!_isUiMode && turn && turn * keyboardTurnEased * sensitivity < 0.1) {

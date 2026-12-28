@@ -87,15 +87,15 @@ describe("Sundial training", () => {
 
   it.each([
     [1, 4, "Hold briefly"], [1, 5, "Hold briefly"], [1, 6, "Release now"],
-    [1, 15, "Release now"], [1, 16, "Keep holding for full boost"],
+    [1, 16, "Release now"], [1, 44, "Release now"], [1, 45, "Keep holding for full boost"],
     [0, 44, "Release now"], [0, 45, "Keep holding for full boost"],
   ])("matches the next physics release at steer %i after %i ticks", (steer, ticks, hint) => {
     const { state, player, bot } = course(1);
     const dt = CONFIG.fixedTimeStep;
-    // Accumulate time as training does. At 45 ticks a straight charge can be just above 0.5.
+    // Accumulate time as training does. A half-charge can be just above 0.5.
     let now = 2000;
     if (!steer) for (let i = 0; i < 180; i++) now += dt * 1000;
-    Object.assign(player, { slotIndex: 0, driftEnabled: true, lastHopAtMs: now, hopAwaitingLand: true,
+    Object.assign(player, { slotIndex: 0, humanDriver: true, lastHopAtMs: now, hopAwaitingLand: true,
       collider: { handle: 100 }, ramBoostActiveUntilMs: 0, boostCooldownUntilMs: 0 });
     Object.assign(player.body, {
       linvel: () => ({ x: 0, y: 6, z: -16 }),

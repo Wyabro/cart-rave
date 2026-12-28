@@ -6,7 +6,6 @@ import {
   getEffectiveBoostChargeTimeMs,
   getEffectiveBoostCooldownMs,
 } from "./directives/directiveModifiers.js";
-import { poweredExitReady, powerRamWindow } from "./physics/boost.js";
 import { cargoFillLevelFor } from "./physics/spill.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
@@ -3019,8 +3018,8 @@ export function noteBoostCancel() {
   flashBoostCancel();
 }
 
-function updateBoostDial(root, state, halfPct, powered) {
-  if (powered || boostReducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) {
+function updateBoostDial(root, state, halfPct) {
+  if (boostReducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) {
     root.querySelector(".hud-boost-rive")?.remove();
     return;
   }
@@ -3053,17 +3052,14 @@ function updateBoostWidget(roundState) {
   let fillPct = 100;
   /** @type {"ready" | "charging" | "charged" | "active" | "cooldown"} */
   let state = "ready";
-  let powered = false;
   if (show) {
     const now = performance.now();
     if (cart.isChargingBoost) {
       const chargeMs = getEffectiveBoostChargeTimeMs(cfg.boostChargeTimeMs || 1500);
       const t = clamp((now - (cart.boostChargeStartedAtMs ?? now)) / chargeMs, 0, 1);
-      powered = !!cart.driftEnabled && poweredExitReady(cart, t, now);
       fillPct = t * 100;
       state = t >= 1 ? "charged" : "charging";
     } else if (now < cart.ramBoostActiveUntilMs) {
-      powered = !_zoneScoringActive && !cart.comboTier && powerRamWindow(cart, now);
       const guest = cart._localHostBoostLatched && cart.boostHudUntilMs > 0;
       const end = guest ? cart.boostHudUntilMs : cart.ramBoostActiveUntilMs;
       const duration = guest ? cart.boostHudDurationMs : cart.ramBoostDurationMs;
@@ -3082,7 +3078,7 @@ function updateBoostWidget(roundState) {
       elements.boost.style.display = "none";
       _boostDisplay = "none";
     }
-    updateBoostRing(show ? fillPct : null, state, powered);
+    updateBoostRing(show ? fillPct : null, state);
     return;
   }
 
@@ -3096,14 +3092,11 @@ function updateBoostWidget(roundState) {
     _boostFillHalfPct = -1;
     return;
   }
-  // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
-  if (powered && !elements.boost.dataset.powered) elements.boost.dataset.powered = "1";
-  else if (!powered && elements.boost.dataset.powered) delete elements.boost.dataset.powered;
-  const label = powered ? (state === "active" ? "RAM" : "POWER") : state === "charged" ? "FULL"
-    : cart.driftEnabled && state === "charging" ? (cart.driftUntilMs > performance.now() ? "DRIFT" : "CHARGE")
+  const label = state === "charged" ? "FULL"
     : state === "charging" ? "CHARGE"
     : state === "active" ? "ACTIVE" : state === "ready" && performance.now() < _boostCancelUntil ? "HOLD" : "BOOST";
   if (elements.boostLabel && elements.boostLabel.textContent !== label) elements.boostLabel.textContent = label;
+  // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
   const fillHalfPct = Math.round(fillPct * 2);
   if (fillHalfPct !== _boostFillHalfPct) {
     _boostFillHalfPct = fillHalfPct;
@@ -3117,7 +3110,7 @@ function updateBoostWidget(roundState) {
     }
   }
   if (elements.boost.dataset.state !== state) elements.boost.dataset.state = state;
-  updateBoostDial(elements.boost, state, fillHalfPct, powered);
+  updateBoostDial(elements.boost, state, fillHalfPct);
 }
 
 /**
@@ -3673,11 +3666,6 @@ export function showChallengeToast(title, kicker = "CHALLENGE COMPLETE", opts = 
 }
 
 let _prevComboTier = 0;
-let powerComboUntil = 0;
-
-export function notePowerCombo() {
-  powerComboUntil = performance.now() + 1100;
-}
 
 /**
  * Updates the local player Rampage Combo badge widget and decay bar.
@@ -3696,7 +3684,6 @@ function updateComboWidget() {
     }
     showTier(elements, 0, 0);
     _prevComboTier = 0;
-    powerComboUntil = 0;
     return;
   }
 
@@ -3704,7 +3691,7 @@ function updateComboWidget() {
   const remainingMs = Math.max(0, expiryMs - now);
   const decayPct = Math.min(100, Math.round(remainingMs / CONFIG.combo.decayMs * 200) / 2);
   const tierName = CONFIG.combo.tiers[tier]?.name || "COMBO";
-  const caption = tier === 2 && now < powerComboUntil ? "POWER RAM" : `${tierName} COUPON`;
+  const caption = `${tierName} COUPON`;
   if (elements.comboTier && elements.comboTier.textContent !== caption) elements.comboTier.textContent = caption;
   if (elements.comboSecs) {
     const secsText = `${(remainingMs / 1000).toFixed(1)}S`;

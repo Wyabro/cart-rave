@@ -104,22 +104,18 @@ describe("TOUCH-SLAB-1: mobile Fight Night slab controls", () => {
     expect(boostBtn?.classList.contains("is-release-pop")).toBe(false);
   });
 
-  it("shows the powered release and ram window on touch and clears both on reset", () => {
+  it("keeps the BOOST label as the charge ring changes and clears the ring on reset", () => {
     setupTouchControls({});
     const button = document.querySelector("#game-touch-controls .gtc-btn--boost");
-    updateBoostRing(78, "charging", true);
-    expect(button.textContent).toBe("POWER");
-    expect(button.classList.contains("is-powered")).toBe(true);
-    updateBoostRing(92, "active", true);
-    expect(button.textContent).toBe("RAM");
-    updateBoostRing(62, "active", false);
-    expect(button.textContent).toBe("BOOST");
-    expect(button.classList.contains("is-powered")).toBe(false);
-    updateBoostRing(78, "charging", true);
+    for (const [pct, state] of [[78, "charging"], [100, "charged"], [92, "active"], [62, "cooldown"]]) {
+      updateBoostRing(pct, state);
+      expect(button.textContent).toBe("BOOST");
+      expect(button.getAttribute("data-boost-state")).toBe(state);
+    }
     resetTouchControls();
     expect(button.textContent).toBe("BOOST");
     expect(button.hasAttribute("data-boost-state")).toBe(false);
-    expect(button.classList.contains("is-powered")).toBe(false);
+    expect(button.style.getPropertyValue("--gtc-boost-pct")).toBe("");
   });
 
   it("pops only when a boost fires and shakes when a press is too short", () => {

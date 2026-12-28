@@ -24,27 +24,23 @@ describe("boost meter late binding", () => {
     document.body.innerHTML = "";
   });
 
-  it("shows a short RAM window and a 2× reward, then resumes the normal tier label", () => {
+  it("keeps the active boost label separate from regular combo rewards", () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
     try {
-      const cart = { boostPoweredExit: true, lastRamBoostTimeMs: 1900,
-        boostChargeMultiplier: .82, ramBoostActiveUntilMs: 3900 };
+      const cart = { ramBoostActiveUntilMs: 3900, ramBoostDurationMs: 2000 };
       HUD.init({ detectGameMode: () => "solo", getIsTouchDevice: () => false,
         getBoostChargeCfg: () => BOOST_CFG, getLocalCart: () => cart });
       const update = () => HUD.update({ roundState: RUNNING, netSlots: [], menuVisible: false });
       update();
       const label = document.querySelector(".hud-boost-label");
-      expect(label.textContent).toBe("RAM");
-      setLocalCombo(2, 7000);
-      cart.comboTier = 2;
-      HUD.notePowerCombo();
-      update();
       expect(label.textContent).toBe("ACTIVE");
-      expect(document.querySelector(".hud-combo-tier").textContent).toBe("POWER RAM");
-      expect(document.querySelector(".hud-combo-multiplier").textContent).toBe("2.0X");
-      clock.mockReturnValue(3150);
-      update();
-      expect(document.querySelector(".hud-combo-tier").textContent).toBe("SAVAGE COUPON");
+      for (const [tier, name, multiplier] of [[1, "RAMPAGE", "1.5X"], [2, "SAVAGE", "2.0X"], [3, "CARNAGE", "3.0X"]]) {
+        setLocalCombo(tier, 7000);
+        update();
+        expect(label.textContent).toBe("ACTIVE");
+        expect(document.querySelector(".hud-combo-tier").textContent).toBe(`${name} COUPON`);
+        expect(document.querySelector(".hud-combo-multiplier").textContent).toBe(multiplier);
+      }
       clock.mockReturnValue(7000);
       update();
       expect(document.querySelector(".hud-combo-badge").classList.contains("active")).toBe(false);
@@ -76,10 +72,10 @@ describe("boost meter late binding", () => {
     expect(document.querySelector(".hud-boost").style.display).toBe("flex");
   });
 
-  it("uses the live charge for the Versus arc, number and drift label", () => {
+  it("shows one charge meter and label throughout a hop", () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
     try {
-      const cart = { isChargingBoost: true, driftEnabled: true, boostChargeStartedAtMs: 1250, driftUntilMs: 2200 };
+      const cart = { isChargingBoost: true, boostChargeStartedAtMs: 1250, hopAirborne: true };
       HUD.init({
         detectGameMode: () => "solo",
         getIsTouchDevice: () => false,
@@ -91,18 +87,15 @@ describe("boost meter late binding", () => {
       update();
       expect(gauge.style.getPropertyValue("--charge-arc")).toBe("90deg");
       expect(gauge.querySelector(".hud-boost-value").textContent).toBe("50");
-      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("DRIFT");
-      cart.driftChargeSec = 0.2;
-      cart.driftHopSeen = 1400;
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("CHARGE");
       clock.mockReturnValue(2300);
       update();
-      expect(gauge.dataset.powered).toBe("1");
-      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("POWER");
+      expect(gauge.querySelector(".hud-boost-value").textContent).toBe("70");
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("CHARGE");
       clock.mockReturnValue(2750);
       update();
       expect(gauge.style.getPropertyValue("--charge-arc")).toBe("180deg");
       expect(gauge.querySelector(".hud-boost-label").textContent).toBe("FULL");
-      expect(gauge.dataset.powered).toBeUndefined();
       Object.assign(cart, { isChargingBoost: false, ramBoostDurationMs: 1000,
         ramBoostActiveUntilMs: 3750, boostCooldownUntilMs: 3950 });
       for (const [now, state, value] of [[2750, "active", "100"], [3250, "active", "50"],

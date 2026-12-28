@@ -197,16 +197,9 @@ function scheduleLayoutSync() {
  *
  * @param {number | null} fillPct 0..100 charge/cooldown fill.
  * @param {"ready" | "charging" | "charged" | "active" | "cooldown"} [state]
- * @param {boolean} [powered] The desktop meter's drift release or ram cue.
  */
-export function updateBoostRing(fillPct, state = "ready", powered = false) {
+export function updateBoostRing(fillPct, state = "ready") {
   if (!boostBtnEl) return;
-  const cue = fillPct != null && powered;
-  const label = cue ? (state === "active" ? "RAM" : "POWER") : "BOOST";
-  if (boostBtnEl.textContent !== label) {
-    boostBtnEl.textContent = label;
-    boostBtnEl.classList.toggle("is-powered", cue);
-  }
   if (fillPct == null) {
     if (boostBtnEl.dataset.boostState) delete boostBtnEl.dataset.boostState;
     boostBtnEl.style.removeProperty("--gtc-boost-pct");

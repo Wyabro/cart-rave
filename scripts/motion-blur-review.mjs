@@ -79,10 +79,10 @@ function stage({ timing, level, scale }) {
     window.review.now = f.now;
     window.review.row = { t: f.now, mode: f.camera.userData.cameraMode, tier: f.tier,
       speed: v ? Math.hypot(v.x, v.z) : 0, y: cart?.mesh?.position.y,
-      boost: cart?.ramBoostActiveUntilMs > f.now, drift: cart?.driftMix ?? 0,
+      boost: cart?.ramBoostActiveUntilMs > f.now,
       respawning: Boolean(cart?.respawnAtMs), falling: Boolean(f.camera.userData.followState?.falling) };
   };
-  // Steers from the live positions. Chase, boost into a rival, drift in circles, then leave the roof.
+  // Steers from the live positions. Chase, boost into a rival, drive in circles, then leave the roof.
   const held = new Set();
   const press = (code, down) => {
     if (held.has(code) === down) return;
@@ -96,7 +96,7 @@ function stage({ timing, level, scale }) {
     const radius = Math.hypot(at.x, at.z);
     let goal = { x: 0, z: 0 };
     if (part === "leave") goal = { x: at.x * 9 + 1, z: at.z * 9 };
-    else if (part !== "drift" && radius < 24) {
+    else if (part !== "turn" && radius < 24) {
       let best = Infinity;
       carts.forEach((c, i) => {
         const p = c?.body?.translation();
@@ -107,12 +107,12 @@ function stage({ timing, level, scale }) {
     }
     const want = Math.atan2(-(goal.x - at.x), -(goal.z - at.z));
     const turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
-    const circle = part === "drift" && radius < 17;
+    const circle = part === "turn" && radius < 17;
     press("KeyW", true);
     press("KeyA", circle || turn > 0.12);
     press("KeyD", !circle && turn < -0.12);
     const v = me.body.linvel(), stuck = Math.hypot(v.x, v.z) < 3 && seconds > 2;
-    press("Space", (stuck || (part === "drift" && held.has("KeyA"))) && seconds % 1.4 < 0.1);
+    press("Space", (stuck || (part === "turn" && held.has("KeyA"))) && seconds % 1.4 < 0.1);
     press("ShiftLeft", part === "boost" && radius < 20 && seconds % 3 < 1.6);
   };
   if (timing) return;
@@ -227,7 +227,7 @@ try {
       const cdp = await context.newCDPSession(page);
       for (let i = 0; i < seconds * 60; i += 1) {
         const t = i / 60;
-        const part = t < 2.5 ? "chase" : t < 8 ? "boost" : t < 12.5 ? "drift" : t < 15 ? "boost" : t < 18 ? "leave" : "chase";
+        const part = t < 2.5 ? "chase" : t < 8 ? "boost" : t < 12.5 ? "turn" : t < 15 ? "boost" : t < 18 ? "leave" : "chase";
         rows.push({ part, ...await page.evaluate(([t, part]) => window.reviewStep(t, part), [t, part]) });
         for (const [k, variant] of variants.entries()) {
           await page.evaluate(v => window.reviewVariant(v), variant);
@@ -260,7 +260,7 @@ async function timeScales(page, scale) {
       timer.begin();
       await new Promise(requestAnimationFrame);
       const taken = timer.end(), s = (performance.now() - start) / 1000;
-      window.reviewDrive(s, s % 12 < 6 ? "boost" : "drift");
+      window.reviewDrive(s, s % 12 < 6 ? "boost" : "turn");
       return (await taken).delta;
     };
     const setups = {
@@ -296,7 +296,7 @@ async function time(page) {
     const frame = async () => {
       const t = await new Promise(requestAnimationFrame);
       const s = (performance.now() - start) / 1000;
-      window.reviewDrive(s, s % 12 < 6 ? "boost" : "drift");
+      window.reviewDrive(s, s % 12 < 6 ? "boost" : "turn");
       return t;
     };
     // Build both pipelines before timing. Report what the live switch cost.

@@ -19,7 +19,7 @@ Reduced motion always turns it off.
 - Rival carts add their own motion from the velocity buffer that temporal anti-aliasing uses. The pass reads it only near a rival. They blur at half strength.
 - The followed cart stays sharp inside 1.5 m and fades to full blur at 2.7 m.
 - Camera turning, tilt and zoom count at a quarter strength.
-- Exposure is in seconds, so blur length matches at any frame rate. Boost, drift and impacts lengthen it. A limit caps it.
+- Exposure is in seconds, so blur length matches at any frame rate. Higher speed, boost and impacts lengthen it. A limit caps it.
 - Each pixel takes 2 to 14 samples by blur length. Pixels moving under 0.75 px stop early. Samples at a different depth are dropped.
 - Cuts, stalls, respawns, countdowns, menus and cinematics draw sharp. The blur then eases back in.
 - Off removes the pass, its texture and its shader.

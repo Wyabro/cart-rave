@@ -12,7 +12,6 @@ const mockPrepareKoExperiment = vi.fn(async () => null);
 const mockPrepareArenaPulse = vi.fn(async () => null);
 const mockPrepareContactFx = vi.fn(async () => null);
 const mockPrepareSparks = vi.fn(() => null);
-const mockPrepareDriftSparks = vi.fn(() => null);
 const mockPrepareSurfaceFx = vi.fn(() => null);
 const mockPrepareCinematicImpacts = vi.fn(() => null);
 const mockSetPoolMeshesVisible = vi.fn();
@@ -58,9 +57,6 @@ vi.mock("../../src/effects/contactFx.js", () => ({
 }));
 vi.mock("../../src/effects/heavyRamSparks.js", () => ({
   prepareSparks: (...args) => mockPrepareSparks(...args),
-}));
-vi.mock("../../src/effects/driftFeedback.js", () => ({
-  prepareDriftSparks: (...args) => mockPrepareDriftSparks(...args),
 }));
 vi.mock("../../src/effects/surfaceFx.js", () => ({
   prepareSurfaceFx: (...args) => mockPrepareSurfaceFx(...args),
@@ -179,7 +175,6 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
     mockPrepareArenaPulse.mockResolvedValue(null);
     mockPrepareContactFx.mockResolvedValue(null);
     mockPrepareSparks.mockReturnValue(null);
-    mockPrepareDriftSparks.mockReturnValue(null);
     mockPrepareSurfaceFx.mockReturnValue(null);
     mockPrepareCinematicImpacts.mockReturnValue(null);
   });

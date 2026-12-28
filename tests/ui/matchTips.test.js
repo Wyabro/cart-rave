@@ -32,10 +32,9 @@ it("offers each fighting move once and in order", () => {
 it("says nothing about moves the player already uses", () => {
   const tips = createMatchTips(0);
   carts[0].ramBoostActiveUntilMs = Infinity;
-  carts[0].driftMix = 1;
   carts[0].lastHopAtMs = 1e9;
   expect(play(tips, 60, 1)).toEqual([]);
-  expect([...tips.known].sort()).toEqual(["boost", "drift", "hop", "pit"]);
+  expect([...tips.known].sort()).toEqual(["boost", "hop", "pit"]);
 });
 
 it("follows a delivery with stealing, then banking the stolen bag", () => {
