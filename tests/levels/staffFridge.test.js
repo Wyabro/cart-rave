@@ -22,6 +22,49 @@ function visibleBounds(root) {
 }
 
 describe("Staff fridge", () => {
+  it("keeps a full-size opening and round packages behind the retracted shutter", () => {
+    const room = buildBreakRoom(afterGary);
+    try {
+      const fridge = room.scene.getObjectByName("Staff fridge");
+      const door = fridge.getObjectByName("Fridge door");
+      const paper = door.children.find(child => child.isMesh);
+      expect(paper.geometry.parameters.width).toBeGreaterThan(1.9);
+      // Static geometry is batched into the room. Its product transforms remain
+      // available here, including any scale inherited from the cabinet.
+      const dimensions = new Vector3();
+      for (const [name, radius, height] of [["Chilled bottle", .138, .632], ["Rush", .113, .43], ["Sunglasses milk", .245, .745]]) {
+        const products = fridge.children.filter(child => child.name === name);
+        expect(products).toHaveLength(name === "Rush" ? 3 : name === "Chilled bottle" ? 2 : 1);
+        for (const product of products) {
+          product.getWorldScale(dimensions);
+          expect(dimensions.distanceTo(new Vector3(1, 1, 1))).toBeLessThan(1e-6);
+          const { x, y, z } = product.position;
+          expect(Math.abs(x) + radius).toBeLessThan(.9);
+          expect(z - radius).toBeGreaterThan(-.108);
+          expect(z + radius).toBeLessThan(door.position.z - .1);
+          expect(y + height).toBeLessThan(name === "Sunglasses milk" ? 1.88 : 1);
+        }
+      }
+    } finally {
+      room.dispose();
+    }
+  });
+
+  it("rests Dennis on the tray and leaves it empty through the missing notice", () => {
+    for (const dennisMissing of [false, true]) {
+      const room = buildBreakRoom({ dennisMissing });
+      try {
+        const fridge = room.scene.getObjectByName("Staff fridge");
+        const fruit = fridge.getObjectByName("Dennis");
+        expect(!!fruit).toBe(!dennisMissing);
+        expect(fridge.getObjectByName("Sunglasses milk")).toBeUndefined();
+        if (fruit) expect(visibleBounds(fruit).min.y).toBeCloseTo(2.022, 4);
+      } finally {
+        room.dispose();
+      }
+    }
+  });
+
   it("leaves only the pinned notice when Late hides the hardware", () => {
     const room = buildBreakRoom({ ...afterGary, reducedMotion: true });
     try {
