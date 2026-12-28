@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+- **TOOL-1** — Removed the project-wide npm peer dependency bypass. PartyServer and Wrangler now share Workers types `5.20261223.1`. A clean `npm ci --strict-peer-deps` and typecheck passed without changing existing package versions. The agent entry points already defer to AGENTS.md. The old development command stays available until BRAND-1.
+
 - **MOTION-A11Y-1** — The system motion preference now stops optional crowd, podium, victory particle and preview movement. Tests cover live switches, normal playback, manual camera input and results timing.
 
 - **GLTF-1** — Removed the legacy cart request and monolithic rig. Verified retry, visor, face, casters and wheel roles against the segmented model. The archived binary and asset records remain intact.
