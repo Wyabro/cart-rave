@@ -15,10 +15,8 @@ import { clamp } from "./utils.js";
 let sharedBlobTexture = null;
 
 /**
- * Level surface description used to reject shadow placements over voids. Two shapes:
- * walled arenas with square holes (Storerooms), and open octagons (Sundial). The octagon
- * variant was always passed but never typed — the `isOctagon` branch below read it through
- * a `Record<string, any>` cast.
+ * Surfaces used to reject shadow placements over voids. Levels can supply square
+ * holes (Storerooms), an octagon (Sundial) or a custom sampler (Red Rock Rim).
  *
  * @typedef {{ squareHoles: Array<{ x: number, z: number }>, half: number, arenaHalf?: number, isOctagon?: false, isOnSurface?: (x: number, z: number) => boolean, sampleFloorY?: (x: number, z: number) => number }} SquareHoleHazards
  * @typedef {{ isOctagon: true, arenaHalf?: number, squareHoles?: undefined, half?: undefined, isOnSurface?: (x: number, z: number) => boolean, sampleFloorY?: (x: number, z: number) => number }} OctagonHazards
@@ -105,15 +103,10 @@ export function octagonEdgeDistance(x, z) {
 /**
  * @param {number} x
  * @param {number} z
- * @param {ContactShadowHazards | null} [hazardsOverride] Surface description to test against
- *   instead of the module's. A **level builder** must pass its own: `main.js` only calls
- *   `setContactShadowHazards` *after* the level has finished building, so anything a level
- *   grounds during construction would otherwise be tested against the previous arena's
- *   shape — or, on a cold load, against the circular fallback below.
+ * @param {ContactShadowHazards | null} hz Null selects the Classic Record ring.
  * @returns {boolean}
  */
-function isOnSolidPlaySurface(x, z, hazardsOverride) {
-  const hz = hazardsOverride ?? shadowHazards;
+function isOnSolidPlaySurface(x, z, hz) {
   if (typeof hz?.isOnSurface === "function") {
     return hz.isOnSurface(x, z);
   }
@@ -164,7 +157,7 @@ function solidFootprintFactor(x, z, yaw, radiusX, radiusZ) {
   for (const [lx, lz] of offsets) {
     _sampleScratch.x = x + lx * cos + lz * sin;
     _sampleScratch.z = z - lx * sin + lz * cos;
-    if (isOnSolidPlaySurface(_sampleScratch.x, _sampleScratch.z)) solid += 1;
+    if (isOnSolidPlaySurface(_sampleScratch.x, _sampleScratch.z, shadowHazards)) solid += 1;
   }
   return solid / offsets.length;
 }
@@ -421,6 +414,20 @@ export function updateCartContactShadow(shadowMesh, pose) {
 }
 
 /**
+ * Bind a level's surface before building its props. Each builder keeps its own
+ * surface across awaits and never changes the live wheel or cart shadows.
+ *
+ * @param {ContactShadowHazards | null} hazards
+ * @returns {(placements: ContactShadowPlacement[]) => ReturnType<typeof createStaticContactShadowCluster>}
+ */
+export function createContactShadowBuilder(hazards) {
+  const options = { hazards };
+  return placements => createStaticContactShadowCluster(placements, options);
+}
+
+/** @typedef {{ x: number, z: number, radius?: number, radiusX?: number, radiusZ?: number, yaw?: number, opacity?: number }} ContactShadowPlacement */
+
+/**
  * Builds a group of static blob shadows for immobile level props (e.g. furniture pile).
  * Placements over voids are skipped automatically.
  *
@@ -432,15 +439,12 @@ export function updateCartContactShadow(shadowMesh, pose) {
  * composes after the X rotation and spins the quad about its own normal, which is what an
  * oriented ground decal wants.
  *
- * @param {Array<{ x: number, z: number, radius?: number, radiusX?: number, radiusZ?: number, yaw?: number, opacity?: number }>} placements
- * @param {{ hazards?: ContactShadowHazards | null }} [options] `hazards` describes the surface to
- *   test placements against, overriding the module's.
- *   test placements against. **Pass it from a level builder** — `setContactShadowHazards`
- *   does not run until after the level is built, so without it a cold load tests against
- *   the circular fallback and silently drops everything outside `CONFIG.record.radius`.
+ * @param {ContactShadowPlacement[]} placements
+ * @param {{ hazards?: ContactShadowHazards | null }} [options] Defaults to the Classic
+ *   Record ring. Static props never inherit the last loaded arena's runtime hazards.
  * @returns {{ group: THREE.Group, ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[] }}
  */
-export function createStaticContactShadowCluster(placements, options = {}) {
+export function createStaticContactShadowCluster(placements, { hazards = null } = {}) {
   const group = new THREE.Group();
   group.name = "StaticContactShadows";
   const ownedGeometries = [];
@@ -454,7 +458,7 @@ export function createStaticContactShadowCluster(placements, options = {}) {
   const floorY = shadowCfg().floorY + shadowCfg().floorEpsilon;
 
   for (const p of placements) {
-    if (!isOnSolidPlaySurface(p.x, p.z, options.hazards)) continue;
+    if (!isOnSolidPlaySurface(p.x, p.z, hazards)) continue;
 
     const mesh = createBlobMesh({
       opacity: p.opacity ?? staticOpacity,

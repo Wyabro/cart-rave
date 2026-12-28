@@ -23,6 +23,7 @@ import * as GroceryPool from "./effects/groceryPool.js";
 import { updateCargoLoad } from "./cargoLoad.js";
 import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
+import { getEffectiveBoostChargeTimeMs } from "./directives/directiveModifiers.js";
 import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
 import { updateStaffRefreshmentsRound } from "./modes/staffRefreshmentsRound.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
@@ -572,7 +573,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * Quantize leader pulse so dirty-gating still refreshes ~12×/s (smooth enough).
     const glowPulseQ = Math.round(glowPulse * 12);
     const chargeCfg = deps.CONFIG?.cart?.ramBoost?.boostCharge;
-    const chargeTimeMs = chargeCfg?.boostChargeTimeMs || 1500;
+    const chargeTimeMs = getEffectiveBoostChargeTimeMs(chargeCfg?.boostChargeTimeMs || 1500);
     const chargeEnabled = chargeCfg?.enabled !== false;
     const cup = getCupMatch();
     const traits = cup ? getCupTraits() : null;
@@ -705,7 +706,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     && !listener.respawnAtMs && !listener.isShattering && !listener.isSuddenDeathSpectator ? listener : null;
   const restoreDrift = beginDriftFeedback(
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
-    now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
+    now, getEffectiveBoostChargeTimeMs(deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500), _reducedMotionQuery?.matches,
   );
   stepSurfaceFx(
     now,

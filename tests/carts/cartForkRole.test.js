@@ -25,10 +25,8 @@ const src = readFileSync(new URL("../../src/carts/cartRaveGltf.js", import.meta.
  * @returns {string | null}
  */
 function roleOf(part) {
-  const table = src.slice(
-    src.indexOf("const RAVE_GLTF_PART_ROLES_V4"),
-    src.indexOf("RAVE_GLTF_PART_ROLES_LEGACY"),
-  );
+  const start = src.indexOf("const RAVE_GLTF_PART_ROLES_V4");
+  const table = src.slice(start, src.indexOf("});", start));
   const m = new RegExp(`\\b${part}:\\s*"([a-z]+)"`).exec(table);
   return m ? m[1] : null;
 }

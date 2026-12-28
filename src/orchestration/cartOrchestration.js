@@ -1,4 +1,5 @@
 import { startRamBoost } from "../physics/boost.js";
+import { getEffectiveBoostCooldownSec, getEffectiveMaxSpeed } from "../directives/directiveModifiers.js";
 import { spawnRamBoostIgnitionBurst } from "../effects/ramBoostStreaks.js";
 import { kickCamera, punchBoostCamera } from "../camera.js";
 import { replayRecorder } from "../effects/replayTape.js";
@@ -616,7 +617,7 @@ function koStrength(victimSlot, tier, speed, local = true) {
   const victim = getAllCartsRef()?.[victimSlot];
   const shove = local && recentShoves.get(victim);
   const measured = shove && performance.now() - shove.time < 3000
-    ? shove.intensity : Number.isFinite(speed) ? speed / CONFIG.driving.maxSpeed : null;
+    ? shove.intensity : Number.isFinite(speed) ? speed / getEffectiveMaxSpeed() : null;
   if (measured == null) return 1;
   return 0.65 + 0.25 * clamp(measured, 0, 1) + 0.05 * clamp(tier - 1, 0, 2);
 }
@@ -1386,8 +1387,7 @@ function onHopLand(cart, intensity) {
 }
 
 function npcBoostCooldownMs() {
-  const rb = CONFIG.cart.ramBoost;
-  return GameState.getRoundState()?.isSuddenDeath ? rb.cooldownSec * 500 : rb.cooldownSec * 1000;
+  return getEffectiveBoostCooldownSec() * (GameState.getRoundState()?.isSuddenDeath ? 500 : 1000);
 }
 
 function npcAimAngleDeg(npc, targetPos) {

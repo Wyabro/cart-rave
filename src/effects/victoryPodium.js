@@ -51,7 +51,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
     }
     const seconds = Math.max(0, (still || draw ? end : t) - REVEAL);
-    const lift = podium.pose(seconds, carts, still || skipped ? 0 : t);
+    const lift = podium.pose(seconds, carts, skipped ? 0 : t, still);
     if (!draw && !celebrate && !finished) {
       while (nextCue < 2) {
         const at = CANNON_POP - (nextCue === 0 ? .5 : 0);

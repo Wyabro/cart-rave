@@ -8,6 +8,7 @@ import { reserveRoom } from "./netcode/matchmaking.js";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
 import { CART_COLORS, CONFIG, LOCAL_WORKER_PORT, MSG, PALETTE, WORKER_PAGE_HOSTS, WORKER_PUBLIC_HOST } from "./config.js";
+import { getEffectiveBoostChargeTimeMs } from "./directives/directiveModifiers.js";
 import { loadPlayerCustomization, resolveServerColorPick } from "./carts/customization.js";
 import { consumeHopRequest } from "./input.js";
 import { clearHostCollisionBatch, drainHostCollisionBatch } from "./hostCollisionBatch.js";
@@ -1766,7 +1767,7 @@ export function applySnapshotToCartBody(cart, snap) {
     // A host conversion can precede local release. Estimate the missing
     // duration from the live meter before the snapshot clears it.
     let estimated = convertingCharge && cart.driftEnabled && charge && Number.isFinite(cart.boostChargeStartedAtMs)
-      ? clamp((nowBoostMs - cart.boostChargeStartedAtMs) / charge.boostChargeTimeMs,
+      ? clamp((nowBoostMs - cart.boostChargeStartedAtMs) / getEffectiveBoostChargeTimeMs(charge.boostChargeTimeMs),
         charge.boostMinMultiplier, charge.boostMaxMultiplier) : 1;
     // The packet carries the trail class, not the precise charge. A delayed
     // confirmation can arrive after the predicted duration has been cleared.
@@ -3296,7 +3297,7 @@ function applyHostMigration(msg) {
   inputSeq = 0;
   resetClientPredictionState();
   setAuthorityMode(nextIsHost);
-  // * Living Store: mid-window CONFIG mutators die with the old host on every peer.
+  // * Living Store modifiers end with the old host on every peer.
   // * New host re-derives schedule slots from round-elapsed; clients must not keep
   // * Rush Hour / Flash Sale overrides against base-rules host physics.
   callbacks.clearDirectiveOnHostMigration();
@@ -5280,7 +5281,7 @@ function handleRemoteP2PMessage(data) {
       callbacks.onLocalKoConfirm(data.victimSlotIndex);
     }
   } else if (data.type === MSG.directive) {
-    // * Living Store directive start — apply the same CONFIG overrides locally.
+    // * Living Store directive start — apply the same modifiers locally.
     callbacks.applyRemoteDirective(data);
   } else if (data.type === MSG.spillBonus) {
     // * Presentation only — host already scored; local host uses onSpillBonusAward.

@@ -1,4 +1,5 @@
 import { CONFIG } from "../../config.js";
+import { getEffectiveBoostChargeTimeMs } from "../../directives/directiveModifiers.js";
 import { createCheckoutRush } from "../../modes/checkoutRush.js";
 
 export const boostReps = 2;
@@ -62,7 +63,7 @@ export function boostHint(state, player, spent, now) {
     const releaseAt = now + CONFIG.fixedTimeStep * 1000;
     const pressedAt = player.driftPressMs ?? player.boostChargeStartedAtMs;
     if (releaseAt - pressedAt <= 100.000001) return "Hold briefly";
-    const charge = (releaseAt - player.boostChargeStartedAtMs) / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
+    const charge = (releaseAt - player.boostChargeStartedAtMs) / getEffectiveBoostChargeTimeMs();
     if (isShortBurst(charge)) return "Release now";
     return state.full < boostReps ? "Keep holding for full boost" : "Release sooner on the next try";
   }

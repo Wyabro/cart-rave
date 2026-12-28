@@ -36,7 +36,7 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 // * arena.js:2753 copies accentColor onto its spindle; that is the line NOT to copy here.
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { CONFIG } from "../config.js";
-import { createStaticContactShadowCluster } from "../contactShadows.js";
+import { createContactShadowBuilder } from "../contactShadows.js";
 import { setWaterDeathEnvironment } from "../effects/waterDeathFx.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
@@ -4616,7 +4616,7 @@ function buildSeascape(scene, circumR, booth) {
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
-function buildDeck(scene, world, config, circumR, detailed, stock) {
+function buildDeck(scene, world, config, circumR, detailed, stock, buildShadows) {
   const lowQ = isLowQualityMode();
   const group = new THREE.Group();
   /** @type {THREE.BufferGeometry[]} */
@@ -5803,14 +5803,8 @@ function buildDeck(scene, world, config, circumR, detailed, stock) {
         opacity: 0.2 + 0.24 * Math.max(0, Math.cos(a - shadowAz)),
       });
     }
-    // * Pass the octagon explicitly. main.js does not call setContactShadowHazards until
-    // * after this builder returns, so a cluster built here would otherwise be tested
-    // * against the circular fallback (r > config.record.radius) and drop every placement
-    // * outboard of the apothem — measured: 8 of 24 survived, exactly the podium ring,
-    // * with all sixteen bollard placements silently gone.
-    const propShadows = createStaticContactShadowCluster(placements, {
-      hazards: { isOctagon: true, arenaHalf: config.record.radius },
-    });
+    // The octagon includes all sixteen bollard placements beyond the apothem.
+    const propShadows = buildShadows(placements);
     group.add(propShadows.group);
     ownedGeometries.push(...propShadows.ownedGeometries);
     ownedMaterials.push(...propShadows.ownedMaterials);
@@ -6464,6 +6458,9 @@ function applyDeckBake(deck, map, radius) {
  * }>}
  */
 export async function initZanzibarPlatform(scene, world, config, options = {}) {
+  /** @type {import("../contactShadows.js").OctagonHazards} */
+  const shadowSurface = { isOctagon: true, arenaHalf: config.record.radius };
+  const buildShadows = createContactShadowBuilder(shadowSurface);
   const hardware = [];
   // The deck traversal already owns every instance buffer.
   const own = item => { if (!item.isInstancedMesh) hardware.push(item); };
@@ -6496,7 +6493,7 @@ export async function initZanzibarPlatform(scene, world, config, options = {}) {
   }
 
   const seascape = buildSeascape(scene, circumR, config.booth);
-  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck, stock);
+  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck, stock, buildShadows);
 
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
@@ -6705,8 +6702,7 @@ export async function initZanzibarPlatform(scene, world, config, options = {}) {
     pitInnerRadius: PIT_INNER_RADIUS,
     recordLabelMat: null,
     aiHazards: {
-      arenaHalf: config.record.radius,
-      isOctagon: true,
+      ...shadowSurface,
       circumRadius: circumR,
       // The scoring decal follows the eight flats of the drivable podium.
       podiumFloorY(x, z) {

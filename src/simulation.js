@@ -9,6 +9,14 @@ import * as THREE from "three";
 import { mark } from "./utils/perfSpans.js";
 import { RAPIER, isRapierExclusive } from "./physics/rapierInstance.js";
 import { CONFIG } from "./config.js";
+import {
+  getEffectiveAccel,
+  getEffectiveBoostChargeTimeMs,
+  getEffectiveBoostCooldownMs,
+  getEffectiveBoostedMaxSpeed,
+  getEffectiveMaxSpeed,
+  getEffectiveRammingStrength,
+} from "./directives/directiveModifiers.js";
 import * as GameState from "./stores/gameStore.js";
 import { queueHostCollisionEvent } from "./hostCollisionBatch.js";
 import { ChallengeTracker } from "./stores/challengeStore.js";
@@ -268,7 +276,7 @@ function stepCenterRecovery(cart, dt) {
   if (from >= 0.25 || !recovery.rate) return;
   const v = cart.body.linvel();
   const speed = planarSpeed(v);
-  const floor = CONFIG.cart.ramBoost.boostedMaxSpeed;
+  const floor = getEffectiveBoostedMaxSpeed();
   if (speed <= floor) {
     recovery.rate = 0;
     return;
@@ -668,8 +676,11 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   const chargeCfg = rb.boostCharge;
 
   // Use the same cargo speed for the launch ceiling and sustained throttle.
-  let cruiseSpeed = CONFIG.driving.maxSpeed;
-  let cruiseAccel = CONFIG.driving.accel;
+  const baseMaxSpeed = getEffectiveMaxSpeed();
+  const baseAccel = getEffectiveAccel();
+  const boostedMaxSpeed = getEffectiveBoostedMaxSpeed();
+  let cruiseSpeed = baseMaxSpeed;
+  let cruiseAccel = baseAccel;
   const cargoCfg = CONFIG.cargo;
   if (cargoCfg) {
     const w = cart.cargoFullness01 ?? 0;
@@ -693,10 +704,10 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
       speedMul = THREE.MathUtils.lerp(1, speedAt1, t);
       accelMul = THREE.MathUtils.lerp(1, accelAt1, t);
     }
-    cruiseSpeed = CONFIG.driving.maxSpeed * speedMul;
-    cruiseAccel = CONFIG.driving.accel * accelMul;
+    cruiseSpeed = baseMaxSpeed * speedMul;
+    cruiseAccel = baseAccel * accelMul;
   }
-  const nitroSpeed = Math.max(rb.boostedMaxSpeed, cruiseSpeed * rb.nitroCruiseFactor);
+  const nitroSpeed = Math.max(boostedMaxSpeed, cruiseSpeed * rb.nitroCruiseFactor);
   let launchDelta = 0;
   const replay = callbacks?.isReconcileReplay;
   const frame = guestInput && replay && !cart._localHostBoostLatched
@@ -733,10 +744,11 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   // *   2. Early release <= 100ms — silent cancel (no boost, just stop SFX).
   // *   3. Full charge fires automatically, including accelerated drift charges.
   if (chargeCfg?.enabled && cart.isChargingBoost && !axis.chargeLocked) {
+    const boostChargeTimeMs = getEffectiveBoostChargeTimeMs();
     // Advance the existing meter only while holding boost in a turning slide.
     if (liveDrift && slide && cart.driftUntilMs > nowMs && axis.boostHeld) {
       cart.driftPressMs ??= cart.boostChargeStartedAtMs;
-      const room = chargeCfg.boostChargeTimeMs - (nowMs - cart.boostChargeStartedAtMs);
+      const room = boostChargeTimeMs - (nowMs - cart.boostChargeStartedAtMs);
       cart.boostChargeStartedAtMs -= Math.min(Math.max(0, room), dtFixed * 2000 * slide);
       cart.driftChargeSec = Math.min(0.25, (cart.driftChargeSec ?? 0) + dtFixed * slide);
     }
@@ -746,7 +758,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     // * full-charge auto-release still runs in replay so host-matched windows can complete.
     const honorRelease = !callbacks?.isReconcileReplay;
 
-    const fullCharge = axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs;
+    const fullCharge = axis.boostHeld && chargeElapsedMs >= boostChargeTimeMs;
     if (axis.boostCancel) {
       cancelNpcBoostCharge(cart, nowMs, callbacks);
     } else if (fullCharge || (!axis.boostHeld && honorRelease)) {
@@ -755,7 +767,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
       if (fullCharge || heldMs > (liveDrift ? 100.000001 : 100)) {
         // Proportional burst — tap for a small dash, hold for the big boom.
         const proportionalMultiplier = clamp(
-          chargeElapsedMs / chargeCfg.boostChargeTimeMs,
+          chargeElapsedMs / boostChargeTimeMs,
           chargeCfg.boostMinMultiplier,
           chargeCfg.boostMaxMultiplier,
         );
@@ -764,7 +776,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         // Short player bursts spend less time in nitro. The cooldown
         // starts after propulsion ends so rapid taps cannot overlap windows.
         const boostDurationMs = rb.durationSec * 1.5 * 1000 * (liveDrift ? proportionalMultiplier : 1);
-        cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs + (cart.driftEnabled ? boostDurationMs : 0);
+        cart.boostCooldownUntilMs = nowMs + getEffectiveBoostCooldownMs() + (cart.driftEnabled ? boostDurationMs : 0);
         cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
         cart.ramBoostDurationMs = boostDurationMs;
         cart.lastRamBoostTimeMs = nowMs;
@@ -870,10 +882,10 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     // speed and braking so the bot's safety check uses the same speed.
     const instant = nitroForward && cart.boostChargeMultiplier === 0;
     let targetSpeed = axis.forward < 0 ? -CONFIG.driving.reverseMaxSpeed
-      : instant ? rb.boostedMaxSpeed : nitroForward ? nitroSpeed : cruiseSpeed;
+      : instant ? boostedMaxSpeed : nitroForward ? nitroSpeed : cruiseSpeed;
     let accelRate = nitroForward
-      ? (rb.boostedAccel ?? CONFIG.driving.accel * (CONFIG.ramming.nitroAccelMultiplier ?? 1.6))
-      : axis.forward > 0 ? cruiseAccel : CONFIG.driving.accel;
+      ? (rb.boostedAccel ?? baseAccel * (CONFIG.ramming.nitroAccelMultiplier ?? 1.6))
+      : axis.forward > 0 ? cruiseAccel : baseAccel;
     if (nitroForward && rb.launchAccelMul != null && rb.launchWindowSec > 0) {
       const boostDurationMs =
         cart.ramBoostDurationMs > 0 && cart.boostChargeMultiplier !== 0
@@ -1256,7 +1268,7 @@ export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
 export function resolveWallKeepOutDeltaV(vx, vz, bounce, dtFixed) {
   if (!bounce || !dtFixed) return { dvx: 0, dvz: 0 };
   const inward = -(vx * bounce.outX + vz * bounce.outZ);
-  const maxStrip = (CONFIG.cart.ramBoost?.boostedAccel ?? CONFIG.driving.accel) * dtFixed;
+  const maxStrip = (CONFIG.cart.ramBoost?.boostedAccel ?? getEffectiveAccel()) * dtFixed;
   let outwardDv = bounce.accel * dtFixed;
   if (inward > 0) {
     // Flat stage walls also reflect part of incoming speed so carts bounce cleanly off instead of sticking.
@@ -1527,12 +1539,13 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting, relativeSpeed)
   }
   const mass = getBodyMass(victim.body);
   const boostMul = CONFIG.ramming.boostImpulseMultiplier ?? 2;
-  const base = CONFIG.ramming.strength * closingSpeed * mass * cargoRamIncoming;
+  const ramStrength = getEffectiveRammingStrength();
+  const base = ramStrength * closingSpeed * mass * cargoRamIncoming;
   let limit = CONFIG.ramming.maxImpulse;
   // For carts travelling together, cap the shove by the speed difference
   // through 2 m/s. Ease back to the original limit by 4 m/s, before nitro.
   if (relativeSpeed < 4) {
-    const gentle = CONFIG.ramming.strength * relativeSpeed * mass * cargoRamIncoming;
+    const gentle = ramStrength * relativeSpeed * mass * cargoRamIncoming;
     limit = THREE.MathUtils.lerp(Math.min(gentle, limit), limit, THREE.MathUtils.smoothstep(relativeSpeed, 2, 4));
     if (isBoosting && relativeSpeed > 2) {
       // Ease toward this hit's available impulse. Keep at least the ordinary

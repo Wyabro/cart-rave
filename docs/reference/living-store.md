@@ -45,9 +45,11 @@ Non-hosts apply `snap.lc` in `applyCartState`. Same deploy ships encode+decode.
   Five launch directives: `flash_sale` (ramming.strength ×1.5), `double_bag`
   (koRewardMul 2), `express_lane` (boost cooldowns ×0.5, charge ×0.55), `spill_bonus`
   (+1 pt to attributed rammer — also fills life cargo), `rush_hour` (driving.maxSpeed
-  ×1.12, accel ×1.25, boostedMaxSpeed ×1.08 — nitro keeps headroom). New directives
-  are table entries + two announcer lines; overrides are dot-path multipliers into
-  CONFIG so they track future base-tuning.
+  ×1.12, accel ×1.25, boostedMaxSpeed ×1.08 — nitro keeps headroom).
+- **`directiveModifiers.js`** holds the seven multipliers. Each getter reads the
+  current base value from `CONFIG` and multiplies it without allocating. Sliders
+  and exports keep the base tune. Edits made during a window survive expiry.
+  Replay frames store these factors in the existing directive table order.
 - **`directiveEngine.js`** — host-authored. Scheduling is a per-round slot list
   (`CONFIG.directives.fireAtMs`, default 20s/55s/90s ± `jitterMs`), anchored to
   round-elapsed time; stale slots (missed by more than a window — migration, frozen
@@ -58,9 +60,8 @@ Non-hosts apply `snap.lc` in `applyCartState`. Same deploy ships encode+decode.
 
 ### Netcode
 
-- Start: one-shot `MSG.directive {id, durationMs}` over the DataChannel (spill
-  pattern); every peer applies identical CONFIG overrides and self-expires on its own
-  clock.
+- The host sends `MSG.directive {id, durationMs}` once over the DataChannel.
+  Each peer applies the same multipliers and expires them on its own clock.
 - **Self-heal:** the active window also rides the host's 40Hz snapshot JSON tail as
   `dir: {id, r}` (binary.js) — a client that missed the one-shot, or joined
   mid-window, applies it from the next snapshot with the remaining duration.
@@ -74,12 +75,11 @@ Non-hosts apply `snap.lc` in `applyCartState`. Same deploy ships encode+decode.
 
 ### Safety rails
 
-- Never fires during Sudden Death (an `addScore` there ends the round); entering SD,
-  leaving the running phase, or a stray late packet all restore/refuse. A gameStore
-  subscription (not the rAF tick) performs the phase-exit restore, so overrides can't
-  leak while the menu freezes the loop.
-- `tests/directiveEngine.test.js` pins slot firing, stale-skip, finale
-  guard, apply/restore integrity, SD/phase rails, remote apply, and scoring hooks.
+- A `gameStore` subscription clears the factors immediately on Sudden Death or
+  phase exit, even with a paused loop. Host migration clears them on every peer.
+  Clients ignore late packets outside regular play.
+- `tests/directives/directiveEngine.test.js` covers scheduling, expiry,
+  live tuning, tape order, host migration, remote application and scoring.
 
 ## Announcer integration
 

@@ -8,6 +8,7 @@
  * them against a recording, so a handling change shows up there.
  */
 import { CONFIG } from "../config.js";
+import { getEffectiveBoostedMaxSpeed, getEffectiveMaxSpeed } from "../directives/directiveModifiers.js";
 import { computeSquareHoleSuction } from "../simulation.js";
 
 /** Seconds covered by one prediction step: three physics steps. */
@@ -86,7 +87,7 @@ export function followFloor(m, floor) {
 
 /** Top speed the throttle can hold, friction included. */
 export function cruiseSpeed(boosting) {
-  return (boosting ? CONFIG.cart.ramBoost.boostedMaxSpeed : CONFIG.driving.maxSpeed) - FLOOR_LOSS;
+  return (boosting ? getEffectiveBoostedMaxSpeed() : getEffectiveMaxSpeed()) - FLOOR_LOSS;
 }
 
 /**

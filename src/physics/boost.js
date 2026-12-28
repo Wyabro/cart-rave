@@ -1,4 +1,5 @@
 import { CONFIG } from "../config.js";
+import { getEffectiveBoostCooldownSec } from "../directives/directiveModifiers.js";
 
 export function poweredExitReady(cart, charge, now) {
   return cart.driftChargeSec >= 0.2 && charge >= 0.7 && now - cart.driftHopSeen <= 1250;
@@ -45,7 +46,7 @@ export function startRamBoost(cart, nowMs, opts = {}) {
   }
 
   // * Instant path (NPCs, or when the charge mechanic is disabled): legacy behavior.
-  if (nowMs - cart.lastRamBoostTimeMs < rb.cooldownSec * 1000) return;
+  if (nowMs - cart.lastRamBoostTimeMs < getEffectiveBoostCooldownSec() * 1000) return;
   cart.ramBoostActiveUntilMs = nowMs + rb.durationSec * 1000;
   cart.lastRamBoostTimeMs = nowMs;
   // * Instant nitro = simple cart-color trail (charge release sets gold energy style).

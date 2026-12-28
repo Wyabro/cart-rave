@@ -2,7 +2,7 @@
  * Render-only match camera. Each mode produces a position, aim and vertical
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
-import { CONFIG } from "./config.js";
+import { getEffectiveBoostChargeTimeMs, getEffectiveBoostedMaxSpeed } from "./directives/directiveModifiers.js";
 import * as THREE from "three";
 import { advanceArenaIntro, applyIntroCartPose, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
@@ -114,7 +114,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   s.height = damp(s.height, cfg.baseHeight + (s.steady ? 2.5 : 0), 8, dt);
   // A quick reading drives the lens and shutter. Its difference from the
   // slower reading measures changes in speed without differentiating 60 Hz samples.
-  const target = s.falling ? 0 : smoothstep(speed, 6, CONFIG.cart.ramBoost.boostedMaxSpeed);
+  const target = s.falling ? 0 : smoothstep(speed, 6, getEffectiveBoostedMaxSpeed());
   s.pace = damp(s.pace, target, 12, dt);
   s.speed = damp(s.speed, target, 5, dt);
   // Two equal damping stages. Integrate both over dt so pullback starts
@@ -502,7 +502,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   } else {
     const elapsed = (context.now ?? performance.now()) - localCart?.boostChargeStartedAtMs;
     const charge = localCart?.isChargingBoost && Number.isFinite(elapsed)
-      ? clamp(elapsed / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs, 0, 1) : 0;
+      ? clamp(elapsed / getEffectiveBoostChargeTimeMs(), 0, 1) : 0;
     s.charge = damp(s.charge, charge, 8, dt);
     updateBoostRelease(s, dt, cfg);
   }

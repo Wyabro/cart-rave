@@ -11,12 +11,10 @@
 //
 // Gated behind ?tune (or the existing ?debug); toggle with H like the rest of the panel.
 //
-// * Two caveats when reading a tuned value back:
-// *   1. Directives (src/directives/directiveEngine.js) multiply some of these same paths
-// *      (ramBoost cooldown / charge / boostedMaxSpeed) IN PLACE for a window, then restore.
-// *      Sliders don't auto-refresh, so during an active directive the pane shows your tune
-// *      while CONFIG holds the multiplied value — export/reset while a directive is live and
-// *      you may capture or fight the transient. Tune between directives (or in solo) for clean reads.
+// * Notes when reading tuned values back:
+// *   1. Directives (src/directives/directiveEngine.js + directiveModifiers.js) apply
+// *      read-side multipliers without mutating CONFIG, so sliders and exports always
+// *      reflect your base tune (active directives scale on top of those live values).
 // *   2. Multiplayer: on a non-host client these only affect LOCAL prediction and get
 // *      reconciled against the host → desync. This is a solo / host feel-tuning tool.
 

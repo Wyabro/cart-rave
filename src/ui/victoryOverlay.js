@@ -202,7 +202,7 @@ export function createVictoryOverlay() {
         fountain(ctx, 40, t - 1.42);
         fountain(ctx, 1560, t - 1.42);
       }
-      if (tips) {
+      if (tips && !still) {
         ctx.globalAlpha = 1;
         confetti(ctx, burstAge, tips);
         streamers(ctx, burstAge, tips);

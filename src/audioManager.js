@@ -7,6 +7,7 @@ import { createAudioOutput } from "./audioOutput.js";
 
 import { CONFIG } from "./config.js";
 import { cupSceneActive } from "./orchestration/cupDirection.js";
+import { getEffectiveMaxSpeed } from "./directives/directiveModifiers.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
@@ -1217,7 +1218,7 @@ function updateDriveMusic(speed, turn, comboTier) {
   let cutoff = MUSIC_LPF_CUTOFF_OFF;
   if (gameMusicPlaying && comboTier != null && !_tabHidden && !_isMuted && _musicVol
       && playlistGain === 1 && countdown?.id == null) {
-    const pace = speed / CONFIG.driving.maxSpeed;
+    const pace = speed / getEffectiveMaxSpeed();
     const combo = howlerVol(comboTier / CONFIG.combo.maxTier);
     // Quantize changes before scheduling Web Audio automation. A slow release
     // carries the high end through brief losses of wheel contact on a hop.
