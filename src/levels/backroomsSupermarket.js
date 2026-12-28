@@ -25,7 +25,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
-import { createStaticContactShadowCluster } from "../contactShadows.js";
+import { createContactShadowBuilder } from "../contactShadows.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
 import { arenaShadows } from "./arenaShadows.js";
@@ -72,17 +72,6 @@ const HOLE_CENTERS = [
   { x: HOLE_CENTER, z: -HOLE_CENTER },
   { x: -HOLE_CENTER, z: -HOLE_CENTER },
 ];
-
-// * Surface description for props this level grounds during construction. main.js only calls
-// * setContactShadowHazards *after* loadLevel returns, so builders that omit it are tested
-// * against the previous arena (warm swap) or the circular CONFIG.record.radius fallback
-// * (cold load) — which silently drops the booth blobs at r ~= 31.15 m. Mirrors the aiHazards
-// * square-floor shape returned below; keep the two in sync.
-const CONTACT_SHADOW_HAZARDS = {
-  squareHoles: HOLE_CENTERS.map((h) => ({ x: h.x, z: h.z })),
-  half: HOLE_HALF,
-  arenaHalf: ARENA_HALF,
-};
 
 // * Chamfered hazard lips — sloped convex-hull prisms (buildChamferColliders) slope carts
 // * inward (holes) or outward (perimeter); the visual mesh renders the same surface.
@@ -2678,7 +2667,7 @@ function buildPileInventoryTexture() {
   return texture;
 }
 
-function buildCenterFurniturePile(scene, metalTex, world, stock) {
+function buildCenterFurniturePile(scene, metalTex, world, stock, buildShadows) {
   const group = new THREE.Group();
   const pileVisualGroup = new THREE.Group();
   pileVisualGroup.scale.setScalar(1);
@@ -2813,13 +2802,10 @@ function buildCenterFurniturePile(scene, metalTex, world, stock) {
   pileVisualGroup.add(new THREE.Mesh(pileGeos.screen, screenMat));
   pileVisualGroup.add(new THREE.Mesh(pileGeos.labels, inventoryMat));
 
-  const pileShadows = createStaticContactShadowCluster(
-    [
-      { x: 0, z: 0.1, radiusX: 3.42, radiusZ: 3.1, opacity: 0.55 },
-      { x: -0.68, z: -0.425, radiusX: 2.21, radiusZ: 1.955, opacity: 0.36 },
-    ],
-    { hazards: CONTACT_SHADOW_HAZARDS },
-  );
+  const pileShadows = buildShadows([
+    { x: 0, z: 0.1, radiusX: 3.42, radiusZ: 3.1, opacity: 0.55 },
+    { x: -0.68, z: -0.425, radiusX: 2.21, radiusZ: 1.955, opacity: 0.36 },
+  ]);
   pileVisualGroup.add(pileShadows.group);
 
   scene.add(group);
@@ -5795,7 +5781,7 @@ export function buildStoreroomsBoothPalletGeometry() {
   return merged;
 }
 
-function buildBackroomsBooths(scene, world, config, boothColliderHandles, detailed = false, stock = {}) {
+function buildBackroomsBooths(scene, world, config, boothColliderHandles, buildShadows, detailed = false, stock = {}) {
   const B = config.booth;
   // * Night Shift pattern: decks follow the live spawn ring so a
   // * spawnRingRadiusByLevel override cannot strand carts off the slab
@@ -6026,9 +6012,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles, detail
   dividerGeo.dispose();
   stripeGeo.dispose();
 
-  const boothShadows = createStaticContactShadowCluster(shadowPlacements, {
-    hazards: CONTACT_SHADOW_HAZARDS,
-  });
+  const boothShadows = buildShadows(shadowPlacements);
   group.add(boothShadows.group);
 
   scene.add(group);
@@ -6575,6 +6559,12 @@ function buildSuctionHazardRings() {
 }
 
 export async function initBackroomsSupermarket(scene, world, config, options = {}) {
+  const shadowSurface = {
+    squareHoles: HOLE_CENTERS.map((h) => ({ x: h.x, z: h.z })),
+    half: HOLE_HALF,
+    arenaHalf: ARENA_HALF,
+  };
+  const buildShadows = createContactShadowBuilder(shadowSurface);
   const menuPreview = options.menuPreview === true;
   const stockResources = new Set();
   // On smaller GPUs reserve detailed props for the spawn platforms.
@@ -6773,10 +6763,10 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
   // ===== Spawn booths (liminal office re-skin) =====
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
-  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, options.detailedDeck, stock);
+  const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles, buildShadows, options.detailedDeck, stock);
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
-  const furniturePile = buildCenterFurniturePile(scene, metalTex, world, distantStock);
+  const furniturePile = buildCenterFurniturePile(scene, metalTex, world, distantStock, buildShadows);
   stock.addTo?.(booths.group);
   // Recover the warm, faded upholstery under the weak fluorescent light.
   // Chairs have a near-black base colour, sofas a charcoal woven map.
@@ -6997,10 +6987,8 @@ export async function initBackroomsSupermarket(scene, world, config, options = {
     // * NPC AI hazard model for this level — the four square corner voids. Consumed by
     // * main.js → Simulation.setLevelHazards() so NPCs avoid them like the Classic center hole.
     aiHazards: {
-      squareHoles: HOLE_CENTERS.map((h) => ({ x: h.x, z: h.z })),
-      half: HOLE_HALF,
+      ...shadowSurface,
       holeCenter: HOLE_CENTER,
-      arenaHalf: ARENA_HALF,
       // * STOREROOMS-NPC-SELFKO-2 L1: keep-out past suction so a goal cannot sit inside
       // * the pull. half + avoidMargin = 7.25 m vs suction outer edge half + suctionBand = 6.85 m.
       avoidMargin: STOREROOMS_NPC_AVOID_MARGIN,

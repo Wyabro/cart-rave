@@ -25,8 +25,10 @@ Keep post-FX, fog, dust, bloom, radii, hazards, AI data, and dynamic imports out
 ## Add a hazard
 
 Author visual geometry, Rapier colliders, and the level's hazard descriptor together in its
-`src/levels/` module. Return the descriptor as `aiHazards`; `main.js` passes it to simulation
-and contact-shadow consumers.
+`src/levels/` module. Before placing static props, call `createContactShadowBuilder(surface)`
+from `src/contactShadows.js`. Use the returned function for that arena's shadow clusters.
+Include the same surface in the returned `aiHazards` for simulation and live cart shadows.
+The level loader clears the previous surface before yielding to the next build.
 
 Reuse the existing square-hole, circular-keep-out, or open-octagon descriptor shapes. A new
 shape requires a deliberate `simulation.js` extension and gameplay testing; hazards are not
@@ -60,10 +62,9 @@ work. Existing pattern, sunglasses, color, arena, daily, and weekly categories n
 
 1. Add a frozen entry to `src/directives/directives.js` using supported effect fields.
 2. Add its announcer event, subtitle lines, and voice takes.
-3. Test apply/expiry/restore behavior in the directive engine.
-
-Do not add new direct `CONFIG` mutation mechanisms. The deferred DIR-1 modifier-stack work is
-separate from content authoring.
+3. For a new tuning path, register its factor and getter in `src/directives/directiveModifiers.js`.
+   Use the getter for gameplay, prediction and presentation. Leave `CONFIG` at the base tune.
+4. Keep existing override paths in replay order. Test activation, replacement, expiry and replay.
 
 ## Add audio
 

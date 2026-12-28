@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONFIG } from "../config.js";
+import { getEffectiveBoostedMaxSpeed } from "../directives/directiveModifiers.js";
 import { isOnSpawnBooth } from "../physics/arenaHazards.js";
 import { yawFromQuaternion } from "../physics/cartHeading.js";
 import { setForwardRightFromYaw } from "../simulation.js";
@@ -25,7 +26,7 @@ function npcBoostRunwayEndpoint(from, to) {
   if (distance < 1e-6) return null;
   // * About 0.7 s at boosted top speed: long enough to cover the launch danger,
   // * short enough that an inward attack on the 26.4 m Classic floor remains valid.
-  const runwayM = Math.max(12, Math.min(20, CONFIG.cart.ramBoost.boostedMaxSpeed * 0.7));
+  const runwayM = Math.max(12, Math.min(20, getEffectiveBoostedMaxSpeed() * 0.7));
   const runDistance = Math.max(distance, runwayM);
   return {
     x: from.x + (dx / distance) * runDistance,

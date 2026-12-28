@@ -1,9 +1,7 @@
 /**
  * cartRaveGltf.js — Segmented rave-theme GLTF cart loader, materials, independent caster motion.
  *
- * Primary asset: `cartrave4-draco.glb` (DRACO with small palette textures). Fallback order prefers
- * small DRACO tiers before multi‑MB uncompressed masters — Tripo color segments for body /
- * wheels / forks / trim.
+ * The segmented cart uses `cartrave4-draco.glb` with small palette textures.
  * Four composite casters swivel at the basket-side fork attachment; connector + wheel
  * hang below. One steer pivot per corner (basket stance + kingpin offsets). Forks use
  * car-like steering (body heading + yaw-rate offset) rather than pure velocity trailing. Brackets and frame supports stay static.
@@ -12,9 +10,9 @@
  *   body=tripo_part_0, wheels=1/2/3/4 (roll inside swivel assembly),
  *   casters (forkParts swivel at basket attach; connector=swivelHub):
  *     FR {fork:14,20 hub:19 wheel:1} FL {fork:6 hub:18 wheel:3}
- *     BL {fork:5,21 hub:12 wheel:2} BR {fork:13,22 hub:17 wheel:4}
+ *     BL {fork:5,21,23 hub:12 wheel:2} BR {fork:13,22 hub:17 wheel:4}
  *   face=7 (closed smile and five reactions) + one-piece SunglassesVisor (replaces frame 8 +
- *   lenses 9/11 at source load; see integrateOnePieceSunglasses), handle=10, static trim=15–16/23.
+ *   lenses 9/11 at source load; see integrateOnePieceSunglasses), handle=10, static trim=15–16.
  */
 
 import { staticTextureContext } from "../graphics/staticTextureContext.js";
@@ -35,14 +33,11 @@ import { publicUrl } from "../utils/publicUrl.js";
 
 /** @typedef {"body" | "wheel" | "fork" | "handle" | "face" | "faceFrame" | "faceLens" | "smile" | "trim" | "unknown"} RaveGltfPartRole */
 
-/** @typedef {"cartrave4" | "legacy"} RaveGltfLayoutId */
-
 /**
  * Independent runtime state for one cartrave4 caster corner.
  * @typedef {any} RaveGltfCasterRuntime
  * @property {number} id Fork group id.
  * @property {THREE.Group} swivelPivot Y-axis steer pivot at fork attach (basket stance + pivot offsets).
- * @property {THREE.Group | null} [kingpinPivot] Legacy nested pivot; collapsed on next layout.
  * @property {THREE.Group | null} rollPivot Nested wheel roll pivot (child of swivelPivot).
  * @property {number} authoredForkYaw Rest heading (rad) in velocity-heading space (cart-local, model orientation undone).
  * @property {"front" | "rear"} axle Coordinated steer pair — front or rear.
@@ -56,21 +51,16 @@ import { publicUrl } from "../utils/publicUrl.js";
  * @property {"x" | "y" | "z"} wheelRollAxis
  */
 
-/** DRACO-compressed legacy model (fallback). Public path — resolve via {@link publicUrl}. */
-const RAVE_GLTF_PATH_DRACO = "models/cart-clash-base-draco.glb";
-
-/** Primary segmented rave cart — DRACO + WebP. Public path — resolve via {@link publicUrl}. */
+/** Segmented rave cart — DRACO + WebP. Public path — resolve via {@link publicUrl}. */
 const RAVE_GLTF_PATH = "models/cartrave4-draco.glb";
 
 /**
  * One-piece sunglasses visor (DRACO, master in art/models/sunglasses-visor.glb).
- * Replaces the four segmented cartrave4 face parts at source-load time — see
- * integrateOnePieceSunglasses(). Load failure falls back to the segmented parts.
+ * Fits the visor to the baked footprint of the original glasses. See
+ * integrateOnePieceSunglasses(). A missing visor does not block cart loading.
  */
 const SUNGLASSES_VISOR_PATH = "models/sunglasses-visor.glb";
 
-const raveGltfUrl = () => publicUrl(RAVE_GLTF_PATH);
-const raveGltfUrlDraco = () => publicUrl(RAVE_GLTF_PATH_DRACO);
 const sunglassesVisorUrl = () => publicUrl(SUNGLASSES_VISOR_PATH);
 
 // * Uncompressed masters live under art/models/ for authoring + npm run compress:rave-gltf.
@@ -266,12 +256,6 @@ const RAVE_GLTF_WHEEL_RADIUS_FALLBACK = 0.18;
 const RAVE_GLTF_WHEEL_ROLL_AXIS = "x";
 
 /**
- * Wheel roll axis for legacy monolithic caster meshes (thin axis = local Z).
- * @type {"x" | "y" | "z"}
- */
-const RAVE_GLTF_WHEEL_ROLL_AXIS_LEGACY = "z";
-
-/**
  * Swivel axis for the fork / caster housing (cart-local vertical = Y).
  * @type {"x" | "y" | "z"}
  */
@@ -454,23 +438,6 @@ const RAVE_GLTF_PART_ROLES_V4 = Object.freeze({
   // * Swivel membership: backLeft.forkParts (CART-FORK-SWIVEL-1).
   tripo_part_23: "fork",
 });
-
-/**
- * Legacy cart-rave-base mesh-name → gameplay role (monolithic caster corners).
- * @type {Readonly<Record<string, RaveGltfPartRole>>}
- */
-const RAVE_GLTF_PART_ROLES_LEGACY = Object.freeze({
-  tripo_part_0: "wheel",
-  tripo_part_1: "body",
-  tripo_part_2: "handle",
-  tripo_part_3: "wheel",
-  tripo_part_4: "wheel",
-  tripo_part_5: "wheel",
-  tripo_part_6: "face",
-});
-
-/** @type {RaveGltfLayoutId} */
-let _sourceLayout = "cartrave4";
 
 /** @type {Readonly<Record<RaveGltfPartRole, Partial<THREE.MeshPhysicalMaterialParameters>>>} */
 const RAVE_GLTF_ROLE_MAT_PRESETS = Object.freeze({
@@ -712,80 +679,14 @@ const _modelInvMat = new THREE.Matrix4();
 /** @type {GLTFLoader | null} */
 let _loader = null;
 
-
 /** @type {THREE.Group | null} */
 let _sourceScene = null;
-
-/** @type {string | null} */
-let _loadedUrl = null;
 
 /** @type {Promise<THREE.Group> | null} */
 let _loadPromise = null;
 
 /** @type {boolean} */
 let _partLayoutLogged = false;
-
-/** @type {boolean} */
-let _casterSourceHierarchyLogged = false;
-
-/** Matches Tripo segmented mesh names (`tripo_part_0` … `tripo_part_23`). */
-const RAVE_GLTF_TRIPO_PART_RE = /^tripo_part_\d+$/;
-
-/**
- * Detects cartrave4 vs legacy layout from loaded URL + authored mesh names.
- * Primary cartrave4-draco always uses cartrave4 roles; legacy Draco URLs stay legacy.
- *
- * @param {THREE.Object3D} scene
- * @param {string | null | undefined} [loadedUrl]
- * @returns {RaveGltfLayoutId}
- */
-function detectRaveGltfLayout(scene, loadedUrl = null) {
-  if (/cartrave4-draco\.glb(\?|#|$)/i.test(loadedUrl) || loadedUrl === RAVE_GLTF_PATH) {
-    return "cartrave4";
-  }
-  if (/cart-clash-base-draco\.glb(\?|#|$)/i.test(loadedUrl) || loadedUrl === RAVE_GLTF_PATH_DRACO) {
-    return "legacy";
-  }
-
-  let hasTripoPart = false;
-  scene.traverse((child) => {
-    if (RAVE_GLTF_TRIPO_PART_RE.test(child.name || "")) hasTripoPart = true;
-  });
-  return hasTripoPart ? "cartrave4" : "legacy";
-}
-
-/** @returns {Readonly<Record<string, RaveGltfPartRole>>} */
-function getRaveGltfPartRoles() {
-  return _sourceLayout === "cartrave4" ? RAVE_GLTF_PART_ROLES_V4 : RAVE_GLTF_PART_ROLES_LEGACY;
-}
-
-/**
- * Logs the authored GLTF hierarchy for caster corners (dev aid).
- *
- * @param {THREE.Object3D} scene
- */
-function logRaveGltfCasterSourceHierarchy(scene) {
-  if (!import.meta.env?.DEV || _casterSourceHierarchyLogged) return;
-  _casterSourceHierarchyLogged = true;
-
-  const layout = _sourceLayout || detectRaveGltfLayout(scene, _loadedUrl);
-  const lines = [
-    `[cartRaveGltf] Source GLTF layout=${layout} url=${_loadedUrl ?? "?"} caster hierarchy:`,
-    "  ParentNode",
-  ];
-
-  if (layout === "cartrave4") {
-    for (const group of RAVE_GLTF_V4_FORK_GROUPS) {
-      lines.push(
-        `  caster ${group.id} (${group.label}): hub=${group.swivelHub} wheel=${group.wheel} fork=[${group.forkParts.join(", ")}]`,
-      );
-    }
-    lines.push("  face: mouth 7 + SunglassesVisor; static: frame supports tripo_part_15,16 + handle 10");
-  } else {
-    lines.push("  legacy monolithic corners: tripo_part_0,3,4,5 (swivel only)");
-  }
-  console.debug(lines.join("\n"));
-}
 
 /**
  * Shortest-path delta from `center` to `heading` (rad), in (-π, π].
@@ -1359,28 +1260,6 @@ function getRaveGltfCasterSteerPivot(caster) {
 }
 
 /**
- * Removes legacy nested kingpin groups from carts built before the single-pivot layout.
- *
- * @param {RaveGltfCasterRuntime} caster
- */
-function collapseRaveGltfLegacyKingpinPivot(caster) {
-  const legacy = caster.kingpinPivot
-    ?? caster.swivelPivot.getObjectByName(`RaveGltfKingpinPivot_${caster.id}`);
-  if (!legacy || legacy === caster.swivelPivot) {
-    caster.kingpinPivot = null;
-    return;
-  }
-
-  const children = [...legacy.children];
-  for (const child of children) {
-    legacy.remove(child);
-    caster.swivelPivot.add(child);
-  }
-  caster.swivelPivot.remove(legacy);
-  caster.kingpinPivot = null;
-}
-
-/**
  * Places steer pivot at basket stance + offsets and re-rigid-bodies fork / hub / wheel.
  *
  * @param {RaveGltfCasterRuntime} caster
@@ -1404,8 +1283,6 @@ function layoutRaveGltfCasterAssembly(
   stanceZ,
   modelRoot,
 ) {
-  collapseRaveGltfLegacyKingpinPivot(caster);
-
   caster.swivelPivot.position.copy(steerPivot);
   caster.swivelPivot.rotation.set(0, 0, 0);
   caster.hubLocalX = stanceX * raveGltfTuning.scale;
@@ -1604,9 +1481,8 @@ function classifyCartrave4AnimRole(meshName, hintedRole, bounds) {
  * @returns {RaveGltfPartRole}
  */
 function resolveRaveGltfPartRole(object) {
-  const roles = getRaveGltfPartRoles();
   const meshName = object.name || "";
-  let hintedRole = roles[meshName];
+  let hintedRole = RAVE_GLTF_PART_ROLES_V4[meshName];
 
   if (!hintedRole) {
     const obj = /** @type {any} */ (object);
@@ -1617,13 +1493,11 @@ function resolveRaveGltfPartRole(object) {
     const match = /tripo_part_(\d+)/.exec(meshName) || /tripo_part_(\d+)/.exec(matName);
     if (match) {
       const key = `tripo_part_${match[1]}`;
-      hintedRole = roles[key];
+      hintedRole = RAVE_GLTF_PART_ROLES_V4[key];
     }
   }
 
   if (!hintedRole) return "unknown";
-
-  if (_sourceLayout !== "cartrave4") return hintedRole;
 
   const bounds = computeRaveGltfMeshBounds(object);
   return classifyCartrave4AnimRole(meshName, hintedRole, bounds);
@@ -1639,7 +1513,7 @@ function logRaveGltfPartRoleAssignments(model) {
   _partLayoutLogged = true;
 
   /** @type {string[]} */
-  const lines = [`[cartRaveGltf] Part roles (layout=${_sourceLayout}):`];
+  const lines = ["[cartRaveGltf] cartrave4 part roles:"];
 
   model.traverse((child) => {
     const c = /** @type {any} */ (child);
@@ -1652,12 +1526,10 @@ function logRaveGltfPartRoleAssignments(model) {
     lines.push(`  ${child.name || "(unnamed)"} → ${role}${boundsTag}`);
   });
 
-  if (_sourceLayout === "cartrave4") {
-    for (const group of RAVE_GLTF_V4_FORK_GROUPS) {
-      lines.push(
-        `  caster ${group.id} (${group.label}): hub=${group.swivelHub} wheel=${group.wheel} fork=[${group.forkParts.join(", ")}]`,
-      );
-    }
+  for (const group of RAVE_GLTF_V4_FORK_GROUPS) {
+    lines.push(
+      `  caster ${group.id} (${group.label}): hub=${group.swivelHub} wheel=${group.wheel} fork=[${group.forkParts.join(", ")}]`,
+    );
   }
 
   console.debug(lines.join("\n"));
@@ -2086,30 +1958,6 @@ function detectRaveGltfWheelRollAxis(geometry) {
 }
 
 /**
- * Wraps one mesh in a pivot group at its authored transform so axis rotation is stable.
- *
- * @param {THREE.Mesh} mesh
- * @param {THREE.Object3D} parent
- * @param {string} pivotName
- * @returns {THREE.Group}
- */
-function wrapRaveGltfAnimPivot(mesh, parent, pivotName) {
-  const pivot = new THREE.Group();
-  pivot.name = pivotName;
-  pivot.position.copy(mesh.position);
-  pivot.quaternion.copy(mesh.quaternion);
-  pivot.scale.copy(mesh.scale);
-
-  parent.remove(mesh);
-  mesh.position.set(0, 0, 0);
-  mesh.quaternion.identity();
-  mesh.scale.set(1, 1, 1);
-  pivot.add(mesh);
-  parent.add(pivot);
-  return pivot;
-}
-
-/**
  * Builds one caster corner: basket-side swivel pivot, fork legs + connector + rolling wheel.
  *
  * @param {RaveGltfForkGroupDef} group
@@ -2184,7 +2032,6 @@ function buildRaveGltfCasterCorner(group, meshByName, cartRoot, modelRoot, bodyM
     id: group.id,
     axle: group.label.startsWith("front") ? "front" : "rear",
     swivelPivot,
-    kingpinPivot: null,
     rollPivot,
     authoredForkYaw,
     hubLocalX: stanceX * raveGltfTuning.scale,
@@ -2355,7 +2202,7 @@ export function reapplyRaveGltfCartTuning(cartRoot) {
   }
 
   const data = cartRoot.userData.cartVisual;
-  if (!data?.casters?.length || _sourceLayout !== "cartrave4") return;
+  if (!data?.casters?.length) return;
 
   const bodyMesh = cartRoot.getObjectByName("CartFrame") ?? model.getObjectByName("CartFrame");
   /** @type {Map<string, THREE.Mesh>} */
@@ -2560,12 +2407,8 @@ function groupRaveGltfFaceAssembly(model) {
 function bindRaveGltfCartParts(root) {
   const model = root.getObjectByName("RaveGltfModel") || root;
 
-  if (_sourceLayout === "cartrave4") {
-    groupRaveGltfFaceAssembly(model);
-  }
+  groupRaveGltfFaceAssembly(model);
 
-  /** @type {THREE.Mesh[]} */
-  const animMeshes = [];
   /** @type {Map<string, THREE.Mesh>} */
   const meshByName = new Map();
 
@@ -2586,8 +2429,6 @@ function bindRaveGltfCartParts(root) {
     } else if (role === "face" || role === "smile") {
       // * isFace keeps theme tinting off the smile too (cartThemes skips isFace parts).
       child.userData.isFace = true;
-    } else if (role === "wheel" || role === "fork") {
-      animMeshes.push(/** @type {THREE.Mesh} */ (child));
     }
   });
 
@@ -2604,52 +2445,29 @@ function bindRaveGltfCartParts(root) {
   /** @type {RaveGltfCasterRuntime[]} */
   const casters = [];
   let wheelRadius = RAVE_GLTF_WHEEL_RADIUS_FALLBACK * raveGltfTuning.scale;
-  const wheelRollAxis =
-    _sourceLayout === "cartrave4" ? RAVE_GLTF_WHEEL_ROLL_AXIS : RAVE_GLTF_WHEEL_ROLL_AXIS_LEGACY;
-  const legacySwivelOnly = _sourceLayout === "legacy";
 
-  if (_sourceLayout === "cartrave4") {
-    const model = root.getObjectByName("RaveGltfModel") || root;
-    const bodyMesh = meshByName.get("CartFrame") ?? meshByName.get(RAVE_GLTF_FRAME_MESH);
+  const bodyMesh = meshByName.get("CartFrame") ?? meshByName.get(RAVE_GLTF_FRAME_MESH);
 
-    for (const group of RAVE_GLTF_V4_FORK_GROUPS) {
-      const caster = buildRaveGltfCasterCorner(group, meshByName, root, model, bodyMesh);
-      if (!caster) continue;
+  for (const group of RAVE_GLTF_V4_FORK_GROUPS) {
+    const caster = buildRaveGltfCasterCorner(group, meshByName, root, model, bodyMesh);
+    if (!caster) continue;
 
-      casters.push(caster);
-      forkPivots.push(/** @type {THREE.Group} */ (getRaveGltfCasterSteerPivot(caster)));
-      if (caster.rollPivot) wheelPivots.push(caster.rollPivot);
-      wheelRadius = Math.max(caster.wheelRadius, wheelRadius);
+    casters.push(caster);
+    forkPivots.push(/** @type {THREE.Group} */ (getRaveGltfCasterSteerPivot(caster)));
+    if (caster.rollPivot) wheelPivots.push(caster.rollPivot);
+    wheelRadius = Math.max(caster.wheelRadius, wheelRadius);
 
-      if (import.meta.env?.DEV) {
-        caster.swivelPivot.getWorldPosition(_worldPosScratch);
-        const groupOffset = RAVE_GLTF_CASTER_SWIVEL_GROUP_OFFSETS[caster.id] ?? 0;
-        console.debug(
-          `[cartRaveGltf] caster ${caster.id} (${group.label}) bound: ` +
-            `authoredForkYaw=${caster.authoredForkYaw.toFixed(3)} ` +
-            `smoothedHeading=${caster.smoothedHeading.toFixed(3)} ` +
-            `groupOffset=${groupOffset.toFixed(3)} ` +
-            `anchor=(${caster.hubLocalX.toFixed(3)}, ${caster.hubLocalZ.toFixed(3)}) ` +
-            `pivotWorld=(${_worldPosScratch.x.toFixed(3)}, ${_worldPosScratch.y.toFixed(3)}, ${_worldPosScratch.z.toFixed(3)}) ` +
-            `radius=${caster.wheelRadius.toFixed(3)}`,
-        );
-      }
-    }
-  } else {
-    for (const mesh of animMeshes) {
-      const parent = mesh.parent;
-      if (!parent) continue;
-
-      const role = mesh.userData.raveGltfPartRole;
-      if (role === "fork" || legacySwivelOnly) {
-        forkPivots.push(wrapRaveGltfAnimPivot(mesh, parent, `RaveGltfForkPivot_${mesh.name}`));
-        continue;
-      }
-
-      wheelPivots.push(wrapRaveGltfAnimPivot(mesh, parent, `RaveGltfWheelPivot_${mesh.name}`));
-      wheelRadius = Math.max(
-        estimateRaveGltfWheelRadius(mesh.geometry) * raveGltfTuning.scale,
-        wheelRadius,
+    if (import.meta.env?.DEV) {
+      caster.swivelPivot.getWorldPosition(_worldPosScratch);
+      const groupOffset = RAVE_GLTF_CASTER_SWIVEL_GROUP_OFFSETS[caster.id] ?? 0;
+      console.debug(
+        `[cartRaveGltf] caster ${caster.id} (${group.label}) bound: ` +
+          `authoredForkYaw=${caster.authoredForkYaw.toFixed(3)} ` +
+          `smoothedHeading=${caster.smoothedHeading.toFixed(3)} ` +
+          `groupOffset=${groupOffset.toFixed(3)} ` +
+          `anchor=(${caster.hubLocalX.toFixed(3)}, ${caster.hubLocalZ.toFixed(3)}) ` +
+          `pivotWorld=(${_worldPosScratch.x.toFixed(3)}, ${_worldPosScratch.y.toFixed(3)}, ${_worldPosScratch.z.toFixed(3)}) ` +
+          `radius=${caster.wheelRadius.toFixed(3)}`,
       );
     }
   }
@@ -2660,29 +2478,19 @@ function bindRaveGltfCartParts(root) {
     forkPivots,
     wheelPivots,
     wheelRadius,
-    wheelRollAxis,
-    wheelRollEnabled: !legacySwivelOnly,
+    wheelRollAxis: RAVE_GLTF_WHEEL_ROLL_AXIS,
+    wheelRollEnabled: true,
   };
 
   if (import.meta.env?.DEV) {
     console.debug(
-      `[cartRaveGltf] Anim pivots: ${casters.length || wheelPivots.length} casters, ` +
-        `radius≈${wheelRadius.toFixed(3)}, defaultRollAxis=${wheelRollAxis}`,
+      `[cartRaveGltf] Anim pivots: ${casters.length} casters, ` +
+        `radius≈${wheelRadius.toFixed(3)}, defaultRollAxis=${RAVE_GLTF_WHEEL_ROLL_AXIS}`,
     );
     for (const caster of casters) {
       console.debug(
         `  caster ${caster.id} rollAxis=${caster.wheelRollAxis} parts hub+wheel independent`,
       );
-    }
-    for (const pivot of wheelPivots) {
-      if (casters.some((c) => c.rollPivot === pivot)) continue;
-      const mesh = pivot.children[0];
-      const axis = pivot.userData.wheelRollAxis || wheelRollAxis;
-      console.debug(`  wheel pivot ← ${mesh?.name || "?"} rollAxis=${axis}`);
-    }
-    for (const pivot of forkPivots) {
-      if (casters.some((c) => c.swivelPivot === pivot || c.kingpinPivot === pivot)) continue;
-      console.debug(`  fork pivot ← ${pivot.name}`);
     }
   }
 }
@@ -2863,39 +2671,6 @@ async function integrateOnePieceSunglasses(sourceScene) {
   }
 }
 
-/** @returns {Promise<{ scene: THREE.Group, url: string }>} */
-async function loadRaveGltfSourceScene() {
-  /** @type {Error | null} */
-  let lastError = null;
-
-  // * Runtime ships DRACO only (~1.1 MB combined). Uncompressed masters stay in art/models/.
-  // * publicUrl(): Glitch CDN nests the build — root-absolute /models/* 403s there.
-  try {
-    const url = raveGltfUrl();
-    const scene = await loadRaveGltfFromUrl(url);
-    return { scene, url };
-  } catch (err) {
-    lastError = err instanceof Error ? err : new Error(String(err));
-    console.warn(
-      `[cartRaveGltf] Primary DRACO unavailable (${RAVE_GLTF_PATH}), trying legacy DRACO.`,
-      lastError.message,
-    );
-  }
-
-  try {
-    const url = raveGltfUrlDraco();
-    const scene = await loadRaveGltfFromUrl(url);
-    console.warn(
-      `[cartRaveGltf] Fell back to Draco-compressed legacy GLTF (${RAVE_GLTF_PATH_DRACO}).`,
-    );
-    return { scene, url };
-  } catch (err) {
-    lastError = err instanceof Error ? err : new Error(String(err));
-  }
-
-  throw lastError ?? new Error("[cartRaveGltf] Failed to load rave GLTF (DRACO tiers only).");
-}
-
 /** @returns {boolean} */
 export function isRaveGltfSourceReady() {
   return _sourceScene !== null;
@@ -2903,38 +2678,18 @@ export function isRaveGltfSourceReady() {
 
 /** @returns {Promise<THREE.Group>} */
 export function prefetchRaveGltf() {
-  return ensureRaveGltfSource();
-}
-
-/** @returns {Promise<THREE.Group>} */
-function ensureRaveGltfSource() {
   if (_sourceScene) return Promise.resolve(_sourceScene);
   if (_loadPromise) return _loadPromise;
 
-  _loadPromise = loadRaveGltfSourceScene()
-    .then(async ({ scene, url }) => {
+  const url = publicUrl(RAVE_GLTF_PATH);
+  _loadPromise = loadRaveGltfFromUrl(url)
+    .then(async (scene) => {
       scene.name = scene.name || "RaveCartGltfSource";
-      _loadedUrl = url;
-      _sourceLayout = detectRaveGltfLayout(scene, url);
-
-      // * One-piece sunglasses swap (cartrave4 only). Failure is non-fatal: the
-      // * segmented face parts stay in place and every downstream path still works.
-      if (_sourceLayout === "cartrave4") {
-        prepareCartFaceGeometry(scene);
-        try {
-          await integrateOnePieceSunglasses(scene);
-        } catch (err) {
-          console.warn(
-            "[cartRaveGltf] One-piece sunglasses unavailable — keeping segmented parts:",
-            err,
-          );
-        }
-      }
-
-      if (!/cartrave4-draco\.glb(\?|#|$)/i.test(url)) {
-        console.warn(
-          `[cartRaveGltf] Using fallback GLTF (${url}) instead of primary ${RAVE_GLTF_PATH}.`,
-        );
+      prepareCartFaceGeometry(scene);
+      try {
+        await integrateOnePieceSunglasses(scene);
+      } catch (err) {
+        console.warn("[cartRaveGltf] One-piece sunglasses unavailable:", err);
       }
 
       if (import.meta.env?.DEV) {
@@ -2944,12 +2699,11 @@ function ensureRaveGltfSource() {
           if (c.isMesh) names.push(c.name || "(unnamed mesh)");
         });
         console.debug(
-          `[cartRaveGltf] Loaded ${url} layout=${_sourceLayout} — meshes: ${names.join(", ") || "(none)"}`,
+          `[cartRaveGltf] Loaded ${url} — meshes: ${names.join(", ") || "(none)"}`,
         );
       }
 
       _sourceScene = scene;
-      logRaveGltfCasterSourceHierarchy(scene);
       return scene;
     })
     .catch((err) => {
@@ -3463,18 +3217,6 @@ export function resetRaveGltfCartVisualState(root) {
       caster.wheelRollAxis || rollAxis,
       RAVE_GLTF_WHEEL_AXIS_CORRECTION,
     );
-  }
-
-  for (const pivot of data.forkPivots || []) {
-    if ((data.casters || []).some((c) => c.swivelPivot === pivot || c.kingpinPivot === pivot)) continue;
-    setObjectAxisRotation(pivot, RAVE_GLTF_CASTER_SWIVEL_AXIS, RAVE_GLTF_CASTER_SWIVEL_REST_YAW);
-  }
-
-  for (const pivot of data.wheelPivots || []) {
-    if ((data.casters || []).some((c) => c.rollPivot === pivot)) continue;
-    pivot.userData.wheelRoll = 0;
-    const axis = pivot.userData.wheelRollAxis || rollAxis;
-    setObjectAxisRotation(pivot, axis, RAVE_GLTF_WHEEL_AXIS_CORRECTION);
   }
 }
 

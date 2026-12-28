@@ -1,5 +1,5 @@
 // directiveEngine.test.js — Living Store directive engine: per-round slot scheduling,
-// CONFIG override apply/restore, quiet-finale + Sudden Death rails, remote apply, and
+// temporary modifiers, quiet-finale + Sudden Death rails, remote apply, and
 // the scoring hooks (Double Bag multiplier, Spill Bonus awards).
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -11,11 +11,22 @@ import {
   updateDirectiveEngine,
   applyRemoteDirective,
   clearDirectiveOnHostMigration,
+  clearActiveDirective,
+  forceDirectiveForTest,
   getActiveDirective,
   getDirectiveKoRewardMultiplier,
   onHostSpill,
   shiftDirectiveTimersBy,
 } from "../../src/directives/directiveEngine.js";
+import {
+  getDirectiveMultiplier,
+  getEffectiveRammingStrength, getEffectiveBoostChargeTimeMs, getEffectiveBoostCooldownMs,
+  getEffectiveBoostCooldownSec, getEffectiveMaxSpeed, getEffectiveAccel, getEffectiveBoostedMaxSpeed,
+} from "../../src/directives/directiveModifiers.js";
+import { startRamBoost } from "../../src/physics/boost.js";
+import { cruiseSpeed } from "../../src/bots/cartPrediction.js";
+import { settings, recordModifiers } from "../../scripts/replay/play.mjs";
+import { DIRECTIVES } from "../../src/directives/directives.js";
 
 const { getRoundClockNowMs } = roundClock;
 
@@ -88,7 +99,7 @@ describe("slot scheduling", () => {
     expect(calls.announce.some(([id]) => id.startsWith("directive_"))).toBe(true);
   });
 
-  it("restores CONFIG values after the window expires", () => {
+  it("leaves CONFIG untouched through expiry", () => {
     const baseline = {
       ramStrength: CONFIG.ramming.strength,
       maxSpeed: CONFIG.driving.maxSpeed,
@@ -250,18 +261,89 @@ describe("pause compensation (FIX-DIRPAUSE)", () => {
   });
 });
 
+describe("live tuning and replay recording", () => {
+  it("registers each authored override exactly once for recording and playback", () => {
+    const paths = new Set();
+    for (const directive of Object.values(DIRECTIVES)) {
+      forceDirectiveForTest(directive.id);
+      for (const { path, mul } of directive.overrides ?? []) {
+        expect(paths.has(path)).toBe(false);
+        paths.add(path);
+        expect(getDirectiveMultiplier(path)).toBe(mul);
+      }
+    }
+    clearActiveDirective();
+    for (const path of paths) expect(getDirectiveMultiplier(path)).toBe(1);
+  });
+
+  it("keeps the authored tape order and replaces every factor when switching windows", () => {
+    const config = settings();
+    const rb = CONFIG.cart.ramBoost;
+    const before = config.map(({ base }) => base);
+    const live = () => config.map(({ obj, key }) => obj[key]);
+    const cruise = cruiseSpeed(false);
+    const boost = cruiseSpeed(true);
+
+    forceDirectiveForTest("flash_sale");
+    expect(live()).toEqual(before);
+    expect(recordModifiers(config)).toEqual([1.5, null, null, null, null, null, null]);
+    expect(getEffectiveRammingStrength()).toBe(CONFIG.ramming.strength * 1.5);
+
+    forceDirectiveForTest("express_lane");
+    expect(live()).toEqual(before);
+    expect(recordModifiers(config)).toEqual([null, 0.5, 0.55, 0.5, null, null, null]);
+    expect(getEffectiveRammingStrength()).toBe(CONFIG.ramming.strength);
+    expect(getEffectiveBoostChargeTimeMs()).toBe(rb.boostCharge.boostChargeTimeMs * 0.55);
+    expect(getEffectiveBoostCooldownMs()).toBe(rb.boostCharge.boostCooldownMs * 0.5);
+    expect(getEffectiveBoostCooldownSec()).toBe(rb.cooldownSec * 0.5);
+    const npc = { body: {}, lastRamBoostTimeMs: 0 };
+    expect(startRamBoost(npc, rb.cooldownSec * 500 - 1, { instant: true })).toBeUndefined();
+    expect(startRamBoost(npc, rb.cooldownSec * 500, { instant: true })).toBe("instant");
+
+    forceDirectiveForTest("rush_hour", 1000);
+    expect(live()).toEqual(before);
+    expect(recordModifiers(config)).toEqual([null, null, null, null, 1.12, 1.25, 1.08]);
+    expect(getEffectiveBoostCooldownSec()).toBe(rb.cooldownSec);
+    expect(getEffectiveBoostChargeTimeMs()).toBe(rb.boostCharge.boostChargeTimeMs);
+    expect(getEffectiveBoostCooldownMs()).toBe(rb.boostCharge.boostCooldownMs);
+    expect(getEffectiveMaxSpeed()).toBe(CONFIG.driving.maxSpeed * 1.12);
+    expect(getEffectiveAccel()).toBe(CONFIG.driving.accel * 1.25);
+    expect(getEffectiveBoostedMaxSpeed()).toBe(rb.boostedMaxSpeed * 1.08);
+    expect(cruiseSpeed(false) - cruise).toBeCloseTo(CONFIG.driving.maxSpeed * 0.12);
+    expect(cruiseSpeed(true) - boost).toBeCloseTo(rb.boostedMaxSpeed * 0.08);
+
+    updateDirectiveEngine(performance.now() + 1001);
+    expect(recordModifiers(config)).toEqual(Array(7).fill(null));
+    expect(cruiseSpeed(false)).toBe(cruise);
+    expect(cruiseSpeed(true)).toBe(boost);
+  });
+
+  it("preserves live base edits through a directive and teardown", () => {
+    const original = CONFIG.ramming.strength;
+    try {
+      forceDirectiveForTest("flash_sale");
+      CONFIG.ramming.strength = 4;
+      expect(getEffectiveRammingStrength()).toBe(6);
+      clearActiveDirective();
+      expect(CONFIG.ramming.strength).toBe(4);
+      expect(getEffectiveRammingStrength()).toBe(4);
+    } finally {
+      CONFIG.ramming.strength = original;
+    }
+  });
+});
+
 describe("safety rails", () => {
   it("restores immediately when Sudden Death starts and never fires during it", () => {
     setRound(21000);
     const now = performance.now();
     updateDirectiveEngine(now);
     updateDirectiveEngine(now);
-    expect(getActiveDirective()).not.toBeNull();
-
+    forceDirectiveForTest("flash_sale");
+    expect(getEffectiveRammingStrength()).toBe(CONFIG.ramming.strength * 1.5);
     gameStore.setState({ isSuddenDeath: true });
-    updateDirectiveEngine(now + 100);
     expect(getActiveDirective()).toBeNull();
-    expect(CONFIG.ramming.strength).toBe(3.15);
+    expect(getEffectiveRammingStrength()).toBe(CONFIG.ramming.strength);
 
     updateDirectiveEngine(now + 200);
     expect(getActiveDirective()).toBeNull();
@@ -274,9 +356,10 @@ describe("safety rails", () => {
     updateDirectiveEngine(now);
     expect(getActiveDirective()).not.toBeNull();
 
+    forceDirectiveForTest("rush_hour");
     gameStore.setState({ roundPhase: "podium" });
-    updateDirectiveEngine(now + 100);
     expect(getActiveDirective()).toBeNull();
+    expect(getEffectiveAccel()).toBe(CONFIG.driving.accel);
   });
 
   it("non-hosts never schedule fires", () => {
@@ -312,18 +395,19 @@ describe("remote apply + scoring hooks", () => {
     expect(getActiveDirective()).toBeNull();
   });
 
-  it("clearDirectiveOnHostMigration restores CONFIG and drops the active window", () => {
+  it("clearDirectiveOnHostMigration drops the modifier without editing CONFIG", () => {
     deps.isHost = false;
     setRound(30000);
     updateDirectiveEngine(performance.now());
     const baselineStrength = CONFIG.ramming.strength;
     applyRemoteDirective({ id: "flash_sale", durationMs: 10000 });
     expect(getActiveDirective()?.id).toBe("flash_sale");
-    expect(CONFIG.ramming.strength).toBeCloseTo(baselineStrength * 1.5, 5);
+    expect(CONFIG.ramming.strength).toBe(baselineStrength);
+    expect(getEffectiveRammingStrength()).toBe(baselineStrength * 1.5);
 
     clearDirectiveOnHostMigration();
     expect(getActiveDirective()).toBeNull();
-    expect(CONFIG.ramming.strength).toBeCloseTo(baselineStrength, 5);
+    expect(getEffectiveRammingStrength()).toBe(baselineStrength);
     // * Idempotent.
     clearDirectiveOnHostMigration();
     expect(getActiveDirective()).toBeNull();

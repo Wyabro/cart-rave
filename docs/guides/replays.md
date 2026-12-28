@@ -31,6 +31,8 @@ Format 5 stores the round clock and contacts the checkout belts read, sudden dea
 
 Format 6 also records each spill collider's restitution (bounce). The player accepts formats 1–6. Files recorded before format 6 can diverge when themed items bounced differently from the pool default. The reader never guesses missing values.
 
+The recorder saves active Living Store multipliers in the existing `modifiers` array. Playback applies them to the live tuning values and clears them on exit. Use a real-time recording to exercise directive scheduling. The `--fast` loop skips the visual update that schedules directives.
+
 ## C. Play and compare
 
     npm run replay:verify -- .diag-captures/solo.ccr

@@ -83,7 +83,6 @@ Structural / product items after Ship. Full IDs: [BACKLOG.md § Tech Debt](./BAC
 | Deeper server-authoritative logic | TRUST-1 | **Cut 08-17.** New ID if pulled later. |
 | Persistent leaderboard | LEADERBOARD-1 | **Cut 08-17.** New ID if pulled later. |
 | Carve `main.js` composition seam | MAIN-1 | Prerequisite for BUNDLE-1 |
-| Directive modifiers without mutating CONFIG | DIR-1 | |
 | Collapse gameState / gameStore | STORE-1 | ✅ closed 08-12 — facade deleted; commands live on `stores/gameStore.js` |
 | Domain / Worker cutover | BRAND-1 | Deliberate ceremony — [brand.md](../brand.md) |
 
@@ -93,7 +92,6 @@ Structural / product items after Ship. Full IDs: [BACKLOG.md § Tech Debt](./BAC
 
 - WebGPU compute for targeted VFX — after mobile perf; no physics rewrite.
 - MAIN-1 → BUNDLE-1 menu/game code-split.
-- GLTF-1 drop legacy cart layout.
 - TS-1 TypeScript on hot paths.
 - Clutch slow-mo; death-cam follow-killer revisit.
 

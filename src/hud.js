@@ -2,6 +2,10 @@ import { showStamp, stopStamp } from "./ui/hudStamp.js";
 import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
+import {
+  getEffectiveBoostChargeTimeMs,
+  getEffectiveBoostCooldownMs,
+} from "./directives/directiveModifiers.js";
 import { poweredExitReady, powerRamWindow } from "./physics/boost.js";
 import { cargoFillLevelFor } from "./physics/spill.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
@@ -3053,7 +3057,7 @@ function updateBoostWidget(roundState) {
   if (show) {
     const now = performance.now();
     if (cart.isChargingBoost) {
-      const chargeMs = cfg.boostChargeTimeMs || 1500;
+      const chargeMs = getEffectiveBoostChargeTimeMs(cfg.boostChargeTimeMs || 1500);
       const t = clamp((now - (cart.boostChargeStartedAtMs ?? now)) / chargeMs, 0, 1);
       powered = !!cart.driftEnabled && poweredExitReady(cart, t, now);
       fillPct = t * 100;
@@ -3066,7 +3070,7 @@ function updateBoostWidget(roundState) {
       fillPct = clamp((end - now) / (duration > 0 ? duration : CONFIG.cart.ramBoost.durationSec * 1500), 0, 1) * 100;
       state = "active";
     } else if (cart.boostCooldownUntilMs && now < cart.boostCooldownUntilMs) {
-      const cooldownMs = cfg.boostCooldownMs || 1000;
+      const cooldownMs = getEffectiveBoostCooldownMs(cfg.boostCooldownMs || 1000);
       fillPct = clamp(1 - (cart.boostCooldownUntilMs - now) / cooldownMs, 0, 1) * 100;
       state = "cooldown";
     }

@@ -1,5 +1,6 @@
 import { createRamStudy } from "./ram-study.mjs";
 import { DIRECTIVES } from "../../src/directives/directives.js";
+import { getDirectiveMultiplier, setDirectiveModifiers } from "../../src/directives/directiveModifiers.js";
 import { CONFIG } from "../../src/config.js";
 import { stripLifeCargo } from "../../src/physics/spill.js";
 import { gameStore, getRoundState, setRoundScores, setSuddenDeath } from "../../src/stores/gameStore.js";
@@ -21,15 +22,23 @@ export function settings() {
       const keys = path.split(".");
       const key = keys.pop();
       const obj = keys.reduce((o, k) => o[k], CONFIG);
-      return { obj, key, base: obj[key] };
+      return { path, obj, key, base: obj[key], mul: getDirectiveMultiplier(path) };
     });
 }
 
+// Preserve the existing tape order and include any live tuning relative to
+// the start of the recording, even though directives no longer edit CONFIG.
+export function recordModifiers(config) {
+  return config.map(({ path, obj, key, base }) => {
+    const factor = getDirectiveMultiplier(path);
+    const ratio = obj[key] === base ? factor : obj[key] * factor / base;
+    return ratio === 1 ? null : ratio;
+  });
+}
+
 function prepareFrame(f, world, carts, bySlot, config, awards) {
-  if (f.modifiers)
-    config.forEach(
-      ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
-    );
+  for (let i = 0; i < config.length; i++) config[i].mul = f.modifiers?.[i] ?? 1;
+  setDirectiveModifiers(config);
   function apply([slot, name, params, kind]) {
     if (kind === "shape") {
       if (!colliderMethods.includes(name)) throw Error("Unexpected collider operation");
@@ -99,7 +108,8 @@ export function play(run, args, t, api, ai) {
   const bySlot = new Map(carts.map((c) => [c.slotIndex, c]));
   const localCart = bySlot.get(t.local);
   const npcs = t.npcs.map((id) => bySlot.get(id));
-  const config = settings();
+  const original = settings();
+  const config = original.map(({ path }) => ({ path, mul: 1 }));
   const awards = missingAwards(t, SPILL_BONUS);
   const prepare = (...args) => prepareFrame(...args, awards);
   const study = globalThis.replayRequest?.ramStudy ? createRamStudy(t, run, prepare, config) : null;
@@ -189,7 +199,7 @@ export function play(run, args, t, api, ai) {
   } finally {
     gameStore.getState().setRoundStartedAtMs(liveStartedAtMs);
     setSuddenDeath(false);
-    for (const { obj, key, base } of config) obj[key] = base;
+    setDirectiveModifiers(original);
     eventQueue.free();
     world.free();
   }

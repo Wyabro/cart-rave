@@ -118,6 +118,9 @@ vi.mock("../../src/camera.js", () => ({
 import { setComposerBypassActive } from "../../src/scene.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
+import { setContactShadowHazards, wheelSurfaceY } from "../../src/contactShadows.js";
+import * as levels from "../../src/levels/index.js";
+import * as loading from "../../src/ui/loadingScreen.js";
 import { initMenuAttract, setMenuAttractCovered, startMenuAttract, stopMenuAttract } from "../../src/ui/menuAttract.js";
 
 function makeOrchestration({ menuVisible = false, compilePipelines } = {}) {
@@ -183,6 +186,28 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("forgets the disposed shadow surface before yielding even if the next build fails", async () => {
+    const { api } = makeOrchestration();
+    const floors = [];
+    vi.spyOn(loading, "yieldForPaint").mockImplementationOnce(async () => {
+      floors.push(wheelSurfaceY(12, 0));
+    });
+    vi.spyOn(levels, "loadLevel").mockImplementationOnce(async () => {
+      floors.push(wheelSurfaceY(12, 0));
+      throw new Error("arena build failed");
+    });
+    const ringFloor = wheelSurfaceY(12, 0);
+    setContactShadowHazards({ isOnSurface: () => true, sampleFloorY: () => 33 });
+    try {
+      expect(wheelSurfaceY(12, 0)).toBe(33);
+      await expect(api.commitLevelLoad("classicRecord", {})).rejects.toThrow("arena build failed");
+      expect(floors).toEqual([ringFloor, ringFloor]);
+      expect(wheelSurfaceY(12, 0)).toBe(ringFloor);
+    } finally {
+      setContactShadowHazards(null);
+    }
   });
 
   it.each(["classicStageGear", "classicStageGearFallback"])("warms off-camera %s only during the hidden Ultra draws", async name => {

@@ -110,17 +110,6 @@ function dampTo(current, target, dtSec, tauSec) {
 }
 
 /**
- * @returns {boolean}
- */
-function prefersReducedMotion() {
-  try {
-    return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Centers the cart footprint on the origin with wheel bottoms at y = 0.
  *
  * @param {THREE.Group} root
@@ -225,6 +214,7 @@ export class CartPreview {
     this._tireShadows = [];
     this._uniform = "";
     this._rig = null;
+    this._motionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
     /** @type {LockerCamera | null} Owns the view and the cart's turn in Customize. */
     this.view = null;
     /** @type {{ hex: number, tiles: ReturnType<typeof renderPatternSamples> } | null} */
@@ -342,7 +332,8 @@ export class CartPreview {
     this._disposed = false;
     this._ownsRenderer = true;
     this.container = container;
-    this.view = container.id === "cr-customize-cart-holder" ? new LockerCamera(prefersReducedMotion) : null;
+    this.view = container.id === "cr-customize-cart-holder"
+      ? new LockerCamera(() => this._motionQuery?.matches === true) : null;
 
     const { width, height } = this._getContentSize();
     this._createScene(width, height);
@@ -562,7 +553,7 @@ export class CartPreview {
    * @param {number} normalizedY
    */
   setPointerParallax(normalizedX, normalizedY) {
-    if (prefersReducedMotion()) {
+    if (this._motionQuery?.matches) {
       this.resetPointerParallax({ immediate: true });
       return;
     }
@@ -590,7 +581,7 @@ export class CartPreview {
 
   /** @param {number} dtSec @private */
   _advancePointerParallax(dtSec) {
-    if (prefersReducedMotion()) {
+    if (this._motionQuery?.matches) {
       this.resetPointerParallax({ immediate: true });
       return;
     }
@@ -636,7 +627,7 @@ export class CartPreview {
 
     this._zoomTransition = null;
     const canAnimate = animate
-      && !prefersReducedMotion()
+      && !this._motionQuery?.matches
       && this.cartGroup
       && this.camera
       && this.renderer
@@ -680,7 +671,7 @@ export class CartPreview {
 
     this._elevationTransition = null;
     const canAnimate = animate
-      && !prefersReducedMotion()
+      && !this._motionQuery?.matches
       && this.cartGroup
       && this.camera
       && this.renderer
@@ -773,6 +764,10 @@ export class CartPreview {
    */
   applyShowroomFeint(elapsedMs) {
     if (!this.cartGroup) return false;
+    if (this._motionQuery?.matches) {
+      this.resetShowroomFeint();
+      return false;
+    }
     const phaseMs = ((elapsedMs % SHOWROOM_FEINT_CYCLE_MS) + SHOWROOM_FEINT_CYCLE_MS) % SHOWROOM_FEINT_CYCLE_MS;
     const prepEndMs = SHOWROOM_FEINT_START_MS + SHOWROOM_FEINT_PREP_MS;
     const ramEndMs = prepEndMs + SHOWROOM_FEINT_RAM_MS;
@@ -855,6 +850,7 @@ export class CartPreview {
   /** Restores the exact hero pose and releases presentation-only wheel/caster state. */
   resetShowroomFeint() {
     if (!this.cartGroup || !this._showroomAnimating) return;
+    const hadCameraPush = this._showroomCameraPush !== 0;
     this._showroomYawOffset = 0;
     this._showroomLean = 0;
     this._showroomFeintWeight = 0;
@@ -864,6 +860,7 @@ export class CartPreview {
     this._showroomCameraPush = 0;
     this._showroomLastCameraPush = 0;
     this._showroomAnimating = false;
+    if (hadCameraPush && this._motionQuery?.matches) this._frameCartAtZoom(this._zoomMultiplier);
   }
 
   /** @param {THREE.Group} group @private */
@@ -1198,8 +1195,8 @@ export class CartPreview {
     if (!this.cartGroup || !this._gltfReady) return;
     this._clearUniform();
     if (this._uniform) {
-      this._rig = createCupActor("player", { isRave:this._usesRaveGltf, uniform:this._uniform,
-        reducedMotion:prefersReducedMotion(), tag:false });
+      // The preview loop owns idle motion so the preference can change without remounting the uniform.
+      this._rig = createCupActor("player", { isRave:this._usesRaveGltf, uniform:this._uniform, tag:false });
       this.cartGroup.add(this._rig.group);
     }
     if (replacesCargo(this._uniform)) {
@@ -1419,25 +1416,30 @@ export class CartPreview {
 
     const dt = Math.max(0, Math.min((now - this._lastFrameTime) * 0.001, 0.05));
     this._lastFrameTime = now;
+    const reduced = this._motionQuery?.matches;
 
     if (this.view) {
       this.view.update(dt);
       this._spinY = this.view.now.yaw;
       this._applySpinRotation();
-    } else if (this._autoRotate) {
+    } else if (this._autoRotate && !reduced) {
       this._spinY += ROTATION_SPEED_RAD_PER_SEC * dt;
       this._applySpinRotation();
     }
 
-    this._advanceZoomTransition(dt * 1000);
-    this._advanceElevationTransition(dt * 1000);
+    if (reduced) this.resetShowroomFeint();
+    const lensStep = reduced ? ZOOM_TRANSITION_MS : dt * 1000;
+    this._advanceZoomTransition(lensStep);
+    this._advanceElevationTransition(lensStep);
     this._advancePointerParallax(dt);
     if (this.view) {
       this._stageGroup.rotation.y = this._spinY;
       this.view.place(this.camera);
     }
-    this._rig?.update(dt, now * .001);
-    tickPreviewBasket(this.cartGroup, dt);
+    if (!reduced) {
+      this._rig?.update(dt, now * .001);
+      tickPreviewBasket(this.cartGroup, dt);
+    }
     this._updateTireShadows();
 
     if (this.renderer && this.scene && this.camera) {

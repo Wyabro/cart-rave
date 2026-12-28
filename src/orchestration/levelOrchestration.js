@@ -7,7 +7,6 @@ import { getActiveRulesetId } from "../modes/ruleset.js";
 import { prepareCartSilhouettes } from "../effects/cameraView.js";
 import { prepareContactFx } from "../effects/contactFx.js";
 // levelOrchestration.js — LevelManagerDeps impls + level-load helpers (MAIN-1 Lever C)
-// Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
 
 import * as THREE from "three";
 import { captureArenaEnvironment, syncArenaCapture, releaseArenaEnvironment } from "../graphics/arenaEnvironment.js";
@@ -1114,6 +1113,8 @@ export function createLevelOrchestration(deps) {
     spindleLight = null;
     recordLabelMat = null;
     levelHazards = null;
+    // A failed load must not leave cart shadows sampling a disposed arena.
+    setContactShadowHazards(null);
     upgradeRecordReflector = null;
     setReflectorVisible = null;
     levelApplyQualityTier = null;

@@ -2,6 +2,10 @@ import { boostHint, boostReps, isShortBurst, lessons } from "./lessons.js";
 import { showRing } from "../modeMotion.js";
 import { enabled } from "../interfaceMotion.js";
 import { CONFIG } from "../../config.js";
+import {
+  getEffectiveBoostChargeTimeMs,
+  getEffectiveBoostCooldownMs,
+} from "../../directives/directiveModifiers.js";
 import { getInputMode } from "../../input.js";
 import { updateBoostRing } from "../../touchControls.js";
 
@@ -100,7 +104,8 @@ export function guide(state, axis, player, now) {
       hint = "Circle back to the first lit gate";
     }
   }
-  const { boostChargeTimeMs, boostCooldownMs } = CONFIG.cart.ramBoost.boostCharge;
+  const boostChargeTimeMs = getEffectiveBoostChargeTimeMs();
+  const boostCooldownMs = getEffectiveBoostCooldownMs();
   const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / boostChargeTimeMs * 100)) : 0;
   const fired = player.ramBoostActiveUntilMs > now;
   const spent = fired || player.boostCooldownUntilMs > now;
