@@ -40,11 +40,11 @@ export function directManager(steady=false){
   track("chill","refrigeration",[.19,.47,1]);
   track("lift","refrigeration",[.88,1.96,1,"power2.inOut"]);
   track("rise","refrigeration",[1.23,1.76,1],[3,.32,.93]);
-  track("dolly","refrigeration",[.55,4.71,1]);
+  track("dolly","refrigeration",[.55,3.84,1]);
   // Each close-up resolves before the line ends. Leave room for the silent hold.
-  track("inspectPush","inspection",[1.02,2.87,1]);
+  track("inspectPush","inspection",[1.02,2.29,1]);
   track("under","shutter",[.96,.96,1]);
-  track("rematch","manager",[.56,1.65,1]);
+  track("rematch","manager",[.56,1.28,1]);
   track("follow","banana",[0,1.43,1,"power1.out"]);
   track("confess","organic",[.13,1.91,1]);
   track("fileDown","classified",[8.49,.64,1]);
@@ -107,9 +107,9 @@ export function directManager(steady=false){
       const d=steady?0:c.rematch;
       z=-.73+.73*c.advance;camera=[1.15-.58*d,.96-.23*d,4.46-.28*d,0,1.23,0,39];focus=[3.86-.52*d,1.29,5];
       glance=-.43*c.appraise;adjust=-.044*c.appraise+.029*c.nod;
-      pitch=-.072*c.nod;toe=steady?0:.31*c.brace;
+      pitch=-.046*c.nod;toe=steady?0:.31*c.brace;
     }else{
-      pitch=-.117*c.read-.072*c.lean;glance=.44*c.read-.55*c.lean-.54*c.turn;
+      pitch=-.086*c.read-.051*c.lean;glance=.44*c.read-.55*c.lean-.54*c.turn;
       adjust=-.038*c.read-.022*c.dismay+.022*c.turn;
       if(v<1.43){
         // Track the loose fruit to the wheel. Stop at the sticker insert.

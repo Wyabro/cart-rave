@@ -193,7 +193,7 @@ export function createLate(canvas,context={},pass=8){
     base.position.set(x,0,z);base.rotation.y=yaw;
     body.rotation.x=-(weight?.("kevin",s.t)[0]??0)-.043*s.settle;
     body.position.y=1-.044*s.settle;
-    actor.apply?.({travel:-.31*s.sink,glance:-.32*s.look,adjust:.042*s.look},
+    actor.apply?.({t:s.t,travel:-.31*s.sink,glance:-.32*s.look,adjust:.042*s.look},
       faceAt("late","kevin",s.t),visorAt("late","kevin",s.t));
     if(reflection){
       reflection.x=s.t<8?.9*s.look:0;
@@ -214,8 +214,8 @@ export function createLate(canvas,context={},pass=8){
     displays[0].visible=s.tick<.5;displays[1].visible=!displays[0].visible;
     slip.material.map.repeat.y=s.feed;slip.material.map.offset.y=1-s.feed;
     paper.scale.y=Math.max(.001,s.feed);
-    key.intensity=pass>=3?4.3-1.4*s.sink:0;
-    light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?3:0;
+    key.intensity=pass>=3?4.3-1.85*s.sink:0;
+    light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?2.65+.65*s.feed:0;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const [a,b,c,d,e,f,fov]=s.camera;

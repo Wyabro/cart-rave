@@ -84,8 +84,11 @@ export function focusMark(scene,s){
 
 // Reuse resolved depth from the color draw. No second scene traversal or depth prepass.
 export function createLens(renderer,scene){
-  // Preserve the neutral highlight roll-off used by the HDR sets.
-  if(!["opening","late","travel"].includes(scene))renderer.toneMapping=T.NeutralToneMapping;
+  // The opening meters its own sets and recorded insert in createFinish.
+  if(scene!=="opening"){
+    renderer.toneMapping=T.AgXToneMapping;
+    renderer.toneMappingExposure=scene==="nightShift"?.84:scene==="zeroTolerance"?.88:scene==="late"?1.16:1;
+  }
   let target,quad,material;
   function draw(world,camera,s,height=renderer.domElement.height){
     const mark=focusMark(scene,s)??[0,0,0];
@@ -129,9 +132,9 @@ export function createLens(renderer,scene){
             if(radius>.35){
               float weight=1.;
               vec2 dir=vec2(1.,0.);
-              for(int i=0;i<12;i++){
+              for(int i=0;i<16;i++){
                 dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-                vec2 uv=point+dir*sqrt((float(i)+.5)/12.)*pixel*radius;
+                vec2 uv=point+dir*sqrt((float(i)+.5)/16.)*pixel*radius;
                 // Reject sharp foreground samples across a background silhouette.
                 float w=smoothstep(.72,.94,distanceAt(uv)/d);
                 color+=texture2D(picture,uv).rgb*w;
@@ -144,13 +147,16 @@ export function createLens(renderer,scene){
               vec2 axis=vec2(1.,0.);
               for(int j=0;j<10;j++){
                 axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
-                vec3 tap=texture2D(picture,point+axis*pixel*(2.+float(j)*1.17)).rgb;
-                halo+=tap*smoothstep(.72,.99,dot(tap,vec3(.25,.65,.10)));
+                vec3 tap=texture2D(picture,point+axis*vec2(2.6,.36)*pixel*(2.+float(j)*1.17)).rgb;
+                halo+=tap*smoothstep(.82,.99,dot(tap,vec3(.25,.65,.10)));
               }
               float edge=dot(point-.5,point-.5);
-              color=(color-.38)*1.054+.38+halo*.016;
-              color+=vec3(-.009,.003,.022)*(1.-color);
-              color*=1.-edge*.34;
+              // Cool the lower midtones without adding light to black pixels.
+              float luma=dot(color,vec3(.2126,.7152,.0722));
+              color=mix(vec3(luma),color,.91);
+              color*=mix(vec3(.91,.98,1.055),vec3(1.025,1.,.974),smoothstep(.12,.8,luma));
+              color+=halo*vec3(.009,.011,.014);
+              color*=1.-edge*.46;
             }
             gl_FragColor=vec4(color,1.);
           }`,

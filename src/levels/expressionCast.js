@@ -59,6 +59,24 @@ export function createCartContact(base,wheels){
   };
 }
 
+// The preview loader also serves the garage. Keep this finish local to the
+// performance and restore the original before the loader releases its instance.
+export function satinMouth(mesh){
+  const mouth=mesh.getObjectByName("tripo_part_7");
+  const original=mouth?.material;
+  if(!original?.isMeshStandardMaterial)return ()=>{};
+  const satin=original.clone();
+  satin.emissiveIntensity=.1;
+  satin.metalness=.34;
+  satin.roughness=.56;
+  if(satin.isMeshPhysicalMaterial)satin.clearcoat=.12;
+  mouth.material=satin;
+  return ()=>{
+    mouth.material=original;
+    satin.dispose();
+  };
+}
+
 export async function dress(id,actor,look,context,signal){
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
   if(signal.aborted)return disposePreviewCartGltf(mesh);
@@ -75,6 +93,7 @@ export async function dress(id,actor,look,context,signal){
   actor.wheels=wheels.map(({c})=>c.rollPivot).filter(Boolean);
   const contact=createCartContact(actor.base,wheels);
   const mouth=/** @type {T.Mesh|undefined} */(mesh.getObjectByName("tripo_part_7"));
+  const releaseMouth=satinMouth(mesh);
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
   const rest=visor?.position.clone();
@@ -105,9 +124,18 @@ export async function dress(id,actor,look,context,signal){
       const distance=travel+turn*c.swivelPivot.position.x;
       if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=-distance/.316;
     }
-    rig.update(0,0,"idle");
+    // Idle accessories sample scene time directly so seeks never accumulate motion.
+    rig.update(0,context.reducedMotion?0:(s.t??0),"idle");
     const weights=mouth?.morphTargetInfluences,indices=mouth?.morphTargetDictionary;
-    if(weights&&indices)for(const key in face)if(indices[key]!=null)weights[indices[key]]=face[key];
+    // Keep a sharp visor reaction on shocks, but close the jaw into a frown.
+    // Gary holds much tighter than the crew, even when his voice peaks.
+    if(weights&&indices){
+      const open=id==="gary"?.12:.24;
+      for(const key in face)if(indices[key]!=null){
+        const value=key==="hop"?face.hop*open:key==="fall"?face.fall+face.hop*(1-open):face[key];
+        weights[indices[key]]=value;
+      }
+    }
     if(visor){
       const glance=s.glance??(kevin?s.eyes:id==="wayne"?-s.wayne:0);
       visor.position.copy(rest).addScaledVector(up,(s.adjust??0)
@@ -120,6 +148,7 @@ export async function dress(id,actor,look,context,signal){
     }
   };
   actor.dispose=()=>{
+    releaseMouth();
     contact.dispose();
     for(const {c} of wheels)mesh.attach(c.swivelPivot);
     delete mesh.userData._themedBasketMountSeq;

@@ -5,7 +5,8 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { buildCupFreightElevator } from "./cupFreightElevator.js";
 import { createNightShiftRoofMaterial } from "./nightShiftMaterials.js";
 import { concreteWallMap, plaque } from "./zeroToleranceProps.js";
-import { createCartContact } from "./expressionCast.js";
+import { createCupActor } from "../carts/cupCast.js";
+import { createCartContact, satinMouth } from "./expressionCast.js";
 import { produceHardware } from "./dennisProps.js";
 import { makeRng } from "./nightShiftCityPlan.js";
 
@@ -23,7 +24,12 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
   });
   const contact = createCartContact(actor.base, wheels);
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
-  const visor = mesh.getObjectByName("SunglassesVisor");
+  const restoreMouth = satinMouth(mesh);
+  // The stage supplies the officers' antenna, lamp and detachable disguise.
+  // Fit just the campaign aviators to avoid duplicating those mechanisms.
+  const frames = createCupActor("player", { isRave: true, uniform: "aviators", tag: false });
+  mesh.add(frames.group);
+  const visor = frames.group.getObjectByName("CupEyewear");
   const rest = visor?.position.clone();
   const restAngle = visor?.quaternion.clone();
   const forward = new T.Vector3();
@@ -51,7 +57,11 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
     const weights = mouth?.morphTargetInfluences;
     const indices = mouth?.morphTargetDictionary;
     if (weights && indices) {
-      for (const key in face) if (indices[key] != null) weights[indices[key]] = face[key];
+      const tension = .82 * (face.hop ?? 0);
+      for (const key in face) if (indices[key] != null) {
+        weights[indices[key]] = key === "hop" ? .18 * face.hop
+          : key === "fall" ? Math.min(1, face.fall + tension) : face[key];
+      }
     }
     if (visor && rest) {
       const glance = s.glance ?? 0;
@@ -59,12 +69,14 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
         up,
         (s.adjust ?? 0) + 0.034 * (face.hop ?? 0) + 0.014 * (face.boost ?? 0) - 0.018 * (face.charge ?? 0) - 0.022 * (face.fall ?? 0),
       );
-      visor.position.addScaledVector(lateral, glance * 0.24);
+      visor.position.addScaledVector(lateral, glance * 0.055);
       visor.quaternion.copy(restAngle);
-      if (cant) visor.rotateOnWorldAxis(forward, cant);
+      if (cant) visor.rotateOnWorldAxis(forward, T.MathUtils.clamp(cant, -.044, .044));
     }
   };
   actor.dispose = () => {
+    frames.dispose();
+    restoreMouth();
     contact.dispose();
     for (const { c } of wheels) mesh.attach(c.swivelPivot);
     disposePreviewCartGltf(mesh);
@@ -232,14 +244,14 @@ export function buildNightRoof(kit) {
 /** Moonlight, neon and the two lights that react to security. */
 export function lightNightRoof(kit, renderer) {
   const { world, own, pass } = kit;
-  const hemi = new T.HemisphereLight(pass === 2 ? 0xffffff : 0x9ec4ff, pass === 2 ? 0x333333 : 0x1e1d34, pass === 2 ? 4.4 : 1.15);
+  const hemi = new T.HemisphereLight(pass === 2 ? 0xffffff : 0x9ec4ff, pass === 2 ? 0x333333 : 0x1e1d34, pass === 2 ? 4.4 : .3);
   world.add(hemi);
 
-  const key = new T.DirectionalLight(0xfff1d9, pass >= 3 ? 1.86 : 0);
+  const key = new T.DirectionalLight(0xffecd7, pass >= 3 ? 2.1 : 0);
   key.position.set(-5.5, 9.5, 6.5);
   world.add(key);
 
-  const backNeon = new T.DirectionalLight(0x4fd6ff, pass >= 3 ? 1.5 : 0);
+  const backNeon = new T.DirectionalLight(0x90ceff, pass >= 3 ? 1.7 : 0);
   backNeon.position.set(5, 4.5, -7);
   world.add(backNeon);
 
@@ -247,11 +259,11 @@ export function lightNightRoof(kit, renderer) {
   cabLight.position.set(0, 3.28, -4.3);
   world.add(cabLight);
 
-  const neonFill = new T.PointLight(0xc75cff, pass >= 3 ? 28 : 0, 12);
+  const neonFill = new T.PointLight(0xa9bdff, pass >= 3 ? 16 : 0, 12);
   neonFill.position.set(-5.5, 3.4, 2.5);
   world.add(neonFill);
 
-  const strobeLight = new T.PointLight(0xff8e1c, 0, 13);
+  const strobeLight = new T.PointLight(0xff2314, 0, 13);
   strobeLight.position.set(4.5, 3.2, -1.5);
   world.add(strobeLight);
 

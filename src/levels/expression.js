@@ -106,8 +106,8 @@ export function createExpression(canvas,context={},pass=8){
   const spill=light(0x69ebff,0,0,3.35,-5.5);
   if(pass>=3){
     world.remove(world.children.find(o=>o instanceof T.HemisphereLight));
-    world.add(new T.HemisphereLight(0xcadeff,0xcd8fa8,.64));
-    key.intensity=1.18;
+    world.add(new T.HemisphereLight(0xcadeff,0x856d74,.44));
+    key.intensity=1.34;
     light(0xffcf9d,26,-2.72,3.3,.95);
     light(0x82e3ff,36,3.1,3.65,-3.56);
     for(const z of [-3,2,6]){
@@ -147,16 +147,15 @@ export function createExpression(canvas,context={},pass=8){
     const center=samples?voiceCenter(shot,elapsed):null;
     const speaker=shot?.line?.split("_")[1]?.toLowerCase();
     const actors=actorsAt(s);
-    Object.keys(actors).forEach((id,i)=>{
+    Object.keys(actors).forEach(id=>{
       const [x,z,yaw,pitch]=actors[id];
       const {base,body,gaze}=cast[id],heard=center!==null&&speaker===id;
       const [tip,roll]=weight?weight(id,s.t):[0,0];
-      const breath=weight?Math.sin(s.t*1.9+i*1.7):0;
-      const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
+      const nod=heard&&weight?Math.min(.014,.08*loudness(samples,center,7200,24)):0;
       base.position.set(x,0,z);base.rotation.y=yaw;
-      body.rotation.x=-pitch-tip-nod-.0035*breath;
+      body.rotation.x=-pitch-tip-nod;
       body.rotation.z=roll+(id==="player"?s.tilt:id==="kevin"?s.copy:0);
-      body.position.y=1+.005*breath-(id==="wayne"&&weight ? .026*s.check : 0);
+      body.position.y=1-(id==="wayne"&&weight ? .026*s.check : 0);
       const talk=heard?Math.min(1,9*loudness(samples,center,2976,4)):0;
       cast[id].apply?.(s,faceAt("expression",id,s.t,talk),visorAt("expression",id,s.t));
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());

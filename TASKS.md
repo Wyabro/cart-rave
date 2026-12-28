@@ -4,6 +4,8 @@
 
 ## Next
 
+**CINE-CHAIN** Outcome | Unify Cold Chain with the eight passes and revise both campaign chapters. Owned files | cinematic workflow, campaign stages, acting, shots, lens, cinematic audio, tests and review tools. Invariants | Preserve dialogue, saves, gameplay and accessibility. Proof | Scene captures, seek checks, build and QA.
+
 **PW-NIGHT · Local tooling.** Outcome | [Autonomous overnight QA and morning report](docs/guides/playtest.md#overnight-run). Owned files | tools/overnight/**, tools/playtest.mjs, package.json, docs/guides/playtest.md, TASKS.md. Invariants | Isolated test build, local rooms and disposable saves, explicit visual references, unchanged game rules. Proof | 18 short cases passed in `.diag-captures/overnight/1798492540038-smoke/Review.html`. Three speed flags need review. Early cinematic skip produced an AbortError on the prior run. Keep early skip separate from normal progression. Eight-hour soak remains open.
 
 **PW-REGRESSION · Local tooling.** Outcome | [Playwright checks](docs/guides/playtest.md) for campaign saves, visuals, bot endurance and performance. Owned files | tools/playtest.mjs, package.json, docs/guides/playtest.md, TASKS.md. Invariants | Isolated browser data and explicit baseline updates. Proof | Five accelerated Chapter 1 saves, two arena comparisons, two quick matches and one full Cart Rave match on `88cc56a2`. Performance references are machine-local. Eight-hour soak remains open.

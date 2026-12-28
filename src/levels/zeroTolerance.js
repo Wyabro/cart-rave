@@ -113,22 +113,21 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
     const speech = center === null ? 0 : Math.min(1, 9*loudness(samples, center, 2400, 6));
 
-    Object.keys(poses).forEach((id, i) => {
+    Object.keys(poses).forEach(id => {
       const [x, z, yaw, pitch] = poses[id];
       const actor = cast[id];
       const heard = center !== null && speaker === id;
       const [tip, roll] = weight ? weight(id, s.t) : [0, 0];
-      const breath = weight ? Math.sin(s.t * 1.9 + i * 1.6) : 0;
-      const nod = heard && weight ? Math.min(0.034, 0.17 * loudness(samples, center, 7200, 24)) : 0;
+      const nod = heard && weight ? Math.min(0.014, 0.08 * loudness(samples, center, 7200, 24)) : 0;
       actor.base.position.set(x, 0, z);
       actor.base.rotation.y = yaw;
-      actor.body.rotation.x = -pitch - tip - nod - 0.0035 * breath;
+      actor.body.rotation.x = -pitch - tip - nod;
       // Peek round the cone on the suspension. The wheels stay planted.
       const peek = id === "greg" && weight ? s.peek + .28*s.bgPeek : 0;
-      actor.body.rotation.z = roll + .38*peek;
-      actor.body.position.x = -.65*peek;
+      actor.body.rotation.z = roll + .29*peek;
+      actor.body.position.x = -.49*peek;
       const duck = id === "greg" && weight ? .06*(1 - s.stache) - .14*s.peek : 0;
-      actor.body.position.y = 1 + .005*breath - duck;
+      actor.body.position.y = 1 - duck;
 
       // Follow the aisle, including the reverse when Kevin ducks behind the player.
       const travel = id === "greg" ? s.travel
@@ -143,7 +142,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
           : id === "player" ? -.32*(s.earlRoll - s.playerTurn)
             : id === "earl" ? .24*s.warn : 0;
       const adjust = id === "karen" ? -.052*(s.karenIn-s.crewOut) : id === "kevin" ? .058*s.gulp : 0;
-      actor.apply?.({ travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, heard ? speech : 0));
+      actor.apply?.({ t:s.t, travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, heard ? speech : 0));
       if (actor.gaze) {
         actor.gaze.setDirection(new T.Vector3(Math.sin(glance), 0, -1).normalize());
       }
@@ -156,7 +155,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
 
     // The cone follows the bumper while Greg turns, then stays put for his last peek.
     cone.position.set(s.cone[0], 0, s.cone[1]);
-    cone.rotation.z = steady ? 0 : 0.055 * Math.sin(s.retreat * Math.PI * 3) * (s.retreat > 0 && s.retreat < 1 ? 1 : 0);
+    cone.rotation.z = steady ? 0 : 0.046 * Math.sin(s.retreat * Math.PI * 3) * (1-s.retreat) * (s.retreat > 0 && s.retreat < 1 ? 1 : 0);
 
     // Searchlight sweeps the deck in Beat 1, then locks dead onto Kevin from Beat 5 onward.
     if (pass >= 3) {

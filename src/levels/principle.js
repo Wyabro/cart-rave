@@ -120,6 +120,12 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       rim.distance=5.8;
     }
     staging?.lighting?.({fill,lamp,key,back});
+    // Keep daylight on the road and the manager's animated freezer lighting.
+    // Let the practicals carry faces in the enclosed loading bays.
+    if(!road&&!manager){
+      fill.intensity*=lift?.82:.7;
+      back.intensity*=1.1;
+    }
   }
   if(pass>=5){
     const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
@@ -162,20 +168,19 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     const samples=shot?.voice?.getChannelData(0);
     const center=samples?voiceCenter(shot,elapsed):null;
     const speaker=shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]?.toLowerCase();
-    Object.keys(poses).forEach((id,i)=>{
+    Object.keys(poses).forEach(id=>{
       const [x,z,yaw,pitch,height=0]=poses[id];
       const actor=cast[id],heard=center!==null&&speaker===id;
       const [tip,roll]=weight?weight(id,s.t):[0,0];
-      const breath=weight?Math.sin(clock*1.9+i*1.7):0;
-      const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
+      const nod=heard&&weight?Math.min(.014,.08*loudness(samples,center,7200,24)):0;
       actor.base.position.set(x,height,z);actor.base.rotation.y=yaw;
-      actor.body.rotation.x=-pitch-tip-nod-.0035*breath;
+      actor.body.rotation.x=-pitch-tip-nod;
       actor.body.rotation.z=roll;
-      actor.body.position.y=1+.005*breath;
+      actor.body.position.y=1;
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
       const pose=staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0};
       const talk=heard?Math.min(1,9*loudness(samples,center,2400,6)):0;
-      actor.apply?.(pose,faceAt(title,id,clock,Math.max(talk,pose.chew??0)),visorAt(title,id,clock));
+      actor.apply?.({...pose,t:clock},faceAt(title,id,clock,Math.max(talk,pose.chew??0)),visorAt(title,id,clock));
     });
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;

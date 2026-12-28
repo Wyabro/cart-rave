@@ -4,6 +4,8 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { bindStageFace } from "../carts/cartFace.js";
 
+import { satinMouth } from "./expressionCast.js";
+
 const UP = new T.Vector3(0, 1, 0);
 
 export async function cast(look,player,dressed,signal=null) {
@@ -38,6 +40,7 @@ export async function cast(look,player,dressed,signal=null) {
   });
   mesh.updateMatrixWorld(true);
   const pose=bindStageFace(mesh);
+  const releaseMouth=satinMouth(mesh);
   return {
     mesh,
     place(parent,p,yaw,k,s,rear) {
@@ -50,8 +53,8 @@ export async function cast(look,player,dressed,signal=null) {
       base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(poseTime-20.3)/.72))):0);
       base.scale.setScalar(k);
       suspension.position.y=.62+((player?s.lift:s.photoLift)??0);
-      suspension.rotation.set(player?s.pitch:rear?-.14*s.wobble: .12*s.settle,0,
-        player?s.roll:(s.photoLean||0)+(rear?s.wobble*p[0]*.088+(late ? .21*s.late:0):0));
+      suspension.rotation.set(player?s.pitch:rear?-.075*s.wobble: .07*s.settle,0,
+        player?s.roll:(s.photoLean||0)+(rear?s.wobble*p[0]*.049+(late ? .13*s.late:0):0));
       for(const {c,home} of wheels){
         const pivot=c.swivelPivot;
         const angle=player?s.steer+s.toe*Math.sign(pivot.position.x):glance*.42;
@@ -67,6 +70,7 @@ export async function cast(look,player,dressed,signal=null) {
       for(const {c} of wheels)mesh.attach(c.swivelPivot);
       delete mesh.userData._themedBasketMountSeq;
       removeThemedBasketFromCart(mesh);
+      releaseMouth();
       badge.dispose();
       disposePreviewCartGltf(mesh);
     },

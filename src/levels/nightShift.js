@@ -105,6 +105,17 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   world.background = new T.Color(0x0b1630);
   const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
 
+  // The checkpoint lamp illuminates evidence or the inspection lane, even
+  // across reverse angles. Keep the key's shadow when the lamp cuts out.
+  spotlight.target.position.set(id === "lockdown" ? -.15 : .45, 1.1, -.85);
+  spotlight.angle = .46;
+  spotlight.castShadow = true;
+  spotlight.shadow.mapSize.set(1024, 1024);
+  spotlight.shadow.normalBias = .018;
+  spotlight.shadow.bias = -.00035;
+  own(spotlight.shadow);
+  if (id === "lockdown") strobeLight.position.set(1.4, 2.55, .45);
+
   const length = motion.length;
   const props = propNames.filter(name => name !== "barrier").map(name => {
     const prop = nightProps[name](kit, cast, id);
@@ -139,19 +150,17 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
-    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch, lift = 0, lean = 0, squash = 0, glance = 0, rear = 0]], i) => {
+    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch, lift = 0, lean = 0, squash = 0, glance = 0, rear = 0]]) => {
       const actor = cast[name], heard = center !== null && speaker === name;
       const [tip, roll] = weight ? weight(name, s.t) : [0, 0];
-      const breath = weight ? Math.sin(s.t*1.9+i*1.6) : 0;
       const nod = heard && weight ? Math.min(.034, .17*loudness(samples, center, 7200, 24)) : 0;
-      // The whole cart leaves the floor, wheels included. A wheelie turns on the back axle.
-      actor.base.position.set(x, lift+.62*Math.sin(rear), z);
+      // Only the tube crash and closing gate impart enough force to lift
+      // wheels. Ordinary startles load the suspension instead of scaling steel.
+      const impact = (id === "enhance" && s.id === "warranty") || id === "earlLoss";
+      actor.base.position.set(x, (impact ? .38*lift : 0)+.62*Math.sin(rear), z);
       actor.base.rotation.set(rear, yaw, 0, "YXZ");
-      actor.base.scale.setScalar(name === "earl" ? 1+.2*(s.swell ?? 0) : 1);
-      actor.body.rotation.set(-pitch-tip-nod-.0035*breath, 0, roll+lean);
-      actor.body.scale.set(1-.45*squash, 1+squash, 1-.25*squash);
-      // Squash down onto the wheels.
-      actor.body.position.y = 1+squash+.005*breath;
+      actor.body.rotation.set(-pitch-tip-.6*nod+.14*lift, 0, roll+.45*lean);
+      actor.body.position.y = 1+T.MathUtils.clamp(.16*squash, -.035, .012);
       const [travel, steer, turn] = wheels(name, s.t);
       const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
       if (name === "greg") s.gregSpeech = steady ? 0 : talk;
@@ -171,10 +180,9 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     for (const prop of props) prop.pose(s);
 
     const [x, y, z, a, b, d, fov] = s.camera;
-    // The searchlight follows whatever the camera cares about.
-    spotlight.target.position.set(a, .8, d);
-    spotlight.intensity = 58;
-    strobeLight.intensity = 26*s.alarm;
+    const blackout = id === "lockdown" ? s.red : 0;
+    spotlight.intensity = 61*(1-blackout);
+    strobeLight.intensity = 24*s.alarm + 18*blackout;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
     camera.aspect = shotAspect(w, h, camera.aspect);

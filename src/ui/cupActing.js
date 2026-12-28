@@ -139,7 +139,7 @@ export const moods={
 /** @returns {Record<string,number>} */
 function mix(name,talk){
   const rest=FACES[name],open=TALK[name],out={};
-  const k=Math.min(1,talk*1.2);
+  const k=Math.min(.72,talk*.87);
   for(const key of SHAPES)out[key]=(rest[key]??0)*(1-k)+(open[key]??0)*k;
   return out;
 }
@@ -221,9 +221,9 @@ export function bakeWeight(poses,duration){
         const clamp=v=>Number.isFinite(v)?Math.max(-9,Math.min(9,v)):0;
         const surge=clamp((speed-track.speed)/H),sway=clamp((slide-track.slide)/H-speed*dyaw/H),tip=clamp((spin-track.spin)/H);
         track.speed=speed;track.slide=slide;track.spin=spin;
-        state[1]+=(-surge*2.6-tip*.42-state[0]*118-state[1]*8.4)*H;
+        state[1]+=(-surge*2.6-tip*.42-state[0]*118-state[1]*14)*H;
         state[0]+=state[1]*H;
-        state[3]+=(sway*2.4-state[2]*104-state[3]*7.6)*H;
+        state[3]+=(sway*2.4-state[2]*104-state[3]*13)*H;
         state[2]+=state[3]*H;
       }
       track.last=[x,z,yaw,pitch];
@@ -236,7 +236,7 @@ export function bakeWeight(poses,duration){
     const data=tracks[id]?.data;
     if(!data)return [0,0];
     const at=Math.max(0,Math.min(count-1.001,t*RATE)),i=Math.floor(at),k=at-i;
-    const read=n=>Math.max(-.09,Math.min(.09,data[2*i+n]*(1-k)+data[2*i+2+n]*k));
+    const read=n=>Math.max(-.064,Math.min(.064,data[2*i+n]*(1-k)+data[2*i+2+n]*k));
     return [read(0),read(1)];
   };
 }
