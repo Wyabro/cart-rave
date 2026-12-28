@@ -1,0 +1,97 @@
+# Cart Clash | Playtest 3
+
+December 28, 2026 · Wyatt · Windows x64 · `ddaa1f96 / DeXcDrf8` · [Playtest 2](playtest-02.md)
+
+Local manifest `release/PT3_ddaa1f96.json`. Launch with the absolute path to `.diag-captures/pt3-ddaa1f96/profile` as `--user-data-dir`. Copied save starts at Earl Phase 2. Use Part-Time for campaign retries. Record observations separately from proposed fixes.
+
+## Closeout
+
+All eight chunks completed December 28 on the copied profile. Checkmarks record coverage. Individual findings below distinguish positive feedback from open issues.
+
+### Recommended priorities
+
+1. Reproduce the podium-to-menu freeze (13) and wired DualSense rumble failure (01). Capture transition timing and recovery. Confirm vibration on hardware.
+2. Rework the tone shared by Gary, Earl and the cinematics (18, 23–25). Review one encounter and its lead-in together before extending changes. Preserve scene clarity and character improvements.
+3. Tune contested rings and chapter-specific balance (08–09, 12, 14–16). Test the fan zone and continuously moving checkout (17) separately to distinguish their effects.
+4. Prototype guided story training and review menu placement (02–03). Revisit fridge proportions, podium beams, crowd and splash (05, 11a, 20–21).
+
+Keep the driving feel, prop resets, schedule, rival cargo, receipt framing and Last Checkout improvements. The original replay freeze did not recur in this run. First-orbit lettering, individual boost prompts, aisle crowding, steal values and cinematic audio were not separately confirmed.
+
+## Progress
+
+- [x] 1. How to Play — short and full boosts, coasting and braking, hop steering.
+- [x] 2. Break Room — fridge, aisle and prop resets, schedule navigation.
+- [x] 3. Produce Problems — Match 2 ring, Match 3 checkout pressure and steals, rival cargo and spills.
+- [x] 4. Produce Problems Match 5 — natural finish with replay audio, podium framing, receipt and saved placement.
+- [x] 5. Unauthorized Break — Match 3 Sundial balance, Match 4 checkout, Match 5 moving ring.
+- [x] 6. Earl — camera objectives, Phase 3 aggression and knockout, ending with sound.
+- [x] 7. Arenas — Cart Rave lettering, stands and crowd, Sundial water and mist, Last Checkout register and tracks.
+- [x] 8. Cinematics — Stakeout, Lockdown, Greg and Earl's appearance and sound.
+
+## 1. Training and driving
+
+**Issue 01 · Settings · Rumble test · Open.** Wyatt confirmed the DualSense was connected via USB and did not vibrate when he pressed Test. The game displayed “DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6) · USB ACCESS UNAVAILABLE · TEST TO RETRY”. The rumble test returned `hid-permission`. No driving input failure reported.
+
+**02 · Finding How to Play.** Wyatt found it buried under Solo and leans toward restoring it to the main menu. Placement confirmed in the build. Decision open.
+
+**03 · Training direction.** Wyatt said training is better and confirmed he wants an interactive, guided, story-driven tutorial. He rejected the proposed Gary orientation storyline. Story still open. No separate verdict on short and full boost prompts.
+
+**04 · Driving · Passed.** Braking and coasting feel good. Wyatt likes hop steering and does not miss drift.
+
+## 2. Break Room and schedule
+
+**05 · Staff fridge · Open.** Wyatt said it looks much better, but appears half as wide as the vending machine and the props inside look strange. Check proportions and contents together. The model keeps the old bump line and scales depth to 53%. Check the camera view before changing width.
+
+**06 · Props · Passed.** Props reset correctly. No separate verdict on aisle crowding.
+
+**07 · Shift Schedule · Positive.** Wyatt likes the new menu.
+
+## 3. Produce Problems objectives
+
+**08 · Match 2 · Blue Light Special · Open.** Better than Playtest 2. Bots sometimes still sit in the ring alongside Wyatt without trying to knock him out. Wyatt wants slightly more aggression when sharing the ring.
+
+**09 · Match 3 · Checkout Rush · Positive.** Much better on Easy (Part-Time). Wyatt suggested it could be a tiny bit harder. Tentative, specific to this match and difficulty.
+
+**10 · Rival cargo · Positive.** Wyatt said the third check looked good.
+
+## 4. Produce Problems Match 5 finish
+
+**11 · Match 5 finish · Passed this run.** The Playtest 2 picture freeze through replay and podium did not recur. Audio was fine. Wyatt liked the overall podium presentation and receipt, with the lighting exception below. Placement saved correctly.
+
+**11a · Podium lighting · Open.** Wyatt said the beams look like solid cones. He wants softer light, subtle movement and a consistent direction across all stands. Option to try: spread upward light across the full surface of each stand. Exact coverage undecided.
+
+**12 · Blue Light Special · Open.** As in Match 2, bots sometimes sat in the ring alongside Wyatt. See 08.
+
+**13 · Podium to menu · New freeze.** Wyatt reported a freeze between the podium and menu. Duration, recovery and cause unknown. Track separately from the earlier replay freeze.
+
+## 5. Unauthorized Break balance
+
+**14 · Match 3 · Sundial Classic.** Much better. Wyatt would still make it a touch easier on Part-Time.
+
+**15 · Match 4 · Checkout Rush.** About right. Keep this match's difficulty.
+
+**16 · Match 5 · Night Shift Blue Light.** Still too easy. Wyatt wants the center fan included in the scoring rotation. The current build keeps the entire ring outside fan suction (`src/levels/zoneCandidates.js`). Check that carts can score during the fan cycle when trying this change.
+
+**17 · Checkout Rush · Proposal.** Wyatt suggested trying a continuously moving checkout circle. Treat this as a mode-wide experiment. Recheck delivery difficulty against the feedback for each chapter.
+
+## 6. Officer Earl
+
+**18 · Gary and Earl · Creative direction.** Wyatt said both boss fights have “big paw patrol energy” and wants the feeling of a “super cool immersive action game”. His overall verdict on Earl was “earl fight works it just sucks.” He confirmed all three areas need work in both encounters: presentation, scripted and predictable mechanics, and lack of danger and impact.
+
+**19 · Earl · Completed.** Wyatt beat Earl and watched the ending. No separate rating of the ending or audio.
+
+## 7. Arena art
+
+**20 · Cart Rave.** Looks better overall. Wyatt still dislikes the crowd. No separate verdict on first-orbit lettering flicker.
+
+**21 · Sundial Station.** Water looks better. The splash still looks a bit fake.
+
+**22 · The Last Checkout.** Register and train tracks both look much better.
+
+## 8. Cinematics and cast
+
+**23 · Scene clarity.** Stakeout and Lockdown both make more sense now.
+
+**24 · Cast.** Greg and Earl look better.
+
+**25 · Cinematic tone · Open.** Wyatt said the cinematics also have “paw patrol energy”. Review them alongside both boss fights (18). No individual sound or dialogue verdict.

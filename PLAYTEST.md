@@ -1,5 +1,7 @@
 # Human playtests
 
+**PLAYTEST-03 · Guided pass closed December 28.** [Results and follow-ups](docs/planning/playtest-03.md#closeout). Wyatt completed Earl on a copied profile. The Phase 2 instructions below apply to the earlier session.
+
 **PLAYTEST-02 · Guided pass closed December 27.** [Results](docs/planning/playtest-02.md#closeout) cover eight Solo collision checks, audio recovery, Break Room, ten regular matches, Kevin’s rewards and Gary. Leave Earl at Phase 2. Use the [fix board](TASKS.md#next) to select focused retests. Hardware and external testing remain separate.
 
 ## Combined Windows build
