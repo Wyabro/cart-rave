@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T00:25:40.095Z",
-    "commit": "49bdf3e1"
+    "at": "2026-12-28T00:55:05.460Z",
+    "commit": "a3c8ef71"
   },
-  "source_digest": "6a57ddcc",
+  "source_digest": "f12ea065",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -242,6 +242,7 @@
         "src/netcode.js",
         "src/netcode/binary.js",
         "src/netcode/displayPoseFollow.js",
+        "src/netcode/inputFrame.js",
         "src/netcode/latencyStats.js",
         "src/netcode/load.js",
         "src/netcode/matchmaking.js",
@@ -251,7 +252,7 @@
         "src/utils/hostCapability.js",
         "src/utils/reconcileReplay.js"
       ],
-      "file_count": 12,
+      "file_count": 13,
       "edges": [
         {
           "to": "networking-server",

@@ -4,15 +4,14 @@
   "main": "party/index.ts",
   "compatibility_date": "2026-06-30",
   "compatibility_flags": ["nodejs_compat"],
-  // * Workers Logs — DO exceptions / console / request outcomes in the dashboard
-  // * (paid plan; complements F8 CaptureLog + client analytics). 100% sample is fine
-  // * at playtest traffic; dial head_sampling_rate down if log volume ever gets noisy.
+  // Keep custom diagnostics and exceptions. Skip automatic per-invocation
+  // logs on high-volume room heartbeats and signaling.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
     "logs": {
       "enabled": true,
-      "invocation_logs": true
+      "invocation_logs": false
     }
   },
   "assets": {

@@ -43,3 +43,25 @@ export function seatReadyState({ continuousMode, connId, readyConnIds }) {
   if (continuousMode) return true;
   return !!(connId && readyConnIds && readyConnIds.has(connId));
 }
+
+/**
+ * A host can evaluate the same start rules with platform or WebSocket IDs.
+ * The caller owns the clock, the play-ready timeout and MSG.gameStart.
+ * @param {Array<{kind:string, connId:string|null, isReady?:boolean, isPlayReady?:boolean}> | null} slots
+ * @param {ReadonlySet<string>} liveIds
+ * @param {boolean} requirePlayReady
+ * @returns {"wait" | "warmup" | "start"}
+ */
+export function lobbyStartDecision(slots, liveIds, requirePlayReady) {
+  let seated = false;
+  let warming = false;
+  for (const slot of slots ?? []) {
+    if (slot.kind !== "human" || !slot.connId || !liveIds.has(slot.connId)) continue;
+    seated = true;
+    if (!slot.isReady) return "wait";
+    if (requirePlayReady && !slot.isPlayReady) warming = true;
+  }
+  // No countdown when the last player leaves.
+  if (!seated) return "wait";
+  return warming ? "warmup" : "start";
+}

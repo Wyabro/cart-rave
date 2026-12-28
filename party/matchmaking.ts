@@ -57,9 +57,9 @@ function directory(env: Env, region: string) {
   return ns.get(ns.idFromName(region));
 }
 
-export async function reportSeats(env: Env, region: string, room: string, occupied: number, playing: number) {
+export async function reportSeats(env: Env, region: string, room: string, occupied: number, playing: number, renewal: boolean) {
   const response = await directory(env, region).fetch("https://directory/report", {
-    method: "POST", body: JSON.stringify({ room, occupied, playing }),
+    method: "POST", body: JSON.stringify({ room, occupied, playing, renewal }),
   });
   if (!response.ok) throw new Error("Directory report failed");
 }

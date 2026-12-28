@@ -10,13 +10,15 @@ import { __netcodeTestHooks as hooks } from "../../src/netcode.js";
 import { MSG } from "../../shared/protocol.js";
 import { CONFIG } from "../../src/config.js";
 import { encodeHostStateSnapshot } from "../../src/netcode/binary.js";
+import { INPUT_PROTOCOL, decodeInputFrame, encodeInputFrame } from "../../src/netcode/inputFrame.js";
 import { MAX_P2P_BINARY_BYTES, MAX_P2P_JSON_CHARS } from "../../src/netcode/p2pLimits.js";
 
 let createdPCs = [];
 
 class MockRTCDataChannel {
-  constructor(label) {
+  constructor(label, protocol = "") {
     this.label = label;
+    this.protocol = protocol;
     this.readyState = "connecting";
     this.binaryType = "blob";
     this.bufferedAmount = 0;
@@ -48,7 +50,11 @@ class MockRTCPeerConnection {
     this.statsReport = new Map();
     createdPCs.push(this);
   }
-  createDataChannel(label) { const dc = new MockRTCDataChannel(label); this.dataChannels.push(dc); return dc; }
+  createDataChannel(label, options) {
+    const dc = new MockRTCDataChannel(label, options?.protocol);
+    this.dataChannels.push(dc);
+    return dc;
+  }
   async createOffer() {
     if (this.signalingState === "closed") throw new Error("InvalidStateError: closed");
     return { type: "offer", sdp: "MOCK_OFFER" };
@@ -151,6 +157,68 @@ describe("host is the offerer (createOffer is now reachable)", () => {
     await P2P.initiateP2PConnection("clientA");
     await P2P.handleSignalingMessage({ type: MSG.sdpAnswer, fromConnId: "clientA", sdp: { type: "answer", sdp: "A" } });
     expect(createdPCs[0].remoteDescription).toEqual({ type: "answer", sdp: "A" }); // ✓ SDP answer received
+  });
+});
+
+describe("guest input format negotiation", () => {
+  const sample = (seq) => ({
+    type: MSG.clientInput, seq, tClient: 123456.7891011,
+    input: { steer: -1 / 3, throttle: 0.875, hop: true, nitro: false },
+  });
+
+  it("uses each new host's protocol for both queued and live input after migration", async () => {
+    for (const [hostId, protocol] of [["A", INPUT_PROTOCOL], ["B", ""], ["C", "unknown"], ["D", INPUT_PROTOCOL]]) {
+      P2P.closeAllConnections();
+      P2P.initP2P({ host: false, hostId, sendSignal: () => {} });
+      await P2P.handleSignalingMessage({ type: MSG.sdpOffer, fromConnId: hostId, sdp: { type: "offer", sdp: "O" } });
+      const dc = new MockRTCDataChannel("physics", protocol);
+      createdPCs.at(-1).ondatachannel({ channel: dc });
+      P2P.sendToPeer(hostId, sample(1));
+      P2P.sendToPeer(hostId, sample(2));
+      dc._open();
+      P2P.sendToPeer(hostId, sample(3));
+      P2P.sendToPeer(hostId, sample(0x100000000));
+      expect(dc.sent).toHaveLength(3);
+      for (const [i, seq] of [[0, 2], [1, 3]]) {
+        if (protocol === INPUT_PROTOCOL) expect(decodeInputFrame(dc.sent[i])).toStrictEqual(sample(seq));
+        else expect(dc.sent[i]).toBe(JSON.stringify(sample(seq)));
+      }
+      expect(dc.sent[2]).toBe(JSON.stringify(sample(0x100000000)));
+    }
+  });
+
+  it("accepts legacy JSON and new binary inputs on the host, rejecting malformed frames and snapshots", async () => {
+    const onInput = vi.fn(), onState = vi.fn();
+    P2P.initP2P({ host: true, sendSignal: () => {}, onInput, onState });
+    await P2P.initiateP2PConnection("guest");
+    const dc = createdPCs[0].dataChannels[0];
+    expect(dc.protocol).toBe(INPUT_PROTOCOL);
+    dc._open();
+    dc._receive(JSON.stringify(sample(1)));
+    dc._receive(encodeInputFrame(sample(2)));
+    const padded = new Uint8Array(36);
+    padded.set(new Uint8Array(encodeInputFrame(sample(3))), 2);
+    dc._receive(padded.subarray(2, 34));
+    dc._receive(new Blob([encodeInputFrame(sample(4))]));
+    dc._receive(new ArrayBuffer(32));
+    dc._receive(encodeHostStateSnapshot({ seq: 5, tHost: 1234, carts: cartSnap() }));
+    await flush();
+    expect(onInput.mock.calls).toEqual([1, 2, 3, 4].map((seq) => [sample(seq).input, "guest", seq]));
+    expect(onState).not.toHaveBeenCalled();
+  });
+
+  it("discards an input Blob if the channel changed before conversion finished", async () => {
+    const onInput = vi.fn(), onState = vi.fn();
+    P2P.initP2P({ host: true, sendSignal: () => {}, onInput, onState });
+    await P2P.initiateP2PConnection("guest");
+    const dc = createdPCs[0].dataChannels[0];
+    dc._open();
+    dc._receive(new Blob([encodeInputFrame(sample(1))]));
+    P2P.closeAllConnections();
+    P2P.initP2P({ host: false, hostId: "guest", sendSignal: () => {}, onInput, onState });
+    await flush();
+    expect(onInput).not.toHaveBeenCalled();
+    expect(onState).not.toHaveBeenCalled();
   });
 });
 

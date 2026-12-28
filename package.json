@@ -68,6 +68,7 @@
     "tabhidden": "node tools/tabhidden.mjs",
     "netharness": "node tools/netharness.mjs",
     "gameharness": "node tools/gameharness.mjs",
+    "net:bill": "node tools/netbill.mjs",
     "net:capacity": "node tools/netcapacity.mjs",
     "net:local": "node tools/netload-local.mjs",
     "net:load": "node tools/netload.mjs",

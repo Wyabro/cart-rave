@@ -258,10 +258,14 @@ export async function preflightStack(baseUrl, log = makeLogger("harness")) {
     || /^192\.168\./.test(u.hostname)
     || /^10\./.test(u.hostname)
     || /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(u.hostname);
+  // Follow the game’s explicit loopback signaling override. This lets a
+  // second test stack verify its own Worker without probing someone else’s.
+  const localParty = /^(127\.0\.0\.1|localhost):(\d{2,5})$/.exec(u.searchParams.get("party") ?? "");
+  const worker = localParty && Number(localParty[2]) <= 65535 ? localParty[0] : `${u.hostname}:${WORKER_PORT}`;
   const targets = isLocalHost
     ? [
         [`${u.protocol}//${u.hostname}:${u.port || CLIENT_PORT}/`, "Vite client"],
-        [`${u.protocol}//${u.hostname}:${WORKER_PORT}/parties/main/preflight`, "Wrangler worker (party endpoint)"],
+        [`${u.protocol}//${worker}/parties/main/preflight`, "Wrangler worker (party endpoint)"],
       ]
     : [
         [u.origin + "/", "deployed origin"],

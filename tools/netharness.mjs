@@ -2134,12 +2134,19 @@ async function scenarioRegionalQuickplay(browserHost, browserJoiner, baseUrl) {
     check(label + " has distinct human seats", new Set(states.map(s => s.localSlotIndex)).size === group.length);
     await Promise.all(group.map(async (c, i) => {
       if (i === host) return;
+      const count = await c.page.evaluate(() => window.__ccInputCount);
       const start = states[i].latestSnapSeq ?? 0;
       const end = await waitForState(c.page,
         s => !s.isHost && s.phase === "running" && (s.latestSnapSeq ?? 0) > start + 5,
         { timeout: 25_000, label: label + "-" + c.label + "-snapshots" });
       check(label + " sends new host snapshots to " + c.label, end.latestSnapSeq > start,
         `seq ${start} → ${end.latestSnapSeq}`);
+      await c.page.waitForFunction(previous => window.__ccInputCount > previous, count, { timeout: 10_000 });
+      const seq = await c.page.evaluate(() => window.__ccLastInputSeq);
+      const ack = await waitForState(c.page, s => !s.isHost && (s.ackForSelf ?? 0) >= seq,
+        { timeout: 10_000, label: label + "-" + c.label + "-input-ack" });
+      check(label + " confirms 32-byte inputs from " + c.label, seq > 0 && ack.ackForSelf >= seq,
+        `guest seq ${seq}, host applied through ${ack.ackForSelf}`);
     }));
     return group[host];
   }
@@ -2148,6 +2155,18 @@ async function scenarioRegionalQuickplay(browserHost, browserJoiner, baseUrl) {
     for (let i = 0; i < 5; i++) {
       const player = await makeClient(i % 2 ? browserJoiner : browserHost, {
         username: "Seat" + i, label: "player" + i, baseUrl,
+        setup: page => page.addInitScript(() => {
+          window.__ccInputCount = 0;
+          const send = RTCDataChannel.prototype.send;
+          RTCDataChannel.prototype.send = function (payload) {
+            const result = send.call(this, payload);
+            if (this.protocol === "cc-input-1" && payload instanceof ArrayBuffer && payload.byteLength === 32) {
+              window.__ccInputCount++;
+              window.__ccLastInputSeq = new DataView(payload).getUint32(4, true);
+            }
+            return result;
+          };
+        }),
       });
       players.push(player);
       await live(player);

@@ -50,11 +50,20 @@ export class RoomDirectory {
     throw new Error("Could not allocate a Quickplay room");
   }
 
-  report(room: string, occupied: number, playing: number, now: number) {
+  report(room: string, occupied: number, playing: number, now: number, renewal = false) {
     this.countCache = undefined;
     if (occupied === 0) {
       this.sql.exec("DELETE FROM rooms WHERE name = ?", room);
       return;
+    }
+    // Only a periodic renewal of an unchanged full room can skip the name
+    // index write. On a stale/missing row fall back to a full report.
+    if (renewal && occupied === 4 && playing === 4) {
+      const updated = this.sql.exec(
+        "UPDATE rooms SET expires = ? WHERE name = ? AND occupied = 4 AND playing = 4 AND heldUntil = 0 RETURNING name",
+        now + LIVE_MS, room,
+      ).toArray();
+      if (updated.length) return;
     }
     this.sql.exec("INSERT OR REPLACE INTO rooms VALUES (?,?,?,?,?)",
       room, occupied, playing, now + LIVE_MS, occupied > playing ? now + HOLD_MS : 0);
@@ -82,8 +91,8 @@ export class MatchDirectory {
     }
     if (url.pathname === "/count") return Response.json(this.rooms.count(Date.now()));
     if (url.pathname === "/report") {
-      const { room, occupied, playing } = await request.json() as { room: string, occupied: number, playing: number };
-      this.rooms.report(room, occupied, playing, Date.now());
+      const { room, occupied, playing, renewal } = await request.json() as { room: string, occupied: number, playing: number, renewal?: boolean };
+      this.rooms.report(room, occupied, playing, Date.now(), renewal === true);
       return new Response(null, { status: 204 });
     }
     return new Response("Unknown route", { status: 404 });
