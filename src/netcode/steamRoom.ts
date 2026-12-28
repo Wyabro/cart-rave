@@ -13,7 +13,8 @@ import { createSteamPeers } from "./steamPeers.js";
 
 type Roster = { lobbyId: string, epoch: number, members: string[] };
 type Lane = "control" | "input" | "state" | "event";
-type Notice = ({ type: "members" } & Roster) | { type: "closed", lobbyId: string } |
+type Notice = ({ type: "members" } & Roster) | ({ type: "rejoined" } & Roster) |
+  { type: "recovering", lobbyId: string, epoch: number } | { type: "closed", lobbyId: string } |
   { type: "packet", lobbyId: string, epoch: number, from: string, lane: Lane, payload: Uint8Array };
 export interface SteamNetwork {
   reserve(kind: "friends" | "quickplay"): Promise<{room: string, ticket: string}>;
@@ -58,6 +59,9 @@ export class SteamRoom extends EventTarget {
   private host: string;
   private off: () => void;
   private joined = false;
+  private recovering = false;
+  private generation = 0;
+  private previousSeats = new Map<number, {id: string, score: number}>();
   private acknowledged = new Set<string>();
   private continuous: boolean;
   private slots = freshSlots();
@@ -87,7 +91,7 @@ export class SteamRoom extends EventTarget {
     this.off = network.onEvent(event => {
       if (this.readyState === 0) {
         if (early.length < 64) early.push(event);
-      } else if (this.readyState === 1) this.receive(event);
+      } else if (this.readyState !== 3) this.receive(event);
     });
     this.deadline = setTimeout(() => this.reject(), 25000);
     void this.connect(early).catch(() => this.reject());
@@ -101,8 +105,8 @@ export class SteamRoom extends EventTarget {
     this.me = info.localId;
     this.readyState = 1;
     this.roster(info);
-    for (const event of early) if (this.readyState === 1) this.receive(event);
-    if (this.readyState === 1) this.dispatchEvent(new Event("open"));
+    for (const event of early) this.receive(event);
+    if (this.readyState === 1 && !this.recovering) this.dispatchEvent(new Event("open"));
   }
 
   close() {
@@ -115,6 +119,34 @@ export class SteamRoom extends EventTarget {
     this.peers.closeAllConnections();
     void Promise.resolve(this.network.leave()).catch(() => {});
     this.dispatchEvent(new Event("close"));
+  }
+
+  private interrupt() {
+    this.readyState = 2;
+    this.joined = false;
+    this.recovering = true;
+    this.generation++;
+    this.pending = 0;
+    this.acknowledged.clear();
+    this.peers.closeAllConnections();
+    clearTimeout(this.deadline);
+    clearTimeout(this.waitTimer);
+    clearTimeout(this.graceTimer);
+    this.waitTimer = this.graceTimer = null;
+    this.dispatchEvent(new Event("recovering"));
+  }
+
+  private reopen(next: Roster) {
+    if (this.readyState !== 2 || next.epoch <= this.current.epoch || next.members[0] === this.me) return;
+    // Never use the sleeping machine's stale round to seed a new host.
+    this.current = next;
+    this.host = next.members[0];
+    this.previousSeats.clear();
+    this.peers.setMembers(next.members);
+    this.incoming.clear();
+    this.readyState = 1;
+    this.deadline = setTimeout(() => this.reject(), 12000);
+    this.dispatchEvent(new Event("open"));
   }
 
   private reject() {
@@ -130,8 +162,10 @@ export class SteamRoom extends EventTarget {
     const reliable = lane === "control" || lane === "event";
     if (this.pending >= (reliable ? 128 : 32)) return false;
     const { epoch, lobbyId } = this.current;
+    const generation = this.generation;
     this.pending++;
     Promise.resolve(this.network.send(to, lane, payload, epoch, lobbyId)).catch(() => false).then(ok => {
+      if (generation !== this.generation) return;
       this.pending--;
       if (!ok && reliable && this.readyState === 1 && this.current.epoch === epoch) this.reject();
     });
@@ -147,8 +181,9 @@ export class SteamRoom extends EventTarget {
   private deliver(data: object) {
     // Match socket ordering. Entering hello, ready and countdown call back into send().
     const text = JSON.stringify({ ...data, v: version });
+    const generation = this.generation;
     queueMicrotask(() => {
-      if (this.readyState === 1) this.dispatchEvent(new MessageEvent("message", {data: text}));
+      if (this.readyState === 1 && this.generation === generation) this.dispatchEvent(new MessageEvent("message", {data: text}));
     });
   }
 
@@ -178,17 +213,28 @@ export class SteamRoom extends EventTarget {
     const replacements = freshSlots();
     for (const slot of this.slots) {
       if (slot.kind === "human" && !live.has(slot.connId)) {
+        this.previousSeats.set(slot.slotId, {id: slot.connId, score: this.round.scores[slot.slotId] ?? 0});
         this.slots[slot.slotId] = { ...replacements[slot.slotId], color: slot.color };
       }
     }
     // Preserve seat numbers and NPC state on every unaffected cart.
     for (const id of next.members) {
       if (this.slots.some(s => s.connId === id)) continue;
-      const slot = this.slots.find(s => s.kind === "npc");
+      const slot = this.slots.find(s => s.kind === "npc" && this.previousSeats.get(s.slotId)?.id === id)
+        ?? this.slots.find(s => s.kind === "npc" && !this.previousSeats.has(s.slotId))
+        ?? this.slots.find(s => s.kind === "npc");
+      // A returning player keeps what they earned before sleep. Never give
+      // them points earned by a substitute NPC, or another player's points.
+      const prior = this.previousSeats.get(slot.slotId);
+      if (this.round.phase === "running") {
+        this.round.scores[slot.slotId] = prior?.id === id ? prior.score : 0;
+      }
+      this.previousSeats.delete(slot.slotId);
       Object.assign(slot, { kind: "human", connId: id, name: "PLAYER", isReady: this.continuous, isPlayReady: false });
     }
     assignNpcBaskets(this.slots);
     this.host = pickNextHostId(next.members, live, this.slots);
+    if (this.recovering && this.host === this.me) return this.reject();
     if (oldHost && oldHost !== this.host && this.joined) {
       this.acknowledged.add(this.me);
       if (this.host === this.me) {
@@ -214,6 +260,12 @@ export class SteamRoom extends EventTarget {
   private receive(event: Notice) {
     if (event.lobbyId !== this.current.lobbyId) return;
     if (event.type === "closed") return this.reject();
+    if (event.type === "recovering") {
+      if (this.readyState === 1 && event.epoch >= this.current.epoch) this.interrupt();
+      return;
+    }
+    if (event.type === "rejoined") return this.reopen(event);
+    if (this.readyState !== 1) return;
     if (event.type === "members") return this.roster(event);
     const { from, lane, payload, epoch } = event;
     if (epoch !== this.current.epoch || from === this.me || !this.current.members.includes(from)) return;
@@ -254,6 +306,7 @@ export class SteamRoom extends EventTarget {
     if (ids.size || !["lobby","countdown","running","podium"].includes(data.round.phase)) return;
     this.slots = data.slots;
     this.round = data.round;
+    if (this.round.phase === "lobby") this.previousSeats.clear();
     this.levelId = data.levelId;
     this.rulesetId = data.rulesetId;
     this.zoneSeed = data.zoneSeed;
@@ -264,6 +317,7 @@ export class SteamRoom extends EventTarget {
     if (data.type === MSG.hello) {
       if (this.joined) return;
       this.joined = true;
+      this.recovering = false;
       clearTimeout(this.deadline);
       this.deliver({...data, youConnId: this.me, joinOrder: this.current.members});
       if (this.startsAtMs > data.serverNowMs) this.deliver({...data, type: MSG.gameStart});
@@ -273,6 +327,7 @@ export class SteamRoom extends EventTarget {
   send(text: string) {
     if (this.readyState !== 1) return;
     const message = JSON.parse(text);
+    if (this.recovering && message.type !== MSG.join && message.type !== MSG.colorPick) return;
     if (message.type === MSG.join) {
       // Never forward browser session tokens, client IDs or capability scores.
       this.profile.name = message.name;
@@ -368,6 +423,7 @@ export class SteamRoom extends EventTarget {
       this.broadcast({type: MSG.round, ...this.snapshot()});
     } else if (data.type === MSG.playAgain && this.round.phase === "podium") {
       this.round = lobby();
+      this.previousSeats.clear();
       this.rematch = true;
       this.startsAtMs = 0;
       for (const s of this.slots) {

@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, clipboard, ipcMain, net, powerSaveBlocker, protocol, screen, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, net, powerMonitor, powerSaveBlocker, protocol, screen, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const displaySettings = require("./displaySettings.cjs");
@@ -8,8 +8,10 @@ const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
 const { createSaves, LOCAL_ONLY } = require("./saves.cjs");
 const { createSteamNetwork } = require("./steamNetwork.cjs");
+const { bindSteamPower } = require("./steamPower.cjs");
 const { registerSteamIpc } = require("./steamIpc.cjs");
 let steamNetwork = null;
+let stopSteamPower;
 const { createSteamAdapter } = require("./steamAdapter.cjs");
 
 const APP_SCHEME = "app";
@@ -493,6 +495,7 @@ if (!gotSingleInstanceLock) {
           if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("steam:network-event", event);
         },
       });
+      stopSteamPower = bindSteamPower(powerMonitor, steamNetwork, { provider });
     }
     steamAdapter.receiveArgs(process.argv.slice(1));
     reports = createReports({
@@ -532,6 +535,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on("window-all-closed", () => {
+    stopSteamPower?.();
     steamAdapter.shutdown();
     if (process.platform !== "darwin") app.quit();
   });

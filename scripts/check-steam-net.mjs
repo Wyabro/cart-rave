@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
 import { quickplayRegion } from "../shared/roomCodes.js";
 
@@ -76,6 +77,7 @@ async function joinGame(id, first = false) {
 }
 
 const status = () => app.evaluate(() => globalThis.steamLab.status());
+const session = id => app.evaluate((_, player) => globalThis.steamLab.session(player), id);
 
 async function checkGame(label) {
   const members = [...clients.keys()];
@@ -87,7 +89,8 @@ async function checkGame(label) {
     await page.waitForFunction(({ host, members }) => {
       const s = window.__ccTest.getState();
       const humans = s.carts.filter(c => c.kind === "human");
-      return s.phase === "running" && s.hostId === host && s.localSlotIndex >= 0 &&
+      return window.__ccDiag.snapshot("net").connectionState === "ok" &&
+        s.phase === "running" && s.hostId === host && s.localSlotIndex >= 0 &&
         humans.length === members.length && members.every(m => humans.some(c => c.connId === m));
     }, { host, members }, { timeout: 30_000 });
     const state = await page.evaluate(() => window.__ccTest.getState());
@@ -115,8 +118,8 @@ async function checkGame(label) {
   console.log(label, room, "host", host, "packets received", packets);
 }
 
-async function driveGuest() {
-  const [host, guest] = [...clients.values()];
+async function driveGuest(guest = [...clients.values()][1]) {
+  const host = clients.values().next().value;
   const id = await guest.evaluate(() => window.__ccTest.getState().youConnId);
   const origin = await host.evaluate(id => {
     const cart = window.__ccTest.getState().carts.find(c => c.connId === id);
@@ -133,6 +136,41 @@ async function driveGuest() {
   } finally {
     await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent("keyup", {code:"KeyW", bubbles:true})));
   }
+}
+
+async function checkRecovery(id, sleep) {
+  const page = clients.get(id);
+  const boot = await page.evaluate(() => performance.timeOrigin);
+  const before = await session(id);
+  if (sleep) {
+    assert.equal(id, clients.keys().next().value, "Suspend the current host");
+    await app.evaluate((_, player) => globalThis.steamLab.suspend(player), id);
+    await page.waitForFunction(() => {
+      const net = window.__ccDiag.snapshot("net");
+      return !net.isHost && net.connectionState === "reconnecting";
+    }, null, { timeout: 10_000 });
+    clients.delete(id);
+    await checkGame("Host asleep");
+    await app.evaluate((_, player) => globalThis.steamLab.resume(player), id);
+  } else {
+    assert.notEqual(id, clients.keys().next().value, "Disconnect a guest");
+    await app.evaluate((_, player) => globalThis.steamLab.disconnect(player), id);
+    clients.delete(id);
+  }
+  // The returning player is now the newest member. A still-visible cart and
+  // cached ACKs alone do not prove that another native join took place.
+  clients.set(id, page);
+  const deadline = Date.now() + 30_000;
+  let after = await session(id);
+  while (after.epoch === before.epoch && Date.now() < deadline) {
+    await delay(100);
+    after = await session(id);
+  }
+  assert.equal(after.lobbyId, before.lobbyId, "Must rejoin the same lobby");
+  assert.ok(after.epoch > before.epoch, "Must obtain a fresh session");
+  await checkGame(sleep ? "Host woke as guest" : "Guest reconnected");
+  assert.equal(await page.evaluate(() => performance.timeOrigin), boot, "No renderer reload");
+  await driveGuest(page);
 }
 
 async function checkRematch() {
@@ -168,6 +206,8 @@ try {
   await joinGame(ids[0]);
   await checkGame("Former host rejoined");
   await driveGuest();
+  await checkRecovery(ids[1], true);
+  await checkRecovery(ids[3], false);
   if (process.argv.includes("--rematch")) await checkRematch();
   assert.deepEqual(errors, []);
   console.log("Steam provider simulation passed. No SDK, relay or remote players.");

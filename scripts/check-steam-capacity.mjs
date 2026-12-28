@@ -1,4 +1,4 @@
-// One process, simulated lobby service, two exchanges. No SDK or real-time load.
+// One process, simulated lobby service, three exchanges. No SDK or real-time load.
 import assert from "node:assert/strict";
 import { createSteamNetwork } from "../electron/steamNetwork.cjs";
 import { createSteamHub } from "../tests/helpers/steamLobby.mjs";
@@ -23,6 +23,11 @@ async function client(i) {
     provider: hub.provider(id), build: "offline", protocol,
     emit: event => {
       if (event.type === "members") peer.view = event;
+      else if (event.type === "recovering") peer.previous = peer.view;
+      else if (event.type === "rejoined") {
+        peer.view = event;
+        peer.wake.resolve();
+      } else if (event.type === "closed") peer.wake.reject(Error("Unexpected lobby closure"));
       else peer.inbox.push(event);
     },
   });
@@ -72,11 +77,25 @@ for (const [index, group] of groups.entries()) {
   const { epoch, lobbyId } = host.view;
   const stranger = groups[(index + 1) % groups.length][1];
   assert.equal(host.network.send(stranger.id, "state", state, epoch, lobbyId), false);
-  host.network.leave();
+  host.wake = Promise.withResolvers();
+  host.network.suspend();
+  assert.equal(host.network.send(next.id, "state", state, epoch, lobbyId), false);
   assert.equal(guest.network.send(next.id, "input", input, epoch, lobbyId), false);
   await exchange(group.slice(1));
 }
+// Resume all hosts in one turn. A returning player cannot reclaim authority.
+await Promise.all(groups.map(([host]) => {
+  host.network.resume();
+  return host.wake.promise;
+}));
+for (const [oldHost, ...remaining] of groups) {
+  const { epoch, lobbyId } = oldHost.previous;
+  assert.equal(oldHost.view.lobbyId, lobbyId);
+  assert.ok(oldHost.view.epoch > epoch);
+  assert.equal(oldHost.network.send(remaining[0].id, "input", input, epoch, lobbyId), false);
+  await exchange([...remaining, oldHost]);
+}
 for (const group of groups) for (const peer of group) peer.network.leave();
 assert.equal(hub.size(), 0);
-console.log({ players, rooms: ids.size, hostsReplaced: groups.length, packets: hub.traffic, openAfterLeave: hub.size() });
+console.log({ players, rooms: ids.size, hostsReplaced: groups.length, returnedAsGuests: groups.length, packets: hub.traffic, openAfterLeave: hub.size() });
 console.log("Offline routing only. No simultaneous network clients, Steam authentication or physical game simulations.");

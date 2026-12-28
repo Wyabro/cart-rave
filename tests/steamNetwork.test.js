@@ -138,6 +138,137 @@ describe("Steam matchmaking boundary", () => {
   });
 });
 
+describe("Steam recovery", () => {
+  it("retries only the same lobby, ignores detached callbacks and rejects the old epoch", async () => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    const before = session();
+    const after = session({ epoch: 5, members: [peer, me] });
+    provider.join.mockResolvedValueOnce(before).mockRejectedValueOnce(Error("offline"))
+      .mockResolvedValueOnce(null).mockResolvedValueOnce(after);
+    await network.open(friends.room);
+    const stale = provider.join.mock.calls[0][1];
+    stale({ type: "disconnected", lobbyId });
+    stale({ type: "closed", lobbyId });
+    expect(before.leave).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenCalledExactlyOnceWith({ type: "recovering", lobbyId, epoch: 1 });
+    await vi.advanceTimersByTimeAsync(3499);
+    expect(provider.join).toHaveBeenCalledTimes(3);
+    expect(network.send(peer, "input", input, 1)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(provider.join.mock.calls.map(([id]) => id)).toEqual(Array(4).fill(lobbyId));
+    expect(provider.find).toHaveBeenCalledOnce();
+    expect(provider.create).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenLastCalledWith({ type: "rejoined", lobbyId, members: [peer, me], epoch: 5 });
+    stale(incoming({ ...packet, epoch: 5 }));
+    provider.join.mock.calls[3][1](incoming(packet));
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(network.send(peer, "input", input, 1)).toBe(false);
+    expect(network.send(peer, "input", input, 5)).toBe(true);
+    network.leave();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds repeated reconnects when Steam accepts joins but the link keeps failing", async () => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    await network.open(friends.room);
+    let epoch = 1;
+    provider.join.mockImplementation(async (id, notify) => {
+      setTimeout(() => notify({type:"disconnected", lobbyId:id}), 250);
+      return session({epoch:++epoch, members:[peer,me]});
+    });
+    network.suspend();
+    network.resume();
+    await vi.advanceTimersByTimeAsync(31000);
+    expect(epoch).toBeGreaterThan(2);
+    expect(emit).toHaveBeenLastCalledWith({type:"closed", lobbyId});
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("retries a disconnected native callback during join, but stops on a kick", async () => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    await network.open(friends.room);
+    const lost = session({epoch:3, members:[peer, me]});
+    provider.join.mockImplementationOnce(async (id, notify) => {
+      notify({ type:"disconnected", lobbyId:id });
+      return lost;
+    }).mockImplementationOnce(async (id, notify) => {
+      notify({ type:"closed", lobbyId:id });
+      return null;
+    });
+    network.suspend();
+    network.resume();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(lost.leave).toHaveBeenCalledOnce();
+    expect(provider.join).toHaveBeenCalledTimes(3);
+    expect(emit.mock.calls.map(([e])=>e.type)).toEqual(["recovering","closed"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("uses valid host traffic to detect a silent link without electing itself", async () => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    provider.join.mockResolvedValueOnce(session({ members: [peer, me, guest] }));
+    await network.open(friends.room);
+    const notify = provider.join.mock.calls[0][1];
+    await vi.advanceTimersByTimeAsync(15000);
+    notify(incoming(packet));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(emit).toHaveBeenCalledOnce();
+    notify(incoming({ ...packet, from: guest }));
+    notify(incoming({ ...packet, epoch: 2 }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(emit).toHaveBeenLastCalledWith({ type: "recovering", lobbyId, epoch: 1 });
+    network.leave();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(provider.join).toHaveBeenCalledOnce();
+  });
+
+  it.each([{epoch:1}, {epoch:2,build:"other"}, {epoch:2,lobbyId:otherLobby},
+    {epoch:2,room:"OTHER"}, {epoch:2,members:[me,peer]}])("rejects an unsafe rejoin %j", async fields => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    await network.open(friends.room);
+    const bad = session({ members: [peer,me], ...fields });
+    provider.join.mockResolvedValueOnce(bad);
+    network.suspend();
+    network.resume();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(bad.leave).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenLastCalledWith({ type:"closed", lobbyId });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["quit","timeout","suspend"])("disposes a late recovery after %s", async reason => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    await network.open(friends.room);
+    const join = Promise.withResolvers();
+    const late = session({ members: [peer,me], epoch: 5 });
+    provider.join.mockReturnValueOnce(join.promise);
+    network.suspend();
+    network.suspend();
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(provider.join).toHaveBeenCalledOnce();
+    network.resume();
+    network.resume();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(provider.join).toHaveBeenCalledTimes(2);
+    if (reason === "quit") network.leave();
+    if (reason === "suspend") network.suspend();
+    await vi.advanceTimersByTimeAsync(30000);
+    join.resolve(late);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(late.leave).toHaveBeenCalledOnce();
+    expect(emit.mock.calls.map(([e])=>e.type)).toEqual(
+      reason === "timeout" ? ["recovering","closed"] : ["recovering"]);
+    network.leave();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("Steam wire format", () => {
   it("keeps the authenticated sender out of the bytes and rejects stale or malformed frames", () => {
     const bytes = pack(lobbyId, protocol, 4, "input", input);

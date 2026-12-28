@@ -3690,6 +3690,20 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
   let didSendJoin = false;
   let helloReceivedThisSession = false;
 
+  steamRoom?.addEventListener("recovering", () => {
+    if (partySocket !== sessionSocket || _suppressRetry) return;
+    connectionState = "reconnecting";
+    stopKeepaliveLoop();
+    const wasHost = isHost;
+    setAuthorityMode(false);
+    if (wasHost) callbacks.onHostDemoted?.();
+    hostId = null;
+    resetClockState(partyClock);
+    resetNetcodeReconnectState();
+    pendingHostP2PEventsByConnId.clear();
+    pendingHostFallEvents = [];
+  });
+
   sessionSocket.addEventListener("close", (ev) => {
     if (partySocket !== sessionSocket) return;
     devLog("[netcode] Socket closed", {
@@ -3727,7 +3741,7 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
   sessionSocket.addEventListener("open", () => {
     if (partySocket !== sessionSocket) return;
     ticket = "";
-    connectionState = "ok";
+    if (!steamRoom) connectionState = "ok";
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
       savedUsername = "PLAYER" + Math.floor(Math.random() * 9000 + 1000);
@@ -3878,6 +3892,7 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
         adoptAuthoritativeRoomAiDifficulty(msg.aiDifficulty);
       }
       adoptRoomRules(msg);
+      connectionState = "ok";
       helloReceivedThisSession = true;
       youConnId = typeof msg.youConnId === "string" ? msg.youConnId : null;
       hostId = typeof msg.hostId === "string" ? msg.hostId : null;
@@ -4082,7 +4097,9 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
             && (phase === "running" || phase === "countdown")
           ) {
             const scores = GameState.getRoundScores();
-            for (const i of seatedFromNpc) scores[i] = 0;
+            // The Steam host's local roster restores the returning account's
+            // pre-disconnect score. A new player always starts at zero.
+            for (const i of seatedFromNpc) scores[i] = steamRoom ? (msg.round?.scores?.[i] ?? 0) : 0;
             GameState.setRoundScores(scores);
             sendHostRound();
           }
