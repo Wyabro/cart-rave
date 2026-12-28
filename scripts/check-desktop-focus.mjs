@@ -1,18 +1,19 @@
 // Run after npm run desktop:pack. Exercise native window focus changes during Solo.
 import { ARENA_BY_ID } from "../src/levels/arenaCatalog.js";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
 
-const manifest = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = JSON.parse(await readFile(process.argv[2] ?? "release/FROZEN_COMPARISON.json", "utf8"));
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-focus-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await _electron.launch({
   executablePath: resolve(manifest.artifacts.executable),
-  args: ["--user-data-dir=" + profile, "--party=127.0.0.1:8899", "--diag=1", "--mute-audio"],
+  args: ["--user-data-dir=" + profile, "--party=127.0.0.1:8899", "--diag=1", "--mute-audio",
+    "--url=app://cart-clash/index.html?nettest=1&room=solo&analytics=off"],
   env,
 });
 try {
@@ -21,10 +22,6 @@ try {
   await page.waitForFunction(() => window.__cartRaveBootstrapped);
   assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
   assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
-  const url = new URL(page.url());
-  url.searchParams.set("nettest", "1");
-  url.searchParams.set("room", "solo");
-  await page.goto(url.href);
   await page.waitForFunction(() => window.__ccTest?.ready);
   await page.waitForFunction(() => window.__ccTest.getState().phase === "running", null, { timeout: 60000 });
   const win = await app.browserWindow(page);
@@ -32,18 +29,37 @@ try {
   const neutral = { forward: 0, turn: 0, boostHeld: false };
   const round = await page.evaluate(() => window.__ccDiag.snapshot("round"));
   assert.equal(round.mode, "solo");
+  // Playwright otherwise keeps document.hasFocus() true even while another
+  // native window owns focus, bypassing the game's renderer event handlers.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  const nativeBlurs = await win.evaluateHandle(w => {
+    let count = 0;
+    w.on("blur", () => { count++; });
+    return () => count;
+  });
   await page.evaluate(() => {
     window.focusEvents = [];
     window.__cartClashDesktop.onFocusChange(focused => window.focusEvents.push(focused));
   });
-  await win.evaluate(w => { w.show(); w.focus(); });
-  await page.waitForFunction(() => document.hasFocus(), null, { timeout: 5000 });
-  assert.ok(await win.evaluate(w => w.isFocused()));
+  async function foreground() {
+    await win.evaluate(w => {
+      if (w.isMinimized()) w.restore();
+      if (!w.isFocused()) w.focus();
+    });
+    await page.waitForFunction(() => document.hasFocus() && !document.hidden &&
+      window.focusEvents.at(-1) !== false, null, { timeout: 5000 });
+    assert.ok(await win.evaluate(w => w.isFocused() && w.isVisible()), "Game lost native focus");
+    assert.equal(await page.evaluate(() => window.__cartClashDesktop.isFocused()), true);
+  }
+  await win.evaluate(w => w.show());
+  await foreground();
   await page.evaluate(() => {
     window.fullscreenEvents = [];
     window.__cartClashDesktop.onFullscreenChange(value => window.fullscreenEvents.push(value));
   });
   const toggle = async (shortcut, expected) => {
+    await foreground();
     await win.evaluate((w, key) => {
       // Exercise the main process before-input-event handler, not a DOM key event.
       const input = key === "F11" ? { keyCode: "F11" } : { keyCode: "Enter", modifiers: ["alt"] };
@@ -58,10 +74,10 @@ try {
   const other = await app.evaluateHandle(({ BrowserWindow }) => new BrowserWindow({
     title: "Cart Clash focus check", width: 240, height: 100, show: false, skipTaskbar: true,
   }));
-  // Read the actual HTML music players. The game's playing flag records
-  // intent and stays true while background playback is paused.
-  const audio = () => page.evaluate(() => {
-    const { muted, musicVol, sfxVol, voiceVol } = window.__ccDiag.snapshot("audio");
+  // Read the actual HTML music players and WebAudio context state. The game's
+  // playing flag records intent and stays true while background playback is paused.
+  const readAudio = await page.evaluateHandle(() => () => {
+    const { muted, musicVol, sfxVol, voiceVol, ctxState } = window.__ccDiag.snapshot("audio");
     const playing = window.Howler._howls.filter(h => h._html5)
       .flatMap(h => h._sounds.map(sound => sound._node))
       .filter(node => node && !node.paused)
@@ -69,14 +85,19 @@ try {
     return {
       preferences: { muted, musicVol, sfxVol, voiceVol, saved: localStorage.getItem("cartRaveMuted") },
       backgroundMuted: window.Howler._muted,
+      ctxState,
       playing,
     };
   });
+  const audio = () => readAudio.evaluate(read => read());
   async function checkFocus(minimize, muted = false) {
+    await foreground();
+    await page.waitForFunction(() => window.__ccDiag.snapshot("audio").ctxState === "running", null, { timeout: 5000 });
     const before = await audio();
     assert.equal(before.preferences.muted, muted);
     if (muted) assert.equal(before.preferences.saved, "true");
     assert.equal(before.backgroundMuted, false);
+    assert.equal(before.ctxState, "running");
     assert.equal(before.playing.length, 1);
     const track = before.playing[0];
     assert.ok(ARENA_BY_ID[round.levelId].music.includes(new URL(track.src).pathname.split("/").pop()));
@@ -113,33 +134,52 @@ try {
         ]);
       });
     }
-    // Wait for keyboard release easing while the test still holds every key.
-    await page.waitForFunction(() => {
-      const axis = window.__ccTest.getState().axis;
-      return window.focusEvents.includes(false) && axis.forward === 0 && axis.turn === 0 && !axis.boostHeld;
-    }, null, { polling: 100, timeout: 5000 });
-    const away = await audio();
-    assert.deepEqual(away.preferences, before.preferences);
-    assert.equal(away.backgroundMuted, true);
-    assert.deepEqual(away.playing, []);
-    assert.equal(await win.evaluate(w => w.isMinimized()), minimize);
     if (!minimize) {
       assert.ok(await other.evaluate(w => w.isFocused()));
-      assert.ok(await win.evaluate(w => w.isVisible() && !w.isFocused()));
+      assert.ok(await win.evaluate(w => w.isVisible() && !w.isFocused() && !w.isMinimized()));
     }
-    await win.evaluate(w => { if (w.isMinimized()) w.restore(); w.focus(); });
+    assert.equal(await page.evaluate(() => window.__cartClashDesktop.isFocused()), false);
+    // The play promise, AudioContext suspend, and keyboard release can settle after
+    // blur. Capture audio in the same renderer turn as the pause, since Windows can
+    // return focus before a second Playwright call reaches the page.
+    const snapshot = await page.waitForFunction(read => {
+      const axis = window.__ccTest.getState().axis;
+      if (window.focusEvents.at(-1) !== false || axis.forward !== 0 || axis.turn !== 0 || axis.boostHeld) return null;
+      const value = read();
+      return value.playing.length === 0 && value.ctxState === "suspended" ? value : null;
+    }, readAudio, { polling: 100, timeout: 5000 });
+    const away = await snapshot.jsonValue();
+    await snapshot.dispose();
+    assert.deepEqual(away.preferences, before.preferences);
+    assert.equal(away.backgroundMuted, true);
+    assert.equal(away.ctxState, "suspended");
+    assert.deepEqual(away.playing, []);
+    if (minimize) assert.ok(await win.evaluate(w => w.isMinimized()));
+    await foreground();
     if (!minimize) await other.evaluate(w => w.hide());
-    await page.waitForFunction(() => document.hasFocus() && window.focusEvents.at(-1) === true);
+    // Check the exact pair for the controlled handoff before new keystrokes.
+    // A different window can take focus independently during the input check.
+    const restoredBlurs = await nativeBlurs.evaluate(count => count());
+    assert.deepEqual(await page.evaluate(() => window.focusEvents), [false, true]);
     assert.deepEqual((await state()).axis, neutral);
     for (const key of ["ShiftLeft", "a", "w"]) await page.keyboard.up(key);
+    await foreground();
     await page.keyboard.down("s");
     await page.waitForFunction(() => window.__ccTest.getState().axis.forward < 0);
     await page.keyboard.up("s");
-    await page.waitForFunction(() => window.__ccTest.getState().axis.forward === 0);
+    // Forward and turn ease independently after a key release.
+    await page.waitForFunction(() => {
+      const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+      return forward === 0 && turn === 0 && !boostHeld;
+    }, null, { timeout: 5000 });
     assert.deepEqual((await state()).axis, neutral);
-    assert.deepEqual(await page.evaluate(() => window.focusEvents), [false, true]);
-    await page.waitForFunction(({ src, time }) => window.Howler._howls.some(h => h._html5 &&
-      h._sounds.some(({ _node: node }) => node?.currentSrc === src && !node.paused && node.currentTime > time)),
+    await foreground();
+    const interruptions = await nativeBlurs.evaluate(count => count()) - restoredBlurs;
+    const expected = Array.from({ length: 1 + interruptions }, () => [false, true]).flat();
+    assert.deepEqual(await page.evaluate(() => window.focusEvents), expected);
+    await page.waitForFunction(({ src, time }) => window.__ccDiag.snapshot("audio").ctxState === "running" &&
+      window.Howler._howls.some(h => h._html5 &&
+        h._sounds.some(({ _node: node }) => node?.currentSrc === src && !node.paused && node.currentTime > time)),
       track, { timeout: 5000 });
     await page.waitForFunction(() => window.resumeTimes.length > 0, null, { timeout: 3000 });
     const cursor = await page.evaluate(() => window.resumeTimes[0]);
@@ -147,10 +187,11 @@ try {
     const resumed = await audio();
     assert.deepEqual(resumed.preferences, before.preferences);
     assert.equal(resumed.backgroundMuted, false);
+    assert.equal(resumed.ctxState, "running");
     assert.equal(resumed.playing.length, 1);
     assert.equal(resumed.playing[0].src, track.src);
     assert.equal(resumed.playing[0].volume === 0, muted);
-    console.log(minimize ? "Minimize passed" : "Window switch passed", { muted, track: track.src });
+    console.log(minimize ? "Minimize passed" : "Window switch passed", { muted, ctxState: resumed.ctxState, track: track.src });
   }
   try {
     const initial = await audio();
@@ -166,11 +207,21 @@ try {
     const unmuted = await audio();
     assert.equal(unmuted.preferences.saved, "false");
     assert.equal(unmuted.preferences.musicVol, initial.preferences.musicVol);
+    assert.equal(unmuted.ctxState, "running");
     assert.equal(unmuted.playing.length, 1);
     assert.ok(unmuted.playing[0].volume > 0);
     await toggle("Alt+Enter", false);
     await toggle("Alt+Enter", true);
     await toggle("F11", false);
+    await foreground();
+    await page.waitForFunction(() => window.__ccDiag.snapshot("audio").ctxState === "running", null, { timeout: 5000 });
+    const windowed = await audio();
+    assert.equal(windowed.backgroundMuted, false);
+    assert.equal(windowed.ctxState, "running");
+    assert.deepEqual(windowed.preferences, unmuted.preferences);
+    assert.equal(windowed.playing.length, 1);
+    assert.equal(windowed.playing[0].src, unmuted.playing[0].src);
+    assert.ok(windowed.playing[0].volume > 0);
     assert.deepEqual(await page.evaluate(() => window.fullscreenEvents), [true, false, true, false]);
   } finally {
     await other.evaluate(w => w.destroy());
@@ -182,4 +233,5 @@ try {
   console.log("Focus passed", manifest.bundle, round.levelId, await page.evaluate(() => window.focusEvents));
 } finally {
   await app.close();
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
 }

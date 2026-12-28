@@ -84,6 +84,7 @@ if (TRUSTED_ORIGIN) {
       }
     },
     getInfo: () => ipcRenderer.invoke("desktop:get-info"),
+    isFocused: () => ipcRenderer.invoke("desktop:is-focused"),
     isFullscreen: () => ipcRenderer.invoke("desktop:is-fullscreen"),
     setFullscreen: (flag) => ipcRenderer.invoke("desktop:set-fullscreen", Boolean(flag)),
     toggleFullscreen: () => ipcRenderer.invoke("desktop:toggle-fullscreen"),

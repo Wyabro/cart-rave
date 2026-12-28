@@ -52,6 +52,7 @@ import { normalizeRoomCode } from "../../shared/roomCodes.js";
  *     appVersion: string | null,
  *     versions: Record<string, string> | null,
  *   }>,
+ *   isFocused?: () => Promise<boolean>,
  *   isFullscreen: () => Promise<boolean>,
  *   setFullscreen: (flag: boolean) => Promise<boolean>,
  *   toggleFullscreen: () => Promise<boolean>,
@@ -94,6 +95,11 @@ const BROWSER_DESKTOP_FALLBACK = Object.freeze({
     appVersion: null,
     versions: null,
   }),
+  isFocused: async () => Boolean(
+    typeof document !== "undefined"
+      ? !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus())
+      : true,
+  ),
   isFullscreen: async () => Boolean(typeof document !== "undefined" && document.fullscreenElement),
   setFullscreen: async (flag) => {
     if (typeof document === "undefined") return false;

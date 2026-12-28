@@ -91,6 +91,10 @@ function applyWindowSize(win) {
   win.center();
 }
 
+function isWindowFocused(win) {
+  return Boolean(win && !win.isDestroyed() && win.isFocused() && !win.isMinimized() && win.isVisible());
+}
+
 /** Every fullscreen switch goes through here, so F11 and Settings save the same choice. */
 function setFullscreen(win, flag) {
   saveDisplay({ fullscreen: flag });
@@ -256,22 +260,26 @@ function createMainWindow(flags) {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
     const isF11 = input.key === "F11";
-    const isAltEnter = input.alt && input.key === "Enter";
+    const isAltEnter = input.alt && !input.control && !input.meta && input.key === "Enter";
     if (isF11 || isAltEnter) {
       event.preventDefault();
+      if (input.isAutoRepeat) return;
       setFullscreen(win, !win.isFullScreen());
     }
   });
 
-  // Windows can minimize a focused window without sending blur. Treat
+  // Windows can minimize or hide a focused window without sending blur. Treat
   // that as focus loss even when Chromium keeps the renderer active.
   let lastFocus;
   function reportFocus(focused) {
-    if (focused === lastFocus) return;
-    lastFocus = focused;
-    win.webContents.send("desktop:focus-change", focused);
+    const next = Boolean(focused);
+    if (next === lastFocus) return;
+    lastFocus = next;
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send("desktop:focus-change", next);
+    }
   }
-  win.on("focus", () => reportFocus(!win.isMinimized()));
+  win.on("focus", () => reportFocus(!win.isMinimized() && win.isVisible()));
   win.on("blur", () => {
     keepAwake.stop();
     reportFocus(false);
@@ -280,9 +288,18 @@ function createMainWindow(flags) {
     keepAwake.stop();
     reportFocus(false);
   });
-  win.on("restore", () => reportFocus(win.isFocused()));
+  win.on("hide", () => {
+    keepAwake.stop();
+    reportFocus(false);
+  });
+  win.on("show", () => reportFocus(isWindowFocused(win)));
+  win.on("restore", () => reportFocus(isWindowFocused(win)));
   win.on("enter-full-screen", () => {
-    win.webContents.send("desktop:fullscreen-change", true);
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send("desktop:fullscreen-change", true);
+    }
+    // Reconcile if Windows emitted a transient blur during the fullscreen style switch.
+    if (isWindowFocused(win)) reportFocus(true);
   });
   win.on("resized", () => {
     if (win.isFullScreen() || win.isMaximized()) return;
@@ -292,7 +309,11 @@ function createMainWindow(flags) {
   });
   win.on("leave-full-screen", () => {
     if (windowSizePending) applyWindowSize(win);
-    win.webContents.send("desktop:fullscreen-change", false);
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send("desktop:fullscreen-change", false);
+    }
+    // Reconcile if Windows emitted a transient blur while leaving fullscreen.
+    if (isWindowFocused(win)) reportFocus(true);
   });
   // Messages sent while a page unloads can be lost, so save first and then close.
   // A stuck page gets one second.
@@ -359,6 +380,7 @@ function registerIpcHandlers() {
       node: process.versions.node,
     },
   }));
+  handleTrusted("desktop:is-focused", () => isWindowFocused(mainWindow), false);
   handleTrusted("desktop:is-fullscreen", () => Boolean(mainWindow?.isFullScreen()), false);
   handleTrusted("desktop:set-fullscreen", (_event, flag) => {
     if (!mainWindow) return false;

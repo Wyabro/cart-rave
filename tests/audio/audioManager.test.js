@@ -9,6 +9,8 @@
 // * instance is a silent no-op until load() is called explicitly.
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 vi.mock("howler", () => {
   class MockHowl {
@@ -438,6 +440,19 @@ function makeAudioContextStub() {
     createMediaElementSource: () => ({ connect: () => {} }),
     destination: {},
     addEventListener: () => {},
+    removeEventListener: () => {},
+    suspendCalls: 0,
+    resumeCalls: 0,
+    suspend() {
+      ctx.suspendCalls += 1;
+      ctx.state = "suspended";
+      return Promise.resolve();
+    },
+    resume() {
+      ctx.resumeCalls += 1;
+      ctx.state = "running";
+      return Promise.resolve();
+    },
   };
   return ctx;
 }
@@ -461,6 +476,290 @@ beforeEach(() => {
   stopGameMusic();
   MockHowl.instances.length = 0;
   setGamePlaylist(["track-a.opus", "track-b.opus", "track-c.opus"]);
+});
+
+describe("Electron focus and music", () => {
+  let nativeFocus, mute, windowListeners, documentListeners, state, ctx, listener;
+  beforeEach(() => {
+    state = audioStore.getState();
+    mute = vi.spyOn(MockHowler, "mute");
+    windowListeners = vi.spyOn(window, "addEventListener");
+    documentListeners = vi.spyOn(document, "addEventListener");
+    listener = { setMasterVolume: vi.fn() };
+    ctx = makeAudioContextStub();
+    window.__cartClashDesktop = {
+      runtime: "electron",
+      getInfo: async () => ({}),
+      onFocusChange: (callback) => {
+        nativeFocus = callback;
+        return () => {};
+      },
+    };
+    initAudioManager(ctx, { getAudioListener: () => listener });
+  });
+  afterEach(() => {
+    stopMenuMusic();
+    stopGameMusic();
+    nativeFocus?.(true);
+    for (const args of windowListeners.mock.calls) window.removeEventListener(...args);
+    for (const args of documentListeners.mock.calls) document.removeEventListener(...args);
+    windowListeners.mockRestore();
+    documentListeners.mockRestore();
+    mute.mockRestore();
+    state.setMuted(state.isMuted);
+    delete window.__cartClashDesktop;
+    initAudioManager(makeAudioContextStub());
+  });
+
+  it.each([false, true])("keeps the native state across late renderer events (user muted %s)", (muted) => {
+    state.setMuted(muted);
+    // The bridge might not have delivered any native transition yet.
+    window.dispatchEvent(new Event("blur"));
+    expect(mute).toHaveBeenLastCalledWith(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(mute).toHaveBeenLastCalledWith(false);
+    playGameMusic();
+    const [track] = gameTracks();
+    expect(track.playing()).toBe(true);
+
+    nativeFocus(false);
+    window.dispatchEvent(new Event("focus"));
+    expect(mute).toHaveBeenLastCalledWith(true);
+    expect(track.playing()).toBe(false);
+    expect(ctx.state).toBe("suspended");
+
+    nativeFocus(true);
+    window.dispatchEvent(new Event("blur"));
+    expect(mute).toHaveBeenLastCalledWith(false);
+    expect(ctx.state).toBe("running");
+    expect(track.playing()).toBe(true);
+    expect(track.playCalls).toBe(2);
+    expect(track.volumeCalls.at(-1) === 0).toBe(muted);
+    expect(audioStore.getState().isMuted).toBe(muted);
+    expect(listener.setMasterVolume).toHaveBeenLastCalledWith(muted ? 0 : 1);
+  });
+
+  it("pauses a late game start and defers loading the next track until focus returns", () => {
+    playGameMusic();
+    const [track, next] = gameTracks();
+    nativeFocus(false);
+    track.emitLatePlay();
+    expect(track.playing()).toBe(false);
+    track.emitEnd();
+    expect(next.playCalls).toBe(0);
+    nativeFocus(true);
+    expect(next.playing()).toBe(true);
+    expect(next.playCalls).toBe(1);
+  });
+
+  it("stops a late game track play after stopGameMusic", () => {
+    playGameMusic();
+    const [track] = gameTracks();
+    stopGameMusic();
+    track.emitLatePlay();
+    expect(track.playing()).toBe(false);
+    expect(track.volumeCalls.at(-1)).toBe(0);
+  });
+
+  it("holds a late menu load, start and track change while in the background", () => {
+    loadMenuPlaylist(["menu-a.opus", "menu-b.opus"]);
+    playMenuMusic(0);
+    const [track, next] = menuPlaylistHowls();
+    nativeFocus(false);
+    track.emitLoad();
+    expect(track.playing()).toBe(false);
+    track.emitLatePlay();
+    expect(track.playing()).toBe(false);
+    track.emitEnd();
+    expect(next.playCalls).toBe(0);
+    nativeFocus(true);
+    expect(next.playing()).toBe(true);
+    expect(next.playCalls).toBe(1);
+  });
+
+  it("syncs initial unfocused state via bridge.isFocused() and ignores stale DOM focus", async () => {
+    let localNativeFocus;
+    window.__cartClashDesktop = {
+      runtime: "electron",
+      getInfo: async () => ({}),
+      isFocused: async () => false,
+      onFocusChange: (cb) => {
+        localNativeFocus = cb;
+        return () => {};
+      },
+    };
+    const bootCtx = makeAudioContextStub();
+    initAudioManager(bootCtx, { getAudioListener: () => listener });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mute).toHaveBeenLastCalledWith(true);
+    expect(bootCtx.state).toBe("suspended");
+
+    playGameMusic();
+    const [track] = gameTracks();
+    expect(track.playing()).toBe(false);
+
+    window.dispatchEvent(new Event("focus"));
+    expect(mute).toHaveBeenLastCalledWith(true);
+    expect(track.playing()).toBe(false);
+
+    localNativeFocus(true);
+    expect(mute).toHaveBeenLastCalledWith(false);
+    expect(bootCtx.state).toBe("running");
+    expect(track.playing()).toBe(true);
+    nativeFocus = localNativeFocus;
+  });
+
+  it("locks native focus authority from initial bridge.isFocused() true before any Alt-Tab", async () => {
+    let localNativeFocus;
+    window.__cartClashDesktop = {
+      runtime: "electron",
+      getInfo: async () => ({}),
+      isFocused: async () => true,
+      onFocusChange: (cb) => {
+        localNativeFocus = cb;
+        return () => {};
+      },
+    };
+    const bootCtx = makeAudioContextStub();
+    initAudioManager(bootCtx, { getAudioListener: () => listener });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    playGameMusic();
+    const [track] = gameTracks();
+    expect(track.playing()).toBe(true);
+
+    // Stray DOM blur (e.g. F11 transition) before any native focus event must be ignored.
+    window.dispatchEvent(new Event("blur"));
+    expect(mute).not.toHaveBeenLastCalledWith(true);
+    expect(track.playing()).toBe(true);
+    expect(bootCtx.state).toBe("running");
+    nativeFocus = localNativeFocus;
+  });
+
+  it("does not let a late isFocused() resolution override an earlier onFocusChange(false)", async () => {
+    let resolveInitial;
+    let localNativeFocus;
+    window.__cartClashDesktop = {
+      runtime: "electron",
+      getInfo: async () => ({}),
+      isFocused: () => new Promise((r) => { resolveInitial = r; }),
+      onFocusChange: (cb) => {
+        localNativeFocus = cb;
+        return () => {};
+      },
+    };
+    const bootCtx = makeAudioContextStub();
+    initAudioManager(bootCtx, { getAudioListener: () => listener });
+
+    localNativeFocus(false);
+    resolveInitial(true);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mute).toHaveBeenLastCalledWith(true);
+    expect(bootCtx.state).toBe("suspended");
+    nativeFocus = localNativeFocus;
+  });
+
+  it("resumes AudioContext even if focus returns while suspend() is still in flight", async () => {
+    let resolveSuspend;
+    const bounceCtx = makeAudioContextStub();
+    bounceCtx.suspend = () => new Promise((resolve) => {
+      bounceCtx.suspendCalls += 1;
+      resolveSuspend = () => {
+        bounceCtx.state = "suspended";
+        resolve();
+      };
+    });
+    initAudioManager(bounceCtx, { getAudioListener: () => listener });
+
+    nativeFocus(false);
+    expect(bounceCtx.suspendCalls).toBe(1);
+    // Focus returns before suspend() settles (rapid Alt-Tab or F11 bounce).
+    nativeFocus(true);
+    // Now the in-flight suspend() resolves and flips state to "suspended".
+    resolveSuspend();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(bounceCtx.state).toBe("running");
+    expect(bounceCtx.resumeCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  it("suppresses one-shot SFX while backgrounded and keeps listener silent across mute toggles", () => {
+    registerSfx("cartCrash", ["crash.opus"]);
+    const crash = MockHowl.instances.at(-1);
+    const savedMuted = state.isMuted;
+    try {
+      nativeFocus(false);
+      expect(playSfx("cartCrash")).toBeNull();
+      expect(crash.playCalls).toBe(0);
+
+      // Toggling mute preference while backgrounded must not un-silence listener.
+      state.setMuted(true);
+      state.setMuted(false);
+      expect(listener.setMasterVolume).toHaveBeenLastCalledWith(0);
+
+      nativeFocus(true);
+      expect(listener.setMasterVolume).toHaveBeenLastCalledWith(1);
+      expect(playSfx("cartCrash")).toBe(1);
+      expect(crash.playCalls).toBe(1);
+    } finally {
+      state.setMuted(savedMuted);
+    }
+  });
+
+  it("clears stale queued Howler pause tasks on foreground return", () => {
+    playGameMusic();
+    const [track] = gameTracks();
+    nativeFocus(false);
+    // Simulate Howler queuing a pause while _playLock was held.
+    track._queue.push({ event: "pause", action: () => track.pause() });
+    nativeFocus(true);
+    expect(track._queue.some((t) => t.event === "pause")).toBe(false);
+  });
+
+  it("still mutes, pauses, and suspends on document.hidden even while nativeFocus is true", () => {
+    playGameMusic();
+    const [track] = gameTracks();
+    nativeFocus(true);
+    expect(track.playing()).toBe(true);
+    expect(ctx.state).toBe("running");
+
+    const desc = Object.getOwnPropertyDescriptor(document, "hidden");
+    try {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(mute).toHaveBeenLastCalledWith(true);
+      expect(track.playing()).toBe(false);
+      expect(ctx.state).toBe("suspended");
+
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(mute).toHaveBeenLastCalledWith(false);
+      expect(track.playing()).toBe(true);
+      expect(ctx.state).toBe("running");
+    } finally {
+      if (desc) Object.defineProperty(document, "hidden", desc);
+      else Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    }
+  });
+
+  it("keeps Electron main/preload focus, fullscreen, and sandbox contracts intact", () => {
+    const mainSrc = readFileSync(resolve(process.cwd(), "electron/main.cjs"), "utf8");
+    const preloadSrc = readFileSync(resolve(process.cwd(), "electron/preload.cjs"), "utf8");
+    expect(mainSrc).toContain('handleTrusted("desktop:is-focused"');
+    expect(mainSrc).toContain('win.on("hide"');
+    expect(mainSrc).toContain('win.on("show"');
+    expect(mainSrc).toContain("if (input.isAutoRepeat) return;");
+    expect(mainSrc).toContain("contextIsolation: true");
+    expect(mainSrc).toContain("nodeIntegration: false");
+    expect(mainSrc).toContain("sandbox: true");
+    expect(preloadSrc).toContain('isFocused: () => ipcRenderer.invoke("desktop:is-focused")');
+  });
 });
 
 describe("mix headroom and cue balance", () => {

@@ -229,6 +229,14 @@ export function updateFinishMusic(remainingMs, scores = null, sudden = false) {
 
 /** True while document is hidden — music paused, Howler + THREE listener silenced. */
 let _tabHidden = typeof document !== "undefined" ? document.hidden : false;
+/** True while we suspended Howler.ctx due to backgrounding/focus loss. */
+let _backgroundSuspendedCtx = false;
+/** Teardown for the currently installed visibility/focus listeners (re-init safe). */
+/** @type {(() => void) | null} */
+let _cleanupVisibilityGuard = null;
+/** Teardown for the currently attached AudioContext statechange listener. */
+/** @type {(() => void) | null} */
+let _cleanupCtxStateChange = null;
 /** Resume menu music on focus if it was playing (or requested) when we hid. */
 let _resumeMenuOnVisible = false;
 /** Resume game music on focus if a track was playing when we hid. */
@@ -502,6 +510,7 @@ export function initAudioManager(audioContext, opts = {}) {
     Howler._html5AudioPool.push(a);
   }
   Howler.autoUnlock = true;
+  _backgroundSuspendedCtx = false;
   installDevMusicGate();
   if (opts.getAudioListener) _getAudioListener = opts.getAudioListener;
   installPageVisibilityAudioGuard();
@@ -510,7 +519,8 @@ export function initAudioManager(audioContext, opts = {}) {
   // * Autoplay policy workaround: if menu music was requested before the AudioContext
   // * was running (e.g. first page load), re-trigger play when the context resumes.
   // * Never revive menu over an active game playlist (late ctx.resume races after Solo).
-  audioContext.addEventListener("statechange", () => {
+  _cleanupCtxStateChange?.();
+  const onCtxStateChange = () => {
     const menu = currentMenuHowl();
     if (
       audioContext.state === "running"
@@ -522,7 +532,85 @@ export function initAudioManager(audioContext, opts = {}) {
     ) {
       startMenuTrack(menu);
     }
-  });
+  };
+  audioContext.addEventListener("statechange", onCtxStateChange);
+  _cleanupCtxStateChange = () => {
+    try { audioContext.removeEventListener?.("statechange", onCtxStateChange); } catch { /* ignore */ }
+  };
+}
+
+/**
+ * Drop stale queued Howler pause actions left behind when pause() ran while
+ * an HTML5 play() promise held `_playLock`. Prevents a later queue drain from
+ * pausing music after focus has already returned.
+ * @param {Howl | null | undefined} howl
+ */
+function clearQueuedPauses(howl) {
+  const queue = /** @type {{ event?: string }[] | undefined} */ (/** @type {any} */ (howl)?._queue);
+  if (!Array.isArray(queue) || queue.length === 0) return;
+  for (let i = queue.length - 1; i >= 0; i -= 1) {
+    if (queue[i]?.event === "pause") queue.splice(i, 1);
+  }
+}
+
+/**
+ * Suspend the shared WebAudio context while hidden/blurred so SFX, voice, and
+ * procedural cues cannot leak or pile up in the background, and resume it
+ * cleanly on foreground return (including when focus returns while an earlier
+ * suspend() promise is still settling, such as during a fast Alt-Tab or F11).
+ * @param {boolean} hidden
+ * @param {boolean} wasHidden
+ */
+function syncBackgroundAudioContext(hidden, wasHidden) {
+  const ctx = Howler.ctx;
+  if (!ctx || ctx.state === "closed") {
+    _backgroundSuspendedCtx = false;
+    return;
+  }
+
+  if (hidden) {
+    if (ctx.state === "running" && typeof ctx.suspend === "function") {
+      _backgroundSuspendedCtx = true;
+      try {
+        const p = ctx.suspend();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (!_tabHidden && _backgroundSuspendedCtx) {
+              syncBackgroundAudioContext(false, true);
+            }
+          }).catch(() => {});
+        }
+      } catch { /* ignore */ }
+    }
+    return;
+  }
+
+  if (typeof ctx.resume === "function" && (_backgroundSuspendedCtx || (wasHidden && ctx.state === "suspended"))) {
+    const wasBackgroundSuspended = _backgroundSuspendedCtx;
+    const onResumed = () => {
+      if (_tabHidden || ctx.state !== "running") return;
+      _backgroundSuspendedCtx = false;
+      Howler.state = "running";
+      const howls = /** @type {any[]} */ (/** @type {any} */ (Howler)._howls);
+      if (Array.isArray(howls)) {
+        for (const h of howls) {
+          try { h?._emit?.("resume"); } catch { /* ignore */ }
+        }
+      }
+    };
+    try {
+      const p = ctx.resume();
+      if (p && typeof p.then === "function") {
+        p.then(onResumed).catch(() => {
+          if (!wasBackgroundSuspended) _backgroundSuspendedCtx = false;
+        });
+      } else {
+        onResumed();
+      }
+    } catch { /* ignore */ }
+  } else if (ctx.state === "running") {
+    _backgroundSuspendedCtx = false;
+  }
 }
 
 /**
@@ -532,9 +620,12 @@ export function initAudioManager(audioContext, opts = {}) {
 function installPageVisibilityAudioGuard() {
   if (typeof document === "undefined") return;
 
+  _cleanupVisibilityGuard?.();
+  let disposed = false;
   let _windowBlurred = false;
 
   const applyTabAudioState = () => {
+    const wasHidden = _tabHidden;
     _tabHidden = document.hidden || _windowBlurred;
 
     if (_tabHidden) {
@@ -559,6 +650,7 @@ function installPageVisibilityAudioGuard() {
       try {
         _getAudioListener?.()?.setMasterVolume?.(0);
       } catch { /* ignore */ }
+      syncBackgroundAudioContext(true, wasHidden);
       return;
     }
 
@@ -571,8 +663,10 @@ function installPageVisibilityAudioGuard() {
       // * scaling here too applied the slider twice, see audioControls.js).
       listener?.setMasterVolume?.(_isMuted ? 0 : 1);
     } catch { /* ignore */ }
+    syncBackgroundAudioContext(false, wasHidden);
 
     const menu = currentMenuHowl();
+    clearQueuedPauses(menu);
     if (
       _resumeMenuOnVisible
       && _menuMusicShouldPlay
@@ -587,35 +681,71 @@ function installPageVisibilityAudioGuard() {
     }
     _resumeMenuOnVisible = false;
 
+    const activeGameTrack = gameMusicTracks[currentGameTrackIdx];
+    clearQueuedPauses(activeGameTrack);
     if (_resumeGameOnVisible && gameMusicPlaying && devMusicGate) {
-      const track = gameMusicTracks[currentGameTrackIdx];
-      if (track && !track.playing()) {
-        try { track.play(); } catch { /* ignore */ }
+      if (activeGameTrack && !activeGameTrack.playing() && !hasQueuedPlay(activeGameTrack)) {
+        try { startGameTrack(activeGameTrack); } catch { /* ignore */ }
       }
     }
     _resumeGameOnVisible = false;
   };
 
+  /** @type {Array<() => void>} */
+  const cleanups = [];
   document.addEventListener("visibilitychange", applyTabAudioState);
+  cleanups.push(() => document.removeEventListener("visibilitychange", applyTabAudioState));
   // * Desktop (Electron): Alt-Tab / window blur does not always flip document.hidden
   // * (windowed or borderless fullscreen stays visible behind another app). Mute/pause
   // * on focus loss and restore cleanly on focus return without touching user mute.
   if (isDesktopRuntime()) {
-    getDesktopBridge().onFocusChange((focused) => {
+    // A renderer can regain or lose DOM focus while its native window disagrees
+    // (e.g. F11 transition or background window). Use DOM events only until
+    // Electron reports its authoritative native state (push or initial query).
+    let nativeFocusSeen = false;
+    const bridge = getDesktopBridge();
+    const unsubFocus = bridge.onFocusChange((focused) => {
+      if (disposed) return;
+      nativeFocusSeen = true;
       _windowBlurred = !focused;
       applyTabAudioState();
     });
+    if (typeof unsubFocus === "function") cleanups.push(unsubFocus);
+    if (typeof bridge.isFocused === "function") {
+      Promise.resolve(bridge.isFocused())
+        .then((focused) => {
+          if (disposed || nativeFocusSeen) return;
+          nativeFocusSeen = true;
+          _windowBlurred = !focused;
+          applyTabAudioState();
+        })
+        .catch(() => {});
+    }
     if (typeof window !== "undefined") {
-      window.addEventListener("blur", () => {
+      const onWindowBlur = () => {
+        if (nativeFocusSeen) return;
         _windowBlurred = true;
         applyTabAudioState();
-      });
-      window.addEventListener("focus", () => {
+      };
+      const onWindowFocus = () => {
+        if (nativeFocusSeen) return;
         _windowBlurred = false;
         applyTabAudioState();
+      };
+      window.addEventListener("blur", onWindowBlur);
+      window.addEventListener("focus", onWindowFocus);
+      cleanups.push(() => {
+        window.removeEventListener("blur", onWindowBlur);
+        window.removeEventListener("focus", onWindowFocus);
       });
     }
   }
+  _cleanupVisibilityGuard = () => {
+    disposed = true;
+    for (const fn of cleanups) {
+      try { fn(); } catch { /* ignore */ }
+    }
+  };
   // * Sync once in case we boot while backgrounded (rare).
   applyTabAudioState();
 }
@@ -643,6 +773,9 @@ function applyAllVolumes() {
   }
   applySfxVolumes();
   applyAmbienceVolumes();
+  if (_tabHidden) {
+    try { _getAudioListener?.()?.setMasterVolume?.(0); } catch { /* ignore */ }
+  }
 }
 
 /**
@@ -734,6 +867,10 @@ function materializeMenuTracks(urls, opts) {
         && track
         && !track.playing()
       ) {
+        if (_tabHidden) {
+          _resumeMenuOnVisible = true;
+          return;
+        }
         track.volume(_isMuted ? 0 : menuMusicVol());
         track.play();
       }
@@ -750,6 +887,9 @@ function materializeMenuTracks(urls, opts) {
       ) {
         try { track.stop(); } catch { /* ignore */ }
         try { track.volume(0); } catch { /* ignore */ }
+      } else if (_tabHidden && track?.playing()) {
+        _resumeMenuOnVisible = true;
+        try { track.pause(); } catch { /* ignore */ }
       }
     },
     onend: loop
@@ -785,7 +925,7 @@ export function getMenuTrackCount() {
 }
 
 /** @param {Howl} howl */
-function menuHowlHasQueuedPlay(howl) {
+function hasQueuedPlay(howl) {
   const queue = /** @type {{ event?: string }[] | undefined} */ (/** @type {any} */ (howl)._queue);
   return Array.isArray(queue) && queue.some((task) => task?.event === "play");
 }
@@ -800,7 +940,7 @@ function startMenuTrack(track) {
   // * while locked or queued — kick the existing element so a first-click
   // * retry still counts as user-gesture play (MENU-MUSIC-FIRST-1).
   const howl = /** @type {any} */ (track);
-  if (howl._playLock || menuHowlHasQueuedPlay(track)) {
+  if (howl._playLock || hasQueuedPlay(track)) {
     kickMenuHtml5Play(howl);
     return;
   }
@@ -827,6 +967,10 @@ function advanceMenuTrack() {
   }
   currentMenuTrackIdx = (currentMenuTrackIdx + 1) % menuMusicTracks.length;
   if (!_menuMusicShouldPlay || gameMusicPlaying) return;
+  if (_tabHidden) {
+    _resumeMenuOnVisible = true;
+    return;
+  }
   startMenuTrack(currentMenuHowl());
   warmNextMenuTrack();
 }
@@ -861,6 +1005,18 @@ function materializeGamePlaylist(urls) {
     // * calls load() itself for preload:false Howls, so .play() on them queues forever.
     preload: i === 0,
     html5: true,
+    // Howler can finish HTML playback startup after stopGameMusic() or focus loss.
+    // Kill stopped/stale starts immediately; pause when backgrounded so the cursor
+    // stays put until focus returns.
+    onplay: function onGameTrackPlay() {
+      if (!gameMusicPlaying || this !== gameMusicTracks[currentGameTrackIdx]) {
+        try { this.stop(); } catch { /* ignore */ }
+        try { this.volume(0); } catch { /* ignore */ }
+      } else if (_tabHidden && this.playing()) {
+        _resumeGameOnVisible = true;
+        try { this.pause(); } catch { /* ignore */ }
+      }
+    },
     onend: function onGameTrackEnd() {
       if (!gameMusicPlaying) return;
       advanceGameTrack();
@@ -1032,10 +1188,13 @@ function advanceGameTrack() {
   cancelGameMusicRetry();
   if (!gameMusicTracks.length) return;
   currentGameTrackIdx = (currentGameTrackIdx + 1) % gameMusicTracks.length;
-  if (gameMusicPlaying) {
-    gameMusicTracks[currentGameTrackIdx].volume(gameMusicVol());
-    startGameTrack(gameMusicTracks[currentGameTrackIdx]);
+  if (!gameMusicPlaying) return;
+  if (_tabHidden) {
+    _resumeGameOnVisible = true;
+    return;
   }
+  gameMusicTracks[currentGameTrackIdx].volume(gameMusicVol());
+  startGameTrack(gameMusicTracks[currentGameTrackIdx]);
 }
 
 /**
@@ -1353,7 +1512,7 @@ let floorHit = null;
  */
 export function playSfx(key, sprite, options = {}) {
   const sound = sfxRegistry[key];
-  if (!sound || _isMuted) return null;
+  if (!sound || _isMuted || _tabHidden) return null;
   try {
     // * preload:false Howls stay "unloaded" until load() — same trap as game music.
     // * Howler still returns a sound id when play() queues during load, so callers
@@ -1880,6 +2039,9 @@ export function setSfxPerVolume(key, vol) {
   _sfxPerVolumes[key] = Math.max(0, Math.min(5, vol));
   applySfxVolumes();
   applyAmbienceVolumes();
+  if (_tabHidden) {
+    try { _getAudioListener?.()?.setMasterVolume?.(0); } catch { /* ignore */ }
+  }
 }
 
 /**
