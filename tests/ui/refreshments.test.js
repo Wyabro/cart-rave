@@ -21,6 +21,14 @@ it.each([[false,true],[false,false],[true,false]])("seeks the tray and focus in 
     fresh.dispose();
   }
   const at=stage.renderAt;
+  // Speech, service and the sticker reveal no longer jump between setups.
+  for(const t of [1.05,4.43,9.69]){
+    const before=at(t-.001).camera,after=at(t+.001).camera;
+    before.forEach((v,i)=>expect(Math.abs(v-after[i])).toBeLessThan(.01));
+  }
+  expect(at(4).camera).toEqual(at(4.43).camera);
+  expect(at(10).camera).toEqual(at(10.54).camera);
+  if(steady)expect(at(8.78).camera).toEqual(at(10).camera);
   // Hold the same angle until the cart and tray clear the standing cup.
   expect(at(5).serve).toBe(0);
   for(let frame=133;frame<204;frame++){

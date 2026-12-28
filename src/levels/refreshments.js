@@ -43,11 +43,12 @@ function build({world,box,group,cast,pass,own,signal}){
   const policy=group(world,.33,0,3.39);
   policy.scale.setScalar(.78);
   if(pass===1){
-    box(stand,0,.5,0,.69,1,.85,0x295265);
+    box(stand,0,.45,0,.66,.9,.82,0x295265);
+    box(stand,0,.96,0,.8,.12,1,0xebc796);
     box(stand,0,1.18,0,.22,.36,.22,0xeb6046);
     box(stand,.41,2.19,0,.09,.4,2.5,0x216351);
     box(cart,0,0,0,1.54,.1,.85,0xefb54d);
-    for(const x of [-.55,-.18,.18,.55])box(cart,x,.22,0,.27,.36,.27,0xef5676);
+    for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18])box(cart,x,.2,z,.27,.34,.27,0xef5676);
     box(policy,0,1.37,0,.1,1.46,1.96,0xc73224);
   }else{
     const ink=0x122943,cream=0xfff3d8,steel=0x839cac,red=0xcc3235;
@@ -94,6 +95,8 @@ function build({world,box,group,cast,pass,own,signal}){
     }
     const brand=artwork(5.5,sleevePrint);
     const sleeve=own(new T.CylinderGeometry(.138,.116,.164,64,1,true));
+    const seam=own(new T.TorusGeometry(.146,.009,8,48));
+    const base=own(new T.TorusGeometry(.099,.005,8,48));
     const vessels=[];
     ready=loadStockProp("cup",own,signal).then(model=>{
       if(signal.aborted)return;
@@ -105,18 +108,23 @@ function build({world,box,group,cast,pass,own,signal}){
         return;
       }
       const shell=own(new T.CylinderGeometry(.147,.103,.326,48));
-      const lip=own(new T.TorusGeometry(.147,.011,10,48));
-      const foot=own(new T.TorusGeometry(.099,.006,8,44));
       for(const vessel of vessels){
         box(vessel,0,0,0,1,1,1,cream,shell);
-        box(vessel,0,.163,0,1,1,1,cream,lip).rotation.x=Math.PI/2;
-        box(vessel,0,-.16,0,1,1,1,cream,foot).rotation.x=Math.PI/2;
       }
     });
     function cup(parent,x,y,z,inverted=false){
       const vessel=group(parent,x,y+.17,z);
       if(inverted)vessel.rotation.x=Math.PI;
       vessels.push(vessel);
+      // Rolled paper lip and recessed foot survive the close-up in either orientation.
+      box(vessel,0,.164,0,1,1,1,cream,seam).rotation.x=Math.PI/2;
+      box(vessel,0,-.162,0,1,1,1,0xe3c79b,base).rotation.x=Math.PI/2;
+      if(inverted){
+        box(vessel,0,-.157,0,1,1,1,cream,own(new T.CylinderGeometry(.098,.098,.003,48)));
+        const overlap=group(vessel,0,0,0);
+        overlap.rotation.y=1.04;
+        pad(overlap,-.127,0,0,.004,.158,.009,0x93212a,.002).rotation.z=.13;
+      }
       box(vessel,0,0,0,1,1,1,0xffffff,sleeve).material.map=brand;
       if(!inverted){
         const drink=box(vessel,0,.164,0,1,1,1,0x421901,own(new T.CylinderGeometry(.14,.14,.006,48)));
@@ -136,7 +144,14 @@ function build({world,box,group,cast,pass,own,signal}){
       pad(stand,x,.037,z,.085,.074,.085,ink);
     }
     pad(stand,0,.25,0,.71,.072,.91,steel);
-    cup(stand,0,1.02,0,true);
+    // A stainless return ledge, with a rubber spill mat and two raised guards.
+    pad(stand,0,1.023,0,.57,.012,.69,ink,.005);
+    for(const side of [-1,1]){
+      pad(stand,0,1.047,side*.468,.77,.06,.049,steel,.016);
+      for(let i=-2;i<=2;i++)pad(stand,i*.097,1.03,side*.251,.023,.009,.122,steel,.004);
+      pad(stand,-.403,.912,side*.31,.016,.046,.102,0xe6aa43,.007);
+    }
+    cup(stand,0,1.031,0,true);
     pad(stand,.43,1.21,-.31,.085,2.42,.077,steel);
     for(const y of [.25,.91,2.1])pad(stand,.431,y,-.31,.137,.074,.127,ink,.014);
     pad(stand,.43,.049,-.31,.125,.098,.119,ink);
@@ -154,7 +169,11 @@ function build({world,box,group,cast,pass,own,signal}){
       pad(cart,side*.56,.215,.54,.076,.623,.083,steel);
       pad(cart,side*.56,.52,.64,.09,.08,.26,ink);
     }
-    for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18])cup(cart,x,.033,z);
+    const holder=own(new T.TorusGeometry(.121,.016,8,32));
+    for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18]){
+      box(cart,x,.046,z,1,1,1,ink,holder).rotation.x=Math.PI/2;
+      cup(cart,x,.033,z);
+    }
     // The hot drinks go with Wayne. The abandoned cup stays cold.
     if(pass>=5){
       const mist=document.createElement("canvas");

@@ -10,7 +10,7 @@ The [unified workflow](../guides/cinematic-workflow.md) applies. This log covers
 | Employee of the Month | Clear the reflection and stop the camera in time to read the award. | 10, 10.45, 11.42 |
 | On the Road | Wayne follows the can to his tire and looks up to verify the tally. | 8.3, 8.85, 10.56 |
 | Freight Elevator | Let the restricted floor cast warm light through the moving doors. Stop before Wayne looks away. | 19.6, 21.8, 24.3 |
-| Staff Refreshments | Finish the move on the cup before Kevin reacts. Shift light towards the sticker with the focus pull. | 7.45, 9.48, 9.95 |
+| Staff Refreshments | Hold Gary’s line and Wayne’s tray crossing. After Kevin reacts to the empty cup, follow his gaze to Dennis in one move. | 7.45, 9.48, 9.95 |
 | Where’s Dennis? | Gary loads the suspension instead of squeezing his steel frame. Stop on his search before the accusation. | 11.45, 16.59, 20.36 |
 | Refrigeration | Bring up the practical with the compressor. Return from the beacon insert to a locked low angle. | 2.32, 3.25, 4.45 |
 | Dismissal | On first defeat, let Gary finish inspecting the fruit before a small nod. Keep later loss variants. | 2.62, 3.08, 3.7 |

@@ -43,6 +43,11 @@ export function policySign(c,w,h){
 
 export function sleevePrint(c,w,h){
   c.fillStyle="#bd2130";c.fillRect(0,0,w,h);
+  // Pressed flutes catch light between the two printed badges.
+  for(let x=0;x<w;x+=17){
+    c.fillStyle="#650e242b";c.fillRect(x,0,5,h);
+    c.fillStyle="#ffd99926";c.fillRect(x+5,0,3,h);
+  }
   c.fillStyle=gold;
   for(const y of [10,h-20])c.fillRect(0,y,w,10);
   for(const x of [w/4,3*w/4]){

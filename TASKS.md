@@ -263,3 +263,5 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 - Codex owns technical follow-up. Keep independent review separate from self-review. Use [PLAYTEST.md](PLAYTEST.md) for Wyatt’s checks.
 
 CINE-EXPRESSION | Outcome: cohesive doorway reveal and coffee payoff | Owned files: expressionShots, expressionRoom, breakRoomPrint, expression, cinematicLens, expression tests and day notes | Invariants: 20s, dialogue, sound and progression | Proof: matched passes, playback, QA
+
+CINE-SNACK | Outcome: readable coffee service and continuous Dennis reveal | Owned files: refreshmentShots, refreshments, refreshmentPrint, cinematicLens, refreshments tests and day notes | Invariants: 12s, VO, acting and unlocks | Proof: pass sheets, exports, QA
