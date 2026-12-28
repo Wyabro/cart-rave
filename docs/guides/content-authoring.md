@@ -25,8 +25,10 @@ Keep post-FX, fog, dust, bloom, radii, hazards, AI data, and dynamic imports out
 ## Add a hazard
 
 Author visual geometry, Rapier colliders, and the level's hazard descriptor together in its
-`src/levels/` module. Return the descriptor as `aiHazards`; `main.js` passes it to simulation
-and contact-shadow consumers.
+`src/levels/` module. Before placing static props, call `createContactShadowBuilder(surface)`
+from `src/contactShadows.js`. Use the returned function for that arena's shadow clusters.
+Include the same surface in the returned `aiHazards` for simulation and live cart shadows.
+The level loader clears the previous surface before yielding to the next build.
 
 Reuse the existing square-hole, circular-keep-out, or open-octagon descriptor shapes. A new
 shape requires a deliberate `simulation.js` extension and gameplay testing; hazards are not
