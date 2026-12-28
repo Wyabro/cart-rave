@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+- **GLTF-1** — Removed the legacy cart request and monolithic rig. Verified retry, visor, face, casters and wheel roles against the segmented model. The archived binary and asset records remain intact.
+
 - **SHADOW-HAZARD-SEAM-1** — Storerooms, Sundial and Red Rock Rim bind their own surfaces before building props. Runtime shadows clear before the first yield. Tests cover interleaved builders and a failed arena swap.
 
 - **PARTY-SERIALIZE-1** — Typed snapshots copy round scores, pose tuples and optional host data. Sparse seats and partial poses keep their wire shape. All 531 focused unit tests and 112 Worker tests passed locally.

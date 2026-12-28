@@ -92,7 +92,6 @@ Structural / product items after Ship. Full IDs: [BACKLOG.md § Tech Debt](./BAC
 
 - WebGPU compute for targeted VFX — after mobile perf; no physics rewrite.
 - MAIN-1 → BUNDLE-1 menu/game code-split.
-- GLTF-1 drop legacy cart layout.
 - TS-1 TypeScript on hot paths.
 - Clutch slow-mo; death-cam follow-killer revisit.
 
