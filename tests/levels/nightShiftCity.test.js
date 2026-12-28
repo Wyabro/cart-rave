@@ -831,7 +831,7 @@ describe("Night Shift city architecture", () => {
   it("syncs the intake, warning and launch to round time across quality changes", () => {
     const root = new THREE.Group();
     const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, []);
-    const { phaseRing, rotors, updraft, debris } = finish;
+    const { phaseRing, rotors, updraft, smoke } = finish;
     const ring = phaseRing.geometry.attributes.position;
     for (let i = 0; i < ring.count; i++) {
       if (Math.hypot(ring.getX(i), ring.getZ(i)) > 9) {
@@ -843,11 +843,11 @@ describe("Night Shift city architecture", () => {
     const radius = () => phaseRing.geometry.drawRange.count;
     const idle = radius();
     expect(color()).toBe(NIGHT_SHIFT_NEON_COLORS.cyan);
-    expect(updraft.visible || debris.visible).toBe(false);
+    expect(updraft.visible || smoke.visible).toBe(false);
     const initial = rotors.instanceMatrix.array.slice();
     finish.update(25000, null, 10000);
     expect(color()).toBe(0xffac27);
-    expect(debris.visible).toBe(true);
+    expect(smoke.visible).toBe(true);
     expect(radius()).toBeGreaterThan(idle);
     const pulling = radius();
     expect(rotors.instanceMatrix.array).not.toEqual(initial);
@@ -864,15 +864,16 @@ describe("Night Shift city architecture", () => {
     finish.update(25000, null, 14000);
     expect(color()).toBe(NIGHT_SHIFT_NEON_COLORS.cyan);
     expect(rotors.instanceMatrix.array).toEqual(initial);
-    expect(updraft.visible || debris.visible).toBe(false);
+    expect(updraft.visible).toBe(false);
+    expect(smoke.visible).toBe(true);
     finish.update(76000, null, 27500);
     expect(rotors.instanceMatrix.array).toEqual(pose);
     expect(updraft.instanceMatrix.array).toEqual(plumes);
     finish.applyQualityTier({ skyExtras: false });
-    expect(updraft.visible || debris.visible || finish.clubWashes.visible || finish.partyMotes.visible).toBe(false);
+    expect(updraft.visible || smoke.visible || finish.clubWashes.visible || finish.partyMotes.visible).toBe(false);
     expect(rotors.visible && phaseRing.visible).toBe(true);
     finish.applyQualityTier({ skyExtras: true });
-    expect(updraft.visible && debris.visible && finish.clubWashes.visible && finish.partyMotes.visible).toBe(true);
+    expect(updraft.visible && smoke.visible && finish.clubWashes.visible && finish.partyMotes.visible).toBe(true);
     const dispose = vi.spyOn(updraft.material.map, "dispose");
     finish.dispose();
     expect(dispose).toHaveBeenCalledOnce();
@@ -888,7 +889,7 @@ describe("Night Shift city architecture", () => {
     finish.update(25000, null, 13600);
     expect(finish.phaseRing.material.color.getHex()).toBe(0xffffff);
     expect(finish.rotors.instanceMatrix.array).toEqual(frozen);
-    expect(finish.updraft.visible || finish.debris.visible).toBe(false);
+    expect(finish.updraft.visible || !!finish.smoke).toBe(false);
     finish.dispose();
   });
 

@@ -1421,7 +1421,7 @@ export function createNightShiftArenaFinish(root, layout, spawnPlatforms, option
     rotors: fan.rotors,
     phaseRing: fan.phaseRing,
     updraft: fan.updraft,
-    debris: fan.debris,
+    smoke: fan.smoke,
     clubWashes,
     partyMotes,
     applyQualityTier(knobs) {

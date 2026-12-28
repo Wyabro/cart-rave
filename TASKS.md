@@ -54,6 +54,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**NIGHT-SHIFT-FAN-SMOKE · Codex.** Outcome | Replace sparks and paper with swirling vapor and a smoke jet. Owned files | Fan visuals, Night Shift effects and level tests. Invariants | Preserve timing, physics, warning lights and reduced motion. Proof | Particle tests, QA and High/Ultra drives.
+
 **NIGHT-SHIFT-FAN-SPARKS · Codex.** Outcome | Three.quarks sparks follow fan pull, warning and blast. Owned files | Night Shift fan, arena effects, Quarks batch factory, focused tests. Invariants | Keep launch timing, force, camera and reduced motion unchanged. Proof | Phase, cleanup, QA, replay and High/Ultra drive checks.
 
 **NIGHT-SHIFT-BANK-FINISH · Codex.** Outcome | Continuous roof collision, matching bank rendering, double fan suction and airtime. Owned files | Night Shift roof, bank geometry, materials, deck effects, contact shadows, chase camera, physics, spawns, bot launch cost, contact probes and tests. Invariants | Preserve the approved bank profile, fan cycle, open edges and ram credit. Proof | Live Rapier, replay, High and Ultra driving, performance and QA.

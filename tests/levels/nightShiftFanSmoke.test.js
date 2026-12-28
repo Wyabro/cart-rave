@@ -6,7 +6,7 @@ import { createNightShiftFanVisual } from "../../src/levels/nightShiftFanVisual.
 function setup(options = {}) {
   const root = new T.Scene();
   const fan = createNightShiftFanVisual(root, { x:0, z:0, halfWidth:5.5, surfaceY:0 }, options);
-  const batch = root.getObjectByName("night-shift-fan-sparks");
+  const batch = root.getObjectByName("night-shift-fan-smoke");
   const system = root.getObjectByName("night-shift-fan-emitter")?.system;
   return { root, fan, batch, system };
 }
@@ -20,6 +20,8 @@ it("spirals inward, jets upward and fades without respawning the Quarks pool", (
     expect(batch.visible).toBe(true);
     const visible = () => system.particles.filter(p => p.color.w > 0);
     const first = visible();
+    expect(system.material.blending).toBe(T.NormalBlending);
+    expect(first.every(p => p.size.x > 1 && p.color.w < .5)).toBe(true);
     expect(first.length).toBeGreaterThan(60);
     expect(first.every(p => p.position.x*p.velocity.x + p.position.z*p.velocity.z < 0)).toBe(true);
     const sample = first[0].position.clone();
@@ -28,6 +30,7 @@ it("spirals inward, jets upward and fades without respawning the Quarks pool", (
     const count = system.particleNum;
     fan.update(13750);
     expect(visible().some(p => p.velocity.y > 15 && p.color.z > p.color.x)).toBe(true);
+    expect(visible().every(p => Math.max(p.color.x, p.color.y, p.color.z) <= 1)).toBe(true);
     fan.update(14100);
     expect(visible().length).toBeGreaterThan(0);
     fan.update(14700);
@@ -60,7 +63,7 @@ it("uses the selected renderer batch, handles quality toggles and releases its r
   expect(root.children).toHaveLength(0);
 });
 
-it("keeps the warning but omits sparks with reduced motion", () => {
+it("keeps the warning but omits smoke with reduced motion", () => {
   const { fan, batch } = setup({ reducedMotion:true });
   fan.update(13000);
   expect(batch).toBeUndefined();
