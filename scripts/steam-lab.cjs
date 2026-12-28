@@ -11,6 +11,7 @@ const { createSteamNetwork } = require("../electron/steamNetwork.cjs");
 const dist = path.resolve(__dirname, "../dist");
 const clients = new Map();
 const blocked = [];
+let protocolVersion;
 const packets = { input: 0, state: 0, control: 0, event: 0 };
 let hub;
 let serial = 0;
@@ -72,7 +73,7 @@ function open(id) {
   const contents = win.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   const network = createSteamNetwork({
-    provider: hub.provider(id), build: "test", protocol: 3,
+    provider: hub.provider(id), build: "test", protocol: protocolVersion,
     emit(event) {
       if (contents.isDestroyed()) return;
       if (event.type === "packet") {
@@ -92,6 +93,7 @@ function open(id) {
 }
 
 app.whenReady().then(async () => {
+  protocolVersion = (await import("../shared/protocol.js")).PROTOCOL_VERSION;
   const { createSteamHub } = await import("../tests/helpers/steamLobby.mjs");
   hub = createSteamHub();
   globalThis.steamLab = { open, status: () => ({ blocked, packets }) };

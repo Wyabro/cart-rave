@@ -1,5 +1,7 @@
 // Test-only lobby directory. Each peer has its own service, membership view
 // and Steam ID. There is no game logic or match authority in this directory.
+import { unpack } from "../../electron/steamWire.cjs";
+
 export function createSteamHub() {
   const rooms = new Map();
   const traffic = { input: 0, state: 0, event: 0, control: 0 };
@@ -25,11 +27,13 @@ export function createSteamHub() {
           room.users.delete(localId);
           announce(room);
         },
-        send({ to, lane, payload, epoch, reliable }) {
-          if (epoch !== room.epoch || room.users.get(localId) !== notify || !room.users.has(to)) return false;
+        send({ to, bytes, reliable }) {
+          const packet = unpack(bytes, lobbyId, room.meta.protocol, room.epoch);
+          if (!packet || room.users.get(localId) !== notify || !room.users.has(to)) return false;
+          const { lane } = packet;
           if ((lane === "control" || lane === "event") !== reliable) throw Error("Incorrect delivery mode");
           traffic[lane]++;
-          const event = { type: "packet", lobbyId, from: localId, lane, payload: Uint8Array.from(payload), epoch };
+          const event = { type: "packet", lobbyId, from: localId, bytes };
           const receive = room.users.get(to);
           queueMicrotask(() => receive(event));
           return true;

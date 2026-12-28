@@ -58,6 +58,7 @@ export class SteamRoom extends EventTarget {
   private host: string;
   private off: () => void;
   private joined = false;
+  private acknowledged = new Set<string>();
   private continuous: boolean;
   private slots = freshSlots();
   private round = lobby();
@@ -153,7 +154,9 @@ export class SteamRoom extends EventTarget {
 
   private broadcast(data: object) {
     const stamped = { ...data, serverNowMs: now() };
-    for (const id of this.current.members) this.wire(id, stamped);
+    for (const id of this.current.members) {
+      if (this.acknowledged.has(id)) this.wire(id, stamped);
+    }
   }
 
   private snapshot() {
@@ -169,6 +172,9 @@ export class SteamRoom extends EventTarget {
     this.peers.setMembers(next.members);
     this.incoming.clear();
     const live = new Set(next.members);
+    // A member may still be loading. Never depend on sending to a new peer
+    // before its open/join handshake, or a single slow join could end a match.
+    this.acknowledged = new Set([...this.acknowledged].filter(id => live.has(id)));
     const replacements = freshSlots();
     for (const slot of this.slots) {
       if (slot.kind === "human" && !live.has(slot.connId)) {
@@ -184,6 +190,7 @@ export class SteamRoom extends EventTarget {
     assignNpcBaskets(this.slots);
     this.host = pickNextHostId(next.members, live, this.slots);
     if (oldHost && oldHost !== this.host && this.joined) {
+      this.acknowledged.add(this.me);
       if (this.host === this.me) {
         // The incoming host uses its own monotonic clock for validation.
         if (this.round.runningSinceServerMs) this.round.runningSinceServerMs += this.hostOffset;
@@ -231,6 +238,7 @@ export class SteamRoom extends EventTarget {
       return;
     }
     if (data.type === MSG.gameStart || data.type === MSG.countdownCancel) {
+      if (data.type === MSG.gameStart) { this.zoneSeed = data.zoneSeed; this.rematch = false; }
       this.startsAtMs = data.type === MSG.gameStart ? data.startsAtMs : 0;
       if (this.joined) this.deliver(data);
       return;
@@ -290,8 +298,10 @@ export class SteamRoom extends EventTarget {
   private command(from: string, data) {
     const slot = this.slots.find(s => s.connId === from);
     if (!slot) return;
+    if (data.type !== MSG.join && !this.acknowledged.has(from)) return;
     switch (data.type) {
       case MSG.join: {
+        this.acknowledged.add(from);
         if (typeof data.name === "string") slot.name = data.name.trim().slice(0, 24) || "PLAYER";
         if (from === this.me) {
           this.joined = true;
@@ -300,6 +310,8 @@ export class SteamRoom extends EventTarget {
         if (!data.sync) this.wire(from, {type: MSG.hello, ...this.snapshot(), roomId: this.room,
           youConnId: from, serverNowMs: now()});
         this.syncSeats();
+        if (data.sync) this.wire(from, {type: MSG.round, ...this.snapshot(), serverNowMs: now()});
+        this.checkStart();
         break;
       }
       case MSG.keepalive:

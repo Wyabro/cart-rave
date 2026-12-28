@@ -66,6 +66,7 @@
     "compare": "node tools/compare.mjs",
     "blackframes": "node tools/blackframes.mjs",
     "tabhidden": "node tools/tabhidden.mjs",
+    "net:steam": "node scripts/check-steam-net.mjs",
     "netharness": "node tools/netharness.mjs",
     "gameharness": "node tools/gameharness.mjs",
     "net:bill": "node tools/netbill.mjs",

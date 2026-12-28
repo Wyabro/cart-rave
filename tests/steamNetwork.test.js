@@ -3,6 +3,8 @@ import { createSteamNetwork } from "../electron/steamNetwork.cjs";
 import { PROTOCOL_VERSION as protocol } from "../shared/protocol.js";
 import { quickplayRegion, normalizeRoomCode } from "../shared/roomCodes.js";
 
+import { pack, unpack } from "../electron/steamWire.cjs";
+
 const build = "bundle-a";
 const [me, peer, guest, extra, fifth] = Array.from({ length: 5 }, (_, i) => "7656119800000000" + (i + 1));
 const lobbyId = "109775241000000000";
@@ -11,6 +13,11 @@ const friends = { kind: "friends", build, protocol, room: "KALE2345", lobbyId };
 const quick = { ...friends, kind: "quickplay", room: "quickplayNAabc12" };
 const input = new Uint8Array(32);
 const packet = { type: "packet", from: peer, lane: "input", epoch: 1, lobbyId, payload: input };
+
+function incoming(event) {
+  const { type, from, lane, epoch, lobbyId, payload } = event;
+  return { type, from, lobbyId, bytes: pack(lobbyId, protocol, epoch, lane, payload) };
+}
 
 function session(fields = {}) {
   return { ...friends, epoch: 1, members: [me, peer], send: vi.fn(() => true), leave: vi.fn(), ...fields };
@@ -46,7 +53,7 @@ describe("Steam matchmaking boundary", () => {
     expect(provider.create).toHaveBeenCalledWith({ kind: "friends", build, protocol, limit: 4 }, expect.any(Function));
     const notify = provider.create.mock.calls[0][1];
     expect(network.send(peer, "input", input, 1)).toBe(false);
-    notify(packet);
+    notify(incoming(packet));
     notify({ type: "members", lobbyId, members: [me, peer, guest], epoch: 2 });
     expect(emit).not.toHaveBeenCalled();
     expect(await network.open(reserved.room)).toEqual({ localId: me, lobbyId, members: [me, peer, guest], epoch: 2 });
@@ -94,9 +101,9 @@ describe("Steam matchmaking boundary", () => {
     provider.join.mockResolvedValueOnce(null).mockResolvedValueOnce(session(quick));
     await network.reserve("quickplay");
     await network.open(quick.room);
-    provider.join.mock.calls[0][1](packet);
+    provider.join.mock.calls[0][1](incoming(packet));
     expect(emit).not.toHaveBeenCalled();
-    provider.join.mock.calls[1][1](packet);
+    provider.join.mock.calls[1][1](incoming(packet));
     expect(emit).toHaveBeenCalledOnce();
     expect(provider.create).not.toHaveBeenCalled();
     network.leave();
@@ -131,6 +138,26 @@ describe("Steam matchmaking boundary", () => {
   });
 });
 
+describe("Steam wire format", () => {
+  it("keeps the authenticated sender out of the bytes and rejects stale or malformed frames", () => {
+    const bytes = pack(lobbyId, protocol, 4, "input", input);
+    expect(bytes.length).toBe(48);
+    const view = Buffer.alloc(128).subarray(12, 60);
+    view.set(bytes);
+    const frame = unpack(view, lobbyId, protocol, 4);
+    view.fill(0);
+    expect(frame).toEqual({ lane: "input", payload: input });
+    expect(unpack(bytes, otherLobby, protocol, 4)).toBeNull();
+    expect(unpack(bytes, lobbyId, protocol + 1, 4)).toBeNull();
+    expect(unpack(bytes, lobbyId, protocol, 5)).toBeNull();
+    for (const invalid of [bytes.slice(1), bytes.slice(0,-1), null, Buffer.alloc(65553)]) {
+      expect(unpack(invalid, lobbyId, protocol, 4)).toBeNull();
+    }
+    bytes[1] = 255;
+    expect(unpack(bytes, lobbyId, protocol, 4)).toBeNull();
+  });
+});
+
 describe("Steam packet routing and teardown", () => {
   it("separates packet reliability and validates both directions", async () => {
     const { network, provider, emit } = setup();
@@ -141,11 +168,11 @@ describe("Steam packet routing and teardown", () => {
     for (const lane of ["input", "state", "event", "control"]) {
       expect(network.send(peer, lane, input, 1, lobbyId)).toBe(true);
       expect(native.send).toHaveBeenLastCalledWith({
-        to: peer, lane, payload: input, epoch: 1, reliable: ["event", "control"].includes(lane),
+        to: peer, bytes: pack(lobbyId, protocol, 1, lane, input), reliable: ["event", "control"].includes(lane),
       });
     }
     const view = Buffer.alloc(256, 1).subarray(64, 96);
-    notify({ ...packet, payload: view, malicious: true });
+    notify({ ...incoming({ ...packet, payload: view }), malicious: true });
     view.fill(0);
     const data = emit.mock.calls[0][0];
     expect(data).toEqual({ ...packet, payload: new Uint8Array(32).fill(1) });
@@ -157,7 +184,7 @@ describe("Steam packet routing and teardown", () => {
       { payload: new DataView(input.buffer) }, { payload: "123" },
     ]) {
       const bad = { ...packet, ...fields };
-      notify(bad);
+      notify(incoming(bad));
       expect(network.send(bad.from, bad.lane, bad.payload, bad.epoch, bad.lobbyId)).toBe(false);
     }
     expect(emit).toHaveBeenCalledOnce();
@@ -176,8 +203,8 @@ describe("Steam packet routing and teardown", () => {
     const migration = { type: "members", lobbyId, members: [me, guest], epoch: 2 };
     notify(migration);
     expect(emit).toHaveBeenLastCalledWith(migration);
-    notify(packet);
-    notify({ ...packet, epoch: 2 });
+    notify(incoming(packet));
+    notify(incoming({ ...packet, epoch: 2 }));
     notify({ ...migration, members: [me, peer], epoch: 1 });
     expect(emit).toHaveBeenCalledOnce();
     expect(network.send(peer, "input", input, 2)).toBe(false);

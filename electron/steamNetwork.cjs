@@ -1,11 +1,11 @@
 "use strict";
 
-const { isUint8Array } = require("node:util").types;
+const { pack, unpack } = require("./steamWire.cjs");
 
 const LIMIT = 4;
 const TIMEOUT_MS = 15_000;
 const RESERVATION_MS = 30_000;
-const MAX_BYTES = 64 * 1024;
+const validEpoch = n => Number.isInteger(n) && n > 0 && n <= 0xffffffff;
 
 // Steam IDs cannot survive a round trip through a JS number. Never convert a
 // renderer-provided number back into an apparently authenticated string.
@@ -19,12 +19,6 @@ function roomKind(room) {
   if (/^quickplay(?:NA|SA|EU|AF|AS|OC)[a-z0-9]{5}$/.test(room)) return "quickplay";
   if (/^[A-Z0-9]{2,16}$/.test(room) && !/^(SOLO|TESTDRIVE|QUICKPLAY)/.test(room)) return "friends";
   return null;
-}
-
-function validPacket(lane, payload) {
-  if (!isUint8Array(payload) || !payload.byteLength || payload.byteLength > MAX_BYTES) return false;
-  if (lane === "input") return payload.byteLength === 32;
-  return lane === "state" || lane === "event" || lane === "control";
 }
 
 function validMembers(members, localId) {
@@ -47,13 +41,14 @@ function release(session) {
  * The provider must derive packet.from from the authenticated connection and
  * enforce lobby membership before accepting peers. It supplies oldest-first
  * member IDs and one shared increasing epoch on every membership change.
+ * Send {to, bytes, reliable}. Receive {type:"packet", lobbyId, from, bytes}.
  * Packet epochs travel with the bytes. Never stamp received data with today's
  * epoch or infer join order from the local order of Steam callbacks.
  */
 function createSteamNetwork({ provider, emit, build, protocol } = {}) {
   if (!provider) return null;
   const { localId } = provider;
-  if (!validId(localId) || !Number.isSafeInteger(protocol) || protocol < 1 ||
+  if (!validId(localId) || !Number.isSafeInteger(protocol) || protocol < 1 || protocol > 65535 ||
       typeof build !== "string" || !build.trim() || typeof emit !== "function") {
     throw new Error("Invalid Steam networking configuration");
   }
@@ -72,14 +67,14 @@ function createSteamNetwork({ provider, emit, build, protocol } = {}) {
     if (active !== op || !op.session || event?.lobbyId !== op.lobbyId) return;
     const { lobbyId, epoch, members } = op;
     if (event.type === "packet") {
-      const { from, lane, payload } = event;
-      if (!op.open || event.epoch !== epoch || from === localId ||
-          !members.includes(from) || !validPacket(lane, payload)) return;
-      emit({ type: "packet", lobbyId, epoch, from, lane, payload: new Uint8Array(payload) });
+      const { from, bytes } = event;
+      if (!op.open || from === localId || !members.includes(from)) return;
+      const packet = unpack(bytes, lobbyId, protocol, epoch);
+      if (packet) emit({ type: "packet", lobbyId, epoch, from, ...packet });
       return;
     }
     if (event.type === "members") {
-      if (!Number.isSafeInteger(event.epoch) || event.epoch <= epoch) return;
+      if (!validEpoch(event.epoch) || event.epoch <= epoch) return;
       if (validMembers(event.members, localId)) {
         op.epoch = event.epoch;
         op.members = event.members.slice();
@@ -118,7 +113,7 @@ function createSteamNetwork({ provider, emit, build, protocol } = {}) {
         if (op.session) return receive(op, event);
         if (pending?.type === "closed") return;
         if (event?.type === "closed" || (event?.type === "members" &&
-            Number.isSafeInteger(event.epoch) && event.epoch > (pending?.epoch ?? 0))) {
+            validEpoch(event.epoch) && event.epoch > (pending?.epoch ?? 0))) {
           pending = event;
         }
       };
@@ -133,7 +128,7 @@ function createSteamNetwork({ provider, emit, build, protocol } = {}) {
       if (!session) continue;
       op.session = session;
       if (!matches(session) || (choice && (choice.lobbyId !== session.lobbyId || choice.room !== session.room)) ||
-          !validMembers(session.members, localId) || !Number.isSafeInteger(session.epoch) || session.epoch < 1 ||
+          !validMembers(session.members, localId) || !validEpoch(session.epoch) ||
           typeof session.send !== "function" || typeof session.leave !== "function") {
         throw new Error("Invalid Steam lobby");
       }
@@ -189,9 +184,11 @@ function createSteamNetwork({ provider, emit, build, protocol } = {}) {
     send(to, lane, payload, epoch, lobbyId) {
       const op = active;
       if (!op?.open || epoch !== op.epoch || (lobbyId !== undefined && lobbyId !== op.lobbyId) ||
-          to === localId || !op.members.includes(to) || !validPacket(lane, payload)) return false;
+          to === localId || !op.members.includes(to)) return false;
+      const bytes = pack(op.lobbyId, protocol, epoch, lane, payload);
+      if (!bytes) return false;
       try {
-        return op.session.send({ to, lane, payload: new Uint8Array(payload), epoch,
+        return op.session.send({ to, bytes,
           reliable: lane === "control" || lane === "event" }) === true;
       } catch {
         return false;

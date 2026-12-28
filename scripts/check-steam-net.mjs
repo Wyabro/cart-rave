@@ -115,6 +115,26 @@ async function checkGame(label) {
   console.log(label, room, "host", host, "packets received", packets);
 }
 
+async function driveGuest() {
+  const [host, guest] = [...clients.values()];
+  const id = await guest.evaluate(() => window.__ccTest.getState().youConnId);
+  const origin = await host.evaluate(id => {
+    const cart = window.__ccTest.getState().carts.find(c => c.connId === id);
+    return {id, x:cart.x, z:cart.z};
+  }, id);
+  await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", {code:"KeyW", bubbles:true})));
+  try {
+    await guest.waitForFunction(() => window.__ccTest.getState().axis.forward > 0.5);
+    await host.waitForFunction(start => {
+      const cart = window.__ccTest.getState().carts.find(c => c.connId === start.id);
+      return cart && !cart.isNpc && Math.hypot(cart.x - start.x, cart.z - start.z) >= 2;
+    }, origin, {timeout:15000});
+    console.log("Guest drove at least two units on the host", id);
+  } finally {
+    await guest.evaluate(() => window.dispatchEvent(new KeyboardEvent("keyup", {code:"KeyW", bubbles:true})));
+  }
+}
+
 async function checkRematch() {
   console.log("Waiting for the round to end without changing the game clock.");
   const podium = await Promise.all([...clients.values()].map(async page => {
@@ -124,7 +144,10 @@ async function checkRematch() {
     }, null, { timeout: 240_000 });
     return handle.jsonValue();
   }));
-  for (const result of podium) assert.deepEqual(result, podium[0]);
+  for (const result of podium) {
+    assert.ok(result.scores && Object.keys(result.scores).length === 4);
+    assert.deepEqual(result, podium[0]);
+  }
   console.log("Podium agreed", podium[0]);
   await Promise.all([...clients.values()].map(page =>
     page.waitForFunction(() => window.__ccTest.getState().phase === "running", null, { timeout: 60_000 })));
@@ -144,6 +167,7 @@ try {
   await checkGame("Oldest survivor");
   await joinGame(ids[0]);
   await checkGame("Former host rejoined");
+  await driveGuest();
   if (process.argv.includes("--rematch")) await checkRematch();
   assert.deepEqual(errors, []);
   console.log("Steam provider simulation passed. No SDK, relay or remote players.");
