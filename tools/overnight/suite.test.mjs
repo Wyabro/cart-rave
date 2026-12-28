@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { arenas, difficulties, idOf, matrix, schedule, smoke } from "./plan.mjs";
 import { compare, dashboard } from "./report.mjs";
-import { tracker, frameStats } from "./metrics.mjs";
+import { tracker, frameStats, installMotion } from "./metrics.mjs";
 
 test("eight hour deadlines and complete supported Solo combinations", () => {
   const p = schedule("full", 480);
@@ -27,6 +27,86 @@ test("eight hour deadlines and complete supported Solo combinations", () => {
   assert.deepEqual(new Set(smoke.map((s) => s.kind)), new Set(p.flatMap((s) => s.jobs.map((j) => j.kind))));
   assert.equal(smoke.filter((s) => s.kind === "replay").length, 4);
   assert.equal(schedule("reference")[0].jobs.length, arenas.length);
+});
+
+test("launcher durations keep all six workloads and rotate stress inputs early", () => {
+  for (const hours of [2, 4, 6, 8]) {
+    const plan = schedule("full", hours * 60);
+    assert.deepEqual(
+      plan.map((p) => p.until / 60000),
+      [180, 270, 330, 390, 450, 480].map((m) => (m * hours) / 8),
+    );
+    assert.deepEqual(
+      plan[1].jobs.slice(0, 3).map((j) => j.pattern),
+      ["hop", "slalom", "reverse"],
+    );
+    assert.equal(new Set(plan[1].jobs.map(idOf)).size, arenas.length * 3);
+    assert.equal(plan[3].jobs[1].earlySkip, true);
+  }
+});
+
+function scenario() {
+  // Playwright serializes installMotion into the page without module bindings.
+  const context = { performance: { now: () => 100 } };
+  runInNewContext(`(${installMotion.toString()})()`, context);
+  const probe = context.__nightMotion,
+    data = tracker(0, 1);
+  const velocity = (x) => ({ x, y: 0, z: 0 });
+  function step(x, vx, { ramFrom, respawnAtMs } = {}) {
+    const cart = {
+      slotIndex: 0,
+      respawnAtMs,
+      body: { translation: () => velocity(x), linvel: () => velocity(vx) },
+    };
+    if (ramFrom != null) probe.ram(cart, velocity(ramFrom), 110);
+    probe.step([cart], 0.01);
+  }
+  const flush = (changes = []) => data.processEvents(changes, probe.drain());
+  return { step, flush, finish: () => data.finish(200) };
+}
+
+test("continuous travel through a short ram stays visible without a false jump", () => {
+  const { step, flush, finish } = scenario();
+  step(0, -30);
+  flush();
+  step(1, 100, { ramFrom: -30 });
+  for (let i = 2; i <= 14; i++) step(i, 100);
+  step(14, 0);
+  flush([{ ch: "night", type: "hit", t: 90, attacker: 1, victim: 0, clash: false }]);
+  const { issues, slots } = finish();
+  assert.deepEqual(issues, []);
+  assert.equal(slots[0].peak, 100);
+  assert.equal(slots[0].maxStep, 1);
+  assert.equal(slots[0].fastRams, 1);
+  assert.equal(slots[0].ramReversals, 1);
+  assert.equal(slots[0].steps, 16);
+});
+
+test("unexplained speeds, over-limit rams, real jumps and head-on reversals still surface", () => {
+  for (const [vx, ramFrom] of [
+    [96, undefined],
+    [120, 0],
+  ]) {
+    const { step, flush, finish } = scenario();
+    step(0, 0);
+    flush();
+    step(15, vx, { ramFrom });
+    step(200, 0, { respawnAtMs: 1 });
+    step(-100, 0);
+    flush();
+    assert.deepEqual(
+      finish().issues.map((i) => i.type),
+      ["Position jump", "Speed spike"],
+    );
+  }
+  const { step, flush, finish } = scenario();
+  step(0, -30);
+  step(0.4, 40, { ramFrom: -30 });
+  flush([{ ch: "night", type: "hit", t: 50, attacker: 1, victim: 0, clash: true }]);
+  assert.equal(finish().issues[0].type, "Fast rebound");
+  assert.equal(finish().slots[0].ramReversals, 0);
+  step(NaN, 0);
+  assert.throws(() => flush(), /Invalid physics/);
 });
 
 test("events preserve slot zero, targeted boost accuracy and scoring gaps", () => {
@@ -61,6 +141,7 @@ test("respawns are not clipping, invalid bodies and shader failures fail loudly"
       carts: [{ slot: 0, x, y: 0, z: 0, speed: 10, respawnAtMs }],
       ai: { npcs: [] },
       night: { decisions: [] },
+      motion: { rows: [], events: [] },
       changes: [],
     });
   read(0);

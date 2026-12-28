@@ -2,11 +2,13 @@
 
 ## Overnight run
 
-1. Double-click [Start.cmd](../../tools/overnight/Start.cmd) in Windows or run `npm run overnight` from the repository root. Use a machine with the project dependencies and installed Chrome. Keep the window open and the computer awake. Codex can be closed.
+1. Double-click [Start.cmd](../../tools/overnight/Start.cmd) in Windows and press **2**, **4**, **6** or **8** for that many hours. From a terminal, use `npm run overnight -- --hours 2`. Plain `npm run overnight` still runs for eight hours. Keep the window open and the computer awake. Codex can be closed.
 2. Leave the checkout unchanged during the run. The browser uses one instrumented production build under `.diag-captures/overnight/<run>/build`. The local Worker and Node replay fixtures load from the checkout. No game files, desktop saves or public rooms are used for writing. This runs locally without an AI service. It uses the CPU, GPU, RAM and disk.
 3. Open `.diag-captures/overnight/Latest.html` or the printed `Review.html` path. Refresh for progress. Keep the run folder together so links to local evidence work. To end early, create an empty file called `STOP` in the printed run directory. The current case finishes first.
 
-| Budget | Workload |
+The runner needs installed Chrome and project dependencies. All durations use the same six workloads. An eight-hour run allocates the budgets below. A two-hour run gives each workload a quarter as much time. Short runs cover fewer combinations.
+
+| Eight-hour budget | Workload |
 | --- | --- |
 | 180 min | Full rounds with three bots against the same scripted steering pattern. Cycles through 39 Solo combinations. Classic and Blue Light Special cover six arenas. Checkout Rush uses Cart Rave. Each runs at Easy, Medium and Hard. |
 | 90 min | Full Hard Classic matches with repeated boost and hop, alternating turns or reversals across all six arenas. |
@@ -19,7 +21,7 @@ Each workload repeats until its time budget expires. The runner finishes the cur
 
 | Command | Use |
 | --- | --- |
-| `npm run overnight -- --plan` | Show the schedule without starting Chrome. |
+| `npm run overnight -- --hours 2 --plan` | Show the two-hour schedule without starting Chrome. The case counts show the size of each rotation. |
 | `npm run overnight -- --smoke` | Run 18 short cases once. Forced scores are excluded from balance conclusions. |
 | `npm run overnight -- --hours 2` | Scale the schedule to a different duration from 1 to 24 hours. Short runs can miss combinations. |
 | `npm run overnight -- --record-visuals` | Replace all six local visual references from a trusted build after the set passes capture checks. This shares references with the focused visual command. Normal runs never approve frames. |
@@ -30,7 +32,9 @@ Each workload repeats until its time budget expires. The runner finishes the cur
 
 Start with the review queue. Red means an assertion, runtime error, replay mismatch or timeout. A changed screenshot also returns a nonzero exit code. Missing references are marked as capture-only. The runner attempts screenshots on browser failures. A killed or crashed browser may leave only logs. `jobs.jsonl` holds finished cases. Open a case's `stats.json` for all counters, `events.json` for match events or `samples.jsonl` for individual rematches and campaign stages.
 
-Treat physics flags as leads. The checks sample approximately every 200 ms for balance and 75 ms for stress. They flag high launches, sudden direction changes, position jumps, possible overlap and low displacement. They can miss brief collisions or flag legitimate fan launches and defensive play. The maps show recorded activity in 4 m cells. Empty space may be inaccessible. Opening positions and win rates are observational. All three bots share a difficulty, and score units vary by rule. A targeted boost counts once if it contacts its selected rival within 1.5 seconds.
+Treat physics flags as leads. The private build measures speed, reversals and horizontal travel at every physics step during balance and stress matches. A jump means a cart moved more than half a metre beyond the distance suggested by its velocity in one step. The report counts fast rams and measured ordinary ram reversals separately. Inspect `events.json` for the applied impulses. A speed above 85 m/s without a matching launch or an unexplained rapid reversal still goes to the review queue. Fan launches and wall contacts can be legitimate.
+
+The remaining checks sample approximately every 200 ms for balance and 75 ms for stress. They can miss brief overlaps or flag defensive play as low displacement. The maps show recorded activity in 4 m cells. Empty space may be inaccessible. Opening positions and win rates are observational. All three bots share a difficulty, and score units vary by rule. A targeted boost counts once if it contacts its selected rival within 1.5 seconds.
 
 Trends match the previous completed full run of the same duration by workload and settings. Watch for CPU or GPU contention before attributing changes to a build. The smoke run and explicit reference runs never become the comparison night.
 

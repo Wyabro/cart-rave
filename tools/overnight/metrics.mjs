@@ -21,8 +21,84 @@ export function frameStats(gaps) {
   };
 }
 
-export function tracker(start, local) {
+// Runs inside the private match page. Keep adjacent physics steps across polls,
+// passing only maxima and unusual events back to Playwright.
+export function installMotion() {
   const last = [],
+    impulses = [];
+  let rows = [],
+    events = [];
+  const planar = (v) => Math.hypot(v.x, v.z);
+  const flipped = (a, b) => a && a.x * b.x + a.z * b.z < -625 && planar(b) > 24;
+  globalThis.__nightMotion = {
+    ram(cart, before, limit) {
+      const after = cart.body.linvel();
+      impulses[cart.slotIndex] = { before, after, limit };
+    },
+    step(carts, dt) {
+      for (const cart of carts || []) {
+        if (!cart) continue;
+        const slot = cart.slotIndex,
+          ram = impulses[slot];
+        impulses[slot] = null;
+        if (!cart.body || cart.respawnAtMs || cart._shatterState || cart.isSuddenDeathSpectator) {
+          last[slot] = null;
+          continue;
+        }
+        const p = cart.body.translation(),
+          v = cart.body.linvel(),
+          prev = last[slot];
+        const speed = Math.hypot(v.x, v.y, v.z);
+        const row = (rows[slot] ??= { slot, steps: 0, peak: 0, maxStep: 0 });
+        const note = (type, detail) =>
+          events.push({ ch: "motion", type, slot, t: performance.now(), ...p, speed, ...detail });
+        if (![p.x, p.y, p.z, speed, dt].every(Number.isFinite) || speed > 500 || dt <= 0) {
+          row.invalid = true;
+          continue;
+        }
+        row.steps++;
+        row.peak = Math.max(row.peak, speed);
+        if (prev) {
+          const distance = Math.hypot(p.x - prev.p.x, p.z - prev.p.z);
+          const travel = dt * Math.max(planar(prev.v), planar(cart._preWorldLinvel ?? v), planar(v));
+          row.maxStep = Math.max(row.maxStep, distance);
+          // Allow half a metre of solver correction beyond possible travel.
+          if (distance > travel + 0.5) note("Position jump", { from: prev.p, distance, travel, dt });
+          if (flipped(prev.v, v)) {
+            const causedByRam = ram && !flipped(prev.v, ram.before) && flipped(prev.v, ram.after);
+            note("Fast rebound", { from: prev.v, to: v, ram: causedByRam ? ram : null });
+          }
+        }
+        // A fast ram is expected only when the measured horizontal impulse
+        // accounts for it. Do not excuse a whole time window after a hit.
+        let launch = prev?.launch;
+        if (speed > 85 && p.y >= -1) {
+          if (
+            ram &&
+            planar(ram.after) > 85 &&
+            planar(ram.after) > planar(ram.before) &&
+            planar(ram.after) <= ram.limit
+          ) {
+            launch = ram;
+            if (!prev?.launch) note("Fast ram", { ram });
+          }
+          if (launch && (speed > planar(launch.after) + 1 || flipped(launch.after, v))) launch = null;
+          if (!launch && !prev?.spike) note("Speed spike", { v, ram });
+        } else launch = null;
+        last[slot] = { p, v, launch, spike: speed > 85 && p.y >= -1 && !launch };
+      }
+    },
+    drain() {
+      const batch = { rows: rows.filter(Boolean), events };
+      rows = [];
+      events = [];
+      return batch;
+    },
+  };
+}
+
+export function tracker(start, local) {
+  const contacts = [],
     movements = [],
     armed = [],
     events = [],
@@ -54,6 +130,10 @@ export function tracker(start, local) {
     delivered: 0,
     bankPoints: 0,
     peak: 0,
+    steps: 0,
+    maxStep: 0,
+    fastRams: 0,
+    ramReversals: 0,
     stalls: 0,
     items: {},
   }));
@@ -81,7 +161,7 @@ export function tracker(start, local) {
       if (type === "kill" && slots[e.attacker]) slots[e.attacker].kills++;
       else victim.falls++;
       plot("deaths", e.fx, e.fz);
-      last[e.victim] = movements[e.victim] = armed[e.victim] = null;
+      contacts[e.victim] = movements[e.victim] = armed[e.victim] = null;
     }
     if (ch === "ai" && type === "stall_detected") {
       if (slots[e.slot]) slots[e.slot].stalls++;
@@ -96,6 +176,7 @@ export function tracker(start, local) {
         armed[e.slot] = { target: e.target, t };
       }
       if (type === "hit") {
+        contacts[e.victim] = e;
         a.hits++;
         if (e.victim === local) a.playerHits++;
         else a.botHits++;
@@ -119,38 +200,42 @@ export function tracker(start, local) {
         a.bankPoints += e.points;
       }
     }
-    if (["night", "score", "ko", "ai"].includes(ch)) events.push({ ...e, second: (t - start) / 1000 });
+    if (ch === "motion") {
+      const hit = contacts[e.slot];
+      if (type === "Fast ram") slots[e.slot].fastRams++;
+      else if (type === "Fast rebound" && e.ram && hit?.clash === false && t - hit.t <= 250)
+        slots[e.slot].ramReversals++;
+      else flag(type, t, e.slot, e);
+    }
+    if (["night", "score", "ko", "ai", "motion"].includes(ch))
+      events.push({ ...e, second: (t - start) / 1000 });
   }
-  function sample({ t, carts, ai, night, changes }) {
+  function processEvents(changes, motion) {
+    for (const row of motion.rows) {
+      if (row.invalid) throw Error("Invalid physics step for slot " + row.slot);
+      const a = slots[row.slot];
+      a.steps += row.steps;
+      a.peak = Math.max(a.peak, row.peak);
+      a.maxStep = Math.max(a.maxStep, row.maxStep);
+    }
+    for (const e of [...changes, ...motion.events].sort((a, b) => a.t - b.t)) event(e);
+  }
+  function sample({ t, carts, ai, night, changes, motion }) {
     lastT = t;
-    for (const e of changes) event(e);
+    processEvents(changes, motion);
     for (const c of carts) {
       const { slot, x, y, z, speed } = c,
         a = slots[slot];
       if (![x, y, z, speed].every(Number.isFinite) || speed > 500)
         throw Error("Invalid physics " + JSON.stringify(c));
       if (c.respawnAtMs || c.spectator || c.shatter) {
-        last[slot] = movements[slot] = null;
+        movements[slot] = null;
         continue;
       }
       if (!a.spawn) a.spawn = { x, z };
-      const prev = last[slot];
       const groundSpeed = ai.npcs.find((n) => n.slot === slot)?.speed;
       a.peak = Math.max(a.peak, speed);
-      if (speed > 85 && y >= -1) flag("Speed spike", t, slot, { x, y, z, speed });
       if (y > 15) flag("High launch", t, slot, { x, y, z });
-      if (prev && t > prev.t && t - prev.t < 500) {
-        const dx = x - prev.x,
-          dz = z - prev.z,
-          dt = (t - prev.t) / 1000;
-        const vx = dx / dt,
-          vz = dz / dt;
-        if (Math.hypot(dx, dz) > Math.max(speed, prev.speed) * dt + 5)
-          flag("Position jump", t, slot, { x, z, dx, dz, dt });
-        if (prev.vx * vx + prev.vz * vz < -625 && Math.hypot(vx, vz) > 24)
-          flag("Fast rebound", t, slot, { x, z, vx, vz });
-        last[slot] = { x, y, z, speed, t, vx, vz };
-      } else last[slot] = { x, y, z, speed, t };
       if (y < -1) continue;
       plot("traffic", x, z);
       for (const other of carts)
@@ -199,5 +284,5 @@ export function tracker(start, local) {
       drought: Math.max(...gaps(scores)),
     };
   }
-  return { sample, finish, event };
+  return { sample, finish, event, processEvents };
 }

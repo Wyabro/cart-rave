@@ -31,8 +31,18 @@ export async function buildNight(outDir) {
       globalThis.__nightCup={getCupScreenModel,launchBoss,recordBossCheckpoint,
         recordBossResult,leaveCupMatch,finishCupLate,openNextChapter,finishCupAftermath,campaignSaveInfo};
     `,
-    "simulation.js": (code) =>
-      after(
+    "simulation.js": (code) => {
+      code = after(
+        code,
+        "cart.body.applyImpulse(_pendingRamStepImpulse, true);",
+        "if (isHost) globalThis.__nightMotion?.ram(cart, before, CONFIG.ramming.launchSoftLimit);",
+      );
+      code = after(
+        code,
+        'mark("physics.step", () => world.step(eventQueue));',
+        "if (isHost) globalThis.__nightMotion?.step(allCarts, dt);",
+      );
+      return after(
         after(
           code,
           "GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);",
@@ -42,7 +52,8 @@ export async function buildNight(outDir) {
         ),
         "cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;",
         'recordDiagEvent("night","boost",{slot:cart.slotIndex,target:cart.aiTarget?.targetSlot??null});',
-      ),
+      );
+    },
     "physics/boost.js": (code) =>
       'import {recordDiagEvent as noteBoost} from "../utils/diagnostics.js";\n' +
       after(

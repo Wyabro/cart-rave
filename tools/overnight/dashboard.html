@@ -360,6 +360,7 @@
       failed = jobs.filter((j) => j.failure);
     const match = ok.filter((j) => j.slots),
       natural = match.filter((j) => !j.forced && j.spec.kind === "balance");
+    const measured = match.flatMap((j) => j.slots.filter((a) => a.steps));
     const metricRows = ok.flatMap((j) =>
       [
         ...(j.perf ? [{ perf: j.perf, arena: j.spec.arena, at: j.end }] : []),
@@ -386,6 +387,7 @@
       new Date(meta.start).toLocaleString() +
       " • " +
       n((meta.updated - meta.start) / 60000, 1) +
+      (meta.minutes ? " / " + meta.minutes : "") +
       " minutes • " +
       meta.head.slice(0, 9) +
       (meta.dirty ? " + local changes" : "") +
@@ -402,6 +404,15 @@
       metric("Matrix coverage", completed.size + " / " + matrix.length) +
       metric("Visual changes", visual.filter((j) => j.changedFrame).length) +
       "</div>" +
+      (measured.length
+        ? "<p>" +
+          sum(measured, "steps").toLocaleString() +
+          " cart steps checked · " +
+          sum(measured, "fastRams") +
+          " ram launches above 85 m/s · " +
+          sum(measured, "ramReversals") +
+          " reversals explained by ordinary rams</p>"
+        : "") +
       (smoke
         ? '<p class="warn">Short verification. Scripted endings are excluded from win rates, spawn outcomes and night-to-night comparisons.</p>'
         : "") +
@@ -423,9 +434,10 @@
       );
     const tips = {
       "Stalled bot": "Inspect the target and obstacle at the first stall.",
-      "Position jump": "Compare adjacent positions against respawns and launch pads.",
+      "Position jump":
+        "Compare step distance with expected travel in events.json. Check respawns and launch pads.",
       "High launch": "Check whether a fan, bank or ramp explains the height.",
-      "Speed spike": "Inspect collisions, launches and vertical speed.",
+      "Speed spike": "Check the velocity and ram impulse in events.json for unexplained acceleration.",
       "Fast rebound": "Review opposing velocities and nearby credited hits.",
       "Possible cart overlap": "Recreate this contact to inspect collider penetration.",
       "Low displacement": "Check for wedging or bots intentionally guarding the ring.",
@@ -958,7 +970,7 @@
         ) +
         "<h3>Per-cart statistics</h3>" +
         table(
-          "Case|Slot|Boosts|Targeted|Connected|Hits|Kills|Deaths|Falls|Stalls|Peak m/s|Score",
+          "Case|Slot|Boosts|Targeted|Connected|Hits|Kills|Deaths|Falls|Stalls|Peak m/s|Fast rams received|Ram reversals|Max step m|Score",
           rows.flatMap((j) =>
             (j.slots ?? []).map((a) => [
               ref(j),
@@ -972,6 +984,9 @@
               a.falls,
               a.stalls,
               n(a.peak),
+              a.fastRams ?? "—",
+              a.ramReversals ?? "—",
+              n(a.maxStep, 2),
               j.forced ? "Forced" : j.score[a.slot],
             ]),
           ),

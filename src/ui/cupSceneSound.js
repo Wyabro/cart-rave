@@ -13,7 +13,31 @@ const EFFECT_SCENES = ["expression", "principle", "award", "road", "refreshments
 
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
-  if (!ctx || ctx.state === "closed") return;
+  if (!ctx || ctx.state === "closed" || signal.aborted) return;
+  // Chrome can report unhandled AbortErrors if a skip interrupts arrayBuffer().
+  // Cancel pending requests, let active reads finish and release the scene now.
+  const pending = new Set();
+  let finish;
+  const skipped = new Promise(resolve => { finish = resolve; });
+  function cancel() {
+    finish();
+    for (const request of pending) request.abort();
+  }
+  signal.addEventListener("abort", cancel, { once: true });
+  async function recording(path) {
+    const request = new AbortController();
+    pending.add(request);
+    let response;
+    try {
+      response = await fetch(publicUrl(path), { signal: request.signal });
+    } finally {
+      pending.delete(request);
+    }
+    if (signal.aborted) return;
+    if (!response.ok) throw Error(String(response.status));
+    const bytes = await response.arrayBuffer();
+    if (!signal.aborted) return ctx.decodeAudioData(bytes);
+  }
   const fanfare=shots[0]?.principle||shots[0]?.dennis;
   const patrol=shots[0]?.zeroTolerance;
   const night=NIGHT_SCORES[shots[0]?.music?.[0]];
@@ -26,9 +50,7 @@ export async function prepareCupVoices(shots, signal) {
   async function stem(path, field, applies) {
     if (!path) return;
     try {
-      const response = await fetch(publicUrl(path), { signal });
-      if (!response.ok) throw Error(String(response.status));
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const buffer = await recording(path);
       if (!signal.aborted) for (const shot of shots) if (applies(shot)) shot[field] = buffer;
     } catch (error) {
       if (!signal.aborted) console.warn("[Shift Cups] Missing " + path, error);
@@ -38,12 +60,10 @@ export async function prepareCupVoices(shots, signal) {
     || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
   if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
   if (opening) stems.push(stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
-  await Promise.all([...stems, ...shots.map(async shot => {
+  const voices = shots.map(async shot => {
     if (!shot.line) return;
     try {
-      const response = await fetch(publicUrl("sounds/cup/" + shot.line + ".opus"), { signal });
-      if (!response.ok) throw new Error("Voice " + response.status);
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const buffer = await recording("sounds/cup/" + shot.line + ".opus");
       if (signal.aborted) return;
       shot.voice = buffer;
       // Longer deliveries hold the shot. Short takes keep the reaction beat.
@@ -52,7 +72,12 @@ export async function prepareCupVoices(shots, signal) {
     } catch (error) {
       if (!signal.aborted) console.warn("[Shift Cups] Subtitles only", shot.line, error);
     }
-  })]);
+  });
+  try {
+    await Promise.race([Promise.all([...stems, ...voices]), skipped]);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
 export function createCupSceneSound() {

@@ -12,6 +12,7 @@ export const matrix = difficulties.flatMap((_, i) =>
   pairs.map((pair, k) => ({ ...pair, difficulty: difficulties[(i + k) % 3] })),
 );
 const hard = (arena) => ({ arena, difficulty: "hard", rules: "classic" });
+const patterns = ["hop", "slalom", "reverse"];
 const replay = [
   ["classic"],
   ["host", "--match"],
@@ -28,8 +29,13 @@ export const phases = [
   {
     name: "Physics stress",
     minutes: 90,
-    jobs: ["hop", "slalom", "reverse"].flatMap((pattern) =>
-      arenas.map((arena) => ({ kind: "stress", pattern, ...hard(arena) })),
+    // Even a short budget should see every input pattern on the first lap.
+    jobs: patterns.flatMap((_, i) =>
+      arenas.map((arena, k) => ({
+        kind: "stress",
+        pattern: patterns[(i + k) % patterns.length],
+        ...hard(arena),
+      })),
     ),
   },
   {
@@ -41,8 +47,9 @@ export const phases = [
     name: "Campaign progression",
     minutes: 60,
     jobs: [
-      ...difficulties.map((difficulty) => ({ kind: "campaign", difficulty })),
+      { kind: "campaign", difficulty: "easy" },
       { kind: "campaign", difficulty: "easy", earlySkip: true },
+      ...difficulties.slice(1).map((difficulty) => ({ kind: "campaign", difficulty })),
     ],
   },
   { name: "Local Friends", minutes: 60, jobs: [0, 50, 100].map((delay) => ({ kind: "friends", delay })) },

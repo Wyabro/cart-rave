@@ -44,6 +44,37 @@ async function load(scene, context = {}) {
   return shots;
 }
 
+it("skips during a voice read without aborting the body or decoding late audio", async () => {
+  const scene = new AbortController();
+  const shots = [{ principle: true, line: "test", at: 0, duration: 1 }];
+  const decode = vi.spyOn(Howler.ctx, "decodeAudioData");
+  let release;
+  const body = new Promise(resolve => { release = resolve; });
+  const reading = [], pending = [];
+  fetch.mockImplementation(async (url, { signal }) => {
+    if (url.endsWith("-effects.opus")) {
+      pending.push(signal);
+      return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    }
+    return { ok: true, arrayBuffer: () => { reading.push(signal); return body; } };
+  });
+  const done = vi.fn();
+  const loading = prepareCupVoices(shots, scene.signal).then(done);
+  try {
+    await vi.waitFor(() => expect(reading).toHaveLength(2));
+    scene.abort();
+    expect(pending[0].aborted).toBe(true);
+    expect(reading.every(signal => !signal.aborted)).toBe(true);
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+  } finally {
+    release("delayed");
+    await loading;
+  }
+  expect(decode).not.toHaveBeenCalled();
+  expect(shots[0].voice).toBeUndefined();
+  expect(shots[0].score).toBeUndefined();
+});
+
 // Ogg Opus stores the final sample position and decoder pre-skip at 48 kHz.
 // Check the actual files too. Mocked decodeAudioData cannot detect a long
 // replacement take that would shift the next picture and its effects.

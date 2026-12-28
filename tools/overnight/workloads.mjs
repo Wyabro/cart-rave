@@ -5,7 +5,7 @@ import { running, finish, compareFrame, openMatch } from "./shared.mjs";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { startFriends } from "../../scripts/frame-gap-friends.mjs";
 import { evaluateSoakGrowth } from "../lib/soakGrowth.mjs";
-import { tracker, frameStats } from "./metrics.mjs";
+import { tracker, frameStats, installMotion } from "./metrics.mjs";
 
 const info = () => {
   const d = window.__ccDiag;
@@ -70,6 +70,7 @@ function drive(page, pattern) {
 export async function match({ page, spec, log, file, check }) {
   await running(page);
   const local = await checkRound(page, spec);
+  await page.evaluate(installMotion);
   const initial = await page.evaluate(() => ({ t: performance.now(), seq: window.__ccDiag.tail }));
   const data = tracker(initial.t, local);
   const input = drive(page, spec.pattern);
@@ -85,6 +86,7 @@ export async function match({ page, spec, log, file, check }) {
         t: performance.now(),
         seq: d.tail,
         changes: d.events(cursor),
+        motion: window.__nightMotion.drain(),
         carts: window.__ccTest.getState().carts,
         ai: d.snapshot("ai"),
         night: d.snapshot("night"),
@@ -95,7 +97,7 @@ export async function match({ page, spec, log, file, check }) {
     seq = sample.seq;
     const seconds = (sample.t - initial.t) / 1000;
     if (sample.round.phase === "podium") {
-      for (const e of sample.changes) data.event(e);
+      data.processEvents(sample.changes, sample.motion);
       break;
     }
     assert.equal(sample.round.phase, "running");
@@ -120,7 +122,7 @@ export async function match({ page, spec, log, file, check }) {
   const perf = await collect(page);
   await writeFile(file("events.json"), JSON.stringify(events));
   assert(
-    row.slots.every((a) => a.samples > 0),
+    row.slots.every((a) => a.samples > 0 && a.steps > 0),
     "Missing live cart samples",
   );
   if (!spec.quick)
