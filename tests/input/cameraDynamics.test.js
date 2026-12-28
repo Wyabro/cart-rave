@@ -156,6 +156,40 @@ it("keeps the fan landing and the cart in view at the apex without changing bank
   expect(cam.getWorldDirection(new Vector3()).y).toBeCloseTo(ordinary, 2);
 });
 
+it.each([30, 60, 120])("keeps the roof and driver visible through the fan arc at %i Hz", hz => {
+  const { cam, ctx, tick, pos, velocity } = rig(hz);
+  ctx.arena = "rooftop";
+  pos.y = .4;
+  tick(hz);
+  const before = cam.getWorldDirection(new Vector3());
+  // Approximate the grille impulse with gravity and linear drag. Include
+  // sideways carry so the ground reference moves with the cart.
+  velocity.set(6, 57, 0);
+  const world = { castRay: () => null, castShape: () => null };
+  let peak = 0;
+  for (let i = 0; i < 4 * hz; i++) {
+    pos.addScaledVector(velocity, 1 / hz);
+    if (pos.y <= .4) break;
+    peak = Math.max(peak, pos.y);
+    velocity.y += CONFIG.gravity / hz;
+    velocity.multiplyScalar(1 / (1 + CONFIG.cart.linearDamping / hz));
+    const last = cam.quaternion.clone();
+    tick(1, world);
+    expect(last.angleTo(cam.quaternion)).toBeLessThan(6 / hz);
+    for (const point of [pos.clone(), new Vector3(pos.x, 0, pos.z)]) {
+      const screen = point.project(cam);
+      expect(Math.abs(screen.y)).toBeLessThan(.9);
+      expect(Math.abs(screen.x)).toBeLessThan(.5);
+    }
+  }
+  expect(peak).toBeGreaterThan(35);
+  expect(pos.y).toBeLessThanOrEqual(.4);
+  velocity.setScalar(0);
+  pos.y = .4;
+  tick(hz);
+  expect(cam.getWorldDirection(new Vector3()).y).toBeCloseTo(before.y, 2);
+});
+
 it("looks down over ledges and airborne landings, including the rotating record", () => {
   const { cam, ctx, tick, pos, state } = rig();
   const ground = vi.fn(() => ({}));

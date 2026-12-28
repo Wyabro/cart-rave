@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { bankHeight } from "../../src/levels/nightShiftBanks.js";
 import { playSfx } from "../../src/audioManager.js";
 import { clearArenaPulse, prepareArenaPulse, stepArenaPulse } from "../../src/effects/koPulse.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
@@ -41,6 +42,32 @@ it("warms both targets without drawing pixels, then reuses their resources at GO
     expect(group.visible).toBe(true);
     expect(group.children.map(child => child.visible)).toEqual([true, false, false, true, false]);
     expect(canvas).not.toHaveBeenCalled();
+  } finally {
+    updateBlueLightVisuals(null, scene, 0, 8);
+    canvas.mockRestore();
+  }
+});
+
+it("drapes active and preview rings over opposite Night Shift banks", () => {
+  const canvas = mockCanvas();
+  const scene = new THREE.Scene();
+  try {
+    const y = bankHeight(23.1, 0);
+    updateBlueLightVisuals({
+      zoneX: 23.1, zoneY: y, zoneZ: 0, warnRemainingMs: 1000,
+      nextX: -23.1, nextY: y, nextZ: 0,
+    }, scene, 0, 8, bankHeight);
+    const [active, , preview] = scene.getObjectByName("blueLightZone").children;
+    for (const ring of [active, preview]) {
+      expect(ring.visible).toBe(true);
+      const pos = ring.geometry.attributes.position;
+      let maxError = 0;
+      for (let i = 0; i < pos.count; ++i) {
+        const floor = bankHeight(ring.position.x + pos.getX(i), -pos.getY(i));
+        maxError = Math.max(maxError, Math.abs(y + pos.getZ(i) - floor));
+      }
+      expect(maxError).toBeLessThan(.001);
+    }
   } finally {
     updateBlueLightVisuals(null, scene, 0, 8);
     canvas.mockRestore();

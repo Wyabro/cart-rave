@@ -1,3 +1,4 @@
+import { roofTactic } from "./roofTactics.js";
 import { SOLO_RUBBERBAND_NEUTRAL, computeSoloRubberband } from "../utils/soloRubberband.js";
 import { CONFIG } from "../config.js";
 import * as GameState from "../stores/gameStore.js";
@@ -638,6 +639,9 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
         aiDriveIntent: goal.tactic === "guard" ? "patrol" : "chase" };
     }
   }
+
+  const roof = roofTactic(_squareArenaHazards, cart, fromPos, allCarts, humanTarget, getActiveAiDifficulty());
+  if (roof) return roof;
 
   if (roll < humanWeight && humanTarget) {
     // The driver finds its own way around, so it chases the player's real spot.

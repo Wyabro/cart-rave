@@ -46,6 +46,7 @@ import {
 import { lobbyPortrait } from "./ui/employeePortrait.js";
 import { orderLobbyRosterRows } from "./ui/lobbyRosterOrder.js";
 import { normalizeDifficulty, DEFAULT_SOLO, getActiveAiDifficulty } from "./aiDifficulty.js";
+import { FAN_PULL_RADIUS, getFanPhase } from "./physics/nightShiftFan.js";
 import { getRoundClockNowMs, getRoundRemainingMs } from "./roundClock.js";
 import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { announce } from "./announcer/announcerManager.js";
@@ -254,6 +255,7 @@ const elements = {
   escSfxVol: null,
   hitmarker: null,
   incomingRam: null,
+  ventWarning: null,
   edgeDanger: null,
   boost: null,
   boostFill: null,
@@ -2733,6 +2735,10 @@ export function init(options) {
   elements.hitmarker.setAttribute("aria-hidden", "true");
   elements.hitmarker.innerHTML = svgIcon("burst", { size: "100%" });
   elements.root.appendChild(elements.hitmarker);
+  elements.ventWarning = document.createElement("div");
+  elements.ventWarning.className = "hud-vent-warning";
+  elements.ventWarning.setAttribute("role", "alert");
+  elements.root.appendChild(elements.ventWarning);
   elements.incomingRam = document.createElement("div");
   elements.incomingRam.className = "hud-incoming-ram";
   elements.incomingRam.append(document.createElement("strong"), document.createElement("span"));
@@ -2902,6 +2908,23 @@ export function init(options) {
   };
 }
 
+// Keep a single, non-flashing alert mounted. Only change its text at the
+// boundaries, so screen readers don't announce a countdown every frame.
+function setVentWarning(show) {
+  const el = elements.ventWarning;
+  if (el && Boolean(el.firstChild) !== show) el.textContent = show ? "VENT LAUNCH IMMINENT" : "";
+}
+
+function nearActiveVent(startedAtMs) {
+  if (_options.getLevelId?.() !== "rooftop" || _options.detectGameMode?.() === "testdrive" || !(startedAtMs > 0)
+    || getFanPhase(adjustedNow() - startedAtMs) !== "warning") return false;
+  const cart = _options.getLocalCart?.();
+  const p = cart?.mesh?.position;
+  return !!p && cart.mesh.visible !== false && !cart.isShattering && cart.respawnAtMs == null
+    && !cart.isSuddenDeathSpectator && p.y >= 0 && p.y <= 1.55
+    && p.x*p.x + p.z*p.z <= FAN_PULL_RADIUS * FAN_PULL_RADIUS;
+}
+
 /**
  * Refreshes all HUD widgets from current game and network state.
  * @param {object} params
@@ -2922,6 +2945,8 @@ export function update({
   const escOpen = isEscOverlayVisible();
   const suppressHud = escOpen || roundPhase === "podium";
   if (menuVisible || roundPhase !== "running") clearIncomingRam();
+  const showWorld = !menuVisible && isWorldBootstrapped();
+  setVentWarning(showWorld && !suppressHud && roundPhase === "running" && nearActiveVent(roundState.startedAtMs));
   const attack = elements.attack;
   if (attack) {
     const notice = !menuVisible && !suppressHud && roundPhase === "running" && !_zoneScoringActive && attackNotice();
@@ -2939,8 +2964,7 @@ export function update({
   updateMenuButtonVisibility(menuVisible);
   setHudSuppressed(suppressHud);
 
-  if (menuVisible) return;
-  if (!isWorldBootstrapped()) return;
+  if (!showWorld) return;
   if (!elements.root) return;
 
   const isTestDrive = _options.detectGameMode?.() === "testdrive";
@@ -3905,6 +3929,7 @@ export function hideGameplayElements() {
   clearArenaIntroTitle();
   clearImpactFrame();
   clearIncomingRam();
+  setVentWarning(false);
   _optimisticReady = null;
   setHudDisplay(elements.timer, "none", "timer");
   setHudDisplay(elements.scores, "none", "scores");

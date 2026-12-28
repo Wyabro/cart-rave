@@ -1,4 +1,4 @@
-import { FAN_PERIOD_MS, FAN_PULL_RADIUS, getFanPhase } from "./physics/nightShiftFan.js";
+import { FAN_PERIOD_MS, FAN_PULL_RADIUS, getFanPhase, fanPullAcceleration } from "./physics/nightShiftFan.js";
 import { applyCartRaveHit } from "./physics/cartRaveCombat.js";
 import { startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
@@ -1784,7 +1784,7 @@ function applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) {
   if (distance > 0 && distance < radius) {
     // Roof friction alone resists about 23 m/s², with lateral tire grip
     // on top. Both phases can move an idle cart but throttle can escape.
-    const accel = phase === "warning" ? 98 : 72;
+    const accel = fanPullAcceleration(phase);
     const scale = mass * dt * accel * Math.min(1, radius - distance) / Math.max(1, distance);
     _impulse.x = dx * scale;
     _impulse.y = 0;
@@ -1904,6 +1904,7 @@ export function sampleLevelFloorY(x, z) {
  *
  * @returns {{
  *   arenaHalf: number | null,
+ *   acLaunchers: ReadonlyArray<{kind:string,x:number,z:number,halfWidth:number}> | null,
  *   squareHoles: ReadonlyArray<{ x: number, z: number }> | null,
  *   squareHalf: number | null,
  *   circularKeepOuts: ReadonlyArray<{ x: number, z: number, radius: number, margin?: number }> | null,
@@ -1920,6 +1921,7 @@ export function getLevelHazards() {
   if (!h) return null;
   return {
     arenaHalf: h.arenaHalf ?? null,
+    acLaunchers: h.acLaunchers ?? null,
     squareHoles: h.squareHoles ?? null,
     squareHalf: h.half ?? null,
     circularKeepOuts: h.circularKeepOuts ?? null,

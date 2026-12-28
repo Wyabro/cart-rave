@@ -44,6 +44,11 @@ Example: a Solo player and a Friends room can play Blue Light Special on Night S
 use the same zone rules. Only a Solo player who entered a Cup advances its standings. Keep
 Quickplay on its existing rules until Wyatt approves a change.
 
+Night Shift uses the square roof bounds. Its east and west targets follow the banks, and
+north and south stay on the flat roof. Scoring uses the horizontal distance even on a slope.
+Chapter 2's Lockdown follows a fixed five-stop route on flat ground. Every ring clears the
+fan's suction radius by at least one metre.
+
 ## How Blue Light Special runs a round
 
 | Step | Current behavior |

@@ -13,6 +13,7 @@ import { wrapAngleRad, yawFromQuaternion } from "../physics/cartHeading.js";
 import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot, _stepRoundNowMs } from "../physics/stepState.js";
 import { getRampTravelVelocityY } from "../simulation.js";
 import { clamp } from "../utils.js";
+import { FAN_PULL_RADIUS, fanPullAcceleration } from "../physics/nightShiftFan.js";
 import { ARRIVE_M } from "./arenaMap.js";
 import { botTargetPosition } from "./targets.js";
 import { PREDICT_STEP_S, advanceMotion, copyMotion, createMotion, cruiseSpeed, followFloor, timeToLand } from "./cartPrediction.js";
@@ -76,7 +77,7 @@ const IDLE_ROLL_S = 0.45; // a cart that coasts from full speed covers this many
 
 const _motion = createMotion();
 /** The cart as the plan finds it, with the room it has. */
-const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0, inFan: false, arrived: false };
+const _start = { ...createMotion(), depth: 0, edge: 0, wall: 0, inFan: false, fanRam: false, arrived: false };
 const _way = { x: 0, z: 0 };
 let _cruise = 1;
 /** When the last plan tried runs out of floor, in seconds from now. */
@@ -191,8 +192,23 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
     if (map.solidLeft(m.x, m.z, y) < _start.wall) {
       return cost + t + left * WALL_COST + toWay / _cruise + turnTo(way, m) + SPEED_COST;
     }
-    if (!_start.inFan && map.inFan(m.x, m.z)) {
-      return cost + t + toWay / _cruise + LAUNCH_COST;
+    if (map.fan && !_start.fanRam && y < 1.55) {
+      const dx = map.fan.x - m.x, dz = map.fan.z - m.z;
+      const distSq = dx*dx + dz*dz;
+      if (distSq < FAN_PULL_RADIUS ** 2) {
+        const r = Math.sqrt(distSq);
+        if (!_start.inFan && r <= map.fan.radius) return cost + t + toWay / _cruise + LAUNCH_COST;
+        if (map.fanPhase === "pull" || map.fanPhase === "warning") {
+          // Mirror the host's one-metre falloff. This is predicted velocity
+          // only: being dragged sideways into the grille can spoil a near miss.
+          const accel = fanPullAcceleration(map.fanPhase);
+          const pull = Math.min(1, FAN_PULL_RADIUS - r);
+          const dv = accel * PREDICT_STEP_S * pull / Math.max(1, r);
+          m.vx += dx * dv;
+          m.vz += dz * dv;
+          cost += PULL_COST * PREDICT_STEP_S * pull;
+        }
+      }
     }
     if (!slipped && _peels.length && onPeel(m.x, m.z)) {
       slipped = true;
@@ -246,13 +262,16 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   _start.edge = Math.min(EDGE_M, room - 0.1);
   _start.wall = Math.min(WALL_M, map.solidLeft(p.x, p.z, p.y) - 0.05);
   _start.inFan = map.inFan(p.x, p.z);
+  _start.fanRam = !!map.fan && goal.tactic === "fanRam";
+  const inPull = map.fan && !_start.fanRam && map.fanPhase !== "blast"
+    && Math.hypot(p.x - map.fan.x, p.z - map.fan.z) < FAN_PULL_RADIUS;
 
   // A cart that is boosting, or on a peel already, goes straight through.
   const peels = _start.boost > 0 ? null : _aiPeelHazards?.();
   _peels = peels?.filter((peel) => Math.hypot(peel.x - p.x, peel.z - p.z) >= PEEL_M) ?? [];
 
   const treadmill = carriedOver(map, p.x, p.z, 0);
-  const cornered = treadmill || room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;
+  const cornered = inPull || treadmill || room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;
 
   const rivals = [];
   for (const other of allCarts ?? []) {
@@ -270,7 +289,9 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2 });
   }
 
-  const corner = map.nextCorner(p, goal, ROUTE_MARGIN_M, p.y);
+  // A deliberate shove may cross the intake, but still pays the cost
+  // of running out of roof. Everyone else takes the detour.
+  const corner = _start.fanRam ? null : map.nextCorner(p, goal, ROUTE_MARGIN_M, p.y);
   _way.x = (corner ?? goal).x;
   _way.z = (corner ?? goal).z;
   // Standing on the spot already. Judge a plan by where it leaves the cart instead.
@@ -306,6 +327,13 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     if (Math.abs(offset) < 0.1 || Math.abs(offset) > 1.4) consider(heading, STOP);
     if (cornered && Math.abs(offset) < 1.1) consider(heading, BACK);
   }
+  if (inPull) {
+    // Offer both ways to resist the pull, even when chasing a cart
+    // across the fan. Reversing can be faster than turning around.
+    const away = Math.atan2(map.fan.x - p.x, map.fan.z - p.z);
+    consider(away, GO);
+    consider(away + Math.PI, BACK);
+  }
   if (treadmill) {
     // Reversing is hardly faster than the belt. At an angle it holds its ground and slides off the side.
     const drop = map.nearestDrop(p.x, p.z);
@@ -321,7 +349,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     cart.aiPlanPedal = noseOut ? GO : BACK;
   }
   cart.aiPlanMadeAtMs = now;
-  cart.aiPlanEscaping = room < EDGE_M + 0.5 || _start.depth > 0.15;
+  cart.aiPlanEscaping = !!inPull || room < EDGE_M + 0.5 || _start.depth > 0.15;
 }
 
 /** Can this cart let go of the pedals for a moment without rolling into trouble? */
@@ -329,6 +357,9 @@ export function canIdle(map) {
   const p = _scratchPos;
   const x = p.x + _scratchLinvel.x * IDLE_ROLL_S;
   const z = p.z + _scratchLinvel.z * IDLE_ROLL_S;
+  if (map.banked && p.y > map.floorY(p.x, p.z, p.y) + 1.25) return false;
+  if (map.fan && (Math.hypot(p.x - map.fan.x, p.z - map.fan.z) < FAN_PULL_RADIUS
+    || Math.hypot(x - map.fan.x, z - map.fan.z) < FAN_PULL_RADIUS)) return false;
   return Math.min(map.floorLeft(p.x, p.z), map.floorLeft(x, z)) > EXPOSED_M;
 }
 
@@ -391,6 +422,27 @@ export function drive(map, now, cart, allCarts, isPrey, waiting, replan = false)
   const lv = _scratchLinvel;
   const goal = cart.aiTarget;
   const yaw = yawFromQuaternion(_scratchRot);
+  // The long vent flight outlasts a normal plan. Project through landing
+  // and braking, then push inward with whichever end is already aligned.
+  // Use only normal controls: a fast enough shove can still send a bot off.
+  if (map.banked && cart._acLauncherState != null && p.y > map.floorY(p.x, p.z, p.y) + 1.25) {
+    const flight = timeToLand({ y: p.y, vy: lv.y });
+    const x = p.x + lv.x * (flight + BRAKE_S);
+    const z = p.z + lv.z * (flight + BRAKE_S);
+    if (map.outerFloorLeft(x, z) < EXPOSED_M) {
+      const inward = Math.atan2(x, z);
+      const reverse = Math.cos(inward - yaw) < 0;
+      const heading = reverse ? inward + Math.PI : inward;
+      const yawError = turnLeft(heading, yaw, _scratchAngvel.y);
+      cart.aiPlanEscaping = true;
+      cart.aiPlanYaw = heading;
+      cart.aiPlanPedal = reverse ? BACK : GO;
+      cart.aiPlanMadeAtMs = now - PLAN_MS;
+      cart.aiDriveIntent = "recover";
+      cart.aiMotionAnchorMs = null;
+      return { forward: reverse ? -1 : 1, turn: steer(yawError, cart.aiSteerGain), yawError };
+    }
+  }
   if (cart.aiPlanMadeAtMs == null) {
     // Bots take turns planning, so no single step pays for all of them.
     cart.aiPlanMadeAtMs = now - PLAN_MS + ((cart.slotIndex || 0) % 3) * (PLAN_MS / 3);

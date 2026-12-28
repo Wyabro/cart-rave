@@ -5,6 +5,8 @@
 // Storerooms void, on a podium keep-out or inside a solid box keep-out.
 
 import { describe, it, expect } from "vitest";
+import { FAN_PULL_RADIUS } from "../../src/physics/nightShiftFan.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { buildZoneCandidates } from "../../src/levels/zoneCandidates.js";
 import { isOnCheckoutDeck } from "../../src/levels/lastCheckout.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
@@ -22,6 +24,19 @@ const ROUND_DECK = {
 };
 
 const dist = (c) => Math.hypot(c.x, c.z);
+
+it("keeps even a tight Night Shift route outside the full suction radius", () => {
+  const roof = {
+    ...ROUND_DECK, spawnRingRadius: 42, spawnAngleOffset: Math.PI / 4, innerRadius: 0,
+    candidateRingFraction: .3, radiusM: 8, hazards: getNightShiftBlockoutHazards(),
+  };
+  const out = buildZoneCandidates(roof);
+  expect(out.map(c => c.label)).toEqual(["S", "W", "N", "E"]);
+  for (const centre of out) {
+    expect(dist(centre) - roof.radiusM).toBeCloseTo(FAN_PULL_RADIUS + roof.clearFromHoleM);
+  }
+  expect(buildZoneCandidates({ ...roof, hazards: { ...roof.hazards, arenaHalf: 27 } })).toEqual([]);
+});
 
 describe("round deck (Classic Record geometry)", () => {
   it("returns four candidates on the diagonals, all clear of hole and edge", () => {

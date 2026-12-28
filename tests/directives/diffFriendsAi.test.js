@@ -22,7 +22,7 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/?room=ABCD12");
 });
 
-describe("local Checkout Rush challenge links", () => {
+describe("local Solo challenge links", () => {
   beforeEach(() => {
     vi.spyOn(levels, "getCurrentLevelId").mockReturnValue("classicRecord");
   });
@@ -38,6 +38,16 @@ describe("local Checkout Rush challenge links", () => {
     window.history.replaceState({}, "", "/?room=solo123&rules=checkoutRush&difficulty=hard");
     adoptRoomAiDifficultyAsHost("solo");
     expect(getActiveAiDifficulty()).toBe("easy");
+  });
+
+  it.each(["classic", "blueLight"])("can preview Hard Night Shift %s without changing the saved pick", (rule) => {
+    vi.mocked(levels.getCurrentLevelId).mockReturnValue("rooftop");
+    window.history.replaceState({}, "", "/?room=solo&level=rooftop&rules=" + rule + "&difficulty=hard");
+    adoptRoomAiDifficultyAsHost("solo");
+    expect(getActiveAiDifficulty()).toBe("hard");
+    expect(settingsStore.getState().aiDifficulty).toBe("medium");
+    adoptRoomAiDifficultyAsHost("friends");
+    expect(getActiveAiDifficulty()).toBe("medium");
   });
 
   it("ignores the link for shared games, other rules and unknown difficulty values", () => {

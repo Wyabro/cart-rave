@@ -99,6 +99,7 @@ const _latchedArena = {
   deckRadius: NaN,
   hasHazards: false,
   arenaHalf: NaN,
+  acLaunchers: /** @type {any} */ (null),
   squareHoles: /** @type {any} */ (null),
   squareHalf: NaN,
   circularKeepOuts: /** @type {any} */ (null),
@@ -208,6 +209,7 @@ function clearLatchedArena() {
   _latchedArena.deckRadius = NaN;
   _latchedArena.hasHazards = false;
   _latchedArena.arenaHalf = NaN;
+  _latchedArena.acLaunchers = null;
   _latchedArena.squareHoles = null;
   _latchedArena.squareHalf = NaN;
   _latchedArena.circularKeepOuts = null;
@@ -231,6 +233,7 @@ function captureLatchedArena(arena) {
   _latchedArena.deckRadius = arena.deckRadius;
   _latchedArena.hasHazards = Boolean(h);
   _latchedArena.arenaHalf = h?.arenaHalf ?? NaN;
+  _latchedArena.acLaunchers = h?.acLaunchers ?? null;
   _latchedArena.squareHoles = h?.squareHoles ?? null;
   _latchedArena.squareHalf = h?.squareHalf ?? NaN;
   _latchedArena.circularKeepOuts = h?.circularKeepOuts ?? null;
@@ -253,6 +256,7 @@ function arenaChanged(arena) {
     || !Object.is(arena.deckRadius, _latchedArena.deckRadius)
     || Boolean(h) !== _latchedArena.hasHazards
     || !Object.is(h?.arenaHalf ?? NaN, _latchedArena.arenaHalf)
+    || (h?.acLaunchers ?? null) !== _latchedArena.acLaunchers
     || (h?.squareHoles ?? null) !== _latchedArena.squareHoles
     || !Object.is(h?.squareHalf ?? NaN, _latchedArena.squareHalf)
     || (h?.circularKeepOuts ?? null) !== _latchedArena.circularKeepOuts

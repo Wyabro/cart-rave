@@ -13,7 +13,8 @@ import { advanceMotion, createMotion, followFloor } from "../../src/bots/cartPre
 import { getAiAxis } from "../../src/bots/brain.js";
 import { getArenaMap } from "../../src/bots/arenaMap.js";
 import { npcBoostPathIsUnsafe, npcHopIsUnsafe } from "../../src/bots/boost.js";
-import { drive } from "../../src/bots/driver.js";
+import { getActiveAiDifficulty, setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { canIdle, drive } from "../../src/bots/driver.js";
 
 const FLOOR_Y = 0.375;
 const STOREROOMS = {
@@ -369,6 +370,52 @@ describe("Night Shift", () => {
     }
     setStepRoundNowMs(start + 14000);
     expect(getArenaMap()).toBe(idle);
+  });
+
+  it("anticipates suction on Hard, reacts on Medium and is late on Easy", () => {
+    const previous = getActiveAiDifficulty();
+    try {
+      for (const [tier, onset] of [["easy", 10400], ["medium", 10000], ["hard", 9150]]) {
+        setActiveAiDifficulty(tier);
+        for (const cycle of [0, 14000]) {
+          setStepRoundNowMs(start + cycle + onset - 1);
+          expect(getArenaMap().fan).toBeNull();
+          setStepRoundNowMs(start + cycle + onset);
+          expect(getArenaMap().inFan(0, 0)).toBe(true);
+          setStepRoundNowMs(start + cycle + 14000);
+          expect(getArenaMap().fan).toBeNull();
+        }
+      }
+    } finally { setActiveAiDifficulty(previous); }
+  });
+
+  it("resists the warning pull even with a tempting goal, except on a committed ram", () => {
+    setStepRoundNowMs(start + 13000);
+    const map = getArenaMap();
+    setScratch({ ...createMotion(), x: -8, yaw: -Math.PI / 2 });
+    expect(canIdle(map)).toBe(false);
+    const cart = { aiTarget: { x: 0, z: 0 }, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
+    expect(drive(map, 2000, cart, [], () => false, false, true).forward).toBe(-1);
+    expect(cart.aiPlanEscaping).toBe(true);
+    cart.aiTarget.tactic = "fanRam";
+    expect(drive(map, 2100, cart, [], () => false, false, true).forward).toBe(1);
+    expect(cart.aiPlanEscaping).toBe(false);
+  });
+
+  it("uses opposite pedals for the same risky landing and replans after touchdown", () => {
+    setStepRoundNowMs(start + 15700);
+    const map = getArenaMap();
+    for (const sign of [1, -1]) {
+      setScratch({ ...createMotion(), x: 20, vx: 12, y: 38, yaw: sign * Math.PI / 2 });
+      const cart = { aiTarget: { x: 32, z: 0 }, _acLauncherState: start, aiSteerGain: 1.2, aiReverseUntilMs: 0 };
+      expect(canIdle(map)).toBe(false);
+      expect(drive(map, 2000, cart, [], () => false, false).forward).toBe(sign);
+      expect(cart.aiDriveIntent).toBe("recover");
+      setScratch({ ...createMotion(), x: 25, floor: map.floorY(25, 0, 0), yaw: sign * Math.PI / 2 });
+      drive(map, 2016, cart, [], () => false, false);
+      expect(cart.aiPlanMadeAtMs).toBe(2016);
+      expect(cart.aiPlanEscaping).toBe(false);
+    }
   });
 
   it("can still cross the roof during suction and drive off a live grille", () => {

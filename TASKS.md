@@ -54,6 +54,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**NIGHT-SHIFT-TACTICS · Codex.** Outcome | Difficulty-aware fan attacks, evasion, bank attacks and landing recovery. Check Blue Light and Lockdown, network sync, framing and warnings. Owned files | Bot logic and tests, Night Shift modes, progression, camera, HUD, network tests and related fixes. Invariants | Host authority, deterministic timing, unchanged fan and cart physics, other arenas unaffected. Proof | 5,155 tests, four replay fixtures, fresh 2,100-step Classic and Blue Light AI replays, eight local browser scenarios. Hard bots scored 15 fan KOs in 21 staged stationary-target trials. The older rooftop recording at 78b086d0 plays with recorded inputs but diverges with new AI at step 26. Two-PC validation and human difficulty review remain open.
+
 **NIGHT-SHIFT-FAN-SMOKE · Codex.** Outcome | Replace sparks and paper with swirling vapor and a smoke jet. Owned files | Fan visuals, Night Shift effects and level tests. Invariants | Preserve timing, physics, warning lights and reduced motion. Proof | Particle tests, QA and High/Ultra drives.
 
 **NIGHT-SHIFT-FAN-SPARKS · Codex.** Outcome | Three.quarks sparks follow fan pull, warning and blast. Owned files | Night Shift fan, arena effects, Quarks batch factory, focused tests. Invariants | Keep launch timing, force, camera and reduced motion unchanged. Proof | Phase, cleanup, QA, replay and High/Ultra drive checks.

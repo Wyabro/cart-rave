@@ -197,9 +197,18 @@ function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
 
   // Bots hunt players. A ring is worth clearing of anyone, and some Cup rivals have scores to settle.
   const feuding = target.tactic === "feud" || target.tactic === "grudge";
-  const isPrey = (other) => !ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human";
-  const move = drive(map, now, cart, allCarts, isPrey, ring.holding || (guarding && distance < 5), lostTarget);
+  const positioning = target.tactic === "fanSetup" || target.tactic === "fanDodge" || target.tactic === "fanWait";
+  const isPrey = (other) => !positioning && (!ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human");
+  const waiting = ring.holding || (guarding && distance < 5) || target.tactic === "fanWait";
+  const move = drive(map, now, cart, allCarts, isPrey, waiting, lostTarget);
   if (cart.aiPlanEscaping || target.tactic === "zoneCharge") return { forward: move.forward, turn: move.turn };
+  if (target.tactic === "fanWait") {
+    // Face the intended contact and coast until it is time to accelerate.
+    const yaw = yawFromQuaternion(_scratchRot);
+    const error = wrapAngleRad(Math.atan2(p.x - target.x, p.z - target.z) - yaw);
+    const speed = -Math.sin(yaw)*_scratchLinvel.x - Math.cos(yaw)*_scratchLinvel.z;
+    return { forward: speed > 3 ? -1 : 0, turn: clamp(error * 1.5, -1, 1) };
+  }
   let forward = easeIntoZone(cart, ring, move.forward, Math.abs(move.yawError), yawFromQuaternion(_scratchRot));
   if (guarding && distance < 5 && Math.hypot(_scratchLinvel.x, _scratchLinvel.z) > distance * 2) forward = Math.min(forward, 0);
   if (_aiDeliveryTarget && cart.lifeCargoPoints > 0 && !target.intercept
@@ -276,11 +285,22 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
 
   const slotIndex = cart.slotIndex || 0;
-  if (lostTarget || now >= cart.aiNextDecisionMs) {
+  const oldTactic = cart.aiTarget?.tactic;
+  if (oldTactic === "fanWait") cart.aiMotionAnchorMs = null;
+  const hit = oldTactic === "fanRam" && cart.lastRamTimeMs > (cart.aiRunUpUntilMs ?? 0);
+  if (lostTarget || hit || now >= cart.aiNextDecisionMs) {
     cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
     cart.aiDriveIntent = cart.aiTarget.aiDriveIntent ?? "patrol";
     const pcfg = cart.aiPersonality;
     cart.aiNextDecisionMs = nextAiDecisionMs(now, pcfg, cart.cupDecisionScale);
+    if (arenaSource.hazards?.acLaunchers?.[0]?.kind === "fan" && cart.aiTarget.zoneIndex == null
+      && getActiveAiDifficulty() !== "easy") {
+      const close = Math.hypot(p.x, p.z) < 16;
+      if (close || cart.aiTarget.tactic) {
+        const interval = cart.aiTarget.tactic === "fanWait" ? 50 : 150;
+        cart.aiNextDecisionMs = Math.min(cart.aiNextDecisionMs, now + interval);
+      }
+    }
     const minG = pcfg?.steerGainMin ?? 1.0;
     const maxG = pcfg?.steerGainMax ?? 1.5;
     cart.aiSteerGain = minG + Math.random() * (maxG - minG);
@@ -288,7 +308,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * Random short stop to break up constant circling — but never freeze when a human
     // * is close or bearing down. A bot sitting idle next to a player reads as broken, and
     // * this pause was the #1 "AI stops for no reason" offender (was 14% every 0.15-0.95s).
-    let allowPause = true;
+    let allowPause = !cart.aiTarget.tactic?.startsWith("fan") && cart.aiTarget.tactic !== "bankRam";
     const nearHumanForPause = findNearestHumanTarget(p, allCarts, netSlots, slotIndex);
     if (nearHumanForPause) {
       const humanDist = Math.hypot(nearHumanForPause.x - p.x, nearHumanForPause.z - p.z);
@@ -308,5 +328,5 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
   }
 
-  return driveToGoal(map, now, cart, allCarts, netSlots, lostTarget);
+  return driveToGoal(map, now, cart, allCarts, netSlots, lostTarget || hit || (map.banked && oldTactic !== cart.aiTarget?.tactic));
 }

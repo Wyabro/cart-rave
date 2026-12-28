@@ -1416,6 +1416,9 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   // * (nitroForward is false in reverse, so firing wastes cooldown + plays SFX in reverse).
   if (Simulation.isOnSpawnBooth(p) || nowMs < (npc.aiReverseUntilMs || 0)) return;
 
+  // A passing rival must not trigger nitro during a timed approach or sidestep.
+  const tactic = npc.aiTarget?.tactic;
+  if (tactic === "fanWait" || tactic === "fanSetup" || tactic === "fanDodge") return;
   const driveIntent = npc.aiDriveIntent;
   // Near the ring the steering controller makes short defensive rams. An
   // independent boost at a passing rival would override the approach brakes.

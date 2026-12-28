@@ -7,6 +7,7 @@ import PartySocket from "partysocket";
 import { reserveRoom } from "./netcode/matchmaking.js";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
+import { FAN_PERIOD_MS } from "./physics/nightShiftFan.js";
 import { CART_COLORS, CONFIG, LOCAL_WORKER_PORT, MSG, PALETTE, WORKER_PAGE_HOSTS, WORKER_PUBLIC_HOST } from "./config.js";
 import { getEffectiveBoostChargeTimeMs } from "./directives/directiveModifiers.js";
 import { loadPlayerCustomization, resolveServerColorPick } from "./carts/customization.js";
@@ -3047,6 +3048,7 @@ export function setAuthorityMode(nextIsHost) {
   if (wasHost !== isHost) {
     for (const cart of getAllCarts() || []) {
       if (!cart) continue;
+      if (!isHost) cart.fanLaunchHit = null;
       cart.pendingRam = null;
       cart.centerRecovery = null;
       cart.raveRecoverySteps = 0;
@@ -4510,11 +4512,16 @@ export function adoptRoomLevelAsHost(levelId) {
 export function adoptRoomAiDifficultyAsHost(mode) {
   const stored = settingsStore.getState().aiDifficulty;
   let resolved = resolveRoomDifficulty(mode === "testdrive" ? "solo" : mode, stored);
-  // A direct local Checkout Rush link can select a challenge for this run.
+  // A direct local Night Shift or Checkout Rush link can select a challenge for this run.
   // Solo launched from the menu has a unique room id and uses the saved pick.
-  if (mode === "solo" && getActiveRulesetId(mode, getCurrentLevelId()) === "checkoutRush") {
+  if (mode === "solo" && typeof window !== "undefined") {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("room") === "solo") resolved = normalizeDifficulty(params.get("difficulty"), resolved);
+    const level = getCurrentLevelId();
+    const localRoof = level === "rooftop" && params.get("level") === level
+      && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    if (params.get("room") === "solo" && (localRoof || getActiveRulesetId(mode, level) === "checkoutRush")) {
+      resolved = normalizeDifficulty(params.get("difficulty"), resolved);
+    }
   }
   const cup = mode === "solo" && getCupMatch();
   if (cup) resolved = normalizeDifficulty(cup.difficulty, resolved);
@@ -4803,21 +4810,27 @@ function maybeSamplePartyClock(msg) {
 function buildAttributionWire(tHost) {
   const hitWindowMs = CONFIG.scoring?.hitWindowMs ?? 3000;
   const hits = GameState.getLastHitBy();
+  const allCarts = getAllCarts();
   /** @type {number[][]} */
   const h = [];
   if (hits && typeof hits.forEach === "function") {
     hits.forEach((hit, victimSlot) => {
       if (!hit) return;
       const ageMs = tHost - (hit.timestamp || 0);
-      if (!(ageMs >= 0) || ageMs > hitWindowMs) return;
-      h.push([
+      // A Night Shift flight can outlast normal credit. Only carry the exact
+      // launch hit while the host still holds it. A newer hit wins immediately.
+      const inFlight = allCarts?.[victimSlot]?.fanLaunchHit === hit;
+      if (!(ageMs >= 0) || ageMs > (inFlight ? FAN_PERIOD_MS : hitWindowMs)) return;
+      const row = [
         Number(victimSlot) | 0,
         Number(hit.attackerSlotIndex) | 0,
         hit.wasCritical ? 1 : 0,
         Math.round((Number(hit.impactSpeed) || 0) * 10) / 10,
         hit.fromPodium ? 1 : 0,
         Math.round(ageMs),
-      ]);
+      ];
+      if (inFlight) row.push(1);
+      h.push(row);
     });
   }
 
@@ -4831,7 +4844,6 @@ function buildAttributionWire(tHost) {
 
   /** @type {number[][]} */
   const c = [];
-  const allCarts = getAllCarts();
   const nowPerf = performance.now();
   /** @type {number[]} */
   const sds = [];
@@ -4871,6 +4883,7 @@ function applyAttributionSnapshot(attr) {
 
   if (Array.isArray(attr.h)) {
     const map = new Map();
+    const carts = getAllCarts();
     for (const row of attr.h) {
       if (!Array.isArray(row) || row.length < 6) continue;
       const victim = Number(row[0]);
@@ -4878,14 +4891,18 @@ function applyAttributionSnapshot(attr) {
       const ageMs = Number(row[5]);
       if (!Number.isFinite(victim) || victim < 0 || victim > 3) continue;
       if (!Number.isFinite(attacker) || attacker < 0 || attacker > 3) continue;
-      if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > hitWindowMs) continue;
-      map.set(victim | 0, {
+      const cart = row[6] === 1 ? carts?.[victim] : null;
+      if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > (cart ? FAN_PERIOD_MS : hitWindowMs)) continue;
+      const hit = {
         attackerSlotIndex: attacker | 0,
         wasCritical: Boolean(row[2]),
         impactSpeed: Number(row[3]) || 0,
         fromPodium: Boolean(row[4]),
         timestamp: now - ageMs,
-      });
+      };
+      map.set(victim | 0, hit);
+      // The landing check compares by identity before renewing an off-roof hit.
+      if (cart) cart.fanLaunchHit = hit;
     }
     GameState.replaceLastHitBy(map);
   }

@@ -8,6 +8,7 @@
  *
  * Distances are meters on the XZ plane. Nothing here changes physics.
  */
+import { getActiveAiDifficulty } from "../aiDifficulty.js";
 import { FAN_PULL_RADIUS, getFanPhase } from "../physics/nightShiftFan.js";
 import { _stepRoundNowMs } from "../physics/stepState.js";
 import { gameStore } from "../stores/gameStore.js";
@@ -125,6 +126,7 @@ class ArenaMap {
     this.holes = holes;
     this.solids = solids;
     this.fan = fan;
+    this.fanPhase = fan ? "pull" : "idle";
     /** @type {Solid[]} */
     this.obstacles = fan ? [...solids, fan] : solids;
     this.pull = pull;
@@ -428,13 +430,26 @@ export function getArenaMap() {
     mapFor = arenaSource;
     const { hazards } = arenaSource;
     map = createArenaMap(hazards);
-    // Cache both route graphs. Only visible suction, warning and blast block the direct line.
+    // Cache both route graphs. Difficulty changes only when to take the detour.
     fanMap = hazards?.acLaunchers?.some((item) => item.kind === "fan")
       ? createArenaMap(hazards, CONFIG.record, true) : null;
   }
   if (fanMap && Number.isFinite(_stepRoundNowMs)) {
     const start = gameStore.getState().roundStartedAtMs;
-    if (start > 0 && getFanPhase(_stepRoundNowMs - start) !== "idle") return fanMap;
+    if (start > 0 && _stepRoundNowMs >= start) {
+      const elapsed = _stepRoundNowMs - start;
+      const phase = getFanPhase(elapsed);
+      const difficulty = getActiveAiDifficulty();
+      // Hard checks one steering horizon ahead. Easy reacts a little late,
+      // but never misses the red warning or keeps detouring after the blast.
+      if (phase === "idle") {
+        if (difficulty !== "hard" || getFanPhase(elapsed + 850) !== "pull") return map;
+      } else if (difficulty === "easy" && phase === "pull" && getFanPhase(elapsed - 400) === "idle") {
+        return map;
+      }
+      fanMap.fanPhase = phase;
+      return fanMap;
+    }
   }
   return map;
 }

@@ -1,6 +1,6 @@
 // zoneCandidates.js — MODE-01 Blue Light Special: where a scoring zone may sit.
 //
-// Pure geometry, no imports, no THREE. The arena owns the numbers; this module only
+// Pure geometry, no THREE. The arena owns the numbers; this module only
 // proposes candidate centres and rejects the ones that would be unfair to stand in.
 //
 // Preferred placement: candidates sit on a ring at `candidateRingFraction × spawnRingRadius`,
@@ -16,6 +16,8 @@
 //
 // A level that still yields fewer than two candidates reports an explicit Classic fallback
 // before play (see blueLightSpecial).
+
+import { FAN_PULL_RADIUS } from "../physics/nightShiftFan.js";
 
 /** @typedef {{ x: number, z: number, label: string }} ZoneCandidate */
 
@@ -60,6 +62,7 @@ function chebyshevOverlaps(cx, cz, boxX, boxZ, boxHalfX, boxHalfZ) {
  * @param {number} params.clearFromEdgeM Extra margin inside the deck edge.
  * @param {{ arenaHalf?: number|null, squareHoles?: ReadonlyArray<{x:number,z:number}>|null,
  *   squareHalf?: number|null,
+ *   acLaunchers?: ReadonlyArray<{kind:string,x:number,z:number,halfWidth:number}>|null,
  *   circularKeepOuts?: ReadonlyArray<{x:number,z:number,radius:number}>|null,
  *   boxKeepOuts?: ReadonlyArray<{x:number,z:number,hx:number,hz:number}>|null,
  *   isOnSurface?: ((x:number,z:number)=>boolean)|null,
@@ -83,10 +86,14 @@ export function buildZoneCandidates(params) {
   const wantedR = spawnRingRadius * (Number.isFinite(candidateRingFraction) ? candidateRingFraction : 0.55);
   if (!(wantedR > 0)) return [];
 
-  const minFromOrigin = (Number.isFinite(innerRadius) ? innerRadius : 0) + radiusM + clearFromHoleM;
-  // * The deck edge is the record radius on a disc arena, and `arenaHalf` on a square one —
-  // * take the tighter of the two so a ring never lands off the roof.
-  const extents = [deckRadius, hazards?.arenaHalf].filter((v) => Number.isFinite(v));
+  // Night Shift inherits Classic's record radius, which would pull every ring
+  // into the fan. Use the roof bounds and keep the whole zone clear of suction.
+  const fan = hazards?.acLaunchers?.find((a) => a.kind === "fan" && a.x === 0 && a.z === 0);
+  const hole = Number.isFinite(innerRadius) ? innerRadius : 0;
+  const excluded = fan ? Math.max(hole, FAN_PULL_RADIUS, fan.halfWidth) : hole;
+  const minFromOrigin = excluded + radiusM + clearFromHoleM;
+  const extents = (fan && hazards?.arenaHalf != null ? [hazards.arenaHalf] : [deckRadius, hazards?.arenaHalf])
+    .filter((v) => Number.isFinite(v));
   const maxFromOrigin = extents.length > 0 ? Math.min(...extents) - radiusM - clearFromEdgeM : Infinity;
   if (minFromOrigin > maxFromOrigin) return [];
   const ringR = Math.min(Math.max(wantedR, minFromOrigin), maxFromOrigin);

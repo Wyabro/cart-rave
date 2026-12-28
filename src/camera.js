@@ -36,7 +36,7 @@ export function initCameraFollow(camera, config) {
     reset: true, steady: false, suddenDeath: false, slot: null,
     elapsed: 0, yaw: 0, pitch: 0, hold: 0,
     charge: 0, boostKick: 0, boostFovPunch: 0, boostAge: 0, boostStrength: 0, boostReleasing: false,
-    speed: 0, pace: 0, boost: 0, boostTarget: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
+    speed: 0, pace: 0, boost: 0, boostTarget: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0, fanLift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
     rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(),
@@ -77,7 +77,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   const bearing = Math.atan2(-s.forward.x, -s.forward.z);
   if (s.reset) {
     s.yaw = unstable ? 0 : bearing;
-    s.hold = s.bank = s.slip = s.speed = s.pace = s.boost = s.boostTarget = s.pitch = s.lift = 0;
+    s.hold = s.bank = s.slip = s.speed = s.pace = s.boost = s.boostTarget = s.pitch = s.lift = s.fanLift = 0;
     s.anchor.copy(s.pivot);
     s.previousPivot.copy(s.pivot);
     s.bias.setScalar(0);
@@ -280,7 +280,7 @@ function present(camera, dt, fov, roll = 0, pitch = 0) {
 
 // 3. Prefer a nearby rival to the objective. Project onto the horizontal
 // plane so an opponent falling through a pit cannot drag the gaze down.
-function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
+function frameAction(s, cfg, dt, cart, vx, vy, vz, context, airborne) {
   const { anchor, forward, right, pos, aim, lead } = s;
   const { nearEdge, carts, zone } = context;
   s.lift = damp(s.lift, airborne ? 1 : nearEdge ? 0.72 : 0, 6, dt);
@@ -332,6 +332,20 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
     pos.y += high * 6;
     aim.addScaledVector(forward, high * (1.4 - cfg.lookAhead));
     aim.y -= high * 1.2;
+  }
+  // The landing patch leaves the frame halfway through a fan launch,
+  // before the overhead view takes over. Keep it within 20 degrees of
+  // centre on both legs of the flight, releasing smoothly on touchdown.
+  if (context.arena === "rooftop") {
+    // Detect the impulse before the height threshold and hold through fast descent.
+    const launched = vy > 24 || anchor.y > 7 || (s.fanLift > .5 && vy < -12);
+    s.fanLift = damp(s.fanLift, launched ? 1 : 0, 14, dt);
+    if (s.fanLift > .001) {
+      const floor = Number.isFinite(context.floorY) ? context.floorY : 0;
+      const floorAngle = Math.atan2(pos.y - floor, Math.hypot(pos.x - anchor.x, pos.z - anchor.z));
+      const limit = pos.y - Math.hypot(pos.x - aim.x, pos.z - aim.z) * Math.tan(floorAngle - 20 * DEG2RAD);
+      aim.y = lerp(aim.y, Math.min(aim.y, limit), s.fanLift);
+    }
   }
   // Keep the ordinary chase boom above the deck until the fall shot takes over.
   if ((airborne || s.falling) && Number.isFinite(context.floorY)) {
@@ -515,7 +529,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
     s.charge = damp(s.charge, charge, 8, dt);
     updateBoostRelease(s, dt, cfg);
   }
-  frameAction(s, cfg, dt, localCart, vx, vz, context, airborne || s.falling);
+  frameAction(s, cfg, dt, localCart, vx, v?.y, vz, context, airborne || s.falling);
   const punch = applyImpact(s, dt);
   if (s.falling && context.arena) frameFall(s, context);
   protectView(s, cfg, dt, physicsWorld, localCart, s.fall?.depth === 1 ? undefined : context.floorY);
