@@ -69,6 +69,11 @@ import { getDebugParams } from "../utils/debugParams.js";
 import { isLiveQualityStep } from "../utils/qualityMode.js";
 import { arenaLighting } from "./lightingTsl.js";
 import { motionBlur, texel } from "./motionBlurTsl.js";
+import {
+  applyPodiumTiltShiftTsl,
+  createPodiumTiltShiftUniforms,
+  syncPodiumTiltShiftUniforms,
+} from "../effects/podiumTiltShiftTsl.js";
 import { upscale } from "./upscalerTsl.js";
 import { sceneScale, scaleMirror } from "./sceneScale.js";
 import { supportsArenaLighting } from "../graphics/arenaLighting.js";
@@ -168,7 +173,7 @@ function tslHash(n) {
  * @param {Record<string, any>} u Uniform nodes map.
  * @param {any} uEnabled Uniform float (0 or 1) gating the arcade pass live.
  */
-function buildArcadeFxNode(inputTexNode, u, uEnabled) {
+function buildArcadeFxNode(inputTexNode, u, uEnabled, depthTexNode = null, uTilt = null) {
   return Fn(() => {
     const baseUv = uv();
     const baseColor = inputTexNode.sample(baseUv);
@@ -248,6 +253,13 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
     const g = inputTexNode.sample(sampleUv).g;
     const b = inputTexNode.sample(sampleUv.sub(offset)).b;
     const rgb = vec3(r, g, b).toVar();
+
+    // * PT3-PODIUM: subtle optical depth-based tilt-shift (podium shot only; early-outs in play).
+    if (depthTexNode && uTilt) {
+      If(uTilt.active.greaterThan(0.5), () => {
+        rgb.assign(applyPodiumTiltShiftTsl(inputTexNode, depthTexNode, uTilt, sampleUv, rgb));
+      });
+    }
 
     // * Scanlines
     const scanline = sin(screenCoordinate.y.mul(u.uScanlineDensity)).mul(0.018);
@@ -603,6 +615,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uVhsTrackPeriod: uniform(9.5),
   };
   const uArcadeEnabled = uniform(opts.arcadeEnabled ? 1.0 : 0.0);
+  const podiumTiltUniforms = createPodiumTiltShiftUniforms();
+  const podiumDepthNode = scenePass.getTextureNode("depth");
   // Smooth scene edges before drawing scanlines and VHS. Keep FXAA out of
   // the active graph entirely on MSAA and dense displays.
   const graphs = new Map();
@@ -657,9 +671,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     if (enabled) {
       graph.edges ??= convertToTexture(fxaa(graph.display));
-      graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled);
+      graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled, podiumDepthNode, podiumTiltUniforms);
     } else {
-      graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled);
+      graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled, podiumDepthNode, podiumTiltUniforms);
     }
     fxaaEnabled = enabled;
     blurInGraph = Boolean(blurEnabled);
@@ -825,6 +839,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       syncToneMapping();
       ensureSceneUvs();
       if (blurEnabled) blur.beforeRender(renderer);
+      syncPodiumTiltShiftUniforms(podiumTiltUniforms, camera, renderer);
       pipeline.render();
     },
     /**

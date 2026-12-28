@@ -9,6 +9,8 @@ import { playPodiumCannon, playPodiumNote } from "../sfxSynth.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createVictoryOverlay } from "../ui/victoryOverlay.js";
 import { CANNON_POP, VICTORY_BURST, buildPodiumStage } from "./podiumStage.js";
+import { getPodiumOptions } from "./podiumOptions.js";
+import { clearPodiumTiltShift, updatePodiumTiltShift } from "./podiumTiltShift.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const NOTES = [.33, .52, .71, .90, 1.38, 1.444, 1.508, 1.572, 1.636, 1.7, 1.764, 1.828];
@@ -30,9 +32,11 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   function update(elapsed, skipped, carts, slots, scores) {
     const { steadyCamera, impactFlashesEnabled } = settingsStore.getState();
     const still = steadyCamera || reducedMotion?.matches;
+    const options = getPodiumOptions();
     const end = PODIUM_WINNER_CAM_MS / 1000;
     const t = skipped ? end : Math.min(end, elapsed / 1000);
     if (t < REVEAL && !still && !fromReplay) {
+      clearPodiumTiltShift();
       overlay.show(t, null, null, false, impactFlashesEnabled, false);
       return;
     }
@@ -45,13 +49,14 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
           score: scores?.[slot] ?? 0, color: displayCssColorForSlot(slots?.[slot]) };
       });
       podium?.dispose();
-      podium = buildPodiumStage(scene, arena, entries, draw, celebrate ? winner : localIndex);
+      podium = buildPodiumStage(scene, arena, entries, draw, celebrate ? winner : localIndex, options);
       document.body.classList.add("victory-podium");
       headline = draw ? (winner === "draw" ? "DRAW" : "ROUND COMPLETE") : entries[0].name + " WINS";
       ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
     }
     const seconds = Math.max(0, (still || draw ? end : t) - REVEAL);
-    const lift = podium.pose(seconds, carts, skipped ? 0 : t, still);
+    const clockSeconds = still ? 0 : Math.max(0, elapsed / 1000 - REVEAL);
+    const lift = podium.pose(seconds, carts, skipped ? 0 : t, still, clockSeconds);
     if (!draw && !celebrate && !finished) {
       while (nextCue < 2) {
         const at = CANNON_POP - (nextCue === 0 ? .5 : 0);
@@ -72,6 +77,11 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
     const progress = MathUtils.smoothstep(t, end - .5, end);
     const results = skipped ? 1 : still ? Number(t >= end) : progress;
     presentVictoryStage(camera, podium.stage, lift, seconds, still || draw, results);
+    const tiltStrength = still || skipped ? 1 : MathUtils.smoothstep(seconds, 0, .35);
+    updatePodiumTiltShift(camera, podium.stage, podium.columns, {
+      enabled: options.tiltShift,
+      strength: tiltStrength,
+    });
     if (finished) return;
     if (t >= end) {
       finished = true;
@@ -90,6 +100,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   }
 
   function dispose() {
+    clearPodiumTiltShift();
     if (hopSound != null) stopSfx("victoryHop", hopSound);
     if (camera.view?.enabled) camera.clearViewOffset();
     overlay.dispose();

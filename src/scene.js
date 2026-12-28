@@ -7,6 +7,7 @@ import { syncHighAO } from "./highAmbientOcclusion.js";
 import "./graphics/fillLights.js";
 import { installLightingShaders } from "./graphics/lightingShaders.js";
 import { syncArenaLighting } from "./graphics/lightingPass.js";
+import { syncPodiumTiltShift } from "./effects/podiumTiltShift.js";
 import { syncMotionBlur, wantsMotionBlur } from "./graphics/motionBlur.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -1406,6 +1407,7 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
   if (arcadePass) arcadePass.enabled = knobs.postFx && (userFx.fxPassEnabled ?? true);
   syncHighAO(composer, tier, userFx.fxPassEnabled ?? true);
   syncArenaLighting(composer, tier, userFx.fxPassEnabled ?? true);
+  syncPodiumTiltShift(composer, tier, userFx.fxPassEnabled ?? true);
   syncMotionBlur(composer, tier);
   if (renderer) {
     // * knobs.renderScale (LOW 0.75) folds into the effective ratio so tier steps shrink
@@ -1605,6 +1607,7 @@ export function createComposer(renderer, scene, camera) {
   composer.addPass(renderPass);
   syncHighAO(composer, getQualityTier());
   syncArenaLighting(composer, getQualityTier());
+  syncPodiumTiltShift(composer, getQualityTier());
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.

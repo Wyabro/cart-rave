@@ -4,9 +4,11 @@
 
 ## Next
 
+**PT3-PODIUM · Approved by Wyatt.** Outcome | Upward wash lighting and tilt-shift on by default. Owned files | Podium effects and tests, scene.js and webgpuBackend.js. Invariants | Preserve approved visuals and legacy toggles. Proof | High WebGL2 and Ultra WebGPU on Night Shift and Storerooms, reduced motion, narrow layout and return checks in `.diag-captures/pt3-podium-review/final/Review.html`.
+
 **PT3-ZONES · Review.** Outcome | Continuously moving checkout and a Night Shift fan stop. Owned files | Checkout layout, state, markers and diagnostics, Blue Light schedule, chapter patrol, mode tests and notes. Invariants | Fixed-step scoring, unchanged rewards, fan physics and shared rooms. Proof | [Windows checks](docs/planning/playtest-03.md#moving-objectives) on `4041975e`. 5,180 tests, four unchanged fixtures and both 4,200-step AI replays passed. Wyatt reviews checkout speed and fan pressure.
 
-**PT3-FIX · Review.** Outcome | Match 5 menu transition, wired rumble, Part-Time ring challenges and Home training. Owned files | Session and schedule, Electron HID and haptics, bot goals, menu layout and tests. Invariants | Preserve saves, unrelated permissions, scoring and driving. Proof | [Windows follow-up](docs/planning/playtest-03.md#windows-follow-up) on local build `873a4444`. High return gap fell from 3,767 to 175 ms. Ultra measured 190 ms. QA passed. Check perceived hitch, physical rumble and ring pressure with Wyatt. Podium lighting and tilt-shift remain open.
+**PT3-FIX · Review.** Outcome | Match 5 menu transition, wired rumble, Part-Time ring challenges and Home training. Owned files | Session and schedule, Electron HID and haptics, bot goals, menu layout and tests. Invariants | Preserve saves, unrelated permissions, scoring and driving. Proof | [Windows follow-up](docs/planning/playtest-03.md#windows-follow-up) on local build `873a4444`. High return gap fell from 3,767 to 175 ms. Ultra measured 190 ms. QA passed. Check perceived hitch, physical rumble and ring pressure with Wyatt.
 
 **PLAYTEST-03 · Guided pass closed December 28 · Wyatt + Codex.** Outcome | [Results and recommended priorities](docs/planning/playtest-03.md#closeout). Owned files | TASKS.md, PLAYTEST.md, docs/README.md and docs/planning/playtest-03.md. Invariants | Original save separate. Proof | All eight chunks on `ddaa1f96 / DeXcDrf8`. Wyatt beat Earl on the copy. Investigate the podium-to-menu freeze and wired rumble failure. Revisit boss fights and cinematic tone.
 
