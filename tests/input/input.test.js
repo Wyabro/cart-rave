@@ -6,17 +6,11 @@
 // steer while a menu is open. Keyboard had no equivalent — holding W/A/S/D kept driving the
 // cart in the background.
 //
-// Digital-to-analog ease: a keyboard key is either fully pressed or not, but the drive
-// physics (simulation.js) reads axis.turn/forward as if it were an analog stick deflection
-// — every A/D tap used to be an instant full-lock max-rate turn, which is why keyboard felt
-// harsh next to a gamepad. getAxis() now ramps the raw -1/0/1 key target toward its value
-// over KEY_AXIS_ATTACK_S (held) / KEY_AXIS_RELEASE_S (released) of wall-clock time, capped
-// per-call at 0.1s so a real gap (tab hidden, breakpoint) can't be replayed as one giant
-// ease step — tests step in ~10ms increments to match real per-frame calling.
-// 07-21: halved from the original 0.14s/0.09s — full ramp read as "too controller-y".
+// Steering ramps up over 70 ms and releases over 50 ms. Throttle releases
+// immediately so the physics step can coast. Clamp each elapsed step to 50 ms.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { requestHop, consumeHopRequest, resumeSteeringAfterRespawn, setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
+import { requestHop, consumeHopRequest, resumeSteeringAfterRespawn, setupInput, getAxis, getLastForwardAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import * as touch from "../../src/touchControls.js";
 
@@ -74,6 +68,7 @@ describe("input.js getAxis", () => {
 
   afterEach(() => {
     keyup("KeyW");
+    keyup("KeyS");
     keyup("KeyA");
     keyup("KeyD");
     setUiMode(false);
@@ -265,31 +260,54 @@ describe("input.js getAxis", () => {
       expect(settle(500).forward).toBe(1);
     });
 
-    it("ramps back to 0 after release, faster than the attack ramp", () => {
-      keydown("KeyW");
-      settle(300); // reach full deflection
-      keyup("KeyW");
-
-      const midRelease = settle(RELEASE_S * 1000 * 0.5).forward;
-      expect(midRelease).toBeCloseTo(0.5, 1);
-
-      expect(settle(RELEASE_S * 1000 * 0.5 + 20).forward).toBe(0);
+    it("eases steering back to 0 after release, faster than the attack ramp", () => {
+      keydown("KeyA");
+      settle(300);
+      keyup("KeyA");
+      expect(settle(RELEASE_S * 1000 * 0.5).turn).toBeCloseTo(0.5, 1);
+      expect(settle(RELEASE_S * 1000 * 0.5 + 20).turn).toBe(0);
     });
 
-    it("reversing direction (A -> D) ramps through center at the attack rate, not release", () => {
+    it.each(["KeyW", "KeyS"])("coasts on the first sample after releasing %s", key => {
+      keydown(key);
+      expect(Math.abs(settle(100).forward)).toBe(1);
+      keyup(key);
+      expect(tick(0).forward).toBe(0);
+      expect(getLastForwardAxis()).toBe(0);
+    });
+
+    it.each([2, 10, 1000 / 60, 1000 / 30])("reverses steering and throttle on the next %s ms sample", ms => {
+      keydown("KeyW");
       keydown("KeyA");
-      settle(300); // reach turn = 1
+      settle(100);
       keyup("KeyA");
-      keydown("KeyD"); // target flips straight to -1 — a key is still held, never released to 0
+      keyup("KeyW");
+      keydown("KeyD");
+      keydown("KeyS");
+      const reversed = tick(ms);
+      expect(reversed.forward).toBeCloseTo(-ms / (ATTACK_S * 1000));
+      expect(reversed.turn).toBeCloseTo(reversed.forward);
+      expect(tick(0)).toEqual(reversed);
+      expect(settle(80)).toEqual({ forward: -1, turn: -1, boostHeld: false });
+    });
 
-      // * A full +1 -> -1 swing is two attack-window units (280ms); halfway through that
-      // * should sit near center, not already at -1 (which the faster release rate would
-      // * reach well before this point).
-      const partway = settle(ATTACK_S * 1000).turn;
-      expect(partway).toBeGreaterThan(-0.9);
-      expect(partway).toBeLessThan(0.5);
+    it("seeds the new direction if an accepted hop and a reversal share a tick", () => {
+      keydown("KeyD");
+      settle(100);
+      keyup("KeyD");
+      keydown("KeyA");
+      requestHop();
+      expect(consumeHopRequest()).toBe(true);
+      expect(tick(0).turn).toBeCloseTo(0.15);
+    });
 
-      expect(settle(300).turn).toBe(-1);
+    it("drops all residual keyboard input on blur", () => {
+      keydown("KeyW");
+      keydown("KeyD");
+      settle(100);
+      window.dispatchEvent(new Event("blur"));
+      expect(getLastForwardAxis()).toBe(0);
+      expect(tick(0)).toEqual({ forward: 0, turn: 0, boostHeld: false });
     });
 
     it("clamps a large wall-clock gap (e.g. a tab-hidden pause) instead of jumping instantly", () => {

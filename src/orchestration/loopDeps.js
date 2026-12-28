@@ -289,6 +289,8 @@ export function createLoopDeps(deps) {
 
     const hostSimCallbacks = {
       isReconcileReplay: false,
+      allowsPowerCombo: () => !getCheckoutRush() && !getBlueLightView() && !getBossFight() && !getStaffRefreshments(),
+      onPowerCombo: HUD.notePowerCombo,
       onCreditedRam(index, pos) {
         getBossFight()?.ram(index);
         const rush = getCheckoutRush();

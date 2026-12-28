@@ -2,7 +2,7 @@ import { showStamp, stopStamp } from "./ui/hudStamp.js";
 import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
-import { poweredExitReady } from "./physics/boost.js";
+import { poweredExitReady, powerRamWindow } from "./physics/boost.js";
 import { cargoFillLevelFor } from "./physics/spill.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
@@ -3059,6 +3059,7 @@ function updateBoostWidget(roundState) {
       fillPct = t * 100;
       state = t >= 1 ? "charged" : "charging";
     } else if (now < cart.ramBoostActiveUntilMs) {
+      powered = !_zoneScoringActive && !cart.comboTier && powerRamWindow(cart, now);
       const guest = cart._localHostBoostLatched && cart.boostHudUntilMs > 0;
       const end = guest ? cart.boostHudUntilMs : cart.ramBoostActiveUntilMs;
       const duration = guest ? cart.boostHudDurationMs : cart.ramBoostDurationMs;
@@ -3077,7 +3078,7 @@ function updateBoostWidget(roundState) {
       elements.boost.style.display = "none";
       _boostDisplay = "none";
     }
-    updateBoostRing(show ? fillPct : null, state);
+    updateBoostRing(show ? fillPct : null, state, powered);
     return;
   }
 
@@ -3092,9 +3093,9 @@ function updateBoostWidget(roundState) {
     return;
   }
   // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
-  if (powered) elements.boost.dataset.powered = "1";
-  else if (elements.boost.dataset.powered) delete elements.boost.dataset.powered;
-  const label = powered ? "POWER" : state === "charged" ? "FULL"
+  if (powered && !elements.boost.dataset.powered) elements.boost.dataset.powered = "1";
+  else if (!powered && elements.boost.dataset.powered) delete elements.boost.dataset.powered;
+  const label = powered ? (state === "active" ? "RAM" : "POWER") : state === "charged" ? "FULL"
     : cart.driftEnabled && state === "charging" ? (cart.driftUntilMs > performance.now() ? "DRIFT" : "CHARGE")
     : state === "charging" ? "CHARGE"
     : state === "active" ? "ACTIVE" : state === "ready" && performance.now() < _boostCancelUntil ? "HOLD" : "BOOST";
@@ -3668,6 +3669,11 @@ export function showChallengeToast(title, kicker = "CHALLENGE COMPLETE", opts = 
 }
 
 let _prevComboTier = 0;
+let powerComboUntil = 0;
+
+export function notePowerCombo() {
+  powerComboUntil = performance.now() + 1100;
+}
 
 /**
  * Updates the local player Rampage Combo badge widget and decay bar.
@@ -3686,34 +3692,35 @@ function updateComboWidget() {
     }
     showTier(elements, 0, 0);
     _prevComboTier = 0;
+    powerComboUntil = 0;
     return;
   }
 
   noteCombo(tier);
   const remainingMs = Math.max(0, expiryMs - now);
-  const decayPct = (remainingMs / 5000) * 100;
-
-  const tierNames = { 1: "RAMPAGE", 2: "SAVAGE", 3: "CARNAGE" };
-  const tierName = tierNames[tier] || "COMBO";
-
-  if (elements.comboMultiplier) elements.comboMultiplier.textContent = `${multiplier.toFixed(1)}X`;
-  // * "CARNAGE COUPON" in the mock — the tier names the coupon, retail-voiced.
-  if (elements.comboTier) elements.comboTier.textContent = `${tierName} COUPON`;
+  const decayPct = Math.min(100, Math.round(remainingMs / CONFIG.combo.decayMs * 200) / 2);
+  const tierName = CONFIG.combo.tiers[tier]?.name || "COMBO";
+  const caption = tier === 2 && now < powerComboUntil ? "POWER RAM" : `${tierName} COUPON`;
+  if (elements.comboTier && elements.comboTier.textContent !== caption) elements.comboTier.textContent = caption;
   if (elements.comboSecs) {
     const secsText = `${(remainingMs / 1000).toFixed(1)}S`;
     if (elements.comboSecs.textContent !== secsText) elements.comboSecs.textContent = secsText;
   }
-  if (elements.comboBarFill) elements.comboBarFill.style.width = `${decayPct}%`;
-
-  if (!elements.comboBadge.classList.contains("active")) {
-    elements.comboBadge.classList.add("active");
+  if (elements.comboBarFill && elements.comboBarFill.style.width !== `${decayPct}%`) {
+    elements.comboBarFill.style.width = `${decayPct}%`;
   }
-  elements.comboBadge.classList.remove("tier-1", "tier-2", "tier-3");
-  elements.comboBadge.classList.add(`tier-${tier}`);
+  if (tier !== _prevComboTier || !elements.comboBadge.classList.contains("active")) {
+    if (elements.comboMultiplier) elements.comboMultiplier.textContent = `${multiplier.toFixed(1)}X`;
+    elements.comboBadge.classList.remove("tier-1", "tier-2", "tier-3");
+    elements.comboBadge.classList.add("active");
+    elements.comboBadge.classList.add(`tier-${tier}`);
+  }
 
   if (tier > _prevComboTier && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
     if (!elements.root.classList.contains("hud-touch") && settingsStore.getState().impactFlashesEnabled !== false) {
-      elements.comboMultiplier?.animate?.([{ scale: "1" }, { scale: "1.12" }, { scale: "1" }], { duration: 320 });
+      elements.comboMultiplier?.animate?.([
+        { scale: "1" }, { scale: String(1.06 + 0.035 * tier), offset: .26 }, { scale: "1" },
+      ], { duration: 230 + 30 * tier, easing: "ease-out" });
     }
     elements.comboBadge.animate?.([
       { transform: "translateY(6px)", opacity: .5 },

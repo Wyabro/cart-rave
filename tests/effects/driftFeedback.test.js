@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { beginDriftFeedback, disposeDriftSparks, prepareDriftSparks, wheelFeedback } from "../../src/effects/driftFeedback.js";
 import { hasSfx, playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
 import { setContactShadowHazards } from "../../src/contactShadows.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 
 vi.mock("../../src/audioManager.js", () => ({
   hasSfx: vi.fn(() => true), playSfx: vi.fn(() => 19), fadeOutSfx: vi.fn(), registerSfx: vi.fn(), stopSfx: vi.fn(),
@@ -118,6 +119,30 @@ it("reuses the warmed sparks for the first drift", () => {
   beginDriftFeedback(cart, camera, 0xff22bb, 2200, 1500, false);
   expect(scene.getObjectByName("drift-sparks")).toBe(warmed);
   expect(warmed.position.x).toBe(cart.mesh.position.x);
+});
+
+it("scales the fan with slip and respects steady camera and flash settings independently", () => {
+  const { scene, cart, camera } = setup();
+  const { steadyCamera, impactFlashesEnabled } = settingsStore.getState();
+  try {
+    settingsStore.setState({ steadyCamera: true, impactFlashesEnabled: true });
+    const sample = slip => {
+      cart.driftSide = slip;
+      const restore = beginDriftFeedback(cart, camera, 0xff22bb, 2200, 1500, false);
+      expect(camera.rotation.z).toBeCloseTo(0);
+      const fx = scene.getObjectByName("drift-sparks");
+      const values = fx && [fx.material.opacity, fx.geometry.attributes.position.getZ(2)];
+      restore();
+      return values;
+    };
+    const light = sample(3), hard = sample(12);
+    expect(hard[0]).toBeGreaterThan(light[0]);
+    expect(hard[1]).toBeGreaterThan(light[1]);
+    settingsStore.setState({ impactFlashesEnabled: false });
+    expect(sample(12)).toBeUndefined();
+  } finally {
+    settingsStore.setState({ steadyCamera, impactFlashesEnabled });
+  }
 });
 
 it("starts the spray at the rear tire on landing and skips wheels above the floor", () => {

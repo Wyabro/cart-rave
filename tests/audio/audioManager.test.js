@@ -177,6 +177,37 @@ import { CONFIG } from "../../src/config.js";
 import * as cupDirection from "../../src/orchestration/cupDirection.js";
 
 describe("Power Surge", () => {
+  it("scales impact pitch, level and the brief music dip with the confirmed hit", () => {
+    vi.useFakeTimers();
+    registerSfx("powerSurge", ["power-surge.opus"]);
+    const surge = MockHowl.instances.at(-1);
+    const rate = vi.spyOn(surge, "rate");
+    const volume = vi.spyOn(surge, "volume").mockReturnValue(1);
+    try {
+      playGameMusic();
+      const [track] = gameTracks();
+      playRamSurge("heavy", .56);
+      const lightDip = track.fadeCalls.at(-1)[1];
+      const lightVolume = volume.mock.calls.at(-1)[0];
+      vi.advanceTimersByTime(140);
+      expect(track.fadeCalls).toHaveLength(2);
+      playRamSurge("heavy", 1);
+      expect(track.fadeCalls.at(-1)[1]).toBeLessThan(lightDip);
+      expect(volume.mock.calls.at(-1)[0]).toBeGreaterThan(lightVolume);
+      expect(rate.mock.calls[1][0]).toBeLessThan(rate.mock.calls[0][0]);
+      playRamSurge("heavy", 1);
+      expect(rate.mock.calls[2][0]).not.toBe(rate.mock.calls[1][0]);
+      expect(Math.abs(rate.mock.calls[2][0] - .96)).toBeLessThan(.013);
+      vi.advanceTimersByTime(140);
+      expect(track.fadeCalls).toHaveLength(3);
+    } finally {
+      stopGameMusic();
+      vi.useRealTimers();
+      rate.mockRestore();
+      volume.mockRestore();
+    }
+  });
+
   it("keeps normal crashes while loading and selects separate rise and hit clips", () => {
     registerSfx("cartCrash", ["crash.opus"]);
     const crash = MockHowl.instances.at(-1);
@@ -316,6 +347,34 @@ describe("cinematic sound timing", () => {
     expect(roll.fadeCalls).toHaveLength(2);
     roll._emitOnce("fade");
     expect(roll.playing()).toBe(false);
+  });
+
+  it("loads the same caster loop through a turn, retains the trim and avoids tiny rate changes", () => {
+    const state = audioStore.getState();
+    registerSfx("cartRoll", "roll.opus", { loop: true });
+    const roll = MockHowl.instances.at(-1);
+    const rate = vi.spyOn(roll, "rate");
+    const volume = vi.spyOn(roll, "volume").mockReturnValue(1);
+    try {
+      updateWheelRoll(12, 0, 0);
+      const straight = volume.mock.calls.at(-1)[0];
+      updateWheelRoll(12, 56, 0);
+      updateWheelRoll(12, 55, 0);
+      expect(roll.playCalls).toBe(1);
+      expect(rate).toHaveBeenCalledTimes(2);
+      expect(rate.mock.calls[1][0]).toBeGreaterThan(rate.mock.calls[0][0]);
+      const loaded = volume.mock.calls.at(-1)[0];
+      expect(loaded).toBeGreaterThan(straight);
+      state.setSfxVolume(.4);
+      expect(volume).toHaveBeenLastCalledWith(.4 * loaded, 1);
+      updateWheelRoll(12, 0, 0);
+      expect(rate.mock.calls.at(-1)[0]).toBe(rate.mock.calls[0][0]);
+    } finally {
+      updateWheelRoll(0);
+      state.setSfxVolume(state.sfxVolume);
+      rate.mockRestore();
+      volume.mockRestore();
+    }
   });
 
   it("keeps slow wheels quiet across slider changes and stops on mute", () => {
@@ -1588,6 +1647,104 @@ describe("VOICE-BUS-1: announcer voice bus vs SFX bus", () => {
 // * music into the closed stash silences it permanently. init pins
 // * _mobileUnloaded; wrap refuses closed contexts.
 describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
+  it("opens music with speed, turning and combo without changing the playback clock or voice duck", () => {
+    const state = audioStore.getState();
+    const ctx = makeAudioContextStub();
+    initAudioManager(ctx);
+    const filter = ctx.filters[0];
+    try {
+      state.setSfxVolume(0);
+      playGameMusic();
+      const [track] = gameTracks();
+      track.seek = vi.fn();
+      const rate = vi.spyOn(track, "rate");
+      duckMusic(.4, 800);
+      updateWheelRoll(0, 0, 0);
+      const idle = filter.frequency.value;
+      updateWheelRoll(12, 0, 0);
+      const moving = filter.frequency.value;
+      updateWheelRoll(12, 56, 0);
+      const turning = filter.frequency.value;
+      updateWheelRoll(12, 56, 3);
+      const combo = filter.frequency.value;
+      expect(moving).toBeGreaterThan(idle);
+      expect(turning).toBeGreaterThan(moving);
+      expect(combo).toBeGreaterThan(turning);
+      const ramps = filter.rampCalls;
+      for (let i = 0; i < 60; i++) updateWheelRoll(12.01, 56, 3);
+      expect(filter.rampCalls).toBe(ramps);
+      expect(track.fadeCalls).toHaveLength(1);
+      expect(track.playCalls).toBe(1);
+      expect(track.seek).not.toHaveBeenCalled();
+      expect(rate).not.toHaveBeenCalled();
+      stopGameMusic();
+      expect(filter.frequency.value).toBe(20000);
+      rate.mockRestore();
+    } finally {
+      stopGameMusic();
+      state.setSfxVolume(state.sfxVolume);
+    }
+  });
+
+  it("yields to hit pulses, sudden death and finish cues, then clears on spectator entry", () => {
+    vi.useFakeTimers();
+    const ctx = makeAudioContextStub();
+    initAudioManager(ctx);
+    const filter = ctx.filters[0];
+    try {
+      registerFinishMusic("ten.opus");
+      playGameMusic();
+      updateWheelRoll(12, 0, 0);
+      const drive = filter.frequency.value;
+      pulseMusicLowPass(180);
+      updateWheelRoll(20, 0, 0);
+      expect(filter.frequency.value).toBe(280);
+      vi.advanceTimersByTime(180);
+      expect(filter.frequency.value).toBeGreaterThan(drive);
+      expect(filter.frequency.value).toBeLessThan(20000);
+      setMusicLowPass(true);
+      updateWheelRoll(12, 0, 0);
+      expect(filter.frequency.value).toBe(280);
+      setMusicLowPass(false);
+      expect(filter.frequency.value).toBe(drive);
+      updateFinishMusic(10000);
+      updateWheelRoll(12, 0, 0);
+      expect(filter.frequency.value).toBe(20000);
+      updateFinishMusic(0);
+      updateWheelRoll(12, 0, 0);
+      expect(filter.frequency.value).toBe(drive);
+      updateWheelRoll(0, 0, null);
+      expect(filter.frequency.value).toBe(20000);
+    } finally {
+      setMusicLowPass(false);
+      stopGameMusic();
+      vi.useRealTimers();
+    }
+  });
+
+  it("wraps a later HTML track when load creates its audio element", () => {
+    const ctx = makeAudioContextStub();
+    initAudioManager(ctx);
+    playGameMusic();
+    const [first, next] = gameTracks();
+    const connect = vi.fn();
+    ctx.createMediaElementSource = vi.fn(() => ({ connect }));
+    const element = document.createElement("audio");
+    next._sounds = [];
+    next.load = () => {
+      next._sounds.push({ _node: element });
+      next._state = "loaded";
+    };
+    first.emitEnd();
+    expect(ctx.createMediaElementSource).toHaveBeenCalledWith(element);
+    expect(connect).toHaveBeenCalledWith(ctx.filters[0]);
+    expect(next.playCalls).toBe(1);
+    stopGameMusic();
+    playGameMusic();
+    first.emitEnd();
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
   it("initAudioManager wires the filter into Howler.masterGain and opens it", () => {
     const ctx = makeAudioContextStub();
     initAudioManager(ctx);

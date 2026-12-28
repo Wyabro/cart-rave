@@ -34,8 +34,9 @@ function hit([a, b], host = true, initial = true, extra = {}) {
   const onLocalHit = vi.fn();
   applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
     { localCart: r.rammer, onRamContact, onLocalHit, ...extra }, host, 1000, initial);
-  expect(onRamContact).toHaveBeenCalledOnce();
-  return Object.assign(r.rammer, { _testContact: onRamContact.mock.calls[0][0], _testLocalHit: onLocalHit });
+  if (!host && extra.localCart === r.victim) expect(onRamContact).not.toHaveBeenCalled();
+  else expect(onRamContact).toHaveBeenCalledOnce();
+  return Object.assign(r.rammer, { _testContact: onRamContact.mock.calls[0]?.[0], _testLocalHit: onLocalHit });
 }
 
 it("uses pre-contact horizontal motion to reject matched speeds in either order", () => {
@@ -43,6 +44,32 @@ it("uses pre-contact horizontal motion to reject matched speeds in either order"
   front._preStepLinvel.y = 9;
   expect(resolveCartRamCollision(rear, front)).toBeNull();
   expect(resolveCartRamCollision(front, rear)).toBeNull();
+});
+
+it("opens at 2× only on a powered, manually released launch with a fast direct shove", () => {
+  function launch({ age = 110, speed = 21, powered = true, charge = .8, tier = 0, classic = true,
+    initial = true, host = true, local = true } = {}) {
+    const [a, b] = pair(speed, 0, speed, 0);
+    Object.assign(a, { lastRamBoostTimeMs: 1000 - age, ramBoostActiveUntilMs: 2000,
+      boostChargeMultiplier: charge, boostPoweredExit: powered, comboTier: tier });
+    const onPowerCombo = vi.fn();
+    hit([a, b], host, initial, { localCart: local ? a : b, allowsPowerCombo: () => classic, onPowerCombo });
+    return { tier: a.comboTier, impulse: b.pendingRam?.impulse.z, cue: onPowerCombo.mock.calls.length };
+  }
+  const power = launch();
+  expect(power).toMatchObject({ tier: 2, cue: 1 });
+  expect(state.gameStore.getState().localComboMultiplier).toBe(2);
+  expect(launch({ age: 500 })).toEqual(power);
+  expect(launch({ classic: false })).toEqual({ ...power, tier: 1, cue: 0 });
+  for (const options of [{ age: 501 }, { age: -1 }, { speed: 15 }, { powered: false },
+    { charge: 1 }, { initial: false }]) {
+    expect(launch(options)).toMatchObject({ tier: 1, cue: 0 });
+  }
+  expect(launch({ tier: 1 })).toMatchObject({ tier: 2, cue: 0 });
+  expect(launch({ tier: 3 })).toMatchObject({ tier: 3, cue: 0 });
+  expect(launch({ local: false })).toMatchObject({ tier: 2, cue: 0 });
+  expect(launch({ host: false })).toEqual({ tier: 2, impulse: undefined, cue: 1 });
+  expect(launch({ host: false, local: false })).toEqual({ tier: 0, impulse: undefined, cue: 0 });
 });
 
 it("limits the extra shove just above the tap threshold on both first and sustained hits", () => {

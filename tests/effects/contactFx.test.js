@@ -29,6 +29,41 @@ afterEach(() => {
   expect(scene.children).toHaveLength(0);
 });
 
+function liveParticles() {
+  return scene.children.flatMap(({ system }) => system?.particles.slice(0, system.particleNum) ?? []);
+}
+
+it("directs the spray along the impact and leaves headroom for boosted hits", () => {
+  const hit = intensity => {
+    strike(scene, point, Math.PI / 2, intensity);
+    step();
+    const particles = liveParticles();
+    expect(particles.every(p => p.velocity.z > 0)).toBe(true);
+    // Rewind one step to inspect the seeded contact patch across the impact.
+    const origins = particles.map(p => p.position.x - p.velocity.x / 30);
+    expect(Math.max(...origins) - Math.min(...origins)).toBeGreaterThan(.04);
+    step(true);
+    return { count: particles.length, fastest: Math.max(...particles.map(p => p.velocity.z)) };
+  };
+  const light = hit(.30), heavy = hit(.80), boosted = hit(1.35);
+  expect(light.count).toBeLessThan(heavy.count);
+  expect(heavy.count).toBeLessThan(boosted.count);
+  expect(boosted.count).toBe(29);
+  expect(boosted.fastest).toBeGreaterThan(light.fastest * 1.5);
+});
+
+it.each([-1, 1])("carries haze with signed rear axle slip %s in driving coordinates", slip => {
+  const mesh = new THREE.Object3D();
+  mesh.rotation.y = Math.PI / 2;
+  for (let i = 0; i < 4; i++) {
+    tireHaze(mesh, [point], 1, slip, 1);
+    step();
+  }
+  const smoke = liveParticles();
+  expect(smoke.length).toBeGreaterThan(0);
+  expect(smoke.every(p => p.velocity.z * slip < 0)).toBe(true);
+});
+
 it("keeps light contacts quiet and recycles four sprays for a pileup", () => {
   for (const power of [NaN, 0, .19]) strike(scene, point, 0, power);
   step();
@@ -90,6 +125,22 @@ it("limits elimination bursts to four carts and clears them on reduced motion", 
   expect(batch.children[2].geometry.instanceCount).toBe(4 * 59);
   step(true);
   expect(batch.visible).toBe(false);
+});
+
+it.each([[0, 20], [20, 0], [-12, -16]])("throws water into the wake for velocity (%i, %i)", async (x, z) => {
+  const finish = await prepareContactFx(scene, false, true);
+  finish();
+  const mesh = new THREE.Object3D(), hubs = [new THREE.Vector3(-1, 0, 1), new THREE.Vector3(1, 0, 1)];
+  for (let i = 0; i < 4; i++) {
+    sprayWater(mesh, hubs, 2, wetRate(20), { x, z });
+    step();
+  }
+  const drops = liveParticles();
+  expect(drops.length).toBeGreaterThan(0);
+  expect(drops.every(p => x * p.velocity.x + z * p.velocity.z < 0)).toBe(true);
+  const lateral = drops.map(p => x * p.velocity.z - z * p.velocity.x);
+  expect(Math.min(...lateral)).toBeLessThan(0);
+  expect(Math.max(...lateral)).toBeGreaterThan(0);
 });
 
 const running = { phase: "running" };
