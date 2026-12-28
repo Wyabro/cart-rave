@@ -1,5 +1,41 @@
 # Local Playwright checks
 
+## Overnight run
+
+1. Double-click [Start.cmd](../../tools/overnight/Start.cmd) in Windows or run `npm run overnight` from the repository root. Use a machine with the project dependencies and installed Chrome. Keep the window open and the computer awake. Codex can be closed.
+2. Leave the checkout unchanged during the run. The browser uses one instrumented production build under `.diag-captures/overnight/<run>/build`. The local Worker and Node replay fixtures load from the checkout. No game files, desktop saves or public rooms are used for writing. This runs locally without an AI service. It uses the CPU, GPU, RAM and disk.
+3. Open `.diag-captures/overnight/Latest.html` or the printed `Review.html` path. Refresh for progress. Keep the run folder together so links to local evidence work. To end early, create an empty file called `STOP` in the printed run directory. The current case finishes first.
+
+| Budget | Workload |
+| --- | --- |
+| 180 min | Full rounds with three bots against the same scripted steering pattern. Cycles through 39 Solo combinations. Classic and Blue Light Special cover six arenas. Checkout Rush uses Cart Rave. Each runs at Easy, Medium and Hard. |
+| 90 min | Full Hard Classic matches with repeated boost and hop, alternating turns or reversals across all six arenas. |
+| 60 min | Five consecutive Play Again cycles per arena with 45 seconds of driving each. Samples animation frames, audio and GPU resource counts, and JS heap after garbage collection. Uses the existing rematch growth check to distinguish sustained increases from one-time warmup. |
+| 60 min | Both chapters on all three difficulties, plus a separate early-skip case. Checks the real menu, arena, rules, forced win, save reload, places, qualification, rewards and Chapter 2 access. Synthetic boss results exercise Phase 2 loss and resume, then victory and stamp grants. This does not test fighting the bosses. |
+| 60 min | Two Chrome contexts and a temporary loopback Friends Worker. Adds 0, 50 or 100 ms each way to WebRTC sends. Checks guest movement on the host, input acknowledgements, snapshot progression and agreement at a scripted podium. This cannot establish internet or two-PC performance. |
+| 30 min | Six opening frames against local references, followed by deterministic playback of four checked-in fixtures including host input and bot decisions. These are regression fixtures, not recordings of every overnight match. |
+
+Each workload repeats until its time budget expires. The runner finishes the current case before switching. Longer cases reduce the next block's time. The final case can run past the target. A hung case has a separate timeout. The runner continues after failures and stops repeating a workload after a full cycle of consecutive failures. It stops before a new case if less than 1.5 GB is free. Each run keeps its private build, logs, samples and images. There is no automatic deletion.
+
+| Command | Use |
+| --- | --- |
+| `npm run overnight -- --plan` | Show the schedule without starting Chrome. |
+| `npm run overnight -- --smoke` | Run 18 short cases once. Forced scores are excluded from balance conclusions. |
+| `npm run overnight -- --hours 2` | Scale the schedule to a different duration from 1 to 24 hours. Short runs can miss combinations. |
+| `npm run overnight -- --record-visuals` | Replace all six local visual references from a trusted build after the set passes capture checks. This shares references with the focused visual command. Normal runs never approve frames. |
+| `npm run overnight -- --report <run-folder-name>` | Rebuild the report from completed cases after the runner has stopped. Use the folder name only. |
+| `node --test tools/overnight/suite.test.mjs` | Check scheduling, counters, comparisons and HTML generation without a browser. |
+
+### Reading the report
+
+Start with the review queue. Red means an assertion, runtime error, replay mismatch or timeout. A changed screenshot also returns a nonzero exit code. Missing references are marked as capture-only. The runner attempts screenshots on browser failures. A killed or crashed browser may leave only logs. `jobs.jsonl` holds finished cases. Open a case's `stats.json` for all counters, `events.json` for match events or `samples.jsonl` for individual rematches and campaign stages.
+
+Treat physics flags as leads. The checks sample approximately every 200 ms for balance and 75 ms for stress. They flag high launches, sudden direction changes, position jumps, possible overlap and low displacement. They can miss brief collisions or flag legitimate fan launches and defensive play. The maps show recorded activity in 4 m cells. Empty space may be inaccessible. Opening positions and win rates are observational. All three bots share a difficulty, and score units vary by rule. A targeted boost counts once if it contacts its selected rival within 1.5 seconds.
+
+Trends match the previous completed full run of the same duration by workload and settings. Watch for CPU or GPU contention before attributing changes to a build. The smoke run and explicit reference runs never become the comparison night.
+
+## Focused commands
+
 Run `npm run build` first. The tests serve the existing `dist` directory on loopback. They use installed Google Chrome at 1280 × 720 with High graphics and disposable browser storage. Run one performance job at a time on the same machine with other games closed.
 
 | Command | Coverage |

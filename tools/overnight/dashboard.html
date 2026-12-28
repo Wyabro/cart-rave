@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cart Clash • Overnight review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      color-scheme: dark;
+      scroll-behavior: smooth;
+      scroll-padding-top: 64px;
+    }
+    body {
+      background: #0b101d;
+      color: #edf3ff;
+      margin: 0;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      --line: #293449;
+      --muted: #aebbd2;
+      --lime: #c2f76b;
+      --sky: #71d7fc;
+      --pink: #ff8597;
+      --gold: #ffc679;
+    }
+    body,
+    table {
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header,
+    nav > div {
+      max-width: 1440px;
+      padding: 0 4vw;
+      margin: auto;
+    }
+    header {
+      padding-top: 38px;
+      padding-bottom: 20px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0.4em 0;
+    }
+    h1 {
+      font-size: clamp(36px, 5vw, 64px);
+      line-height: 1.07;
+      letter-spacing: -0.06em;
+      font-weight: 850;
+    }
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.035em;
+      margin: 0;
+    }
+    h3 {
+      font-size: 17px;
+      margin-top: 20px;
+    }
+    a {
+      color: var(--sky);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    section {
+      padding: 34px 0 14px;
+      border-top: 1px solid var(--line);
+      margin-bottom: 20px;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #10182af5;
+      border-block: 1px solid var(--line);
+    }
+    nav > div {
+      display: flex;
+      gap: 24px;
+      overflow: auto;
+      white-space: nowrap;
+    }
+    nav a {
+      display: block;
+      padding: 13px 0;
+      color: inherit;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    p,
+    small,
+    figcaption {
+      color: var(--muted);
+    }
+    small {
+      font-size: 13px;
+    }
+    b {
+      color: #f7faff;
+    }
+    .lime {
+      color: var(--lime);
+    }
+    .warn {
+      color: var(--gold);
+    }
+    .bad {
+      color: var(--pink);
+    }
+    .tag {
+      font:
+        700 13px/1.6 ui-monospace,
+        monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--lime);
+    }
+    .grid,
+    .metrics,
+    .plots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+      gap: 14px;
+      margin: 16px 0;
+    }
+    .metrics {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+    figure,
+    article,
+    .box {
+      margin: 0;
+      padding: 16px;
+      background: #131d30;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .metrics strong {
+      display: block;
+      font-size: 32px;
+      letter-spacing: -0.04em;
+    }
+    .flex {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    select,
+    input,
+    button {
+      font: inherit;
+      color: inherit;
+      background: #18243a;
+      border: 1px solid #495875;
+      padding: 7px 12px;
+      border-radius: 7px;
+    }
+    button {
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #152136;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover {
+      background: #182438;
+    }
+    .scroll {
+      overflow: auto;
+      margin: 12px 0 16px;
+      max-height: 490px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+    }
+    td.wide {
+      min-width: 240px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    details {
+      margin: 10px 0;
+    }
+    img,
+    svg {
+      display: block;
+      width: 100%;
+      border-radius: 6px;
+    }
+    figure svg {
+      background: #0e1729;
+      margin: 10px 0;
+    }
+    figure svg.map {
+      aspect-ratio: 1;
+      max-height: 320px;
+    }
+    svg text {
+      font: 12px system-ui;
+      fill: var(--muted);
+    }
+    .plot {
+      height: 155px;
+    }
+    code {
+      color: var(--muted);
+    }
+    .track {
+      height: 6px;
+      background: #29354b;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .track div {
+      height: 100%;
+      background: var(--lime);
+    }
+    #summary {
+      padding-top: 20px;
+      border-top: 0;
+    }
+    .chip {
+      padding: 4px 8px;
+      font:
+        700 12px ui-monospace,
+        monospace;
+      background: #233049;
+      border-radius: 5px;
+    }
+    footer {
+      padding: 20px 0 50px;
+      color: var(--muted);
+    }
+    @media (max-width: 600px) {
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      section {
+        padding-top: 18px;
+      }
+    }
+  </style>
+  <header>
+    <div class="flex"><span class="tag">Cart Clash &nbsp; / &nbsp; Local QA</span><span id="status"></span></div>
+    <h1>Overnight review</h1>
+    <p id="subtitle"></p>
+  </header>
+  <nav>
+    <div>
+      <a href="#summary">Overview</a><a href="#triage">Findings</a><a href="#balance">Bots</a
+      ><a href="#maps">Arenas</a><a href="#perf">Performance</a><a href="#modes">Items &amp; pace</a
+      ><a href="#campaign">Campaign</a><a href="#network">Friends</a><a href="#checks">Visuals &amp; replays</a
+      ><a href="#history">Trends</a><a href="#ledger">All cases</a>
+    </div>
+  </nav>
+  <main>
+    <section id="summary"></section>
+    <section id="triage"></section>
+    <section id="balance"></section>
+    <section id="maps"></section>
+    <section id="perf"></section>
+    <section id="modes"></section>
+    <section id="campaign"></section>
+    <section id="network"></section>
+    <section id="checks"></section>
+    <section id="history"></section>
+    <section id="ledger"></section>
+    <footer>
+      Local evidence • Open each case log for details. Refresh this file to see newly completed cases.
+    </footer>
+  </main>
+  <script>
+    const { meta, jobs, arenas, matrix, cellSize } = NIGHT_RUN_PAYLOAD;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) =>
+      String(s ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    const n = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "—");
+    const sum = (a, k) => a.reduce((v, r) => v + (r[k] ?? 0), 0);
+    const pct = (a, b) => (b ? n((100 * a) / b) + "%" : "—");
+    const avg = (a, k) => {
+      const valid = a.filter((r) => Number.isFinite(r[k]));
+      return valid.length ? n(sum(valid, k) / valid.length) : "—";
+    };
+    const time = (t) => new Date(t).toLocaleTimeString();
+    const title = (t, h = "") => "<h2>" + esc(t) + "</h2><p>" + esc(h) + "</p>";
+    const table = (head, rows) =>
+      !rows.length
+        ? "<p>No samples yet.</p>"
+        : '<div class="scroll"><table><thead><tr>' +
+          head
+            .split("|")
+            .map((x) => "<th>" + esc(x) + "</th>")
+            .join("") +
+          "</tr></thead><tbody>" +
+          rows
+            .map((row) => "<tr>" + row.map((cell) => "<td>" + (cell ?? "—") + "</td>").join("") + "</tr>")
+            .join("") +
+          "</tbody></table></div>";
+    const levels = {
+      classicRecord: "Cart Rave",
+      backrooms: "Storerooms",
+      zanzibar: "Sundial",
+      rooftop: "Night Shift",
+      slickrockDivide: "Red Rock Rim",
+      lastCheckout: "Last Checkout",
+    };
+    const arena = (id) => levels[id] ?? esc(id);
+    const rule = (r) => ({ classic: "Classic", blueLightSpecial: "Blue Light", checkoutRush: "Checkout" })[r] ?? "";
+    const label = (j) =>
+      [
+        j.spec.kind,
+        arena(j.spec.arena),
+        rule(j.spec.rules),
+        j.spec.difficulty,
+        j.spec.pattern,
+        j.spec.earlySkip ? "early skip" : "",
+        j.spec.fixture,
+        j.spec.delay == null ? "" : j.spec.delay + " ms",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    const link = (j, file, text) =>
+      '<a href="./' + encodeURIComponent(j.folder) + "/" + encodeURIComponent(file) + '">' + esc(text) + "</a>";
+    const ref = (j) => link(j, "case.log", "#" + j.folder.split("-")[0]);
+    const metric = (label, val, cls = "") =>
+      "<article><small>" + esc(label) + '</small><strong class="' + cls + '">' + val + "</strong></article>";
+    const ok = jobs.filter((j) => !j.failure),
+      failed = jobs.filter((j) => j.failure);
+    const match = ok.filter((j) => j.slots),
+      natural = match.filter((j) => !j.forced && j.spec.kind === "balance");
+    const metricRows = ok.flatMap((j) =>
+      [
+        ...(j.perf ? [{ perf: j.perf, arena: j.spec.arena, at: j.end }] : []),
+        ...j.samples.filter((s) => s.perf),
+      ].map((s) => ({ ...s.perf, at: s.at, arena: s.arena, j, cycle: s.cycle })),
+    );
+    const completed = new Set(natural.map((j) => [j.spec.arena, j.spec.rules, j.spec.difficulty].join("/")));
+    const smoke = meta.mode === "smoke";
+    const visual = ok.filter((j) => j.spec.kind === "visual");
+    const issues = jobs.flatMap((j) => (j.issues ?? []).map((i) => ({ ...i, j })));
+    const status = (j) =>
+      j.failure
+        ? '<b class="bad">Failed</b>'
+        : j.changedFrame
+          ? '<b class="warn">Changed</b>'
+          : j.reference === false
+            ? '<b class="warn">No reference</b>'
+            : j.issues?.length
+              ? '<b class="warn">Review</b>'
+              : '<b class="lime">Passed</b>';
+    $("status").innerHTML =
+      '<span class="chip">' + esc(meta.mode.toUpperCase()) + " &nbsp; " + esc(meta.status) + "</span>";
+    $("subtitle").textContent =
+      new Date(meta.start).toLocaleString() +
+      " • " +
+      n((meta.updated - meta.start) / 60000, 1) +
+      " minutes • " +
+      meta.head.slice(0, 9) +
+      (meta.dirty ? " + local changes" : "") +
+      " • Chrome " +
+      (ok[0]?.browser ?? "—");
+    $("summary").innerHTML =
+      (meta.error ? '<p class="bad">' + esc(meta.error) + "</p>" : "") +
+      (meta.active ? "<p>In progress &nbsp; " + esc(meta.active.id) + "</p>" : "") +
+      '<div class="metrics">' +
+      metric("Cases finished", jobs.length) +
+      metric("Failed", failed.length, failed.length ? "bad" : "lime") +
+      metric("Physics & retention flags", issues.length, issues.length ? "warn" : "") +
+      metric("Full balance rounds", natural.length) +
+      metric("Matrix coverage", completed.size + " / " + matrix.length) +
+      metric("Visual changes", visual.filter((j) => j.changedFrame).length) +
+      "</div>" +
+      (smoke
+        ? '<p class="warn">Short verification. Scripted endings are excluded from win rates, spawn outcomes and night-to-night comparisons.</p>'
+        : "") +
+      (meta.skipped?.length
+        ? '<p class="bad">Stopped repeating failed workloads • ' + esc(meta.skipped.join(", ")) + "</p>"
+        : "") +
+      table(
+        "Workload|Finished|Failed|Minutes|Latest case",
+        ["balance", "stress", "performance", "campaign", "friends", "visual", "replay"].map((k) => {
+          const rows = jobs.filter((j) => j.spec.kind === k);
+          return [
+            k,
+            rows.length,
+            rows.filter((j) => j.failure).length,
+            n(rows.reduce((a, j) => a + j.end - j.start, 0) / 60000),
+            rows.length ? ref(rows.at(-1)) : "—",
+          ];
+        }),
+      );
+    const tips = {
+      "Stalled bot": "Inspect the target and obstacle at the first stall.",
+      "Position jump": "Compare adjacent positions against respawns and launch pads.",
+      "High launch": "Check whether a fan, bank or ramp explains the height.",
+      "Speed spike": "Inspect collisions, launches and vertical speed.",
+      "Fast rebound": "Review opposing velocities and nearby credited hits.",
+      "Possible cart overlap": "Recreate this contact to inspect collider penetration.",
+      "Low displacement": "Check for wedging or bots intentionally guarding the ring.",
+    };
+    const findings = [];
+    function flag(rank, label, where, note, action) {
+      findings.push({ rank, label, where, note, action });
+    }
+    for (const j of failed) {
+      const shots = j.files
+        .filter((f) => f.endsWith(".jpg"))
+        .map((f) => link(j, f, "Screenshot"))
+        .join(" ");
+      flag(
+        0,
+        j.spec.kind + " failure",
+        ref(j) + " " + shots,
+        j.failure.split("\n")[0].slice(0, 240),
+        j.spec.kind === "replay"
+          ? "Inspect the first differing step in the fixture log."
+          : "Check the case log and last diagnostic events.",
+      );
+    }
+    for (const j of visual.filter((j) => j.changedFrame))
+      flag(
+        1,
+        "Visual change",
+        ref(j) + " " + link(j, "frame.png", "Frame"),
+        arena(j.spec.arena) + " · " + pct(j.changed, 1) + " changed",
+        "Compare the two frames before replacing the reference.",
+      );
+    for (const r of meta.comparison)
+      for (const w of r.warnings)
+        flag(1, w, "Trends", r.id, "Repeat on the same machine with other GPU workloads closed.");
+    const suspects = new Map();
+    for (const i of issues) {
+      const key = i.type + " · " + arena(i.j.spec.arena);
+      if (!suspects.has(key)) suspects.set(key, []);
+      suspects.get(key).push(i);
+    }
+    for (const [key, group] of [...suspects].sort((a, b) => b[1].length - a[1].length)) {
+      const first = group[0],
+        j = first.j;
+      flag(
+        first.type.includes("growth") ? 1 : 2,
+        key,
+        ref(j) + " " + (j.eventFile ? link(j, j.eventFile, "Events") : ""),
+        group.length +
+          " reports · " +
+          (first.second != null ? "slot " + first.slot + " at " + n(first.second) + " s · " : "") +
+          JSON.stringify(first.detail),
+        tips[first.type] ?? "Repeat rematches and inspect the retained resource series.",
+      );
+    }
+    const missing = new Set(visual.filter((j) => !j.reference).map((j) => arena(j.spec.arena)));
+    if (missing.size && meta.mode !== "reference")
+      flag(
+        3,
+        "Missing visual references",
+        "Visuals",
+        [...missing].join(", "),
+        "Review the captures and record on a trusted build.",
+      );
+    for (const j of natural.filter((j) => j.drought >= 60))
+      flag(
+        2,
+        "Long scoring drought",
+        ref(j),
+        arena(j.spec.arena) + " · " + n(j.drought) + " s",
+        "Inspect the event log for unreachable objectives or inactivity.",
+      );
+    $("triage").innerHTML =
+      title("Review queue", "Failures come first. Physics and balance signals are leads to investigate.") +
+      (findings.length
+        ? table(
+            "Priority|Finding|First evidence|Observation|Next check",
+            findings
+              .sort((a, b) => a.rank - b.rank)
+              .map((f) => [
+                '<span class="' +
+                  (f.rank ? "warn" : "bad") +
+                  '">' +
+                  ["Failure", "Review", "Signal", "Setup"][f.rank] +
+                  "</span>",
+                esc(f.label),
+                f.where,
+                '<div style="white-space:normal;min-width:240px;max-width:400px">' + esc(f.note) + "</div>",
+                esc(f.action),
+              ]),
+          )
+        : "<p>No flags in the recorded cases.</p>");
+    const diagnostic = smoke ? match.filter((j) => j.spec.kind === "balance") : natural;
+    const grouped = (rows, key) =>
+      Array.from(new Set(rows.map(key))).map((k) => [k, rows.filter((r) => key(r) === k)]);
+    $("balance").innerHTML =
+      title(
+        "Difficulty and aggression",
+        "Three bots share one difficulty against a scripted driver. Target share counts samples with a specific opponent. Accuracy counts targeted boosts that hit that opponent within 1.5 s.",
+      ) +
+      table(
+        "Bots|Rounds|Bot team wins|Bot score / cart|Chasing|Targeted driver|Hits on driver|Hits on bots|Boost accuracy|Paused|Slow|Reversing|Stalls",
+        ["easy", "medium", "hard"].map((d) => {
+          const games = diagnostic.filter((j) => j.spec.difficulty === d),
+            a = games.flatMap((j) => j.slots.filter((s) => s.bot)),
+            samples = sum(a, "samples");
+          const score = games.reduce(
+            (v, j) => v + j.slots.filter((s) => s.bot).reduce((s, b) => s + (j.score[b.slot] ?? 0), 0),
+            0,
+          );
+          return [
+            d,
+            games.length,
+            smoke ? "—" : pct(games.filter((j) => j.slots[j.winner]?.bot).length, games.length),
+            smoke ? "—" : n(score / a.length),
+            pct(sum(a, "chase"), samples),
+            pct(sum(a, "playerTargets"), sum(a, "targets")),
+            sum(a, "playerHits"),
+            sum(a, "botHits"),
+            pct(sum(a, "connected"), sum(a, "aimed")) + " · " + sum(a, "connected") + "/" + sum(a, "aimed"),
+            pct(sum(a, "paused"), samples),
+            pct(sum(a, "slow"), samples),
+            pct(sum(a, "reversing"), samples),
+            sum(a, "stalls"),
+          ];
+        }),
+      ) +
+      "<h3>Solo matrix</h3>" +
+      table(
+        "Arena|Rules|Easy|Medium|Hard",
+        matrix.slice(0, matrix.length / 3).map((m) => [
+          arena(m.arena),
+          rule(m.rules),
+          ...["easy", "medium", "hard"].map((d) => {
+            const rows = jobs.filter(
+              (j) =>
+                j.spec.kind === "balance" &&
+                j.spec.arena === m.arena &&
+                j.spec.rules === m.rules &&
+                j.spec.difficulty === d,
+            );
+            return rows.length ? rows.filter((j) => !j.failure).length + " / " + rows.length + " passed" : "—";
+          }),
+        ]),
+      );
+    if (!smoke)
+      $("balance").innerHTML +=
+        "<h3>Scoring by rule</h3>" +
+        table(
+          "Difficulty and rules|Rounds|Bot wins|Driver wins|Mean bot score|Mean driver score",
+          grouped(natural, (j) => j.spec.difficulty + " · " + rule(j.spec.rules)).map(([key, games]) => {
+            const bots = games.flatMap((j) => j.slots.filter((s) => s.bot).map((s) => j.score[s.slot]));
+            return [
+              esc(key),
+              games.length,
+              games.filter((j) => j.slots[j.winner]?.bot).length,
+              games.filter((j) => j.local === j.winner).length,
+              n(bots.reduce((v, x) => v + x, 0) / bots.length),
+              n(games.reduce((v, j) => v + j.score[j.local], 0) / games.length),
+            ];
+          }),
+        );
+    $("maps").innerHTML =
+      '<div class="flex">' +
+      title("Arena activity", "Four-metre cells • X right, Z down. Hover for world coordinates and counts.") +
+      '<div><select id="choose" aria-label="Arena"></select> <select id="source" aria-label="Workload"><option value="balance">Balance</option><option value="stress">Stress</option></select></div></div><div class="grid" id="heat"></div><p>Dark cells had no samples. They can include out-of-bounds space. Bright cells had the highest activity in each map.</p><h3>Starting position and wins</h3><div id="spawns"></div>';
+    $("choose").innerHTML = arenas
+      .map((id) => '<option value="' + esc(id) + '">' + arena(id) + "</option>")
+      .join("");
+    function drawHeat() {
+      const id = $("choose").value;
+      const games = match.filter((j) => j.spec.arena === id && j.spec.kind === $("source").value);
+      const fields = ["traffic", "hits", "deaths"];
+      let radius = 6;
+      const data = fields.map((k) => {
+        const cells = new Map();
+        for (const game of games)
+          for (const [cell, v] of Object.entries(game.heat[k])) {
+            const [x, z] = cell.split(",").map(Number);
+            radius = Math.max(radius, Math.abs(x) + 1, Math.abs(z) + 1);
+            cells.set(cell, (cells.get(cell) || 0) + v);
+          }
+        return cells;
+      });
+      $("heat").innerHTML = data
+        .map((cells, i) => {
+          const max = Math.max(1, ...cells.values());
+          const rects = [...cells]
+            .map(([cell, count]) => {
+              const [x, z] = cell.split(",").map(Number);
+              return (
+                '<rect x="' +
+                x +
+                '" y="' +
+                z +
+                '" width=".95" height=".95" fill="' +
+                ["#73d8fc", "#c2f76b", "#ff8597"][i] +
+                '" fill-opacity="' +
+                (0.18 + 0.82 * Math.sqrt(count / max)) +
+                '"><title>x ' +
+                x * cellSize +
+                " · z " +
+                z * cellSize +
+                " · " +
+                count +
+                "</title></rect>"
+              );
+            })
+            .join("");
+          return (
+            "<figure><b>" +
+            ["Cart samples", "Credited hits", "Knockouts and falls"][i] +
+            '</b><svg class="map" viewBox="' +
+            [-radius, -radius, 2 * radius, 2 * radius].join(" ") +
+            '"><path stroke="#37445a" stroke-width=".09" d="M0 ' +
+            -radius +
+            " V" +
+            radius +
+            " M" +
+            -radius +
+            " 0 H" +
+            radius +
+            '"/>' +
+            rects +
+            "</svg><figcaption>" +
+            games.length +
+            " rounds · " +
+            (cells.size ? "peak " + max + " per cell" : "no observations") +
+            "</figcaption></figure>"
+          );
+        })
+        .join("");
+      const starts = games
+        .filter((j) => !j.forced)
+        .flatMap((j) => j.slots.map((a) => ({ ...a, win: j.winner === a.slot })));
+      $("spawns").innerHTML = table(
+        "Slot and opening sector|Opening X, Z (mean)|Appearances|Win rate|KOs|Deaths|Self falls",
+        grouped(
+          starts,
+          (a) =>
+            a.slot +
+            " · " +
+            (a.bot ? "bot" : "driver") +
+            " · " +
+            (a.spawn.z < 0 ? "top" : "bottom") +
+            " " +
+            (a.spawn.x < 0 ? "left" : "right"),
+        ).map(([k, a]) => [
+          k,
+          avg(
+            a.map((r) => r.spawn),
+            "x",
+          ) +
+            ", " +
+            avg(
+              a.map((r) => r.spawn),
+              "z",
+            ),
+          a.length,
+          pct(a.filter((s) => s.win).length, a.length),
+          sum(a, "kills"),
+          sum(a, "deaths"),
+          sum(a, "falls"),
+        ]),
+      );
+    }
+    $("choose").onchange = $("source").onchange = drawHeat;
+    drawHeat();
+    function chart(key, name, color) {
+      const values = metricRows.filter((r) => Number.isFinite(r[key]));
+      if (!values.length) return "<article><b>" + name + "</b><p>Waiting for samples</p></article>";
+      const top = Math.max(1, ...values.map((r) => r[key])) * 1.1;
+      const end = meta.updated;
+      const xy = values.map((r) => [
+        10 + (300 * (r.at - meta.start)) / Math.max(1, end - meta.start),
+        112 - (100 * r[key]) / top,
+      ]);
+      const circles = xy
+        .map(
+          ([x, y], i) =>
+            '<circle cx="' +
+            x +
+            '" cy="' +
+            y +
+            '" r="3" fill="' +
+            color +
+            '"><title>' +
+            time(values[i].at) +
+            " · " +
+            arena(values[i].arena) +
+            " · " +
+            n(values[i][key]) +
+            "</title></circle>",
+        )
+        .join("");
+      return (
+        '<figure><div class="flex"><b>' +
+        name +
+        '</b><span style="color:' +
+        color +
+        '">' +
+        n(values.at(-1)[key]) +
+        ' latest</span></div><svg viewBox="0 0 320 140" class="plot"><path stroke="#25354a" d="M10 12H310 M10 62H310 M10 112H310"/><polyline points="' +
+        xy.map((pair) => pair.join(",")).join(" ") +
+        '" fill="none" stroke="' +
+        color +
+        '" stroke-width="1.6"/>' +
+        circles +
+        '<text x="9" y="131">' +
+        esc(time(meta.start)) +
+        '</text><text x="310" y="131" text-anchor="end">' +
+        esc(time(end)) +
+        "</text></svg><figcaption>0 – " +
+        n(top) +
+        " · mean " +
+        avg(values, key) +
+        "</figcaption></figure>"
+      );
+    }
+    $("perf").innerHTML =
+      title(
+        "Performance over time",
+        "Hover for arena and time. Heap is measured after garbage collection at each rematch podium. A new browser resets memory between cases.",
+      ) +
+      '<div class="plots">' +
+      chart("fps", "Frames / second", "#c2f76b") +
+      chart("p95", "95th percentile · ms", "#71d7fc") +
+      chart("heap", "Retained JS · MiB", "#ff8597") +
+      "</div>" +
+      table(
+        "Case|Time|Arena|Cycle|FPS|p95 ms|Worst ms|≥50 ms|Heap MiB|Textures|Geometries|Programs|Sounds",
+        metricRows.map((s) => [
+          ref(s.j),
+          time(s.at),
+          arena(s.arena),
+          s.cycle,
+          n(s.fps),
+          n(s.p95),
+          n(s.worst),
+          s.stutters,
+          n(s.heap),
+          s.textures,
+          s.geometries,
+          s.programs,
+          s.howls,
+        ]),
+      );
+    $("modes").innerHTML =
+      title(
+        "Items and match pacing",
+        "Checkout Rush tracks individual bag pickups, ram drops and banks. Regular cargo spills are not pickups.",
+      ) +
+      table(
+        "Difficulty|Slot|Pickups|Stolen|Ram drops|Banked|Bank rate|Bank points|Points / pickup",
+        grouped(
+          diagnostic
+            .filter((j) => j.spec.rules === "checkoutRush")
+            .flatMap((j) => j.slots.map((s) => ({ ...s, d: j.spec.difficulty }))),
+          (s) => s.d + " " + s.slot,
+        ).map(([, a]) => [
+          a[0].d,
+          a[0].slot,
+          sum(a, "pickups"),
+          sum(a, "steals"),
+          sum(a, "drops"),
+          sum(a, "delivered"),
+          pct(sum(a, "delivered"), sum(a, "pickups")),
+          sum(a, "bankPoints"),
+          n(sum(a, "bankPoints") / sum(a, "pickups")),
+        ]),
+      ) +
+      table(
+        "Arena and rules|Rounds|Hits / minute|Mean hit gap (s)|Mean longest quiet (s)|Mean scoring drought (s)",
+        grouped(diagnostic, (j) => arena(j.spec.arena) + " · " + rule(j.spec.rules)).map(([key, r]) => [
+          key,
+          r.length,
+          avg(r, "perMinute"),
+          avg(r, "hitGap"),
+          avg(r, "quiet"),
+          smoke ? "—" : avg(r, "drought"),
+        ]),
+      );
+    const stages = jobs
+      .filter((j) => j.spec.kind === "campaign")
+      .flatMap((j) => j.samples.map((row) => ({ j, ...row })));
+    $("campaign").innerHTML =
+      title(
+        "Campaign checkpoints",
+        "Both chapters use scripted match wins and synthetic boss results. Each boss must retain Phase 2 after a loss and grant the correct rewards on retry.",
+      ) +
+      table(
+        "Case|Difficulty|Chapter|Stage|Location|Save revision|Completed|Qualified|Permanent rewards",
+        stages.map((r) => [
+          ref(r.j),
+          esc(r.save.difficulty),
+          r.chapter,
+          esc(r.stage),
+          r.arena ? arena(r.arena) : r.chapter === 1 ? "Gary" : "Earl",
+          r.save.revision,
+          r.save.completed,
+          r.qualified ? "Yes" : "No",
+          esc(r.rewards.join(", ")),
+        ]),
+      );
+    $("network").innerHTML =
+      title(
+        "Local Friends",
+        "Host and guest run on this PC. Delay is injected each way. Ack measures active guest input acknowledgement. Checks require movement, new snapshots, identical final scores and a shared winner.",
+      ) +
+      table(
+        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Teleports|Guest travel m|Podium sync",
+        jobs
+          .filter((j) => j.spec.kind === "friends")
+          .flatMap((j) =>
+            j.samples.map((r) => [
+              ref(j),
+              arena(r.arena),
+              r.delay,
+              n(r.actualDelay),
+              n(r.ack),
+              r.snapshots,
+              n(r.snapGapAvgMs),
+              n(r.snapGapMaxMs),
+              r.snapGapsOver100,
+              n(r.reconcileErrMaxM),
+              r.reconcileTeleports,
+              n(r.moved),
+              j.verifiedSync ? "Verified" : "Unverified",
+            ]),
+          ),
+      );
+    $("checks").innerHTML =
+      title(
+        "Visual and replay checks",
+        "Each arena shows the latest capture. Open the reference to inspect changes. Animation makes small variations normal.",
+      ) +
+      '<div class="grid">' +
+      arenas
+        .map((id) => {
+          const j = visual.filter((v) => v.spec.arena === id).at(-1);
+          if (!j) return "";
+          return (
+            '<figure><div class="flex"><b>' +
+            arena(id) +
+            "</b>" +
+            status(j) +
+            '</div><a href="' +
+            j.folder +
+            '/frame.png"><img loading="lazy" src="' +
+            j.folder +
+            '/frame.png" alt="' +
+            arena(id) +
+            ' gameplay"></a><figcaption>' +
+            ref(j) +
+            " · " +
+            (j.reference
+              ? link(j, "reference.png", "Reference") + " · " + pct(j.changed, 1) + " changed"
+              : "Capture only") +
+            "</figcaption></figure>"
+          );
+        })
+        .join("") +
+      "</div>" +
+      table(
+        "Case|Replay|Check|Steps|Status|Output",
+        jobs
+          .filter((j) => j.spec.kind === "replay")
+          .map((j) => [
+            ref(j),
+            esc(j.spec.fixture),
+            esc(j.spec.option || "physics"),
+            j.steps,
+            status(j),
+            link(j, "case.log", "Verification log"),
+          ]),
+      );
+    const change = (r, key) => {
+      const a = r.prev[key],
+        b = r.now[key];
+      return Number.isFinite(a) && Number.isFinite(b) ? n(a) + " → " + n(b) : "—";
+    };
+    $("history").innerHTML =
+      title(
+        "Compared with the previous run",
+        meta.previous
+          ? "Matched cases on " +
+              meta.previous.head.slice(0, 9) +
+              " → " +
+              meta.head.slice(0, 9) +
+              ". Performance and hit rates use medians."
+          : "A comparable completed full run of the same duration is required. Smoke tests never set this baseline.",
+      ) +
+      (meta.previous
+        ? '<a href="../' +
+          encodeURIComponent(meta.previous.name) +
+          '/Review.html">Previous report</a>' +
+          table(
+            "Scenario|Cases|Failures|FPS|p95 ms|Heap MiB|Hits / min|Bot wins %|Driver targeting %|Ack ms",
+            meta.comparison.map((r) => [
+              esc(r.id),
+              ...["total", "failures", "fps", "p95", "heap", "hits", "botWin", "targeting", "ack"].map((k) =>
+                change(r, k),
+              ),
+            ]),
+          )
+        : "");
+    $("ledger").innerHTML =
+      '<div class="flex">' +
+      title("Case log", "Score order follows slots 0–3. Forced scores are labelled.") +
+      '<input type="search" id="filter" placeholder="Filter by arena, job or status" aria-label="Filter cases"></div><div id="cases"></div>';
+    function renderCases() {
+      const filter = $("filter").value.toLowerCase();
+      const rows = jobs.filter((j) =>
+        (j.folder + " " + (j.spec.arena ?? "") + " " + label(j) + " " + status(j)).toLowerCase().includes(filter),
+      );
+      $("cases").innerHTML =
+        table(
+          "Case|Time|Scenario|Status|Duration|Winner|Scores|Hits|Peak m/s|Evidence",
+          rows.map((j) => [
+            ref(j),
+            time(j.start),
+            esc(label(j)),
+            status(j),
+            n((j.end - j.start) / 1000) + " s",
+            j.forced || j.verifiedSync ? "Forced" : j.winner,
+            j.score ? esc(Object.values(j.score).join(" / ")) : "—",
+            j.hits,
+            j.slots ? n(Math.max(...j.slots.map((a) => a.peak))) : "—",
+            j.files.map((f) => link(j, f, f)).join(" · "),
+          ]),
+        ) +
+        "<h3>Per-cart statistics</h3>" +
+        table(
+          "Case|Slot|Boosts|Targeted|Connected|Hits|Kills|Deaths|Falls|Stalls|Peak m/s|Score",
+          rows.flatMap((j) =>
+            (j.slots ?? []).map((a) => [
+              ref(j),
+              a.slot + (a.bot ? " · bot" : " · driver"),
+              a.boosts,
+              a.aimed,
+              a.connected,
+              a.hits,
+              a.kills,
+              a.deaths,
+              a.falls,
+              a.stalls,
+              n(a.peak),
+              j.forced ? "Forced" : j.score[a.slot],
+            ]),
+          ),
+        );
+    }
+    $("filter").oninput = renderCases;
+    renderCases();
+  </script>
+</html>

@@ -1,3 +1,4 @@
+import { running, finish, openMatch, compareFrame } from "./overnight/shared.mjs";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -111,7 +112,7 @@ try {
       );
     if (mode === "campaign") await campaign();
     else {
-      await running();
+      await running(page);
       assert.equal(await page.evaluate(() => window.__ccDiag.snapshot("round").levelId), arena);
       if (mode === "bots") await bots(arena, i);
       else if (mode === "visual") await visual(arena);
@@ -134,52 +135,14 @@ try {
   server.httpServer.close();
 }
 
-async function running() {
-  await page.waitForFunction(
-    () => {
-      document.querySelector("#cr-cup-scene[open] button")?.click();
-      return window.__ccDiag?.snapshot("round")?.phase === "running";
-    },
-    null,
-    { timeout: 90000, polling: 200 },
-  );
-}
-// Only the campaign save test and explicit short bot smoke may force results.
-async function finish() {
-  await page.evaluate(() => {
-    const d = window.__ccDiag;
-    const scores = { 0: 0, 1: 0, 2: 0, 3: 0 };
-    scores[d.snapshot("round").localSlotIndex] = 50;
-    d.control.setScores(scores);
-    d.control.rewindRoundClock(1000);
-  });
-}
 async function campaign() {
-  const click = (selector) => page.locator(selector).click();
   for (let i = 0; i < 5; i++) {
-    await page.waitForFunction(
-      () => window.__cartRaveBootstrapped && !document.querySelector("#cr-boot-splash"),
-      null,
-      { timeout: 60000 },
-    );
-    await click("#cr-cup-open");
-    if (!i) {
-      await page.waitForSelector("#cr-cup-scene[open]");
-      await page.keyboard.press("Escape");
-      await click("#cr-cup-scene[open] button");
-    }
-    await click('#cr-break-room [data-station="schedule"]');
-    if (!i) {
-      const panel = page.locator("#cr-cup-screen [data-panel=difficulty]");
-      if (await panel.count()) await panel.click();
-      await click('[data-cup-difficulty="easy"]');
-    }
-    await click('[data-cup-round="' + i + '"]');
-    await running();
+    await openMatch(page, i);
+    await running(page);
     await page.keyboard.down("w");
     await page.waitForTimeout(1800);
     await page.keyboard.up("w");
-    await finish();
+    await finish(page);
     await page.waitForFunction(
       (n) =>
         ["A", "B"].some(
@@ -246,7 +209,7 @@ async function bots(arena, index) {
     if (previous && bots.some((c) => Math.hypot(c.x - previous[c.slot].x, c.z - previous[c.slot].z) > 0.1))
       moved = true;
     previous = Object.fromEntries(bots.map((c) => [c.slot, c]));
-    if (values.quick && moved && state.round.remainingMs > 10000) await finish();
+    if (values.quick && moved && state.round.remainingMs > 10000) await finish(page);
     await page.waitForTimeout(500);
   }
   throw Error("Round failed to finish");
@@ -256,35 +219,7 @@ async function visual(arena) {
   const file = root + "/baseline/" + arena + ".png";
   const shot = await page.screenshot({ path: dir + "/" + arena + ".png" });
   const reference = values.record ? shot : await readFile(file);
-  const result = await page.evaluate(
-    async (images) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 64;
-      canvas.height = 36;
-      const ctx = canvas.getContext("2d");
-      const pixels = [];
-      for (const src of images) {
-        const img = new Image();
-        img.src = "data:image/png;base64," + src;
-        await img.decode();
-        ctx.drawImage(img, 0, 0, 64, 36);
-        pixels.push(ctx.getImageData(0, 0, 64, 36).data);
-      }
-      let sum = 0,
-        changed = 0,
-        lit = 0;
-      const [a, b] = pixels;
-      for (let i = 0; i < a.length; i += 4) {
-        const diff =
-          (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3;
-        sum += diff;
-        if (diff > 40) changed++;
-        if (a[i] + a[i + 1] + a[i + 2] > 45) lit++;
-      }
-      return { mean: sum / 2304, changed: changed / 2304, lit: lit / 2304 };
-    },
-    [shot, reference].map((b) => b.toString("base64")),
-  );
+  const result = await compareFrame(page, shot, reference);
   await report({ arena, ...result });
   assert(result.lit > 0.1 && result.mean < 15 && result.changed < 0.12, "Dark or changed frame");
   assert.deepEqual(errors, []);
