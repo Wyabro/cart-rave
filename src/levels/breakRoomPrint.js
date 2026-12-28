@@ -39,7 +39,11 @@ export function employeeForm(color){
     rect(292,558,66,21,paper);rect(569,558,66,21,paper);
     c.beginPath();c.arc(512,681,104,.11*Math.PI,.89*Math.PI);c.stroke();
     line("ID 0004",1062,164,navy);
-    rect(115,1175,794,14,teal);
+    // File the three paint samples together under the employee number.
+    [teal,red,color].forEach((paint,i)=>{
+      rect(115+i*270,1166,248,57,navy);
+      rect(122+i*270,1173,234,43,paint);
+    });
   };
 }
 

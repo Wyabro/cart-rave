@@ -53,7 +53,7 @@ export function createExpression(canvas,context={},pass=8){
   const {coffee,straw}=buildMug(mug,own,box,group);
   const board=group(cast.karen.body,-.62,1.31,.8);
   board.rotation.y=-.78;
-  box(board,0,0,0,.68,.88,.07,0x813429);
+  if(pass<4)box(board,0,0,0,.68,.88,.07,0x813429);
   const form=group(board,0,.4,-.05);
   box(form,0,-.39,0,.62,.78,.014,0xfff5d3);
   const room=pass>=4?furnish({own,box,group,world,wall,board,form,door,cast}):null;
@@ -174,7 +174,7 @@ export function createExpression(canvas,context={},pass=8){
     camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,c);
-    wall.visible=z>-4.7;
+
     if(lens)lens.draw(world,camera,s);else renderer.render(world,camera);
     let clearance;
     if(pass===6){

@@ -5,7 +5,7 @@ The [unified workflow](../guides/cinematic-workflow.md) applies. This log covers
 | Scene | Direction | Sample times in seconds |
 |---|---|---|
 | Another Day at Work | Settle before the paper reaches the caster. Let the choice register in silence. Keep the receipt and tape cuts intact. | 2.9, 4.3, 66.6 |
-| Personal Expression | The door cracks before the spill reaches the floor. The camera settles before Kevin copies the tilt. | 4.56, 13.32, 17.2 |
+| Personal Expression | Karen’s paint file opens the scene. Hold the doorway and copied tilt in one shot, then cut directly to Wayne’s empty cup. | 4.56, 13.32, 17.2 |
 | The Third Principle | Gary’s eyes interrupt a locked portrait. Pause after the apology without changing the sticker angle. | 12.6, 14.4, 19.66 |
 | Employee of the Month | Clear the reflection and stop the camera in time to read the award. | 10, 10.45, 11.42 |
 | On the Road | Wayne follows the can to his tire and looks up to verify the tally. | 8.3, 8.85, 10.56 |
