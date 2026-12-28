@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { directNight, nightScenes, nightSceneFor, nightShiftLines, nightShots } from "../../src/ui/nightShiftShots.js";
+import { directNight, nightScenes, nightSceneFor, nightSceneProps, nightShiftLines, nightShots } from "../../src/ui/nightShiftShots.js";
 import { cupShots, cupLines } from "../../src/ui/cupShots.js";
 import { cupCinematics } from "../../src/ui/cupCinematics.js";
 import { layoutBeats } from "../../src/ui/sceneBeats.js";
@@ -27,6 +27,17 @@ describe("Chapter 2 scenes", () => {
     // Chapter 1 keeps its own travel cut.
     expect(nightSceneFor("travel", { levelId: "backrooms" })).toBeNull();
     expect(nightSceneFor("travel", { chapter: 2 })).toBe("nightTravel");
+  });
+
+  it("keeps Greg's replacement moustache after Stakeout, including retries", () => {
+    const swap = CHAPTERS[2].scenes.indexOf("stakeout");
+    expect(swap).toBe(3);
+    for (const matchIndex of CHAPTERS[2].scenes.keys()) {
+      expect(nightSceneProps("nightTravel", { matchIndex }).includes("disguise")).toBe(matchIndex >= swap);
+    }
+    for (const id of ["stakeout", "lockdown", "arrest", "codeBrown", "earlVictory"]) {
+      expect(nightSceneProps(id), id).toContain("disguise");
+    }
   });
 
   it.each(ids)("%s draws the same frame forward, backward and fresh", id => {

@@ -33,11 +33,13 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 | [`@vitejs/devtools-rolldown`](https://www.npmjs.com/package/@vitejs/devtools-rolldown/v/0.9.2) | devDependencies | `0.9.2` | `0.9.2` | MIT |
 | [`draco3dgltf`](https://www.npmjs.com/package/draco3dgltf/v/1.5.9) | devDependencies | `1.5.9` | `1.5.9` | Apache-2.0 |
 | [`electron`](https://www.npmjs.com/package/electron/v/45.7.0) | devDependencies | `^45.7.0` | `45.7.0` | MIT |
+| [`esbuild`](https://www.npmjs.com/package/esbuild/v/0.28.1) | devDependencies | `0.28.1` | `0.28.1` | MIT |
 | [`fast-check`](https://www.npmjs.com/package/fast-check/v/5.0.1) | devDependencies | `5.0.1` | `5.0.1` | MIT |
 | [`gltf-validator`](https://www.npmjs.com/package/gltf-validator/v/2.0.0-dev.3.10) | devDependencies | `2.0.0-dev.3.10` | `2.0.0-dev.3.10` | Apache-2.0 |
 | [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
 | [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
 | [`meshoptimizer`](https://www.npmjs.com/package/meshoptimizer/v/1.1.1) | devDependencies | `^1.1.1` | `1.1.1` | MIT |
+| [`miniflare`](https://www.npmjs.com/package/miniflare/v/5.20260811.0-alpha) | devDependencies | `5.20260811.0-alpha` | `5.20260811.0-alpha` | MIT |
 | [`playwright`](https://www.npmjs.com/package/playwright/v/1.65.2) | devDependencies | `^1.65.2` | `1.65.2` | Apache-2.0 |
 | [`sharp`](https://www.npmjs.com/package/sharp/v/0.35.6) | devDependencies | `^0.35.6` | `0.35.6` | Apache-2.0 |
 | [`three.quarks`](https://www.npmjs.com/package/three.quarks/v/0.18.0) | devDependencies | `0.18.0` | `0.18.0` | MIT |
@@ -114,7 +116,10 @@ Wyatt confirmed that he generated all 14 menu and arena tracks on Suno Pro and p
 | `cup/VHS_001–003.opus`, `cup/orientation-score.opus`, `cup/orientation-effects.opus` | Another Day at Work | OpenAI Sound | Original generated narration, music and Foley edited for the [opening](../planning/produce-problems-audio.md). |
 | Chapter 1 `cup/` dialogue and `orientation-hall.opus` | Gary, Karen, Kevin and Wayne | OpenAI Sound | [31 character lines](../planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) and a filtered hallway edit of two lines from Personal Expression. |
 | `cup/*-effects.opus` for Scenes 2–10 | Chapter 1 Foley | OpenAI Sound | Original prop recordings layered with effects from the opening. Edited in [early-foley.mjs](../../scripts/cine/early-foley.mjs) and [late-foley.mjs](../../scripts/cine/late-foley.mjs). |
-| Five unused or fallback `cup/` prototypes and `UB01_*.opus` | Windows timing dialogue | Microsoft Zira, David and Mark (Windows SAPI) | `KAREN_001`, `KAREN_003`, `KAREN_014`, `KEVIN_001`, `WAYNE_001` and [five Chapter 2 opening lines](../planning/unauthorized-break-screenplay.md#audio--temporary-voice-status). Review before release. |
+| Five unused or fallback `cup/` prototypes | Windows timing dialogue | Microsoft Zira, David and Mark (Windows SAPI) | `KAREN_001`, `KAREN_003`, `KAREN_014`, `KEVIN_001`, `WAYNE_001`. Review before release. |
+| Chapter 2 `cup/UB*_*_*.opus` dialogue | Officer Earl, Greg and Kevin | OpenAI Sound | [29 prerecorded lines](../planning/unauthorized-break-screenplay.md#audio-status) edited from three performances. |
+| Chapter 2 `cup/UB*_*_*.opus` timing dialogue | Gary and Karen | Synthetic timing voices, including Microsoft Zira for `UB01_KAREN_01` | Eight temporary lines. Replace before release. |
+| `cup/UB-*-effects.opus` | Chapter 2 Foley | OpenAI Sound | Thirteen tracks edited from the opening and Chapter 1 recordings in [night-foley.mjs](../../scripts/cine/night-foley.mjs). |
 | `cup/PP03-fanfare.opus`, `cup/PP06-ascent.opus`, `cup/UB01-patrol.opus` | Chapter 1 & Chapter 2 scores | Original project synthesis | [Generator sources](../planning/store-media.md) and [`scripts/cine/zero-tolerance-score.mjs`](../../scripts/cine/zero-tolerance-score.mjs) |
 | `last-checkout-1.opus`, `last-checkout-2.opus` | Music | Wyatt supplied Checkout.mp3 and Checkout (1).mp3 | Input rights pending |
 | `src/effects/drift-caster.wav`, `src/effects/drift-ready.wav` | Drift feedback | GAME-15 | Source records pending |

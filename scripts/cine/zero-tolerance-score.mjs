@@ -1,9 +1,11 @@
 // Original Chapter 2 Scene 1 ("Zero Tolerance") stealth-jazz & procedural brass underscore.
-// Renders dry procedural cues into a single 24.0 s mono 48 kHz Opus asset.
+// Renders dry procedural cues into a mono 48 kHz Opus asset.
 import { execFileSync } from "node:child_process";
+import { zeroToleranceBeats, zeroToleranceLength } from "../../src/ui/zeroToleranceShots.js";
 
 const rate = 48000;
-const seconds = 24;
+const seconds = zeroToleranceLength;
+const beat = Object.fromEntries(zeroToleranceBeats.map(b => [b.id, b.startSec]));
 const mix = new Float32Array(rate * seconds);
 let seed = 816;
 
@@ -63,52 +65,54 @@ function brush(start, len, gain) {
   }
 }
 
-// 1. Opening stealth patrol (0.0–6.4 s): upright D-minor walking bass + brushed pulse + cool Dm9 vibes.
+// Opening patrol. Leave the doorway clear for Karen's line.
 const walk = [38, 41, 43, 44, 45, 43, 41, 40, 38, 41, 45, 43, 41, 40, 38, 33];
 for (let i = 0; i < walk.length; i++) {
   const at = i * 0.4;
+  if (at + .36 > beat.blocked) break;
   voice(at, 0.36, walk[i], i < 8 ? 0.088 : 0.054, "pluck");
   if (i % 2 === 1) brush(at, 0.09, i < 8 ? 0.022 : 0.014);
 }
 for (const n of [50, 57, 60, 64, 67]) voice(0.15, 2.85, n, 0.016, "vibe");
-for (const n of [48, 55, 58, 62]) voice(3.25, 2.75, n, 0.012, "vibe");
+for (const n of [48, 55, 58, 62]) voice(3.25, beat.blocked-3.4, n, 0.012, "vibe");
 
-// 2. Beat 3 (6.4–9.4 s): dry comedic pause — just one low muted bass tap when Karen enters.
-voice(6.48, 0.48, 38, 0.058, "pluck");
+// A single bass tap when Karen enters.
+voice(beat.blocked+.08, 0.48, 38, 0.058, "pluck");
 
-// 3. Beat 4 (9.4–13.0 s): comedic cover-blown stinger + sneaky tiptoe retreat plucks.
+// Greg's cover is blown.
 for (const [i, n] of [57, 56, 55, 50].entries()) {
-  voice(9.44 + i * 0.075, 0.22, n, 0.055, "pluck");
+  voice(beat.compromised+.04 + i * 0.075, 0.22, n, 0.055, "pluck");
 }
 const retreat = [38, 41, 43, 41, 38, 36, 38, 41];
 for (let i = 0; i < retreat.length; i++) {
-  const at = 11.18 + i * 0.21;
+  const at = beat.compromised+1.59 + i * 0.21;
   voice(at, 0.18, retreat[i], 0.076, "pluck");
   brush(at + 0.1, 0.06, 0.018);
 }
 
-// 4. Beats 5–6 (13.0–20.8 s): Officer Earl authoritative brass motif + steady patrol pulse.
-voice(13.05, 0.72, 33, 0.11, "thump");
-for (const n of [38, 45, 50, 53]) voice(13.08, 3.4, n, 0.024, "brass");
+// Officer Earl's entrance.
+voice(beat.searchlight+.05, 0.72, 33, 0.11, "thump");
+for (const n of [38, 45, 50, 53]) voice(beat.searchlight+.08, 3.1, n, 0.024, "brass");
 for (let i = 0; i < 8; i++) {
-  const at = 13.4 + i * 0.42;
+  const at = beat.searchlight+.28 + i * 0.38;
   voice(at, 0.34, i % 2 ? 45 : 38, 0.042, "pluck");
 }
 // Beat 6 CRT reveal & sixteen-minute indictment: tense low brass drone + rhythmic pulse.
-voice(16.82, 0.65, 36, 0.095, "thump");
-for (const n of [36, 43, 48, 51]) voice(16.86, 3.8, n, 0.02, "brass");
+voice(beat.sixteen+.02, 0.65, 36, 0.095, "thump");
+for (const n of [36, 43, 48, 51]) voice(beat.sixteen+.06, 3.8, n, 0.02, "brass");
 for (let i = 0; i < 9; i++) {
-  const at = 17.05 + i * 0.41;
+  const at = beat.sixteen+.25 + i * 0.41;
   voice(at, 0.3, i % 2 ? 43 : 36, 0.036, "pluck");
   if (i % 2 === 1) brush(at, 0.07, 0.014);
 }
 
-// 5. Beat 7 (20.8–24.0 s): Lockdown barrier slam brass sting + dry unresolved noir hold.
-voice(21.42, 0.85, 31, 0.14, "thump");
-for (const n of [38, 45, 50, 53, 57, 61]) voice(21.42, 2.35, n, 0.025, "brass");
-for (const n of [50, 57, 60, 64]) voice(22.3, 1.55, n, 0.015, "vibe");
+// The brass and the barrier land on the same frame.
+const slam = beat.lockdown+.6;
+voice(slam, 0.85, 31, 0.14, "thump");
+for (const n of [38, 45, 50, 53, 57, 61]) voice(slam, 2.25, n, 0.025, "brass");
+for (const n of [50, 57, 60, 64]) voice(slam+.88, 1.4, n, 0.015, "vibe");
 
-// Subtle rooftop reverb tail + clean fade-out to zero before 24.0 s.
+// Subtle rooftop reverb tail and fade before the cut.
 for (let i = 0; i < mix.length; i++) {
   if (i > 3420) mix[i] += mix[i - 3420] * 0.22;
   if (i > 6480) mix[i] += mix[i - 6480] * 0.14;
@@ -121,4 +125,4 @@ execFileSync(
   ["-loglevel", "error", "-y", "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "-", "-c:a", "libopus", "-b:a", "112k", "public/sounds/cup/UB01-patrol.opus"],
   { input: Buffer.from(mix.buffer) },
 );
-console.log("Wrote public/sounds/cup/UB01-patrol.opus (24.0 s)");
+console.log("Wrote public/sounds/cup/UB01-patrol.opus", seconds, "s");

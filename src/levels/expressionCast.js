@@ -98,7 +98,7 @@ export async function dress(id,actor,look,context,signal){
     // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
     const travel=s.travel??(kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
       :player?s.entry+6.1:0);
-    const turn=s.travel!=null?0:kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
+    const turn=s.travel!=null?(s.turn??0):kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
     for(const {c,home} of wheels){
       c.swivelPivot.quaternion.copy(home);
       if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,s.travel!=null?(s.steer??0)+(s.toe??0)*Math.sign(c.swivelPivot.position.x):kevin?s.steer:player?s.look:0);
