@@ -9,7 +9,7 @@
  * gameplayDiagnostics.js).
  *
  * Performance contract:
- *   - trackEvent() is an array push behind one boolean read; uninitialized/opted-out = no-op.
+ *   - trackEvent() drops routine events before allocation outside the session sample.
  *   - Serialization happens only at flush time (batched), never per event.
  *   - The queue is bounded (QUEUE_MAX); overflow drops newest and counts them.
  *   - The flush timer only exists while the queue is non-empty — an idle menu costs nothing.
@@ -24,13 +24,13 @@
  *
  * Privacy: no PII. `clientId` is the existing random cartRaveClientId; props are flat
  * primitives from gameplay state. Opt-out: ?analytics=off or localStorage cartRaveAnalytics="off".
- * Each event is stamped with `pageHost` (location.hostname) at flush so staging vs public
- * traffic is separable in list view without a DO schema change.
  */
 
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import { readBuildInfo } from "../utils/buildInfo.js";
 import { postReport } from "../utils/postReport.js";
+import { isDesktopRuntime } from "../utils/desktopBridge.js";
+import { DESKTOP_SESSION_SAMPLE_PERCENT } from "./sampling.js";
 
 /** Queue bound — overflow beyond this drops the newest event (and counts the drop). */
 const QUEUE_MAX = 64;
@@ -43,9 +43,6 @@ const ENDPOINT = "/api/analytics";
 /** Payload caps (defense in depth; the Worker route and DO cap again server-side). */
 const NAME_MAX = 40;
 const PROP_STRING_MAX = 80;
-/** Max buffered Glitch tracker calls while async game-analytics.js finishes loading. */
-const GLITCH_PENDING_MAX = 16;
-
 /**
  * @typedef {{ name: string, send: (payload: Record<string, unknown>) => void }} AnalyticsSink
  */
@@ -74,6 +71,9 @@ const consoleSink = {
 /**
  * @typedef {object} AnalyticsState
  * @property {string} sessionId
+ * @property {"desktop" | "web"} runtime
+ * @property {number} samplePercent
+ * @property {boolean} sampled
  * @property {AnalyticsSink} sink
  * @property {Array<{ name: string, t: number, [k: string]: unknown }>} queue
  * @property {number} sentEvents
@@ -91,10 +91,6 @@ let state = null;
 let listenersInstalled = false;
 /** In-memory fallback clientId when localStorage is unavailable (private mode). */
 let fallbackClientId = null;
-/** @type {Array<[string, string, Record<string, unknown>]>} */
-let pendingGlitchEvents = [];
-let glitchScriptHooked = false;
-
 function nowMs() {
   return typeof performance !== "undefined" && performance.now ? Math.round(performance.now()) : 0;
 }
@@ -144,6 +140,26 @@ export function isAnalyticsOptedOut(search) {
   return storageGet(STORAGE_KEYS.analytics) === "off";
 }
 
+// A local desktop report test targets its own loopback receiver. It needs
+// every session, even when the production sample is small.
+function isLocalReportTest() {
+  const party = new URLSearchParams(window.location.search).get("party") ?? "";
+  const match = /^(?:127\.0\.0\.1|localhost):(\d{2,5})$/.exec(party);
+  return !!match && Number(match[1]) > 0 && Number(match[1]) <= 65535;
+}
+
+function sampleSession(percent) {
+  if (percent === 100) return true;
+  try {
+    // Draw once, independently of gameplay RNG and persistent player IDs.
+    const draw = crypto.getRandomValues(new Uint32Array(1))[0];
+    return draw / 2 ** 32 < percent / 100;
+  } catch {
+    // Skip optional data if this runtime cannot draw a sample.
+    return false;
+  }
+}
+
 /**
  * Install the analytics core. Idempotent; called once from main() (via
  * installGameplayAnalytics). When the player opted out this is a no-op and every
@@ -153,22 +169,30 @@ export function isAnalyticsOptedOut(search) {
  *   `onPageHide` runs BEFORE the final flush on pagehide, so the wiring layer can queue
  *   its last events (session_end / quit-by-close) into the same beacon. `dev` overrides
  *   import.meta.env.DEV for tests.
- * @returns {boolean} True when analytics are collecting.
+ * @returns {boolean} True when routine gameplay subscriptions should be installed.
+ *   Unsampled sessions still accept client_error unless the player opted out.
  */
 export function initAnalytics(opts = {}) {
-  if (state) return true;
+  if (state) return state.sampled;
   if (isAnalyticsOptedOut()) return false;
 
   const dev = opts.dev ?? Boolean(import.meta.env?.DEV);
+  const desktop = isDesktopRuntime();
+  const samplePercent = desktop && !dev && !opts.sink && !isLocalReportTest()
+    ? DESKTOP_SESSION_SAMPLE_PERCENT : 100;
+  const sampled = sampleSession(samplePercent);
   state = {
     sessionId: randomSessionId(),
+    sampled,
+    samplePercent,
+    runtime: desktop ? "desktop" : "web",
     sink: opts.sink ?? (dev ? consoleSink : beaconSink),
     queue: [],
     sentEvents: 0,
     sentBatches: 0,
     dropped: 0,
     timer: null,
-    onPageHide: opts.onPageHide ?? null,
+    onPageHide: sampled ? (opts.onPageHide ?? null) : null,
     startedAtMs: nowMs(),
   };
 
@@ -189,7 +213,7 @@ export function initAnalytics(opts = {}) {
       if (document.visibilityState === "hidden") flushAnalytics("hidden");
     });
   }
-  return true;
+  return sampled;
 }
 
 /**
@@ -201,7 +225,7 @@ export function initAnalytics(opts = {}) {
  * @returns {boolean} True when the event was queued.
  */
 export function trackEvent(name, props) {
-  if (!state) return false;
+  if (!state || (!state.sampled && name !== "client_error")) return false;
   if (state.queue.length >= QUEUE_MAX) {
     state.dropped += 1;
     return false;
@@ -217,6 +241,10 @@ export function trackEvent(name, props) {
       // null/undefined/objects/functions are dropped — payloads stay flat and bounded.
     }
   }
+  if (name === "session_start") {
+    evt.runtime = state.runtime;
+    evt.samplePercent = state.samplePercent;
+  }
   state.queue.push(evt);
 
   if (state.queue.length >= FLUSH_AT) {
@@ -225,74 +253,6 @@ export function trackEvent(name, props) {
     state.timer = setTimeout(() => flushAnalytics("timer"), FLUSH_INTERVAL_MS);
   }
   return true;
-}
-
-function drainPendingGlitchEvents() {
-  if (pendingGlitchEvents.length === 0) return;
-  try {
-    if (isAnalyticsOptedOut()) {
-      pendingGlitchEvents = [];
-      return;
-    }
-    const tracker = /** @type {any} */ (window).GameAnalyticsTracker;
-    if (!tracker || typeof tracker.trackEvent !== "function") return;
-    const queued = pendingGlitchEvents;
-    pendingGlitchEvents = [];
-    for (const [c, a, p] of queued) {
-      tracker.trackEvent(c, a, p);
-    }
-  } catch {
-    pendingGlitchEvents = [];
-  }
-}
-
-/**
- * Optional Glitch festival GameAnalyticsTracker bridge (loaded from index.html).
- * Pageviews are automatic; custom actions feed their dashboard. Never throws into gameplay.
- * No-op when the script has not loaded, or when Cart Clash analytics is opted out.
- *
- * @param {string} category  e.g. "engagement" | "gameplay"
- * @param {string} action    e.g. "menu_click" | "match_started"
- * @param {Record<string, unknown>} [props]
- * @returns {boolean} True when the third-party tracker accepted the call.
- */
-export function trackGlitchEvent(category, action, props) {
-  if (state == null && typeof window !== "undefined") {
-    // * Before initAnalytics: still allow menu clicks if Glitch loaded and player did not opt out.
-    try {
-      if (isAnalyticsOptedOut()) return false;
-    } catch {
-      /* ignore */
-    }
-  } else if (state == null) {
-    return false;
-  }
-  try {
-    if (typeof window === "undefined") return false;
-    /** @type {{ trackEvent?: (c: string, a: string, p?: Record<string, unknown>) => void } | undefined} */
-    const tracker = /** @type {any} */ (window).GameAnalyticsTracker;
-    if (!tracker || typeof tracker.trackEvent !== "function") {
-      // * index.html loads game-analytics.js with async=true, so boot events (session_start)
-      // * often fire before the script finishes. Buffer while the script tag is present.
-      const script =
-        typeof document !== "undefined"
-          ? document.querySelector('script[src*="api.glitch.fun/js/game-analytics.js"]')
-          : null;
-      if (script && pendingGlitchEvents.length < GLITCH_PENDING_MAX) {
-        pendingGlitchEvents.push([String(category), String(action), props ?? {}]);
-        if (!glitchScriptHooked) {
-          glitchScriptHooked = true;
-          script.addEventListener("load", drainPendingGlitchEvents, { once: true });
-        }
-      }
-      return false;
-    }
-    drainPendingGlitchEvents();
-    tracker.trackEvent(String(category), String(action), props ?? {});
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -310,18 +270,6 @@ export function flushAnalytics(reason = "manual") {
   }
   const events = state.queue;
   state.queue = [];
-  // * Stamp pageHost onto each event so list-view props can separate staging (workers.dev)
-  // * from public (cartclash.lol). Lands in the DO props JSON — no schema change. Summary
-  // * aggregates ignore it; prove with analytics:pull --list.
-  const pageHost =
-    typeof location !== "undefined" && location.hostname
-      ? String(location.hostname).slice(0, PROP_STRING_MAX)
-      : "";
-  if (pageHost) {
-    for (const evt of events) {
-      if (evt.pageHost == null) evt.pageHost = pageHost;
-    }
-  }
   const payload = {
     v: 1,
     sessionId: state.sessionId,
@@ -347,6 +295,8 @@ export function getAnalyticsDebugState() {
   if (!state) return { enabled: false };
   return {
     enabled: true,
+    sampled: state.sampled,
+    samplePercent: state.samplePercent,
     sink: state.sink.name,
     sessionId: state.sessionId,
     queued: state.queue.length,
@@ -365,6 +315,4 @@ export function __resetAnalyticsForTest() {
   if (state?.timer != null) clearTimeout(state.timer);
   state = null;
   fallbackClientId = null;
-  pendingGlitchEvents = [];
-  glitchScriptHooked = false;
 }

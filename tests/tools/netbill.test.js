@@ -23,15 +23,28 @@ describe("monthly Cloudflare scenarios", () => {
     expect(shipping.total).toBeGreaterThan(sleeping().total);
   });
 
-  it("keeps analytics for all Steam players without charging for Cloudflare matches", () => {
+  it("prices sampled Steam analytics without charging for Cloudflare matches", () => {
     const projected = monthlyBill({}, { steam: true });
     expect(projected.rooms).toBe(0);
-    expect(projected.analyticsWrites).toBe(monthlyBill().analyticsWrites);
+    expect(projected.analyticsWrites).toBe(monthlyBill().analyticsWrites * projected.sample);
     expect(projected.renewalWrites).toBe(0);
     expect(projected.usd.duration).toBe(0);
     expect(projected.usd.turn).toBe(0);
-    expect(projected.usd.writes).toBeGreaterThan(0);
+    expect(projected.usd.writes).toBe(0);
+    expect(projected.usd.workers).toBeGreaterThan(5);
     expect(projected.total).toBeLessThan(sleeping().total);
+  });
+
+  it("samples complete desktop sessions without scaling down multiplayer usage", () => {
+    const full = monthlyBill();
+    const desktop = monthlyBill({}, { desktop: true });
+    expect(desktop.sample).toBe(0.05);
+    expect(desktop.analyticsWrites).toBe(full.analyticsWrites / 20);
+    expect(desktop.renewalWrites).toBe(full.renewalWrites);
+    expect(desktop.turnGB).toBe(full.turnGB);
+    expect(desktop.usd.duration).toBe(full.usd.duration);
+    expect(monthlyBill({ desktopSample: 1 }, { steam: true }).analyticsWrites).toBe(full.analyticsWrites);
+    expect(() => monthlyBill({ desktopSample: 1.1 })).toThrow();
   });
 
   it("eliminates per-upload ring scans without dropping events", () => {

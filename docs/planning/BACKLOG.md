@@ -62,7 +62,7 @@ way the Block table still can.)*
 | **3** — WYATT LANE (blocked on you) | ✅ drained | 08-17 **TRUST-1** · **LEADERBOARD-1** cut from V2 |
 | **4** — PERF RESIDUAL (measure-first) | 🟡 queued | **PERF-CLASSIC-IGPU-1** CLOSED 08-18 · WARM-SOLO-1 · NET-PERF-1 / NET-PERF-3 (`PERF-WATCH-1` landed locally 12-08) |
 | **5** — SWEEP (cheap Lows) | ✅ drained | No remaining sweep cards. |
-| **6** — LAUNCH DAY | ⏳ waiting | **SHARD-PT-2** — 5th concurrent human → `quickplay2` |
+| **6** — LAUNCH DAY | ⏳ waiting | **SHARD-PT-2** — Fifth concurrent player enters a separate Quickplay room |
 | **7** — LATER (post-launch / parked) | 🧊 parked | **DEEPSEC-2** · BRAND-1 · Tech Debt · taste-gated Design · AQ-RING-CLEAR-1 |
 
 **Department tables — how much open work is where** (🟢 = shippable, everything else needs work):
@@ -203,7 +203,7 @@ Landed 08-18 — **KEYUP-STUCK-1** (keyup over INPUT still releases hold).
 Landed 08-17 — **MIG-KO-DROP-1** (mid-round fall force-flushes on queue).
 
 **Block 6 — LAUNCH DAY (cannot close before the public post).**
-- **SHARD-PT-2** — 5th concurrent Quickplay human overflows to `quickplay2` instead of "couldn't join". Rig-proven 5/5; prefer analytics (`quickplay_shard_assigned` with `hops > 0` or non-default shard). Not a FAIL for lack of five people before launch day.
+- **SHARD-PT-2** — Confirm that a fifth player can enter another Quickplay room at launch. The local five-client test passed. Keep this open until five people are available.
 
 **Block 7 — LATER (post-launch / parked / do not pick now).**
 - **DEEPSEC-2** — parked DeepSec residuals (token rotate + DO limiters). DEEPSEC-1 + PT-1 closed 08-15.
@@ -269,7 +269,7 @@ completed-work — do not restack it here.
 | Medium | SLICKROCK-SPINDRIFT-PT-1 — Cart dust | **Owed: Wyatt playtest — SLICKROCK-SPINDRIFT-PT-1 — Cart dust.** Local build.<br>1. Drive across Red Rock Rim and slide through a turn. Check for short dust puffs behind moving carts.<br>2. Stop. Check that the dust clears quickly and no lines extend from the rim. |
 | High | NIGHT-SHIFT-POLISH-PT-1 — Night Shift stage launches | **Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check both stage exits.** Previous checks passed except stage launches.<br>1. In Solo, drive up each Night Shift ramp. Check for a vent centered on the opposite edge.<br>2. Enter each vent slowly. Confirm one boost lifts the cart clear of the stage and lands it on the lower roof.<br>3. Use the lower vents. Confirm they still launch you onto the stages. |
 | High | NET-LAG-PT-2 — non-host stays visually stable `[2pc]` | **Owed: Wyatt playtest — NET-LAG-PT-2 — prod `22608488`, Worker `02874c29`, input/boost/hop follow-up.** Assets verified; production Friends 14/14. Human feel is not yet verified.<br>1. Hard-refresh https://www.cartclash.lol/?diag=1&nettest=1 on both machines. Play Friends for two minutes.<br>2. Change steering direction quickly. Charge and release boost, then keep driving until the boost ends.<br>3. Hop near the other cart while both players move. Repeat with the other machine as host.<br>4. FAIL if the non-host snaps, loses current steering, gains extra hop motion, or changes speed after boost should end. Press F8 on both machines. |
-| Low | SHARD-PT-2 — fifth human overflows to quickplay2 `[2pc]` | **Owed: Wyatt playtest — SHARD-PT-2 — the 5th concurrent Quickplay human lands on quickplay2 instead of "couldn't join".** Launch-day / public-post check — needs five real humans (Wyatt deferred 08-05). Rig already 5/5; SHARD-PT-1 PASSed on prod `9c333d1`. Prefer analytics: any `quickplay_shard_assigned` with `hops > 0` or `shard !== quickplay` counts.<br>1. When five humans can join Quickplay at once (public post), watch the 5th seat.<br>2. FAIL if they get the dead-end couldn't-join toast with no hop. PASS if they seat on an overflow shard (or analytics shows hops greater than 0).<br>3. Skip / leave open until launch day — do not FAIL for lack of five people. |
+| Low | SHARD-PT-2 — fifth player joins a separate room | **Launch-day check.** Wyatt deferred this on 08-05. SHARD-PT-1 passed on production at `9c333d1`. When four players fill a Quickplay room, check that the next player enters another room. Record a failure if the fifth player sees a dead-end connection error. Keep the check open if there are fewer than five players. |
 | Medium | STORE-SUCTION-DRIFT-PT-1 — Inward dust | **Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — Inward dust.** Local build.<br>1. In Storerooms, approach a void at normal speed.<br>2. Check that dust clearly moves toward the hole before you reach the edge. |
 | Medium | STOREROOMS-FLOOR-PT-1 — Wet floor without the sign | **Owed: Wyatt playtest — STOREROOMS-FLOOR-PT-1 — Wet floor without the sign.** Local build.<br>1. Drive past the large wet patch in Storerooms. Check that the yellow sign is gone.<br>2. Turn the camera. Check that the reflection and floor markings remain visible. |
 | Medium | STORE-SIGN-SIZE-PT-1 — Department sign size | **Owed: Wyatt playtest — STORE-SIGN-SIZE-PT-1 — Department sign size.** Local build.<br>1. Drive between two Storerooms corners.<br>2. Check that the smaller signs leave the view clear and you can read both names. |

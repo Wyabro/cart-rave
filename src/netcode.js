@@ -1554,7 +1554,7 @@ export function reserveMultiplayerRoom(kind) {
   return reserveRoom(partyHostFromWindowLocation(), kind);
 }
 
-/** Shards walked this search, for `quickplay_shard_assigned`. Reset when a hop chain starts. */
+/** Shards walked during legacy Quickplay fallback. Reset when a hop chain starts. */
 let quickplayHopCount = 0;
 
 /**
@@ -1602,7 +1602,7 @@ function tryHopToOverflowShard(retryRoom) {
   return true;
 }
 
-/** Shards walked before the current seat, for analytics. Read once the seat succeeds. */
+/** Legacy Quickplay fallback depth for connection diagnostics. */
 export function getQuickplayHopCount() {
   return quickplayHopCount;
 }

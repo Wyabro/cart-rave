@@ -4,7 +4,7 @@ import * as GameState from "../stores/gameStore.js";
 import { playMenuSound } from "../ui/menuSounds.js";
 import { getNetcode } from "../netcode/load.js";
 import { SESSION_KEYS, sessionRemove } from "../utils/storage.js";
-import { trackEvent, trackGlitchEvent } from "../analytics/analytics.js";
+import { trackEvent } from "../analytics/analytics.js";
 import { invalidateActivePlayEntry } from "../bootstrap.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
 import { showOutdatedClientPrompt } from "../ui/updatePrompt.js";
@@ -452,11 +452,6 @@ export function createGameSessionController(getContext) {
         reason: quitReason,
         phase: quitPhase,
         arena: quitArena,
-        mode: quitMode,
-      });
-      trackGlitchEvent("engagement", "player_quit", {
-        reason: quitReason,
-        phase: quitPhase,
         mode: quitMode,
       });
       teardownGameSession();

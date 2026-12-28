@@ -62,7 +62,13 @@ try {
   // Leaving the page sends the queued stats. The privacy page is also where players turn them off.
   await page.evaluate(() => { location.href = "/privacy/"; });
   await page.waitForSelector("#analytics-toggle:not([disabled])", { timeout: 30000 });
-  await arrives("The stats", r => r.path === "/api/analytics" && r.body.includes("session_start"));
+  const stats = await arrives("The stats", r => r.path === "/api/analytics" && r.body.includes("session_start"));
+  const start = JSON.parse(stats.body).events.find(e => e.name === "session_start");
+  assert.equal(start.runtime, "desktop");
+  assert.equal(start.samplePercent, 100); // Local test receivers get a complete session.
+  for (const key of ["referrerHost", "pageHost", "dpr", "touch", "site", "shard"]) {
+    assert.equal(Object.hasOwn(start, key), false, "Unexpected browser field " + key);
+  }
   assert.deepEqual(outside, []);
 
   const win = await app.browserWindow(page);

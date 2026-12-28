@@ -9,6 +9,7 @@ import { prefetchRaveGltf, isRaveGltfSourceReady } from "../../carts/cartRaveGlt
 import { updateCartVisuals } from "../../carts/cart.js";
 import { updateCartContactShadow, disposeContactShadow } from "../../contactShadows.js";
 import { runFixedPhysicsStep } from "../../simulation.js";
+import { isTouchDevice } from "../../utils.js";
 import { setupInput, getAxis, getActiveGamepad, setupTouchControls, setTouchControlsVisible, setInputMode } from "../../input.js";
 import { flashBoostActivate, flashBoostCancel } from "../../touchControls.js";
 import { updateBlueLightVisuals } from "../../modes/blueLightVisuals.js";
@@ -240,7 +241,7 @@ async function start() {
     audioStore.setState({ isMuted });
     if (isMuted) sounds.forEach(sound => sound.pause());
   });
-  const touch = navigator.maxTouchPoints > 0 || matchMedia("(pointer:coarse)").matches;
+  const touch = isTouchDevice();
   if (touch) {
     setInputMode("touch");
     setupTouchControls({ onHop: requestHop });

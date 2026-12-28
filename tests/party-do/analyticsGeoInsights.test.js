@@ -46,6 +46,27 @@ describe("Wave A — geo + session insights", () => {
     expect(s.returningSessions).toEqual({ first: 1, returning: 0 });
   });
 
+  it("reports session samples separately and excludes error-only visits from audience counts", async () => {
+    const starts = [
+      { name: "session_start", runtime: "desktop", samplePercent: 5 },
+      { name: "session_start", runtime: "web", samplePercent: 100 },
+      { name: "session_start" }, // Pre-sampling clients lack both fields.
+      { name: "client_error", reason: "window-error" },
+    ];
+    for (const [i, event] of starts.entries()) {
+      const result = await postBeacon("/api/analytics", batch([event], "sample-" + i), "1.2.3.4");
+      expect(result.status).toBe(204);
+    }
+    const summary = await summaryFromAnalytics();
+    expect(summary).toMatchObject({ sessions: 3, clients: 3, window: { rows: 4 } });
+    expect(summary.startsByRuntime).toEqual([
+      { runtime: "desktop", samplePercent: 5, n: 1 },
+      { runtime: "unknown", samplePercent: null, n: 1 },
+      { runtime: "web", samplePercent: 100, n: 1 },
+    ]);
+    expect(summary.errorsByContext).toEqual([{ context: "window-error", n: 1 }]);
+  });
+
   it("marks returning=1 on a second session_start for the same clientId", async () => {
     const geo = { "cf-ipcountry": "US", "cf-region-code": "CA" };
     expect(

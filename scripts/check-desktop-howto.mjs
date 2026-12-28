@@ -7,7 +7,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright";
 import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const manifest = desktopBuild();
+// --deck emulates the display and touch capability, not Steam Input or Proton.
+const deck = process.argv.includes("--deck");
+const manifest = desktopBuild({ options: { deck: { type: "boolean" } } });
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-pad-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -21,12 +23,23 @@ try {
   page.setDefaultTimeout(20000);
   await page.waitForFunction(() => window.__cartRaveBootstrapped);
   await checkDesktopPage(page, manifest);
+  if (deck) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
+    });
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 10 });
+  }
   const url = new URL(page.url());
   url.searchParams.set("nettest", "1");
   await page.goto(url.href);
   await page.waitForFunction(() => window.__ccTest?.ready);
   await page.waitForSelector("#cr-boot-splash", { state: "detached" });
   await page.waitForFunction(() => performance.getEntriesByName("cr:world-ready").length > 0);
+  if (deck) {
+    assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight, navigator.maxTouchPoints > 0,
+      matchMedia("(pointer: coarse)").matches]), [1280, 800, true, true]);
+  }
   await page.evaluate(() => {
     const pad = {
       id: "QA standard controller", index: 0, connected: true, mapping: "standard", timestamp: 1,
@@ -78,6 +91,7 @@ try {
   await page.locator('[data-cmd="howto"]:focus').waitFor();
   await press(A);
   await course.locator("main").waitFor();
+  if (deck) assert.equal(await course.locator("#game-touch-controls").isVisible(), false);
   await course.locator("canvas#deck").evaluate(() => {
     Object.defineProperty(navigator, "getGamepads", { value: () => parent.navigator.getGamepads() });
   });
@@ -165,6 +179,16 @@ try {
     const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
     return forward > 0 && turn < 0 && boostHeld;
   }, null, { timeout: 5000 });
+  if (deck) {
+    assert.equal(await page.locator("#game-touch-controls").isVisible(), false);
+    assert.equal(await page.locator(".hud-touch").count(), 0);
+    const boost = page.locator(".hud-boost");
+    await boost.waitFor({ state: "visible" });
+    const box = await boost.boundingBox();
+    assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 800,
+      "Controller boost meter must fit on the 1280x800 display");
+    console.log("1280x800 touchscreen passed with controller HUD");
+  }
   await page.evaluate(() => window.changePad(0, false));
   await waitNeutral();
   // Check subsequent polls too. A synchronous reset alone can hide a stale device.

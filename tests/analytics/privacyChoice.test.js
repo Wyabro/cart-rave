@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 const html = readFileSync("index.html", "utf8");
-const loader = html.match(/<script id="cc-analytics-loader">([\s\S]*?)<\/script>/)[1];
 const page = readFileSync("public/privacy/index.html", "utf8");
 const choice = readFileSync("public/privacy-choice.js", "utf8");
 const run = (source) => new Function(source)();
@@ -19,24 +18,11 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe("privacy choice and optional provider loading", () => {
-  it("loads both external providers by default", () => {
-    run(loader);
-    expect([...document.head.querySelectorAll("script")].map(s => s.src)).toEqual([
-      "https://static.cloudflareinsights.com/beacon.min.js",
-      "https://api.glitch.fun/js/game-analytics.js",
-    ]);
+describe("privacy choice and analytics", () => {
+  it("never injects the retired site analytics providers", () => {
+    expect(html).not.toMatch(/cc-analytics-loader|static\.cloudflareinsights\.com|api\.glitch\.fun/i);
   });
-  it("loads neither provider in the desktop build", () => {
-    new Function("location", loader)({ protocol: "app:", search: "" });
-    expect(document.head.querySelectorAll("script")).toHaveLength(0);
-  });
-  it.each(["off", "0", "false"])("does not load either provider for analytics=%s", value => {
-    window.history.replaceState({}, "", `/?analytics=${value}`);
-    run(loader);
-    expect(document.head.querySelectorAll("script")).toHaveLength(0);
-  });
-  it("saves off, blocks providers on the next load, and can save on again", () => {
+  it("saves the opt-out on the next load and can save on again", () => {
     document.body.innerHTML = page;
     run(choice);
     const button = document.getElementById("analytics-toggle");
@@ -44,8 +30,6 @@ describe("privacy choice and optional provider loading", () => {
     button.click();
     expect(localStorage.getItem("cartRaveAnalytics")).toBe("off");
     expect(document.getElementById("return-to-game").getAttribute("href")).toBe("/?analytics=off");
-    run(loader);
-    expect(document.head.querySelectorAll("script")).toHaveLength(0);
     button.click();
     expect(localStorage.getItem("cartRaveAnalytics")).toBe("on");
     expect(button.getAttribute("aria-pressed")).toBe("true");

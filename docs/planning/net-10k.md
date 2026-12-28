@@ -61,16 +61,24 @@ Use `npm run net:bill` for the sensitivity table. Use `npm run net:bill -- --pla
 | Scenario at 20,000 active players | Monthly planning estimate |
 | --- | ---: |
 | Previous room and analytics code | $40,786–$52,604 |
-| Current WebRTC, 10% relay, new clients and hosts | $25,868–$26,009 |
-| Current WebRTC, 25% relay | $31,002–$31,144 |
-| Current WebRTC, all connections direct | $22,495–$22,636 |
-| Current WebRTC, three players per room | $33,375–$33,516 |
-| Separate hibernation experiment, 3% billed time, 10% relay | $5,827–$5,969 |
-| Steam target, only analytics on Cloudflare | $697–$838 |
+| Desktop WebRTC, 10% relay, 5% of sessions | $25,160–$25,167 |
+| Browser WebRTC, 10% relay, all eligible sessions | $25,868–$26,009 |
+| Browser WebRTC, 25% relay | $31,002–$31,144 |
+| Browser WebRTC, all connections direct | $22,495–$22,636 |
+| Browser WebRTC, three players per room | $33,375–$33,516 |
+| Separate browser hibernation experiment, 3% billed time, 10% relay | $5,827–$5,969 |
+| Steam target, all eligible sessions | $697–$838 |
+| Steam target, 5% of sessions | $8–$15 |
 
-The Steam row removes Cloudflare multiplayer traffic and keeps the same analytics. It excludes Valve charges, implementation costs, the public website, unrelated account usage and taxes. There is no native Steam transport in this build. At 5,000 average players the same Steam scenario costs about $139–$174. If people also play through the browser, budget for their rooms separately.
+The Steam target assumes Steam takes over all rooms, matchmaking and relay traffic. This build still uses Cloudflare for multiplayer. At 5,000 average players the same Steam target with sampling costs about $5–$6. Budget separately for browser players, the website, errors, manual reports, other account usage, Valve costs and taxes.
 
-The WebRTC estimate assumes four players per room, a 30-minute session, 10% relayed traffic, one or two analytics uploads per player every three minutes and two events per player per cycle. The two ends of each range vary the number of uploads only. The default keeps rooms active. The experiment assumes 3% billed room time and budgets one fallback database write per room per cycle. The active fraction and relay traffic need live measurements. Waiting for an arena, player churn and more relay usage can all increase costs.
+The model assumes four players per room, a 30-minute session, 10% relayed traffic and two routine events per sampled player every three minutes, including session events. The two ends of each range vary the number of uploads from one to two per cycle. The Steam target at 5% gives 30.24 million database row writes, assuming the account has its full 50 million included writes available. Event counts, additional reports and shared usage can change the bill. Use `--desktopSample 1` to model full collection. Measure the real traffic before budgeting.
+
+Desktop clients choose a fresh 5% sample of eligible sessions at launch. The selected sessions include all routine events. Session starts record `runtime` and `samplePercent`. Counts for unique and returning players describe only the sample. Errors remain separate from the sampling decision. Do not multiply error counts by 20. Optional analytics still honors the player’s privacy choice.
+
+For a local controller check, run `npm run desktop:pack`, then `node scripts/check-desktop-reports.mjs` and `node scripts/check-desktop-howto.mjs --deck`. The local receiver gets all eligible sessions. The Deck check uses a simulated controller and a 1280×800 touchscreen on Windows. Check Steam Input, frame times, text size and suspend and resume on a real Steam Deck.
+
+The default keeps rooms active. The experiment assumes 3% billed room time and budgets one fallback database write per room per cycle. The active fraction and relay traffic need live measurements. Waiting for an arena, player churn and more relay usage can all increase costs.
 
 - [Cloudflare bills room duration](https://developers.cloudflare.com/durable-objects/platform/pricing/) while a room is busy or cannot hibernate. Five-second timestamped keepalives still maintain the game clock. [Idle time can be unbilled](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/) even when a room remains in memory. The 5,000 continuously billed rooms in the default configuration cost $20,738 per month in duration alone. At 3% billed time the model gives $625.
 - The Worker retains the latest 20,000 analytics events. A local Worker measured 5 reads and 1 write for a normal event in a full, warmed history, down from 40,004 reads and 3 writes. A returning session start used 6 reads and 2 writes. Cold initialization recounts the history once. The first upgrade builds an index on session starts. The 45-second directory renewal for 5,000 full rooms uses 10,000 row writes per cycle, down from 15,000.

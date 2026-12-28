@@ -229,8 +229,22 @@ export class AnalyticsLog {
     // * queries stay in lockstep; byName deliberately does NOT use this.
     const productEnded = `name = 'match_ended' AND duration_ms IS NOT NULL AND duration_ms >= ${MIN_MATCH_DURATION_MS}`;
     const byName = sql.exec(`SELECT name, COUNT(*) AS n FROM events GROUP BY name ORDER BY n DESC`).toArray();
-    const sessions = sql.exec(`SELECT COUNT(DISTINCT session) AS n FROM events`).toArray()[0]?.n ?? 0;
-    const clients = sql.exec(`SELECT COUNT(DISTINCT client) AS n FROM events WHERE client IS NOT NULL`).toArray()[0]?.n ?? 0;
+    // Error reports also arrive from sessions outside the routine gameplay sample.
+    const audience = sql.exec(
+      `SELECT COUNT(DISTINCT session) AS sessions, COUNT(DISTINCT client) AS clients
+         FROM events WHERE name <> 'client_error'`,
+    ).toArray()[0];
+    const startsByRuntime = sql.exec(
+      `SELECT CASE json_extract(props, '$.runtime')
+                WHEN 'desktop' THEN 'desktop' WHEN 'web' THEN 'web' ELSE 'unknown'
+              END AS runtime,
+              CASE WHEN json_extract(props, '$.samplePercent') BETWEEN 1 AND 100
+                   THEN CAST(json_extract(props, '$.samplePercent') AS INTEGER)
+              END AS samplePercent,
+              COUNT(*) AS n
+         FROM events WHERE name = 'session_start'
+        GROUP BY runtime, samplePercent ORDER BY runtime, samplePercent`,
+    ).toArray();
     const matchesByArena = sql
       .exec(
         `SELECT arena, COUNT(*) AS n, ROUND(AVG(duration_ms)) AS avgDurationMs, ROUND(AVG(kos), 2) AS avgKos
@@ -301,8 +315,9 @@ export class AnalyticsLog {
       .toArray()[0];
     return {
       window,
-      sessions,
-      clients,
+      sessions: audience?.sessions ?? 0,
+      clients: audience?.clients ?? 0,
+      startsByRuntime,
       byName,
       matchesByArena,
       matchesByMode,

@@ -48,7 +48,6 @@ import { orderLobbyRosterRows } from "./ui/lobbyRosterOrder.js";
 import { normalizeDifficulty, DEFAULT_SOLO, getActiveAiDifficulty } from "./aiDifficulty.js";
 import { getRoundClockNowMs, getRoundRemainingMs } from "./roundClock.js";
 import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
-import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
 import { showRing, showBags, showTier } from "./ui/modeMotion.js";
@@ -2438,11 +2437,7 @@ export function init(options) {
       if (isDesktopRuntime()) {
         settle("COPIED!", false);
         void writeDesktopClipboard().then((ok) => {
-          if (ok) {
-            trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
-          } else {
-            settle("COPY FAILED", true);
-          }
+          if (!ok) settle("COPY FAILED", true);
         });
         return;
       }
@@ -2451,20 +2446,11 @@ export function init(options) {
     }
     // * LOBBY-OPT-1: Optimistic COPIED! pop on click; reverts to COPY FAILED if rejected.
     settle("COPIED!", false);
-    webWrite
-      .then(() => {
-        // * Glitch festival — invite copy is the share / wishlist-style engagement action.
-        trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
-      })
-      .catch(() =>
-        writeDesktopClipboard().then((ok) => {
-          if (ok) {
-            trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
-          } else {
-            settle("COPY FAILED", true);
-          }
-        }),
-      );
+    webWrite.catch(() =>
+      writeDesktopClipboard().then((ok) => {
+        if (!ok) settle("COPY FAILED", true);
+      }),
+    );
   });
 
   lobbyCodeRow.appendChild(elements.lobbyCode);

@@ -258,11 +258,11 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 | Slickrock | Human | Canyon depth, fin bases, wall shapes, daylight and dust at speed | SLICKROCK-ART-PT-1, SLICKROCK-FACES-PT-1, SLICKROCK-GEOLOGY-PT-1, SLICKROCK-LIGHT-PT-1, SLICKROCK-SPINDRIFT-PT-1, SLICKROCK-WALLS-PT-1 |
 | Storerooms | Human | Sign size, inward dust and wet floor visibility | STORE-SIGN-SIZE-PT-1, STORE-SUCTION-DRIFT-PT-1, STOREROOMS-FLOOR-PT-1 |
 | Two PCs | Human | Check the guest view for jumps. Capture F8 on both PCs. Batch the session; record separate verdicts. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
-| Launch day | Automated; defer production confirmation | Fifth player enters another room | SHARD-PT-2 |
+| Launch day | Defer until five people join | Fifth player enters another room | SHARD-PT-2 |
 
 - Split **PREMIUM-UPGRADE-1** into desktop VFX and mobile HUD verdicts. **SUNDIAL-COAST-1** is a parent implementation ID, not a PT-style ID.
 - Geometry and unit coverage supplement the driving-camera checks; they do not replace visual judgment.
-- **SHARD-PT-2** has unit/PartyDO overflow coverage and previous 5/5 rig evidence. Confirm launch-day `quickplay_shard_assigned` analytics; do not require a five-human session now.
+- **SHARD-PT-2** has unit/PartyDO overflow coverage and previous 5/5 rig evidence. At launch, confirm that the fifth player enters another room when the first room fills. The game no longer tracks room names in analytics.
 
 ## C · Two PCs · PORT-03B
 
