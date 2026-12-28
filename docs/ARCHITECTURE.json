@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T01:37:27.636Z",
-    "commit": "94c00cca"
+    "at": "2026-12-28T01:37:52.261Z",
+    "commit": "fb0e8202"
   },
-  "source_digest": "5f1128a2",
+  "source_digest": "7aaec980",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1335,7 +1335,7 @@
           "High": 1,
           "Medium": 1,
           "Partial": 1,
-          "Low": 2
+          "Low": 1
         },
         "rows": [
           {
@@ -1354,12 +1354,6 @@
             "pri": "🟡 Partial",
             "item": "NET-PERF-1 — reconcile rewind-replay cost",
             "notes": "Caps shipped; residual if retest still rubber-bands.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "NET-PERF-3 — p2p per-message buffer copy",
-            "notes": "Only batch if F8 shows alloc pressure after NET-PERF-1.",
             "ship1": null
           },
           {

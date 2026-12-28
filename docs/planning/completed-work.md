@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+**NET-PERF-3** — The DataChannel already requests ArrayBuffer delivery. A regression check now verifies the received buffer reaches snapshot dispatch unchanged. The fallback still copies only the bytes inside a typed array view, excluding padding on either side. Both snapshots reached the state buffer. All 72 focused checks passed. Network behavior is unchanged.
+
 **DUAL-1** — Production uses standard Rapier even when a saved preference or query requests SIMD. Replays now identify the actual production build. Development keeps the explicit SIMD option. Removed the redundant per-seat theme resolver and checked that old customization data survives loading and drops the obsolete theme field on the next save. Updated the graphics tier descriptions. Audio layering stays separate.
 
 - **DEPS-VITEST-1** — Migrated the Worker suite to Cloudflare’s replacement `@cloudflare/vitest-plugin` 1.13.2, which supports Vitest 5.1.2. Upgraded happy-dom to 21.0.4. All 117 Worker tests ran in workerd. The new animation API exposed three rejected promises on notice replacement and dismissal. Reward cleanup now handles intentional cancellation and still reports unexpected errors.

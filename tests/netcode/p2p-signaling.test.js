@@ -308,7 +308,7 @@ describe("DEEPSEC-1 signaling ACL + ICE cap", () => {
 });
 
 describe("non-host answers and opens the channel", () => {
-  it("client answers an incoming offer, wires ondatachannel, opens, and routes a binary snapshot", async () => {
+  it("client answers an offer and forwards snapshots by identity or within the received view bounds", async () => {
     const states = [];
     const sent = [];
     // Route the received binary through the REAL netcode dispatch into netStateBuffer.
@@ -334,15 +334,26 @@ describe("non-host answers and opens the channel", () => {
     pc.ondatachannel({ channel: dc });
     dc._open();                                              // ✓ DataChannel open
     expect(dc.readyState).toBe("open");
+    expect(dc.binaryType).toBe("arraybuffer");
 
     const buf = encodeHostStateSnapshot({ seq: 1, tHost: 1000, carts: cartSnap() });
     dc._receive(buf);                                        // ✓ binary snapshot flows
 
     expect(states).toHaveLength(1);
     expect(states[0].connId).toBe("hostA");
-    expect(states[0].data).toBeInstanceOf(ArrayBuffer);
+    expect(states[0].data).toBe(buf);                         // NET-PERF-3: no per-frame copy
     expect(hooks.getBufferLength()).toBe(1);                 // ✓ netStateBuffer fills
-    expect(hooks.getBufferLength()).toBeGreaterThan(0);
+
+    // Some runtimes deliver a view despite binaryType. Exclude both padding regions.
+    const next = encodeHostStateSnapshot({ seq: 2, tHost: 1025, carts: cartSnap() });
+    const padded = new Uint8Array(next.byteLength + 7).fill(0xff);
+    padded.set(new Uint8Array(next), 3);
+    dc._receive(padded.subarray(3, 3 + next.byteLength));
+
+    expect(states).toHaveLength(2);
+    expect(states[1].data).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(states[1].data)).toEqual(new Uint8Array(next));
+    expect(hooks.getBufferLength()).toBe(2);
   });
 
   it("drops oversized DataChannel frames before they reach onState/JSON.parse", async () => {
