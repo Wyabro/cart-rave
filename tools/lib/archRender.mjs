@@ -187,18 +187,23 @@ export function assembleManifestBody(sources) {
  * Assemble the full committed manifest object: body + digest-exempt `generated` header +
  * embedded `source_digest`.
  * @param {string} cwd
- * @param {{ generatedBy?: string, at?: string, commit?: string | null }} [meta]
+ * @param {{
+ *   generatedBy?: string,
+ *   at?: string,
+ *   commit?: string | null,
+ *   expansion?: Awaited<ReturnType<typeof expandSystems>>,
+ * }} [meta]
  * @returns {Promise<Record<string, any>>}
  */
 export async function buildArchManifest(cwd, meta = {}) {
-  const [statusMd, agentsMd, backlogMd, ship1Md, projectStateMd] = await Promise.all([
+  const [statusMd, agentsMd, backlogMd, ship1Md, projectStateMd, expansion] = await Promise.all([
     readDoc(cwd, "docs/STATUS.md"),
     readDoc(cwd, "AGENTS.md"),
     readDoc(cwd, "docs/planning/BACKLOG.md"),
     readDoc(cwd, "docs/planning/SHIP-1.md"),
     readDoc(cwd, "docs/planning/project-state.md"),
+    meta.expansion ? Promise.resolve(meta.expansion) : expandSystems(cwd, SYSTEMS),
   ]);
-  const expansion = await expandSystems(cwd, SYSTEMS);
   const body = assembleManifestBody({ expansion, statusMd, agentsMd, backlogMd, ship1Md, projectStateMd });
   const source_digest = archSourceDigest(body);
   return {

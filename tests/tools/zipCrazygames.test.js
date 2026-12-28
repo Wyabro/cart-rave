@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { describe, it, expect, afterEach } from "vitest";
 import {
   EXCLUDE_NAMES,
@@ -11,6 +12,33 @@ import {
   listZipEntryNames,
   zipCrazyGames,
 } from "../../scripts/zip-crazygames.mjs";
+
+/**
+ * Extract all entries from a PKZIP archive in-process to verify local headers,
+ * compression methods (STORE / DEFLATE), and byte-identical payloads.
+ * @param {Buffer} buf
+ * @returns {Map<string, Buffer>}
+ */
+function extractZipInProcess(buf) {
+  /** @type {Map<string, Buffer>} */
+  const out = new Map();
+  let offset = 0;
+  while (offset + 30 <= buf.length && buf.readUInt32LE(offset) === 0x04034b50) {
+    const method = buf.readUInt16LE(offset + 8);
+    const compressedSize = buf.readUInt32LE(offset + 18);
+    const uncompressedSize = buf.readUInt32LE(offset + 22);
+    const nameLen = buf.readUInt16LE(offset + 26);
+    const extraLen = buf.readUInt16LE(offset + 28);
+    const name = buf.subarray(offset + 30, offset + 30 + nameLen).toString("utf8");
+    const dataStart = offset + 30 + nameLen + extraLen;
+    const raw = buf.subarray(dataStart, dataStart + compressedSize);
+    const payload = method === 8 ? inflateRawSync(raw) : raw;
+    expect(payload.length).toBe(uncompressedSize);
+    out.set(name, payload);
+    offset = dataStart + compressedSize;
+  }
+  return out;
+}
 
 /** @type {string[]} */
 const temps = [];
@@ -57,8 +85,9 @@ describe("CG-ZIP-1 — CrazyGames zip", () => {
       expect(result.files).not.toContain(name);
     }
 
+    const zipBytes = readFileSync(outPath);
     const entries = listZipEntryNames(outPath);
-    expect(readFileSync(outPath).subarray(0, 4)).toEqual(Buffer.from("PK\x03\x04"));
+    expect(zipBytes.subarray(0, 4)).toEqual(Buffer.from("PK\x03\x04"));
     expect(entries.some((e) => e === "index.html" || e === "./index.html")).toBe(true);
     expect(entries.some((e) => e === "assets/index-test.js" || e === "./assets/index-test.js")).toBe(true);
     expect(entries.some((e) => /(^|\/)dist\/index\.html$/.test(e))).toBe(false);
@@ -66,6 +95,32 @@ describe("CG-ZIP-1 — CrazyGames zip", () => {
       expect(entries.some((e) => e === name || e.endsWith(`/${name}`))).toBe(false);
     }
     expect(entries.some((e) => /crazygames|crazysdk/i.test(e))).toBe(false);
+
+    const extracted = extractZipInProcess(zipBytes);
+    expect(extracted.get("index.html")?.toString("utf8")).toBe("<!doctype html><title>Cart Clash</title>\n");
+    expect(extracted.get("assets/index-test.js")?.toString("utf8")).toBe("export {}\n");
+  });
+
+  it("round-trips compressible, empty, and UTF-8 entries cleanly", async () => {
+    const srcDir = await makeFixture();
+    const bigPayload = "cart-clash-mesh-data;".repeat(200);
+    await writeFile(join(srcDir, "assets", "big-bundle.js"), bigPayload, "utf8");
+    await writeFile(join(srcDir, "assets", "empty.txt"), "", "utf8");
+    await writeFile(join(srcDir, "assets", "café.txt"), "neon\n", "utf8");
+
+    const outPath = join(srcDir, "out.zip");
+    const result = await zipCrazyGames({ srcDir, outPath });
+    expect(result.bytes).toBeLessThan(bigPayload.length); // DEFLATE actually compressed it
+
+    const entries = listZipEntryNames(outPath);
+    expect(entries).toContain("assets/big-bundle.js");
+    expect(entries).toContain("assets/empty.txt");
+    expect(entries).toContain("assets/café.txt");
+
+    const extracted = extractZipInProcess(readFileSync(outPath));
+    expect(extracted.get("assets/big-bundle.js")?.toString("utf8")).toBe(bigPayload);
+    expect(extracted.get("assets/empty.txt")?.length).toBe(0);
+    expect(extracted.get("assets/café.txt")?.toString("utf8")).toBe("neon\n");
   });
 
   it("refuses a CrazyGames SDK filename in the tree", async () => {

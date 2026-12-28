@@ -25,6 +25,12 @@ const cwd = process.cwd();
 
 vi.mock("node:child_process", { spy: true });
 
+/** Lazily memoized live tree expansion for read-only assertions against `cwd`. */
+let liveExpansionPromise;
+function getLiveExpansion() {
+  return (liveExpansionPromise ??= expandSystems(cwd, SYSTEMS));
+}
+
 /** Build a throwaway src/ party/ shared/ tree and return its root; cleaned up in afterAll. */
 const tmpRoots = [];
 function scratchTree(files) {
@@ -121,7 +127,7 @@ describe("expandSystems resolver", () => {
 
 describe("live taxonomy covers the whole tree (the liveness guarantee)", () => {
   it("every real src/ party/ shared/ file is claimed exactly once", async () => {
-    const r = await expandSystems(cwd, SYSTEMS);
+    const r = await getLiveExpansion();
     expect(r.unmapped).toEqual([]);
     expect(r.missing).toEqual([]);
     expect(r.duplicates).toEqual([]);
@@ -154,7 +160,8 @@ describe("buildArchModel combines coverage + stats", () => {
     vi.mocked(execFileSync).mockReturnValueOnce(Buffer.from([
       "a".repeat(40), "2\t1\tsrc/main.js", "1\t0\tsrc/config.js", "",
     ].join("\n")));
-    const model = await buildArchModel(cwd, SYSTEMS, { sinceDays: 7 });
+    const expansion = await getLiveExpansion();
+    const model = await buildArchModel(cwd, SYSTEMS, { sinceDays: 7, expansion });
     expect(execFileSync).toHaveBeenCalledWith("git", [
       "log", "--since=7.days", "--numstat", "--pretty=format:%H", "--", "src", "party", "shared",
     ], expect.objectContaining({ cwd }));
@@ -180,15 +187,35 @@ describe("stat collectors degrade gracefully", () => {
 
   it("collectChurn returns null when git has no history for the path (never throws)", () => {
     const root = scratchTree({ "src/x.js": null });
-    // A fresh temp dir is not a git repo → git fails → null, not a throw.
+    // Simulate git exiting non-zero on a non-repo path without spawning git.exe under QA load.
+    vi.mocked(execFileSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error("fatal: not a git repository"), { status: 128 });
+    });
     expect(collectChurn(root, { sinceDays: 30 })).toBeNull();
+    expect(execFileSync).toHaveBeenCalledWith("git", [
+      "log", "--since=30.days", "--numstat", "--pretty=format:%H", "--", "src", "party", "shared",
+    ], expect.objectContaining({ cwd: root }));
   });
 });
 
 describe("manifest digest determinism", () => {
+  // Build the real end-to-end manifest once (including its own tree walk) and share the
+  // immutable snapshot across the determinism/mutation/no-stats checks.
+  let manifestAPromise;
+  function getManifestA() {
+    return (manifestAPromise ??= buildArchManifest(cwd, {
+      at: "2020-01-01T00:00:00.000Z",
+      commit: "aaaaaaa",
+    }));
+  }
+
   it("two builds of the same tree/docs yield the same source_digest", async () => {
-    const a = await buildArchManifest(cwd, { at: "2020-01-01T00:00:00.000Z", commit: "aaaaaaa" });
-    const b = await buildArchManifest(cwd, { at: "2026-07-21T00:00:00.000Z", commit: "bbbbbbb" });
+    const [a, expansion] = await Promise.all([getManifestA(), getLiveExpansion()]);
+    const b = await buildArchManifest(cwd, {
+      at: "2026-07-21T00:00:00.000Z",
+      commit: "bbbbbbb",
+      expansion,
+    });
     // Different generated headers, identical structural digest → `generated` is excluded.
     expect(a.generated.commit).not.toBe(b.generated.commit);
     expect(a.source_digest).toBe(b.source_digest);
@@ -196,7 +223,7 @@ describe("manifest digest determinism", () => {
   });
 
   it("a taxonomy change flips the digest", async () => {
-    const a = await buildArchManifest(cwd, {});
+    const a = await getManifestA();
     const bodyA = { ...a };
     delete bodyA.generated;
     delete bodyA.source_digest;
@@ -206,7 +233,7 @@ describe("manifest digest determinism", () => {
   });
 
   it("line counts and churn never enter the manifest or its digest", async () => {
-    const m = await buildArchManifest(cwd, {});
+    const m = await getManifestA();
     const text = JSON.stringify(m);
     for (const forbidden of ["linesChanged", "lineCount", '"churn"', '"adds"', '"dels"', "hotFiles"]) {
       expect(text).not.toContain(forbidden);
@@ -322,11 +349,19 @@ describe("control-flow.md symbol anchors resolve", () => {
     expect(anchors.length).toBeGreaterThan(15);
 
     const broken = [];
+    /** @type {Map<string, string | null>} */
+    const fileCache = new Map();
     for (const { symbol, target } of anchors) {
-      let body;
-      try {
-        body = readFileSync(new URL(target, repoRoot), "utf8");
-      } catch {
+      let body = fileCache.get(target);
+      if (body === undefined) {
+        try {
+          body = readFileSync(new URL(target, repoRoot), "utf8");
+        } catch {
+          body = null;
+        }
+        fileCache.set(target, body);
+      }
+      if (body === null) {
         broken.push(`${target} — file does not exist (anchor \`${symbol}\`)`);
         continue;
       }
