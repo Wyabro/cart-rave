@@ -61,7 +61,7 @@ npm run test:party-do    # Workers pool only — CartRaveServer WebSocket smoke 
 ```
 
 `vitest.config.js` defines two projects: **unit** (Node / happy-dom under `tests/`, excluding
-`tests/party-do/`) and **party-do** (`vitest.party.config.js` + `@cloudflare/vitest-pool-workers`).
+`tests/party-do/`) and **party-do** (`vitest.party.config.js` + `@cloudflare/vitest-plugin`).
 `prepare:party-do` ensures a minimal `dist/index.html` so wrangler ASSETS boots; party WS routes
 never fetch ASSETS.
 

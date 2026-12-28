@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T01:29:30.944Z",
-    "commit": "77828bd9"
+    "at": "2026-12-28T01:36:11.402Z",
+    "commit": "eb40f5f3"
   },
-  "source_digest": "9b135b00",
+  "source_digest": "93346bfc",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1515,7 +1515,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 1,
-          "Low": 3
+          "Low": 2
         },
         "rows": [
           {
@@ -1530,13 +1530,6 @@
             "id": "DUAL-1",
             "item": "Delete leftover dual-era paths",
             "notes": "",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "DEPS-VITEST-1",
-            "item": "Upgrade `vitest` `4.1.10` → `5.1.2`, `@cloudflare/vitest-pool-workers` `0.21.2` → `0.23.0`, `happy-dom` `20.11.2` → `21.0.4`",
-            "notes": "**Lane: Critical — BLOCKED UPSTREAM (verified 12-08).** `@cloudflare/vitest-pool-workers@0.23.0` (latest) still declares `peerDependencies: { vitest: \"^4.1.0\", \"@vitest/runner\": \"^4.1.0\", \"@vitest/snapshot\": \"^4.1.0\" }`, so `vitest@5.1.2` is not yet peer-compatible with the `party-do` test runner. Revisit once `@cloudflare/vitest-pool-workers` publishes Vitest v5 support.",
             "ship1": null
           },
           {

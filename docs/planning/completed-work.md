@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+- **DEPS-VITEST-1** — Migrated the Worker suite to Cloudflare’s replacement `@cloudflare/vitest-plugin` 1.13.2, which supports Vitest 5.1.2. Upgraded happy-dom to 21.0.4. All 117 Worker tests ran in workerd. The new animation API exposed three rejected promises on notice replacement and dismissal. Reward cleanup now handles intentional cancellation and still reports unexpected errors.
+
 - **TOOL-1** — Removed the project-wide npm peer dependency bypass. PartyServer and Wrangler now share Workers types `5.20261223.1`. A clean `npm ci --strict-peer-deps` and typecheck passed without changing existing package versions. The agent entry points already defer to AGENTS.md. The old development command stays available until BRAND-1.
 
 - **MOTION-A11Y-1** — The system motion preference now stops optional crowd, podium, victory particle and preview movement. Tests cover live switches, normal playback, manual camera input and results timing.
