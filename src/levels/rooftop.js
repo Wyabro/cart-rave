@@ -41,7 +41,8 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
     Object.freeze({ x: 0, z: 0, width: ARM_HALF_LENGTH * 2, depth: ARM_HALF_LENGTH * 2 }),
   ]),
   acLaunchers: Object.freeze([
-    Object.freeze({ id: "center-fan", kind: "fan", x: 0, z: 0, halfWidth: 5.5, surfaceY: 0, verticalSpeed: 26 }),
+    // With drag, 57 m/s gives about 3.7 s aloft (twice the original 1.85 s).
+    Object.freeze({ id: "center-fan", kind: "fan", x: 0, z: 0, halfWidth: 5.5, surfaceY: 0, verticalSpeed: 57 }),
   ]),
 });
 
@@ -52,6 +53,7 @@ function onRoof(x, z) {
 export function getNightShiftBlockoutHazards() {
   return {
     isSquareArena: true,
+    hasSpawnBooths: true,
     arenaHalf: ARM_HALF_LENGTH,
     squareHoles: [],
     boxKeepOuts: [],
@@ -95,43 +97,6 @@ function disposeMaterial(material) {
     return;
   }
   material?.dispose?.();
-}
-
-/**
- * @param {THREE.Group} root
- * @param {import("@dimforge/rapier3d").World | null} world
- * @param {{ id?: string, x: number, y: number, z: number, width: number, height: number,
- *   depth: number, yaw?: number, topColliderInset?: number }} spec
- * @param {THREE.Material | THREE.Material[]} material One material, or the six BoxGeometry groups.
- * @param {THREE.BufferGeometry[]} ownedGeometries
- * @param {THREE.Material[]} ownedMaterials
- * @param {any[]} bodies
- * @param {number[]} handles
- * @param {{ friction: number, restitution: number, frictionCombineRule?: number | null,
- *   restitutionCombineRule?: number | null }} surface
- */
-function addBox(
-  root, world, spec, material, ownedGeometries, ownedMaterials, bodies, handles, surface,
-) {
-  const geometry = new THREE.BoxGeometry(spec.width, spec.height, spec.depth);
-  // * The parameter accepts one material or the six BoxGeometry groups; the Mesh type stays
-  // * single-material so downstream consumers (tests) keep their contract.
-  const mesh = new THREE.Mesh(geometry, /** @type {THREE.Material} */ (material));
-  mesh.position.set(spec.x, spec.y, spec.z);
-  mesh.rotation.y = spec.yaw ?? 0;
-  mesh.castShadow = false;
-  mesh.receiveShadow = true;
-  if (spec.y + spec.height / 2 <= FLOOR_TOP_Y) mesh.userData.belowNightDeck = true;
-  if (spec.id) mesh.name = `night-shift-prop-${spec.id}`;
-  root.add(mesh);
-  ownedGeometries.push(geometry);
-  // * A material array carries one entry per box face; each has to be owned for disposal.
-  for (const entry of Array.isArray(material) ? material : [material]) {
-    if (!ownedMaterials.includes(entry)) ownedMaterials.push(entry);
-  }
-
-  if (world) addBoxCollider(world, spec, bodies, handles, surface);
-  return mesh;
 }
 
 function addBoxCollider(world, spec, bodies, handles, surface) {
@@ -262,7 +227,6 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
   const materialBundle = createNightShiftMaterialBundle(options.webgl, options.detailedDeck);
   const {
     roof: roofMaterial,
-    highRoof: highRoofMaterial,
     spawnPlatform: spawnPlatformMaterial,
     fascia: slabSideMaterial,
   } = materialBundle.materials;
@@ -352,32 +316,23 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
     root.add(batch);
   }
 
-  for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs) {
-    // * NIGHT-SHIFT-SLAB-EDGE-1: BoxGeometry group order is +X, -X, +Y, -Y, +Z, -Z. Only the top
-    // * face can use the 72 m plan bake; the four 72 x 0.6 m sides and the underside get the tiled
-    // * roof surface, which is the band a player looks along with a cart on the lip.
-    const slab = addBox(root, world, {
-      ...roof,
-      y: FLOOR_TOP_Y - FLOOR_THICKNESS / 2,
-      height: FLOOR_THICKNESS,
-    }, [
-      slabSideMaterial, slabSideMaterial, roofMaterial, slabSideMaterial,
-      slabSideMaterial, slabSideMaterial,
-    ], ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
-    // Draw the five identical fascia groups together. Move the top face
-    // behind them without changing its UVs, winding or material slot.
-    const geometry = slab.geometry;
-    const index = geometry.getIndex().array;
-    const top = index.slice(12, 18);
-    index.copyWithin(12, 18);
-    index.set(top, 30);
-    geometry.clearGroups();
-    geometry.addGroup(0, 30, 0);
-    geometry.addGroup(30, 6, 2);
-  }
+  // The slab supplies only the four sides and underside. The entire
+  // riding surface, including both banks, uses one world-space UV layout.
+  const [roof] = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs;
+  const slabGeometry = new THREE.BoxGeometry(roof.width, FLOOR_THICKNESS, roof.depth);
+  slabGeometry.index.array.copyWithin(12, 18);
+  slabGeometry.setDrawRange(0, 30);
+  slabGeometry.clearGroups();
+  const slab = new THREE.Mesh(slabGeometry, slabSideMaterial);
+  slab.name = "night-shift-slab";
+  slab.position.y = -FLOOR_THICKNESS / 2;
+  slab.userData.belowNightDeck = true;
+  slab.receiveShadow = true;
+  ownedGeometries.push(slabGeometry);
+  root.add(slab);
 
-  addNightShiftBanks(root, world, highRoofMaterial, materialBundle.materials.utility, materialBundle.materials.mastMetal, shadows,
-    ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
+  addNightShiftBanks(root, world, roofMaterial, materialBundle.materials.utility, materialBundle.materials.mastMetal, shadows,
+    ownedGeometries, ownedMaterials, bodies, recordColliderHandles, edgeColliderHandles, floorSurface, FLOOR_THICKNESS);
 
   addBoxBatch("night-shift-spawn-platforms", spawnPlatforms, spawnPlatformMaterial, recordColliderHandles, spawnDeckSurface);
 
@@ -480,12 +435,12 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
 
   return {
     applyQualityTier,
-    // Only the flat roof uses the plan-view bake.
+    // Flat and banked surfaces share the same plan-view bake.
     deckLightMaterials: () => [roofMaterial],
     recordMesh,
     recordCollider: null,
     recordColliderHandles,
-    pitWallColliderHandle: edgeColliderHandles[0] ?? null,
+    pitWallColliderHandle: edgeColliderHandles.at(-1) ?? null,
     boothColliderHandles: edgeColliderHandles,
     bollardColliderHandles,
     boothNeonMeshes: [],
@@ -499,7 +454,9 @@ function buildRooftop(scene, world, config, options = {}, rotor = null, equipmen
       ...getNightShiftBlockoutHazards(),
       applySurfaceMotion(cart, dt) {
         if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
-        shedFromDeckSide(cart.body, cart.body.translation(), ARM_HALF_LENGTH, dt);
+        const p = cart.body.translation();
+        const lipY = Math.abs(p.x) > ARM_HALF_LENGTH ? bankHeight(ARM_HALF_LENGTH, p.z) : 0;
+        shedFromDeckSide(cart.body, p, ARM_HALF_LENGTH, dt, lipY);
       },
     },
     nightShiftDiagnostics: cityArchitecture.diagnostics,

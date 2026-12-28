@@ -1,7 +1,7 @@
 // nightShiftVisuals.js — deterministic, visual-only architecture for Night Shift.
 
 import * as THREE from "three";
-import { createNightShiftFanVisual } from "./nightShiftFanVisual.js";
+import { createNightShiftFanVisual, GRILLE_SCALE_Y } from "./nightShiftFanVisual.js";
 import { facadeLayout } from "./nightShiftFacades.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -1148,7 +1148,7 @@ function addFanGuard(parts, fan) {
     const geometry = inner === 0
       ? new THREE.CircleGeometry(outer, 96)
       : new THREE.RingGeometry(inner, outer, 96);
-    geometry.rotateX(-Math.PI / 2).translate(fan.x, fan.surfaceY + height, fan.z);
+    geometry.rotateX(-Math.PI / 2).translate(fan.x, fan.surfaceY + height * GRILLE_SCALE_Y, fan.z);
     parts.push(colorGeometry(geometry, color));
   }
   band(0, radius, .036, 0x061020);
@@ -1165,7 +1165,7 @@ function addFanGuard(parts, fan) {
     const x = Math.cos(angle), z = -Math.sin(angle);
     const accent = i % 6 === 0;
     const panel = (r, y, length, width, color, skew = 0) =>
-      addPaintedBox(parts, length, .012, width, fan.x + r * x, fan.surfaceY + y,
+      addPaintedBox(parts, length, .012 * GRILLE_SCALE_Y, width, fan.x + r * x, fan.surfaceY + y * GRILLE_SCALE_Y,
         fan.z + r * z, color, angle + skew);
     // Alternating lock plates and diagonal yellow paint around the rim.
     if (accent) {

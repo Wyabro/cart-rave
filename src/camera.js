@@ -324,6 +324,15 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
   pos.y += s.height - cfg.baseDistance * s.pitch + 1.45 * s.lift;
   aim.copy(anchor).addScaledVector(forward, cfg.lookAhead).add(s.bias);
   aim.y += cfg.lookAtHeightOffset + cfg.lookAhead * s.pitch - 0.42 * s.lift;
+  // Above the Night Shift fan, keep the landing patch and the driver in
+  // frame together. Bank jumps and the corner spawns stay in normal chase.
+  if (context.arena === "rooftop" && anchor.y > 7) {
+    const high = smoothstep(anchor.y, 7, 33);
+    pos.addScaledVector(forward, high * (distance - 4.5));
+    pos.y += high * 6;
+    aim.addScaledVector(forward, high * (1.4 - cfg.lookAhead));
+    aim.y -= high * 1.2;
+  }
   // Keep the ordinary chase boom above the deck until the fall shot takes over.
   if ((airborne || s.falling) && Number.isFinite(context.floorY)) {
     pos.y = Math.max(pos.y, context.floorY + 2.6);

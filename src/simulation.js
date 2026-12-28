@@ -626,6 +626,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
   // A sideways fan launch would otherwise lose its ram speed to tire grip
   // in midair. Measure clearance so the banks still have normal traction.
   const aboveRoof = _levelAcLaunchers && pos.y > 0.55
+    && !isOnSpawnBooth(pos)
     && pos.y - (_sampleDriveSurface?.(pos.x, pos.z).y ?? 0) > (linvel.y > 12 ? 0.55 : 1.25);
   const groundBlend = !aboveRoof && pos.y > CONFIG.fall.yThreshold
     ? THREE.MathUtils.smoothstep(vertVel, 1.5, 2.5)
@@ -1783,7 +1784,7 @@ function applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) {
   if (distance > 0 && distance < radius) {
     // Roof friction alone resists about 23 m/s², with lateral tire grip
     // on top. Both phases can move an idle cart but throttle can escape.
-    const accel = phase === "warning" ? 49 : 36;
+    const accel = phase === "warning" ? 98 : 72;
     const scale = mass * dt * accel * Math.min(1, radius - distance) / Math.max(1, distance);
     _impulse.x = dx * scale;
     _impulse.y = 0;
@@ -1814,6 +1815,12 @@ export function getRampTravelVelocityY(pos, velocity) {
         const dz = velocity.z * halfSpan;
         const ahead = _sampleDriveSurface(pos.x + dx, pos.z + dz);
         const behind = _sampleDriveSurface(pos.x - dx, pos.z - dz);
+        // The sample beyond a bank's lip describes the void. Use the
+        // remaining half-meter of road instead of treating it as a cliff.
+        if (_squareArenaHazards) {
+          if (!ahead.onCap) return behind.onCap ? (surface.y - behind.y) * 2 * speed : 0;
+          if (!behind.onCap) return (ahead.y - surface.y) * 2 * speed;
+        }
         return (ahead.y - behind.y) * speed;
       }
     }
@@ -1856,6 +1863,7 @@ export function classifyLevelKillZone(p) {
  *   getSurfaceVelocity?: NonNullable<typeof _getSurfaceVelocity>,
  *   resolveCliffContact?: NonNullable<typeof _resolveCliffContact>,
  *   handleEnvironmentContact?: NonNullable<typeof _handleEnvironmentContact>,
+ *   hasSpawnBooths?: boolean,
  *   isHighGround?: (x: number, z: number) => boolean,
  *   boxKeepOuts?: readonly {
  *     x: number, z: number, hx: number, hz: number,
@@ -2931,10 +2939,26 @@ export function runFixedPhysicsStep({
     if (isHost && roundNowMs != null && round.startedAtMs > 0) {
       const elapsed = roundNowMs - round.startedAtMs;
       const phase = getFanPhase(elapsed);
+      // A full flight outlasts the normal three-second hit window. Carry
+      // only the launch hit across that flight and drop it on a safe return.
+      for (const cart of allCarts || []) {
+        const hit = cart?.fanLaunchHit;
+        if (!hit || !cart.body) continue;
+        const p = cart.body.translation();
+        if (p.y > 4.5 || cart.body.linvel().y > 0) continue;
+        cart.fanLaunchHit = null;
+        if (cart.respawnAtMs == null && Math.max(Math.abs(p.x), Math.abs(p.z)) > (_squareArenaHazards?.arenaHalf ?? Infinity)
+          && GameState.getLastHitBy().get(cart.slotIndex) === hit) {
+          GameState.recordHit(cart.slotIndex, hit.attackerSlotIndex, hit.wasCritical, hit.impactSpeed, hit.fromPodium);
+        }
+      }
       if (phase !== "idle") {
         const cycleStartMs = round.startedAtMs + Math.floor(elapsed / FAN_PERIOD_MS) * FAN_PERIOD_MS;
         for (const cart of allCarts || []) {
           if (applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) && !callbacks?.isReconcileReplay) {
+            const hit = GameState.getLastHitBy().get(cart.slotIndex);
+            cart.fanLaunchHit = hit && roundNowMs >= hit.timestamp && roundNowMs - hit.timestamp <= CONFIG.scoring.hitWindowMs
+              ? hit : null;
             callbacks?.onAcLauncherFired?.(fan.id, cart);
           }
         }

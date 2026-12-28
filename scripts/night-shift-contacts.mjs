@@ -101,6 +101,7 @@ function install(ctx, game, flow, physics, entities) {
     if (p.y < -2) row.entry ??= t;
     if (c.respawnAtMs != null) row.ko ??= t;
     else if (row.ko != null) row.back ??= t;
+    if (row.peak > 9 && p.y < .5 && v.y < 1) row.returnMs ??= t;
     if (row.ko == null) {
       row.peak = Math.max(row.peak, +p.y.toFixed(2));
       if (test.drive && row.peak > 4 && Math.abs(v.y) < 1 && p.y < 3.9 && !row.land)
@@ -116,7 +117,7 @@ function install(ctx, game, flow, physics, entities) {
     try {
       for (const s of list) {
         go(s);
-        for (let i = 0; i < (s.speed ? 330 : 310); i++) {
+        for (let i = 0; i < (s.speed ? 420 : 500); i++) {
           now += dt * 1000;
           ctx.loopState.accumulator = dt;
           physics(ctx.loopState, deps, { now, dt });
@@ -194,7 +195,7 @@ try {
           assert.equal(row.score, 2, row.id);
           if (s.elapsed) {
             assert.deepEqual(row.fires, ["center-fan"]);
-            assert.ok(row.peak > 9 && row.hit < row.edge && row.edge < row.entry, row.id);
+            assert.ok(row.peak > 30 && row.hit < row.edge && row.edge < row.entry, row.id);
           } else assert.ok(row.ko - row.entry >= 650 && row.ko - row.entry <= 750, row.id);
           assert.ok(row.back - row.ko >= 999 && row.back - row.ko <= 1018, row.id);
         }
@@ -209,6 +210,7 @@ try {
           }
         }
       } else {
+        if (row.id === "launch") assert.ok(Math.abs(row.returnMs - 3700) <= 100, row.id);
         assert.equal(row.fires.length, ["launch","pull"].includes(row.id) ? 1 : 0, row.id);
         assert.ok(row.ko == null, row.id);
       }

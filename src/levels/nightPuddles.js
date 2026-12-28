@@ -1,10 +1,11 @@
 import { Vector3, Vector4 } from "three";
+import { bankHeight } from "./nightShiftBanks.js";
 
 // The flat mirror uses (world X, -world Z). Six paired wheel contacts and a
 // longer-lived touchdown per side. Store radius and amplitude in metres and
 // relative slope so a paused or empty mirror needs no running shader clock.
 const TRACKS = 12;
-export function nightPuddles(roofMap) {
+export function nightPuddles(roofMap, fan) {
   const waves = Array.from({ length: TRACKS + 2 }, () => new Vector4(0, 0, 0, 0));
   const bounds = new Vector4();
   const born = new Float64Array(waves.length);
@@ -31,9 +32,11 @@ export function nightPuddles(roofMap) {
     const { data, width, height } = roofMap.image;
     for (let i = 0; i < count; i++) {
       wheel.copy(hubs[i]).applyQuaternion(cart.mesh.quaternion).add(cart.mesh.position);
-      // rearContacts offsets floor contacts by 3.5 cm. Skip raised stages,
-      // ramps, and dry contact points even when a puddle is nearby.
+      // rearContacts offsets floor contacts by 3.5 cm. A shallow bank toe
+      // can fall within the height tolerance, even outside the mirror.
       if (Math.abs(wheel.y - .035) > .01 || Math.max(Math.abs(wheel.x), Math.abs(wheel.z)) >= 35.9) continue;
+      if (bankHeight(wheel.x, wheel.z) > 0 ||
+          (wheel.x - fan.x) ** 2 + (wheel.z - fan.z) ** 2 <= fan.halfWidth ** 2) continue;
       const u = Math.floor((wheel.x / 72 + .5) * width);
       const v = Math.floor((.5 - wheel.z / 72) * height);
       const damp = data[(v * width + u) * 4] / 255;

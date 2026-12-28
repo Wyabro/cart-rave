@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as GameState from "../../src/stores/gameStore.js";
+import { NIGHT_SHIFT_BLOCKOUT_LAYOUT } from "../../src/levels/rooftop.js";
 import { FAN_PERIOD_MS, getFanPhase } from "../../src/physics/nightShiftFan.js";
 import {
   isOnPodiumHighGround,
@@ -33,7 +34,7 @@ function makeCart(x, z, velocity = { x: 0, y: 0, z: 0 }) {
 }
 
 const start = 1_700_000_000_000;
-const fan = { id: "center-fan", kind: "fan", x: 0, z: 0, halfWidth: 5.5, surfaceY: 0, verticalSpeed: 26 };
+const [fan] = NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers;
 
 function step(cart, elapsedMs, { isHost = true, callbacks, local = false, dt = 1 / 60 } = {}) {
   runFixedPhysicsStep({
@@ -78,13 +79,13 @@ describe("Night Shift center fan", () => {
     expect(cart.velocity.x).toBe(0);
     step(cart, 11000);
     const pull = { ...cart.velocity };
-    expect(pull.x).toBeLessThan(0);
+    expect(pull.x).toBeCloseTo(-72 * .6 / 60);
     expect(pull.z).toBeCloseTo(-pull.x * 4 / 3);
     expect(pull.y).toBe(0);
     step(cart, 11001, { dt: 1 / 120 });
     expect(cart.velocity.x).toBeCloseTo(1.5 * pull.x);
     step(cart, 12500);
-    expect(cart.velocity.x).toBeLessThan(2.5 * pull.x);
+    expect(cart.velocity.x).toBeCloseTo(1.5 * pull.x - 98 * .6 / 60);
     const outside = makeCart(8, 7);
     step(outside, 13000);
     expect(outside.body.applyImpulse).not.toHaveBeenCalled();
@@ -99,7 +100,7 @@ describe("Night Shift center fan", () => {
     const center = makeCart(0, 0);
     step(center, 13000);
     step(center, 13500);
-    expect(center.velocity).toEqual({ x: 0, y: 26, z: 0 });
+    expect(center.velocity).toEqual({ x: 0, y: fan.verticalSpeed, z: 0 });
   });
 
   it("preserves the same-step ram, attacker credit and sideways velocity through the apex", () => {
@@ -109,7 +110,7 @@ describe("Night Shift center fan", () => {
     const hit = GameState.getLastHitBy().get(0);
     expect(hit).toBeDefined();
     step(cart, 13500);
-    expect(cart.velocity).toEqual({ x: 34, y: 26, z: -3 });
+    expect(cart.velocity).toEqual({ x: 34, y: fan.verticalSpeed, z: -3 });
     // The very next step is still less than a metre above the roof.
     cart.position.y = 0.8;
     step(cart, 13517, { local: true });
@@ -119,6 +120,32 @@ describe("Night Shift center fan", () => {
     step(cart, 14300, { local: true });
     expect(cart.velocity.x).toBeCloseTo(34);
     expect(GameState.getLastHitBy().get(0)).toEqual(hit);
+  });
+
+  it.each(["land", "new hit", "fall"])("keeps the original ram only for a direct flight off the roof (%s)", outcome => {
+    const cart = makeCart(0, 0);
+    const clock = vi.spyOn(performance, "now");
+    try {
+      const now = start + 13500 - performance.timeOrigin;
+      clock.mockReturnValue(now - 50);
+      GameState.recordHit(0, 2, true, 24, true);
+      const original = GameState.getLastHitBy().get(0);
+      step(cart, 13500);
+      expect(cart.fanLaunchHit).toBe(original);
+      clock.mockReturnValue(now + 3500);
+      if (outcome === "new hit") GameState.recordHit(0, 3, false, 9);
+      cart.position.x = outcome === "land" ? 30 : 40;
+      cart.position.y = 4;
+      cart.velocity.y = -30;
+      step(cart, 17000);
+      expect(cart.fanLaunchHit).toBeNull();
+      const credit = GameState.getLastHitBy().get(0);
+      if (outcome === "fall") expect(credit).toEqual({ ...original, timestamp: start + 17000 });
+      if (outcome === "land") expect(credit).toBe(original);
+      if (outcome === "new hit") expect(credit.attackerSlotIndex).toBe(3);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("fires once per blast, even on re-entry, and rearms with no exit next cycle", () => {
@@ -146,7 +173,7 @@ describe("Night Shift center fan", () => {
     step(guest, 13500, opts);
     expect(guest.velocity).toEqual({ x: 0, y: 0, z: 0 });
     expect(onAcLauncherFired).not.toHaveBeenCalled();
-    guest.velocity.y = 22;
+    guest.velocity.y = fan.verticalSpeed - 5;
     step(guest, 13600, opts);
     step(guest, 13700, opts);
     expect(onAcLauncherFired).toHaveBeenCalledTimes(1);

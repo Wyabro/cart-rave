@@ -5,6 +5,7 @@ import { NIGHT_SHIFT_FASCIA } from "./nightShiftVisuals.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 import { shaderTrial } from "../graphics/shaderTrial.js";
 import { nightPuddles } from "./nightPuddles.js";
+import { NIGHT_BANK_TOE } from "./nightShiftBanks.js";
 import { getWebGpuTsl } from "../scene.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { QUALITY_KNOBS } from "../utils/qualityTiers.js";
@@ -70,10 +71,25 @@ function nightMirrorPass(root, carts) {
 function wetDeck(tsl, root, roofMap, carts, fan, puddles) {
   const pass = nightMirrorPass(root, carts);
   const margin = puddles ? .034 : .020;
-  // The banks rise above the mirror. Cut around the flush intake to keep its grille dry.
+  // The 14 mm mirror offset would cross the first 82 cm of the banks.
+  // Follow their curved toes, leaving slope highlights to the roof material.
   const edge = 35.9;
   const roof = new T.Shape();
-  roof.moveTo(-edge, -edge).lineTo(-edge, edge).lineTo(edge, edge).lineTo(edge, -edge).closePath();
+  const { x, z, radius } = NIGHT_BANK_TOE;
+  const bank = new T.Vector3(x, z, radius);
+  const quarter = Math.PI / 2;
+  roof.moveTo(-edge, -edge)
+    .lineTo(-edge, -z - radius)
+    .absarc(-x, -z, radius, -quarter, 0, false)
+    .absarc(-x, z, radius, 0, quarter, false)
+    .lineTo(-edge, z + radius)
+    .lineTo(-edge, edge)
+    .lineTo(edge, edge)
+    .lineTo(edge, z + radius)
+    .absarc(x, z, radius, quarter, Math.PI, false)
+    .absarc(x, -z, radius, Math.PI, 3 * quarter, false)
+    .lineTo(edge, -z - radius)
+    .lineTo(edge, -edge).closePath();
   // Local Y maps to world -Z after the horizontal rotation.
   const intake = new T.Vector3(fan.x, -fan.z, fan.halfWidth);
   const hole = new T.Path();
@@ -81,17 +97,17 @@ function wetDeck(tsl, root, roofMap, carts, fan, puddles) {
   roof.holes.push(hole);
   const geometry = new T.ShapeGeometry(roof, 32);
   if (tsl) {
-    const mirror = tsl.createNightDeck(geometry, pass, roofMap, intake, puddles);
+    const mirror = tsl.createNightDeck(geometry, pass, roofMap, intake, bank, puddles);
     return limitMirrorRows(mirror, camera => mirror.getRenderTarget(camera), true, margin);
   }
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
-    uniforms: { ...base.uniforms, intake: { value: intake } },
+    uniforms: { ...base.uniforms, intake: { value: intake }, bank: { value: bank } },
     vertexShader:base.vertexShader.replace("void main()", "varying vec2 deck; void main()")
       .replace("vUv = textureMatrix", "deck = position.xy; vUv = textureMatrix"),
     fragmentShader:base.fragmentShader.replace("void main()",`
       varying vec2 deck;
-      uniform vec3 intake;
+      uniform vec3 intake, bank;
       uniform sampler2D roofMap;
       ${puddles ? `uniform vec4 wakeBounds, waves[${puddles.waves.length}];` : ""}
       void main()`).replace("vec4 base = texture2DProj( tDiffuse, vUv );",`
@@ -122,7 +138,8 @@ function wetDeck(tsl, root, roofMap, carts, fan, puddles) {
         ${puddles ? "reflected+=vec3(.09,.24,.38)*min(crest,1.)*wet;" : ""}
         float mask=(.21+.56*pool+.38*clarity)*(.68+.32*grain);
         float rim=distance(deck,intake.xy)-intake.z;
-        mask*=smoothstep(.03,1.8,rim);
+        float toe=length(max(vec2(bank.x-abs(deck.x),abs(deck.y)-bank.y),0.))-bank.z;
+        mask*=smoothstep(.03,1.8,rim)*smoothstep(0.,.75,toe);
       `).replace("vec4( blendOverlay( base.rgb, color ), 1.0 )","vec4(min(reflected,vec3(1.6)) * vec3(.68,.78,.93) * mask, 1.)")
   };
   const mirror=new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
@@ -325,7 +342,7 @@ export function createNightShiftEffects(root, plan, roofMap, fan, { sceneryOnly 
       if (!knobs.reflector) releaseDeck();
       else if (!deck && !isLiveQualityStep()) {
         carts = createRecordCartReflections(root.parent);
-        const puddles = !reduced && shaderTrial("puddles") ? nightPuddles(roofMap) : null;
+        const puddles = !reduced && shaderTrial("puddles") ? nightPuddles(roofMap, fan) : null;
         deck = wetDeck(tsl, root, roofMap, carts, fan, puddles);
         root.userData.puddles = puddles;
         deck.name = "night-shift-reflection";

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../../src/config.js";
 import { setupInput, getAxis, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
-import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
+import { getRampTravelVelocityY, runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
 function makeCart(slotIndex = 0) {
@@ -192,6 +192,36 @@ it("keeps normal throttle on a Night Shift ramp while a hop over it uses air con
   wallCart.body.applyImpulse.mockImplementation(({ x }) => wallImpulses.push(x));
   step({ localCart: wallCart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });
   expect(Math.max(...wallImpulses)).toBeCloseTo(flatThrottle);
+});
+
+it("keeps tire grip on Night Shift booths and releases it on a jump at the same radius", () => {
+  setLevelHazards({
+    isSquareArena: true, arenaHalf: 36, hasSpawnBooths: true, acLaunchers: [{ kind: "fan" }],
+    sampleDriveSurface: () => ({ onCap: true, y: 0 }),
+  });
+  const throttle = (x, y, z) => {
+    const cart = makeCart();
+    cart.pos = { x, y, z };
+    const forward = [];
+    cart.body.applyImpulse.mockImplementation(({ z }) => forward.push(-z));
+    step({ localCart: cart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });
+    return Math.max(...forward);
+  };
+  const radius = CONFIG.cart.spawnRingRadius;
+  const corner = radius * Math.SQRT1_2;
+  const flat = throttle(0, 0.4, 0);
+  expect(throttle(corner, CONFIG.cart.spawnHeight, corner)).toBeCloseTo(flat);
+  expect(throttle(corner, CONFIG.cart.spawnHeight + 2, corner)).toBeLessThan(flat / 2);
+  expect(throttle(radius, CONFIG.cart.spawnHeight, 0)).toBeLessThan(flat / 2);
+});
+
+it("samples only the bank when a slope probe crosses the outer lip", () => {
+  setLevelHazards({
+    isSquareArena: true, arenaHalf: 36,
+    sampleDriveSurface: x => ({ onCap: x <= 36, y: x <= 36 ? (x - 24) / 4 : 0 }),
+  });
+  const pos = { x: 35.9, y: 3.4, z: 0 };
+  for (const x of [-16, 16]) expect(getRampTravelVelocityY(pos, { x, z: 0 })).toBeCloseTo(x / 4);
 });
 
 it("keeps full throttle on Slickrock's shoulder without extending ground grip to an airborne cart", () => {

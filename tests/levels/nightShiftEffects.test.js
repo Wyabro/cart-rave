@@ -113,7 +113,7 @@ it("ripples only under grounded wheels in puddles and rebinds after replacing th
   roofMap.image = { data: new Uint8Array(16), width: 2, height: 2 };
   roofMap.image.data[4] = 255;
   const cart = { mesh: new T.Object3D(), hopAirborne: false };
-  const hubs = [-1, 1].map(x => new T.Vector3(x, .035, 2));
+  const hubs = [-1, 1].map(x => new T.Vector3(x, .035, 7));
   function frame(now, speed = 12, enabled = true) {
     sampleSurface(cart, { x: speed, z: 0 }, hubs, cart.hopAirborne ? 0 : 2, now);
     stepSurfaceFx(now, enabled);
@@ -123,7 +123,7 @@ it("ripples only under grounded wheels in puddles and rebinds after replacing th
     prepareSurfaceFx(root.parent, "rooftop");
     expect(frame(0, 0)).toHaveLength(0);
     const [wake] = frame(80);
-    expect(wake.toArray()).toEqual([1, -2, .09, 1]);
+    expect(wake.toArray()).toEqual([1, -7, .09, 1]);
     expect(frame(105)).toHaveLength(1);
     expect(wake.z).toBeGreaterThan(.09);
     cart.mesh.position.y = 3.4;
@@ -143,6 +143,14 @@ it("ripples only under grounded wheels in puddles and rebinds after replacing th
     effects.applyQualityTier(QUALITY_KNOBS.high);
     expect(frame(1400, 0)).toHaveLength(0);
     expect(frame(1420)).toHaveLength(1);
+    // Even a wet texel cannot start a wave on the intake or where the
+    // bank is less than a centimetre above the flat wheel contact.
+    hubs[1].set(5.4, .035, .2);
+    expect(frame(1800)).toHaveLength(0);
+    hubs[1].set(14.5, .040, 2);
+    expect(frame(1900)).toHaveLength(0);
+    hubs[1].set(13, .035, 2);
+    expect(frame(2000)).toHaveLength(1);
     clearSurfaceFx();
     expect(get("reflection").material.uniforms.waves.value.every(w => w.w === 0)).toBe(true);
   } finally {
@@ -281,7 +289,7 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   fx.initRamBoostStreaks(scene, null);
 });
 
-it("keeps the wet roof reflection off the center intake", () => {
+it("keeps the wet roof reflection off the center intake and all bank approaches", () => {
   const { effects, root, get } = setup();
   root.updateMatrixWorld(true);
   const mirror = get("reflection");
@@ -292,6 +300,20 @@ it("keeps the wet roof reflection off the center intake", () => {
     const a = i * Math.PI / 8;
     expect(hits(5.48 * Math.cos(a), 5.48 * Math.sin(a))).toBe(0);
     expect(hits(5.52 * Math.cos(a), 5.52 * Math.sin(a))).toBeGreaterThan(0);
+  }
+  for (const side of [-1, 1]) {
+    expect(hits(side * 13.98, 0)).toBeGreaterThan(0);
+    expect(hits(side * 14.02, 0)).toBe(0);
+    for (const end of [-1, 1]) {
+      expect(hits(side * 30, end * 22.02)).toBeGreaterThan(0);
+      expect(hits(side * 30, end * 21.98)).toBe(0);
+      for (let i = 1; i < 32; i++) {
+        const a = i * Math.PI / 64;
+        const corner = r => hits(side * (28 - r * Math.cos(a)), end * (8 + r * Math.sin(a)));
+        expect(corner(14.02)).toBeGreaterThan(0);
+        expect(corner(13.98)).toBe(0);
+      }
+    }
   }
   effects.dispose();
 });

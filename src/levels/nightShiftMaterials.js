@@ -26,7 +26,7 @@ function hashNoise(x, y, seed) {
  * Samples one causal field used by albedo, roughness, and normal generation. The facade uses
  * vertical rain streaks; the roof uses broad damp patches, aggregate, and expansion seams.
  *
- * @param {"roof" | "facade" | "metal" | "masonry" | "concrete"} kind
+ * @param {"roof" | "facade" | "metal" | "masonry"} kind
  * @param {number} x
  * @param {number} y
  * @param {number} [seed]
@@ -79,7 +79,7 @@ export function sampleNightShiftSurface(kind, x, y, seed = SURFACE_SEED) {
 }
 
 /**
- * @param {"roof" | "facade" | "metal" | "masonry" | "concrete"} kind
+ * @param {"roof" | "facade" | "metal" | "masonry"} kind
  * @param {number} seed
  */
 function buildSurfaceTextures(kind, seed) {
@@ -105,14 +105,12 @@ function buildSurfaceTextures(kind, seed) {
       const pixel = index * 4;
       const course = Math.floor(y / 16);
       const brickX = x + (course % 2) * 24;
-      const joint = kind === "concrete" ? x % 64 === 0 || y % 64 === 0
-        : kind === "masonry" && (y % 16 < 2 || brickX % 48 < 2);
+      const joint = kind === "masonry" && (y % 16 < 2 || brickX % 48 < 2);
       const brickTone = kind === "masonry"
         ? 16 * Math.sin(course * 2.7 + Math.floor(brickX / 48) * 3.8) : 0;
       heightField[index] = sample.height - (joint ? 0.48 : 0);
 
       const base = kind === "roof" ? [39, 48, 61]
-        : kind === "concrete" ? [81, 87, 96]
         : kind === "metal" ? [92, 108, 116]
           : kind === "masonry" ? [146, 128, 123] : [21, 29, 43];
       const wear = brickTone - (joint ? 46 : 0) + sample.aggregate * (kind === "metal" ? 19 : 15)
@@ -204,31 +202,15 @@ function runoffNoise(x, z, seed) {
 }
 
 /**
- * Rounded-box occlusion: 1 inside the footprint, smoothstepped to 0 `feather` metres outside.
- *
- * @param {number} xM
- * @param {number} zM
- * @param {number} halfX
- * @param {number} halfZ
- * @param {number} feather
- */
-function footprintOcclusion(xM, zM, halfX, halfZ, feather) {
-  const dx = Math.max(0, Math.abs(xM) - halfX);
-  const dz = Math.max(0, Math.abs(zM) - halfZ);
-  const t = Math.min(1, Math.hypot(dx, dz) / feather);
-  return 1 - t * t * (3 - 2 * t);
-}
-
-/**
  * Samples the full-arena 72m x 72m directional roof deck surface (u, v in [0, 1], where u spans
- * West->East -36..+36m along the stage-to-stage fight axis and v spans +36..-36m North->South).
+ * West->East -36..+36m along the bank-to-bank fight axis and v spans +36..-36m North->South).
  * Replaces repetitive uniform square tiles with directional East-West rolled bitumen membrane
  * courses, staggered cross-welds, galvanized expansion-batten rails, perimeter scupper drainage
  * troughs, tar repair patches, and cart tire-scuff wear lanes.
  *
  * The deck is also the only surface the player reads at speed, so the fixtures that exist as
- * geometry — the perimeter string-light runs and the two stage floods — bake their pools here.
- * That buys value structure and stage-side identity for zero lights, draw calls, or triangles.
+ * geometry — the perimeter string-light runs and the two bank floods — bake their pools here.
+ * That buys value structure and bank-side identity for zero lights, draw calls, or triangles.
  *
  * @param {number} u
  * @param {number} v
@@ -258,7 +240,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
   const tarSeam = isLongWeld || isCrossWeld ? 1 : 0;
 
   // 2. Galvanized structural expansion-joint batten rails framing the central fight bay (z = +-13.5m, +-27m)
-  // plus subtle longitudinal structural rib joints at x = +-16.5m (outside center launchers, inside stages).
+  // plus subtle longitudinal structural rib joints at x = +-16.5m (on each bank approach).
   const distBattenZ = Math.min(Math.abs(absZ - 13.5), Math.abs(absZ - 27.0));
   const isBattenZ = distBattenZ < 0.14 && absX < 34.2;
   const isFastenerZ = distBattenZ < 0.07 && Math.abs((((xM + 36) % 1.2) - 0.6)) < 0.08 && absX < 34.0;
@@ -290,15 +272,15 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
   );
 
   // 5. Directional gameplay wear: pale scuffed mineral aggregate + burnished tire lanes along the
-  // East-West stage fight corridor, the diagonal corner spawn run-ins, and a combat drift ring.
-  const stageCorridorWear = Math.exp(-((zM / 4.8) ** 2)) * (absX < 20 ? 1 : 0) * (0.45 + 0.55 * rollGrain);
+  // East-West bank fight corridor, the diagonal corner spawn run-ins, and a combat drift ring.
+  const bankCorridorWear = Math.exp(-((zM / 4.8) ** 2)) * (Math.min(1, (36 - absX) / 5)) * (0.45 + 0.55 * rollGrain);
   const diagDistA = Math.abs(xM - zM) * 0.7071;
   const diagDistB = Math.abs(xM + zM) * 0.7071;
   const cornerRunIn = (Math.exp(-((diagDistA / 2.2) ** 2)) + Math.exp(-((diagDistB / 2.2) ** 2)))
     * (rimMax > 13 && rimMax < 31 ? 0.75 : 0);
   const radial = Math.hypot(xM, zM);
   const driftRing = Math.exp(-(((radial - 13.5) / 2.4) ** 2)) * (0.35 + 0.65 * fineGrain);
-  const scuff = Math.min(1, stageCorridorWear * 0.65 + cornerRunIn * 0.55 + driftRing * 0.48);
+  const scuff = Math.min(1, bankCorridorWear * 0.65 + cornerRunIn * 0.55 + driftRing * 0.48);
 
   let r = 34 + sheetTone + (rollGrain - 0.5) * 8 + (fineGrain - 0.5) * 6;
   let g = 43 + sheetTone + (rollGrain - 0.5) * 9 + (fineGrain - 0.5) * 6;
@@ -347,8 +329,8 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
   g += scuff * 23 - damp * 18;
   b += scuff * 26 - damp * 14;
 
-  // 6. Baked practicals. Perimeter string-light runs sit on the coping every 4.5m; the two stage
-  // rigs throw a warm flood inward across the fight bay and drop their own LED wash at the plinth.
+  // 6. Baked practicals. Perimeter string-light runs sit on the coping every 4.5m; the bank
+  // lights spill onto the wet approaches.
   const rimDist = Math.max(absX, absZ);
   const alongRun = absX >= absZ ? zM : xM;
   const bulbGap = Math.abs((((alongRun / 4.5) % 1) + 1.5) % 1 - 0.5) * 4.5;
@@ -356,32 +338,29 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
   const bulbHotspot = Math.exp(-((bulbGap / 1.45) ** 2))
     * Math.exp(-(((rimDist - 32.6) / 2.2) ** 2)) * 0.9;
   const rimPool = rimBandPool + bulbHotspot;
-  const stageFlood = poolFalloff((absX - 15.4) / 11.5, absZ / 13.5) * 1.15;
-  // Paired light streaks from the equalizer panels. Damp mineral grains catch
+  const bankFlood = poolFalloff((absX - 18.4) / 11.5, absZ / 13.5) * 1.15;
+  // Paired light streaks from the bank LEDs. Damp mineral grains catch
   // more light along the line of sight. Leave the central fighting area clear.
-  const stageWashPool = poolFalloff((absX - 20.4) / 9.7, absZ / 9.2);
-  const stageStreak = poolFalloff((absX - 21.4) / 8, (absZ - 2.7) / 2.6);
-  const reflected = (stageWashPool * 0.65 + stageStreak) * (0.42 + damp + rollGrain * 0.36);
-  const ventDist = Math.max(Math.abs(xM - Math.sign(zM) * 13), Math.abs(absZ - 23));
-  const amber = Math.max(0, 1 - Math.abs(ventDist - 2) / 1.65) ** 2;
-
-  // 7. Occlusion: the two 12m stage plinths sit on their own shadow, the parapet shades the coping
-  // edge, and the open centre stays the darkest band so the pools above it read as light.
-  const stageOcclusion = footprintOcclusion(xM, zM, 29.2, 6.2, 2.0);
+  const bankWashPool = poolFalloff((absX - 23.5) / 9.7, absZ / 9.2);
+  const bankStreak = poolFalloff((absX - 24.5) / 8, (absZ - 2.7) / 2.6);
+  const reflected = (bankWashPool * 0.65 + bankStreak) * (0.42 + damp + rollGrain * 0.36);
+  // Fan grille and both floating launch decks cast local contact shade.
+  const boothShade = Math.exp(-(((absX-29.7)**2 + (absZ-29.7)**2) / 13));
+  const fanShade = Math.exp(-(((Math.hypot(xM,zM)-5.5) / .6)**2));
   const parapetOcclusion = Math.exp(-(((rimDist - 33.4) / 4.6) ** 2)) * 0.62;
   const centreVoid = Math.exp(-((Math.hypot(xM, zM) / 11.5) ** 2)) * 0.22;
-  const occlusion = 1 - Math.min(0.72, stageOcclusion * 0.40 + parapetOcclusion * 0.44 + centreVoid);
+  const occlusion = 1 - Math.min(0.72, boothShade * .32 + fanShade * .36 + parapetOcclusion * 0.44 + centreVoid);
   r *= occlusion;
   g *= occlusion;
   b *= occlusion;
 
-  const poolLight = rimPool * 0.9 + stageFlood;
-  r += poolLight * 24 + stageWashPool * (xM < 0 ? 5 : 48);
-  g += poolLight * 17 + stageWashPool * (xM < 0 ? 52 : 10);
-  b += poolLight * 10 + stageWashPool * (xM < 0 ? 61 : 64);
-  r += reflected * (xM < 0 ? 4 : 41) + amber * 46;
-  g += reflected * (xM < 0 ? 41 : 8) + amber * 26;
-  b += reflected * 52 + amber * 6;
+  const poolLight = rimPool * 0.9 + bankFlood;
+  r += poolLight * 24 + bankWashPool * (xM < 0 ? 5 : 48);
+  g += poolLight * 17 + bankWashPool * (xM < 0 ? 52 : 10);
+  b += poolLight * 10 + bankWashPool * (xM < 0 ? 61 : 64);
+  r += reflected * (xM < 0 ? 4 : 41);
+  g += reflected * (xM < 0 ? 41 : 8);
+  b += reflected * 52;
 
   // Membrane relief for the deck's own normal map: welds are grooves, battens stand proud, lap
   // edges catch the key. Replaces the tiled 6x6 micro normal that read as a uniform grid.
@@ -407,8 +386,8 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = f
         - scuff * 0.12
         - damp * 0.46
         - rimPool * 0.03
-        - stageFlood * 0.03
-        - stageWashPool * 0.05,
+        - bankFlood * 0.03
+        - bankWashPool * 0.05,
     ),
   );
 
@@ -796,8 +775,6 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
   // The masonry return closes the exposed face at the outer lip.
   const masonrySource = buildSurfaceTextures("masonry", SURFACE_SEED ^ 0x5a17c0de);
-  // The bank UVs span one slab tile per 12 m.
-  const highRoofMaps = buildSurfaceTextures("concrete", SURFACE_SEED ^ 0x4baa12ac);
   const deckMaps = cloneSurface(roofSource, 7 / 12, 5 / 12);
   const utilityMaps = cloneSurface(masonrySource, 1, 1);
   // * NIGHT-SHIFT-SLAB-EDGE-1: the roof slab is 72 m square and 0.6 m thick, and every one of its
@@ -811,7 +788,7 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
     ...Object.values(roofSource), ...roofPack.textures,
     facadeMap, ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
-    ...Object.values(highRoofMaps), ...Object.values(deckMaps),
+    ...Object.values(deckMaps),
     ...Object.values(mastMaps), ...Object.values(antennaMaps),
     ...Object.values(masonrySource), ...Object.values(utilityMaps), ...Object.values(fasciaMaps),
   ];
@@ -851,7 +828,6 @@ export function createNightShiftMaterialBundle(webgl = false, detailed = false) 
 
   const materials = {
     roof: roofPack.material,
-    highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xc2d2ea, metalness: 0.12, roughness: 0.84, normalScale: new THREE.Vector2(0.32, 0.32) }),
     // * Cool-tinted so the brick generator reads as painted blockwork in the arena's palette
     // * rather than introducing the generator's warm base tone.
     utility: createPhysicalMaterial({

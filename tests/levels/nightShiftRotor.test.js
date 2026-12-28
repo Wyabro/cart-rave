@@ -9,7 +9,7 @@ vi.mock("../../src/levels/stockProps.js", () => ({ loadStockProp: vi.fn() }));
 vi.mock("../../src/levels/nightShiftMaterials.js", () => ({
   createNightShiftMaterialBundle: () => ({
     materials: Object.fromEntries([
-      "roof", "highRoof", "utility", "spawnPlatform", "tower", "brace", "skylineCore",
+      "roof", "utility", "spawnPlatform", "tower", "brace", "skylineCore",
       "skylineExtended", "mastMetal", "antennaPaint", "beacon", "roofDressing", "roofWet",
     ].map(key => [key, new T.MeshStandardMaterial()])),
     disposeTextures() {},
@@ -50,8 +50,8 @@ it("fits the authored hub to the center fan and clears both guards", async () =>
       expect(centre.x).toBeCloseTo(launcher.x);
       expect(centre.z).toBeCloseTo(launcher.z);
       const bounds = geo.boundingBox.clone().applyMatrix4(pose);
-      expect(bounds.min.y).toBeGreaterThan(launcher.surfaceY + .036);
-      expect(bounds.max.y).toBeLessThan(launcher.surfaceY + .080);
+      expect(bounds.min.y).toBeGreaterThan(launcher.surfaceY + .0144);
+      expect(bounds.max.y).toBeLessThan(launcher.surfaceY + .032);
     });
   } finally {
     level.dispose();

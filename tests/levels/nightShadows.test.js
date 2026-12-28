@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { arenaShadows } from "../../src/levels/arenaShadows.js";
-import { updateCartContactShadow } from "../../src/contactShadows.js";
+import { setContactShadowHazards, updateCartContactShadow } from "../../src/contactShadows.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 import { setLiveQualityStep } from "../../src/utils/qualityMode.js";
 
@@ -41,6 +42,30 @@ describe("Directional shadow defaults", () => {
 });
 
 describe("Night Shift shadows", () => {
+  it("follows the bank and lip without directional shadows and resets on the deck", () => {
+    const { rig, blob } = setup(false);
+    const hazards = getNightShiftBlockoutHazards();
+    setContactShadowHazards(hazards);
+    try {
+      rig.applyQualityTier(QUALITY_KNOBS.low);
+      for (const [x, z] of [[20, 0], [-20, 0], [30, 16], [-30, -16], [35.95, 0], [0, 0]]) {
+        const y = hazards.sampleFloorY(x, z);
+        for (const yaw of [0, Math.PI / 2, Math.PI]) {
+          updateCartContactShadow(blob, { x, z, yaw, heightAboveFloor: y + .4 });
+          const normal = blob.getWorldDirection(new THREE.Vector3());
+          expect(blob.visible).toBe(true);
+          expect(blob.position.y).toBeCloseTo(y + .045);
+          if (z) expect(normal.z * Math.sign(z)).toBeGreaterThan(.2);
+          else if (x) expect(normal.x * Math.sign(x)).toBeLessThan(-.2);
+          else expect(normal.y).toBeCloseTo(1);
+        }
+      }
+    } finally {
+      setContactShadowHazards(null);
+      rig.dispose();
+    }
+  });
+
   it("suspends live shadows without changing shader variants and restores contact shadows", () => {
     const { rig, light, body, blob, renderer } = setup();
     try {

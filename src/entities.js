@@ -35,6 +35,7 @@ import * as ContactShadows from "./contactShadows.js";
 import * as Visuals from "./effects/visuals.js";
 import * as GameState from "./stores/gameStore.js";
 import * as Netcode from "./netcode.js";
+import { usesSurfaceSpawns } from "./physics/arenaHazards.js";
 import {
   applyCartFrictionMode,
   applyCartMassPropertiesOverride,
@@ -687,6 +688,7 @@ export function resetCartTransientState(cart) {
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;
   cart._acLauncherState = null;
+  cart.fanLaunchHit = null;
   cart.lastRammedAtMs = null;
   cart.suctionCreditStampMs = 0;
   cart.unstickStillSinceMs = 0;
@@ -875,7 +877,7 @@ function spawnOnRingForSlot(slotIndex) {
   // * Slickrock's elliptical cap the 21 m ring sits at y 1.273 on +X and y 0.000 on +Z, so every
   // * cart dropped 3.75–5.02 m in mid-air at round start and on every respawn, landing at
   // * 8.6–9.9 m/s on a 7° shoulder. Levels without a surface keep the global value.
-  const floorY = sampleLevelFloorY(x, z);
+  const floorY = usesSurfaceSpawns() ? sampleLevelFloorY(x, z) : null;
   return {
     x,
     y: floorY === null ? CONFIG.cart.spawnHeight : floorY + CONFIG.cart.size.y / 2 + 0.05,

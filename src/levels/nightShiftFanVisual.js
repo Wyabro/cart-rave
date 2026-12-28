@@ -3,6 +3,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { FAN_PERIOD_MS, FAN_PULL_RADIUS, getFanPhase } from "../physics/nightShiftFan.js";
 import { NIGHT_SHIFT_NEON_COLORS } from "./nightShiftCityPlan.js";
 
+// Fit the authored stack below the contact-shadow plane (45 mm).
+export const GRILLE_SCALE_Y = .4;
 const TAU = 2 * Math.PI;
 const COLORS = { idle: NIGHT_SHIFT_NEON_COLORS.cyan, pull: 0xffac27, warning: 0xff271a, blast: 0xffffff };
 
@@ -49,9 +51,10 @@ function fitRotor(rotor, radius, zinc, hardwareDetail) {
 // then light the inner stripe immediately before launch, even with motion disabled.
 function createIndicators(radius, lens) {
   const band = (r, width, y) => new T.RingGeometry(r - width, r, 96)
-    .rotateX(-Math.PI / 2).translate(0, y, 0);
+    .rotateX(-Math.PI / 2).translate(0, y * GRILLE_SCALE_Y, 0);
   const parts = [band(radius, .19, .082), band(.76, .10, .098)];
   const core = parts[0].index.count + parts[1].index.count;
+  // The suction perimeter sits on the roof, above the 14 mm mirror.
   for (let i = 0; i < 24; i++) {
     const arc = new T.RingGeometry(FAN_PULL_RADIUS - .11, FAN_PULL_RADIUS, 5, 1, i * TAU / 24, .16);
     parts.push(arc.rotateX(-Math.PI / 2).translate(0, .035, 0));
@@ -81,6 +84,7 @@ function mistTexture() {
 export function createNightShiftFanVisual(root, fan, options) {
   const { reducedMotion, lens, zinc, hardwareDetail } = options;
   const rotor = fitRotor(options.rotor, fan.halfWidth - .74, zinc, hardwareDetail);
+  rotor.geometry.scale(1, GRILLE_SCALE_Y, 1);
   const rotors = new T.InstancedMesh(rotor.geometry, rotor.material, 1);
   rotors.name = "night-shift-ac-rotors";
   const { phaseRing, core, pull } = createIndicators(fan.halfWidth, lens);
@@ -125,7 +129,7 @@ export function createNightShiftFanVisual(root, fan, options) {
     const charge = T.MathUtils.clamp((t - 10000) / 3500, 0, 1);
     const burst = blast ? (t - 13500) / 500 : 0;
     const turns = 2 * t / FAN_PERIOD_MS + 3.5 * charge ** 2 + burst - .5 * burst ** 2;
-    pose.matrix.makeRotationY(turns * TAU).setPosition(0, .057, 0);
+    pose.matrix.makeRotationY(turns * TAU).setPosition(0, .057 * GRILLE_SCALE_Y, 0);
     rotors.setMatrixAt(0, pose.matrix);
     rotors.instanceMatrix.needsUpdate = true;
     if (!debris.visible) return;
@@ -150,7 +154,7 @@ export function createNightShiftFanVisual(root, fan, options) {
     for (let i = 0; i < updraft.count; i++) {
       const a = i * 2.4 + burst * .6;
       const r = 1 + (i % 5) * .62 + burst * 1.4;
-      const height = 1.6 + burst * (8 + i % 4);
+      const height = 1.6 + burst * (13 + i % 4);
       pose.position.set(r * Math.sin(a), height * (.15 + burst * .25), r * Math.cos(a));
       pose.rotation.set(0, a, .13);
       pose.scale.set(3.4 + burst, height * 1.4, 1);

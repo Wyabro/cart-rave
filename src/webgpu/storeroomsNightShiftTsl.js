@@ -733,7 +733,7 @@ function nightWake(puddles, pool, clarity) {
   })();
 }
 
-export function createNightDeck(geometry, pass, roofMap, intake, puddles = null) {
+export function createNightDeck(geometry, pass, roofMap, intake, bank, puddles = null) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   scaleMirror(reflection.reflector);
   const mat = new MeshBasicNodeMaterial({
@@ -745,7 +745,8 @@ export function createNightDeck(geometry, pass, roofMap, intake, puddles = null)
   const grain = surface.b;
   let mask = pool.mul(.56).add(clarity.mul(.38)).add(.21).mul(grain.mul(.32).add(.68));
   const rim = length(positionLocal.xy.sub(vec2(intake.x, intake.y))).sub(intake.z);
-  mask = mask.mul(smoothstep(.03, 1.8, rim));
+  const toe = length(max(vec2(float(bank.x).sub(abs(positionLocal.x)), abs(positionLocal.y).sub(bank.y)), 0)).sub(bank.z);
+  mask = mask.mul(smoothstep(.03, 1.8, rim)).mul(smoothstep(0, .75, toe));
   const wake = puddles ? nightWake(puddles, pool, clarity) : null;
   const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(mix(.024,.003,clarity)).sub(wake?.x ?? 0)));
   const offset = vec2(.0015,.008).mul(mix(1,.18,clarity));

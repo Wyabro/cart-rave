@@ -13,15 +13,17 @@ const impulse = { x: 0, y: 0, z: 0 };
  *
  * @param {any} body
  * @param {{ x: number, y: number, z: number }} position
- * @param {number} edge Deck half-size, with its surface at y = 0.
+ * @param {number} edge Deck half-size.
  * @param {number} dt
+ * @param {number} [deckTopY] Surface height at the nearest edge.
  * @returns {void}
  */
-export function shedFromDeckSide(body, position, edge, dt) {
-  if (position.y >= 0) return;
+export function shedFromDeckSide(body, position, edge, dt, deckTopY = 0) {
+  if (position.y >= deckTopY) return;
   const axis = Math.abs(position.x) > Math.abs(position.z) ? "x" : "z";
   const beyond = Math.abs(position[axis]) - edge;
-  if (beyond < -1 || beyond > SHED_REACH) return;
+  // Inside the rim, the riding surface can be lower than a raised outer lip.
+  if (beyond < -1 || beyond > SHED_REACH || (beyond < 0 && position.y >= 0)) return;
   const outward = Math.sign(position[axis]);
   const along = body.linvel()[axis] * outward;
   // Leave a fast rebound alone.

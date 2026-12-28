@@ -832,6 +832,13 @@ describe("Night Shift city architecture", () => {
     const root = new THREE.Group();
     const finish = createNightShiftArenaFinish(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, []);
     const { phaseRing, rotors, updraft, debris } = finish;
+    const ring = phaseRing.geometry.attributes.position;
+    for (let i = 0; i < ring.count; i++) {
+      if (Math.hypot(ring.getX(i), ring.getZ(i)) > 9) {
+        expect(ring.getY(i)).toBeGreaterThan(.014);
+      }
+      expect(ring.getY(i)).toBeLessThan(.045);
+    }
     const color = () => phaseRing.material.color.getHex();
     const radius = () => phaseRing.geometry.drawRange.count;
     const idle = radius();
@@ -1098,8 +1105,8 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     let radius = 0;
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(pose);
-      expect(point.y).toBeGreaterThan(.036);
-      expect(point.y).toBeLessThan(.080);
+      expect(point.y).toBeGreaterThan(.0144);
+      expect(point.y).toBeLessThan(.032);
       radius = Math.max(radius, Math.hypot(point.x, point.z));
       expect(point.fromBufferAttribute(normal, i).length()).toBeCloseTo(1);
     }

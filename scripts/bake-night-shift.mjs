@@ -1,5 +1,6 @@
-// Run node scripts/bake-night-shift.mjs after changing Night Shift's stage
+// Run node scripts/bake-night-shift.mjs after changing Night Shift's bank
 // or spawn layout. Linear RGB irradiance, 12 units at white, +Z down.
+import { bankHeight } from "../src/levels/nightShiftBanks.js";
 import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 
@@ -10,28 +11,36 @@ const floor = Array.from({ length: size ** 2 }, (_, i) => ({
   z: (Math.floor(i / size) + 0.5) * step - 36,
   rgb: [0, 0, 0],
 }));
+for (const b of floor) {
+  b.y = bankHeight(b.x, b.z);
+  const dx = bankHeight(b.x-.25,b.z) - bankHeight(b.x+.25,b.z);
+  const dz = bankHeight(b.x,b.z-.25) - bankHeight(b.x,b.z+.25);
+  const len = Math.hypot(dx, .5, dz);
+  b.nx = dx/len;
+  b.ny = .5/len;
+  b.nz = dz/len;
+}
 const surfaces = [];
-// Form factor between two diffuse patches. Return the cosine product
-// divided by pi r². The emitter area is applied by the caller.
+// Cosine-weighted transfer from the trim and soffits to the actual deck.
 function transfer(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z;
-  const facing = a.nx ? dx * a.nx : a.y;
-  if (facing <= 0) return 0;
-  const r2 = dx * dx + dz * dz + a.y * a.y;
-  return facing * a.y / (Math.PI * r2 * r2);
+  const dx = b.x - a.x, dz = b.z - a.z, dy = a.y - b.y;
+  const facing = a.nx || a.nz ? dx * a.nx + dz * a.nz : dy;
+  const incidence = dy*b.ny - dx*b.nx - dz*b.nz;
+  if (facing <= 0 || incidence <= 0) return 0;
+  const r2 = dx * dx + dz * dz + dy * dy;
+  return facing * incidence / (Math.PI * r2 * r2);
 }
 
-// Match the inward EQ bays and recessed vertical channels in nightShiftVisuals.
-// Average the animated LEDs over time. Emission is in linear art-directed units.
+// Average the segmented rim lighting over a half-metre sample.
 for (const side of [-1, 1]) {
   const hue = side < 0 ? [0.055, 0.84, 1] : [0.54, 0.16, 1];
-  for (let i = 0; i < 20; i++) {
-    for (const y of [0.7, 1.4, 2.1, 2.8]) {
-      const z = (i - 9.5) / 2;
-      const power = y === 1.4 ? (Math.abs(z) > 4 ? 12 : 22) : 0;
-      surfaces.push({ x: side * 18, y, z, nx: -side, area: 0.35,
-        rgb: hue.map(c => c * power) });
-    }
+  const strip = (x,z,nx,nz) => surfaces.push({
+    x, z, y: bankHeight(x,z) + .12, nx, nz, area: .04, rgb: hue.map(c => c * 12),
+  });
+  for (let z=-7.75; z<8; z+=.5) strip(side*26.1,z,-side,0);
+  for (let z=-15.75; z<16; z+=.5) strip(side*35.6,z,-side,0);
+  for (const end of [-1,1]) {
+    for (let u=28.25; u<35.5; u+=.5) strip(side*u,end*9.8,0,end);
   }
 }
 
@@ -44,18 +53,16 @@ for (let i = 0; i < 4; i++) {
     for (let v = 0.5 - d / 2; v < d / 2; v++) {
       const r = 42 + v;
       surfaces.push({ x: r * cos - u * sin, z: r * sin + u * cos,
-        y: platformY - platformThickness / 2, nx: 0, area: 1,
+        y: platformY - platformThickness / 2, nx: 0, nz: 0, area: 1,
         rgb: v === 0.5 - d / 2 ? [1, 23, 30] : [0, 0, 0] });
     }
   }
 }
 
-// Exchange energy locally. Keep the stage backs and hidden floor out of
-// the solve. Static proxies omit the moving carts, speakers and small trim.
+// Exchange energy over the open roof, including the bank approaches.
 for (const a of surfaces) {
   a.links = [];
   for (const b of floor) {
-    if (Math.abs(b.x) >= 18 && Math.abs(b.x) <= 28 && Math.abs(b.z) < 5) continue;
     if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 24 ** 2) continue;
     const f = transfer(a, b);
     if (f > 0) a.links.push([b, f]);
@@ -83,7 +90,7 @@ for (const a of surfaces) {
   }
 }
 const pixels = Buffer.from(floor.flatMap(b => b.rgb.map(v => Math.round(255 * Math.min(1, v / 12)))));
-// Both stage panels and booth pairs are symmetric across Z=0. Store
+// Both banks and booth pairs are symmetric across Z=0. Store
 // the +Z half in PNG row order. Refuse to fold an asymmetric future bake.
 const stride = size * 3;
 for (let row = 0; row < size / 2; row++) {

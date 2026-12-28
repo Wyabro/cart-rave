@@ -138,6 +138,24 @@ it("prioritizes nearby visible opponents, then a forward zone, and caps the offs
   expect(state.bias.length()).toBeCloseTo(0);
 });
 
+it("keeps the fan landing and the cart in view at the apex without changing bank jumps", () => {
+  const { cam, ctx, tick, pos } = rig();
+  const world = { castRay: () => null, castShape: () => null };
+  ctx.arena = "rooftop";
+  pos.y = 6;
+  tick(90, world);
+  const ordinary = cam.getWorldDirection(new Vector3()).y;
+  pos.y = 37;
+  tick(90, world);
+  expect(cam.getWorldDirection(new Vector3()).y).toBeLessThan(-.85);
+  for (const point of [pos.clone(), new Vector3()]) {
+    expect(Math.abs(point.project(cam).y)).toBeLessThan(.9);
+  }
+  pos.y = 6;
+  tick(90, world);
+  expect(cam.getWorldDirection(new Vector3()).y).toBeCloseTo(ordinary, 2);
+});
+
 it("looks down over ledges and airborne landings, including the rotating record", () => {
   const { cam, ctx, tick, pos, state } = rig();
   const ground = vi.fn(() => ({}));

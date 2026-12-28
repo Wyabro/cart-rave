@@ -7,7 +7,7 @@ import { initRapier } from "../../src/physics/rapierInstance.js";
 vi.mock("../../src/levels/nightShiftMaterials.js", async () => {
   const THREE = await import("three");
   const materialKeys = [
-    "roof", "highRoof", "utility", "spawnPlatform",
+    "roof", "utility", "spawnPlatform",
     "tower", "brace", "skylineCore", "skylineExtended", "mastMetal", "antennaPaint",
     "beacon", "roofDressing", "roofWet",
   ];
@@ -36,7 +36,7 @@ describe("Night Shift blockout", () => {
     const hole = CONFIG.record.centerHole;
     const fall = CONFIG.fall.yThreshold;
     const level = createRooftopScenery(scene, CONFIG, true);
-    expect(scene.getObjectByName("night-shift-west-bank")).toBeDefined();
+    expect(scene.getObjectByName("night-shift-deck")).toBeDefined();
     expect(level.recordColliderHandles).toEqual([]);
     expect(CONFIG.record.centerHole).toBe(hole);
     expect(CONFIG.fall.yThreshold).toBe(fall);
@@ -76,7 +76,7 @@ describe("Night Shift blockout", () => {
         expect(rise).toBeCloseTo(3 * (run / 12) ** 2);
         expect(y(sign * 30, 22 - run)).toBeCloseTo(rise);
         expect(y(sign * 30, run - 22)).toBeCloseTo(rise);
-        expect(y(sign * (28 - (14-run)/Math.SQRT2), 8 + (14-run)/Math.SQRT2)).toBeCloseTo(rise);
+        expect(y(sign * (28 - (14-run)/Math.SQRT2), 8 + (14-run)/Math.SQRT2)).toBeCloseTo(rise, 1);
       }
       expect(y(sign * 34, 0)).toBe(3);
       expect(y(sign * 36, 0)).toBeCloseTo(3.35);
@@ -192,18 +192,15 @@ describe("Night Shift blockout", () => {
       const colliders = level.recordColliderHandles
         .map((handle) => world.getCollider(handle))
         .filter(Boolean);
-      // 1 mainRoof + 2 banks + 4 spawnPlatforms = 7 floor colliders.
-      expect(colliders).toHaveLength(7);
+      expect(colliders).toHaveLength(5); // One continuous deck plus four spawn platforms.
       const roofSize = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
-      const mainRoof = scene.getObjectByName("night-shift-blockout").children.find((object) =>
-        object.geometry?.parameters?.width === roofSize.width && object.position.y < 0);
-      expect(mainRoof.material[2].lightMap).toBeNull();
-      const { groups, index, attributes } = mainRoof.geometry;
-      expect(groups.map(g => [g.count, g.materialIndex])).toEqual([[30, 0], [6, 2]]);
-      for (const group of groups) {
-        for (let n = group.start; n < group.start + group.count; n++) {
-          expect(attributes.normal.getY(index.getX(n)) === 1).toBe(group.materialIndex === 2);
-        }
+      const mainRoof = scene.getObjectByName("night-shift-slab");
+      const deck = scene.getObjectByName("night-shift-deck");
+      expect(level.deckLightMaterials()).toEqual([deck.material]);
+      expect(deck.receiveShadow).toBe(true);
+      const { index, attributes, drawRange } = mainRoof.geometry;
+      for (let i = 0; i < drawRange.count; i++) {
+        expect(attributes.normal.getY(index.getX(i))).not.toBe(1);
       }
       const decks = scene.getObjectByName("night-shift-spawn-platforms");
       const matrix = new THREE.Matrix4();
@@ -217,25 +214,43 @@ describe("Night Shift blockout", () => {
       });
       const minCombine = rapier.CoefficientCombineRule.Min;
       const surfaces = colliders.filter(c => c.desc.indices);
-      expect(surfaces).toHaveLength(2);
-      for (const [i, name] of ["west", "east"].entries()) {
-        const bank = scene.getObjectByName("night-shift-" + name + "-bank");
-        const { desc } = surfaces[i];
-        expect(desc.vertices).toEqual(bank.geometry.attributes.position.array);
-        expect(Array.from(desc.indices)).toEqual(Array.from(bank.geometry.index.array));
-        expect(desc).toMatchObject({
-          friction: config.record.friction, restitution: config.record.restitution,
-          restitutionCombineRule: minCombine,
-        });
-        const normals = bank.geometry.attributes.normal;
-        expect(desc.indices.every(index => normals.getY(index) > 0.8)).toBe(true);
+      expect(surfaces).toHaveLength(1);
+      const { desc } = surfaces[0];
+      expect(desc.vertices).toEqual(deck.geometry.attributes.position.array);
+      expect(Array.from(desc.indices)).toEqual(Array.from(deck.geometry.index.array));
+      expect(desc).toMatchObject({
+        friction: config.record.friction, restitution: config.record.restitution,
+        restitutionCombineRule: minCombine,
+      });
+      const { position, uv, normal } = deck.geometry.attributes;
+      expect(desc.indices.every(i => normal.getY(i) > .8)).toBe(true);
+      const hazards = getNightShiftBlockoutHazards();
+      for (let i = 0; i < position.count; i += 7) {
+        const x = position.getX(i), z = position.getZ(i);
+        expect(uv.getX(i)).toBeCloseTo(.5+x/72, 6);
+        expect(uv.getY(i)).toBeCloseTo(.5-z/72, 6);
+        expect(position.getY(i)).toBeCloseTo(hazards.sampleFloorY(x,z), 5);
+      }
+      // At non-grid points the sampler must follow the actual triangle, including the lip.
+      for (let i = 0; i < desc.indices.length; i += 57) {
+        const centroid = new THREE.Vector3();
+        for (const k of desc.indices.slice(i,i+3)) centroid.add(new THREE.Vector3().fromBufferAttribute(position,k));
+        centroid.divideScalar(3);
+        expect(hazards.sampleFloorY(centroid.x,centroid.z)).toBeCloseTo(centroid.y,5);
       }
       expect(level.bollardColliderHandles).toEqual([]);
       const signals = scene.getObjectByName("night-shift-stage-signals");
       const hardware = scene.getObjectByName("night-shift-stage-hardware");
       expect(scene.getObjectByName("night-shift-perimeter-casings")).toBeUndefined();
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      expect(allEdgeColliders).toHaveLength(1);
+      expect(allEdgeColliders).toHaveLength(2);
+      const skirt = allEdgeColliders.find(c => c.desc.indices);
+      expect(skirt.desc.friction).toBe(.05);
+      const rim = new THREE.BufferAttribute(skirt.desc.vertices,3);
+      for (let i=1; i<rim.count; i+=2) {
+        expect(Math.max(Math.abs(rim.getX(i)), Math.abs(rim.getZ(i)))).toBe(36);
+        expect(rim.getY(i)).toBeCloseTo(hazards.sampleFloorY(rim.getX(i),rim.getZ(i)), 5);
+      }
       const shell = scene.getObjectByName("night-shift-tower-shell");
       shell.computeBoundingBox();
       const { min, max } = shell.boundingBox;

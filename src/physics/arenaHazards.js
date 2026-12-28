@@ -59,6 +59,7 @@ export let _octagonHazards = null;
  *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean,
  *   }[],
  *   acLaunchers?: readonly any[],
+ *   hasSpawnBooths?: boolean,
  *   isHighGround?: (x: number, z: number) => boolean,
  * } | null}
  */
@@ -152,6 +153,12 @@ export function nearestSquareHole(px, pz) {
   return { cheb: bestCheb, hole: bestHole };
 }
 
+// Night Shift has a continuous riding surface *and* floating corner booths.
+// Only levels without booths (Red Rock Rim) spawn on the terrain itself.
+export function usesSurfaceSpawns() {
+  return !!arenaSource.hazards?.sampleDriveSurface && !arenaSource.hazards.hasSpawnBooths;
+}
+
 /**
  * True when a cart pose is on a spawn booth deck (height AND spawn-ring XZ).
  * Height alone is not enough: Night Shift high roofs sit above platformY - 0.5.
@@ -161,7 +168,18 @@ export function nearestSquareHole(px, pz) {
  * @returns {boolean}
  */
 export function isOnSpawnBooth(pos) {
-  if (!pos || pos.y <= CONFIG.booth.platformY - 0.5 || arenaSource.hazards?.sampleDriveSurface) return false;
+  if (!pos || pos.y <= CONFIG.booth.platformY - 0.5 || usesSurfaceSpawns()) return false;
+  if (_squareArenaHazards?.hasSpawnBooths) {
+    // Four identical diagonal booths. Fold into the first quadrant, then
+    // rotate into deck space so a jump crossing the same radius stays airborne.
+    const x = Math.abs(pos.x), z = Math.abs(pos.z);
+    const along = (x + z) * Math.SQRT1_2 - CONFIG.cart.spawnRingRadius;
+    const across = (x - z) * Math.SQRT1_2;
+    return pos.y >= CONFIG.booth.platformY + CONFIG.booth.platformThickness / 2
+      && pos.y <= CONFIG.cart.spawnHeight + 0.1
+      && Math.abs(along) <= CONFIG.booth.platformDepth / 2
+      && Math.abs(across) <= CONFIG.booth.platformWidth / 2;
+  }
   const dist = Math.hypot(pos.x, pos.z);
   const boothInnerR =
     CONFIG.cart.spawnRingRadius - CONFIG.booth.platformDepth / 2 - 0.5;

@@ -6,6 +6,8 @@
 
 ## Night Shift · December 28
 
+**NIGHT-SHIFT-BANK-FINISH** — The banks share a single collision mesh and weathered surface with the flat roof. The outer skirt reaches the tower. Spawn booths again carry the starting carts. The center fan pulls twice as hard and targets 3.7 seconds in the air. A ram that carries a victim off the roof during that flight still earns credit. The warning timing and 14-second cycle are unchanged.
+
 **NIGHT-SHIFT-CENTER-ROUTE-1** — Wyatt chose open sides and a center fan in place of the proposed obstacles. Both banks rise three meters with a 35 cm outer lip. The host pulls nearby carts after ten seconds, warns at 12.5 and launches at 13.5 in each 14-second cycle. The fan preserves horizontal velocity and normal ram credit. Live Solo probes confirmed two-point fan knockouts in both directions. Bank feel and fan readability remain separate human checks.
 
 ## Local backlog implementation · December 27

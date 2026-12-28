@@ -54,6 +54,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**NIGHT-SHIFT-BANK-FINISH · Codex.** Outcome | Continuous roof collision, matching bank rendering, double fan suction and airtime. Owned files | Night Shift roof, bank geometry, materials, deck effects, contact shadows, chase camera, physics, spawns, bot launch cost, contact probes and tests. Invariants | Preserve the approved bank profile, fan cycle, open edges and ram credit. Proof | Live Rapier, replay, High and Ultra driving, performance and QA.
+
 **NIGHT-SHIFT-CENTER-ROUTE-1 · Codex.** Outcome | Two open edge banks and a timed center fan. Owned files | Night Shift levels, hazards, simulation, bots, affected mode routes, contact checks, tests and planning docs. Invariants | Keep host authority, ram credit, High Ground and exposed edges. Proof | Live drives, contact probes, routing, QA and replays.
 
 **Backlog review · Codex.** Outcome | Audit the remaining 29 browser cards and finish independently verifiable work. Owned files | Backlog, playtest notes, dependency checks, reward animation cleanup, Rapier selection, cart customization and focused tests. Invariants | Keep the standard physics build, stored choices, network behavior and human review gates. Proof | Clean install, production build, QA, replay verification and targeted browser checks.

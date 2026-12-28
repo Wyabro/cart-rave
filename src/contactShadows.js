@@ -28,6 +28,7 @@ let sharedBlobTexture = null;
 let shadowHazards = null;
 
 const _up = new THREE.Vector3(0, 1, 0);
+const _bankNormal = new THREE.Vector3();
 const _tilt = new THREE.Quaternion();
 const _euler = new THREE.Euler();
 const _sampleScratch = { x: 0, z: 0 };
@@ -65,6 +66,23 @@ export function getFloorY() {
 export function wheelSurfaceY(x, z) {
   if (!isOnSolidPlaySurface(x, z, shadowHazards)) return null;
   return shadowHazards?.sampleFloorY?.(x, z) ?? getFloorY();
+}
+
+// Low tiers and live shadow demotions have no triangle sampler. Estimate
+// the bank tangent over one mesh interval. Clamp each probe at the roof
+// edge so the drop beyond the lip cannot reverse the shadow's slope.
+function bankNormal(x, z) {
+  const hz = shadowHazards;
+  if (!hz?.squareHoles || !hz.sampleFloorY || !hz.arenaHalf) return null;
+  const half = hz.arenaHalf;
+  if (Math.max(Math.abs(x), Math.abs(z)) > half) return null;
+  const left = Math.max(-half, x - .25), right = Math.min(half, x + .25);
+  const near = Math.max(-half, z - .25), far = Math.min(half, z + .25);
+  return _bankNormal.set(
+    (hz.sampleFloorY(left, z) - hz.sampleFloorY(right, z)) / (right - left),
+    1,
+    (hz.sampleFloorY(x, near) - hz.sampleFloorY(x, far)) / (far - near),
+  ).normalize();
 }
 
 /**
@@ -407,7 +425,8 @@ export function updateCartContactShadow(shadowMesh, pose) {
   // * no ellipse and no height shrink, and does not reopen the Run-6 ruling above.
   shadowMesh.rotation.set(-Math.PI / 2, 0, pose.yaw);
   // Align the flat circle with a ramp without tilting it as the cart steers.
-  if (contact) shadowMesh.quaternion.premultiply(_tilt.setFromUnitVectors(_up, contact.normal));
+  const normal = contact?.normal ?? (surfaceBaseY > cfg.floorY ? bankNormal(pose.x, pose.z) : null);
+  if (normal) shadowMesh.quaternion.premultiply(_tilt.setFromUnitVectors(_up, normal));
   shadowMesh.scale.set(rx, rz, 1);
   // @ts-expect-error THREE duck-typing suppress
   shadowMesh.material.opacity = cart.opacity * fade * solidFrac * (directional?.contactScale ?? 1);
