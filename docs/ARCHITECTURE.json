@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T01:37:52.261Z",
-    "commit": "fb0e8202"
+    "at": "2026-12-28T01:38:49.676Z",
+    "commit": "c8d63609"
   },
-  "source_digest": "7aaec980",
+  "source_digest": "650e6a02",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1367,8 +1367,7 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 2,
-          "Low": 1
+          "Medium": 2
         },
         "rows": [
           {
@@ -1382,12 +1381,6 @@
             "item": "STOREROOMS-WETFLOOR-1 — Wet patches",
             "notes": "The sign was removed after the 12-11 playtest. The stains still follow the carpet surface and use a roughness map for reflections. Retest **STOREROOMS-FLOOR-PT-1**.",
             "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "MENU-LOGO-SPARK-CLIP-1 — click sparks disappear at the canvas edge",
-            "notes": "Local fix fades whole shards before they touch the edge. Visual confirmation is queued as **MENU-LOGO-SPARK-CLIP-PT-1**.",
-            "ship1": null
           }
         ]
       },
@@ -1400,7 +1393,7 @@
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-CENTER-ROUTE-1 — center-bay obstacle and route budget",
-            "notes": "**Planned 12-10 (Wyatt's scope pick: look pass + play pass, two cards). Plan only — not acked, no source.** Problem: **NIGHT-SHIFT-STAGE-CLEAR-1** (12-01) removed six deck obstacles for lane clarity and nothing replaced them, so Night Shift's center is the emptiest of the four arenas — a 24m×27m bay with four decals and no cover, no sightline break, and one shape (stage ramps at x=±23) doing all the work. Levers, in order: (1) restore **two** collision-readable obstacles that are not ramp-shaped (offset the pair off the z=0 fight axis so the SIDE A↔B ram lane stays open — the reason STAGE-CLEAR-1 landed); (2) give the four center marks ownership value so the ring is worth fighting over rather than decoration; (3) audit the vent-launcher route set against the new obstacles so AI pathing keeps its ramps (bots already climb vents + ramps per POLISH-1). Do **not** reuse the six removed props wholesale, and do not narrow the z=0 corridor that CP-playtests cleared. Acceptance: no KO lane narrower than the cart at any point, AI finishes a solo round with ≥1 ramp and ≥1 vent route, and center-bay contact events rise versus the 12-01 baseline. Playtest seeded after: **NIGHT-SHIFT-CENTER-ROUTE-PT-1**.",
+            "notes": "**Plan only, awaiting Wyatt’s approval.** The December 10 proposal predates the vertical dodge vent at midfield. The current roof has two aimed launchers, a center vent, two ramps and no center cover. Record the current layout as the baseline before changing it. The proposal adds two readable obstacles off the z=0 fight lane, gives the center marks a gameplay purpose and checks bot access to ramps and vents. Keep the side-to-side ram lane open. Do not restore the six removed props wholesale. Acceptance requires cart-width KO lanes, a solo round where bots use both a ramp and a vent, and more center contacts than the December 1 baseline. Seed **NIGHT-SHIFT-CENTER-ROUTE-PT-1** after implementation.",
             "ship1": null
           }
         ]
@@ -1408,15 +1401,21 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 10,
+          "Medium": 11,
           "High": 3,
           "Low": 2
         },
         "rows": [
           {
             "pri": "Medium",
-            "item": "PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD",
-            "notes": "**Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD.** Local build.<br>1. In Solo (Classic & Red Rock Rim), boost and ram bots: verify smooth plasma boost streaks, snappy 3D spark-arc ram clash bursts, and pooled KO starburst + velocity-aligned spark needles (no hitches or black frames).<br>2. Check phone landscape (or DevTools 844×390 touch): verify FPS readout sits bottom-center clear of the joystick and nametags stay compact without walling off the center play path.",
+            "item": "PREMIUM-UPGRADE-1 — Boost and impact effects",
+            "notes": "**Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — Check boost streaks, ram sparks and KO bursts.** Local build.<br>1. In Solo, boost and ram bots on Classic and Red Rock Rim.<br>2. Watch the boost trail, spark arcs on impact and bursts on a KO. Check for hitches or black frames.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "PREMIUM-HUD-PT-1 — Landscape touch HUD",
+            "notes": "**Owed: Wyatt playtest — PREMIUM-HUD-PT-1 — Check phone readability during boosts.** Local build.<br>1. Enable Show FPS and play Solo on a landscape phone or an 844×390 touch preview.<br>2. Steer and boost toward a group of carts. Check that the upper-right FPS display stays clear of the controls and the name tags leave a clear view ahead.",
             "ship1": null
           },
           {
@@ -1463,8 +1462,8 @@
           },
           {
             "pri": "High",
-            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift stage launches",
-            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check both stage exits.** Previous checks passed except stage launches.<br>1. In Solo, drive up each Night Shift ramp. Check for a vent centered on the opposite edge.<br>2. Enter each vent slowly. Confirm one boost lifts the cart clear of the stage and lands it on the lower roof.<br>3. Use the lower vents. Confirm they still launch you onto the stages.",
+            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift launches",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check the roof launchers.** Local build.<br>1. In Solo, line up each lower vent with its stage and drive across it. Check that one launch lands you on the stage.<br>2. Cross the center vent slowly. Check that it lifts you straight up, lets you land, and only launches you again after you leave and return.",
             "ship1": null
           },
           {

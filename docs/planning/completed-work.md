@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+**MENU-LOGO-SPARK-CLIP-1** — Retired the stale parent card. Wyatt passed the 3D logo spark fade check (`MENU-LOGO-SPARK-CLIP-PT-1`) on December 11 at `cdd06fca`. The focused logo regression check still passes.
+
 **NET-PERF-3** — The DataChannel already requests ArrayBuffer delivery. A regression check now verifies the received buffer reaches snapshot dispatch unchanged. The fallback still copies only the bytes inside a typed array view, excluding padding on either side. Both snapshots reached the state buffer. All 72 focused checks passed. Network behavior is unchanged.
 
 **DUAL-1** — Production uses standard Rapier even when a saved preference or query requests SIMD. Replays now identify the actual production build. Development keeps the explicit SIMD option. Removed the redundant per-seat theme resolver and checked that old customization data survives loading and drops the obsolete theme field on the next save. Updated the graphics tier descriptions. Audio layering stays separate.

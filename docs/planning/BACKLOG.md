@@ -58,12 +58,12 @@ way the Block table still can.)*
 | Block | State | Next action |
 |-------|-------|-------------|
 | **1** — NOW (player-facing correctness) | ⏸ on hold | **NET-LAG-PT-2** · **SNAP-FINITE-PT-1** (`NIGHT-SHIFT-QP-1` landed locally 12-08) |
-| **2** — PRE-SHIP (before public post) | ⏸ on hold | **STORE-SUCTION-DRIFT-PT-1** needs a retest |
+| **2** — PRE-SHIP (before public post) | ⏸ on hold | Retest Storerooms sign size and inward dust. |
 | **3** — WYATT LANE (blocked on you) | ✅ drained | 08-17 **TRUST-1** · **LEADERBOARD-1** cut from V2 |
 | **4** — PERF RESIDUAL (measure-first) | 🟡 queued | WARM-SOLO-1 · NET-PERF-1 |
 | **5** — SWEEP (cheap Lows) | ✅ drained | No remaining sweep cards. |
 | **6** — LAUNCH DAY | ⏳ waiting | **SHARD-PT-2** — Fifth concurrent player enters a separate Quickplay room |
-| **7** — LATER (post-launch / parked) | 🧊 parked | **DEEPSEC-2** · BRAND-1 · Tech Debt · taste-gated Design · AQ-RING-CLEAR-1 |
+| **7** — LATER (post-launch / parked) | 🧊 parked | DEEPSEC-2 · BRAND-1 · NIGHT-SHIFT-CENTER-ROUTE-1 · AQ-RING-CLEAR-1 |
 
 **Department tables — how much open work is where** (🟢 = shippable, everything else needs work):
 
@@ -71,9 +71,9 @@ way the Block table still can.)*
 | Department | Open | High | Medium | Low |
 |---|---:|---:|---:|---:|
 | [Engineering](#engineering) | 4 | 1 | 1 | 1 (+1 partial) |
-| [Art](#art) | 3 | 0 | 2 | 1 |
+| [Art](#art) | 2 | 0 | 2 | 0 |
 | [Design / Gameplay](#design--gameplay) | 1 | 1 | 0 | 0 |
-| 🟢 [Playtest owed](#playtest-owed) | 15 | 3 | 10 | 2 |
+| 🟢 [Playtest owed](#playtest-owed) | 16 | 3 | 11 | 2 |
 | [Tech Debt](#tech-debt) | 2 | 0 | 1 | 1 |
 
 **25 open rows total.**
@@ -209,7 +209,7 @@ Landed 08-17 — **MIG-KO-DROP-1** (mid-round fall force-flushes on queue).
 - **DEEPSEC-2** — parked DeepSec residuals (token rotate + DO limiters). DEEPSEC-1 + PT-1 closed 08-15.
 - **BRAND-1** — domain / rebrand ceremony (frozen until ship).
 - Trigger-gated: **AQ-RING-CLEAR-1** (reserve if autoQuality still demotes).
-- Taste-gated Design: *(none open — `CLUTCH-SLOMO-1` closed PASS 12-08)*.
+- **NIGHT-SHIFT-CENTER-ROUTE-1** — The proposed obstacles and route changes still need a design decision.
 
 ---
 ## Engineering
@@ -230,7 +230,6 @@ Rows follow work-order rank: High (Block 1) → Medium (Block 2, then Wyatt-bloc
 |-----|------|-------|
 | Medium | STORE-LANDMARKS-1 — Storerooms navigation | Signs are 20% smaller. Dust moves faster toward each void. Retest **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1**. |
 | Medium | STOREROOMS-WETFLOOR-1 — Wet patches | The sign was removed after the 12-11 playtest. The stains still follow the carpet surface and use a roughness map for reflections. Retest **STOREROOMS-FLOOR-PT-1**. |
-| Low | MENU-LOGO-SPARK-CLIP-1 — click sparks disappear at the canvas edge | Local fix fades whole shards before they touch the edge. Visual confirmation is queued as **MENU-LOGO-SPARK-CLIP-PT-1**. |
 
 ## Audio
 
@@ -244,7 +243,7 @@ touches). Full writeup in completed-work.md.
 
 | Pri | Item | Notes |
 |-----|------|-------|
-| High | NIGHT-SHIFT-CENTER-ROUTE-1 — center-bay obstacle and route budget | **Planned 12-10 (Wyatt's scope pick: look pass + play pass, two cards). Plan only — not acked, no source.** Problem: **NIGHT-SHIFT-STAGE-CLEAR-1** (12-01) removed six deck obstacles for lane clarity and nothing replaced them, so Night Shift's center is the emptiest of the four arenas — a 24m×27m bay with four decals and no cover, no sightline break, and one shape (stage ramps at x=±23) doing all the work. Levers, in order: (1) restore **two** collision-readable obstacles that are not ramp-shaped (offset the pair off the z=0 fight axis so the SIDE A↔B ram lane stays open — the reason STAGE-CLEAR-1 landed); (2) give the four center marks ownership value so the ring is worth fighting over rather than decoration; (3) audit the vent-launcher route set against the new obstacles so AI pathing keeps its ramps (bots already climb vents + ramps per POLISH-1). Do **not** reuse the six removed props wholesale, and do not narrow the z=0 corridor that CP-playtests cleared. Acceptance: no KO lane narrower than the cart at any point, AI finishes a solo round with ≥1 ramp and ≥1 vent route, and center-bay contact events rise versus the 12-01 baseline. Playtest seeded after: **NIGHT-SHIFT-CENTER-ROUTE-PT-1**. |
+| High | NIGHT-SHIFT-CENTER-ROUTE-1 — center-bay obstacle and route budget | **Plan only, awaiting Wyatt’s approval.** The December 10 proposal predates the vertical dodge vent at midfield. The current roof has two aimed launchers, a center vent, two ramps and no center cover. Record the current layout as the baseline before changing it. The proposal adds two readable obstacles off the z=0 fight lane, gives the center marks a gameplay purpose and checks bot access to ramps and vents. Keep the side-to-side ram lane open. Do not restore the six removed props wholesale. Acceptance requires cart-width KO lanes, a solo round where bots use both a ramp and a vent, and more center contacts than the December 1 baseline. Seed **NIGHT-SHIFT-CENTER-ROUTE-PT-1** after implementation. |
 
 ## Playtest owed
 
@@ -257,7 +256,8 @@ completed-work — do not restack it here.
 
 | Pri | Item | Notes |
 |-----|------|-------|
-| Medium | PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD | **Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD.** Local build.<br>1. In Solo (Classic & Red Rock Rim), boost and ram bots: verify smooth plasma boost streaks, snappy 3D spark-arc ram clash bursts, and pooled KO starburst + velocity-aligned spark needles (no hitches or black frames).<br>2. Check phone landscape (or DevTools 844×390 touch): verify FPS readout sits bottom-center clear of the joystick and nametags stay compact without walling off the center play path. |
+| Medium | PREMIUM-UPGRADE-1 — Boost and impact effects | **Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — Check boost streaks, ram sparks and KO bursts.** Local build.<br>1. In Solo, boost and ram bots on Classic and Red Rock Rim.<br>2. Watch the boost trail, spark arcs on impact and bursts on a KO. Check for hitches or black frames. |
+| Medium | PREMIUM-HUD-PT-1 — Landscape touch HUD | **Owed: Wyatt playtest — PREMIUM-HUD-PT-1 — Check phone readability during boosts.** Local build.<br>1. Enable Show FPS and play Solo on a landscape phone or an 844×390 touch preview.<br>2. Steer and boost toward a group of carts. Check that the upper-right FPS display stays clear of the controls and the name tags leave a clear view ahead. |
 | Medium | SUNDIAL-COAST-1 — Sunset station | **Owed: Wyatt playtest — SUNDIAL-COAST-1 — Sunset station.** Local build.<br>1. In Solo, circle Sundial Station. Check cart and rim visibility toward the sun, cargo pier and city.<br>2. Jump from a booth. Check the gap, ramp and edge markings on Low and High. |
 | Medium | SLICKROCK-GEOLOGY-PT-1 — Full canyon | **Owed: Wyatt playtest — SLICKROCK-GEOLOGY-PT-1 — Full canyon.** Local build.<br>1. Circle Red Rock Rim in Solo. Check the cliff layers from the arch to the fins and both river openings.<br>2. Look down from the rim. Check the road, trees and river for buried vehicles or floating rocks. |
 | Medium | SLICKROCK-WALLS-PT-1 — Canyon walls | **Owed: Wyatt playtest — SLICKROCK-WALLS-PT-1 — Canyon walls.** Local build.<br>1. In Solo, drive to each end of Red Rock Rim where the river leaves the canyon.<br>2. Turn along the rim. Check that the ledges overlap naturally and that rock stays clear of the river and road. |
@@ -265,7 +265,7 @@ completed-work — do not restack it here.
 | Medium | SLICKROCK-ART-PT-1 — West canyon | **Owed: Wyatt playtest — SLICKROCK-ART-PT-1 — West canyon.** Local build.<br>1. In Solo, load Red Rock Rim. Face the highline between the two west ledges.<br>2. Drive along the rim. Check that the cart and rim stay clear against the pale ledges and trees. Check that the jeeps stay on the mesa tops. |
 | High | SLICKROCK-FACES-PT-1 — Sandstone fin bases | **Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Sandstone fin bases.** Local build.<br>1. In Solo, load Red Rock Rim. Look southwest at the four rock fins.<br>2. Drive along the rim. Check that the fins merge into the spire without gaps or a sharp color change. |
 | Medium | SLICKROCK-SPINDRIFT-PT-1 — Cart dust | **Owed: Wyatt playtest — SLICKROCK-SPINDRIFT-PT-1 — Cart dust.** Local build.<br>1. Drive across Red Rock Rim and slide through a turn. Check for short dust puffs behind moving carts.<br>2. Stop. Check that the dust clears quickly and no lines extend from the rim. |
-| High | NIGHT-SHIFT-POLISH-PT-1 — Night Shift stage launches | **Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check both stage exits.** Previous checks passed except stage launches.<br>1. In Solo, drive up each Night Shift ramp. Check for a vent centered on the opposite edge.<br>2. Enter each vent slowly. Confirm one boost lifts the cart clear of the stage and lands it on the lower roof.<br>3. Use the lower vents. Confirm they still launch you onto the stages. |
+| High | NIGHT-SHIFT-POLISH-PT-1 — Night Shift launches | **Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check the roof launchers.** Local build.<br>1. In Solo, line up each lower vent with its stage and drive across it. Check that one launch lands you on the stage.<br>2. Cross the center vent slowly. Check that it lifts you straight up, lets you land, and only launches you again after you leave and return. |
 | High | NET-LAG-PT-2 — non-host stays visually stable `[2pc]` | **Owed: Wyatt playtest — NET-LAG-PT-2 — prod `22608488`, Worker `02874c29`, input/boost/hop follow-up.** Assets verified; production Friends 14/14. Human feel is not yet verified.<br>1. Hard-refresh https://www.cartclash.lol/?diag=1&nettest=1 on both machines. Play Friends for two minutes.<br>2. Change steering direction quickly. Charge and release boost, then keep driving until the boost ends.<br>3. Hop near the other cart while both players move. Repeat with the other machine as host.<br>4. FAIL if the non-host snaps, loses current steering, gains extra hop motion, or changes speed after boost should end. Press F8 on both machines. |
 | Low | SHARD-PT-2 — fifth player joins a separate room | **Launch-day check.** Wyatt deferred this on 08-05. SHARD-PT-1 passed on production at `9c333d1`. When four players fill a Quickplay room, check that the next player enters another room. Record a failure if the fifth player sees a dead-end connection error. Keep the check open if there are fewer than five players. |
 | Medium | STORE-SUCTION-DRIFT-PT-1 — Inward dust | **Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — Inward dust.** Local build.<br>1. In Storerooms, approach a void at normal speed.<br>2. Check that dust clearly moves toward the hole before you reach the edge. |
@@ -301,7 +301,7 @@ Priorities below are post-gate unless Wyatt pulls them forward.
 
 ## Closed / do-not-reopen reference
 
-Local backlog review, December 27. TOOL-1, DEPS-VITEST-1, DUAL-1, NET-PERF-3.
+Local backlog review, December 27. TOOL-1, DEPS-VITEST-1, DUAL-1, NET-PERF-3, MENU-LOGO-SPARK-CLIP-1.
 
 Local backlog implementation, December 27. DIR-1, PARTY-SERIALIZE-1, SHADOW-HAZARD-SEAM-1, GLTF-1, MOTION-A11Y-1.
 
