@@ -1416,9 +1416,9 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   // * (nitroForward is false in reverse, so firing wastes cooldown + plays SFX in reverse).
   if (Simulation.isOnSpawnBooth(p) || nowMs < (npc.aiReverseUntilMs || 0)) return;
 
-  // A passing rival must not trigger nitro during a timed approach or sidestep.
+  // A passing rival must not trigger nitro during a run-up, timed approach or sidestep.
   const tactic = npc.aiTarget?.tactic;
-  if (tactic === "fanWait" || tactic === "fanSetup" || tactic === "fanDodge") return;
+  if (tactic === "roofRunUp" || tactic === "fanWait" || tactic === "fanSetup" || tactic === "fanDodge") return;
   const driveIntent = npc.aiDriveIntent;
   // Near the ring the steering controller makes short defensive rams. An
   // independent boost at a passing rival would override the approach brakes.
@@ -1450,6 +1450,7 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   for (let i = 0; i < allCarts.length; i += 1) {
     const o = allCarts[i];
     if (o === npc) continue;
+    if (tactic === "roofDuel" && i !== npc.aiTarget.targetSlot) continue;
     if (rush && !rush.canRamBoost(npc.slotIndex, i, diff)) continue;
     const op = botTargetPosition(o);
     if (!op) continue;

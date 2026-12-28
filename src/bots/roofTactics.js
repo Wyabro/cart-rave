@@ -1,6 +1,7 @@
 import { FAN_PERIOD_MS, FAN_BLAST_START_MS, FAN_PULL_RADIUS, FAN_PULL_START_MS } from "../physics/nightShiftFan.js";
 import { _stepRoundNowMs } from "../physics/stepState.js";
 import { gameStore } from "../stores/gameStore.js";
+import { isOnSpawnBooth } from "../physics/arenaHazards.js";
 import { botTargetPosition } from "./targets.js";
 
 /** @typedef {{x:number, z:number, y?:number, tactic:string, aiDriveIntent:"patrol"|"chase", targetSlot?:number}} RoofGoal */
@@ -96,4 +97,42 @@ export function roofTactic(hazards, cart, p, carts, human, difficulty) {
     return { x, z, y: floor(x, z), targetSlot, tactic: "bankRam", aiDriveIntent: "chase" };
   }
   return null;
+}
+
+// Give a nearby rival a real chase, not a single steering tick. Keep this
+// commitment on the goal so a collision, respawn or lost target ends it.
+export function roofDuel(cart, p, carts, slots, humanSlot, now, map, planned) {
+  const current = cart.aiTarget;
+  const locked = current?.tactic === "roofDuel" && now < current.untilMs;
+  let pressure = 0;
+  let nearest = Infinity, targetSlot = -1, target;
+  for (let i = 0; i < (carts?.length ?? 0); i++) {
+    const other = carts[i];
+    if (other === cart || slots?.[i]?.kind !== "npc") continue;
+    const q = botTargetPosition(other);
+    if (!q || isOnSpawnBooth(q) || map.outerFloorLeft(q.x, q.z) < 0
+      || q.y - map.floorY(q.x, q.z, q.y) > 1.25) continue;
+    if (other.aiTarget?.targetSlot === humanSlot) pressure++;
+    const gap = Math.hypot(q.x - p.x, q.z - p.z);
+    if (locked && current.targetSlot !== i) continue;
+    if (gap < nearest) {
+      nearest = gap;
+      targetSlot = i;
+      target = q;
+    }
+  }
+  if (!target) return null;
+  if (!locked) {
+    // A second attacker can still take a good fan shot. Redirect a third,
+    // or take a closer rival when someone else already has the player.
+    const afterHit = cart.aiRunUpUntilMs > 0 && now < cart.aiRunUpUntilMs + 900;
+    const human = botTargetPosition(carts[humanSlot]);
+    const distance = human ? Math.hypot(human.x - p.x, human.z - p.z) : 0;
+    const easyPick = (pressure > 0 || afterHit) && nearest < distance * .65;
+    if (pressure < 2 && (planned || !easyPick)) return null;
+  }
+  const v = carts[targetSlot].body.linvel();
+  const lead = Math.min(.28, nearest / 30);
+  return { x: target.x + v.x * lead, z: target.z + v.z * lead, y: target.y, targetSlot, aiDriveIntent: /** @type {const} */ ("chase"),
+    tactic: "roofDuel", untilMs: locked ? current.untilMs : now + 1600 };
 }

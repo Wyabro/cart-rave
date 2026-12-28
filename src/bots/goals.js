@@ -1,4 +1,4 @@
-import { roofTactic } from "./roofTactics.js";
+import { roofDuel, roofTactic } from "./roofTactics.js";
 import { SOLO_RUBBERBAND_NEUTRAL, computeSoloRubberband } from "../utils/soloRubberband.js";
 import { CONFIG } from "../config.js";
 import * as GameState from "../stores/gameStore.js";
@@ -641,6 +641,11 @@ export function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex
   }
 
   const roof = roofTactic(_squareArenaHazards, cart, fromPos, allCarts, humanTarget, getActiveAiDifficulty());
+  if (!isSuddenDeath && humanTarget && _squareArenaHazards?.acLaunchers?.[0]?.kind === "fan"
+    && getActiveAiDifficulty() === "hard" && roof?.tactic !== "fanDodge") {
+    const duel = roofDuel(cart, fromPos, allCarts, netSlots, humanTarget.humanSlot, nowMs, getArenaMap(), roof);
+    if (duel) return { ...duel, ...spotNear(duel, fromPos.y) };
+  }
   if (roof) return roof;
 
   if (roll < humanWeight && humanTarget) {

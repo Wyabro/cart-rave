@@ -5,7 +5,7 @@ import { getActiveAiDifficulty, setActiveAiDifficulty } from "../../src/aiDiffic
 import { setLevelHazards } from "../../src/simulation.js";
 import { _scratchLinvel, _scratchPos, _scratchRot, setStepRoundNowMs } from "../../src/physics/stepState.js";
 import { getAiAxis } from "../../src/bots/brain.js";
-import { setAiZoneObjective } from "../../src/bots/goals.js";
+import { pickAiTarget, setAiZoneObjective } from "../../src/bots/goals.js";
 import { roofTactic } from "../../src/bots/roofTactics.js";
 
 const roof = getNightShiftBlockoutHazards();
@@ -51,7 +51,7 @@ it("uses real driver inputs to hold, ram inward and release the goal after conta
   expect(bot.aiTarget).toMatchObject({tactic:"fanRam", targetSlot:0});
   bot.lastRamTimeMs = 12855;
   tick(12870);
-  expect(bot.aiTarget?.tactic).not.toBe("fanRam");
+  expect(bot.aiTarget?.tactic).toBe("roofRunUp");
 });
 
 it("sets up from a flank and avoids chasing a missed launch", () => {
@@ -92,4 +92,54 @@ it("keeps the zone objective even with a perfect fan line", () => {
   setAiZoneObjective(() => ({count:5, index:0, zoneX:23.1, zoneZ:0, remainingMs:15000}));
   getAiAxis(12700,bot,[cart(0,0,12),bot],slots);
   expect(bot.aiTarget.zoneIndex).toBe(0);
+});
+
+function match() {
+  const carts = [cart(0, 0, 12), cart(1, 0, 22), cart(2, 5, 21), cart(3, -14, 12)];
+  const seats = [...slots, {kind:"npc"}, {kind:"npc"}];
+  const bot = carts[1];
+  vi.spyOn(Math, "random").mockReturnValue(.05);
+  const decide = now => {
+    setStepRoundNowMs(start + now);
+    bot.aiTarget = pickAiTarget(bot, bot.body.translation(), carts, seats, now, 1);
+    return bot.aiTarget;
+  };
+  return { carts, bot, decide };
+}
+
+it("redirects the third hunter, commits briefly and releases a lost rival", () => {
+  const { carts, decide } = match();
+  carts[2].aiTarget = carts[3].aiTarget = {targetSlot:0};
+  const first = decide(2000);
+  expect(first).toMatchObject({ tactic:"roofDuel", targetSlot:2, aiDriveIntent:"chase" });
+  carts[2].aiTarget = carts[3].aiTarget = null;
+  expect(decide(2300)).toMatchObject({ targetSlot:2, untilMs:first.untilMs });
+  carts[2].respawnAtMs = 4500;
+  expect(decide(2500).targetSlot).toBe(0);
+});
+
+it("takes a closer bot over a contested player but keeps a clean fan attack", () => {
+  const { carts, decide } = match();
+  carts[2].aiTarget = {targetSlot:0};
+  expect(decide(2000).targetSlot).toBe(2);
+  expect(decide(12850)).toMatchObject({ tactic:"fanRam", targetSlot:0 });
+  carts[3].aiTarget = {targetSlot:0};
+  expect(decide(12900).targetSlot).toBe(2);
+});
+
+it("ignores launched, falling and spectator rivals and leaves lower tiers alone", () => {
+  const { carts, decide } = match();
+  carts[2].aiTarget = carts[3].aiTarget = {targetSlot:0};
+  carts[2].body.translation().y = 35;
+  carts[3].body.translation().y = -4;
+  expect(decide(2000).targetSlot).toBe(0);
+  carts[2].body.translation().y = .375;
+  carts[2].isSuddenDeathSpectator = true;
+  expect(decide(2500).targetSlot).toBe(0);
+  carts[2].isSuddenDeathSpectator = false;
+  carts[3].body.translation().y = .375;
+  for (const tier of ["medium","easy"]) {
+    setActiveAiDifficulty(tier);
+    expect(decide(3000).targetSlot).toBe(0);
+  }
 });

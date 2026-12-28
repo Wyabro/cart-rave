@@ -54,6 +54,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**NIGHT-SHIFT-RIVALS · Codex.** Outcome | Reduce repeated Hard Classic attacks on the same player and have bots hunt one another. Owned files | Roof tactics, bot goals, steering, boost selection and tests. Invariants | Preserve fan hits, objective play, scripted rivals, other tiers and arenas. Proof | 5,158 tests passed. Across six 30-second Solo trials per build with a stationary player returned to the roof after respawn, player hits fell from 70 to 55 and NPC-on-NPC hits rose from 55 to 73. Human feel review open.
+
 **NIGHT-SHIFT-TACTICS · Codex.** Outcome | Difficulty-aware fan attacks, evasion, bank attacks and landing recovery. Check Blue Light and Lockdown, network sync, framing and warnings. Owned files | Bot logic and tests, Night Shift modes, progression, camera, HUD, network tests and related fixes. Invariants | Host authority, deterministic timing, unchanged fan and cart physics, other arenas unaffected. Proof | 5,155 tests, four replay fixtures, fresh 2,100-step Classic and Blue Light AI replays, eight local browser scenarios. Hard bots scored 15 fan KOs in 21 staged stationary-target trials. The older rooftop recording at 78b086d0 plays with recorded inputs but diverges with new AI at step 26. Two-PC validation and human difficulty review remain open.
 
 **NIGHT-SHIFT-FAN-SMOKE · Codex.** Outcome | Replace sparks and paper with swirling vapor and a smoke jet. Owned files | Fan visuals, Night Shift effects and level tests. Invariants | Preserve timing, physics, warning lights and reduced motion. Proof | Particle tests, QA and High/Ultra drives.

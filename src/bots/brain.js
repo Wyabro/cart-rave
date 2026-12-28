@@ -78,6 +78,10 @@ function takeRunUp(map, now, cart) {
   const spot = pickRunUp(map);
   if (!spot) return;
   cart.aiTarget = { ...spot, aiDriveIntent: "patrol" };
+  // Finish separating after contact before taking another swing at the player.
+  if (arenaSource.hazards?.acLaunchers?.[0]?.kind === "fan" && getActiveAiDifficulty() === "hard") {
+    cart.aiTarget.tactic = "roofRunUp";
+  }
   cart.aiNextDecisionMs = cart.aiRunUpUntilMs;
 }
 
@@ -197,8 +201,12 @@ function driveToGoal(map, now, cart, allCarts, netSlots, lostTarget) {
 
   // Bots hunt players. A ring is worth clearing of anyone, and some Cup rivals have scores to settle.
   const feuding = target.tactic === "feud" || target.tactic === "grudge";
-  const positioning = target.tactic === "fanSetup" || target.tactic === "fanDodge" || target.tactic === "fanWait";
-  const isPrey = (other) => !positioning && (!ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human");
+  const positioning = target.tactic === "roofRunUp"
+    || target.tactic === "fanSetup" || target.tactic === "fanDodge" || target.tactic === "fanWait";
+  const isPrey = (other) => {
+    if (target.tactic === "roofDuel") return other.slotIndex === target.targetSlot;
+    return !positioning && (!ring.classic || feuding || netSlots?.[other.slotIndex]?.kind === "human");
+  };
   const waiting = ring.holding || (guarding && distance < 5) || target.tactic === "fanWait";
   const move = drive(map, now, cart, allCarts, isPrey, waiting, lostTarget);
   if (cart.aiPlanEscaping || target.tactic === "zoneCharge") return { forward: move.forward, turn: move.turn };
