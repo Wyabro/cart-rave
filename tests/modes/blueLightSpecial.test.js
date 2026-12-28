@@ -767,10 +767,10 @@ function roofArena() {
   };
 }
 
-it("uses the live roof bounds, previews the bank and scores across its ramp and crest", () => {
+it("keeps the seeded Friends roof route, previews the bank and scores across its ramp and crest", () => {
   setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
   try {
-    initBlueLight(makeDeps({ getArenaZoneParams: roofArena, getFloorY: sampleZoneFloorY }));
+    initBlueLight(makeDeps({ getArenaZoneParams: roofArena, getFloorY: sampleZoneFloorY, getZoneSeed: () => 1 }));
     updateBlueLight(0);
     const radius = CONFIG.modes.blueLightSpecial.radiusM;
     const distance = roofArena().spawnRingRadius * CONFIG.modes.blueLightSpecial.candidateRingFraction;
@@ -792,13 +792,40 @@ it("uses the live roof bounds, previews the bank and scores across its ramp and 
   }
 });
 
-it("follows the fixed Lockdown patrol, clear of the banks, suction and edge", () => {
+it.each([["standard", 3], ["cross", 5], ["circuit", 6], ["Lockdown", 5]])(
+  "previews the Night Shift fan, scores on the grille and rotates away in %s", (route, count) => {
+    setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
+    try {
+      initBlueLight(makeDeps({
+        getArenaZoneParams: roofArena, getFloorY: sampleZoneFloorY,
+        getSoloRoute: () => route, getPatrol: () => route === "Lockdown" ? UNAUTHORIZED_BREAK[4].patrol : null,
+      }));
+      const index = Math.floor(count / 2), dwell = ROUND_MS / count;
+      const warning = runTicks(0, dwell * index - 1000, 100);
+      expect(getBlueLightView()).toMatchObject({ nextLabel: "FAN", nextX: 0, nextZ: 0, nextY: 0 });
+      runTicks(warning, 1000, 50);
+      placeCart(0, 0, 0, .4);
+      placeCart(1, 7, 0, .4);
+      placeCart(2, 9, 0, .4);
+      const now = runTicks(index * dwell, ACCRUAL_MS + STAGGER_MS + 100, 50);
+      expect(getBlueLightView()).toMatchObject({ index, count, zoneLabel: "FAN", zoneX: 0, zoneZ: 0, personalInside: true });
+      expect(totalPoints()).toBe(2);
+      runTicks(now, (index + 1) * dwell - now + 100, 100);
+      expect(getBlueLightView().zoneLabel).not.toBe("FAN");
+    } finally {
+      setLevelHazards(null);
+    }
+  },
+);
+
+it("keeps the Lockdown patrol clear of the banks and edge with one deliberate fan stop", () => {
   const patrol = UNAUTHORIZED_BREAK[4].patrol, r = CONFIG.modes.blueLightSpecial.radiusM;
   const { arenaHalf, boxKeepOuts, acLaunchers, sampleFloorY } = getNightShiftBlockoutHazards();
   patrol.forEach(([x, z], i) => {
     expect(Math.max(Math.abs(x), Math.abs(z)) + r).toBeLessThan(arenaHalf);
     for (const box of boxKeepOuts) expect(Math.abs(x-box.x) > box.hx+r || Math.abs(z-box.z) > box.hz+r).toBe(true);
-    for (const vent of acLaunchers) expect(Math.hypot(x-vent.x, z-vent.z) - r).toBeGreaterThanOrEqual(FAN_PULL_RADIUS + 1);
+    if (i === 2) expect([x, z]).toEqual([0, 0]);
+    else for (const vent of acLaunchers) expect(Math.hypot(x-vent.x, z-vent.z) - r).toBeGreaterThanOrEqual(FAN_PULL_RADIUS + 1);
     for (let a = 0; a < 2*Math.PI; a += Math.PI/64) {
       expect(sampleFloorY(x+r*Math.sin(a), z+r*Math.cos(a))).toBe(0);
     }

@@ -46,8 +46,9 @@ Quickplay on its existing rules until Wyatt approves a change.
 
 Night Shift uses the square roof bounds. Its east and west targets follow the banks, and
 north and south stay on the flat roof. Scoring uses the horizontal distance even on a slope.
-Chapter 2's Lockdown follows a fixed five-stop route on flat ground. Every ring clears the
-fan's suction radius by at least one metre.
+Solo and campaign rounds visit the live center fan midway through the route. The HUD previews
+FAN. Lockdown uses it as stop three of five. Other stops and seeded Friends routes stay clear
+of suction. The fan cycle and horizontal scoring rule continue during this stop.
 
 ## How Blue Light Special runs a round
 
@@ -80,7 +81,7 @@ It uses the saved Solo difficulty or Medium on a fresh profile. Append
 This option requires the exact direct room ID `solo`. A menu start uses its own room ID and saved choice.
 Friends, Quickplay and Test Drive cannot select the prototype.
 
-1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays two on Easy (Part-Time) and three on Medium and Hard. A bag stolen from the sole leader pays four on every difficulty. A full cart adds one point to the total.
+1. Collect up to three bags. Follow the arrow to the moving green checkout. It circles the deck once per minute between the stock lanes and stops during pause. CHECKOUT shows the value of the load. Score when your loaded cart is inside the ring. An ordinary bag pays one point. A stolen bag pays two on Easy (Part-Time) and three on Medium and Hard. A bag stolen from the sole leader pays four on every difficulty. A full cart adds one point to the total.
 2. A host-credited ram spills half the victim's load, rounded up. The score at impact sets the price. Large cyan rings mark bags from the sole leader. Pink rings mark other spills, including a tie for first. Bags land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. A second spill replaces the old price and removes the full cart bonus.
 3. A fall costs the remaining load. A banked or lost bag returns after four seconds. Each delivery of one of the four bags nearest checkout moves its next pickup between the short route and a wider route. A fall or an abandoned spill keeps the current spot. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
 

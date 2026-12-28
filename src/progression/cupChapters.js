@@ -9,10 +9,8 @@ export const PRODUCE_PROBLEMS = /** @type {const} */ ([
   { levelId: "backrooms", rules: "blueLightSpecial" },
 ]);
 // Three nights at home. The other two follow the red vehicle.
-// Lockdown moves the light four times and adds two corners of the roof
-// that the first Blue Light match never uses. At 19 m the 8 m ring clears
-// the 10 m suction area by a metre, even at the nearest point.
-const LOCKDOWN_PATROL = /** @type {const} */ ([[0, 19], [-16, -27], [0, -19], [16, 27], [0, 19]]);
+// Lockdown visits the fan between the two corner stops.
+const LOCKDOWN_PATROL = /** @type {const} */ ([[0, 19], [-16, -27], [0, 0], [16, 27], [0, 19]]);
 export const UNAUTHORIZED_BREAK = /** @type {const} */ ([
   { levelId: "rooftop", rules: "classic" },
   { levelId: "rooftop", rules: "blueLightSpecial" },

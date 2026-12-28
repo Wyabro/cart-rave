@@ -241,7 +241,10 @@ function scan(view, state, reduced, flashes) {
   const pulse = flashes ? Math.max(0, 1 - (state.time - view.bankTime) / .4) : 0;
   view.floor.material.color.setRGB(1.1 + pulse * .55, 1.38 + pulse * .82, 1 + pulse * .4);
   view.sign.scale.set(.259, .091, 1).multiplyScalar(1 + pulse * .1);
-  view.sweep.position.z = state.checkout.z + (reduced ? 0 : Math.sin(state.time * 3.2) * .95);
+  const { x, z } = state.checkout;
+  view.floor.position.set(x, .055, z);
+  view.sign.position.set(x, 4.4, z);
+  view.sweep.position.set(x, .072, z + (reduced ? 0 : Math.sin(state.time * 3.2) * .95));
   view.sweep.scale.y = 1 + pulse * 4;
 }
 

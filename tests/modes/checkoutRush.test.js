@@ -18,6 +18,9 @@ import {
 
 const layout = cartRaveCheckout();
 const fresh = () => createCheckoutRush(layout);
+// Put the first carrier 6 m from the inner bag for the detour, pursuit
+// and interception scenarios. Stock in live rounds now straddles the orbit.
+const approachLayout = { ...layout, homes: [{ x: 15, z: 0 }, ...layout.homes.slice(1)] };
 const dt = 1 / 60;
 function cart({ x, z, y = 0.6 }, slotIndex = 0) {
   const pos = { x, y, z };
@@ -26,12 +29,46 @@ function cart({ x, z, y = 0.6 }, slotIndex = 0) {
   };
 }
 
+describe("moving checkout", () => {
+  it("keeps scoring and loaded bots on the live ring, with independent round clocks", () => {
+    const rush = fresh();
+    for (const home of layout.homes.slice(0, 3)) rush.step([cart(home)], dt);
+    const target = rush.target(0);
+    expect(target).toBe(rush.checkout);
+    rush.step([cart(layout.checkout)], 15 - rush.time);
+    expect(rush.slots[0].load).toBe(3);
+    expect(target.x).toBeCloseTo(11);
+    expect(target.z).toBeCloseTo(11);
+    expect(fresh().checkout).toEqual({ x: 11, z: -11, radius: 4 });
+    expect(rush.step([cart(target)], dt)).toEqual([[0, 4]]);
+    rush.step([], 60 - rush.time);
+    expect(target.x).toBeCloseTo(layout.checkout.x);
+    expect(target.z).toBeCloseTo(layout.checkout.z);
+  });
+
+  it.each([null, "outer", "pineapple"])("keeps stock and spills clear throughout the %s lap", trial => {
+    const rush = createCheckoutRush(cartRaveCheckout(trial), trial);
+    const { checkout, bags } = rush;
+    const points = bags.flatMap(b => [b.home, b.home.alternate].filter(Boolean));
+    for (let i = 0; i < 240; i++) {
+      const { x, z } = checkout;
+      rush.step([], .25);
+      expect(Math.hypot(x - checkout.x, z - checkout.z)).toBeCloseTo(.407, 2);
+      expect(Math.min(...points.map(p => Math.hypot(p.x - checkout.x, p.z - checkout.z)))).toBeGreaterThan(6.25);
+      expect(Math.hypot(checkout.x, checkout.z)).toBeCloseTo(Math.sqrt(242));
+    }
+    rush.step([cart(bags[0])], 30);
+    rush.spill(0, checkout);
+    expect(Math.hypot(bags[0].x - checkout.x, bags[0].z - checkout.z)).toBeCloseTo(7);
+  });
+});
+
 describe("Checkout Rush ownership", () => {
   it.each([1, 2, 3])("spills half of %i rounded up, then allows theft and one bank", load => {
     const rush = fresh();
     for (const home of layout.homes.slice(0, load)) expect(rush.step([cart(home)], dt)).toEqual([]);
     // Clear of all home pickups, so only the spilled bags can change hands.
-    const victim = cart({ x: -20, z: 3 });
+    const victim = cart({ x: -17, z: 4 });
     expect(rush.spill(0, victim.pos)).toBe(Math.ceil(load / 2));
     expect(rush.spill(1, victim.pos)).toBe(0);
     expect(rush.slots[0].load).toBe(Math.floor(load / 2));
@@ -60,11 +97,11 @@ describe("Checkout Rush ownership", () => {
     expect(rush.bankValue(1)).toBe(3);
     for (const home of layout.homes.slice(1, 3)) rush.step([null, cart(home)], dt);
     expect(rush.bankValue(1)).toBe(6);
-    rush.spill(1, { x: -20, z: 3 });
+    rush.spill(1, { x: -17, z: 4 });
     expect(rush.bankValue(1)).toBe(1);
     // A second steal still pays three. No chain bonus or value left on restock.
     rush.step([cart(rush.bags[0]), cart(layout.homes[2], 1)], 0.3);
-    expect(rush.step([cart(layout.checkout), cart(layout.checkout, 1)], dt)).toEqual([[0, 3], [1, 1]]);
+    expect(rush.step([cart(rush.checkout), cart(layout.checkout, 1)], dt)).toEqual([[0, 3], [1, 1]]);
     rush.step([cart(layout.homes[0].alternate)], 4);
     expect(rush.bankValue(0)).toBe(1);
   });
@@ -117,7 +154,7 @@ describe("Checkout Rush ownership", () => {
     const rush = fresh();
     for (const home of layout.homes.slice(0, 3)) expect(rush.step([cart(home)], dt)).toEqual([]);
     expect(rush.bankValue(0)).toBe(4);
-    expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 4]]);
+    expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 4]]);
     expect(rush.slots[0].message).toBe("BANKED +4");
   });
 
@@ -140,7 +177,7 @@ describe("Checkout Rush ownership", () => {
     rush.step([cart(home)], 0.8);
     expect(rush.bags[0].owner).toBe(-1);
     rush.step([cart(home)], 0.3);
-    expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 1]]);
+    expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 1]]);
     expect(rush.step([cart(home)], dt)).toEqual([]);
     expect(rush.slots[0].load).toBe(0);
     rush.step([cart(home)], 4);
@@ -148,7 +185,7 @@ describe("Checkout Rush ownership", () => {
     expect(rush.bags[0]).toMatchObject(home.alternate);
     rush.step([cart(home.alternate)], dt);
     expect(rush.slots[0].load).toBe(1);
-    expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 1]]);
+    expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 1]]);
     rush.step([cart(home)], 4);
     expect(rush.slots[0].load).toBe(1);
   });
@@ -158,7 +195,7 @@ describe("Checkout Rush ownership", () => {
     expect(layout.homes.filter(h => h.alternate)).toHaveLength(4);
     for (const home of layout.homes) {
       rush.step([cart(home)], 4);
-      expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 1]]);
+      expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 1]]);
       const next = home.alternate ?? home;
       rush.step([cart(next)], 4);
       expect(rush.slots[0].load).toBe(1);
@@ -180,14 +217,14 @@ describe("Checkout Rush ownership", () => {
     rush.step([cart(home)], dt);
     expect(rush.step([cart({ ...layout.checkout, y: -5 })], dt)).toEqual([]);
     expect(rush.slots[0].load).toBe(0);
-    expect(rush.step([cart(layout.checkout)], dt)).toEqual([]);
+    expect(rush.step([cart(rush.checkout)], dt)).toEqual([]);
   });
 
   it("batches simultaneous banks and gives the same scores at two step rates", () => {
     for (const hz of [30, 60]) {
       const rush = fresh();
       for (let f = 0; f < hz; f++) rush.step([cart(layout.homes[0]), cart(layout.homes[1])], 1 / hz);
-      expect(rush.step([cart(layout.checkout), cart(layout.checkout)], 1 / hz)).toEqual([[0, 1], [1, 1]]);
+      expect(rush.step([cart(rush.checkout), cart(layout.checkout)], 1 / hz)).toEqual([[0, 1], [1, 1]]);
     }
   });
 
@@ -212,18 +249,18 @@ describe("Checkout Rush ownership", () => {
   });
 
   it("points an empty bot at stock or a closer carrier and sends a loaded bot to bank", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     const bot = cart({ x: 18, z: 0 });
     rush.step([bot], dt);
     expect(rush.target(0)).toBe(rush.bags[0]);
-    const rival = cart(layout.homes[0], 1);
+    const rival = cart(approachLayout.homes[0], 1);
     rush.step([bot, rival], dt);
     expect(rush.target(0)).toMatchObject({ x: rival.pos.x, z: rival.pos.z, targetSlot: 1 });
     expect(rush.target(1, "hard", "scavenger")).toBe(rush.bags[1]);
-    expect(rush.target(1, "medium", "scavenger")).toBe(layout.checkout);
-    expect(rush.target(1, "medium", "aggressor")).toBe(layout.checkout);
+    expect(rush.target(1, "medium", "scavenger")).toBe(rush.checkout);
+    expect(rush.target(1, "medium", "aggressor")).toBe(rush.checkout);
     rush.step([bot, cart(layout.homes[1], 1)], dt);
-    expect(rush.target(1)).toBe(layout.checkout);
+    expect(rush.target(1)).toBe(rush.checkout);
   });
 
   it("races an approaching rival for reachable stock and abandons a lost race", () => {
@@ -253,15 +290,15 @@ describe("Checkout Rush ownership", () => {
     const rival = cart(layout.homes[1], 1);
     race.step([hunter, rival], dt, scores, "hard");
     expect(race.chaser).toBe(-1);
-    expect(race.target(0, "hard")).toBe(layout.checkout);
+    expect(race.target(0, "hard")).toBe(race.checkout);
     race.step([hunter, rival], dt, scores, "medium");
     expect(race.chaser).toBe(0);
   });
 
   it("keeps easy bots on stock and lets hunters and hard bots cut off a carrier", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     const bot = cart({ x: 22, z: 0 });
-    const rival = cart(layout.homes[0], 1);
+    const rival = cart(approachLayout.homes[0], 1);
     rush.step([bot, rival], dt);
     expect(rush.target(0, "easy", "lurker")).toBe(rush.bags[1]);
     expect(rush.target(0, "medium", "aggressor")).toMatchObject({ x: rival.pos.x, z: rival.pos.z, targetSlot: 1 });
@@ -274,7 +311,7 @@ describe("Checkout Rush ownership", () => {
   });
 
   it("values a loose bag above a slightly closer home, except for its former owner", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     rush.step([cart(layout.homes[1])], dt);
     rush.spill(0, { x: 23, z: 0 });
     const pos = { x: 18, z: 0 };
@@ -326,10 +363,10 @@ describe("Checkout Rush ownership", () => {
   });
 
   it("assigns one interceptor, aims outside checkout and releases the bot when the leader banks", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     const scores = { 0: 9, 1: 4, 2: 7, 3: 0 };
     const bot = p => ({ ...cart(p), aiPersonality: { name: "lurker" } });
-    const carts = [cart(layout.homes[0]), bot({ x: 17, z: -6 }), bot({ x: 21, z: -6 })];
+    const carts = [cart(approachLayout.homes[0]), bot({ x: 17, z: -6 }), bot({ x: 21, z: -6 })];
     rush.step(carts, dt, scores, "easy");
     expect(rush.chaser).toBe(-1);
     rush.step(carts, dt, scores);
@@ -338,9 +375,9 @@ describe("Checkout Rush ownership", () => {
     expect(goal.intercept).toBe(true);
     expect(goal.targetSlot).toBe(0);
     expect(goal.z).toBeLessThan(0);
-    expect(Math.hypot(goal.x - layout.checkout.x, goal.z - layout.checkout.z)).toBeGreaterThan(4);
+    expect(Math.hypot(goal.x - rush.checkout.x, goal.z - rush.checkout.z)).toBeGreaterThan(4);
     expect(rush.target(2).intercept).toBeUndefined();
-    Object.assign(carts[0].pos, layout.checkout);
+    Object.assign(carts[0].pos, rush.checkout);
     rush.step(carts, dt, scores);
     expect([rush.pursued, rush.chaser]).toEqual([-1, -1]);
     expect(rush.canRamBoost(1, 0, "medium")).toBe(false);
@@ -361,16 +398,16 @@ describe("Checkout Rush ownership", () => {
   });
 
   it("leads a moving carrier when the leader has no delivery and respects the ring boundary", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     const scores = { 0: 1, 1: 4, 2: 2, 3: 0 };
     const bot = { ...cart({ x: 17, z: -6 }), aiPersonality: { name: "lurker" } };
-    rush.step([cart(layout.homes[0]), bot], dt, scores);
+    rush.step([cart(approachLayout.homes[0]), bot], dt, scores);
     rush.step([cart({ x: 16, z: 0 }), bot], dt, scores);
     expect(rush.pursued).toBe(0);
     expect(rush.target(1).x).toBeGreaterThan(16);
     rush.step([cart({ x: 16, z: -11 }), bot], dt, scores);
     const goal = rush.target(1);
-    expect(Math.hypot(goal.x - layout.checkout.x, goal.z - layout.checkout.z)).toBeGreaterThan(4);
+    expect(Math.hypot(goal.x - rush.checkout.x, goal.z - rush.checkout.z)).toBeGreaterThan(4);
     rush.spill(0, rush.slots[0].pos);
     rush.step([cart({ x: 16, z: -11 }), bot], dt, scores);
     expect(rush.chaser).toBe(-1);
@@ -378,10 +415,10 @@ describe("Checkout Rush ownership", () => {
   });
 
   it("cuts inside on Hard as the carrier turns away from checkout", () => {
-    const rush = fresh();
+    const rush = createCheckoutRush(approachLayout);
     const bot = { ...cart({ x: 17, z: -6 }), aiPersonality: {} };
     const scores = { 0: 5, 1: 4, 2: 2, 3: 0 };
-    rush.step([cart(layout.homes[0]), bot], dt, scores, "hard");
+    rush.step([cart(approachLayout.homes[0]), bot], dt, scores, "hard");
     rush.step([cart({ x: 16, z: 0 }), bot], 0.1, scores, "hard");
     const goal = rush.target(1, "hard");
     expect(goal.intercept).toBe(true);
@@ -501,7 +538,7 @@ describe("Checkout Rush register approaches", () => {
     step(0.2);
     expect(rush.slots[2].load).toBe(2);
     expect(rush.bankValue(2)).toBe(4);
-    Object.assign(carts[2].pos, layout.checkout);
+    Object.assign(carts[2].pos, rush.checkout);
     expect(step()).toEqual([[2, 4]]);
     expect(rush.slots[2].receipt.values).toEqual([2, 2]);
   });
@@ -701,7 +738,7 @@ it("protects only the practice player's first trip from rams", () => {
   rush.step([cart(layout.homes[0]), cart(layout.homes[2], 1)], dt);
   expect(rush.spill(0, layout.homes[0])).toBe(0);
   expect(rush.spill(1, layout.homes[2])).toBe(1);
-  expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 1]]);
+  expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 1]]);
   rush.step([cart(layout.homes[1])], dt);
   expect(rush.spill(0, layout.homes[1])).toBe(1);
 });
@@ -714,7 +751,7 @@ it("keeps one five-point pineapple through a leader steal and delays its return"
   rush.spill(1, fruit, [0, 1, 0, 0]);
   rush.step([cart(fruit)], .3);
   expect(rush.slots[0].steal.value).toBe(5);
-  expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 5]]);
+  expect(rush.step([cart(rush.checkout)], dt)).toEqual([[0, 5]]);
   expect(fruit.ready - rush.time).toBeCloseTo(18);
   expect(fresh().bags.some(b => b.pineapple)).toBe(false);
 });

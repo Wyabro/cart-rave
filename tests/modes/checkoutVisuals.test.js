@@ -70,6 +70,18 @@ it("reuses the warmed groceries at GO and releases them on exit or cancelled ent
   expect(scene.getObjectByName("Checkout Rush")).toBeUndefined();
 });
 
+it.each([true, false])("moves the reused ring, sign and scan line together (reduced motion %s)", reduced => {
+  const group = draw(reduced);
+  const floor = group.children.find(m => m.material.map?.image?.width === 768);
+  const sweep = group.children.find(m => m.renderOrder === 1);
+  const sign = group.children.find(m => m.isSprite && m.position.y === 4.4);
+  state.step([], 30);
+  expect(draw(reduced)).toBe(group);
+  for (const obj of [floor, sign, sweep]) expect(obj.position.x).toBeCloseTo(-11);
+  for (const obj of [floor, sign]) expect(obj.position.z).toBeCloseTo(11);
+  expect(sweep.position.z).toBeCloseTo(11 + (reduced ? 0 : Math.sin(96) * .95));
+});
+
 it("keeps the scanner seam on the bank boundary and pulses only on a new delivery", () => {
   const group = draw();
   const floor = group.children.find(m => m.material.map?.image?.width === 768);

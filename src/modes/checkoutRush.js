@@ -37,7 +37,8 @@ function distance2(a, b) {
 }
 
 /** @param {ReturnType<typeof import("../levels/checkoutLayout.js").cartRaveCheckout>} layout */
-export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
+export function createCheckoutRush({ checkout: start, homes, drop }, trial = null) {
+  const checkout = { ...start };
   /** @type {Array<{
    *   home: {x: number, z: number}, spot: {x: number, z: number},
    *   x: number, z: number, owner: number, former: number, stolen: boolean, leaderDrop: boolean,
@@ -51,7 +52,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   // One stable token retains its identity through spills, theft and delivery.
   const special = SPECIAL_LABELS.has(trial) ? bags[1] : null;
   if (special) {
-    const spot = { x: -13, z: -6 };
+    const spot = { x: -6.5, z: -6 };
     Object.assign(special, spot, { home: spot, spot, special: trial, pineapple: trial === "pineapple" });
   }
   /** @type {Array<{
@@ -112,7 +113,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     for (const bag of bags) {
       if (released === count) break;
       if (bag.owner !== index) continue;
-      const landing = drop(pos.x, pos.z, released, count);
+      const landing = drop(pos.x, pos.z, released, count, checkout);
       bag.fromX = pos.x;
       bag.fromZ = pos.z;
       bag.x = landing.x;
@@ -355,6 +356,12 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   function step(carts, dt, scores = null, difficulty = "medium") {
     state.stealPoints = difficulty === "easy" ? EASY_STEAL_POINTS : STEAL_POINTS;
     state.time += dt;
+    // One lap per simulation minute. Pause and restart follow the round,
+    // and scoring, bot targets and the HUD share this single live position.
+    const angle = state.time * (Math.PI / 30);
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    checkout.x = start.x * cos - start.z * sin;
+    checkout.z = start.x * sin + start.z * cos;
     awards.length = 0;
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];

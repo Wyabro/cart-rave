@@ -4,6 +4,8 @@
 
 ## Next
 
+**PT3-ZONES · Active.** Outcome | Continuously moving checkout and a Night Shift fan stop. Owned files | Checkout layout, state and markers, Blue Light schedule, chapter patrol, mode tests and notes. Invariants | Fixed-step scoring, unchanged rewards, fan physics and shared rooms. Proof | Check movement, pickups, bot targets, fan warnings and scoring, then QA and replay checks.
+
 **PT3-FIX · Review.** Outcome | Match 5 menu transition, wired rumble, Part-Time ring challenges and Home training. Owned files | Session and schedule, Electron HID and haptics, bot goals, menu layout and tests. Invariants | Preserve saves, unrelated permissions, scoring and driving. Proof | [Windows follow-up](docs/planning/playtest-03.md#windows-follow-up) on local build `873a4444`. High return gap fell from 3,767 to 175 ms. Ultra measured 190 ms. QA passed. Check perceived hitch, physical rumble and ring pressure with Wyatt. Podium lighting and tilt-shift remain open.
 
 **PLAYTEST-03 · Guided pass closed December 28 · Wyatt + Codex.** Outcome | [Results and recommended priorities](docs/planning/playtest-03.md#closeout). Owned files | TASKS.md, PLAYTEST.md, docs/README.md and docs/planning/playtest-03.md. Invariants | Original save separate. Proof | All eight chunks on `ddaa1f96 / DeXcDrf8`. Wyatt beat Earl on the copy. Investigate the podium-to-menu freeze and wired rumble failure. Revisit boss fights and cinematic tone.

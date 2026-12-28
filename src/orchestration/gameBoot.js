@@ -466,6 +466,7 @@ export function bootGameSystems(ctx) {
     if (!rush) return null;
     return {
       time: rush.time,
+      checkout: { ...rush.checkout },
       chaser: rush.chaser,
       pursued: rush.pursued,
       slots: rush.slots.map(({ load, message, until }) => ({ load, message, until })),

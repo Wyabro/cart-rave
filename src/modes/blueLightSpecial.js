@@ -321,8 +321,9 @@ function startRound(nowMs) {
   }
 
   const patrol = _seed ? null : deps?.getPatrol?.();
+  const fan = !_seed && arena.hazards?.acLaunchers?.some(a => a.kind === "fan" && a.x === 0 && a.z === 0);
   if (patrol) {
-    _schedule = patrol.map(([x, z]) => ({ x, z, label: labelFor(x, z) }));
+    _schedule = patrol.map(([x, z]) => ({ x, z, label: fan && x === 0 && z === 0 ? "FAN" : labelFor(x, z) }));
     _active = true;
     resetAccrual(c);
     openZone(0, c);
@@ -358,8 +359,11 @@ function startRound(nowMs) {
     _schedule.push(candidates[pick]);
   }
 
-  // Sundial's solid center is a driveable ramp. Reserve the middle rotation for it.
-  if (arena.hazards?.hasDrivablePodium && arena.spawnRingRadius > c.radiusM) {
+  // Keep the ordinary roof candidates clear of suction. Only this stop
+  // intentionally overlaps the fan. Seeded Friends routes stay unchanged.
+  if (fan) {
+    _schedule[Math.floor(count / 2)] = { x: 0, z: 0, label: "FAN" };
+  } else if (arena.hazards?.hasDrivablePodium && arena.spawnRingRadius > c.radiusM) {
     _schedule[Math.floor(count / 2)] = { x: 0, z: 0, label: "CENTER" };
   }
   _active = true;
