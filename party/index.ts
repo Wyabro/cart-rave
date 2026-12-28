@@ -95,7 +95,7 @@ import {
   getReapThrottleMs,
   getReapTimeoutMs,
 } from './constants';
-import { COUNTDOWN_ABORT_GRACE_MS, isContinuousModeRoom, seatReadyState } from '../shared/readiness.js';
+import { COUNTDOWN_ABORT_GRACE_MS, isContinuousModeRoom, lobbyStartDecision, seatReadyState } from '../shared/readiness.js';
 import { validateHostRound, type RoundState } from './roundValidation';
 import { ClientIdTokenRegistry } from './clientIdAuth';
 import { pickNextHostId } from './hostSelection';
@@ -272,11 +272,12 @@ export class CartRaveServer extends Server {
     const playing = this.playingCount();
     const occupied = Math.min(4, this.#connections.size + this.#holds.count(now) + this.#reconnectUntil.size);
     const key = occupied + "/" + playing;
-    if (!force && this.#reportedSeats === key && now < this.#nextReport) return;
+    const renewal = !force && this.#reportedSeats === key;
+    if (renewal && now < this.#nextReport) return;
     this.#reportedSeats = key;
     this.#nextReport = now + 45_000;
     this.#reporting = true;
-    this.#lifetime.waitUntil(reportSeats(this.env, region, this.name, occupied, playing)
+    this.#lifetime.waitUntil(reportSeats(this.env, region, this.name, occupied, playing, renewal)
       .catch(() => { this.#nextReport = Date.now() + 5_000; })
       .finally(() => {
         this.#reporting = false;
@@ -1009,24 +1010,12 @@ export class CartRaveServer extends Server {
       return;
     }
     if (!this.#slots) return;
-    const liveConnIds = this.#liveConnIdSet();
-    const humanSlots = this.#slots.filter(
-      (s) => s.kind === "human" && s.connId && liveConnIds.has(s.connId)
-    );
-    // INVARIANT: the length check below is load-bearing, not defensive style —
-    // Array.prototype.every() on an empty array returns TRUE, so removing it would
-    // arm the countdown for a room with zero live humans.
-    if (humanSlots.length === 0) return;
-    if (!humanSlots.every((s) => s.isReady)) return;
-
-    // * COUNTDOWN-ARM-1: continuous mode also needs clientPlayReady (or the 12s ceiling).
-    // * FRIENDS-ROTATE-1: rematch (playAgain) uses the same wait in Friends rooms so
-    // * GO cannot arm mid-arena-swap. First-match Friends GO does not set the flag.
-    if (this.#shouldAwaitPlayReady() && !humanSlots.every((s) => s.isPlayReady)) {
+    const decision = lobbyStartDecision(this.#slots, this.#liveConnIdSet(), this.#shouldAwaitPlayReady());
+    if (decision === "wait") return;
+    if (decision === "warmup") {
       this.#schedulePlayReadyWait({ reset: false });
       return;
     }
-
     this.#armGameStart();
   }
 

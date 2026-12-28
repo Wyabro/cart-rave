@@ -21,12 +21,23 @@ describe("Quickplay directory renewals", () => {
     rooms.report(name, 4, 4, 0);
     const row = db.prepare("SELECT rowid AS id FROM rooms WHERE name = ?");
     const initial = row.get(name);
-    rooms.report(name, 4, 4, 45_000);
+    rooms.report(name, 4, 4, 45_000, true);
     expect(row.get(name)).toEqual(initial);
     expect(rooms.count(120_000)).toBe(4);
     expect(rooms.count(165_000)).toBe(0);
     rooms.prune(165_000);
     expect(row.get(name)).toBeUndefined();
+  });
+
+  it("repairs missing and stale listings on the next full renewal", ({ onTestFinished }) => {
+    const { rooms } = directory(onTestFinished);
+    const name = "quickplayNA00002";
+    rooms.report(name, 4, 4, 100, true);
+    expect(rooms.count(100)).toBe(4);
+    rooms.report(name, 2, 2, 200);
+    rooms.report(name, 4, 4, 300, true);
+    expect(rooms.count(300)).toBe(4);
+    expect(rooms.reserve("NA", 300)).not.toBe(name);
   });
 
   it("updates holds, vacancy and counts immediately when a room changes", ({ onTestFinished }) => {
