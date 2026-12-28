@@ -37,7 +37,9 @@ function distance2(a, b) {
 }
 
 /** @param {ReturnType<typeof import("../levels/checkoutLayout.js").cartRaveCheckout>} layout */
-export function createCheckoutRush({ checkout: start, homes, drop }, trial = null) {
+export function createCheckoutRush({ checkout: start, homes, drop }, trial = null, cup = null) {
+  // Speed up restock recognition only. Keep the recovery window after a ram.
+  const quickRestock = cup?.chapter === 1 && cup.matchIndex === 2 && cup.difficulty === "easy";
   const checkout = { ...start };
   /** @type {Array<{
    *   home: {x: number, z: number}, spot: {x: number, z: number},
@@ -303,7 +305,8 @@ export function createCheckoutRush({ checkout: start, homes, drop }, trial = nul
       if (!available(bag, index)) continue;
       // Allow time to notice a new bag before changing course. Contact
       // always collects it immediately, whatever the difficulty.
-      if (bag.ready > 0 && state.time < bag.ready + reaction) continue;
+      const notice = easy && quickRestock && bag.former < 0 ? .9 : reaction;
+      if (bag.ready > 0 && state.time < bag.ready + notice) continue;
       const steal = bag.former >= 0 && bag.former !== index;
       const distance = Math.sqrt(distance2(slot.pos, bag));
       if (slot.load) {

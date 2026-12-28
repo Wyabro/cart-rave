@@ -12,6 +12,7 @@ import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 import { createMotion, advanceMotion } from "../../src/bots/cartPrediction.js";
 import { _scratchAngvel, _scratchLinvel, _scratchPos, _scratchRot } from "../../src/physics/stepState.js";
 import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import { markCupRivals } from "../../src/progression/cupRivals.js";
 
 const RADIUS = CONFIG.modes.blueLightSpecial.radiusM;
 const ZONE = { count: 3, zoneX: 10, zoneZ: 10 };
@@ -152,6 +153,22 @@ describe("aiZoneCommitted", () => {
     vi.restoreAllMocks();
   });
   const zone = { index: 1, count: 3, zoneX: 0, zoneZ: 0 };
+  it("shortens reaction and breaks only for Part-Time Lockdown, including retries", () => {
+    setActiveAiDifficulty("easy");
+    vi.spyOn(Math, "random").mockReturnValue(.5);
+    const cart = { slotIndex: 0 };
+    const slots = [{ kind: "npc", name: "Greg" }];
+    for (const [chapter, matchIndex, react, rest] of [[2, 4, 2100, 7125], [2, 1, 2800, 9500], [1, 4, 2800, 9500]]) {
+      markCupRivals([cart], slots, false, { chapter, matchIndex, difficulty: "easy", retry: true });
+      const ring = { ...zone, index: matchIndex };
+      expect(aiZoneCommitted(cart, ring, false, 0)).toBe(false);
+      expect(aiZoneCommitted(cart, ring, true, react - 1)).toBe(false);
+      expect(aiZoneCommitted(cart, ring, true, react)).toBe(true);
+      expect(aiZoneCommitted(cart, ring, true, react + 8000)).toBe(false);
+      expect(aiZoneCommitted(cart, ring, false, react + 8000 + rest - 1)).toBe(false);
+      expect(aiZoneCommitted(cart, ring, false, react + 8000 + rest)).toBe(true);
+    }
+  });
   /** Share of a 50 s ring that a bot already standing in it plays. */
   function played(difficulty) {
     setActiveAiDifficulty(difficulty);

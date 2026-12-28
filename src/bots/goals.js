@@ -405,19 +405,21 @@ export function zoneCrowd(cart, p, allCarts, zone, settled) {
  */
 export function aiZoneCommitted(cart, zone, inside, nowMs) {
   const play = getZonePlay(getActiveAiDifficulty());
+  // Lockdown moves every 30 seconds. Spend less of each stop off duty.
+  const awayScale = cart.partTimeLockdown ? .75 : 1;
   /** @param {readonly number[]} range */
   const roll = ([min, max]) => (max > min ? min + Math.random() * (max - min) : min);
   const index = zone.index ?? 0;
   let plan = cart.aiZonePlan;
   if (!plan || plan.index !== index || nowMs < plan.madeAtMs) {
     // A bot already playing this ring has nothing to react to.
-    const reactMs = cart.aiTarget?.zoneIndex === index ? 0 : roll(play.reactMs);
+    const reactMs = cart.aiTarget?.zoneIndex === index ? 0 : roll(play.reactMs) * awayScale;
     plan = cart.aiZonePlan = { index, madeAtMs: nowMs, awayUntilMs: nowMs + reactMs, breakAtMs: null };
   }
   if (nowMs < plan.awayUntilMs) return false;
   if (inside) plan.breakAtMs ??= nowMs + roll(play.holdMs);
   if (plan.breakAtMs != null && nowMs >= plan.breakAtMs) {
-    plan.awayUntilMs = nowMs + roll(play.breakMs);
+    plan.awayUntilMs = nowMs + roll(play.breakMs) * awayScale;
     plan.breakAtMs = null;
     return false;
   }

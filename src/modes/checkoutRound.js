@@ -26,8 +26,9 @@ export function initCheckoutRush({ isHost, getSession, getLevel, setBotTarget, c
     }
     if (state.roundPhase !== RoundPhase.RUNNING || !isHost()
       || getActiveRulesetId(getSession(), getLevel()) !== "checkoutRush") return;
-    const trial = getCupMatch() ? null : new URLSearchParams(window.location.search).get("rushTrial");
-    round = createCheckoutRush(cartRaveCheckout(trial), trial);
+    const cup = getCupMatch();
+    const trial = cup ? null : new URLSearchParams(window.location.search).get("rushTrial");
+    round = createCheckoutRush(cartRaveCheckout(trial), trial, cup);
     setBotTarget(round.target);
   });
 }

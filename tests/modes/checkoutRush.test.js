@@ -30,6 +30,23 @@ function cart({ x, z, y = 0.6 }, slotIndex = 0) {
 }
 
 describe("moving checkout", () => {
+  it("notices restocked bags 300 ms earlier in Part-Time Produce Problems only", () => {
+    for (const cup of [null, {chapter:1, matchIndex:2, difficulty:"easy"},
+      {chapter:2, matchIndex:3, difficulty:"easy"}, {chapter:1, matchIndex:2, difficulty:"medium"}]) {
+      const rush = createCheckoutRush(layout, null, cup);
+      const bot = cart({ x: 17, z: 0 });
+      const bag = rush.bags[0];
+      bag.ready = 1;
+      rush.step([bot], 1.89);
+      expect(rush.target(0, "easy")).not.toBe(bag);
+      rush.step([bot], .02);
+      expect(rush.target(0, "easy") === bag).toBe(cup?.chapter === 1 && cup.difficulty === "easy");
+      bag.former = 1;
+      expect(rush.target(0, "easy")).not.toBe(bag);
+      rush.step([bot], .3);
+      expect(rush.target(0, "easy")).toBe(bag);
+    }
+  });
   it("keeps scoring and loaded bots on the live ring, with independent round clocks", () => {
     const rush = fresh();
     for (const home of layout.homes.slice(0, 3)) rush.step([cart(home)], dt);

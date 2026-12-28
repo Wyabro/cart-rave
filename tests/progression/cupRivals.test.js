@@ -15,6 +15,18 @@ function roster() {
   return {carts,slots};
 }
 const origin = {x:0,y:1,z:0};
+it("diverts distant Part-Time Sundial chases only when a closer rival is available", () => {
+  const { carts, slots } = roster();
+  slots[3].name = "Greg";
+  const aim = x => rivalGoal(carts[1], origin, carts, { x, z:0, y:1, humanSlot:0 }, 0, .42, () => false);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    markCupRivals(carts, slots, false, { chapter: 2, matchIndex: 2, difficulty });
+    expect(aim(8)).toBeNull();
+    expect(aim(15)?.tactic).toBe(difficulty === "easy" ? "feud" : undefined);
+  }
+  markCupRivals(carts, slots, false, { chapter: 2, matchIndex: 0, difficulty: "easy" });
+  expect(aim(15)).toBeNull();
+});
 const goal = (cart,carts,now=0,x=9) => rivalGoal(cart,origin,carts,{x,z:0,y:1,humanSlot:0},now,.2,()=>false);
 
 it("targets the latest attacker only while available, then clears revenge on restart", () => {

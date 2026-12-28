@@ -90,11 +90,11 @@ describe("Campaign decision tempo", () => {
     expect(base).toBeGreaterThan(0);
     expect(npc.cupDecisionScale).toBeUndefined();
     for (const [index, scale] of [1.08, 1.06, 1.04, 1.02, 1].entries()) {
-      markCupRivals([npc], slots, false, index);
+      markCupRivals([npc], slots, false, { matchIndex: index });
       expect(interval()).toBeCloseTo(base * scale);
     }
     // Replaying a match replaces its setting. Boss encounters have no index.
-    markCupRivals([npc], slots, false, 0);
+    markCupRivals([npc], slots, false, { matchIndex: 0 });
     expect(interval()).toBeCloseTo(base * 1.08);
     markCupRivals([npc], slots);
     expect(interval()).toBeCloseTo(base);

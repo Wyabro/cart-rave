@@ -36,6 +36,24 @@ Local Windows build `4041975e / B8lPTu_x` includes the previous fixes. Use `.dia
 - **17 · Checkout Rush.** The scanner circles Cart Rave every 60 seconds at about 1.63 m/s. Stock sits either side of its path. In a packaged Part-Time Solo run, all three bots made deliveries in every quarter of the first lap. Review speed and pressure in Chapter 1 Match 3 and Chapter 2 Match 4.
 - **16 · Night Shift.** The fan is stop two of three in standard Solo and Chapter 2 Match 2, and stop three of five in Lockdown. During the first 26 seconds of the packaged Solo fan stop, all three bots scored. The warning and HUD showed FAN. Mode tests covered Lockdown, the alternate routes and seeded Friends behavior. Play Lockdown to judge the combined pressure. Friends still uses the outer positions.
 
+### Part-Time balance follow-up
+
+This candidate changes only three campaign matches. Retry each on Part-Time using the copied profile. The moving scanner, fan rotation, contact rules and points stay the same.
+
+1. **Produce Problems Match 3.** Bots can target newly restocked bags after 0.9 s instead of 1.2 s. The delay for spills and the protection after a hit stay at 1.2 s. Compare deliveries against Unauthorized Break Match 4, whose tuning stays unchanged.
+2. **Unauthorized Break Match 3.** When the player is farther than 9 m away, rivals consider a feud on 60% of fresh rolls instead of 55%. A suitable rival must be available. Check whether the driver gets enough room to recover.
+3. **Unauthorized Break Match 5.** Rivals react to a new stop after 1.35–2.85 s and take 5.625–8.625 s breaks, both 25% shorter. Their hold duration and ram strength stay the same. Compare how often the ring sits empty against Match 2.
+
+Six matching seeds per Sundial setting used the current chapter tempo, Part-Time roster and the nearest-rival scripted driver in `scripts/classic-matrix.mjs`. Each trial lasted 150 seconds. Local results are in `.diag-captures/pt3-sundial-{before,after,gentle}.jsonl`.
+
+| Feud roll | Bot time targeting driver | Hits on driver | Driver KOs suffered | Mean driver points |
+|---|---:|---:|---:|---:|
+| Original 55% | 16.3% | 48 | 26 | 20 |
+| Rejected 65% | 15.0% | 72 | 29 | 22 |
+| Candidate 60% | 14.2% | 58 | 21 | 18.5 |
+
+The candidate reduced targeting and credited knockouts against the driver, but the driver still took more hits and scored fewer points than before. Results are mixed. Wyatt's difficulty verdict remains open.
+
 ## Progress
 
 - [x] 1. How to Play — short and full boosts, coasting and braking, hop steering.

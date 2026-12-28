@@ -5,7 +5,9 @@ import { botTargetPosition } from "../bots/targets.js";
 // On a first try at Match 1, Kevin stays beside the player and hops more often,
 // so a new player sees the move before needing it.
 // In Chapter 2 everybody is a suspect, so the rivals also go after each other.
-export function markCupRivals(carts, slots, opening = false, matchIndex = undefined) {
+export function markCupRivals(carts, slots, opening = false, match = null) {
+  const matchIndex = match?.matchIndex;
+  const partTime = match?.chapter === 2 && match.difficulty === "easy";
   const suspicious = !!slots?.some(slot => slot?.kind === "npc" && slot.name === "Greg");
   for (const cart of carts ?? []) {
     const slot = slots?.[cart?.slotIndex];
@@ -16,6 +18,8 @@ export function markCupRivals(carts, slots, opening = false, matchIndex = undefi
     cart.cupDecisionScale = Number.isInteger(matchIndex) && matchIndex >= 0 && matchIndex < 5
       ? 1 + (4 - matchIndex) * .02 : 1;
     cart.suspicious = suspicious;
+    cart.partTimeSundial = partTime && matchIndex === 2;
+    cart.partTimeLockdown = partTime && matchIndex === 4;
     cart.feudUntilMs = 0;
     cart.showsOff = opening && slot.name === "Kevin";
     cart.grudgeSlot = null;
@@ -58,7 +62,9 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
   if (cart.suspicious) {
     const player = human ? Math.hypot(human.x-origin.x, human.z-origin.z) : Infinity;
     const settled = now < cart.feudUntilMs;
-    if ((settled || roll > .45) && player > 9) {
+    // On Part-Time Sundial, redirect a few more distant chases toward
+    // nearer rivals. Close encounters and Karen's revenge stay intact.
+    if ((settled || roll > (cart.partTimeSundial ? .40 : .45)) && player > 9) {
       const other = suspect(cart, origin, carts, Math.min(24, player), onBooth);
       if (other && !settled) cart.feudUntilMs = now + 2500;
       if (other) return other;

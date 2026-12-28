@@ -4,6 +4,8 @@
 
 ## Next
 
+**PT3-BALANCE · Review.** Outcome | Tune Part-Time Produce Problems Match 3 and Unauthorized Break Matches 3 and 5. Owned files | Cup rival tagging, round lifecycle, bot goals, Checkout Rush timing, focused tests and balance notes. Invariants | Preserve scoring, player handling, saved difficulty, other matches, Solo outside Cups, Friends and boss fights. Proof | [18 Sundial trials and retest](docs/planning/playtest-03.md#part-time-balance-follow-up), checkout and ring timing checks, 5,195 tests and four unchanged replay fixtures passed. Wyatt reviews difficulty.
+
 **PT3-PODIUM · Approved by Wyatt.** Outcome | Upward wash lighting and tilt-shift on by default. Owned files | Podium effects and tests, scene.js and webgpuBackend.js. Invariants | Preserve approved visuals and legacy toggles. Proof | High WebGL2 and Ultra WebGPU on Night Shift and Storerooms, reduced motion, narrow layout and return checks in `.diag-captures/pt3-podium-review/final/Review.html`.
 
 **PT3-ZONES · Review.** Outcome | Continuously moving checkout and a Night Shift fan stop. Owned files | Checkout layout, state, markers and diagnostics, Blue Light schedule, chapter patrol, mode tests and notes. Invariants | Fixed-step scoring, unchanged rewards, fan physics and shared rooms. Proof | [Windows checks](docs/planning/playtest-03.md#moving-objectives) on `4041975e`. 5,180 tests, four unchanged fixtures and both 4,200-step AI replays passed. Wyatt reviews checkout speed and fan pressure.
