@@ -61,7 +61,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
       : smoke ? new IntervalValue(.62, 1.17) : new IntervalValue(.2, .47);
     const rate = new ConstantValue(0);
     const count = new ConstantValue(ko ? 59 : 29);
-    const slot = { rate, count, hot: false, sin: 0, cos: 1, angle: 0, strength: 1, floor: null, tint: new THREE.Color(), right: new THREE.Vector3() };
+    const slot = { rate, count, hot: false, sin: 0, cos: 1, angle: 0, strength: 1, floor: null, tint: new THREE.Color() };
     const system = new ParticleSystem({
       looping: continuous, duration: continuous ? 4 : .12, autoDestroy: false, worldSpace: true,
       shape: new PointEmitter(), material: ko || chips ? shards : smoke || puff ? haze : amber,
@@ -76,10 +76,19 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
         initialize(p) {
           const side = random() < .5 ? -1 : 1;
           p.rotation = random() * 6;
+          if (!continuous && !ko) {
+            // Scatter across the contact patch. Harder hits throw farther
+            // and stay hot longer without increasing the particle cap.
+            const offset = (random() - .5) * .28 * slot.strength;
+            p.position.x -= offset * slot.sin;
+            p.position.z += offset * slot.cos;
+            p.life *= .62 + .38 * slot.strength;
+          }
           if (chips || puff) {
             const a = slot.angle + side * (.32 + random() * 1.8);
             const speed = (puff ? .6 + random()*1.8 : 2 + random()*5) * slot.strength;
-            p.velocity.set(Math.cos(a)*speed, puff ? .7 + random() : 1.6 + random()*3.8, Math.sin(a)*speed);
+            const rise = (puff ? .7 + random() : 1.6 + random()*3.8) * slot.strength;
+            p.velocity.set(Math.cos(a)*speed, rise, Math.sin(a)*speed);
             if (puff) p.color.set(.63,.72,.84,.32);
             else p.color.set(.48,.59,.76,1);
           } else if (ko) {
@@ -89,19 +98,21 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
             p.color.set(.17 + 2.1 * r, .17 + 2.1 * g, .17 + 2.1 * b, 1);
           } else if (water) {
             const spread = (random() * 3 + .6) * slot.strength;
-            const back = 1 + random() * 3;
-            const { x, z } = slot.right;
-            p.velocity.set(x * spread - z * back, random() * 3.9 + 1, z * spread + x * back);
+            const power = Math.abs(slot.strength);
+            const back = (1 + random() * 3) * power;
+            const { sin, cos } = slot;
+            p.velocity.set(cos * spread - sin * back, (random() * 3.9 + 1) * power, sin * spread + cos * back);
             p.color.set(.45, .86, 1.24, .8);
-            p.rotation = slot.strength * .9;
           } else if (smoke) {
-            p.velocity.set(side * random() * .7, .35 + random() * .58, random() * .8);
+            const carry = .85 + random() * .55;
+            p.velocity.set(slot.cos * carry + side * random() * .7, .35 + random() * .58,
+              slot.sin * carry + (random() - .5) * 1.4);
             p.color.set(.8, .76, .85, .31);
           } else {
             const lateral = side * (3 + random() * 8) * slot.strength * (1 - .35 * slot.strength);
             const forward = (1 + random() * 11) * slot.strength;
             const { sin, cos } = slot;
-            p.velocity.set(forward * cos - lateral * sin, 1 + random() * 4, forward * sin + lateral * cos);
+            p.velocity.set(forward * cos - lateral * sin, (1 + random() * 4) * slot.strength, forward * sin + lateral * cos);
             p.color.set(4, 1 + random() * 1.6, .26, 1);
             if (slot.hot) {
               p.color.z = .85;
@@ -197,6 +208,8 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
     slot.hot = hot;
     slot.strength = strength;
     slot.angle = angle;
+    slot.sin = Math.sin(angle);
+    slot.cos = Math.cos(angle);
     slot.count.value = count;
     slot.floor = floor == null ? null : floor + .08;
   }
@@ -225,16 +238,17 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
       for (const child of batch.children) child.frustumCulled = false;
       return reset;
     },
-    hit(x, y, z, angle, strength, detailed = false) {
+    hit(x, y, z, angle, intensity, detailed = false) {
       const index = cursor++ % hits.length;
       const floor = wheelSurfaceY(x, z);
       const hot = detailed && detailedContacts;
-      // Reserve some of the original 29 particles for smoke and metal chips.
-      const total = Math.round(29 * strength);
-      const smokeCount = hot ? Math.round(5 * strength) : 0;
-      const chipCount = hot ? Math.round(6 * strength) : 0;
-      hits[index].slot.sin = Math.sin(angle);
-      hits[index].slot.cos = Math.cos(angle);
+      // Retain the readable 22 sparks on a .24 rear hit. Keep launch
+      // velocity responsive through the full range of boost impulses.
+      const strength = .30 + .70 * Math.min(1.35, intensity) / 1.35;
+      const density = Math.min(1, .55 + (intensity - .20) * 5, .67 + intensity * .33);
+      const total = Math.round(29 * density);
+      const smokeCount = hot ? Math.round(5 * density) : 0;
+      const chipCount = hot ? Math.round(6 * density) : 0;
       const sparks = hits[index];
       launch(sparks, total - smokeCount - chipCount, strength, angle, floor, hot);
       sparks.system.emitter.position.set(x, y, z);
@@ -262,11 +276,12 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
       system.restart();
       remaining = Math.max(remaining, 1.1);
     },
-    tire(i, pos, rate, right = null, side = 1) {
-      const { slot, system } = right ? drops[i] : tires[i];
-      if (right) {
-        slot.right.copy(right);
-        slot.strength = side;
+    tire(i, pos, rate, axis = null, waterSide = null) {
+      const { slot, system } = waterSide != null ? drops[i] : tires[i];
+      slot.cos = axis?.x ?? 0;
+      slot.sin = axis?.z ?? 0;
+      if (waterSide != null) {
+        slot.strength = waterSide * (.25 + .75 * Math.sqrt(rate / 165));
         slot.floor = pos.y - .12;
       }
       system.emitter.position.copy(pos);

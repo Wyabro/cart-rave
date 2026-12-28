@@ -374,6 +374,12 @@ html:root {
       --dock:0px;
       .hud-region-standings { width:calc(100% - 2 * clamp(124px,18vw,176px)) }
       .hud-region-pod { bottom:calc(var(--foot) + 70px) }
+      /* Leave the thumb controls visible when the impact notice appears. */
+      @media (orientation:landscape) and (max-height:600px) {
+        :is(.hud-incoming-ram,.hud-outgoing-ram):not([hidden]) {
+          top:auto; bottom:58%; padding:5px 8px;
+        }
+      }
     }
     @media(max-width:770px),(max-height:500px) {
       .hud-scoreBox {
@@ -430,6 +436,12 @@ html:root {
       &[data-boost-state=charged] { border-color:var(--hud-white) }
       &[data-boost-state=active] { border-color:var(--hud-gold); color:var(--hud-gold) }
       &[data-boost-state=cooldown] { border-color:var(--hud-soft); color:var(--hud-soft) }
+      /* The outline stays visible when the player's thumb covers POWER. */
+      &.is-powered {
+        --gtc-boost-color:rgba(34,230,255,.35);
+        color:var(--hud-white); border-color:var(--hud-info);
+        outline:2px solid var(--hud-info); outline-offset:2px;
+      }
     }
     .gtc-nipple-zone .joystick .back,.gtc-nipple-zone .joystick .front {
       background:var(--hud-deck) !important; border:2px solid var(--hud-soft) !important; box-shadow:none !important;

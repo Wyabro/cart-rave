@@ -5,6 +5,7 @@ import { hasSfx, registerSfx, playSfx, fadeOutSfx, stopSfx } from "../audioManag
 import squeal from "./drift-caster.wav";
 import ready from "./drift-ready.wav";
 import { wheelSurfaceY } from "../contactShadows.js";
+import { settingsStore } from "../stores/settingsStore.js";
 
 // One reusable draw for the two rear wheel fans. Only mounted during a slide.
 function makeSparks() {
@@ -39,6 +40,9 @@ export function disposeDriftSparks() {
 const hubs = [new THREE.Vector3(), new THREE.Vector3()];
 const extraHub = new THREE.Vector3();
 const inverse = new THREE.Quaternion();
+// Only the local driver takes this pose. Reuse its scratch between draws.
+const original = new THREE.Quaternion();
+const yaw = [];
 
 export function wheelFeedback(cart, velocity, now, footprint = null) {
   if (footprint) footprint.grounded = footprint.overVoid = 0;
@@ -48,7 +52,7 @@ export function wheelFeedback(cart, velocity, now, footprint = null) {
   const rate = wetRate(speed);
   if (!rate && !hasSurfaceFx() && (speed <= .7 || (!footprint && !hasSfx("cartRoll")))) return 0;
   const count = cart.hopAwaitingLand || cart.hopAirborne ? 0 : rearContacts(cart.mesh, footprint);
-  if (rate > 0) sprayWater(cart.mesh, hubs, count, rate);
+  if (rate > 0) sprayWater(cart.mesh, hubs, count, rate, velocity);
   if (hasSurfaceFx()) sampleSurface(cart, velocity, hubs, count, now);
   return count ? speed : 0;
 }
@@ -57,7 +61,7 @@ export function shoveHaze(cart, slot, now) {
   if (!(cart?._shoveSmokeUntilMs > now) || !cart.mesh?.visible || cart.isShattering
     || cart.respawnAtMs || cart.isSuddenDeathSpectator || cart.hopAirborne || cart.hopAwaitingLand) return;
   const count = rearContacts(cart.mesh);
-  tireHaze(cart.mesh, hubs, count, 1, (cart._shoveSmokeUntilMs - now) / 320, slot);
+  tireHaze(cart.mesh, hubs, count, null, (cart._shoveSmokeUntilMs - now) / 320, slot);
 }
 
 function rearContacts(mesh, footprint = null) {
@@ -87,19 +91,22 @@ function rearContacts(mesh, footprint = null) {
 
 function drawSparks(mesh, now, slip, strength, color, count, slot) {
   tireHaze(mesh, hubs, count, slip, strength, slot);
+  if (settingsStore.getState().impactFlashesEnabled === false) return;
+  const reach = .35 + .65 * Math.abs(slip);
   sparks ??= makeSparks();
   sparks.material.color.setHex(color).multiplyScalar(4);
-  sparks.material.opacity = strength;
+  sparks.material.opacity = strength * reach;
   const attr = sparks.geometry.attributes.position;
   sparks.geometry.setDrawRange(0, count * 14 * 3);
   for (let i = 0; i < count * 14; i++) {
     const hub = hubs[i % count];
     const side = Math.sign(hub.x);
-    const t = (now * 0.004 + i * 0.618) % 1;
-    const dx = side * (0.35 + (i % 7) * 0.14) - slip;
-    const dz = 1.1 + (i % 5) * 0.36;
+    // Stagger lifetimes so the two fans never pulse as a single sheet.
+    const t = (now * (.004 + ((i * 5) % 9 - 4) * .00009) + i * .618) % 1;
+    const dx = side * (.35 + (i % 7) * .14) * reach - slip;
+    const dz = (1.1 + (i % 5) * .36) * reach;
     const x = hub.x + t * dx, z = hub.z + t * dz;
-    const y = hub.y + t * (1 - t) * (0.45 + (i % 4) * 0.25);
+    const y = hub.y + t * (1 - t) * (.45 + (i % 4) * .25) * reach;
     const w = 0.042 * (1 - t);
     attr.setXYZ(i * 3, x - w, y, z);
     attr.setXYZ(i * 3 + 1, x + w, y, z);
@@ -159,19 +166,28 @@ export function beginDriftFeedback(cart, camera, color, now, chargeMs, reduced) 
   const cargo = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
   const lean = mix * slip;
   const roll = 0.007 * lean;
-  const wobble = 0.12 * mix * Math.sin(now * 0.052);
-  const wheels = visual?.casters?.map(c => c.swivelPivot) ?? visual?.casterYawGroups ?? [];
-  const original = camera.quaternion.clone();
+  const wobble = 0.12 * mix * Math.abs(slip) * Math.sin(now * 0.052);
+  const wheels = visual?.casters ?? visual?.casterYawGroups;
+  const wheelCount = wheels?.length ?? 0;
+  original.copy(camera.quaternion);
   const cargoX = cargo?.position.x;
-  const yaw = wheels.map(w => w?.rotation.y);
-  if (contacts) drawSparks(mesh, now, slip, Math.max(spray, mix), color, contacts, cart.slotIndex);
-  camera.rotateZ(roll);
+  if (contacts) drawSparks(mesh, spray > mix ? now - cart.driftSprayAt : now,
+    slip, Math.max(spray, mix), color, contacts, cart.slotIndex);
+  if (!settingsStore.getState().steadyCamera) camera.rotateZ(roll);
   if (cargo) cargo.position.x -= 0.08 * lean;
-  wheels.forEach((w, i) => { if (w) w.rotation.y += i % 2 ? wobble : -wobble; });
+  for (let i = 0; i < wheelCount; i++) {
+    const wheel = visual.casters ? wheels[i]?.swivelPivot : wheels[i];
+    if (!wheel) continue;
+    yaw[i] = wheel.rotation.y;
+    wheel.rotation.y += i % 2 ? wobble : -wobble;
+  }
   return () => {
     sparks?.removeFromParent();
     camera.quaternion.copy(original);
     if (cargo) cargo.position.x = cargoX;
-    wheels.forEach((w, i) => { if (w) w.rotation.y = yaw[i]; });
+    for (let i = 0; i < wheelCount; i++) {
+      const wheel = visual.casters ? wheels[i]?.swivelPivot : wheels[i];
+      if (wheel) wheel.rotation.y = yaw[i];
+    }
   };
 }

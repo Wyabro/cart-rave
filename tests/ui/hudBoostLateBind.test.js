@@ -7,6 +7,7 @@
 // display:none for the whole session (playtest §8, "boost bar is missing").
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocalCombo } from "../../src/stores/gameStore.js";
 
 vi.mock("../../src/bootstrap.js", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -21,6 +22,36 @@ const BOOST_CFG = { enabled: true, boostChargeTimeMs: 1500, boostCooldownMs: 200
 describe("boost meter late binding", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
+  });
+
+  it("shows a short RAM window and a 2× reward, then resumes the normal tier label", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
+    try {
+      const cart = { boostPoweredExit: true, lastRamBoostTimeMs: 1900,
+        boostChargeMultiplier: .82, ramBoostActiveUntilMs: 3900 };
+      HUD.init({ detectGameMode: () => "solo", getIsTouchDevice: () => false,
+        getBoostChargeCfg: () => BOOST_CFG, getLocalCart: () => cart });
+      const update = () => HUD.update({ roundState: RUNNING, netSlots: [], menuVisible: false });
+      update();
+      const label = document.querySelector(".hud-boost-label");
+      expect(label.textContent).toBe("RAM");
+      setLocalCombo(2, 7000);
+      cart.comboTier = 2;
+      HUD.notePowerCombo();
+      update();
+      expect(label.textContent).toBe("ACTIVE");
+      expect(document.querySelector(".hud-combo-tier").textContent).toBe("POWER RAM");
+      expect(document.querySelector(".hud-combo-multiplier").textContent).toBe("2.0X");
+      clock.mockReturnValue(3150);
+      update();
+      expect(document.querySelector(".hud-combo-tier").textContent).toBe("SAVAGE COUPON");
+      clock.mockReturnValue(7000);
+      update();
+      expect(document.querySelector(".hud-combo-badge").classList.contains("active")).toBe(false);
+    } finally {
+      clock.mockRestore();
+      setLocalCombo(0, 0);
+    }
   });
 
   it("shows the meter when the cart lookup is assigned after init", () => {

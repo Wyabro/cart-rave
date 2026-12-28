@@ -226,6 +226,8 @@ export function createCartOrchestration(deps) {
   let firstBloodRoundKey = null;
   /** Victim slot → local early-confirm time. Final fall still supplies the score float. */
   const earlyKoConfirmByVictim = new Map();
+  // A rim confirmation can arrive before the KO packet with its impact speed.
+  const recentShoves = new WeakMap();
 
   /** Scratch for hit-direction → cart-local side mapping (no per-hit allocs). */
   const _hitDirFwd = new THREE.Vector3();
@@ -386,11 +388,13 @@ function triggerImpactPulse(strength) {
   const pass = getFxPass();
   if (!pass?.enabled || !pass.uniforms) return;
   const now = performance.now();
-  if (now >= impactPulse.until) {
+  if (impactPulse.baseVignette == null) {
     impactPulse.baseVignette = pass.uniforms.uVignette.value;
     impactPulse.baseAberration = pass.uniforms.uAberration.value;
   }
-  impactPulse.strength = Math.min(strength, 0.9);
+  // A lighter contact in the same pile-up cannot erase a larger pulse.
+  const tail = Math.max(0, impactPulse.until - now) / impactPulse.durationMs;
+  impactPulse.strength = Math.min(Math.max(strength, impactPulse.strength * tail), 0.9);
   impactPulse.until = now + impactPulse.durationMs;
 }
 function armHitStop(durationMs, blendMs, nowMs = performance.now()) {
@@ -414,10 +418,13 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
   // * through your own hit feedback (playtest 07-17: "flash too disorienting").
   triggerImpactPulse(clampedI * 0.7);
   hapticPulse(clampedI * 0.7, clampedI * 0.4, 60 + clampedI * 60);
-  if (isBoosting && clampedI >= (fx.heavyHitStopMinIntensity ?? 0.55)) {
+  const threshold = fx.heavyHitStopMinIntensity ?? 0.55;
+  if (isBoosting && clampedI >= threshold) {
     const now = performance.now();
     if (now >= nextRamFreeze && now >= hitStop.until) {
-      armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60, now);
+      const weight = 0.55 + 0.45 * clamp((clampedI - threshold) / 0.2, 0, 1);
+      armHitStop(Math.round((fx.heavyHitStopMs ?? 30) * weight),
+        Math.round((fx.heavyHitStopBlendMs ?? 60) * weight), now);
       if (hitStop.until > now) nextRamFreeze = now + (fx.heavyHitStopCooldownMs ?? 600);
     }
   }
@@ -458,7 +465,7 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
   triggerImpactPulse(Math.min(clampedI * 1.15, 1.2));
   hapticPulse(clampedI * 0.85, clampedI * 0.5, 70 + clampedI * 70);
   if (clampedI >= (fx.hitLowPassMinIntensity ?? 0.45)) {
-    AudioManager.pulseMusicLowPass(fx.hitLowPassMs ?? 180);
+    AudioManager.pulseMusicLowPass(Math.round((fx.hitLowPassMs ?? 180) * clamp(clampedI, 0.55, 1.1)));
   }
 }
 
@@ -586,6 +593,7 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ
   const local = localCartForConnId();
   if (!local?.body || (local !== rammerCart && local !== victimCart)) return;
   if (rammerCart && victimCart) {
+    if (local === rammerCart) recentShoves.set(victimCart, { time: performance.now(), intensity });
     const sign = local === victimCart ? 1 : -1;
     kickCamera(camera, sign * fromX, 0, sign * fromZ, Math.min(1, intensity));
   } else {
@@ -602,18 +610,30 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ
     }
   }
 }
+// A compact range keeps low-speed edge wins legible. An unknown impact (for
+// example a late join) falls back to the original confirmation.
+function koStrength(victimSlot, tier, speed, local = true) {
+  const victim = getAllCartsRef()?.[victimSlot];
+  const shove = local && recentShoves.get(victim);
+  const measured = shove && performance.now() - shove.time < 3000
+    ? shove.intensity : Number.isFinite(speed) ? speed / CONFIG.driving.maxSpeed : null;
+  if (measured == null) return 1;
+  return 0.65 + 0.25 * clamp(measured, 0, 1) + 0.05 * clamp(tier - 1, 0, 2);
+}
+
 // * Attacker-side KO payoff — confirm sting + hitmarker + harder FOV punch + white
 // * flash + aberration kick. Purely presentational — never touches physics dt.
 function playLocalKoConfirmFeedback(victimSlot, comboTier = 1, opts = {}) {
-  armHitStop(80, 120);
+  const strength = koStrength(victimSlot, comboTier, opts.impactSpeed);
+  armHitStop(Math.round(80 * strength), Math.round(120 * strength));
   const local = localCartForConnId()?.body?.translation?.();
   const target = getAllCartsRef()?.[victimSlot]?.body?.translation?.();
-  if (local) kickCamera(camera, target ? target.x - local.x : 0, 0, target ? target.z - local.z : 0, 1.4);
-  killFlash.strength = 0.45;
+  if (local) kickCamera(camera, target ? target.x - local.x : 0, 0, target ? target.z - local.z : 0, 1.4 * strength);
+  killFlash.strength = 0.45 * strength;
   killFlash.until = performance.now() + killFlash.durationMs;
-  triggerImpactPulse(0.4);
-  hapticPulse(0.9, 0.6, 120);
-  AudioManager.duckMusic(0.45, 600);
+  triggerImpactPulse(0.4 * strength);
+  hapticPulse(0.9 * strength, 0.6 * strength, Math.round(120 * strength));
+  AudioManager.duckMusic(1 - 0.55 * strength, Math.round(600 * strength));
   AudioManager.playSfx("killConfirm", undefined, {
     rate: killConfirmRateForComboTier(comboTier),
   });
@@ -631,17 +651,18 @@ function onLocalKoConfirm(victimSlotIndex) {
   if (!Number.isInteger(victimSlotIndex)) return;
   const nowMs = performance.now();
   const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-  showKoImpact(camera, getAllCartsRef(), localSlot, victimSlotIndex, {
-    early: true, sudden: GameState.getRoundState()?.isSuddenDeath,
-  }, nowMs);
   earlyKoConfirmByVictim.set(victimSlotIndex, nowMs);
   for (const [slot, atMs] of earlyKoConfirmByVictim) {
     if (nowMs - atMs > 5000) earlyKoConfirmByVictim.delete(slot);
   }
   const localCart = localCartForConnId();
   const activeTier = localCart && localCart.comboTier > 0 && nowMs < (localCart.comboExpiryMs ?? 0)
-    ? localCart.comboTier + 1
+    ? localCart.comboTier
     : 1;
+  showKoImpact(camera, getAllCartsRef(), localSlot, victimSlotIndex, {
+    early: true, sudden: GameState.getRoundState()?.isSuddenDeath,
+    strength: koStrength(victimSlotIndex, activeTier),
+  }, nowMs);
   playLocalKoConfirmFeedback(victimSlotIndex, activeTier);
 }
 
@@ -659,7 +680,7 @@ function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
       getHud()?.triggerImpactFrame?.("ko", { comboTier: resolvedTier, isLeaderDown, isSuddenDeath });
     }
   } else {
-    playLocalKoConfirmFeedback(victimSlotIndex, resolvedTier, { isLeaderDown, isSuddenDeath });
+    playLocalKoConfirmFeedback(victimSlotIndex, resolvedTier, { isLeaderDown, isSuddenDeath, impactSpeed: koEvent?.impactSpeed });
   }
   if (koEvent?.reward) getHud()?.showScoreFloat?.(koEvent.reward, koEvent.cause);
 }
@@ -686,6 +707,8 @@ function onArenaKoFlash(koEvent) {
   if (koEvent.isKill) {
     showKoImpact(camera, getAllCartsRef(), koEvent.attackerSlotIndex, koEvent.victimSlotIndex, {
       final: koEvent.isFinalBlow,
+      strength: koStrength(koEvent.victimSlotIndex, koEvent.comboTier ?? 1, koEvent.impactSpeed,
+        koEvent.attackerSlotIndex === Netcode.strictSlotIndexForConn(Netcode.getYouConnId())),
     });
   }
   const slots = Netcode.getNetSlots();
