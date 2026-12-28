@@ -9,7 +9,7 @@ import { looks } from "../ui/cupLooks.js";
 import { dress } from "./expressionCast.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { buildNightRoof, dressChapter2Actor, lightNightRoof } from "./nightRoof.js";
-import { directNight, nightScenes } from "../ui/nightShiftShots.js";
+import { directNight, nightSceneProps, nightScenes } from "../ui/nightShiftShots.js";
 import { buildTrafficCone, buildGregRig, buildEarlRig, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
 import { nightProps } from "./nightShiftProps.js";
 import { createEarlKit } from "../modes/earlRig.js";
@@ -23,27 +23,33 @@ function bakeWheels(poses, duration) {
   for (let i = 0; i < count; i++) {
     const now = poses(i/RATE);
     for (const [id, [x, z, yaw]] of Object.entries(now)) {
-      const track = tracks[id] ??= new Float32Array(count*2);
+      const track = tracks[id] ??= new Float32Array(count*3);
       const before = last?.[id];
       if (!i || !before) continue;
       const dx = x-before[0], dz = z-before[1], step = Math.hypot(dx, dz);
-      let roll = 0, steer = track[2*i-1]*.9;
+      const delta = yaw-before[2];
+      const turn = step < .25 && Math.abs(delta) < .35 ? delta : 0;
+      const prev = 3*(i-1);
+      let roll = 0, steer = track[prev+1]*.9;
       // A jump between shots is a cut. The wheels did not travel it.
       if (step > .0005 && step < .25) {
         const ahead = -dx*Math.sin(yaw)-dz*Math.cos(yaw), side = dx*Math.cos(yaw)-dz*Math.sin(yaw);
         const sign = ahead < 0 ? -1 : 1;
         roll = step*sign;
         const want = Math.max(-.7, Math.min(.7, -Math.atan2(side*sign, Math.abs(ahead))));
-        steer = track[2*i-1]+(want-track[2*i-1])*.2;
+        steer = track[prev+1]+(want-track[prev+1])*.2;
+      } else if (turn) {
+        steer += .1*Math.max(-.7, Math.min(.7, turn*RATE*.48));
       }
-      track[2*i] = track[2*i-2]+roll;
-      track[2*i+1] = steer;
+      track[3*i] = track[prev]+roll;
+      track[3*i+1] = steer;
+      track[3*i+2] = track[prev+2]+turn;
     }
     last = now;
   }
   return (id, t) => {
     const i = Math.max(0, Math.min(count-1, Math.round(t*RATE)));
-    return [tracks[id]?.[2*i] ?? 0, tracks[id]?.[2*i+1] ?? 0];
+    return [tracks[id][3*i], tracks[id][3*i+1], tracks[id][3*i+2]];
   };
 }
 
@@ -89,7 +95,8 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const base = group(world);
     cast[name] = { base, body: group(base, 0, 1, 0) };
   }
-  const greg = cast.greg && buildGregRig(kit, cast.greg, 8, scene.props?.includes("disguise"));
+  const propNames = nightSceneProps(id, context);
+  const greg = cast.greg && buildGregRig(kit, cast.greg, 8, propNames.includes("disguise"));
   const earl = cast.earl && buildEarlRig(kit, cast.earl, 8);
   if (cast.player) {
     box(cast.player.body, 0, .23, .96, 1.21, .27, .058, 0x162945);
@@ -99,7 +106,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
 
   const length = motion.length;
-  const props = (scene.props ?? []).filter(name => name !== "barrier").map(name => {
+  const props = propNames.filter(name => name !== "barrier").map(name => {
     const prop = nightProps[name](kit, cast, id);
     if (prop.prepare) {
       const keys = new Set();
@@ -145,9 +152,12 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
       actor.body.scale.set(1-.45*squash, 1+squash, 1-.25*squash);
       // Squash down onto the wheels.
       actor.body.position.y = 1+squash+.005*breath;
-      const [travel, steer] = wheels(name, s.t);
+      const [travel, steer, turn] = wheels(name, s.t);
       const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
-      actor.apply?.({ travel, steer, glance }, faceAt(scene.faces ?? id, name, s.t, talk));
+      if (name === "greg") s.gregSpeech = steady ? 0 : talk;
+      // A small cant reads through mirrored lenses before the basket turns.
+      const cant = s.still ? 0 : -.14*glance;
+      actor.apply?.({ travel, steer, glance, turn }, faceAt(scene.faces ?? id, name, s.t, talk), cant);
     });
 
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });

@@ -6,9 +6,9 @@ Five arenas, the Break Room and both campaign chapters use [NVIDIA SimReady mode
 
 ## Current media inventory
 
-The [Windows audio ledger](audio-clearance.md) covers 262 audio files, including unused prototypes, generic travel dialogue and 37 temporary Chapter 2 lines. Three legacy effects still need source records despite identifiable original WAV tags.
+The [Windows audio ledger](audio-clearance.md) covers the earlier 262 audio files, including unused prototypes, generic travel dialogue and 37 temporary Chapter 2 lines. The [Chapter 2 recut](unauthorized-break-screenplay.md#audio-status) replaces 29 lines and adds 13 effects tracks. Three legacy effects still need source records despite identifiable original WAV tags.
 
-The [inventory](store-media.sha256) records 403 files in `public` and `src`. The web and Windows builds ship 394. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
+The [inventory](store-media.sha256) records 416 files in `public` and `src`. Builds should include 407. Nine [retired tutorial references](../../src/assets/howto/README.md) stay in the inventory only. Run `node scripts/check-desktop-notices.mjs --dist-only` after building. The full check also verifies the packaged archive, ZIP and notices. These checks establish content matches. Source records below remain separate.
 
 **SIMREADY-07.** The three new WebP sheets reuse the existing cart and visor. [The equipment guide](simready-equipment.md#break-room-and-films) lists the bake commands for the crowd and security footage.
 

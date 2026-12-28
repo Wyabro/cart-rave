@@ -412,6 +412,12 @@ export function nightSceneFor(cue, context = {}) {
   return NIGHT_CUES.has(cue) ? cue : null;
 }
 
+export function nightSceneProps(id, context = {}) {
+  // Match four opens with Stakeout. Its retry card comes after the swap.
+  if (id === "nightTravel" && context.matchIndex >= 3) return ["disguise"];
+  return nightScenes[id].props ?? [];
+}
+
 export function nightShots(id, context = {}) {
   let startSec = 0;
   return nightScenes[id].beats.map(b => {

@@ -19,7 +19,8 @@ export async function prepareCupVoices(shots, signal) {
   const night=NIGHT_SCORES[shots[0]?.music?.[0]];
   const lift=shots[0]?.timeline?.destination==="rooftop";
   const opening=shots[0]?.opening;
-  const effects = opening ? "orientation" : lift ? "lift" : EFFECT_SCENES.find(scene => shots[0]?.[scene]);
+  const roof = patrol ? "zeroTolerance" : shots[0]?.night;
+  const effects = roof ? "UB-" + roof : opening ? "orientation" : lift ? "lift" : EFFECT_SCENES.find(scene => shots[0]?.[scene]);
   const score = night || (lift ? "sounds/cup/PP06-ascent.opus" : patrol ? "sounds/cup/UB01-patrol.opus"
     : fanfare ? "sounds/cup/PP03-fanfare.opus" : opening ? "sounds/cup/orientation-score.opus" : null);
   async function stem(path, field, applies) {
@@ -169,7 +170,13 @@ export function createCupSceneSound() {
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
       if(shot?.night){
-        for(const [kind,...sound] of shot.fx)(kind==="tone"?fx:scrape)(...sound);
+        // Keep relays, alarms and electronic clues. Recorded props take over
+        // the low thuds and motor noise when their track is available.
+        for(const [kind,...sound] of shot.fx) {
+          if(kind==="scrape") scrape(...sound);
+          else if(sound[1] >= 200) tone(...sound);
+          else fx(...sound);
+        }
         return;
       }
       if(shot?.zeroTolerance){
@@ -178,9 +185,9 @@ export function createCupSceneSound() {
           fx(.18,84,2.5,.034,98);
         }
         if(id==="undercover"){
-          fx(.18,1480,.055,.085,620);scrape(.17,.08,.09,.35);
-          fx(1.38,1046,.52,.072);fx(1.44,1568,.44,.045);
-          scrape(1.46,.86,.145,.88);
+          tone(.05,1480,.055,.085,620);scrape(.04,.08,.09,.35);
+          tone(1.22,1046,.52,.072);tone(1.28,1568,.44,.045);
+          scrape(1.3,.86,.145,.88);
           fx(2.86,134,.18,.082,48);
         }
         if(id==="blocked"){
@@ -188,25 +195,25 @@ export function createCupSceneSound() {
         }
         if(id==="compromised"){
           fx(.10,420,.09,.092,175);scrape(.12,.42,.11,.74);
-          fx(.24,1520,.052,.08,660);
-          scrape(1.76,1.65,.165,.89);
+          tone(.2,1520,.052,.08,660);
+          scrape(1.59,1.65,.165,.89);
           for(const at of [1.92,2.24,2.58,2.94])fx(at,168,.075,.054,82);
         }
         if(id==="searchlight"){
-          fx(.05,196,.15,.165,48);fx(.08,620,.34,.07,470);
+          fx(.05,196,.15,.165,48);tone(.08,620,.34,.07,470);
           scrape(.18,1.55,.14,.91);
-          fx(.95,310,.46,.098,1180);
+          fx(1.17,310,.46,.098,1180);
         }
         if(id==="sixteen"){
-          fx(.04,1680,.06,.08,820);fx(.06,120,1.4,.036,122);
-          scrape(1.75,1.05,.13,.89);
-          fx(1.90,380,.56,.112,1640);
+          tone(.04,1680,.06,.08,820);fx(.06,120,1.4,.036,122);
+          scrape(2.8,1.05,.13,.89);
+          fx(3,380,.56,.112,1640);
         }
         if(id==="lockdown"){
           scrape(.08,.48,.13,.84);fx(.10,185,.44,.072,94);
           fx(.62,138,.34,.24,34);scrape(.61,.16,.26,.42);
-          for(const [i,at] of [.68,1.38,2.08].entries())fx(at,880,.14,.075-i*.012,740);
-          fx(2.18,1480,.05,.075,620);scrape(2.17,.07,.085,.35);
+          for(const [i,at] of [.68,1.38,2.08].entries())tone(at,880,.14,.075-i*.012,740);
+          tone(1.72,1480,.05,.075,620);scrape(1.71,.07,.085,.35);
         }
         return;
       }
