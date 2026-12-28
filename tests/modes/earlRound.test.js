@@ -124,6 +124,13 @@ function hitEarl(carts) {
   hero.vel.x = hero.vel.z = 0;
 }
 
+/** Wait behind the far stage, where he cannot charge, then line up again. */
+function hideFromEarl(carts, x) {
+  Object.assign(carts[0].pos, { x: -31, z: 10 });
+  for (let t = 0; t < 240; t++) stepEarlFight(carts, 1 / 60);
+  Object.assign(carts[0].pos, { x, z: 12 });
+}
+
 afterEach(() => {
   clearEarlFight();
   leaveCupMatch();
@@ -153,9 +160,7 @@ describe("Officer Earl host handoff", () => {
       for (let i = 0; i < strikes; i++) {
         hitEarl(carts);
         if (i < strikes - 1) {
-          hero.pos.x = hero.pos.x === 8 ? 26 : 8;
-          hero.pos.z = 12;
-          for (let t = 0; t < 180; t++) stepEarlFight(carts, 1 / 60);
+          hideFromEarl(carts, hero.pos.x === 8 ? 26 : 8);
         }
       }
       expect(getEarlFight().phase).toBe(2);
@@ -176,9 +181,7 @@ describe("Officer Earl host handoff", () => {
         for (let t = 0; t < 90 && !cam.broken; t++) stepEarlFight(carts, 1 / 60);
         hero.vel.x = 0;
       }
-      hero.pos.x = 8;
-      hero.pos.z = 12;
-      for (let t = 0; t < 180; t++) stepEarlFight(carts, 1 / 60);
+      hideFromEarl(carts, 8);
       hitEarl(carts);
       stepEarlFight(carts, 1 / 60);
       expect(getEarlFight().phase).toBe(3);
@@ -234,9 +237,7 @@ describe("Officer Earl host handoff", () => {
     for (let i = 0; i < strikes; i++) {
       hitEarl(carts);
       if (i < strikes - 1) {
-        hero.pos.x = hero.pos.x === 8 ? 26 : 8;
-        hero.pos.z = 12;
-        for (let t = 0; t < 180; t++) stepEarlFight(carts, 1 / 60);
+        hideFromEarl(carts, hero.pos.x === 8 ? 26 : 8);
       }
     }
     frame(4000);
@@ -252,9 +253,7 @@ describe("Officer Earl host handoff", () => {
       for (let t = 0; t < 90 && !cam.broken; t++) stepEarlFight(carts, 1 / 60);
       hero.vel.x = 0;
     }
-    hero.pos.x = 8;
-    hero.pos.z = 12;
-    for (let t = 0; t < 180; t++) stepEarlFight(carts, 1 / 60);
+    hideFromEarl(carts, 8);
     hitEarl(carts);
     frame(9000);
     expect(getCupScreenModel().earl.phase).toBe(3);
@@ -299,9 +298,7 @@ describe("Officer Earl host handoff", () => {
     for (let i = 0; i < strikes; i++) {
       hitEarl(carts);
       if (i < strikes - 1) {
-        hero.pos.x = hero.pos.x === 8 ? 26 : 8;
-        hero.pos.z = 12;
-        for (let t = 0; t < 180; t++) stepEarlFight(carts, 1 / 60);
+        hideFromEarl(carts, hero.pos.x === 8 ? 26 : 8);
       }
     }
     frame(5000);

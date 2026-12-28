@@ -17,7 +17,13 @@ function drive(kind, me, boss, fight, memory) {
   const p = me.body.translation(), g = boss.body.translation(), v = me.body.linvel(), bv = boss.body.linvel();
   const yaw = yawFromQuaternion(me.body.rotation()), away = Math.hypot(g.x-p.x, g.z-p.z) || 1;
   let to = { x:g.x+bv.x*.25, z:g.z+bv.z*.25 }, boost = false;
-  if (kind !== "straight") {
+  if (kind === "brawler") {
+    // Wyatt's first attempts: chase him, boost at him, ignore the light and the
+    // cameras, back off after a hit and come again.
+    if (away < 4 && !(memory.back > fight.time)) memory.back = fight.time+1.1;
+    if (memory.back > fight.time) to = { x:p.x*2-g.x, z:p.z*2-g.z };
+    boost = away > 7 && away < 22;
+  } else if (kind !== "straight") {
     const open = fight.isOpen();
     if (["wind","rush"].includes(fight.move)) {
       // Sidestep across the charge, toward the middle.
@@ -53,11 +59,11 @@ function drive(kind, me, boss, fight, memory) {
   return { forward: danger && Math.abs(diff) > .7 ? -1 : Math.abs(diff) > 1.8 ? .3 : 1, turn: Math.max(-1, Math.min(1, diff*2.6)), boostHeld:false };
 }
 
-export function play(kind, difficulty, phase = 1, seed = 0, trace = 0) {
+export async function play(kind, difficulty, phase = 1, seed = 0, trace = 0) {
   const world = new RAPIER.World({ x:0, y:CONFIG.gravity, z:0 }), queue = new RAPIER.EventQueue(true);
   const dt = world.timestep = CONFIG.fixedTimeStep, c = CONFIG.cart;
   const scene = new THREE.Scene(), config = structuredClone({ record:CONFIG.record, fall:CONFIG.fall, booth:CONFIG.booth, cart:CONFIG.cart });
-  const arena = initRooftop(scene, world, config, { webgl:true });
+  const arena = await initRooftop(scene, world, config, { webgl:true });
   setLevelHazards(getNightShiftBlockoutHazards(), "rooftop");
   const hx = c.size.x/2, hy = c.size.y/2-c.collider.hyReduction, hz = c.size.z/2, local = c.collider.localYOffset;
   const cart = (slotIndex, x, z) => {
@@ -77,7 +83,8 @@ export function play(kind, difficulty, phase = 1, seed = 0, trace = 0) {
   };
   const fight = createEarlFight(phase, difficulty);
   let last = phase, resets = 0;
-  const log = { hits:0, phases:{}, cues:{} };
+  const log = { hits:0, phases:{}, cues:{}, moves:{}, rushes:0, firstRush:0, knocks:0, seenAt:0 };
+  let was = "";
   fit(phase);
   const recover = (b, p) => {
     resets++;
@@ -99,6 +106,10 @@ export function play(kind, difficulty, phase = 1, seed = 0, trace = 0) {
         (log.trace ??= []).push([fight.time.toFixed(1), "me", p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1), Math.hypot(v.x,v.z).toFixed(0),
           "earl", g.x.toFixed(1), g.y.toFixed(1), g.z.toFixed(1), Math.hypot(b.x,b.z).toFixed(0), fight.move, fight.seen, fight.exposure.toFixed(1), fight.isOpen()].join(" "));
       }
+      log.moves[fight.move] = (log.moves[fight.move] ?? 0)+dt;
+      if (fight.time < fight.stunUntil) log.moves.stunned = (log.moves.stunned ?? 0)+dt;
+      if (fight.move === "rush" && was !== "rush") { log.rushes++; log.firstRush ||= +fight.time.toFixed(1); }
+      was = fight.move;
       if (last === 3) log.hits += fight.cues.filter(c => c === "strike").length;
       for (const cue of fight.cues) log.cues[cue] = (log.cues[cue] ?? 0)+1;
       fight.cues.length = 0;

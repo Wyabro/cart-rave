@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Mesh } from "three";
 import { createEarlFight, knockLine, lit, reachOf, wayAround } from "../../src/modes/earlFight.js";
+import { goalFor, nextCamera } from "../../src/modes/earlDisplay.js";
 import { createEarlKit, createNightRig, createSecurityCamera, EARL_PHASES, getEarlScale } from "../../src/modes/earlRig.js";
 import { bossSpawns } from "../../src/modes/bossRound.js";
 
@@ -37,12 +38,14 @@ function roof(phase = 1, difficulty = "medium") {
     fight.ram(1);
     hero.vel.x = hero.vel.z = 0;
   };
-  // He looks where the noise came from, so be somewhere else, then wait him out.
+  // He comes straight back at anyone he can reach. Get behind the far stage,
+  // wait him out, then line up again from the dark.
   const hide = () => {
-    hero.pos.x = hero.pos.x === 8 ? 26 : 8;
-    hero.pos.z = 12;
+    const next = hero.pos.x === 8 ? 26 : 8;
+    Object.assign(hero.pos, { x: -31, z: 10 });
     until(() => fight.dark === 0);
     tick(110);
+    Object.assign(hero.pos, { x: next, z: 12 });
   };
   return { fight, carts, hero, earl, recover, tick, until, hit, hide };
 }
@@ -102,6 +105,40 @@ describe("Officer Earl · live host rules", () => {
     hit();
     expect(fight.strikes).toBe(1);
     expect(fight.lastHit).toBe("open");
+  });
+
+  it("comes straight back at a player who hits him and stays in reach", () => {
+    const { fight, hero, hit, until } = roof(1, "easy");
+    hit();
+    expect(fight.strikes).toBe(1);
+    hero.pos.z = 14; // still in the open, a few meters off
+    until(() => fight.move === "wind", 420);
+    expect(fight.alarms).toBe(0); // he never needed to spot him
+  });
+
+  it("hears a cart racing around him, and never one that waits", () => {
+    const loud = roof(1, "easy");
+    loud.hero.vel.x = 20; // the test body stays put, the engine does not
+    loud.until(() => loud.fight.move === "wind", 240);
+    const still = roof(1, "easy");
+    still.tick(240);
+    expect(still.fight.move).toBe("patrol");
+  });
+
+  it("asks for the cameras by count, points at the nearest, then asks for the hit", () => {
+    const { fight, hero, tick } = roof(2, "easy");
+    expect(goalFor(fight)).toBe("Smash the security cameras · 0/2");
+    const [first, second] = fight.cameras;
+    expect(nextCamera(fight, first)).toBe(first);
+    tick(90);
+    for (const [camera, left, goal] of [[first, second, "Smash the security cameras · 1/2"], [second, null, "Cameras down. Ram him from the dark"]]) {
+      Object.assign(hero.pos, { x: camera.x, z: camera.z });
+      hero.vel.x = 9;
+      tick();
+      hero.vel.x = 0;
+      expect(goalFor(fight)).toBe(goal);
+      expect(nextCamera(fight, hero.pos)).toBe(left);
+    }
   });
 
   it("covers him with two cameras until both are broken", () => {
