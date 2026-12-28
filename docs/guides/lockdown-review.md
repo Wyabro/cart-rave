@@ -19,9 +19,17 @@ The [eight passes](cinematic-workflow.md#cold-chain-protocol-across-the-eight-pa
 | Zero Tolerance through Stakeout | Establish who is watching whom. Preserve the monitor text, the binder reveal, the sensor turn and the disguise label. |
 | Lockdown through Exit Footage | Read the barrier and the exits before Earl’s order. Keep the arrest, rematch and defeat poses distinct. Let the paperwork have the last word. |
 
-The campaign adaptation keeps its own props and mix. It does not import the study’s standalone preview, custom breaker sequence, new audio master or direct handoff into free driving. A replay must never start a match.
+Pass 09 adapts the study’s cast, optics, lighting and evidence for Lockdown and Code Brown only. The campaign owns the camera, breaker timing, voices and dissolve. The new stereo stems follow the existing shot clock. Only a natural live handoff carries the alarm and crimson light into play. A replay must never start a match.
 
-## Evidence and limits
+## Two-cut checkpoint
+
+Open `.diag-captures/Cold-Chain-09.html` locally. Switch cuts at the same timecode or open the matching stills. To reproduce the exports in PowerShell set `$env:THREAT_REVIEW='1'` and run `node scripts/cine/finish-export.mjs lockdown codeBrown`. Regenerate the stereo stems with `node scripts/cine/threat-audio.mjs`.
+
+Check the breaker at 10.3–11.1 seconds and the barrier across Greg at 12.45 seconds. In Code Brown watch the suspension load from 4.26 through 5.4 seconds. The full and reduced exports keep the same dialogue. Physical laptop playback and Wyatt’s approval are open.
+
+A local RTX 4090 Chrome D3D11 run measured 96 evenly spaced draws after 12 warmups per cut at 1280 × 536 inside a 720p frame. Each draw included a synchronous one-pixel readback. Lockdown median went from 3.7 to 2.9 ms and p95 from 6.0 to 5.2 ms. Code Brown median went from 4.0 to 3.3 ms and p95 from 6.4 to 5.0 ms. These single-run measurements exclude encoding and playback pacing. Baseline was 85670548.
+
+## Earlier evidence and limits
 
 The local gallery in `.diag-captures/Review.html` compares three shot midpoints per cut against 5bd20549. The last four entries cover two retries and two travel variants. Samples omit dialogue animation, recorded overlays and captions. A repeated sample of Do Not Move occasionally changed a few pixels beside the left cart. The difference was confined to a small patch in the comparison. The cause remains open.
 

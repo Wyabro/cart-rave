@@ -79,11 +79,11 @@ export function focusMark(scene,s){
 }
 
 // Reuse resolved depth from the color draw. No second scene traversal or depth prepass.
-export function createLens(renderer,scene){
+export function createLens(renderer,scene,threat=false){
   // The opening meters its own sets and recorded insert in createFinish.
   if(scene!=="opening"){
     renderer.toneMapping=T.AgXToneMapping;
-    renderer.toneMappingExposure=scene==="nightShift"?.84:scene==="zeroTolerance"?.88:scene==="late"?1.16:1;
+    renderer.toneMappingExposure=threat ? .62 : scene==="nightShift"?.84:scene==="zeroTolerance"?.88:scene==="late"?1.16:1;
   }
   let target,quad,material;
   function draw(world,camera,s,height=renderer.domElement.height){
@@ -102,12 +102,14 @@ export function createLens(renderer,scene){
       // before blending, as the canvas does. Keep those bytes in RGBA8.
       target.isXRRenderTarget=true;
       material=new T.ShaderMaterial({
+        defines:threat ? { NIGHT_THREAT: 1 } : {},
         toneMapped:false,
         depthWrite:false,depthTest:false,
         uniforms:{
           picture:{value:target.texture},depthMap:{value:target.depthTexture},
           mark:{value:new T.Vector3()},clip:{value:new T.Vector2()},
           pixel:{value:new T.Vector2()},
+          uTime:{value:0},uFlare:{value:.18},uGrain:{value:.016},uVignette:{value:.42},
         },
         vertexShader:`varying vec2 point;
           void main(){point=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -116,6 +118,48 @@ export function createLens(renderer,scene){
           uniform sampler2D picture,depthMap;
           uniform vec2 clip,pixel;
           uniform vec3 mark;
+          #ifdef NIGHT_THREAT
+          uniform float uTime,uFlare,uGrain,uVignette;
+          const vec3 LUMA_WEIGHTS=vec3(.2126,.7152,.0722);
+          float filmGrainHash(vec2 fragCoord, float frameSeed) {
+            vec3 p3 = fract(
+              vec3(fragCoord.xyx) * 0.1031
+              + vec3(frameSeed * 0.0713, frameSeed * 0.1137, frameSeed * 0.0591)
+            );
+            p3 += dot(p3, p3.yzx + 33.33);
+            return fract((p3.x + p3.y) * p3.z) - 0.5;
+          }
+
+          vec3 sampleAnamorphicFlare(vec2 uv) {
+            vec3 accum = vec3(0.0);
+            float totalWeight = 0.0;
+            // 8-tap (4 left + 4 right) wide horizontal Gaussian streak on high-luminance practical peaks.
+            for (int i = 0; i < 4; i++) {
+              float fi = float(i);
+              float distPx = 4.5 + fi * (8.0 + fi * 2.6);
+              float w = exp(-0.22 * fi * fi);
+              vec2 stepUv = vec2(pixel.x * distPx, 0.0);
+
+              vec3 tapL = texture2D(picture, clamp(uv - stepUv, vec2(0.001), vec2(0.999))).rgb;
+              vec3 tapR = texture2D(picture, clamp(uv + stepUv, vec2(0.001), vec2(0.999))).rgb;
+
+              float lumaL = mix(dot(tapL, LUMA_WEIGHTS), max(tapL.r, max(tapL.g, tapL.b)), 0.35);
+              float lumaR = mix(dot(tapR, LUMA_WEIGHTS), max(tapR.r, max(tapR.g, tapR.b)), 0.35);
+
+              float peakL = smoothstep(0.78, 0.98, lumaL);
+              float peakR = smoothstep(0.78, 0.98, lumaR);
+
+              // Softly preserve the highlight's own hue with subtle anamorphic glass coating tint.
+              vec3 streakL = mix(tapL, tapL * vec3(0.88, 0.95, 1.08), 0.22) * peakL;
+              vec3 streakR = mix(tapR, tapR * vec3(0.88, 0.95, 1.08), 0.22) * peakR;
+
+              accum += (streakL + streakR) * w;
+              totalWeight += 2.0 * w;
+            }
+            return accum / max(1e-4, totalWeight);
+          }
+
+          #endif
           float distanceAt(vec2 p){
             float z=texture2D(depthMap,p).r;
             return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
@@ -138,6 +182,41 @@ export function createLens(renderer,scene){
               }
               color/=weight;
             }
+            #ifdef NIGHT_THREAT
+            // 2. Zero-black-lift S-curve micro-contrast + cool shadow / warm highlight split above luma 0.04.
+            vec3 clamped = clamp(color, 0.0, 1.0);
+            vec3 sCurve = clamped * clamped * (3.0 - 2.0 * clamped);
+            color = mix(clamped, sCurve, 0.14);
+
+            float luma = dot(color, LUMA_WEIGHTS);
+            float splitGate = smoothstep(0.04, 0.14, luma);
+            float shadowBand = (1.0 - smoothstep(0.08, 0.48, luma)) * splitGate;
+            float highlightBand = smoothstep(0.45, 0.90, luma) * splitGate;
+            color += vec3(-0.013, -0.003, 0.020) * shadowBand;
+            color += vec3(0.015, 0.005, -0.011) * highlightBand;
+            color = max(color, vec3(0.0));
+
+            // 3. Restrained horizontal anamorphic specular flare & soft halation on >0.78 practical peaks.
+            if (uFlare > 0.0005) {
+              color += sampleAnamorphicFlare(point) * uFlare;
+            }
+
+            // 4. Subtle 35mm organic film grain in midtones only (disabled in still / reducedMotion).
+            if (uGrain > 0.0001) {
+              float grainLuma = dot(color, LUMA_WEIGHTS);
+              float midtoneMask = smoothstep(0.04, 0.22, grainLuma) * (1.0 - smoothstep(0.68, 0.96, grainLuma));
+              float frameSeed = mod(floor(uTime * 24.0), 4096.0);
+              float grain = filmGrainHash(gl_FragCoord.xy, frameSeed) * 2.0 * uGrain * midtoneMask;
+              color = max(color + vec3(grain), vec3(0.0));
+            }
+
+            // Optical lens vignette preserving pure 0.0 blacks.
+            vec2 centered = point - 0.5;
+            float edge = dot(centered, centered);
+            color *= max(0.0, 1.0 - edge * uVignette);
+            color = clamp(color, 0.0, 1.0);
+
+            #else
             {
               vec3 halo=vec3(0.);
               vec2 axis=vec2(1.,0.);
@@ -154,12 +233,18 @@ export function createLens(renderer,scene){
               color+=halo*vec3(.009,.011,.014);
               color*=1.-edge*.46;
             }
+            #endif
             gl_FragColor=vec4(color,1.);
           }`,
       });
       quad=new FullScreenQuad(material);
     }
     target.setSize(width,height);
+    if(threat){
+      material.uniforms.uTime.value=s.t;
+      material.uniforms.uGrain.value=s.still||s.reducedMotion ? 0 : .016;
+      material.uniforms.uFlare.value=s.calm ? 0 : .18;
+    }
     material.uniforms.clip.value.set(camera.near,camera.far);
     material.uniforms.pixel.value.set(height/720/width,1/720);
     material.uniforms.mark.value.fromArray(mark);

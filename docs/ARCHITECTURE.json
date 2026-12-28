@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T22:21:27.374Z",
-    "commit": "1cfe5b23"
+    "at": "2026-12-28T23:39:50.158Z",
+    "commit": "85670548"
   },
-  "source_digest": "23f1aceb",
+  "source_digest": "9be5db5f",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -454,6 +454,7 @@
         "src/levels/nightShiftProps.js",
         "src/levels/nightShiftTransit.js",
         "src/levels/nightShiftVisuals.js",
+        "src/levels/nightThreatLighting.js",
         "src/levels/opening-actor.js",
         "src/levels/opening-camera.js",
         "src/levels/opening-continuity.js",
@@ -497,13 +498,15 @@
         "src/levels/sundialFinish.js",
         "src/levels/sundialSkyline.js",
         "src/levels/testArena.js",
+        "src/levels/threatCast.js",
+        "src/levels/threatEvidence.js",
         "src/levels/zanzibarPlatform.js",
         "src/levels/zeroTolerance.js",
         "src/levels/zeroToleranceProps.js",
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 105,
+      "file_count": 108,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -792,6 +795,7 @@
         "src/ui/styles/stickers.css",
         "src/ui/styles/tokens.css",
         "src/ui/styles/versusHud.css",
+        "src/ui/threatFace.js",
         "src/ui/training/coach.js",
         "src/ui/training/course.js",
         "src/ui/training/guide.js",
@@ -803,7 +807,7 @@
         "src/ui/zeroToleranceShots.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 109,
+      "file_count": 110,
       "edges": [
         {
           "to": "boot-and-orchestration",

@@ -265,3 +265,5 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 CINE-EXPRESSION | Outcome: cohesive doorway reveal and coffee payoff | Owned files: expressionShots, expressionRoom, breakRoomPrint, expression, cinematicLens, expression tests and day notes | Invariants: 20s, dialogue, sound and progression | Proof: matched passes, playback, QA
 
 CINE-SNACK | Outcome: readable coffee service and continuous Dennis reveal | Owned files: refreshmentShots, refreshments, refreshmentPrint, cinematicLens, refreshments tests and day notes | Invariants: 12s, VO, acting and unlocks | Proof: pass sheets, exports, QA
+
+CINE-09 | Lockdown and Code Brown review | night cinematic cast, lighting, sound, transition and export | preserve replay and gameplay | 720p mixes, motion checks and timings

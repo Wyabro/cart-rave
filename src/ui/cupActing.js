@@ -11,6 +11,7 @@ const TALK={
   smile:{boost:.95},smug:{boost:.85,charge:.1},teeth:{charge:.45,boost:.55},grin:{boost:1},shock:{hop:1},
   worry:{hop:.85},frown:{hop:.8,fall:.1},flat:{hop:.72},sulk:{hop:.7,fall:.1},glare:{hop:.78,charge:.2},
 };
+import {cineFaceAt} from "./threatFace.js";
 const SHAPES=["charge","boost","hop","hit","fall"];
 
 // [scene second, face, blend seconds, optional glasses angle in degrees]. Reactions land just after their cause.
@@ -160,6 +161,7 @@ export function visorAt(scene,id,t){
 /** Mouth weights at a scene time. The sum never exceeds one. A scene written in beats passes its own rows. */
 export function faceAt(scene,id,t,talk=0){
   const track=(typeof scene==="string"?moods[scene]:scene)?.[id]??[[0,"smile"]];
+  if(scene==="lockdown"||scene==="codeBrown")return cineFaceAt(track,t,talk,id==="kevin"?"nervous":id==="gary"?"deadpan":"stoic");
   let i=track.findLastIndex(([at])=>at<=t);
   if(i<0)i=0;
   const [at,name,blend=0]=track[i];

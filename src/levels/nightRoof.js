@@ -124,7 +124,7 @@ function lanePaint({ own, world }) {
 }
 
 /** Roof deck, elevator penthouse and its doors. */
-export function buildNightRoof(kit) {
+export function buildNightRoof(kit, threat = false) {
   const { world, own, group, box, pass } = kit;
   // Rooftop floor deck (reuses authored Night Shift weathered roof material in Pass 4+).
   const roofSurface = pass >= 4 ? createNightShiftRoofMaterial(false) : null;
@@ -147,14 +147,17 @@ export function buildNightRoof(kit) {
     if (wallTex) { m.material.map = wallTex; m.material.roughness = 0.84; }
     return m;
   };
+  const concrete = threat ? 0x6e7e94 : 0xbacde7;
   for (const side of [-1, 1]) {
-    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, 0xbacde7);
+    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, concrete);
   }
-  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, 0xbacde7);
+  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, concrete);
   // Lit interior cab behind the doors so Karen, Player, and Kevin stand completely behind closed doors.
   wallBox(0, -.022, -2.8, 4.6, .04, 5.6, 0x8998ac);
   box(shaft, 0, 3.65, -2.8, 4.6, 0.12, 5.6, 0x202b3d);
-  box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material.emissive.setHex(0xffdfa6);
+  const cabTube = box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material;
+  cabTube.emissive.setHex(0xffdfa6);
+  const fluorescents = [cabTube];
 
   // Recess the cage rails behind the concrete face as the doors slide apart.
   const doors = [-1, 1].map(() => group(shaft, 0, 0, -.01));
@@ -165,6 +168,7 @@ export function buildNightRoof(kit) {
     // Greg's reverse in Code Brown looks into the open cab. Keep the steel
     // skin and controls from Freight Elevator, sized to the checkpoint shaft.
     const steelWall = own(lift.backWall.material.clone());
+    fluorescents.push(steelWall);
     steelWall.emissiveMap = steelWall.map;
     steelWall.emissive.setHex(0xffda9a).multiplyScalar(.58);
     for (const side of [-1, 1]) {
@@ -173,6 +177,7 @@ export function buildNightRoof(kit) {
       shaft.add(wall);
       pad(shaft, side*2.13, .76, -2.84, .12, .15, 5.12, .024, steel);
       const tube = pad(shaft, side*1.9, 1.76, -5.42, .084, 2.77, .08, .02, 0xf1e7c8);
+      fluorescents.push(tube.material);
       tube.material.emissive.setHex(0xffd7a5).multiplyScalar(.81);
     }
     const rear = new T.Mesh(own(new T.BoxGeometry(4.6, 3.7, .12)), steelWall);
@@ -204,8 +209,9 @@ export function buildNightRoof(kit) {
   const spill = own(new T.CanvasTexture(glow));
   spill.colorSpace = T.SRGBColorSpace;
   const wash = own(new T.MeshBasicMaterial({
-    map: spill, blending: T.AdditiveBlending, opacity: .35, transparent: true, depthWrite: false,
+    map: spill, blending: T.AdditiveBlending, opacity: threat ? .24 : .35, transparent: true, depthWrite: false,
   }));
+  fluorescents.push(wash);
   const wallPlane = own(new T.PlaneGeometry(2.84, 2.22));
   for (const side of [-1, 1]) {
     const x = side * 1.79;
@@ -217,6 +223,7 @@ export function buildNightRoof(kit) {
       const at = side * i;
       pad(shaft, at, 3.56, .23, 1.79, .2, .33, .045, ink);
       const tube = pad(shaft, at, 3.51, .37, 1.54, .092, .12, .032, 0xd1f4ff);
+      fluorescents.push(tube.material);
       tube.material.emissive.setHex(0x84d8ff).multiplyScalar(1.9);
       if (pass >= 4) {
         const pool = new T.Mesh(wallPlane, wash);
@@ -238,7 +245,7 @@ export function buildNightRoof(kit) {
     }
     roofSurface?.dispose();
   }
-  return { floor, doors, disposeRoof };
+  return { floor, doors, fluorescents, disposeRoof };
 }
 
 /** Moonlight, neon and the two lights that react to security. */

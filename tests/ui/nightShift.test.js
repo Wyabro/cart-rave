@@ -5,7 +5,7 @@ import { directNight, nightScenes, nightSceneFor, nightSceneProps, nightShiftLin
 import { cupShots, cupLines } from "../../src/ui/cupShots.js";
 import { cupCinematics } from "../../src/ui/cupCinematics.js";
 import { layoutBeats } from "../../src/ui/sceneBeats.js";
-import { moods } from "../../src/ui/cupActing.js";
+import { faceAt, moods } from "../../src/ui/cupActing.js";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { prepareCupVoices } from "../../src/ui/cupSceneSound.js";
 import * as THREE from "three";
@@ -102,12 +102,12 @@ describe("Chapter 2 scenes", () => {
     } finally { dir.dispose(); }
   });
 
-  it("shows the wheelie and the player's dismissal reaction on camera", () => {
+  it("keeps the deployment grounded and the player's dismissal reaction on camera", () => {
     const earl = directNight("codeBrown"), loss = directNight("earlLoss");
     try {
-      const wheelie = earl.renderAt(4.51);
-      expect(wheelie.poses.earl[8]).toBeGreaterThan(.1);
-      expect(wheelie.camera[4]).toBeLessThan(2.1);
+      const deployment = earl.renderAt(4.51);
+      expect(deployment.poses.earl[8] ?? 0).toBe(0);
+      expect(deployment.camera[4]).toBeLessThan(2.1);
       const reaction = loss.renderAt(1.61);
       expect(reaction.camera[2]).toBeLessThan(reaction.poses.player[1]);
       expect(reaction.poses.player[4]).toBeGreaterThan(0);
@@ -508,4 +508,22 @@ describe("Chapter 2 scenes", () => {
       ctxSpy.mockRestore();
     }
   });
+});
+it("keeps the threat cuts grounded through every exported frame and speech extreme", () => {
+  for (const scene of ["lockdown", "codeBrown"]) for (const still of [false,true]) {
+    const dir = directNight(scene, still, !still, still);
+    try {
+      for (let frame=0; frame<dir.length*24; frame++) {
+        const t=frame/24, {poses}=dir.renderAt(t);
+        for (const [id, pose] of Object.entries(poses)) {
+          if (id==="earl" || id==="greg") expect(pose[8] ?? 0).toBe(0);
+          for (const talk of [0,1]) {
+            const face=faceAt(scene,id,t,talk);
+            expect(face.hit).toBe(0);
+            expect(face.hop).toBeLessThanOrEqual(id==="kevin" ? .08 : 0);
+          }
+        }
+      }
+    } finally { dir.dispose(); }
+  }
 });

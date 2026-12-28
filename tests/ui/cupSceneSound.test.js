@@ -154,7 +154,12 @@ it("resumes the matching night effects and keeps electronic cues without doublin
     const shots = nightRoute(id);
     await prepareCupVoices(shots, new AbortController().signal);
     expect(shots.every(s => s.foley === shots[0].foley)).toBe(true);
-    expect(shots[0].foley.url).toContain("/sounds/cup/UB-" + id + "-effects.opus");
+    if (id === "lockdown" || id === "codeBrown") {
+      expect(shots[0].foley.url).toContain("/sounds/cup/" + id + "-steel.opus");
+      expect(shots[0].score.url).toContain("/sounds/cup/" + id + "-tension.opus");
+      const end = shots.at(-1).startSec + shots.at(-1).duration;
+      for (const suffix of ["-steel","-tension"]) expect(duration(id + suffix)).toBeCloseTo(end, 4);
+    } else expect(shots[0].foley.url).toContain("/sounds/cup/UB-" + id + "-effects.opus");
   }
   const [first, second] = await load("enhance");
   const ctx = Howler.ctx;
@@ -294,4 +299,25 @@ it.each([true, false])("reserves acoustic decay for a gameplay handoff (%s)", ha
     vi.advanceTimersByTime(430);
     for (const tap of taps) expect(tap.disconnect).toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
+});
+
+it.each([true, false])("routes a receding stereo tail only on live handoff (%s)", async handoff => {
+  const shot = (await load("lockdown"))[0];
+  expect(fetch.mock.calls.some(([path]) => path.includes("UB02-"))).toBe(false);
+  mix.cue(shot.id, .1, shot);
+  expect(Howler.ctx.createOscillator).not.toHaveBeenCalled();
+  mix.stop(handoff);
+  const sources = outputs(Howler.ctx.createBufferSource);
+  expect(sources).toHaveLength(handoff ? 3 : 2);
+  if (handoff) {
+    const tail = sources.at(-1);
+    expect(tail.buffer.url).toContain("/sounds/cup/roof-tail.opus");
+    expect(duration("roof-tail")).toBeCloseTo(8.5, 4);
+    expect(tail.start).toHaveBeenCalledWith(10);
+    const bridge = tail.connect.mock.calls[0][0];
+    audioStore.setState({isMuted:true});
+    expect(bridge.gain.setTargetAtTime).toHaveBeenCalledWith(0, 10, .008);
+    tail.onended();
+    expect(bridge.disconnect).toHaveBeenCalledOnce();
+  }
 });

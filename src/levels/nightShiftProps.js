@@ -710,7 +710,17 @@ function tug(kit, cast, id) {
 }
 
 /** Exhibit B, in the largest bag the store sells. */
+import { buildCineLockdownProps } from "./threatEvidence.js";
 function evidence(kit, cast, id) {
+  if (id === "lockdown") {
+    const pouch = buildCineLockdownProps(kit);
+    const trip = buildTripPanel(kit);
+    return { pose(s) {
+      pouch.rotation.z = s.still ? 0 : .016*Math.sin(s.t*1.35);
+      pouch.rotation.x = s.still ? 0 : .005*Math.cos(s.t*.92);
+      trip(s);
+    } };
+  }
   const { world, group, own } = kit, { pad, pipe, disc, steel, ink } = produceHardware(kit);
   const [x, z] = id === "paperTrail" ? [-5.6, -.85] : [-.15, -1.1];
   const stand = group(world, x, 0, z);
@@ -735,10 +745,10 @@ function evidence(kit, cast, id) {
   pad(bag, 0, -.824, .055, .81, .024, .02, .005, 0x97b7cf);
   pad(bag, 0, -.05, 0, .84, .09, .05, .015, 0xd8232f);
   plaque(kit, bag, 0, -.77, .084, .7, .17, ["EVIDENCE  B"], "#fff7e6", "#b3202b", 0, .14);
-  const fixture = id === "lockdown" ? buildTripPanel(kit) : null;
+
   return { pose(s) {
     bag.rotation.z = s.still ? 0 : .013*Math.sin(s.t*1.6);
-    fixture?.(s);
+
   } };
 }
 
@@ -768,7 +778,13 @@ function buildTripPanel(kit) {
   pad(hood, 0, 0, 0, 1.47, .12, .47, .024, ink);
   pad(hood, 0, .18, -2.42, .085, .25, 5.17, .016, steel);
   const tubes = [-.13, .13].map(z => glow(pad(hood, 0, -.066, z, 1.3, .043, .095, .018, 0xcce7fc), 0xd4ebff, 2));
+  const panelLight = new T.PointLight(0xeef5ff, 1, .9, 1.6);
+  panelLight.position.set(.17, .12, .38);
+  panel.add(panelLight);
+  hood.traverse(o => { o.userData.noShadow = true; });
   return s => {
+    panelLight.color.setHex(s.red ? 0xff1424 : 0xeef5ff);
+    panelLight.intensity = .68*(1-s.powerLoss)+1.35*s.red;
     lever.rotation.x = -.76 + 1.52*s.trip;
     line.material.emissiveIntensity = 2*(1-s.trip);
     fault.material.emissiveIntensity = 2.8*s.red;

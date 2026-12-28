@@ -61,7 +61,7 @@ export function createCartContact(base,wheels){
 
 // The preview loader also serves the garage. Keep this finish local to the
 // performance and restore the original before the loader releases its instance.
-export function satinMouth(mesh){
+export function satinMouth(mesh,threat=false){
   const mouth=mesh.getObjectByName("tripo_part_7");
   const original=mouth?.material;
   if(!original?.isMeshStandardMaterial)return ()=>{};
@@ -70,6 +70,24 @@ export function satinMouth(mesh){
   satin.metalness=.34;
   satin.roughness=.56;
   if(satin.isMeshPhysicalMaterial)satin.clearcoat=.12;
+  if(threat){
+    // Discard the painted tongue/teeth atlas. Profile the trim around its
+    // own centre in cart coordinates, independent of the GLTF part axes.
+    satin.map=satin.emissiveMap=null;
+    mesh.updateWorldMatrix(true,true);
+    const local=mesh.matrixWorld.clone().invert().multiply(mouth.matrixWorld);
+    const center=new T.Box3().setFromBufferAttribute(mouth.geometry.attributes.position)
+      .applyMatrix4(local).getCenter(new T.Vector3());
+    const profile=new T.Matrix4().makeScale(.76,.4,1);
+    profile.setPosition(.24*center.x,.6*center.y,0);
+    const parent=mouth.parent.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+    mouth.matrix.premultiply(parent.clone().multiply(profile).multiply(parent.invert()));
+    mouth.matrixAutoUpdate=false;
+    mouth.matrixWorldNeedsUpdate=true;
+    satin.color.setHex(0x555d6e);
+    satin.emissive.setHex(0x4a5568);
+    Object.assign(satin,{emissiveIntensity:.08,metalness:.55,roughness:.42,toneMapped:true});
+  }
   mouth.material=satin;
   return ()=>{
     mouth.material=original;

@@ -5,7 +5,9 @@ import { Howler } from "howler";
 import { audioStore } from "../stores/audioStore.js";
 import { publicUrl } from "../utils/publicUrl.js";
 
-// Two reusable cues for Chapter 2. A scene names one and where it starts.
+// Threat stems have speech-keyed ducking printed against the production shot clock.
+const threatCut = id => id === "lockdown" || id === "codeBrown";
+
 const NIGHT_SCORES={night:"sounds/cup/UB02-night.opus",brown:"sounds/cup/UB02-brown.opus",code:"sounds/cup/UB02-code.opus"};
 
 // Chapter 1 shot flags name scene-length effects beds. Travel and the opening
@@ -41,7 +43,8 @@ export async function prepareCupVoices(shots, signal) {
   }
   const fanfare=shots[0]?.principle||shots[0]?.dennis;
   const patrol=shots[0]?.zeroTolerance;
-  const night=NIGHT_SCORES[shots[0]?.music?.[0]];
+  const threat = threatCut(shots[0]?.night) && shots[0].night;
+  const night = threat ? "sounds/cup/" + threat + "-tension.opus" : NIGHT_SCORES[shots[0]?.music?.[0]];
   const lift=shots[0]?.timeline?.destination==="rooftop";
   const opening=shots[0]?.opening;
   const roof = patrol ? "zeroTolerance" : shots[0]?.night;
@@ -59,7 +62,10 @@ export async function prepareCupVoices(shots, signal) {
   }
   const stems = [stem(score, "score", shot => lift || night || shot.zeroTolerance || shot.principle
     || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
-  if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
+  if (threat) {
+    stems.push(stem("sounds/cup/" + threat + "-steel.opus", "foley", () => true));
+    stems.push(stem("sounds/cup/roof-tail.opus", "roofTail", () => true));
+  } else if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
   if (opening) stems.push(stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
   const voices = shots.map(async shot => {
     if (!shot.line) return;
@@ -103,8 +109,10 @@ export function createCupSceneSound() {
       taps.push(tap);
     }
   }
+  let roofTail, bridge;
   let stopped = false;
   function volumes({ isMuted, voiceVolume, musicVolume, sfxVolume }) {
+    if (bridge) bridge.gain.setTargetAtTime(isMuted ? 0 : sfxVolume, ctx.currentTime, .008);
     if (stopped && tail && (isMuted || !sfxVolume)) tail.disconnect();
     for (const [bus, level] of [[groups.voice, voiceVolume], [groups.sfx, sfxVolume], [groups.music, musicVolume]]) {
       bus.gain.setTargetAtTime(isMuted ? 0 : level, ctx.currentTime, .008);
@@ -161,6 +169,12 @@ export function createCupSceneSound() {
         play(source, gain, at, from);
         source.stop(at + length);
       };
+      if (threatCut(shot?.night)) {
+        roofTail = shot.roofTail;
+        segment(shot.foley, groups.sfx, mark);
+        segment(shot.score, groups.music, mark);
+        return;
+      }
       const layers = renderCupFoley(shot, ctx.sampleRate);
       if (layers && offset < layers[0].length / ctx.sampleRate) {
         const detail = ctx.createBuffer(2, layers[0].length, ctx.sampleRate);
@@ -517,12 +531,27 @@ export function createCupSceneSound() {
       stopped = true;
       const now = ctx.currentTime;
       const { isMuted, sfxVolume } = audioStore.getState();
-      const decay = handoff && tail && !isMuted && sfxVolume > 0;
+      // Only a natural live transition can carry the roof into the arena.
+      const carry = handoff && !isMuted && sfxVolume > 0 && ctx.state === "running";
+      const decay = carry && !roofTail && tail;
+      if (carry && roofTail) {
+        const source = ctx.createBufferSource();
+        source.buffer = roofTail;
+        bridge = ctx.createGain();
+        bridge.gain.value = sfxVolume;
+        source.connect(bridge);
+        bridge.connect(Howler.masterGain ?? ctx.destination);
+        source.onended = () => {
+          bridge.disconnect();
+          unsubscribe();
+        };
+        source.start(now);
+      }
       if (decay) {
         tail.gain.setValueAtTime(0, now);
         tail.gain.linearRampToValueAtTime(.115, now + .008);
         tail.gain.exponentialRampToValueAtTime(.0001, now + .4);
-      } else unsubscribe();
+      } else if (!bridge) unsubscribe();
       mix.gain.setTargetAtTime(0, now, .014);
       for (const source of active) source.stop(now + .07);
       setTimeout(() => {
