@@ -6,6 +6,7 @@ import { Howl, Howler } from "howler";
 import { createAudioOutput } from "./audioOutput.js";
 
 import { CONFIG } from "./config.js";
+import { cupSceneActive } from "./orchestration/cupDirection.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
@@ -521,11 +522,15 @@ export function initAudioManager(audioContext, opts = {}) {
   // * Never revive menu over an active game playlist (late ctx.resume races after Solo).
   _cleanupCtxStateChange?.();
   const onCtxStateChange = () => {
+    // A boot or gesture unlock can resolve after the window has lost focus.
+    if (audioContext !== Howler.ctx || audioContext.state !== "running") return;
+    if (_tabHidden) {
+      syncBackgroundAudioContext();
+      return;
+    }
     const menu = currentMenuHowl();
     if (
-      audioContext.state === "running"
-      && !_tabHidden
-      && _menuMusicShouldPlay
+      _menuMusicShouldPlay
       && !gameMusicPlaying
       && menu
       && !menu.playing()
@@ -553,30 +558,31 @@ function clearQueuedPauses(howl) {
   }
 }
 
-/**
- * Suspend the shared WebAudio context while hidden/blurred so SFX, voice, and
- * procedural cues cannot leak or pile up in the background, and resume it
- * cleanly on foreground return (including when focus returns while an earlier
- * suspend() promise is still settling, such as during a fast Alt-Tab or F11).
- * @param {boolean} hidden
- * @param {boolean} wasHidden
- */
-function syncBackgroundAudioContext(hidden, wasHidden) {
+// A visible cinematic advances on native blur. Its own visibility handler
+// stops and re-cues dialogue on minimize. Keep the clock available in both
+// cases while Howler and the THREE listener are muted.
+function shouldSuspendAudioContext() {
+  return _tabHidden && !cupSceneActive();
+}
+
+// A rapid switch can settle suspend() and resume() in either order. Check
+// the live state of the same context after each transition.
+function syncBackgroundAudioContext(wasHidden = false) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") {
     _backgroundSuspendedCtx = false;
     return;
   }
 
-  if (hidden) {
+  if (shouldSuspendAudioContext()) {
     if (ctx.state === "running" && typeof ctx.suspend === "function") {
       _backgroundSuspendedCtx = true;
       try {
         const p = ctx.suspend();
         if (p && typeof p.then === "function") {
           p.then(() => {
-            if (!_tabHidden && _backgroundSuspendedCtx) {
-              syncBackgroundAudioContext(false, true);
+            if (ctx === Howler.ctx && ctx.state === "suspended" && !shouldSuspendAudioContext()) {
+              syncBackgroundAudioContext(true);
             }
           }).catch(() => {});
         }
@@ -586,9 +592,12 @@ function syncBackgroundAudioContext(hidden, wasHidden) {
   }
 
   if (typeof ctx.resume === "function" && (_backgroundSuspendedCtx || (wasHidden && ctx.state === "suspended"))) {
-    const wasBackgroundSuspended = _backgroundSuspendedCtx;
     const onResumed = () => {
-      if (_tabHidden || ctx.state !== "running") return;
+      if (ctx !== Howler.ctx || ctx.state !== "running") return;
+      if (shouldSuspendAudioContext()) {
+        syncBackgroundAudioContext();
+        return;
+      }
       _backgroundSuspendedCtx = false;
       Howler.state = "running";
       const howls = /** @type {any[]} */ (/** @type {any} */ (Howler)._howls);
@@ -601,9 +610,8 @@ function syncBackgroundAudioContext(hidden, wasHidden) {
     try {
       const p = ctx.resume();
       if (p && typeof p.then === "function") {
-        p.then(onResumed).catch(() => {
-          if (!wasBackgroundSuspended) _backgroundSuspendedCtx = false;
-        });
+        // A rejected request cannot clear a newer suspension or a new context.
+        p.then(onResumed).catch(() => {});
       } else {
         onResumed();
       }
@@ -650,7 +658,7 @@ function installPageVisibilityAudioGuard() {
       try {
         _getAudioListener?.()?.setMasterVolume?.(0);
       } catch { /* ignore */ }
-      syncBackgroundAudioContext(true, wasHidden);
+      syncBackgroundAudioContext(wasHidden);
       return;
     }
 
@@ -663,7 +671,7 @@ function installPageVisibilityAudioGuard() {
       // * scaling here too applied the slider twice, see audioControls.js).
       listener?.setMasterVolume?.(_isMuted ? 0 : 1);
     } catch { /* ignore */ }
-    syncBackgroundAudioContext(false, wasHidden);
+    syncBackgroundAudioContext(wasHidden);
 
     const menu = currentMenuHowl();
     clearQueuedPauses(menu);
@@ -684,7 +692,7 @@ function installPageVisibilityAudioGuard() {
     const activeGameTrack = gameMusicTracks[currentGameTrackIdx];
     clearQueuedPauses(activeGameTrack);
     if (_resumeGameOnVisible && gameMusicPlaying && devMusicGate) {
-      if (activeGameTrack && !activeGameTrack.playing() && !hasQueuedPlay(activeGameTrack)) {
+      if (activeGameTrack && !activeGameTrack.playing() && !hasPendingPlay(activeGameTrack)) {
         try { startGameTrack(activeGameTrack); } catch { /* ignore */ }
       }
     }
@@ -925,8 +933,11 @@ export function getMenuTrackCount() {
 }
 
 /** @param {Howl} howl */
-function hasQueuedPlay(howl) {
-  const queue = /** @type {{ event?: string }[] | undefined} */ (/** @type {any} */ (howl)._queue);
+function hasPendingPlay(howl) {
+  // Howler also locks during canplaythrough, before playing() becomes true.
+  const player = /** @type {any} */ (howl);
+  if (player._playLock) return true;
+  const queue = /** @type {{ event?: string }[] | undefined} */ (player._queue);
   return Array.isArray(queue) && queue.some((task) => task?.event === "play");
 }
 
@@ -939,9 +950,8 @@ function startMenuTrack(track) {
   // * (_inactiveSound) — same file, two elements. Do not Howler.play() again
   // * while locked or queued — kick the existing element so a first-click
   // * retry still counts as user-gesture play (MENU-MUSIC-FIRST-1).
-  const howl = /** @type {any} */ (track);
-  if (howl._playLock || hasQueuedPlay(track)) {
-    kickMenuHtml5Play(howl);
+  if (hasPendingPlay(track)) {
+    kickMenuHtml5Play(track);
     return;
   }
   if (track.state() === "unloaded") track.load();

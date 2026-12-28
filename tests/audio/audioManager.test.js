@@ -174,6 +174,7 @@ import {
 } from "../../src/audioManager.js";
 import { audioStore, AUDIO_VOLUME_MAX } from "../../src/stores/audioStore.js";
 import { CONFIG } from "../../src/config.js";
+import * as cupDirection from "../../src/orchestration/cupDirection.js";
 
 describe("Power Surge", () => {
   it("keeps normal crashes while loading and selects separate rise and hit clips", () => {
@@ -680,6 +681,8 @@ describe("Electron focus and music", () => {
     expect(bounceCtx.suspendCalls).toBe(1);
     // Focus returns before suspend() settles (rapid Alt-Tab or F11 bounce).
     nativeFocus(true);
+    // The immediate resume can settle first while the context is still running.
+    await Promise.resolve();
     // Now the in-flight suspend() resolves and flips state to "suspended".
     resolveSuspend();
     await Promise.resolve();
@@ -687,6 +690,65 @@ describe("Electron focus and music", () => {
 
     expect(bounceCtx.state).toBe("running");
     expect(bounceCtx.resumeCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  it("suspends again when a pending resume completes after a second blur", async () => {
+    let finishResume;
+    const resume = vi.spyOn(ctx, "resume").mockImplementationOnce(() => new Promise(resolve => {
+      finishResume = () => {
+        ctx.state = "running";
+        resolve();
+      };
+    }));
+    nativeFocus(false);
+    await Promise.resolve();
+    nativeFocus(true);
+    expect(resume).toHaveBeenCalledOnce();
+    nativeFocus(false);
+    finishResume();
+    await Promise.resolve();
+    expect(ctx.state).toBe("suspended");
+    expect(mute).toHaveBeenLastCalledWith(true);
+    nativeFocus(true);
+    expect(ctx.state).toBe("running");
+  });
+
+  it("suspends again if a delayed audio unlock runs in the background", () => {
+    const add = vi.spyOn(ctx, "addEventListener");
+    initAudioManager(ctx, { getAudioListener: () => listener });
+    const onStateChange = add.mock.calls.find(([name]) => name === "statechange")[1];
+    nativeFocus(false);
+    ctx.state = "running";
+    onStateChange();
+    expect(ctx.state).toBe("suspended");
+  });
+
+  it("mutes a visible cinematic without freezing its dialogue clock on native blur", () => {
+    const active = vi.spyOn(cupDirection, "cupSceneActive").mockReturnValue(true);
+    try {
+      nativeFocus(false);
+      expect(mute).toHaveBeenLastCalledWith(true);
+      expect(listener.setMasterVolume).toHaveBeenLastCalledWith(0);
+      expect(ctx.suspendCalls).toBe(0);
+      nativeFocus(true);
+      expect(mute).toHaveBeenLastCalledWith(false);
+      expect(ctx.resumeCalls).toBe(0);
+    } finally {
+      active.mockRestore();
+    }
+  });
+
+  it("does not allocate a second game player when Howler is waiting for canplaythrough", () => {
+    playGameMusic();
+    const [track] = gameTracks();
+    track._playLock = true;
+    track.isPlaying = false;
+    nativeFocus(false);
+    nativeFocus(true);
+    expect(track.playCalls).toBe(1);
+    track._playLock = false;
+    track.emitLatePlay();
+    expect(track.playing()).toBe(true);
   });
 
   it("suppresses one-shot SFX while backgrounded and keeps listener silent across mute toggles", () => {
