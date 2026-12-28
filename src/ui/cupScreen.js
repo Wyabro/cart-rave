@@ -19,13 +19,15 @@ const clocks = new WeakMap();
 async function showClock(dialog, model) {
   const host = dialog.querySelector(".shift-room");
   const { buildBreakRoom } = await import("../levels/breakRoom.js");
-  if (!dialog.open || dialog.dataset.chapter !== String(model.chapter) || host.firstChild) return;
+  // Paint the standings before creating a second WebGL context.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (!dialog.open || dialog.dataset.chapter !== String(model.chapter) || clocks.has(dialog)) return;
   const renderer = new WebGLRenderer({ antialias: false });
   const canvas = renderer.domElement;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let room, timer;
   function release(event) {
-    if (event?.type === "close" && dialog.open) return;
+    if (clocks.get(dialog) !== release || (event?.type === "close" && dialog.open)) return;
     clocks.delete(dialog);
     clearInterval(timer);
     room?.dispose();
@@ -38,6 +40,9 @@ async function showClock(dialog, model) {
     }
     dialog.removeEventListener("close", release);
   }
+  clocks.set(dialog, release);
+  dialog.addEventListener("close", release);
+  canvas.addEventListener("webglcontextlost", release, { once: true });
   try {
     room = buildBreakRoom({
       chapter: model.chapter, completed: model.matches.filter(m => m.place).length,
@@ -49,12 +54,12 @@ async function showClock(dialog, model) {
     camera.position.set(-4.58, 2.28, -1.75);
     camera.lookAt(-3.96, 1.96, -5.4);
     renderer.setSize(960, 540, false);
+    await renderer.compileAsync(room.scene, camera);
+    if (clocks.get(dialog) !== release) return;
+    if (!dialog.open) return release();
     renderer.render(room.scene, camera);
-    clocks.set(dialog, release);
     host.append(canvas);
     setMenuAttractCovered(true);
-    dialog.addEventListener("close", release);
-    canvas.addEventListener("webglcontextlost", release, { once: true });
     // Only the distant window moves. Don't animate the set under a still menu.
     let last = performance.now(), elapsed = 0;
     if (!motion.matches) timer = setInterval(() => {

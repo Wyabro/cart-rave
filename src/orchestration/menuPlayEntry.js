@@ -564,13 +564,20 @@ export function createMenuPlayEntry(deps) {
       canPlayCheckout("classicRecord") && !document.querySelector("#cr-break-room[open], #cr-cup-screen[open]");
     if (!canOpen()) return;
     let renderCupScreen;
+    // Standings covers the title. Don't recreate the logo and cart WebGL
+    // contexts behind it while the schedule builds its own background.
+    window.CartRave?.setRoomVisible?.(true);
     try {
       ({ renderCupScreen } = await import("../ui/cupScreen.js"));
     } catch (error) {
+      window.CartRave?.setRoomVisible?.(false);
       if (canOpen()) onMenuBootstrapError("Campaign", error);
       return;
     }
-    if (!canOpen()) return;
+    if (!canOpen()) {
+      if (!document.querySelector("#cr-break-room[open], #cr-cup-screen[open]")) window.CartRave?.setRoomVisible?.(false);
+      return;
+    }
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const launch = start => {
       if (!dialog.open || !getMenuVisible() || playEntryInFlight || !window.__cartRaveBootstrapped) return;
@@ -597,6 +604,11 @@ export function createMenuPlayEntry(deps) {
     }, stamps);
     draw(freshStamps);
     dialog.showModal();
+    dialog.addEventListener("close", () => {
+      if (getMenuVisible() && !dialog.open && !document.querySelector("#cr-break-room[open]")) {
+        window.CartRave?.setRoomVisible?.(false);
+      }
+    }, { once: true });
     if (chapterComplete) {
       const goal = dialog.querySelector(".cup-goal");
       if (goal) showStamp(/** @type {HTMLElement} */ (goal), "chapter");

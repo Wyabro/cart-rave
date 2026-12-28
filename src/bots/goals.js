@@ -442,7 +442,8 @@ export function aiZoneCommitted(cart, zone, inside, nowMs) {
  */
 export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
-  const play = getZonePlay(getActiveAiDifficulty());
+  const difficulty = getActiveAiDifficulty();
+  const play = getZonePlay(difficulty);
   const podium = _octagonHazards?.podiumFloorY && zone.zoneX === 0 && zone.zoneZ === 0;
   const toZoneX = zone.zoneX - fromPos.x;
   const toZoneZ = zone.zoneZ - fromPos.z;
@@ -481,7 +482,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
     if (centerD2 > nearZone * nearZone) {
       // A defender can stop farther from center than it normally defends.
       // Contest a slow neighbor sharing that same space, even in a 1v1.
-      if (centerD2 > holdRadius * holdRadius || d2 > holdRadius * holdRadius) continue;
+      if (difficulty !== "easy" || centerD2 > holdRadius * holdRadius || d2 > holdRadius * holdRadius) continue;
       const v = other.body.linvel?.();
       if (!v || Math.hypot(v.x, v.z) > ZONE_CROWD_SPEED) continue;
     }
