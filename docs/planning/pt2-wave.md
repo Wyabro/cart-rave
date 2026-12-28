@@ -69,3 +69,44 @@ In the next full run at `94f6572c`, the Storerooms floor test exceeded five seco
 After the graphics, arena and UI merges, `8bf89831` built `index-CFW5PPQq.js`. With two workers, full QA passed all 4,878 tests in 452 files, including both affected files. All four replay regressions passed with 7,200 bot decisions. The 13 capture and Windows tooling tests also passed separately at `8b31ed3e`.
 
 The Windows candidate above is unchanged. See `qa.log` under `.diag-captures/merge-<commit>/.diag-captures/` for `aaca5c38`, `94f6572c` and `8bf89831`. The first and last directories also contain `merge-sundial.json` and `drives/`.
+
+## PT2-TECH integration
+
+Local Windows x64 build `271bf32b / B8QeeUEi` includes the committed CINE-13 media inventory. The comparison build and player saves remain separate. Find the manifest in `.diag-captures/pt2-finish/release/FROZEN_COMPARISON.json` under the main checkout. Logs below are in that worktree’s `.diag-captures/` directory.
+
+### QA and desktop
+
+- The architecture tests share read-only tree snapshots. ZIP creation and validation run in Node. An independent reader and .NET matched all five test payloads, including empty, compressed and UTF-8 entries. The CrazyGames limits are unchanged.
+- Three tests exceeded five seconds during the first run under load. The integrated run with three workers passed 5,002 tests across all 461 files, including matchmaking and the Git hook. Architecture took 97 ms and ZIP took 46 ms. Typecheck, build, Knip, generated indexes, health and four replay fixtures passed, including 7,200 bot decisions. No test budgets or input thresholds changed. See `qa-final.log`.
+- Electron reports native focus on startup and window transitions. A pending music start can no longer run through a blur. Rapid focus changes reconcile against the current audio context. A visible cinematic keeps its clock while muted. Both packaged focus runs passed minimize, window switching, F11, Alt+Enter, user mute, cursor recovery and neutral controls. Display settings survived restart. The Chapter 1 drive covered 33 m and quit. Campaign autosave, manual save, load and restart passed on temporary profiles. The ZIP, executable, notices, Draco and 407 media files matched. See `final-1-focus.log` through `final-6-display.log`.
+
+### Night Shift
+
+The roof uses two material groups. Matching plinths, spawn platforms and billboard posts share draws. The mirror skips buried geometry and keeps fans and breaker panels. Equalizers, rotors and particles write only the instance data that changes. The original lights, traffic detail, motion cadence, AgX, HDR bloom and collider order remain.
+
+Fixed 1280 × 720 views at 7.25 s compared `903f002e / nPQp8UFB` with `271bf32b / B8QeeUEi`. Counts come from the game canvas only, excluding menu previews. See `game-draws.json`.
+
+| View | High WebGL2 draws | Ultra WebGPU draws | Fewer triangles per frame |
+|---|---:|---:|---:|
+| Deck | 140 → 124 | 142 → 126 | 77,024 |
+| Stage | 138 → 124 | 140 → 126 | 77,000 |
+| Edge | 102 → 87 | 103 → 88 | 77,036 |
+
+Codex self-review on the rendering integration `02726ef6 / CAVxaCWk` covered both 12-second drives, six matched views and 30 black-frame samples per preset. No black frames or browser errors. Mean RGB brightness changed by less than 0.2% per matched view. HDR bloom stayed at 1.05. See `drives/`, `compared.json`, `pixel-checks.json` and `black-*.json`.
+
+The 32-second 1080p Solo route used three hard bots. Bot movement and impacts vary. Host CPU peaked at 100% on every run. These samples do not establish a frame rate gain.
+
+| Loaded run | Mean draws | Mean triangles | 99th percentile frame | Worst gap | Frames over 50 ms |
+|---|---:|---:|---:|---:|---:|
+| High before | 260 | 753,219 | 25.0 ms | 1,318.0 ms | 10 |
+| High integrated | 243 | 651,255 | 21.4 ms | 135.8 ms | 6 |
+| Ultra before | 247 | 752,113 | 18.0 ms | 593.0 ms | 7 |
+| Ultra integrated | 258 | 684,056 | 17.9 ms | 300.2 ms | 4 |
+
+Separate 22-second traces of `CAVxaCWk` caught a High animation callback at 166.7 ms elapsed and 7.3 ms of thread CPU. Ultra’s 117.9 ms gap overlapped a 121.6 ms interval between renderer tasks. The traces show waiting but cannot identify the source of every pause. See `before-loaded.json`, `after-loaded.json`, `candidate-trace.json` and `trace-summary.json`.
+
+The 30% CPU preflight timed out after two minutes on both the baseline and the rebuilt Windows client’s browser bundle. After the other PT2 checks closed, the separate loaded run on `B8QeeUEi` still reached 98.0% CPU on High and 98.3% on Ultra. High peaked at 242.9 ms and Ultra at 303.6 ms. Keep the intermittent gaps open. See `final-quiet.log` and `final-loaded.json`. To repeat on an idle PC, run the following in the integration worktree against the matching browser build.
+
+```powershell
+node scripts/arena-perf-baseline.mjs --dist dist --arenas rooftop --presets high,ultra --duration 32000 --idle-cpu 30 --out .diag-captures/quiet-repeat.json
+```
