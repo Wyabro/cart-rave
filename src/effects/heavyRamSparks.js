@@ -1,5 +1,4 @@
 import { clearSurfaceFx } from "./surfaceFx.js";
-import { disposeDriftSparks } from "./driftFeedback.js";
 import { clearContactFx } from "./contactFx.js";
 import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -123,7 +122,6 @@ export function updateSparks(scene, carts, now) {
 export function clearSparks() {
   clearSurfaceFx();
   clearContactFx();
-  disposeDriftSparks();
   if (!mesh) return;
   mesh.removeFromParent();
   mesh.geometry.dispose();

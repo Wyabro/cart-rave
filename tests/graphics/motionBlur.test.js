@@ -36,12 +36,11 @@ describe("motion blur length", () => {
     for (const fps of [30, 120, 144, 240]) expect(smear(drive(fps)) / at60).toBeCloseTo(1, 1);
   });
 
-  it("grows with boost, drift and impacts, up to the limit", () => {
+  it("grows with boost and impacts, up to the limit", () => {
     const plain = smear(drive(60));
     expect(smear(drive(60, { boost: true }))).toBeGreaterThan(plain * 2);
-    expect(smear(drive(60, { drift: 1 }))).toBeGreaterThan(plain * 1.8);
     expect(smear(drive(60, { impact: 1 }))).toBeGreaterThan(plain * 2);
-    const all = drive(60, { boost: true, drift: 1, impact: 1 }).state;
+    const all = drive(60, { boost: true, impact: 1 }).state;
     expect(all.scale / 60).toBeLessThanOrEqual(MOTION_BLUR.max + 1e-6);
   });
 
@@ -52,7 +51,7 @@ describe("motion blur length", () => {
 
   it("keeps stalled boosts sharp, opens the shutter with cart speed and retains impact blur", () => {
     // Hold camera travel constant to isolate the cart-speed contribution.
-    const exposure = pace => drive(60, { boost: true, drift: 0.35, pace }).state.scale;
+    const exposure = pace => drive(60, { boost: true, pace }).state.scale;
     expect(exposure(0)).toBe(0);
     expect(exposure(0.5)).toBeCloseTo(exposure(1) / 2, 6);
     expect(exposure(2)).toBe(exposure(1));
@@ -114,7 +113,7 @@ describe("motion blur resets", () => {
 
 describe("driving frames", () => {
   const frame = (view, over = {}) => {
-    const c = { ...cart(), ramBoostActiveUntilMs: 0, driftMix: 0, ...over.cart };
+    const c = { ...cart(), ramBoostActiveUntilMs: 0, ...over.cart };
     const composer = { motionBlur: { enabled: true, next: undefined } };
     driveMotionBlur(composer, { userData: { cameraMode: "follow", followState: { slot: 0 }, ...view } }, [c],
       { now: 100, running: true, pulse: null, ...over.frame });

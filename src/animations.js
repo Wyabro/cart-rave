@@ -1099,7 +1099,7 @@ function cancelCartPulseForRestart(mesh) {
 /**
  * Load the suspension, stretch into the surge, then settle in two steps.
  * @param {import('three').Object3D | null | undefined} mesh
- * @param {AnimationOptions & { scalePeak?: number, chargeMul?: number, powered?: boolean }} [options]
+ * @param {AnimationOptions & { scalePeak?: number, chargeMul?: number }} [options]
  * @returns {JSAnimation | null}
  */
 export function animateCartBoostPulse(mesh, options = {}) {
@@ -1108,7 +1108,7 @@ export function animateCartBoostPulse(mesh, options = {}) {
   if (!shouldAnimate(options)) return null;
 
   const base = cancelCartPulseForRestart(mesh);
-  const strength = options.powered ? 1.12 : 0.45 + 0.55 * (options.chargeMul ?? 1);
+  const strength = 0.45 + 0.55 * (options.chargeMul ?? 1);
   const peak = options.scalePeak ?? 1 + 0.145 * strength;
   const pose = (x, y, z) => ({
     x: base * (1 + x * strength), y: base * (1 + y * strength), z: base * z,

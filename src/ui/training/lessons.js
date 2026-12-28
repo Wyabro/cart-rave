@@ -10,14 +10,14 @@ export const boostReps = 2;
 const rows = [
   ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
   ["Boost", "Use boost without the throttle.", -14, 21, "#ffdb5b", "Both boosts mastered"],
-  ["Hop", "Hop over all three light bars. You can steer in the air.", -16, 26, "#ff55d7", "Tip · Hop while turning to drift"],
+  ["Hop", "Hop over all three light bars. You can steer in the air.", -16, 26, "#ff55d7", "All three bars cleared"],
   ["Ram", "Knock Kevin off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
   ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
   ["Blue Light", "Stay in the blue ring to score.", -18, 13, "#22e6ff", "Point earned"],
 ];
 export const lessons = rows.map(([title, goal, x, z, color, success]) => ({ title, goal, x, z, color, success }));
 
-const practice = { title: "Free practice", goal: "Turn at speed, then hop and hold boost to charge faster.", x: 14, z: 18, color: "#22e6ff" };
+const practice = { title: "Free practice", goal: "Try steering in the air to line up your landing.", x: 14, z: 18, color: "#22e6ff" };
 export function beginLesson(index) {
   const info = index === lessons.length ? practice : lessons[index];
   const { x, z } = info;
@@ -58,12 +58,10 @@ export function boostHint(state, player, spent, now) {
   }
   if (player.isChargingBoost) {
     if (needFull) return "Keep holding until it fires";
-    // Physics samples release on the next tick. A drift advances the charge
-    // meter only while held, and never shortens the 100 ms cancellation window.
-    const releaseAt = now + CONFIG.fixedTimeStep * 1000;
-    const pressedAt = player.driftPressMs ?? player.boostChargeStartedAtMs;
-    if (releaseAt - pressedAt <= 100.000001) return "Hold briefly";
-    const charge = (releaseAt - player.boostChargeStartedAtMs) / getEffectiveBoostChargeTimeMs();
+    // Physics samples release on the next tick.
+    const heldMs = now + CONFIG.fixedTimeStep * 1000 - player.boostChargeStartedAtMs;
+    if (heldMs <= 100.000001) return "Hold briefly";
+    const charge = heldMs / getEffectiveBoostChargeTimeMs();
     if (isShortBurst(charge)) return "Release now";
     return state.full < boostReps ? "Keep holding for full boost" : "Release sooner on the next try";
   }

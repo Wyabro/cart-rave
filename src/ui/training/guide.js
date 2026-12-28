@@ -116,11 +116,9 @@ export function guide(state, axis, player, now) {
   updateBoostRing(fill * 100, boostState);
   if (index === 1 || index >= lessons.length) {
     if (spent) {
-      detail = player.boostPoweredExit ? "POWERED EXIT" : player.boostChargeMultiplier >= 1 ? "FULL BOOST"
+      detail = player.boostChargeMultiplier >= 1 ? "FULL BOOST"
         : isShortBurst(player.boostChargeMultiplier) ? "SHORT BURST" : "PARTIAL BOOST";
       if (index === 1) detail += " · " + (Math.ceil((player.boostCooldownUntilMs - now) / 100) / 10).toFixed(1) + "s";
-    } else if (player.driftUntilMs > now) {
-      detail = player.isChargingBoost ? "DRIFT · " + pct + "%" : "DRIFT";
     } else detail = player.isChargingBoost ? "CHARGE " + pct + "%" : "BOOST READY";
     if (drawBoost && enabled()) {
       try {
@@ -130,7 +128,7 @@ export function guide(state, axis, player, now) {
     actions = [1];
     if (index >= lessons.length) {
       actions = [0, 1, 3];
-      hint = player.driftUntilMs > now ? "Hold boost through the turn" : "Drive · Boost · Hop";
+      hint = "Drive · Boost · Hop";
     } else {
       repCount(shortCount, state.short);
       repCount(fullCount, state.full);

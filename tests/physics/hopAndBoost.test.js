@@ -4,11 +4,11 @@ import { CONFIG } from "../../src/config.js";
 import { runFixedPhysicsStep } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
-function driver(driftEnabled = true) {
+function driver(humanDriver = true) {
   const impulses = [];
   const release = vi.fn();
   const cart = {
-    slotIndex: 0, driftEnabled, lastHopAtMs: 2000, hopAwaitingLand: true,
+    slotIndex: 0, humanDriver, lastHopAtMs: 2000, hopAwaitingLand: true,
     respawnAtMs: null, collider: { handle: 100 },
     isChargingBoost: true, boostChargeStartedAtMs: 2000, ramBoostActiveUntilMs: 0,
     boostCooldownUntilMs: 0, lastRamBoostTimeMs: 0,
@@ -39,15 +39,18 @@ function driver(driftEnabled = true) {
 
 afterEach(() => GameState.resetRoundToLobby());
 
-it.each([1, -1])("turns without a sideways kick at steer %s and retains the powered exit", turn => {
-  const { cart, tick } = driver();
-  cart.body.linvel = () => ({ x: 0, y: 6, z: -20 });
-  expect(tick(0, turn).every(v => Math.abs(v.x) < 1)).toBe(true);
-  for (let i = 1; i < 40; i++) {
-    expect(tick(i, turn).some(v => Math.abs(v.x) > 1)).toBe(false);
+it.each([-1, 0.4, 1])("charges at the straight-line rate throughout a turning hop (%s)", turn => {
+  const straight = driver(), turning = driver();
+  for (let frame = 0; frame < 70; frame++) {
+    straight.tick(frame, 0);
+    turning.tick(frame, turn);
+    expect(turning.cart.boostChargeStartedAtMs).toBe(2000);
   }
-  tick(40, turn, false);
-  expect(cart.boostPoweredExit).toBe(true);
+  expect(turning.release).not.toHaveBeenCalled();
+  expect(turning.tick(70, 0, false)).toEqual(straight.tick(70, 0, false));
+  expect(turning.cart.boostChargeMultiplier).toBeCloseTo(70 / 90);
+  expect(turning.cart.ramBoostDurationMs).toBe(straight.cart.ramBoostDurationMs);
+  expect(turning.cart.boostLaunchSpeed).toBe(straight.cart.boostLaunchSpeed);
 });
 
 it("replays a held guest charge once with the live launch and cooldown", () => {
@@ -96,14 +99,13 @@ it("does not regain lost launch speed after a hit above nitro cruise", () => {
   expect(tick(91, 0).some(v => v.z < 0)).toBe(false);
 });
 
-it("auto-fires at full charge and rejects expired drift power", () => {
+it("auto-fires at full charge on a straight hop", () => {
   const { cart, tick, release } = driver();
   for (let i = 0; i < 90; i++) tick(i, 0);
   expect(release).not.toHaveBeenCalled();
-  cart.driftChargeSec = 0.25;
   tick(90, 0);
   expect(release).toHaveBeenCalledTimes(1);
-  expect(cart.boostPoweredExit).toBe(false);
+  expect(cart.boostChargeMultiplier).toBe(1);
 });
 
 it.each([[0.3, 2], [1, 6]])("caps the combined launch and drive at charge %s", (charge, bonus) => {
@@ -137,18 +139,12 @@ it("gives stripped carts 15 percent more cruise speed and preserves external spe
   expect(speed).toBeCloseTo(CONFIG.driving.maxSpeed * CONFIG.cargo.driveSpeedAtStripped * 1.15);
 });
 
-it("holds the powered cap for the launch step and coasts back in 0.25 seconds", () => {
+it("uses the same launch cap after a hop as on the ground", () => {
   const { cart, tick } = driver();
   cart.cargoFullness01 = 3 / 8;
-  cart.driftChargeSec = 0.25;
-  cart.driftHopSeen = 2000;
-  let speed = 23.5;
-  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
-  for (let i = 0; i <= 15; i++) {
-    for (const v of tick(70 + i, 0, false)) speed -= v.z;
-    expect(speed).toBeCloseTo(23.5 * 1.15 + 7 - i * 28 / 60);
-  }
-  expect(cart.boostPoweredExit).toBe(true);
+  cart.body.linvel = () => ({ x: 0, y: 6, z: -23.5 });
+  for (let i = 0; i <= 90; i++) tick(i, 1);
+  expect(cart.boostLaunchSpeed).toBeCloseTo(23.5 * 1.15 + 6);
 });
 
 it("allows floor losses faster than the coast curve and clears the surge below cruise", () => {
@@ -174,16 +170,15 @@ it("keeps instant bot boosts at their planned runway speed", () => {
   expect(tick(1, 0, false).every(v => v.z === 0)).toBe(true);
 });
 
-it("cannot earn extra slide charge by replaying pending inputs", () => {
+it("keeps the charge start time when replaying pending inputs", () => {
   const { cart, tick } = driver();
   tick(0, 1);
-  const start = cart.boostChargeStartedAtMs, mix = cart.driftMix;
+  const start = cart.boostChargeStartedAtMs;
   for (let i = 0; i < 10; i++) tick(0, 1, true, true);
   expect(cart.boostChargeStartedAtMs).toBe(start);
-  expect(cart.driftMix).toBe(mix);
 });
 
-it("keeps a 100 ms tap below the release gate even during a drift", () => {
+it("keeps a 100 ms tap below the release gate even during a turning hop", () => {
   const { tick, release } = driver();
   for (let i = 0; i < 600; i++) tick(i, 1, i % 7 < 6);
   expect(release).not.toHaveBeenCalled();
@@ -235,64 +230,28 @@ it.each([-1, 1])("adds airborne yaw after a straight hop without a late dodge (%
   study.cart.body.linvel = () => ({ x: 0, y: 0, z: -16 });
   study.tick(3, sign);
   expect(torque[0] * sign).toBeCloseTo(ground);
-  expect(study.cart.driftMix).toBe(0);
   expect(study.cart.boostChargeStartedAtMs).toBe(2000);
 });
 
-it.each([-1, 0.4, 1])("resists whole-cart slip at steer %s and restores normal grip gradually", turn => {
-  const normal = driver(false), study = driver();
-  const grip = impulses => Math.abs(impulses.find(v => v.x !== 0).x);
-  study.tick(0, turn);
-  for (let i = 10; i < 16; i++) {
-    expect(grip(study.tick(i, turn))).toBeGreaterThan(grip(normal.tick(i, turn)));
+it.each([-1, 0.4, 1])("steers in the air without a separate grip or speed mode (%s)", turn => {
+  const normal = driver(false), player = driver();
+  for (let i = 0; i < 48; i++) {
+    const axis = i < 15 ? turn : 0;
+    expect(player.tick(i, axis)).toEqual(normal.tick(i, axis));
   }
-  expect(study.cart.driftMix).toBe(1);
-  expect(study.cart.boostChargeStartedAtMs).toBeLessThan(2000);
-  study.tick(16, 0);
-  expect(study.cart.driftMix).toBeCloseTo(1 - 5 / 60);
-  for (let i = 17; i < 32; i++) study.tick(i, turn);
-  expect(study.cart.driftMix).toBe(0);
 });
 
-it("auto-fires a powered slide once even if the driver keeps holding", () => {
-  const normal = driver(false), study = driver();
-  for (let i = 0; i <= 95; i++) {
-    study.tick(i, 1);
-    if (i <= 90) normal.tick(i, 1);
-  }
-  expect(normal.release).toHaveBeenCalledTimes(1);
-  expect(study.cart.driftMix).toBe(0);
-  expect(study.release).toHaveBeenCalledTimes(1);
-  expect(study.cart.isChargingBoost).toBe(false);
-  expect(study.cart.boostPoweredExit).toBe(true);
-  expect(study.cart.lastRamBoostTimeMs).toBeLessThan(3500);
-  study.tick(96, 1, false);
-  expect(study.cart.boostChargeMultiplier).toBe(1);
-  study.tick(97, 1, false);
-  expect(study.release).toHaveBeenCalledTimes(1);
+it("keeps the normal full-charge time even when turning from takeoff", () => {
+  const { cart, tick, release } = driver();
+  for (let frame = 0; frame < 90; frame++) tick(frame, 1);
+  expect(release).not.toHaveBeenCalled();
+  for (let frame = 90; frame <= 96; frame++) tick(frame, 1);
+  expect(cart.lastRamBoostTimeMs).toBe(3500);
+  expect(cart.boostChargeMultiplier).toBe(1);
+  expect(release).toHaveBeenCalledTimes(1);
 });
 
-it.each([-1, 1])("keeps the front tracking and swings the rear at steering %s", sign => {
-  const { cart, tick } = driver();
-  let vx = 0;
-  let yaw = sign * 3;
-  cart.body.angvel = () => ({ x: 0, y: yaw, z: 0 });
-  cart.body.linvel = () => ({ x: vx, y: 6, z: -20 });
-  function advance(i) {
-    const sideways = tick(i, Math.sign(yaw)).reduce((sum, impulse) => sum + impulse.x, 0);
-    // Rotate velocity into the new cart heading after a fixed step at 20 m/s.
-    vx = (vx + sideways) * Math.cos(yaw / 60) + 20 * Math.sin(yaw / 60);
-  }
-  for (let i = 0; i < 12; i++) advance(i);
-  expect(Math.abs(vx - yaw * 0.88)).toBeLessThan(1);
-  expect(sign * (vx + yaw * 0.88)).toBeGreaterThan(5);
-  yaw *= -1;
-  for (let i = 12; i < 20; i++) advance(i);
-  expect(Math.abs(vx - yaw * 0.88)).toBeLessThan(1);
-  expect(sign * cart.driftSide).toBeLessThan(-5);
-});
-
-it("limits fast sideways braking without changing forward turns, drift or nitro", () => {
+it("limits fast sideways braking without changing forward turns, hops or nitro", () => {
   function braking(side, forward, overrides = {}) {
     const { cart, tick } = driver();
     Object.assign(cart, { lastHopAtMs: 0, hopAwaitingLand: false, isChargingBoost: false }, overrides);
@@ -301,7 +260,7 @@ it("limits fast sideways braking without changing forward turns, drift or nitro"
   }
   const cap = CONFIG.driving.maxLateralDecel;
   const checks = () => [
-    braking(2, 0), braking(12, 18), braking(16, 8, { driftMix: 1 }),
+    braking(2, 0), braking(12, 18), braking(16, 8, { hopAwaitingLand: true, lastHopAtMs: 2000 }),
     braking(16, 0, { ramBoostActiveUntilMs: 3000 }), braking(35, 0),
   ];
   const current = checks();

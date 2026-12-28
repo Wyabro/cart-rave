@@ -328,7 +328,7 @@
     "src/effects/cupDebris.js",
     "src/effects/drift-caster.wav",
     "src/effects/drift-ready.wav",
-    "src/effects/driftFeedback.js",
+    "src/effects/wheelFeedback.js",
     "src/effects/eventParticles.js",
     "src/effects/finalReceipt.js",
     "src/effects/groceryDefinitions.js",

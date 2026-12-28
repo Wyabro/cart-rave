@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const dir = process.argv[2];
 const trial = process.argv[3] === "--hop-trial";
 const airTurn = trial || process.argv[3] === "--air-turn" ? await import("./air-turn.mjs") : null;
-const study = process.argv[3] === "--study";
+if (process.argv[3] === "--study") throw Error("The slide study is archived at c946f892. Use --air-turn for current steering.");
 const level = process.argv[4] ?? "rooftop";
 mkdirSync(dir,{recursive:true});
 function install(ctx, entities, audio, howler) {
@@ -35,7 +35,7 @@ function install(ctx, entities, audio, howler) {
   }
   function sample() {
     const v = c.body.linvel();
-    trace.push({ t:Date.now(), mix:c.driftMix, side:c.driftSide, speed:Math.hypot(v.x,v.z),
+    trace.push({ t:Date.now(), air:!!c.hopAirborne, speed:Math.hypot(v.x,v.z),
       hop:c.lastHopAtMs, active:c.ramBoostActiveUntilMs > performance.now(), charge:c.isChargingBoost,
       label:document.querySelector(".hud-boost-label")?.textContent });
   }
@@ -60,21 +60,11 @@ function install(ctx, entities, audio, howler) {
     });
     return Date.now();
   }
-  return { reset, trace, sample, record, diagnostics: () => audio.getSfxPlayDiagnostics("driftCaster") };
+  return { reset, trace, sample, record, diagnostics: () => audio.getSfxPlayDiagnostics("boostReady") };
 }
-const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false},logLevel:"error",
+const server = await createServer({cacheDir:".diag-captures/hop-vite",server:{host:"127.0.0.1",hmr:false,open:false,port:0,strictPort:false},logLevel:"error",
   plugins:[trial && (await import("./hop-trial.mjs")).hopTrial(),{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
     if (airTurn && id.endsWith("/src/simulation.js")) return airTurn.instrument(code);
-    if (study && id.endsWith("/src/effects/driftFeedback.js")) {
-      return 'export { beginDriftFeedback } from "/scripts/drift-study.js";';
-    }
-    if (study && id.endsWith("/src/frameVisuals.js")) {
-      return code.replace("Effects.tickRamBoostStreakSpawners(allCarts, now, dt);", "")
-        .replace("poseHop(driftDriver, now,", "poseHop(null, now,");
-    }
-    if (study && id.endsWith("/src/orchestration/cartOrchestration.js")) {
-      return code.replace(/    animateCartBoostPulse\(cart.mesh, .*|    spawnRamBoostIgnitionBurst\(cart, .*|    punchBoostCamera\(camera, .*|    if \(powered\) AudioManager.playSfx.*/g, "");
-    }
     if (!id.endsWith("/src/orchestration/gameBoot.js")) return;
     return 'import * as stage from "../entities.js"; import * as sound from "../audioManager.js"; import { Howler as bus } from "howler";\n' +
       code.replace("frameCtx.physicsAlpha = physicsStep.alpha;", `$&
@@ -86,10 +76,10 @@ const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist","--autoplay-policy=no-user-gesture-required"]});
+  browser = await chromium.launch({channel:"chrome",args:["--mute-audio","--enable-gpu","--ignore-gpu-blocklist","--autoplay-policy=no-user-gesture-required"]});
   {
     const size = {width:1280,height:720};
-    const page = await browser.newPage({viewport:size,recordVideo:study || airTurn ? undefined : {dir,size}});
+    const page = await browser.newPage({viewport:size,recordVideo:airTurn ? undefined : {dir,size}});
     const result = {rows:[],errors:[]};
     page.on("pageerror", e => { console.error(e.stack); result.errors.push(e.message); });
     page.on("console", m => { if(m.type()==="error") console.error(m.text().slice(0,180)); });
@@ -106,41 +96,6 @@ try {
     if (airTurn) {
       await airTurn.compare(page,dir,trial);
       assert.deepEqual(result.errors,[]);
-    } else if (study) {
-      for (const mode of ["hop","drift","sparks","charge","release"]) {
-        await page.evaluate(mode => {
-          window.padOn = true;
-          window.drive.reset(1);
-          window.study = {mode,peak:0};
-        },mode);
-        await page.waitForTimeout(1050);
-        await page.evaluate(()=>window.drive.record(true));
-        await page.waitForTimeout(200);
-        await page.evaluate(()=>window.pad.axes[1]=-1);
-        await page.waitForTimeout(510);
-        await page.evaluate(mode=>{
-          window.pad.axes=mode==="hop" ? [0,-1,0,0] : [-0.78,-0.62,0,0];
-          window.pad.buttons[7].value=Number(mode==="charge" || mode==="release");
-          window.pad.buttons[0].pressed=true;
-        },mode);
-        await page.waitForTimeout(380);
-        await page.evaluate(()=>{window.pad.axes.fill(0);window.pad.buttons[0].pressed=false;});
-        await page.waitForTimeout(1140);
-        await page.evaluate(()=>window.pad.buttons[7].value=0);
-        const data = await page.evaluate(()=>window.stopDriveAudio());
-        writeFileSync(dir+"/"+mode+".webm",Buffer.from(data,"base64"));
-        const row = await page.evaluate(()=>({...window.study,trace:window.drive.trace}));
-        result.rows.push(row);
-        console.log(mode, JSON.stringify({...row,trace:row.trace.length}));
-        writeFileSync(dir+"/study.json",JSON.stringify(result));
-      }
-      assert.deepEqual(result.errors,[]);
-      for (const row of result.rows) {
-        assert.ok(row.motion && row.landed,row.mode);
-        if (row.mode==="sparks") assert.ok(row.peak>0);
-        if (row.mode==="charge") assert.ok(row.ready);
-        if (row.mode==="release") assert.ok(row.fired);
-      }
     } else {
       result.audioStart = await page.evaluate(()=>window.drive.record());
       for (const [name,turn] of [["keyboard",1],["stick",-0.54],["straight",0],["pad",1]]) {
@@ -178,7 +133,7 @@ try {
         await page.waitForTimeout(600);
         const trace = await page.evaluate(()=>window.drive.trace);
         result.rows.push({name,stamp,up,trace});
-        console.log(name,Math.max(...trace.map(f=>f.mix||0)),[...new Set(trace.map(f=>f.label))],trace.find(f=>f.active && f.t>=stamp)?.t-up);
+        console.log(name,trace.filter(f=>f.air).length,[...new Set(trace.map(f=>f.label))],trace.find(f=>f.active && f.t>=stamp)?.t-up);
       }
       result.sound = await page.evaluate(()=>window.drive.diagnostics());
       const audio = await page.evaluate(()=>window.stopDriveAudio());
@@ -190,9 +145,12 @@ try {
       assert.deepEqual(result.errors,[]);
       for (const {name,trace,stamp,up} of result.rows) {
         assert.ok(trace.some(f=>f.t>stamp && f.hop>trace[0].hop),name+" hop");
-        assert.equal(trace.some(f=>f.mix>0),name!=="straight",name);
+        assert.ok(trace.some(f=>f.air), name+" airborne");
+        assert.ok(!trace.some(f=>["POWER","DRIFT","RAM"].includes(f.label)), name+" plain boost meter");
         assert.ok(trace.some(f=>f.active),name+" release");
         const first = trace.find(f=>f.active && f.t>=stamp);
+        const charging = trace.find(f=>f.charge && f.t>=stamp);
+        assert.ok(charging && first.t - charging.t >= 1350, name+" must not charge faster while turning");
         assert.ok(first.t < up, name+" should fire before button release");
         assert.equal(trace.filter((f,i)=>f.active && !trace[i-1]?.active && f.t>=stamp).length,1,name+" single burst");
       }

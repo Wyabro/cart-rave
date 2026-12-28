@@ -359,15 +359,15 @@ function visible(cart) {
 
 const ignitionFan = [0, -1, 1, -2, 2];
 
-export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
+export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul) {
   if (!ramBoostConfig?.enabled || !visible(cart) || reducedMotion?.matches
     || settingsStore.getState().impactFlashesEnabled === false) return;
-  const count = powered || chargeMul >= .85 ? 5 : chargeMul >= .55 ? 4 : 3;
+  const count = chargeMul >= .85 ? 5 : chargeMul >= .55 ? 4 : 3;
   const yaw = Simulation.headingYawFromQuat(cart.mesh.quaternion);
   for (let i = 0; i < count; i++) {
     const side = ignitionFan[i];
     spawnStreak(cart, nowMs, cart.mesh.position, yaw + side * .105, side * .14,
-      1.2 - Math.abs(side) * .17, count === 5 && i < (powered ? 4 : 3), i);
+      1.2 - Math.abs(side) * .17, count === 5 && i < 3, i);
   }
 }
 

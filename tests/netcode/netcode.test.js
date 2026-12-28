@@ -1693,7 +1693,7 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
   it("uses the host trail flag when local charge timing disagrees", () => {
     vi.spyOn(performance, "now").mockReturnValue(2700);
     const cart = chargingCart();
-    cart.driftEnabled = true;
+    cart.humanDriver = true;
     applySnapshotToCartBody(cart, boostSnap({bc:false}));
     expect(cart.nitroStreakCharged).toBe(false);
     expect(cart.boostChargeMultiplier).toBeLessThan(.85);
@@ -1701,7 +1701,7 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
 
   it("estimates a converted tap without changing the simulation duration", () => {
     const cart = chargingCart();
-    cart.driftEnabled = true;
+    cart.humanDriver = true;
     cart.boostChargeStartedAtMs = performance.now() - 150;
     const duration = cart.ramBoostDurationMs;
     applySnapshotToCartBody(cart, boostSnap());
