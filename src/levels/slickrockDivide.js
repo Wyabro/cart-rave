@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { dressCanyon } from "./slickrockArt.js";
 import { createSlickrockCacti } from "./slickrockCacti.js";
 import { SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
-import { createStaticContactShadowCluster } from "../contactShadows.js";
+import { createContactShadowBuilder } from "../contactShadows.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 export { SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
@@ -471,6 +471,11 @@ function getDesertEnvironment() {
 
 /** @param {{renderer?: THREE.WebGLRenderer, getCarts?: () => any[], menuPreview?: boolean, detailedDeck?: boolean, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
 export function initSlickrockDivide(scene, world, config, options = {}) {
+  const shadowSurface = {
+    isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap,
+    sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,
+  };
+  const buildShadows = createContactShadowBuilder(shadowSurface);
   const { onCactusImpact } = options;
   const root = new THREE.Group();
   root.name = "Red Rock Rim";
@@ -620,19 +625,18 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   // is otherwise constructible headless (tests build it with a Rapier stub).
   const propShadows = typeof document === "undefined"
     ? { group: new THREE.Group(), ownedGeometries: [], ownedMaterials: [] }
-    : createStaticContactShadowCluster(
+    : buildShadows(
       cacti.keepOuts.map((keepOut) => ({
         x: keepOut.x,
         z: keepOut.z,
         radiusX: keepOut.radius * 0.9,
         radiusZ: keepOut.radius * 0.9,
       })),
-      { hazards: { isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap } },
     );
   // The cluster seats every blob at CONFIG.contactShadows.floorY, which is 0 for the ring
   // arenas. This pan is a domed cap, so re-seat each blob on the surface under it.
   for (const blob of propShadows.group.children) {
-    blob.position.y = sampleSlickrockCapSurface(blob.position.x, blob.position.z).y + 0.015;
+    blob.position.y = shadowSurface.sampleFloorY(blob.position.x, blob.position.z) + 0.015;
   }
   root.add(propShadows.group);
   ownedGeometries.push(...propShadows.ownedGeometries);
@@ -700,8 +704,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
       // * radius of the 33 x 29 m cap minus a margin, so the circle stays inside the ellipse.
       isRoundArena: true,
       arenaHalf: 27,
-      isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap,
-      sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,
+      ...shadowSurface,
       sampleDriveSurface: sampleSlickrockCapSurface,
       resolveCliffContact,
       circularKeepOuts: cacti.keepOuts,

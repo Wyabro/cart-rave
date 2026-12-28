@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+- **SHADOW-HAZARD-SEAM-1** — Storerooms, Sundial and Red Rock Rim bind their own surfaces before building props. Runtime shadows clear before the first yield. Tests cover interleaved builders and a failed arena swap.
+
 - **PARTY-SERIALIZE-1** — Typed snapshots copy round scores, pose tuples and optional host data. Sparse seats and partial poses keep their wire shape. All 531 focused unit tests and 112 Worker tests passed locally.
 
 - **DIR-1** — Seven tuning values now read live multipliers. Bot decisions, local and guest physics, training, camera and HUD use the same factors. Recording and playback retain the existing tape order. Tests cover live tuning, replacement, expiry, migration and four replay fixtures.
