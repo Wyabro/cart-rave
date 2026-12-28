@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from "vitest";
 import * as T from "three";
-import { createCartContact } from "../../src/levels/expressionCast.js";
+import { createCartContact, satinMouth } from "../../src/levels/expressionCast.js";
 
 it("keeps the wheel shadow level through a scaled wheelie and a reverse seek", () => {
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
@@ -36,4 +36,34 @@ it("keeps the wheel shadow level through a scaled wheelie and a reverse seek", (
   } finally {
     canvas.mockRestore();
   }
+});
+
+it("profiles only lips, keeping the brow vertices on their own animation track", () => {
+  const root = new T.Group();
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute([-.1,0,0, .1,0,0, 0,.217,0],3));
+  geometry.morphAttributes.position = [new T.Float32BufferAttribute([-.1,.04,0, .1,.04,0, .03,.28,0],3)];
+  geometry.morphAttributes.position[0].name="charge";
+  for(const name of ["boost","hit","fall","hop"]){
+    const target=geometry.attributes.position.clone();
+    target.name=name;
+    geometry.morphAttributes.position.push(target);
+  }
+  const face = new T.Mesh(geometry,new T.MeshStandardMaterial());
+  face.name = "tripo_part_7";
+  root.add(face);
+  const release = satinMouth(root,"earl");
+  const pose = face.geometry.morphAttributes.position[0];
+  expect(geometry.attributes.position.getY(2)).toBeCloseTo(.217);
+  for(const neutral of [face.geometry.attributes.position,...face.geometry.morphAttributes.position.slice(1,3)]){
+    expect(neutral.getY(2)).toBeCloseTo(.298,4);
+  }
+  expect(pose.getY(2)).toBeCloseTo(.298,4);
+  expect(pose.getX(2)).toBeCloseTo(.03);
+  expect(pose.getX(0)).toBeCloseTo(-.076);
+  expect(geometry.morphAttributes.position[0].getX(0)).toBeCloseTo(-.1);
+  release();
+  expect(face.geometry).toBe(geometry);
+  face.material.dispose();
+  geometry.dispose();
 });

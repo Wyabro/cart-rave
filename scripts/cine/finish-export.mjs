@@ -23,7 +23,7 @@ await server.listen();
 const browser=await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist","--use-angle=d3d11"]});
 try{
   for(const scene of scenes){
-    const dir=".diag-captures/cine-"+scene+(process.env.THREAT_REVIEW?"/pass-09/":"/pass-08/");
+    const dir=".diag-captures/cine-"+scene+(process.env.THREAT_REVIEW==="10"?"/pass-10/":process.env.THREAT_REVIEW?"/pass-09/":"/pass-08/");
     await mkdir(dir,{recursive:true});
     const p=await browser.newPage({viewport:{width:1280,height:720}});
     const errors=[];

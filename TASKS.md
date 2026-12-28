@@ -267,3 +267,5 @@ CINE-EXPRESSION | Outcome: cohesive doorway reveal and coffee payoff | Owned fil
 CINE-SNACK | Outcome: readable coffee service and continuous Dennis reveal | Owned files: refreshmentShots, refreshments, refreshmentPrint, cinematicLens, refreshments tests and day notes | Invariants: 12s, VO, acting and unlocks | Proof: pass sheets, exports, QA
 
 CINE-09 | Lockdown and Code Brown review | night cinematic cast, lighting, sound, transition and export | preserve replay and gameplay | 720p mixes, motion checks and timings
+
+CINE-10 | Restore brows in both threat cuts | expressionCast, threatCast, cinematicContact test, export and review guide | preserve mouth profile and other scenes | rendered close-ups and morph checks

@@ -526,7 +526,7 @@ export async function dressCineActor(id, actor, look = {}, context = {}, signal 
 
   // 1. Kill the blazing cartoon mouth (`emissiveIntensity: 2.55` -> machined dark anodized trim `0.08`).
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
-  const releaseMouth = satinMouth(mesh, true);
+  const releaseMouth = satinMouth(mesh, id);
 
   // 2. Ground un-tonemapped wireframe neon glow on isolated preview mesh materials
   // while keeping Gary's green and Kevin's color unmistakably readable under AgX.

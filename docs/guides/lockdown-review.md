@@ -21,6 +21,10 @@ The [eight passes](cinematic-workflow.md#cold-chain-protocol-across-the-eight-pa
 
 Pass 09 adapts the study’s cast, optics, lighting and evidence for Lockdown and Code Brown only. The campaign owns the camera, breaker timing, voices and dissolve. The new stereo stems follow the existing shot clock. Only a natural live handoff carries the alarm and crimson light into play. A replay must never start a match.
 
+## Eyebrow correction
+
+Pass 10 keeps the lip adjustment off the eyebrow vertices. Check Earl at 8.7 seconds in Lockdown and Greg at 6.9 seconds in Code Brown. Use `.diag-captures/Cold-Chain-10.html` for the comparison with pass 09. Set `$env:THREAT_REVIEW='10'` before the export command below.
+
 ## Two-cut checkpoint
 
 Open `.diag-captures/Cold-Chain-09.html` locally. Switch cuts at the same timecode or open the matching stills. To reproduce the exports in PowerShell set `$env:THREAT_REVIEW='1'` and run `node scripts/cine/finish-export.mjs lockdown codeBrown`. Regenerate the stereo stems with `node scripts/cine/threat-audio.mjs`.

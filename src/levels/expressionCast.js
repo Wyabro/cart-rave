@@ -61,16 +61,17 @@ export function createCartContact(base,wheels){
 
 // The preview loader also serves the garage. Keep this finish local to the
 // performance and restore the original before the loader releases its instance.
-export function satinMouth(mesh,threat=false){
+export function satinMouth(mesh,actorId=""){
   const mouth=mesh.getObjectByName("tripo_part_7");
   const original=mouth?.material;
   if(!original?.isMeshStandardMaterial)return ()=>{};
+  const geometry=mouth.geometry;
   const satin=original.clone();
   satin.emissiveIntensity=.1;
   satin.metalness=.34;
   satin.roughness=.56;
   if(satin.isMeshPhysicalMaterial)satin.clearcoat=.12;
-  if(threat){
+  if(actorId){
     // Discard the painted tongue/teeth atlas. Profile the trim around its
     // own centre in cart coordinates, independent of the GLTF part axes.
     satin.map=satin.emissiveMap=null;
@@ -80,16 +81,60 @@ export function satinMouth(mesh,threat=false){
       .applyMatrix4(local).getCenter(new T.Vector3());
     const profile=new T.Matrix4().makeScale(.76,.4,1);
     profile.setPosition(.24*center.x,.6*center.y,0);
-    const parent=mouth.parent.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
-    mouth.matrix.premultiply(parent.clone().multiply(profile).multiply(parent.invert()));
-    mouth.matrixAutoUpdate=false;
-    mouth.matrixWorldNeedsUpdate=true;
+    // tripo_part_7 includes both eyebrows. On the neutral cart mesh
+    // the lips end at y=.049 and the brows start at .216 in part space.
+    // Use the neutral indices for every absolute target, including speech.
+    const face=mouth.geometry=geometry.clone();
+    const lipTransform=local.clone().invert().multiply(profile).multiply(local);
+    const point=new T.Vector3();
+    for(const positions of [face.attributes.position,...face.morphAttributes.position]){
+      for(let i=0;i<positions.count;i++){
+        if(geometry.attributes.position.getY(i)>.12)continue;
+        point.fromBufferAttribute(positions,i).applyMatrix4(lipTransform);
+        positions.setXYZ(i,point.x,point.y,point.z);
+      }
+    }
+    // The neutral, boost and hit poses fold the brows into the frame.
+    // Give those poses a full brow so quiet speech cannot collapse it.
+    const names=mouth.morphTargetDictionary;
+    const rest=names[actorId==="earl"?"charge":"fall"];
+    const clearance=(actorId==="earl" || actorId==="greg") ? .018 : .004;
+    if(rest!=null)for(const key of ["position","normal"]){
+      const targets=face.morphAttributes[key];
+      if(!targets)continue;
+      const source=geometry.morphAttributes[key][rest];
+      const neutral=[face.attributes[key],targets[names.boost],targets[names.hit]];
+      // Greg's taller gold rims leave less space for the worried arc.
+      if(actorId==="greg")neutral.push(targets[names.fall]);
+      const stern=new T.Vector3();
+      for(let i=0;i<source.count;i++){
+        if(geometry.attributes.position.getY(i)<=.12)continue;
+        point.fromBufferAttribute(source,i);
+        if(actorId==="greg"){
+          stern.fromBufferAttribute(geometry.morphAttributes[key][names.charge],i);
+          point.lerp(stern,.24);
+          if(key==="normal")point.normalize();
+        }
+        for(const attr of neutral){
+          attr.setXYZ(i,point.x,point.y,point.z);
+        }
+        if(key==="position")for(const attr of [face.attributes.position,...targets]){
+          attr.setY(i,attr.getY(i)+clearance);
+        }
+      }
+    }
+    face.computeBoundingBox();
+    face.computeBoundingSphere();
     satin.color.setHex(0x555d6e);
     satin.emissive.setHex(0x4a5568);
     Object.assign(satin,{emissiveIntensity:.08,metalness:.55,roughness:.42,toneMapped:true});
   }
   mouth.material=satin;
   return ()=>{
+    if(actorId){
+      mouth.geometry.dispose();
+      mouth.geometry=geometry;
+    }
     mouth.material=original;
     satin.dispose();
   };
