@@ -91,6 +91,26 @@ describe("Staff Refreshments visuals (Match 5)", () => {
     expect(scene.children).toHaveLength(0);
   });
 
+  it("keeps only dimmed lights on the menu backdrop until the next session or arena", () => {
+    const scene = new THREE.Scene();
+    vi.mocked(getCupMatch).mockReturnValue({
+      id: "menu", matchIndex: 4, levelId: "backrooms", rules: "blueLightSpecial", difficulty: "easy",
+    });
+    prepareStaffRefreshmentsRound(scene, "solo");
+    const root = scene.getObjectByName("Staff Refreshments");
+    const lights = root.children.filter(obj => obj instanceof THREE.Light);
+    updateStaffRefreshmentsRound(scene, [], { phase: "running" },
+      { variant: "staffRefreshments", index: 4, zoneX: 10, zoneZ: 10, closingShift: true }, .016);
+    expect(lights.some(light => light.intensity > 0)).toBe(true);
+    clearStaffRefreshments({ keepMenuLights: true });
+    expect(root.parent).toBeNull();
+    expect(getStaffRefreshments()).toBeNull();
+    expect(scene.children).toEqual(lights);
+    expect(lights.every(light => light.visible && light.intensity === 0)).toBe(true);
+    clearStaffRefreshments();
+    expect(scene.children).toHaveLength(0);
+  });
+
   it("keeps the warmed lights through replay and results, then releases them on exit", () => {
     const scene = new THREE.Scene();
     vi.mocked(getCupMatch).mockReturnValue({

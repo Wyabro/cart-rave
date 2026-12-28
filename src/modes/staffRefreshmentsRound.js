@@ -2,6 +2,7 @@
 // Mirrors garyRound.js: isolates all Match 5 state/visuals to Solo Cup matchIndex === 4 so
 // Match 2, ordinary Solo/Friends Blue Light Special, and Gary fight remain 100% untouched.
 
+import { Light } from "three";
 import { getCupMatch } from "../progression/shiftCups.js";
 import { createStaffRefreshments } from "./staffRefreshments.js";
 import { createStaffRefreshmentsVisuals } from "./staffRefreshmentsVisuals.js";
@@ -27,7 +28,22 @@ export function getStaffRefreshmentsPeels() {
   return engine && engine.peels.length > 0 ? engine.peels : null;
 }
 
-export function clearStaffRefreshments() {
+/** @type {import("three").Light[]} */
+let menuLights = [];
+
+export function clearStaffRefreshments({ keepMenuLights = false } = {}) {
+  for (const light of menuLights) light.removeFromParent();
+  menuLights = [];
+  // The menu renders the same arena. Preserve its warmed light count without
+  // retaining props or game state. Session bootstrap and level swaps clear it.
+  const root = visuals?.root;
+  if (keepMenuLights && root?.parent) {
+    menuLights = root.children.filter(child => child instanceof Light);
+    for (const light of menuLights) {
+      light.intensity = 0;
+      root.parent.add(light);
+    }
+  }
   visuals?.dispose();
   visuals = null;
   engine?.clear();

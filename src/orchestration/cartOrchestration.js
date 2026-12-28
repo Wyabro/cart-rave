@@ -1099,7 +1099,7 @@ function destroySessionCarts() {
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
   clearBossFight();
-  clearStaffRefreshments();
+  clearStaffRefreshments({ keepMenuLights: true });
   clearCheckoutVisuals();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();

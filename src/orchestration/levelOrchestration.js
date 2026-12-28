@@ -2,7 +2,7 @@ import { prepareSurfaceFx } from "../effects/surfaceFx.js";
 import { prepareBlueLightVisuals } from "../modes/blueLightVisuals.js";
 import { prepareCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import { getCupMatch } from "../progression/shiftCups.js";
-import { prepareStaffRefreshmentsRound, warmStaffRefreshmentsProps } from "../modes/staffRefreshmentsRound.js";
+import { clearStaffRefreshments, prepareStaffRefreshmentsRound, warmStaffRefreshmentsProps } from "../modes/staffRefreshmentsRound.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import { prepareCartSilhouettes } from "../effects/cameraView.js";
 import { prepareContactFx } from "../effects/contactFx.js";
@@ -1090,6 +1090,7 @@ export function createLevelOrchestration(deps) {
     let pMark = pnow();
     const lap = (name) => { if (perfOn) { const t = pnow(); perfPhase[name] = +(t - pMark).toFixed(1); pMark = t; } };
 
+    clearStaffRefreshments();
     if (typeof disposeLevel === "function") disposeLevel();
     // * Clear disposed level references immediately before async yields / loadLevel so
     // * attract loops cannot call a disposed levelUpdate and a failed loadLevel cannot
