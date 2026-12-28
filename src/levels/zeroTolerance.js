@@ -7,7 +7,7 @@ import { dress } from "./expressionCast.js";
 import { footprint } from "../ui/cupOpeningShots.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { buildNightRoof, dressChapter2Actor, lightNightRoof } from "./nightRoof.js";
-import { directZeroTolerance, zeroToleranceBeats } from "../ui/zeroToleranceShots.js";
+import { checkpointPoses, directZeroTolerance, zeroToleranceBeats, zeroToleranceLength } from "../ui/zeroToleranceShots.js";
 import { buildTrafficCone, buildGregRig, buildEarlRig, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
 
 export function createZeroTolerance(canvas, context = {}, pass = 8) {
@@ -102,44 +102,16 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     });
   });
 
-  /** Pure world poses [x, z, yaw, pitch] at state `s`. */
-  function posesAt(s) {
-    const gregX = s.peek - 5.15 * s.retreat + 0.36 * s.bgPeek;
-    const gregZ = -2.35 + 0.45 * s.retreat;
-    const gregYaw = Math.PI + 0.22 * s.panic + 0.24 * s.retreat - 0.18 * s.bgPeek;
-
-    const karenX = 0.72 + 0.63 * s.crewOut;
-    const karenZ = -7.35 + 2.55 * s.karenIn + 1.55 * s.crewOut;
-
-    const playerX = -0.92 - 0.72 * s.crewOut;
-    const playerZ = -7.55 + 2.35 * s.karenIn + 3.15 * s.crewOut;
-    const playerYaw = Math.PI - 0.32 * s.crewOut + 0.46 * s.playerTurn;
-
-    const kevinX = -0.12 + 0.28 * s.crewOut - 0.92 * s.kevinHide;
-    const kevinZ = -9.05 + 2.15 * s.karenIn + 4.25 * s.crewOut - 0.7 * s.kevinHide;
-    const kevinYaw = Math.PI - 0.34 * s.earlRoll + 0.28 * s.kevinHide;
-
-    const earlX = 6.35 - 3.3 * s.earlRoll - 0.6 * s.earlClose;
-    const earlZ = -0.85 + 1.3 * s.earlRoll - 0.6 * s.earlClose;
-    const earlYaw = Math.PI / 2 - 0.58 * s.earlRoll;
-
-    return {
-      greg: [gregX, gregZ, gregYaw, 0.04 * Math.abs(s.panic)],
-      earl: [earlX, earlZ, earlYaw, 0.03 * s.earlClose],
-      karen: [karenX, karenZ, Math.PI - 0.12 * s.crewOut, 0],
-      kevin: [kevinX, kevinZ, kevinYaw, 0],
-      player: [playerX, playerZ, playerYaw, 0],
-    };
-  }
-
-  const weight = context.reducedMotion || pass < 2 ? null : bakeWeight(t => posesAt(motion.renderAt(t)), 24);
+  const weight = context.reducedMotion || pass < 2 ? null
+    : bakeWeight(t => checkpointPoses(motion.renderAt(t)), zeroToleranceLength);
 
   function renderAt(t, shot = null, elapsed = 0) {
     const s = motion.renderAt(t);
-    const poses = posesAt(s);
+    const poses = checkpointPoses(s);
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
+    const speech = center === null ? 0 : Math.min(1, 9*loudness(samples, center, 2400, 6));
 
     Object.keys(poses).forEach((id, i) => {
       const [x, z, yaw, pitch] = poses[id];
@@ -151,21 +123,27 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       actor.base.position.set(x, 0, z);
       actor.base.rotation.y = yaw;
       actor.body.rotation.x = -pitch - tip - nod - 0.0035 * breath;
-      actor.body.rotation.z = roll;
-      actor.body.position.y = 1 + 0.005 * breath;
+      // Peek round the cone on the suspension. The wheels stay planted.
+      const peek = id === "greg" && weight ? s.peek + .28*s.bgPeek : 0;
+      actor.body.rotation.z = roll + .38*peek;
+      actor.body.position.x = -.65*peek;
+      const duck = id === "greg" && weight ? .06*(1 - s.stache) - .14*s.peek : 0;
+      actor.body.position.y = 1 + .005*breath - duck;
 
-      const travel = id === "greg" ? -5.15 * s.retreat
-        : id === "earl" ? 3.85 * s.earlRoll + 0.65 * s.earlClose
-          : id === "karen" ? 1.65 * s.karenIn + 2.55 * s.crewOut
-            : id === "kevin" ? 1.15 * s.karenIn + 3.85 * s.crewOut
-              : 1.45 * s.karenIn + 2.95 * s.crewOut;
-      const steer = id === "greg" ? 0.55 * s.panic : 0;
-      const glance = id === "player" && s.t >= 6.8 && s.t < 9.4 ? 0.28
-        : id === "kevin" && s.t >= 13.1 ? -0.38
-          : 0;
-      const adjust = id === "karen" && s.t >= 6.5 && s.t < 9.4 ? -0.055 : 0;
-      const talk = heard ? Math.min(1, 9 * loudness(samples, center, 2400, 6)) : 0;
-      actor.apply?.({ travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, talk));
+      // Follow the aisle, including the reverse when Kevin ducks behind the player.
+      const travel = id === "greg" ? s.travel
+        : id === "earl" ? 3.4*s.earlRoll + .72*s.earlClose
+          : id === "karen" ? 2.28*s.karenIn + 1.4*s.crewOut + 2*s.karenRight
+            : id === "kevin" ? 8.66*s.kevinOut - Math.hypot(2.55*s.kevinHide, 1.36*s.kevinHide**3)
+              : 2.61*s.queue + 5.58*s.playerOut + 1.31*s.playerLeft;
+      const steer = id === "greg" ? .72*s.panic - .48*Math.sin(2*Math.PI*s.retreat)
+        : id === "player" ? -.53*s.playerAim : id === "karen" ? .36*s.karenTurn : 0;
+      const glance = id === "greg" ? -.95*s.peek + .43*s.panic - .31*s.bgPeek
+        : id === "kevin" ? -.4*s.faceEarl + .76*s.gulp + .42*s.kevinHide
+          : id === "player" ? -.32*(s.earlRoll - s.playerTurn)
+            : id === "earl" ? .24*s.warn : 0;
+      const adjust = id === "karen" ? -.052*(s.karenIn-s.crewOut) : id === "kevin" ? .058*s.gulp : 0;
+      actor.apply?.({ travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, heard ? speech : 0));
       if (actor.gaze) {
         actor.gaze.setDirection(new T.Vector3(Math.sin(glance), 0, -1).normalize());
       }
@@ -176,8 +154,8 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       door.position.x = (i ? 1 : -1) * (0.86 + 1.68 * s.door);
     });
 
-    // Traffic cone sits right in front of Greg — and gets dragged sideways when he retreats!
-    cone.position.set(-5.15 * s.retreat, 0, -1.08 + 0.45 * s.retreat);
+    // The cone follows the bumper while Greg turns, then stays put for his last peek.
+    cone.position.set(s.cone[0], 0, s.cone[1]);
     cone.rotation.z = steady ? 0 : 0.055 * Math.sin(s.retreat * Math.PI * 3) * (s.retreat > 0 && s.retreat < 1 ? 1 : 0);
 
     // Searchlight sweeps the deck in Beat 1, then locks dead onto Kevin from Beat 5 onward.
@@ -188,13 +166,15 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       const tx = s.spotLock > 0 ? sweepX + (kx - sweepX) * s.spotLock : sweepX;
       const tz = s.spotLock > 0 ? sweepZ + (kz - sweepZ) * s.spotLock : sweepZ;
       spotlight.target.position.set(tx, 0.9, tz);
-      spotlight.intensity = s.t < 3.2 ? 52 : s.t >= 13.0 ? 84 * s.spotLock : 18;
-      strobeLight.intensity = s.t >= 20.8 ? 28 * s.alarm : 0;
+      spotlight.intensity = s.id === "checkpoint" ? 52 : 18 + 66 * s.spotLock;
+      strobeLight.intensity = s.id === "lockdown" ? 28 * s.alarm : 0;
     }
 
-    const rigState = { ...s, still: steady, steady };
+    const rigState = { ...s, still: steady, steady, beacon: s.id === "lockdown", sweep: s.earlRoll < 1 };
     skyAt(steady ? 0 : s.t);
     gregRig.pose(rigState);
+    // Let the lip lift the loose felt without covering up the syllable.
+    gregRig.mustache.position.y += .052 + (speaker === "greg" && !steady ? .03*speech : 0);
     earlRig.pose(rigState);
     checkpoint.pose(rigState);
 
