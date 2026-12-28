@@ -62,7 +62,7 @@ describe("Chapter 2 scenes", () => {
   it("makes contact on all three Enhance clicks and shows the second from the side", () => {
     const dir = directNight("enhance");
     try {
-      for (const t of [3.6, 6.2, 7.75]) {
+      for (const t of [2.8, 4.95, 6.08]) {
         const { poses, ram } = dir.renderAt(t);
         const [x, z, yaw] = poses.earl;
         expect(ram).toBe(1);
@@ -70,19 +70,46 @@ describe("Chapter 2 scenes", () => {
         expect(z-.99*Math.cos(yaw)).toBeCloseTo(-3.81);
         expect(dir.renderAt(t-.2).ram).toBeLessThan(0);
       }
-      const detail = dir.renderAt(6.2);
+      const detail = dir.renderAt(4.95);
       expect(detail.id).toBe("worse");
       expect(detail.camera[1]).toBeLessThan(1);
-      expect(dir.renderAt(6.6).camera[1]).toBeGreaterThan(2);
+      expect(dir.renderAt(5.35).camera[1]).toBeGreaterThan(2);
     } finally { dir.dispose(); }
+  });
+
+  it("clears the desk before the tube falls and cuts to Kevin and Earl before they land", () => {
+    const dir = directNight("enhance");
+    try {
+      const cut = dir.shots.find(s => s.id === "warranty").startSec;
+      const hit = dir.renderAt(cut + .65), recoil = dir.renderAt(cut + .84);
+      expect(hit.tilt).toBeGreaterThan(.4);
+      expect(hit.poses.earl[1]).toBeGreaterThan(-.55);
+      expect(hit.camera[2]).toBeGreaterThan(0);
+      expect(recoil.camera[2]).toBeLessThan(-2);
+      expect(recoil.poses.kevin[4]).toBeGreaterThan(0);
+      expect(recoil.poses.earl[4]).toBeGreaterThan(0);
+    } finally { dir.dispose(); }
+  });
+
+  it("shows the wheelie and the player's dismissal reaction on camera", () => {
+    const earl = directNight("codeBrown"), loss = directNight("earlLoss");
+    try {
+      const wheelie = earl.renderAt(4.51);
+      expect(wheelie.poses.earl[8]).toBeGreaterThan(.1);
+      expect(wheelie.camera[4]).toBeLessThan(2.1);
+      const reaction = loss.renderAt(1.61);
+      expect(reaction.camera[2]).toBeLessThan(reaction.poses.player[1]);
+      expect(reaction.poses.player[4]).toBeGreaterThan(0);
+    } finally { earl.dispose(); loss.dispose(); }
   });
 
   it("holds the completed move and keeps focus on the last roster entry", () => {
     const dir = directNight("paperTrail");
     try {
-      const end = dir.renderAt(22.75);
+      const cut = dir.shots.find(s => s.id === "tug").startSec;
+      const end = dir.renderAt(cut-.05);
       expect(end.id).toBe("roster");
-      expect(end.camera).toEqual(dir.renderAt(22).camera);
+      expect(end.camera).toEqual(dir.renderAt(cut-.72).camera);
       expect(end.camera[4]).toBeLessThan(1.3);
       expect(end.focus[0]).toBeCloseTo(Math.abs(end.camera[2]-end.camera[5]));
     } finally { dir.dispose(); }
@@ -91,7 +118,7 @@ describe("Chapter 2 scenes", () => {
   it("turns Earl and Greg toward one another after the crew leaves", () => {
     const dir = directNight("earlVictory");
     try {
-      const { poses } = dir.renderAt(23.4);
+      const { poses } = dir.renderAt(dir.length-.3);
       expect(poses.earl[0]).toBeLessThan(poses.greg[0]);
       expect(poses.earl[2]).toBeGreaterThan(Math.PI+.3);
       expect(poses.greg[2]).toBeLessThan(Math.PI-.3);
@@ -137,17 +164,17 @@ describe("Chapter 2 scenes", () => {
         return body.children.filter(part => part.visible);
       }
       try {
-        expect(dir.length).toBeCloseTo(26);
-        const [first] = visible(12);
+        expect(dir.length).toBeCloseTo(17);
+        const [first] = visible(8.3);
         const start = first.position.y;
-        expect(visible(13.1)[0].position.y).toBeLessThan(start - .2);
-        expect(visible(13.4)).toHaveLength(0);
-        expect(visible(14.9)).toHaveLength(0);
-        const fitted = visible(16.4);
+        expect(visible(8.89)[0].position.y).toBeLessThan(start - .2);
+        expect(visible(9.05)).toHaveLength(0);
+        expect(visible(10.27)).toHaveLength(0);
+        const fitted = visible(11.31);
         expect(fitted).toHaveLength(1);
         expect(fitted[0]).not.toBe(first);
         expect(fitted[0].position.y).toBeCloseTo(start);
-        expect(visible(23.5)).toEqual(fitted);
+        expect(visible(15.6)).toEqual(fitted);
         expect(visible(6)).toEqual([first]);
       } finally { dir.dispose(); }
     }
@@ -157,8 +184,8 @@ describe("Chapter 2 scenes", () => {
   it("shows Greg approaching before the gate shuts and hits the rail on all three cues", () => {
     const dir = directNight("lockdown");
     try {
-      expect(dir.length).toBeCloseTo(25.8);
-      const early = dir.renderAt(18.4), late = dir.renderAt(20.7);
+      expect(dir.length).toBeCloseTo(16.1);
+      const early = dir.renderAt(10.55), late = dir.renderAt(12.51);
       expect(early.barrier).toBe(0);
       expect(late.barrier).toBe(1);
       expect(early.poses.greg[1]).toBeGreaterThan(late.poses.greg[1]);
@@ -230,8 +257,8 @@ describe("Chapter 2 scenes", () => {
       await prepareCupVoices(shots, new AbortController().signal);
       expect(asked.filter(url => url.includes("UB02-night"))).toHaveLength(1);
       expect(shots.every(s => s.score)).toBe(true);
-      expect(shots[0].duration).toBeCloseTo(2.1 + 5 + .27, 5);
-      expect(shots[0].pictureDuration).toBeCloseTo(4.4, 5);
+      expect(shots[0].duration).toBeCloseTo(1.1 + 5 + .27, 5);
+      expect(shots[0].pictureDuration).toBeCloseTo(2.7, 5);
     } finally { vi.unstubAllGlobals(); }
   });
 
@@ -409,13 +436,14 @@ describe("Chapter 2 scenes", () => {
       for (const request of pending) request.resolve(request.kind === "tug" ? truck : null);
       await film.ready;
       const angles = () => truck.children.map(wheel => wheel.rotation.z);
-      film.renderAt(25.4);
+      const tug = nightShots("paperTrail").find(shot => shot.id === "tug").startSec;
+      film.renderAt(tug+1.74);
       const first = angles();
       const start = truck.parent.position.x;
-      film.renderAt(25.8);
+      film.renderAt(tug+2.14);
       expect(truck.parent.position.x).toBeLessThan(start);
       expect(angles().every((a, i) => Number.isFinite(a) && a > first[i])).toBe(true);
-      film.renderAt(25.4);
+      film.renderAt(tug+1.74);
       expect(angles()).toEqual(first);
       film.dispose();
       expect(pending.every(p => p.signal.aborted)).toBe(true);
