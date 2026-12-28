@@ -126,7 +126,7 @@ export function showRamImpact(position, intensity, boosted, now = performance.no
   if (shot) shot.onSurge = onSurge;
 }
 
-/** @param {{early?: boolean, sudden?: boolean, final?: boolean}} [options] */
+/** @param {{early?: boolean, sudden?: boolean, final?: boolean, strength?: number}} [options] */
 export function showKoImpact(camera, carts, attacker, victim, options = {}, now = performance.now()) {
   const kind = kos.receive(attacker, victim, now, options);
   if (!kind) return;
@@ -145,8 +145,9 @@ export function showKoImpact(camera, carts, attacker, victim, options = {}, now 
     position = kind === "chain" && previous.attacker === attacker && previous.kind && onScreen(camera, previous.origin)
       ? previous.origin : scorer;
   }
-  if (options.early || onScreen(camera, position)) playImpactAccent(kind, 1);
-  startBurst(kind, true, position, 1, now, attacker);
+  const strength = options.strength ?? 1;
+  if (options.early || onScreen(camera, position)) playImpactAccent(kind, strength);
+  startBurst(kind, true, position, strength, now, attacker);
 }
 
 export function updateCinematicImpacts(scene, camera, now, phase) {

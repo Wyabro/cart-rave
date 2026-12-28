@@ -1,5 +1,5 @@
 import { applyCartRaveHit } from "./physics/cartRaveCombat.js";
-import { poweredExitReady, startRamBoost } from "./physics/boost.js";
+import { poweredExitReady, powerRamWindow, startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
@@ -1756,11 +1756,17 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   ) {
     const maxTier = CONFIG.combo?.maxTier ?? 3;
     const decayMs = CONFIG.combo?.decayMs ?? 5000;
-    rammer.comboTier = Math.min((rammer.comboTier || 0) + 1, maxTier);
+    // Only a square, high-speed opening shove qualifies. Do not reward a
+    // solver-arrested contact, the other cart's rebound, or repeated overlap.
+    const powerRam = !rammer.comboTier && direct && force > 0
+      && incoming >= CONFIG.scoring.criticalVelocityThreshold
+      && powerRamWindow(rammer, nowMs) && callbacks?.allowsPowerCombo?.();
+    rammer.comboTier = Math.min(powerRam ? 2 : (rammer.comboTier || 0) + 1, maxTier);
     rammer.comboExpiryMs = nowPerf + decayMs;
 
     if (callbacks?.localCart === rammer) {
       GameState.setLocalCombo(rammer.comboTier, rammer.comboExpiryMs);
+      if (powerRam) callbacks.onPowerCombo?.();
       if (rammer.comboTier === 2) ChallengeTracker.record(PROGRESSION_EVENTS.COMBO_T2);
       if (rammer.comboTier === 3) ChallengeTracker.record(PROGRESSION_EVENTS.COMBO_T3);
     }

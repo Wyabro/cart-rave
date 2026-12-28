@@ -2,6 +2,8 @@
 // INPUT-LOCK-1 lever A — apply gate: no local boost / remote drive outside running.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONFIG } from "../../src/config.js";
+import { setupInput, getAxis, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
 import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
 import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
@@ -129,6 +131,38 @@ describe("INPUT-LOCK-1 apply gate", () => {
     });
     expect(triggerRamBoost).toHaveBeenCalledWith(cart, 1000, expect.any(Object));
   });
+});
+
+it("coasts on release and brakes against forward momentum on the first reverse tick", () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  const cart = makeCart();
+  cart.vel.z = -16;
+  cart.body.applyImpulse.mockImplementation(v => { cart.vel.z += v.z; });
+  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+  __resetInputAxisEaseForTest();
+  setupInput(null);
+  try {
+    getAxis();
+    key("keydown", "KeyW");
+    for (let i = 0; i < 8; i++) {
+      now += 10;
+      getAxis();
+    }
+    key("keyup", "KeyW");
+    now += 1000 / 60;
+    step({ localCart: cart, phase: "running", getAxis });
+    expect(cart.vel.z).toBe(-16);
+    key("keydown", "KeyS");
+    now += 1000 / 60;
+    step({ localCart: cart, phase: "running", getAxis });
+    expect(cart.vel.z).toBeCloseTo(-16 + CONFIG.driving.accel / 60);
+  } finally {
+    key("keyup", "KeyW");
+    key("keyup", "KeyS");
+    __resetInputAxisEaseForTest();
+    clock.mockRestore();
+  }
 });
 
 it("keeps normal throttle on a Night Shift ramp while a hop over it uses air control", () => {

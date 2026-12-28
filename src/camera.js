@@ -2,7 +2,7 @@
  * Render-only match camera. Each mode produces a position, aim and vertical
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
-import { getEffectiveBoostChargeTimeMs } from "./directives/directiveModifiers.js";
+import { getEffectiveBoostChargeTimeMs, getEffectiveBoostedMaxSpeed } from "./directives/directiveModifiers.js";
 import * as THREE from "three";
 import { advanceArenaIntro, applyIntroCartPose, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
@@ -36,7 +36,7 @@ export function initCameraFollow(camera, config) {
     reset: true, steady: false, suddenDeath: false, slot: null,
     elapsed: 0, yaw: 0, pitch: 0, hold: 0,
     charge: 0, boostKick: 0, boostFovPunch: 0, boostAge: 0, boostStrength: 0, boostReleasing: false,
-    speed: 0, boost: 0, boostTarget: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
+    speed: 0, pace: 0, boost: 0, boostTarget: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
     rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(),
@@ -48,6 +48,7 @@ export function initCameraFollow(camera, config) {
     origin: new THREE.Vector3(), direction: new THREE.Vector3(),
     upperOrigin: new THREE.Vector3(), upperDirection: new THREE.Vector3(),
     kick: new THREE.Vector3(), kickVelocity: new THREE.Vector3(),
+    shake: new THREE.Vector2(), shakeDrive: new THREE.Vector2(), shakeRate: 0, contacts: 0,
     punch: 0, punchVelocity: 0, look: new THREE.Matrix4(),
     transition: null,
   };
@@ -76,7 +77,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   const bearing = Math.atan2(-s.forward.x, -s.forward.z);
   if (s.reset) {
     s.yaw = unstable ? 0 : bearing;
-    s.hold = s.bank = s.slip = s.speed = s.boost = s.boostTarget = s.pitch = s.lift = 0;
+    s.hold = s.bank = s.slip = s.speed = s.pace = s.boost = s.boostTarget = s.pitch = s.lift = 0;
     s.anchor.copy(s.pivot);
     s.previousPivot.copy(s.pivot);
     s.bias.setScalar(0);
@@ -111,7 +112,11 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   s.anchor.sub(s.pivot).clampLength(0, 0.85).add(s.pivot);
   s.playerPosition.copy(p);
   s.height = damp(s.height, cfg.baseHeight + (s.steady ? 2.5 : 0), 8, dt);
-  s.speed = damp(s.speed, s.falling ? 0 : smoothstep(speed, 6, 26), 5, dt);
+  // A quick reading drives the lens and shutter. Its difference from the
+  // slower reading measures changes in speed without differentiating 60 Hz samples.
+  const target = s.falling ? 0 : smoothstep(speed, 6, getEffectiveBoostedMaxSpeed());
+  s.pace = damp(s.pace, target, 12, dt);
+  s.speed = damp(s.speed, target, 5, dt);
   // Two equal damping stages. Integrate both over dt so pullback starts
   // and ends with a soft shoulder even on a short tap.
   const goal = boost ? 1 : 0;
@@ -129,6 +134,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
 // The critically damped impulse peaks at t = 1 / rate with displacement
 // velocity / (e * rate). Adding velocity preserves continuity on stacked hits.
 const RECOIL_RATE = 22;
+const MAX_SHAKE = 1.25 * DEG2RAD;
 export function kickCamera(camera, nx, ny, nz, strength) {
   const s = camera?.userData?.followState;
   if (!s || s.steady || motionPreference?.matches || !Number.isFinite(strength) || strength <= 0) return;
@@ -142,6 +148,14 @@ export function kickCamera(camera, nx, ny, nz, strength) {
   s.kickVelocity.addScaledVector(s.direction, -strength * unit * amplitude)
     .clampLength(0, 1.5 * unit * amplitude);
   s.punchVelocity = Math.min(s.punchVelocity + strength * unit * 1.35, unit * 2.1);
+
+  // Side hits roll the lens. Front hits and landings pitch it. Vary the
+  // rebound period per contact without sampling the simulation's RNG.
+  const impulse = strength * amplitude * 0.036;
+  s.shakeDrive.x -= s.direction.dot(s.right) * impulse;
+  s.shakeDrive.y += (s.direction.y - 0.7 * s.direction.dot(s.forward)) * impulse;
+  s.shakeDrive.clampLength(0, Math.sqrt(Math.max(0, MAX_SHAKE ** 2 - s.shake.lengthSq())));
+  s.shakeRate = 42 - 6 * Math.abs(s.direction.y) + 2.5 * Math.sin(++s.contacts * 2.4);
 }
 
 export function punchBoostCamera(camera, strength) {
@@ -175,6 +189,9 @@ function clearImpact(s) {
   clearBoost(s);
   s.kick.setScalar(0);
   s.kickVelocity.setScalar(0);
+  s.shake.setScalar(0);
+  s.shakeDrive.setScalar(0);
+  s.shakeRate = 0;
   s.punch = s.punchVelocity = 0;
 }
 
@@ -191,6 +208,21 @@ function applyImpact(s, dt) {
   s.punch = (s.punch + punchRate * dt) * decay;
   s.punchVelocity = (s.punchVelocity - RECOIL_RATE * punchRate * dt) * decay;
   s.pos.add(s.kick);
+  if (s.shakeRate) {
+    // Rotate each angle/drive pair through the elapsed phase, damping both.
+    // A second hit adds drive without snapping the current angle.
+    const { shake, shakeDrive } = s;
+    const fade = Math.exp(-14 * dt);
+    const c = fade * Math.cos(s.shakeRate * dt), k = fade * Math.sin(s.shakeRate * dt);
+    const { x, y } = shake;
+    shake.multiplyScalar(c).addScaledVector(shakeDrive, k);
+    shakeDrive.set(shakeDrive.x * c - x * k, shakeDrive.y * c - y * k);
+    if (shake.lengthSq() + shakeDrive.lengthSq() < 1e-10) {
+      shake.setScalar(0);
+      shakeDrive.setScalar(0);
+      s.shakeRate = 0;
+    }
+  }
   return Math.min(2.1, s.punch);
 }
 
@@ -209,7 +241,7 @@ function startBlend(camera, duration, returning = false) {
   };
 }
 
-function present(camera, dt, fov, roll = 0) {
+function present(camera, dt, fov, roll = 0, pitch = 0) {
   const s = camera.userData.followState;
   const cfg = camera.userData.followConfig;
   const { pos, aim, transition: t } = s;
@@ -237,6 +269,7 @@ function present(camera, dt, fov, roll = 0) {
   s.roll = s.steady || motionPreference?.matches ? 0 : roll;
   camera.position.copy(pos);
   camera.quaternion.setFromRotationMatrix(s.look.lookAt(pos, aim, UP));
+  if (pitch) camera.rotateX(pitch);
   if (s.roll) camera.rotateZ(s.roll);
   if (!camera.userData.cinematicState?.onStage) fov = clamp(fov, cfg.minFov - 2.1, cfg.maxFov);
   if (camera.fov !== fov) {
@@ -282,7 +315,10 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
   lead.clampLength(0, 0.85);
   s.bias.lerp(lead, 1 - Math.exp(-6 * dt));
 
-  const distance = cfg.baseDistance + 0.48 * s.speed + cfg.boostPullback * s.boost + s.boostKick
+  // Ease back under acceleration and tip in slightly on the brakes. A cart
+  // pinned against a wall cannot sustain the extra distance of a moving boost.
+  const surge = s.steady || motionPreference?.matches ? 0 : 0.96 * (s.pace - s.speed);
+  const distance = cfg.baseDistance + 0.48 * s.speed + surge + cfg.boostPullback * s.boost * s.pace + s.boostKick
     + cfg.airbornePullback * s.lift;
   pos.copy(anchor).addScaledVector(forward, -distance).addScaledVector(right, -s.slip);
   pos.y += s.height - cfg.baseDistance * s.pitch + 1.45 * s.lift;
@@ -475,14 +511,15 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   if (s.falling && context.arena) frameFall(s, context);
   protectView(s, cfg, dt, physicsWorld, localCart, s.fall?.depth === 1 ? undefined : context.floorY);
   const base = camera.userData.baseFov;
-  const wide = cfg.speedFovMax * Math.min(1, 0.78 * s.speed + 0.35 * s.boost);
-  const fov = steady ? Math.max(64, base) : clamp(base + wide + s.boostFovPunch
+  const wide = cfg.speedFovMax * (0.53 * s.speed + (0.25 + 0.22 * s.boost) * s.pace);
+  const fov = steady ? Math.max(64, base) : motionPreference?.matches ? base : clamp(base + wide + s.boostFovPunch
     - s.charge * cfg.chargeTighten, cfg.minFov, cfg.maxFov) - punch;
   const intro = camera.userData.cinematicState?.intro;
   const extraFov = intro && finitePoint(localCart?.spawn)
     ? composeArenaIntro(intro, localCart.spawn, s.pos, s.aim, steady || motionPreference?.matches)
     : 0;
-  present(camera, dt, fov + extraFov, s.bank * cfg.maxRollDeg * DEG2RAD);
+  const maxRoll = cfg.maxRollDeg * DEG2RAD;
+  present(camera, dt, fov + extraFov, clamp(s.bank * maxRoll + s.shake.x, -maxRoll, maxRoll), s.shake.y);
 }
 
 const DEFAULT_CINEMATIC_CONFIG = {

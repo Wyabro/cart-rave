@@ -148,6 +148,36 @@ describe("FEEL-POLISH-1", () => {
   });
 
   describe("2-tier presentation-only hitstop", () => {
+    it("shortens the freeze for lighter boosted impacts without changing the rigid body", () => {
+      orch.triggerLocalRamShake(.55, true);
+      expect(orch.getHitStop().until).toBe(1017);
+      expect(orch.getHitStop().blendUntil).toBe(1050);
+      nowMs += 700;
+      orch.triggerLocalRamShake(.65, true);
+      expect(orch.getHitStop().until).toBe(1723);
+      expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+    });
+
+    it("bases a KO on the last shove of that victim and the earned tier", () => {
+      const other = makeCart();
+      other.slotIndex = 1;
+      const pair = createCartOrchestration({
+        camera, getAllCartsRef: () => [cart, other], getWorld: () => null,
+        getFxPass: () => null, getHud: () => null,
+      });
+      pair.squashCartsOnImpact(cart, other, .2, 1, 0);
+      pair.onLocalKoConfirm(1);
+      expect(pair.getHitStop().until).toBe(1056);
+      const light = pair.getKillFlash().strength;
+      nowMs += 4000;
+      cart.comboTier = 3;
+      cart.comboExpiryMs = nowMs + 1500;
+      pair.squashCartsOnImpact(cart, other, 1, 1, 0);
+      pair.onLocalKoConfirm(1);
+      expect(pair.getHitStop().until).toBe(5080);
+      expect(pair.getKillFlash().strength).toBeGreaterThan(light);
+    });
+
     it("arms a 30ms micro-hitstop on heavy boosted rams only", () => {
       // Non-boosted high intensity: no hitstop.
       orch.triggerLocalRamShake(0.9, false);
@@ -261,6 +291,8 @@ describe("FEEL-POLISH-1", () => {
       expect(AudioManager.pulseMusicLowPass).not.toHaveBeenCalled();
 
       orch.triggerLocalHitTaken(0.6, true, 1, 0);
+      expect(AudioManager.pulseMusicLowPass).toHaveBeenCalledWith(Math.round(CONFIG.ramming.fx.hitLowPassMs * 0.6));
+      orch.triggerLocalHitTaken(1, true, 1, 0);
       expect(AudioManager.pulseMusicLowPass).toHaveBeenCalledWith(
         CONFIG.ramming.fx.hitLowPassMs,
       );

@@ -38,6 +38,7 @@ import { playBoostBleed } from "./sfxSynth.js";
 import { missedBoost, sampleRamApproach, updateFlyby, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio, updateWheelRoll } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
+import { sampleCartMotion, poseCartMotion } from "./effects/cartMotion.js";
 import { beginDriftFeedback, shoveHaze, wheelFeedback } from "./effects/driftFeedback.js";
 import { resetCartSounds, updateCartSounds } from "./effects/cartSounds.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
@@ -354,10 +355,12 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   );
 
   // Sync render meshes from physics (or from net targets for remote non-host carts).
+  const animateMotion = inRunningPhase && !_reducedMotionQuery?.matches && !settingsStore.getState().steadyCamera;
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
   if (!driving) resetCartSounds();
   let rollSpeed = 0;
+  let turnLoad = 0;
   const intro = deps.camera?.userData?.cinematicState?.intro;
   for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
     const c = allCarts[slotIndex];
@@ -402,6 +405,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.cartAngvelScratch.set(av.x || 0, av.y || 0, av.z || 0);
       if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
       deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
+      if (animateMotion && c.mesh.visible) sampleCartMotion(c, deps.cartLinvelScratch, dt, now);
       if (c.contactShadow) {
         if (!c.mesh.visible || c.isSuddenDeathSpectator) {
           c.contactShadow.visible = false;
@@ -466,8 +470,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
     if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
+    if (animateMotion && c.mesh.visible) sampleCartMotion(c, deps.cartLinvelScratch, dt, now);
     if (driving && c === driver) {
       rollSpeed = wheelFeedback(c, deps.cartLinvelScratch, now, wheelFootprint);
+      turnLoad = Math.abs(_visAngvel.y) * rollSpeed;
       const load = getCheckoutRush()?.slots[slotIndex]?.load ?? cargoFillLevelFor(c.lifeCargoPoints);
       // Rear contact is independent of the optional wet particle effect.
       const wetWheels = rollSpeed > 0 && getCurrentLevelId() === "rooftop";
@@ -487,7 +493,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     }
   }
 
-  updateWheelRoll(rollSpeed);
+  if (!hitStopActive || !driving) updateWheelRoll(rollSpeed, turnLoad, driving ? (driver.comboTier ?? 0) : null);
   updateFlyby(driving ? localSlotIndexForFrame : -1, now, deps.camera);
   if (missedBoost(allCarts[localSlotIndexForFrame], now, inRunningPhase && !frameCtx.followSpectator)) playBoostBleed();
   if (inRunningPhase && !hitStopActive) {
@@ -707,6 +713,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     inRunningPhase && !_reducedMotionQuery?.matches && !settingsStore.getState().steadyCamera,
     deps.camera,
   );
+  const restoreMotion = poseCartMotion(allCarts, now, animateMotion);
   const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
   const restoreEvents = poseRoundEvents(roundState, allCarts, netSlotsForFrame, deps.colorHexForSlot,
     now, _reducedMotionQuery?.matches, localSlotIndexThisFrame, deps.camera.userData?.followState?.transition);
@@ -716,7 +723,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
     }
     driveMotionBlur(deps.composer, deps.camera, allCarts, {
-      now, running: inRunningPhase, pulse: deps.getImpactPulse?.(),
+      now, running: inRunningPhase && !hitStopActive, pulse: deps.getImpactPulse?.(),
     });
     if (_roundStartRenderFrames > 0) {
       _roundStartRenderFrames -= 1;
@@ -740,6 +747,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   } finally {
     restoreEvents?.();
     restoreHop?.();
+    restoreMotion?.();
     if (restoreDrift) restoreDrift();
     endCartSilhouettes();
     if (offStage) for (const object of offStage) object.visible = true;
@@ -782,7 +790,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   const arcadePass = deps.getArcadePass?.();
   const arcadeOn = Boolean(arcadePass?.enabled && arcadePass.uniforms);
   const juiceNow = performance.now();
-  const juiceRunning = roundState.phase === "running";
+  const juiceRunning = roundState.phase === "running" && !_reducedMotionQuery?.matches
+    && settingsStore.getState().impactFlashesEnabled !== false;
 
   // * Kill-confirm flash + expanding shockwave (uFlash strength, uShock 0→1 expand).
   const killFlash = deps.getKillFlash?.();

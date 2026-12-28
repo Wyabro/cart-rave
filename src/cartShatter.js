@@ -1,10 +1,11 @@
 import { staticTextureContext } from "./graphics/staticTextureContext.js";
 import { scatterCupProps } from "./effects/cupDebris.js";
 import { eliminationBurst } from "./effects/contactFx.js";
+import { bindCartJoints, solveCartJoints } from "./effects/cartRagdoll.js";
 // cartShatter.js — "Shatter & Explosion" death VFX for falling carts (SHATTER-GFX-1).
 //
-// * Detaches a cart's visual meshes, gives each a random outward + angular velocity
-// * (simple Euler integration, no Rapier bodies), and spawns a shader-crafted neon-plasma
+// * Detaches a cart's visual meshes and breaks its caster joints in flight
+// * (presentation only, no Rapier bodies), and spawns a shader-crafted neon-plasma
 // * detonation at the cart center:
 // *   1. Starburst / anamorphic impact flash + secondary aftershock pop (toneMapped: false)
 // *   2. Turbulent Fresnel plasma fireball core + eroding outer ember shell (custom GLSL)
@@ -1349,7 +1350,7 @@ function spawnExplosion(scene, origin, neonHex, slot = acquireSlot(scene)) {
 }
 
 /**
- * * Detaches a cart's visual meshes, gives each a random outward + angular velocity,
+ * * Detaches a cart's visual meshes, carries their momentum through the impact,
  * * spawns an explosion at the cart center, and sets `cart.isShattering = true` so
  * * {@link syncCartMeshFromPhysics} stops updating the root pose.
  *
@@ -1453,8 +1454,18 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     });
   }
 
-  // * Phase 2 — reparent each mesh to the scene at its captured world pose and
-  // * assign random outward + angular velocity.
+  // Sample before respawn clears the body. Bound the carry so an extreme
+  // launch does not take the whole effect out of the death camera's view.
+  const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const v = cart.body?.linvel?.() ?? cart._lastNetLinvel;
+  const w = cart.body?.angvel?.() ?? cart._lastNetAngvel;
+  const incoming = new THREE.Vector3(v?.x || 0, v?.y || 0, v?.z || 0);
+  const carry = new THREE.Vector3(incoming.x, 0, incoming.z).multiplyScalar(.19).clampLength(0, 5);
+  const spin = new THREE.Vector3(w?.x || 0, w?.y || 0, w?.z || 0).multiplyScalar(.4).clampLength(0, 4);
+  const energy = Math.min(1, Math.hypot(incoming.x, incoming.z, incoming.y * .45) / 34);
+  const force = gentle ? .46 : .72 + energy * .46;
+
+  // * Phase 2 — reparent each mesh to the scene at its captured world pose.
   // Keep the original local poses for podium portraits of eliminated carts.
   const toCart = mesh.matrixWorld.clone().invert();
   for (const child of meshesToShatter) {
@@ -1484,19 +1495,19 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
       _outwardDir.normalize();
     }
 
-    const speed = SHATTER_LINEAR_SPEED_MIN
-      + Math.random() * (SHATTER_LINEAR_SPEED_MAX - SHATTER_LINEAR_SPEED_MIN);
+    const speed = (SHATTER_LINEAR_SPEED_MIN
+      + Math.random() * (SHATTER_LINEAR_SPEED_MAX - SHATTER_LINEAR_SPEED_MIN)) * force;
     const vel = new THREE.Vector3(
       _outwardDir.x * speed,
-      SHATTER_UPWARD_BIAS + Math.random() * 1.5,
+      (SHATTER_UPWARD_BIAS + Math.random() * 1.5) * force,
       _outwardDir.z * speed,
-    );
+    ).addScaledVector(carry, gentle ? .3 : 1);
 
     const angVel = new THREE.Vector3(
       (Math.random() - 0.5) * 2 * SHATTER_ANGULAR_SPEED_MAX,
       (Math.random() - 0.5) * 2 * SHATTER_ANGULAR_SPEED_MAX,
       (Math.random() - 0.5) * 2 * SHATTER_ANGULAR_SPEED_MAX,
-    );
+    ).multiplyScalar(force).addScaledVector(spin, gentle ? .3 : 1);
 
     parts.push({
       mesh: child,
@@ -1524,7 +1535,6 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     explosionOrigin = new THREE.Vector3(cartCenterWorld.x, waterY + 0.08, cartCenterWorld.z);
     // Move only detached visuals. Preserve the death pose for replay and scoring.
     const lift = explosionOrigin.y - cartCenterWorld.y;
-    const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     for (const part of parts) {
       part.mesh.position.y = Math.max(waterY + .05, part.mesh.position.y + lift);
       part.vel.y += gentle ? .8 : 2.6;
@@ -1533,8 +1543,8 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     }
     spawnWaterDeathBurst(cartCenterWorld.x, cartCenterWorld.z, neonHex);
   }
+  const rig = gentle ? null : bindCartJoints(mesh, parts, incoming, energy);
   if (cart.cupRival) {
-    const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     scatterCupProps(scene, parts, cart, cart.fallEntryPos ?? cartCenterWorld, gentle);
   }
   const explosion = spawnExplosion(scene, explosionOrigin, neonHex);
@@ -1542,7 +1552,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
 
   const tier = getQualityTier();
   const impacts = tier === "low" ? 0 : tier === "medium" ? 2 : tier === "ultra" ? 6 : 4;
-  cart._shatterState = { parts, explosion, waterY, neonHex, impacts: explosionOrigin === cartCenterWorld ? 0 : impacts };
+  cart._shatterState = { parts, rig, force, explosion, waterY, neonHex, impacts: explosionOrigin === cartCenterWorld ? 0 : impacts };
 }
 
 /**
@@ -1625,6 +1635,8 @@ export function updateShatterEffect(cart, dt, now, camera) {
   const ex = state.explosion;
 
   const elapsed = Math.max(0, now - ex.startMs);
+  if (state.rig && (ex.motionQuery?.matches || settingsStore.getState().steadyCamera)) state.rig = null;
+  solveCartJoints(state.rig, dt, elapsed, shatterShaft);
   // A falling camera can enter the additive blast. Fade the light at the
   // actual explosion origin (including waterline clamping), not the debris.
   const distance = camera ? camera.getWorldPosition(_worldPos).distanceTo(ex.group.position) : 6;
@@ -1642,7 +1654,8 @@ export function updateShatterEffect(cart, dt, now, camera) {
   const flashT = Math.min(1, elapsed / 220);
   const flashEnv = flashEnvelope(flashT, 0.14);
   ex.flashMat.opacity = flashEnv * 0.98 * flash;
-  const flashScale = 0.65 + flashEnv * EXPLOSION_FLASH_PEAK_SCALE * (1 - flashT * 0.25);
+  const blastScale = .7 + .3 * state.force;
+  const flashScale = 0.65 + flashEnv * EXPLOSION_FLASH_PEAK_SCALE * blastScale * (1 - flashT * 0.25);
   ex.flash.scale.set(flashScale * 1.25, flashScale * 0.92, 1);
   ex.flash.material.rotation += 0.9 * dt;
 
@@ -1660,7 +1673,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
   const coreT = Math.min(1, elapsed / 760);
   const coreScale = EXPLOSION_CORE_START_SCALE
     + (EXPLOSION_CORE_END_SCALE - EXPLOSION_CORE_START_SCALE) * easedFast;
-  ex.coreMesh.scale.setScalar(coreScale);
+  ex.coreMesh.scale.setScalar(coreScale * blastScale);
   ex.coreMesh.rotation.y += 1.4 * dt;
   ex.coreMesh.rotation.x += 0.7 * dt;
   ex.coreMat.uniforms.uProgress.value = coreT;
@@ -1670,7 +1683,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
   const shellT = Math.min(1, elapsed / 980);
   const shellScale = EXPLOSION_SHELL_START_SCALE
     + (EXPLOSION_SHELL_END_SCALE - EXPLOSION_SHELL_START_SCALE) * easeOutCubic(shellT);
-  ex.glowMesh.scale.setScalar(shellScale);
+  ex.glowMesh.scale.setScalar(shellScale * blastScale);
   ex.glowMesh.rotation.y -= 0.9 * dt;
   ex.glowMesh.rotation.z += 0.55 * dt;
   ex.glowMat.uniforms.uProgress.value = shellT;

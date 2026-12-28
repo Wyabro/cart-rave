@@ -5,6 +5,16 @@ export function poweredExitReady(cart, charge, now) {
   return cart.driftChargeSec >= 0.2 && charge >= 0.7 && now - cart.driftHopSeen <= 1250;
 }
 
+// A driver can trade the end of a charge for a short chance to open at tier two.
+// Use the same launch clock as propulsion. Holding through auto-fire is safe but
+// cannot earn this bonus.
+export function powerRamWindow(cart, nowMs) {
+  const rb = CONFIG.cart.ramBoost;
+  const elapsed = nowMs - cart.lastRamBoostTimeMs;
+  return !!cart.boostPoweredExit && cart.boostChargeMultiplier < rb.boostCharge.boostMaxMultiplier
+    && elapsed >= 0 && elapsed <= CONFIG.combo.powerRamMs && nowMs <= cart.ramBoostActiveUntilMs;
+}
+
 /** @param {{instant?: boolean}} [opts] */
 export function startRamBoost(cart, nowMs, opts = {}) {
   if (!cart?.body) return;
