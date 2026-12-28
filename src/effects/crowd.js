@@ -43,6 +43,8 @@ const crowdBeatPhase = { value: 0 };
  * 0 so a crowd whose animation is off (Low tier, `crowdAnimate: false`, or a paused round)
  * sits on the deck instead of holding the downbeat lift. */
 const crowdBeatAmp = { value: 0 };
+const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let crowdStill = false;
 
 /**
  * Amplitude the dance gives one spectator, from the same deterministic energy hash the CPU
@@ -517,6 +519,8 @@ function buildCrowdCartGeometry() {
  * @param {number} pitInnerRadius Inner pit radius used for crowd placement rings.
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
+  crowdStill = false;
+  crowdBeatAmp.value = 0;
   const rng = makeCrowdRng(0xca27b001);
   const cartGeo = buildCrowdCartGeometry();
   const compactGeo = buildCompactCrowdCart(.49, .675);
@@ -2077,6 +2081,24 @@ const _crowdReactiveColor = new THREE.Color();
  * @param {number} nowMs Current time (ms).
  */
 export function updateCrowd(nowMs, sync = null) {
+  if (reducedMotion?.matches) {
+    if (crowdStill) return;
+    // Freeze seats and spot aims in place. Clear the lift and any brief KO
+    // flash once so neither gets held for the rest of the round.
+    crowdStill = true;
+    crowdBeatAmp.value = 0;
+    for (const entry of crowdSearchlightEntries) {
+      entry.light.intensity = entry.forceOff ? 0 : (entry.baseIntensity ?? 28) * .55;
+      if (entry.baseColor) entry.light.color.copy(entry.baseColor);
+    }
+    if (crowdGlowMat) {
+      crowdGlowMat.opacity = .13;
+      crowdGlowMat.color.setHex(0xff2bd6);
+    }
+    for (const mat of stadiumPulseMats) mat.opacity = mat.userData.baseOpacity;
+    return;
+  }
+  crowdStill = false;
   const reactive = sampleArenaReactive(nowMs);
   const koT = reactive.koT;
 

@@ -584,9 +584,11 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     };
   }
 
-  function pose(seconds, carts, shotTime = 0) {
+  function pose(seconds, carts, shotTime = 0, still = false) {
     // The arena refreshes the light before each visual update.
     if (spindle) spindle.intensity = 0;
+    // Reapply the resting pose even if motion was switched off mid-hop.
+    if (still) shotTime = 0;
     for (const [i, tower] of towers.entries()) {
       const { column, glow, height, winner, slot } = tower;
       const prior = tower.model;
@@ -598,8 +600,8 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
       }
       const model = tower.model;
       const delay = draw ? 0 : [0, .34, .46, .58][i];
-      const rise = 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
-      const turn = .12 * Math.sin(seconds * 1.5 + i);
+      const rise = still ? 1 : 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
+      const turn = still ? 0 : .12 * Math.sin(seconds * 1.5 + i);
       column.position.y = height * (.14 + .86 * rise);
       glow.material.opacity = (winner ? 1 : .87) * rise;
       if (model) {
@@ -612,7 +614,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
         }
       }
       if (model) {
-        tower.kevin?.(shotTime || seconds, tower.face);
+        tower.kevin?.(still ? 0 : shotTime || seconds, tower.face);
         tower.checklist?.(shotTime || seconds);
       }
       tower.paper?.pose(shotTime, model, tower.root?.userData.cartVisual?.isRaveGltf);

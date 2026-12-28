@@ -66,7 +66,7 @@ export class LockerCamera {
     this.goal.pitch = pitch;
     this.goal.zoom = zoom;
     this.hold();
-    this._spin = spin && !this._reducedMotion();
+    this._spin = spin;
     this._ease = TRAVEL;
     this._aim();
     if (snap) this._settle();
@@ -111,8 +111,8 @@ export class LockerCamera {
     if (yaw || pitch || zoom) {
       this.move({ yaw: yaw * 2.4 * dt, pitch: pitch * 1.3 * dt, zoom: Math.exp(zoom * 1.1 * dt) });
     }
-    if (this._spin) this.goal.yaw += IDLE_SPIN * dt;
     if (this._reducedMotion()) return this._settle();
+    if (this._spin) this.goal.yaw += IDLE_SPIN * dt;
     for (const key of CHANNELS) this._follow(key, dt);
   }
 

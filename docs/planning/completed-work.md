@@ -8,6 +8,8 @@
 
 Local code checks only. No deployment or human sign-off.
 
+- **MOTION-A11Y-1** — The system motion preference now stops optional crowd, podium, victory particle and preview movement. Tests cover live switches, normal playback, manual camera input and results timing.
+
 - **GLTF-1** — Removed the legacy cart request and monolithic rig. Verified retry, visor, face, casters and wheel roles against the segmented model. The archived binary and asset records remain intact.
 
 - **SHADOW-HAZARD-SEAM-1** — Storerooms, Sundial and Red Rock Rim bind their own surfaces before building props. Runtime shadows clear before the first yield. Tests cover interleaved builders and a failed arena swap.
