@@ -4,7 +4,7 @@
 
 ## Next
 
-**PT3-FIX · Active.** Outcome | Diagnose the Match 5 menu transition and wired rumble, improve ring challenges and How to Play access. Owned files | Coordinator owns session, rendering lifecycle, diagnostics, tests and board. Isolated PT3-RUMBLE owns Electron HID and haptics, PT3-RING owns bots, PT3-MENU owns menu markup, navigation and styles, each with focused tests. Invariants | Preserve results and saves, unrelated device permissions, scoring, driving and menu input. Proof | Compare packaged frame gaps, exercise HID boundaries, ring behavior and menu layouts, then integrated QA.
+**PT3-FIX · Review.** Outcome | Match 5 menu transition, wired rumble, Part-Time ring challenges and Home training. Owned files | Session and schedule, Electron HID and haptics, bot goals, menu layout and tests. Invariants | Preserve saves, unrelated permissions, scoring and driving. Proof | [Windows follow-up](docs/planning/playtest-03.md#windows-follow-up) on local build `873a4444`. High return gap fell from 3,767 to 175 ms. Ultra measured 190 ms. QA passed. Check perceived hitch, physical rumble and ring pressure with Wyatt. Podium lighting and tilt-shift remain open.
 
 **PLAYTEST-03 · Guided pass closed December 28 · Wyatt + Codex.** Outcome | [Results and recommended priorities](docs/planning/playtest-03.md#closeout). Owned files | TASKS.md, PLAYTEST.md, docs/README.md and docs/planning/playtest-03.md. Invariants | Original save separate. Proof | All eight chunks on `ddaa1f96 / DeXcDrf8`. Wyatt beat Earl on the copy. Investigate the podium-to-menu freeze and wired rumble failure. Revisit boss fights and cinematic tone.
 

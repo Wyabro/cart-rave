@@ -17,6 +17,18 @@ All eight chunks completed December 28 on the copied profile. Checkmarks record 
 
 Keep the driving feel, prop resets, schedule, rival cargo, receipt framing and Last Checkout improvements. The original replay freeze did not recur in this run. First-orbit lettering, individual boost prompts, aisle crowding, steal values and cinematic audio were not separately confirmed.
 
+## Windows follow-up
+
+Local build `873a4444 / rvf6qyzE` uses `release/PT3_FIX3.json`. The local shortcut `.diag-captures/Playtest 3 fixes.lnk` selects the separate playtest profile. No release or visual sign-off.
+
+- **01 · Rumble.** Electron offered the wired DualSense but had no WebHID selection handler. The game window now selects only the matching controller and output report from its own main frame. In the packaged Settings test on `b2bc773e`, the temporary profile needed a simulated Gamepad identity. The physical USB device accepted report 2 with motor values 179/115 followed by 0/0. The test displayed TEST SENT. Confirm vibration by feel after pressing a real controller button.
+- **02 · Training.** How to Play is accessible from Home and Solo. The guided story redesign remains open.
+- **08 and 12 · Ring defense.** A Part-Time defender could stop 4.4 m from center while ignoring closer neighbors. In four staged trials at 4 m, contacts increased from zero to four. Keep the change on Part-Time. A broader version changed a Hard replay at step 938. All original fixtures pass unchanged after narrowing it, plus a new 1,800-step Part-Time AI replay on `b2bc773e`. Check both chapters in live play.
+- **11a · Still open.** Wyatt reiterated that the requested tilt-shift effect is missing. Compare it independently of the softer animated lighting. Keep the carts and receipt sharp.
+- **13 · Standings.** On the original High package, removing Match 5 lights forced the menu backdrop to link 25 shader programs. The CPU profile showed synchronous shader waits. The fix leaves only zero-intensity lights until arena swap or session bootstrap, suspends background rendering behind Standings and prepares the clock shaders asynchronously. Results and saves are unchanged.
+
+**Measured return.** A disposable Part-Time profile retried Chapter 1 Match 5 at 1280 × 720 in muted Electron. The diagnostic staged scores and left 4.5 seconds on the clock. Longest animation callback gap after pressing Standings fell from 3,767 ms to 175 ms on High. Ultra measured 190 ms on the final build, with no new WebGPU pipelines after the click. Both final runs showed replay, podium, receipt, schedule clock and navigation back through the Break Room to Home without page errors. A short hitch remains. Verify a natural finish and the separate Main Menu button in person. Local traces are under `.diag-captures/pt2-before3-high-5`, `pt2-final-high-5` and `pt2-final-ultra-5`. Build, typecheck, 5,170 tests and four unchanged replay fixtures passed.
+
 ## Progress
 
 - [x] 1. How to Play — short and full boosts, coasting and braking, hop steering.
