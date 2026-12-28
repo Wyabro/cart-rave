@@ -81,6 +81,10 @@ The WebRTC estimate assumes four players per room, a 30-minute session, 10% rela
 
 The separate `codex/netbill` experiment uses [WebSocket attachments](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) to restore rooms. Seven Worker recovery tests passed. Reconnect latency varied too much to enable it. The main build retains its original room connection mode. The cheaper directory update only changes expiry on a full, unchanged room. Seat changes use the original write path.
 
+Two final WebRTC service runs each held 1,000 loopback WebSockets in 250 rooms for ten seconds after the ramp and completed 100 planned reconnects without failures. The test used the local load runner with an 80 starts/s ceiling and sent `clientPlayReady` after seating. The 95th percentile was 1,010 and 1,901 ms for joins, and 240 and 381 ms for reconnects. The interleaved original build measured 604 ms and 1,051 ms. Other original-build reconnect results were as low as 49 ms in the same ready-up test. Background load and timing varied. These runs do not establish performance parity.
+
+The isolated regional browser test passed all 17 checks. All three guests sent 32-byte inputs and saw the host acknowledge their sequences. The two guests left after host migration did the same. A separate fifth player stayed in another game. The PC logged a physics substep warning with five browsers running. Repeat on separate PCs. Use a dedicated test Worker and pass the loopback override to the test URL when another dev stack is running.
+
 The single-runtime 20,000-client diagnostic failed. It returned only 380 distinct seat keys in its final inventory. It kept simulated clients in memory inside the same local Worker runtime, so missing client state cannot be separated from disconnected sockets. A second test across five local runtimes recorded no startup errors through 12,000 attempts, then lost a loopback control connection before its final inventory. Neither proves 20,000 live players. The offline model only verifies assignment and recycling.
 
 ### Staging checks before relying on these savings
