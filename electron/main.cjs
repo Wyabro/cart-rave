@@ -4,6 +4,7 @@ const { app, BrowserWindow, clipboard, ipcMain, net, powerMonitor, powerSaveBloc
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const displaySettings = require("./displaySettings.cjs");
+const { bindDualSense } = require("./dualSense.cjs");
 const { createKeepAwake } = require("./keepAwake.cjs");
 const { createReports, readBuild, serverFor } = require("./reports.cjs");
 const { createSaves, LOCAL_ONLY } = require("./saves.cjs");
@@ -244,6 +245,8 @@ function createMainWindow(flags) {
       backgroundThrottling: false,
     },
   });
+
+  bindDualSense(win, APP_ORIGIN_PREFIX);
 
   // External links open in the OS browser instead of navigating the game window.
   win.webContents.setWindowOpenHandler(({ url }) => {

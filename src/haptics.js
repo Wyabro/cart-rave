@@ -222,7 +222,7 @@ export async function testControllerRumble() {
       const devices = await hid.requestDevice({
         filters: [{ vendorId: DUALSENSE_VENDOR_ID, productId: DUALSENSE_PRODUCT_ID }],
       });
-      selectedDualSenseHid = devices.find((device) => hasDualSenseRumbleReport(device)) ?? null;
+      selectedDualSenseHid = devices.find((device) => isUsbDualSenseHid(device) && hasDualSenseRumbleReport(device)) ?? null;
     } catch {
       selectedDualSenseHid = null;
     }

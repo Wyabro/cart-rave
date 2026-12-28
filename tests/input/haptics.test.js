@@ -173,6 +173,21 @@ describe("controller preference and device paths", () => {
     expect(getControllerRumbleStatus()).toMatchObject({ kind: "hid-ready", enabled: true, path: "dualsense-hid" });
   });
 
+  it.each([
+    ["wrong vendor", 0x0001, 0x0ce6, 0x02],
+    ["different controller", 0x054c, 0x0001, 0x02],
+    ["Bluetooth-only output", 0x054c, 0x0ce6, 0x31],
+  ])("does not open a picker result with %s", async (_, vendorId, productId, reportId) => {
+    navigator.getGamepads = () => [{ connected: true, id: "DualSense" }];
+    const device = { vendorId, productId, collections: [{ outputReports: [{ reportId }] }], open: vi.fn() };
+    Object.defineProperty(navigator, "hid", {
+      configurable: true,
+      value: { requestDevice: async () => [device] },
+    });
+    expect(await testControllerRumble()).toMatchObject({ ok: false, status: { kind: "hid-permission" } });
+    expect(device.open).not.toHaveBeenCalled();
+  });
+
   it("sends menu feedback only to the active gamepad and never to phone vibration", async () => {
     const first = chromePad({ index: 0 });
     const active = chromePad({ index: 4 });
