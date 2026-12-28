@@ -340,6 +340,20 @@ For each custom basket, check that its own items appear as the load grows, spill
 
 **December 27 · Parked.** Wyatt wants to return to Earl later. When ready, use Retry phase 2. Check camera visibility and breakage, the hit that advances the fight, Earl’s aggression in Phase 3, the victory scene and Exit Footage.
 
+### Earl resumed
+
+**December 27 · EARL-2 · Review.** Wyatt asked to resume Earl. Simulated Part-Time fights on the real roof reproduced the complaint. Earl charged 0.2 to 0.5 times a minute and the first charge came after about 110 seconds on average. Hits sent him off to search, and he only charged after spotting the player.
+
+| Change | Result |
+|---|---|
+| Earl charges back after a hit, on a hunch and at a cart racing around him. A late dodge no longer cancels the charge. | 3.9 to 5.6 charges a minute on Part-Time. First charge after about 9 to 21 seconds. |
+| Balance | 16 seeds for each of four drivers. Part-Time wins went from 45 to 49 of 64, Medium from 43 to 35 and Hard from 38 to 38. |
+| Phase goals | Each phase names its goal at the top of the screen. Phase 2 counts the cameras, the arrow points to the nearest one, and both cameras are larger with a red light visible through the stages. |
+
+In the browser, scripted keys broke both cameras in Phase 2 and cleared Phase 1 on Part-Time. The final knockout, Code Brown, victory, loss and Break Room scenes were checked by setting the fight state, not by a full natural win. Chapter 1 Match 5 ran the full 2:30 on High and reached the podium. The longest frame gap there was 161 ms while screenshots were being taken.
+
+**Still for Wyatt.** Attack pressure, whether the goals are clear, the Phase 3 knockout and the ending with sound.
+
 ## RAM-CLASH baseline · December 23
 
 Codex self-review on cart-clash 8a14c46f. Both Windows packages remain present. No running CartClash or Electron process found. Local dist points to q_ElKU59. Only audio changed under src since 3749a05a. The later playtest executable and Wyatt's inputs remain unknown.
