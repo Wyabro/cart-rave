@@ -54,6 +54,8 @@ Prepare hardware now. Repeat affected checks after a build change. No external s
 
 ### Current work
 
+**NIGHT-SHIFT-FAN-SPARKS · Codex.** Outcome | Three.quarks sparks follow fan pull, warning and blast. Owned files | Night Shift fan, arena effects, Quarks batch factory, focused tests. Invariants | Keep launch timing, force, camera and reduced motion unchanged. Proof | Phase, cleanup, QA, replay and High/Ultra drive checks.
+
 **NIGHT-SHIFT-BANK-FINISH · Codex.** Outcome | Continuous roof collision, matching bank rendering, double fan suction and airtime. Owned files | Night Shift roof, bank geometry, materials, deck effects, contact shadows, chase camera, physics, spawns, bot launch cost, contact probes and tests. Invariants | Preserve the approved bank profile, fan cycle, open edges and ram credit. Proof | Live Rapier, replay, High and Ultra driving, performance and QA.
 
 **NIGHT-SHIFT-CENTER-ROUTE-1 · Codex.** Outcome | Two open edge banks and a timed center fan. Owned files | Night Shift levels, hazards, simulation, bots, affected mode routes, contact checks, tests and planning docs. Invariants | Keep host authority, ram credit, High Ground and exposed edges. Proof | Live drives, contact probes, routing, QA and replays.

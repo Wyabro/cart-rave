@@ -1291,8 +1291,9 @@ export function createNightShiftArenaFinish(root, layout, spawnPlatforms, option
   const zinc = finishMap(false);
   const lens = finishMap(true);
   addFanGuard(hardware, layout.acLaunchers[0]);
+  const stageTsl = options.webgl ? null : getWebGpuTsl();
   const fan = createNightShiftFanVisual(root, layout.acLaunchers[0], {
-    reducedMotion, rotor: options.rotor, zinc, lens, hardwareDetail,
+    reducedMotion, rotor: options.rotor, zinc, lens, hardwareDetail, tsl: stageTsl,
   });
   const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
     ...hardwareDetail,
@@ -1315,7 +1316,6 @@ export function createNightShiftArenaFinish(root, layout, spawnPlatforms, option
   }));
   signals.name = "night-shift-stage-signals";
 
-  const stageTsl = options.webgl ? null : getWebGpuTsl();
   // Slow-drifting colored club light-wash pools flush across the wet roof deck (High/Med only).
   const clubWashGeometry = new THREE.PlaneGeometry(70, 70);
   clubWashGeometry.rotateX(-Math.PI / 2);

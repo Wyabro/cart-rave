@@ -768,7 +768,7 @@ export function createNightDeck(geometry, pass, roofMap, intake, bank, puddles =
   });
 }
 
-export function createStoreDustBatch() {
+export function createArenaParticleBatch() {
   return new WebGpuBatch();
 }
 

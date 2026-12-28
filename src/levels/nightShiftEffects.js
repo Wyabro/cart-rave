@@ -23,6 +23,7 @@ function nightMirrorPass(root, carts) {
         object.name === "night-shift-party-motes" ||
         object.name === "night-shift-ac-updraft" ||
         object.name === "night-shift-fan-debris" ||
+        object.name === "night-shift-fan-sparks" ||
         object.name === "night-shift-street-grid" ||
         object.name === "night-shift-street-traffic" ||
         object.name === "night-shift-tower-shell" ||

@@ -1,3 +1,4 @@
+import { createFanSparks } from "./nightShiftFanSparks.js";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FAN_PERIOD_MS, FAN_PULL_RADIUS, getFanPhase } from "../physics/nightShiftFan.js";
@@ -88,9 +89,10 @@ export function createNightShiftFanVisual(root, fan, options) {
   const rotors = new T.InstancedMesh(rotor.geometry, rotor.material, 1);
   rotors.name = "night-shift-ac-rotors";
   const { phaseRing, core, pull } = createIndicators(fan.halfWidth, lens);
+  const sparks = reducedMotion ? null : createFanSparks(phaseRing, fan.halfWidth, options.tsl);
   const mist = mistTexture();
   const updraft = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({
-    map: mist, transparent: true, depthWrite: false, side: T.DoubleSide,
+    map: mist, color: 0x92dfff, transparent: true, depthWrite: false, side: T.DoubleSide,
     blending: T.AdditiveBlending, toneMapped: false, forceSinglePass: true,
   }), 20);
   updraft.name = "night-shift-ac-updraft";
@@ -117,6 +119,10 @@ export function createNightShiftFanVisual(root, fan, options) {
     const t = elapsedMs % FAN_PERIOD_MS;
     const phase = getFanPhase(t);
     const blast = phase === "blast";
+    // Let the last embers fade after the grille has already gone safe.
+    const tail = elapsedMs >= FAN_PERIOD_MS && t < 700;
+    const seconds = blast ? (t - 13500)/1000 : tail ? .5 + t/1000 : (t - 10000)/1000;
+    sparks?.update(tail ? "blast" : phase, seconds, extras);
     const color = COLORS[phase];
     phaseRing.material.color.setHex(color);
     phaseRing.geometry.setDrawRange(0, phase === "pull" ? pull : phase === "warning" ? Infinity : core);
@@ -150,13 +156,15 @@ export function createNightShiftFanVisual(root, fan, options) {
     debris.instanceMatrix.needsUpdate = true;
     if (!blast) return;
 
-    updraft.material.opacity = .135 * (1 - burst ** 2);
+    // A pressure front races up through the sparks, then thins as it widens.
+    const front = 1 - (1 - burst) ** 2;
+    updraft.material.opacity = .16 * (1 - burst ** 1.5);
     for (let i = 0; i < updraft.count; i++) {
-      const a = i * 2.4 + burst * .6;
+      const a = i * 2.4 + front * .85;
       const r = 1 + (i % 5) * .62 + burst * 1.4;
-      const height = 1.6 + burst * (13 + i % 4);
-      pose.position.set(r * Math.sin(a), height * (.15 + burst * .25), r * Math.cos(a));
-      pose.rotation.set(0, a, .13);
+      const height = 1.6 + front * (10 + i % 6);
+      pose.position.set(r * Math.sin(a), height * (.16 + burst * .48), r * Math.cos(a));
+      pose.rotation.set(0, a, .06 + .14 * burst);
       pose.scale.set(3.4 + burst, height * 1.4, 1);
       pose.updateMatrix();
       updraft.setMatrixAt(i, pose.matrix);
@@ -171,6 +179,7 @@ export function createNightShiftFanVisual(root, fan, options) {
       update(lastMs);
     },
     dispose() {
+      sparks?.dispose();
       root.remove(rotors, phaseRing, updraft, debris);
       rotors.dispose();
       rotor.dispose();

@@ -230,7 +230,7 @@ function air(scene,lights,tsl){
   const group=new T.Group();
   scene.add(group);
   const random=seeded(641);
-  const batch=tsl ? tsl.createStoreDustBatch() : new BatchedRenderer();
+  const batch=tsl ? tsl.createArenaParticleBatch() : new BatchedRenderer();
   batch.name="store-dust";
   const systems=[];
   const sparks=new T.Group();
