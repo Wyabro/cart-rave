@@ -249,14 +249,13 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **MENU-LIFE** On desktop above Low quality, watch the main menu for 20 seconds. Move the pointer during the nod. Check that the cart follows it. Watch the tires during the nod and charge. All four must stay on the platform with a shadow under each tire.
 
-The browser backlog has **three human checks and one launch-day check**. Wyatt [passed 13 local checks on December 29](docs/planning/completed-work.md#december-29-local-review). Only the sandstone bases need another local review.
+The browser backlog has **two checks on two PCs and one launch-day check**. Wyatt [passed all 14 local checks on December 29](docs/planning/completed-work.md#december-29-local-review).
 Keep the [original steps](docs/planning/BACKLOG.md). Shared setup does not merge verdicts.
 The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay check.
 
 | Setup | Disposition | What to judge | Existing checks |
 |---|---|---|---|
-| Red Rock Rim | Recheck | From the southwest rim, check that all four fins blend into the rock without a hard line or gap. Use the local comparison at `.diag-captures/fins29/.diag-captures/Review.html`. | SLICKROCK-FACES-PT-1 |
-| Two PCs | Human | Check the guest view for jumps. Capture F8 on both PCs. Batch the session; record separate verdicts. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
+| Two PCs | Human | Swap hosts and capture F8 on both PCs. Record guest motion and collision feedback separately. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
 | Launch day | Defer until five people join | Fifth player enters another room | SHARD-PT-2 |
 
 - Geometry and unit coverage supplement the driving-camera checks; they do not replace visual judgment.

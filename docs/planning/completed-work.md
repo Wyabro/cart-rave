@@ -6,7 +6,7 @@
 
 ## December 29 local review
 
-Wyatt returned 13 passes and one request for changes from the local review at `.diag-captures/drain29/.diag-captures/report/Review.html`. The clips used staged Solo starts and scripted inputs. The touch clip used a landscape preview.
+Wyatt passed all 14 local checks. The first review at `.diag-captures/drain29/.diag-captures/report/Review.html` had 13 passes and one request for changes. The clips used staged Solo starts and scripted inputs. The touch clip used a landscape preview.
 
 | Card | Wyatt’s verdict | Scope |
 |---|---|---|
@@ -22,9 +22,10 @@ Wyatt returned 13 passes and one request for changes from the local review at `.
 | SLICKROCK-WALLS-PT-1 | Pass | Ledges at both river openings |
 | SLICKROCK-LIGHT-PT-1 | Pass | Peak contrast, cloud edges and cart visibility |
 | SLICKROCK-ART-PT-1 | Pass | West highline, pale ledges and jeeps |
+| SLICKROCK-FACES-PT-1 | Pass | Revised joins between the four sandstone fins and the rock on Red Rock Rim |
 | SLICKROCK-SPINDRIFT-PT-1 | Pass | Dust in the turn and after stopping |
 
-**Still open** · [SLICKROCK-FACES-PT-1](BACKLOG.md#playtest-owed) received **Needs work**. Wyatt asked to “Blend the bases into the rock”. The revised fins share the rock surface and retain their upper shapes. Wyatt’s recheck is pending.
+**SLICKROCK-FACES-PT-1** · Wyatt initially marked the fin bases **Needs work** and asked to “Blend the bases into the rock”. The four fins now share a continuous surface with the rock. Their upper shapes stayed the same. Wyatt passed the revision in `3df1fc1a` after the comparison at `.diag-captures/fins29/.diag-captures/Review.html`.
 
 The Night Shift verdict covers the local review. The timed probe earned two points in fixed steps. Four recorded real-time player hits missed the blast. The review establishes no guarantee of scoring on every contact.
 

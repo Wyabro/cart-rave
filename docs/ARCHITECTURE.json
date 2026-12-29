@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T13:51:51.137Z",
-    "commit": "c193965a"
+    "at": "2026-12-29T14:02:19.194Z",
+    "commit": "359a381c"
   },
-  "source_digest": "7a514004",
+  "source_digest": "3ac44664",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1220,9 +1220,9 @@
         "state": "waiting"
       },
       {
-        "id": "SLICKROCK-FACES-PT-1",
+        "id": "NET-LAG-1",
         "what": "Red Rock Rim",
-        "status": "Wyatt to recheck the four revised fin bases. The other 13 [local checks](planning/completed-work.md#december-29-local-review) passed.",
+        "status": "Reproduce the frozen host’s movement in the guest view under load. The isolated repeat showed no movement.",
         "state": "waiting"
       },
       {
@@ -1277,16 +1277,10 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 2,
+          "High": 1,
           "Low": 2
         },
         "rows": [
-          {
-            "pri": "High",
-            "item": "SLICKROCK-FACES-PT-1 — Sandstone fin bases",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Check the four sandstone bases after the blend.** December 29 local review · Needs work. Revised bases ready for review. The upper shapes are unchanged.<br>1. Face southwest on Red Rock Rim. Look where each of the four fins meets the sunlit rock.<br>2. Move along the rim. Check that the stone slopes into the base without gaps or a hard dark line.",
-            "ship1": null
-          },
           {
             "pri": "High",
             "item": "NET-LAG-PT-2 — non-host stays visually stable `[2pc]`",

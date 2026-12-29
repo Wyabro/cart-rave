@@ -106,7 +106,7 @@ Live checks are in [BACKLOG.md](planning/BACKLOG.md). See [completed work](plann
 | NET-LAG-PT-2 | Friends guest motion | Two PCs, swap hosts and capture F8 on both. |
 | SNAP-FINITE-PT-1 | Guest impacts | During the same session, check impact sound and debris. |
 | WARM-SOLO-1 | Solo countdown | Needs a new weak-GPU capture. |
-| SLICKROCK-FACES-PT-1 | Red Rock Rim | Wyatt to recheck the four revised fin bases. The other 13 [local checks](planning/completed-work.md#december-29-local-review) passed. |
+| NET-LAG-1 | Red Rock Rim | Reproduce the frozen host’s movement in the guest view under load. The isolated repeat showed no movement. |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
