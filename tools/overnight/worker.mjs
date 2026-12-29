@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { preview } from "vite";
 import { resolve } from "node:path";
 import { writeFile } from "node:fs/promises";
+import { localCapture } from "./shared.mjs";
 import { campaign, match, friends, performanceRun, visual } from "./workloads.mjs";
 
 const [root, dir, job] = process.argv.slice(2);
@@ -16,11 +17,26 @@ let browser, server;
 const check = () => {
   if (errors.length) throw Error(errors.slice(0, 3).join(" | "));
 };
+let captureId = 0;
 async function open(name) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, acceptDownloads: false });
   const page = await ctx.newPage();
   pages.push(page);
   await page.route("**/api/playing*", (r) => r.fulfill({ json: { n: 0 } }));
+  await page.route(server.resolvedUrls.local[0] + "api/captures", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const id = ++captureId;
+    try {
+      const capture = localCapture(route.request().postDataJSON(), id);
+      await writeFile(file(capture.name), capture.json);
+      log(name + " saved " + capture.name);
+      if (capture.kind === "error" || capture.kind === "assert") errors.push(capture.name);
+      await route.fulfill({ json: { ok: true, id } });
+    } catch (e) {
+      errors.push("Capture failed: " + e.message);
+      await route.abort().catch(() => {});
+    }
+  });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   page.on("crash", () => errors.push("Renderer crash"));

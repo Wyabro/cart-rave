@@ -1,3 +1,15 @@
+import { gunzipSync } from "node:zlib";
+
+// The local preview has no capture API. Keep auto-captures in the case
+// directory, with filenames independent of user-supplied labels.
+export function localCapture({ label, encoding, body }, id) {
+  const kind = /^auto-(net|assert|error)-/.exec(label)?.[1] ?? "manual";
+  const json = encoding === "gzip-base64" ? gunzipSync(Buffer.from(body, "base64")).toString() : body;
+  const bundle = JSON.parse(json);
+  if (!bundle || typeof bundle !== "object") throw Error("Invalid capture bundle");
+  return { kind, name: "capture-" + kind + "-" + id + ".json", json };
+}
+
 export async function running(page, earlySkip = false) {
   await page.waitForFunction(
     (early) => {

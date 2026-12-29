@@ -516,8 +516,8 @@ export const CONFIG = {
       // * v3 lerp without a new key. Do not read these in frameVisuals.
       displayPosRate: 14,
       displayRotRate: 12,
-      // * Hard visual teleport when display lags body by more than this (m), or a single
-      // * reconcile correction exceeds it. Accumulated debt is clamped (not zeroed).
+      // * Large correction threshold (m). Fresh launches or queued host updates can cover it
+      // * during replay. Other corrections this large reset the display immediately.
       maxCorrectionM: 6.0,
       // * NET-PERF-1 (run-7): max Rapier fixed-steps per host snapshot on the non-host.
       // * After the body hard-snaps to host truth, only the oldest N unacked inputs are

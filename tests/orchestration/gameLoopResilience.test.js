@@ -464,6 +464,121 @@ describe("non-host reconcile trace", () => {
     resetReconciliationState();
   });
 
+  it.each([
+    { context: "live hit", smooth: true },
+    { context: "diagnostics off", diag: false, smooth: true },
+    { context: "two hits 50 ms apart", doubleHit: true, gap: 25, smooth: true },
+    { context: "opposite velocity", lv: [18.2, -1.4, -59.9], smooth: false },
+    { context: "sideways velocity", lv: [80, 0, 0], smooth: false },
+    { context: "insufficient travel", lv: [18.2, -1.4, 40], smooth: false },
+    { context: "stale snapshot", gap: 220, smooth: false },
+  ])("smooths only a fresh launch supported by replay travel ($context)", ({
+    diag = true, doubleHit = false, lv = [18.2, -1.4, 59.9], gap = 31, smooth,
+  }) => {
+    resetReconciliationState();
+    window.__ccDiagActive = diag;
+    // Reproduced on Sundial at 50 ms each way. The guest was still going
+    // backwards when the authoritative hit arrived with nine inputs pending.
+    // At 100 ms each way the double hit moved the cart 6.52 m. Only 4.53 m
+    // of that movement was replay, even with the full 12-step budget.
+    const start = doubleHit ? { x: .967, y: 2.36, z: -1.567 } : { x: -5, y: 1.8, z: -3.4 };
+    const host = doubleHit ? { x: .387, y: 3.094, z: .483 } : { x: -1.5, y: 2, z: 2.8 };
+    const corrected = doubleHit ? { x: 1.425, y: 3.154, z: 4.888 } : { x: .7, y: 1.5, z: 10.3 };
+    let p = start;
+    const cart = {
+      body: { translation: () => p, rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) },
+      prevPosition: { ...p }, prevRotation: { x: 0, y: 0, z: 0, w: 1 },
+    };
+    const snap = { seq: 1, carts: [{
+      p: [host.x, host.y, host.z], lv: doubleHit ? [-6.585, .995, 24.924] : lv, ackSeq: 1,
+    }] };
+    const pending = Array.from({ length: doubleHit ? 15 : 9 }, (_, i) => ({ seq: 2 + i, tClient: i * 16, input: {} }));
+    const note = vi.fn();
+    const replay = vi.fn(() => { p = corrected; });
+    const deps = {
+      getNetSlots: () => [{ kind: "human" }], getLocalSlotIndex: () => 0, getLocalCart: () => cart,
+      isHost: () => false, shouldUseClientPrediction: () => true, getHostMigrationFreezeUntilMs: () => 0,
+      updateRemoteCartNetTargets() {}, syncRemoteCartBodiesForPrediction() {}, prunePendingInputs() {},
+      getRoundState: () => ({ phase: "running" }), getLatestSnap: () => snap,
+      applySnapshotToCartBody: () => { p = host; },
+      getPendingInputs: () => pending, getAllCartsRef: () => [cart], getSimulationCallbacks: () => ({}),
+      runFixedPhysicsStep: replay,
+      CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 2, net: { prediction: { reconcileReplayMaxSteps: 12, maxCorrectionM: 6 } } },
+      netcode: { getSnapshotSilenceMs: () => 0, getLastSnapshotArrivalGapMs: () => gap, noteReconcileError: note },
+    };
+    const state = createGameLoopState();
+    runPhysicsStep(state, deps, { now: 1000, dt: .007 });
+    expect(replay).toHaveBeenCalledTimes(doubleHit ? 12 : 9);
+    expect(p).toEqual(corrected);
+    expect(note.mock.calls[0][0]).toBeGreaterThan(doubleHit ? 6.5 : 14);
+    expect(note.mock.calls[0][1]).toBe(true);
+    if (!smooth) {
+      expect(cart._reconcileVisOffset).toMatchObject({ x: 0, y: 0, z: 0, catchupLeft: 0 });
+      expect(note.mock.calls[0][2].launchCatchupMs).toBeUndefined();
+      return;
+    }
+    expect(p.z + cart._reconcileVisOffset.z).toBeCloseTo(start.z);
+    expect(p.x + cart._reconcileVisOffset.x).toBeCloseTo(start.x);
+    if (diag) expect(note.mock.calls[0][2].launchCatchupMs).toBeGreaterThan(0);
+
+    // A fresh ordinary snapshot during catch-up must not re-clamp to 6 m.
+    snap.seq++;
+    runPhysicsStep(state, deps, { now: 1007, dt: .007 });
+    expect(p.z + cart._reconcileVisOffset.z).toBeCloseTo(start.z);
+    // A long gap still resets the visual and skips prediction.
+    deps.netcode.getLastSnapshotArrivalGapMs = () => 700;
+    snap.seq++;
+    runPhysicsStep(state, deps, { now: 1014, dt: .001 });
+    expect(cart._reconcileVisOffset.z).toBe(0);
+    expect(cart._reconcileVisOffset.catchupLeft).toBe(0);
+  });
+
+  it.each([
+    { label: "queued updates", seq: 591, gap: 39, smooth: true },
+    { label: "single update", seq: 576, gap: 39, smooth: false },
+    { label: "new input acknowledgement", seq: 591, gap: 39, ackSeq: 816, smooth: true },
+    { label: "reverse travel", seq: 591, gap: 39, velocity: 12.866, smooth: false },
+    { label: "mostly sideways travel", seq: 591, gap: 39, lateral: 50, smooth: false },
+    { label: "stale updates", seq: 591, gap: 220, smooth: false },
+    { label: "new epoch", seq: 591, gap: 39, reset: true, smooth: false },
+  ])("uses confirmed host travel down the Sundial ramp ($label)", ({
+    seq, gap, reset, smooth, ackSeq = 815, velocity = -12.866, lateral = 0,
+  }) => {
+    resetReconciliationState();
+    window.__ccDiagActive = true;
+    let p = { x: 0, y: 3.2, z: 25.8 };
+    const cart = {
+      body: { translation: () => p, rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) },
+      prevPosition: { ...p }, prevRotation: { x: 0, y: 0, z: 0, w: 1 },
+    };
+    // The host advanced 16 snapshots in 20 ms of guest time with the same
+    // input acknowledgement. The cart slowed as it landed on the deck.
+    let snap = { seq: 575, carts: [{ p: [0, 3, 25.4], lv: [0, -8, -23], ackSeq: 815 }] };
+    const pending = Array.from({ length: 10 }, (_, i) => ({ seq: 816 + i, tClient: i * 16, input: {} }));
+    const note = vi.fn();
+    const deps = {
+      getNetSlots: () => [{ kind: "human" }], getLocalSlotIndex: () => 0, getLocalCart: () => cart,
+      isHost: () => false, shouldUseClientPrediction: () => true, getHostMigrationFreezeUntilMs: () => 0,
+      updateRemoteCartNetTargets() {}, syncRemoteCartBodiesForPrediction() {}, prunePendingInputs() {},
+      getRoundState: () => ({ phase: "running" }), getLatestSnap: () => snap,
+      applySnapshotToCartBody: () => { const [x, y, z] = snap.carts[0].p; p = { x, y, z }; },
+      getPendingInputs: () => pending, getAllCartsRef: () => [cart], getSimulationCallbacks: () => ({}),
+      runFixedPhysicsStep: () => { p = snap.seq === 575 ? { x: 0, y: 1.6, z: 21.9 } : { x: 0, y: .375, z: 10.27 }; },
+      CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 2, net: { prediction: { maxCorrectionM: 6, reconcileReplayMaxSteps: 12 } } },
+      netcode: { getSnapshotSilenceMs: () => 0, getLastSnapshotArrivalGapMs: () => snap.seq === 575 ? 27 : gap, noteReconcileError: note },
+    };
+    const state = createGameLoopState();
+    runPhysicsStep(state, deps, { now: 1000, dt: .007 });
+    if (reset) resetReconciliationState();
+    p = { x: 0, y: 1.41, z: 21.275 };
+    const displayed = p.z + cart._reconcileVisOffset.z;
+    snap = { seq, carts: [{ p: [0, .375, 14.48], lv: [lateral, 0, velocity], ackSeq }] };
+    runPhysicsStep(state, deps, { now: 1020, dt: .007 });
+    expect(p.z).toBe(10.27);
+    expect(p.z + cart._reconcileVisOffset.z).toBeCloseTo(smooth ? displayed : p.z);
+    expect(Boolean(note.mock.calls[1][2].burstCatchupMs)).toBe(smooth);
+  });
+
   it("separates the pre-snapshot error from replay movement in a large correction", () => {
     resetReconciliationState();
     window.__ccDiagActive = true;

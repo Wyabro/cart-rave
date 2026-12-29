@@ -24,7 +24,7 @@ export const phases = [
   {
     name: "Gameplay and balance",
     minutes: 180,
-    jobs: matrix.map((s) => ({ kind: "balance", ...s, pattern: "standard" })),
+    jobs: matrix.map((s) => ({ kind: "balance", ...s, pattern: "adaptive" })),
   },
   {
     name: "Physics stress",
@@ -60,7 +60,7 @@ export const smoke = [
     kind: "balance",
     ...pair,
     quick: 7,
-    pattern: "standard",
+    pattern: "adaptive",
   })),
   { kind: "stress", ...hard("rooftop"), pattern: "hop", quick: 9 },
   { kind: "performance", ...hard("classicRecord"), cycles: 3, quick: 1 },

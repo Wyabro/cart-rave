@@ -30,24 +30,85 @@ async function checkRound(page, spec) {
 
 async function frames(page) {
   await page.evaluate(() => {
-    const state = (window.nightFrames = { gaps: [] });
+    const start = performance.now();
+    const state = (window.nightFrames = { gaps: [], hitches: [], tasks: [] });
+    // Browser time and game timings answer different questions. A long rAF
+    // interval alone doesn't tell us how long JavaScript ran.
+    const observe = (entries) => {
+      for (const e of entries)
+        state.tasks.push({
+          type: e.entryType,
+          start: e.startTime,
+          duration: e.duration,
+          scripts: e.scripts?.map((s) => ({
+            duration: s.duration,
+            location: s.sourceURL?.split("/").pop(),
+            fn: s.sourceFunctionName,
+            offset: s.sourceCharPosition,
+            layout: s.forcedStyleAndLayoutDuration,
+          })),
+        });
+    };
+    const observer = new PerformanceObserver((list) => observe(list.getEntries()));
+    for (const type of ["longtask", "long-animation-frame"])
+      if (PerformanceObserver.supportedEntryTypes.includes(type)) observer.observe({ type });
+    state.stop = () => {
+      observe(observer.takeRecords());
+      observer.disconnect();
+    };
+    const keys = ["simMs", "visMs", "visRenderMs", "visHudMs", "visFxMs", "visSyncMs"];
+    const totals = {},
+      prev = {};
     let last;
     function tick(t) {
       if (window.nightFrames !== state) return;
-      if (last != null && t > last) state.gaps.push(t - last);
+      const dt = t - last;
+      if (dt > 0) state.gaps.push(dt);
+      const hit = dt >= 100;
+      const before = hit && { ...prev };
+      for (const key of keys) {
+        const value = window.__ccLoopDbg?.[key] ?? 0;
+        prev[key] = value - (totals[key] ?? value);
+        totals[key] = value;
+      }
+      if (hit) {
+        const end = performance.now();
+        state.hitches.push({
+          start: last,
+          atEpochMs: performance.timeOrigin + last,
+          end,
+          gapMs: dt,
+          second: (last - start) / 1000,
+          hidden: document.hidden,
+          focused: document.hasFocus(),
+          before,
+          after: { ...prev },
+          events: window.__ccDiag
+            .events()
+            .filter(
+              (e) => e.t >= last - 250 &&
+                (["longframe", "host_send_gap", "snap_gap"].includes(e.type) || e.ch === "ko" || e.ch === "night"),
+            ),
+        });
+      }
       last = t;
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
   });
 }
-async function collect(page) {
-  const { gaps, resources } = await page.evaluate(() => {
-    const { gaps } = window.nightFrames;
+async function collect(page, file, cycle) {
+  const { gaps, resources, hitches } = await page.evaluate(() => {
+    const { gaps, hitches, tasks, stop } = window.nightFrames;
+    stop();
     window.nightFrames = null;
-    return { gaps, resources: window.__ccDiag.snapshot("resources") };
+    for (const h of hitches)
+      h.tasks = tasks.filter((e) => e.start + e.duration >= h.start && e.start <= h.end);
+    return { gaps, hitches, resources: window.__ccDiag.snapshot("resources") };
   });
-  return { ...frameStats(gaps), ...resources };
+  const trace = hitches.length ? "frames-" + cycle + ".json" : null;
+  if (trace) await writeFile(file(trace), JSON.stringify(hitches, null, 2));
+  return { ...frameStats(gaps), ...resources, trace, gaps100: hitches.length };
 }
 
 function drive(page, pattern) {
@@ -71,6 +132,11 @@ export async function match({ page, spec, log, file, check }) {
   await running(page);
   const local = await checkRound(page, spec);
   await page.evaluate(installMotion);
+  const adaptive = spec.kind === "balance" && spec.pattern === "adaptive";
+  if (adaptive)
+    await page.evaluate(() => {
+      window.__nightDriver = { next: 0, decisions: 0 };
+    });
   const initial = await page.evaluate(() => ({ t: performance.now(), seq: window.__ccDiag.tail }));
   const data = tracker(initial.t, local);
   const input = drive(page, spec.pattern);
@@ -113,13 +179,17 @@ export async function match({ page, spec, log, file, check }) {
       await finish(page);
       forced = true;
     }
-    if (!forced) await input(seconds);
+    if (!forced && !adaptive) await input(seconds);
     await page.waitForTimeout(spec.kind === "stress" ? 75 : 200);
   }
   await input(-1);
   const { round, score } = await page.evaluate(info);
   const { events, ...row } = data.finish();
-  const perf = await collect(page);
+  if (adaptive) {
+    row.driverDecisions = await page.evaluate(() => window.__nightDriver.decisions);
+    assert(row.driverDecisions > 0, "Adaptive driver did not run");
+  }
+  const perf = await collect(page, file, 1);
   await writeFile(file("events.json"), JSON.stringify(events));
   assert(
     row.slots.every((a) => a.samples > 0 && a.steps > 0),
@@ -149,7 +219,7 @@ export async function visual({ page, spec, file }) {
   return { ...diff, reference: !!base, changedFrame: !!base && (diff.mean >= 15 || diff.changed >= 0.12) };
 }
 
-export async function performanceRun({ page, spec, emit, check }) {
+export async function performanceRun({ page, spec, emit, check, file }) {
   const cdp = await page.context().newCDPSession(page);
   const series = [];
   for (let i = 0; i < spec.cycles; i++) {
@@ -166,7 +236,7 @@ export async function performanceRun({ page, spec, emit, check }) {
       check();
     }
     await input(-1);
-    const perf = await collect(page);
+    const perf = await collect(page, file, i + 1);
     await finish(page);
     await page.waitForFunction(() => window.__ccDiag.snapshot("round").phase === "podium");
     await page.waitForTimeout(1250);
@@ -292,7 +362,7 @@ export async function campaign({ page, spec, emit, check }) {
   }
   return {};
 }
-export async function friends({ page, open, url, spec, check, emit }) {
+export async function friends({ page, open, url, spec, check, emit, file }) {
   const guest = await open("Guest");
   for (const p of [page, guest])
     await p.addInitScript((ms) => {
@@ -316,12 +386,32 @@ export async function friends({ page, open, url, spec, check, emit }) {
   try {
     await session.beginRound();
     const clients = [page, guest];
+    await Promise.all(clients.map(frames));
+    await guest.evaluate(() => {
+      let previous;
+      window.nightDisplay = [];
+      window.__nightPose = (cart) => {
+        const { x, y, z } = cart._displayPos;
+        const at = Date.now();
+        const dead = !!(cart._shatterState || cart.respawnAtMs || cart.isSuddenDeathSpectator);
+        if (previous && !dead && !previous.dead) {
+          const meters = Math.hypot(x - previous.x, y - previous.y, z - previous.z);
+          window.nightDisplay.push({ at, ms: at - previous.at, meters });
+        }
+        previous = { at, x, y, z, dead };
+      };
+    });
+    const traces = new Map(),
+      hostEvents = new Map(),
+      display = [];
     const read = () =>
       Promise.all(
         clients.map((p) =>
           p.evaluate(() => {
             const s = window.__ccTest.getState(),
               d = window.__ccDiag;
+            const events = s.isHost ? d.events(window.nightCursor ?? d.tail) : [];
+            window.nightCursor = d.tail;
             return {
               ack: s.ackForSelf,
               slot: s.localSlotIndex,
@@ -331,12 +421,17 @@ export async function friends({ page, open, url, spec, check, emit }) {
               level: d.snapshot("round").levelId,
               score: d.snapshot("score").scores,
               flow: s.flow,
+              events: events
+                .filter((e) => e.ch === "ko" || (e.ch === "night" && e.type === "hit"))
+                .map((e) => ({ ...e, at: performance.timeOrigin + e.t })),
+              display: window.nightDisplay?.splice(0) ?? [],
             };
           }),
         ),
       );
     const [host, start] = await read();
     const { slot } = start;
+    const firstSnap = start.flow.reconcileTrace.at(-1)?.snapSeq ?? -1;
     const origin = host.carts.find((c) => c.slot === slot);
     assert.equal(host.level, start.level);
     const driveHost = drive(page, "standard"),
@@ -349,12 +444,20 @@ export async function friends({ page, open, url, spec, check, emit }) {
       await guest.waitForTimeout(500);
       check();
       const [a, b] = await read();
+      for (const hit of a.events) if (hit.victim === slot) hostEvents.set(hit.seq, hit);
+      for (const trace of b.flow.reconcileTrace)
+        if (trace.snapSeq > firstSnap) traces.set(trace.snapSeq, trace);
+      display.push(...b.display);
       const remote = a.carts.find((c) => c.slot === slot);
       if (remote) moved = Math.max(moved, Math.hypot(remote.x - origin.x, remote.z - origin.z));
       if (Object.keys(a.score).some((k) => a.score[k] !== b.score[k])) scoreDisagreements++;
       latest = b;
     }
     await Promise.all([driveHost(-1), driveGuest(-1)]);
+    const [hostFrames, guestFrames] = await Promise.all([
+      collect(page, file, "host"),
+      collect(guest, file, "guest"),
+    ]);
     const { guest: seats } = await session.endRound();
     const {
       inputAck,
@@ -365,8 +468,23 @@ export async function friends({ page, open, url, spec, check, emit }) {
       reconcileTeleports,
       transport,
     } = latest.flow;
+    assert(display.length, "Missing guest display samples");
+    const corrections = [...traces.values()]
+      .filter((t) => t.teleported)
+      .map((t) => {
+        const frames = display.filter((f) => f.at >= t.atEpochMs && f.at < t.atEpochMs + 175);
+        const nearby = [...hostEvents.values()].filter((e) => Math.abs(e.at - t.atEpochMs) <= 500);
+        return { ...t, frames, nearby };
+      });
+    const largeDisplaySteps = display.filter((f) => f.meters >= 6);
+    await writeFile(
+      file("corrections.json"),
+      JSON.stringify({ slot, corrections, largeDisplaySteps, traces: [...traces.values()] }, null, 2),
+    );
     const metrics = {
       arena: host.level,
+      hostFrames,
+      guestFrames,
       delay: spec.delay,
       actualDelay: latest.delay.n ? latest.delay.total / latest.delay.n : 0,
       snapshots: seats.lastSnap - seats.firstSnap,
@@ -378,6 +496,10 @@ export async function friends({ page, open, url, spec, check, emit }) {
       snapGapsOver100,
       reconcileErrMaxM,
       reconcileTeleports,
+      launchCatchups: corrections.filter((t) => t.launchCatchupMs).length,
+      burstCatchups: corrections.filter((t) => t.burstCatchupMs).length,
+      maxDisplayStepM: display.reduce((max, f) => Math.max(max, f.meters), 0),
+      untraced: Math.max(0, reconcileTeleports - corrections.length),
       scoreDisagreements,
     };
     emit(metrics);

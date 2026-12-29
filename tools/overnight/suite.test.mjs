@@ -2,9 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { gzipSync } from "node:zlib";
+import { localCapture } from "./shared.mjs";
 import { arenas, difficulties, idOf, matrix, schedule, smoke } from "./plan.mjs";
 import { compare, dashboard } from "./report.mjs";
 import { tracker, frameStats, installMotion } from "./metrics.mjs";
+
+test("preserve compressed and plain local diagnostic captures without accepting paths from the label", () => {
+  const json = JSON.stringify({ events: [{ type: "host_send_gap", gapMs: 1341 }] });
+  const body = gzipSync(json).toString("base64");
+  assert.deepEqual(localCapture({ label: "auto-net-../host", encoding: "gzip-base64", body }, 3), {
+    kind: "net", name: "capture-net-3.json", json,
+  });
+  assert.equal(localCapture({ label: "auto-assert-podium", body: json }, 4).kind, "assert");
+  assert.throws(() => localCapture({ body: "invalid" }, 5));
+});
 
 test("eight hour deadlines and complete supported Solo combinations", () => {
   const p = schedule("full", 480);
@@ -42,6 +54,8 @@ test("launcher durations keep all six workloads and rotate stress inputs early",
     );
     assert.equal(new Set(plan[1].jobs.map(idOf)).size, arenas.length * 3);
     assert.equal(plan[3].jobs[1].earlySkip, true);
+    assert.ok(plan[0].jobs.every((j) => j.pattern === "adaptive"));
+    assert.ok(plan[1].jobs.every((j) => j.pattern !== "adaptive"));
   }
 });
 
@@ -184,6 +198,42 @@ test("report is standalone, escapes text and renders empty, failed and successfu
   assert.match(nodes.triage.innerHTML, /&lt;\/script&gt;/);
   assert.match(nodes.perf.innerHTML, /100.0/);
   assert.match(nodes.cases.innerHTML, /0001-performance/);
+  const slow = sample(76, 30);
+  Object.assign(slow.samples[0].perf, { worst: 141, gaps100: 1, trace: "frames-1.json" });
+  const room = {
+    ...sample(0, 0),
+    folder: "0002-friends",
+    spec: { kind: "friends", delay: 50 },
+    samples: [
+      {
+        arena: "zanzibar",
+        delay: 50,
+        reconcileTeleports: 2,
+        launchCatchups: 2,
+        maxDisplayStepM: 1.42,
+        untraced: 0,
+      },
+    ],
+  };
+  draw([slow, room]);
+  assert.match(nodes.perf.innerHTML, /0001-performance\/frames-1.json/);
+  assert.match(nodes.network.innerHTML, /0002-friends\/corrections.json/);
+  assert.match(nodes.network.innerHTML, /1.42/);
+  assert.match(nodes.triage.innerHTML, /Frame gap/);
+  assert.doesNotMatch(nodes.triage.innerHTML, /Guest correction/);
+  room.samples[0].launchCatchups = 1;
+  draw([room]);
+  assert.match(nodes.triage.innerHTML, /Guest correction/);
+  room.samples[0].burstCatchups = 1;
+  draw([room]);
+  assert.doesNotMatch(nodes.triage.innerHTML, /Guest correction/);
+  room.samples[0].maxDisplayStepM = 7.25;
+  room.samples[0].hostFrames = { trace: "frames-host.json", worst: 1341 };
+  room.files.push("capture-net-3.json");
+  draw([room]);
+  assert.match(nodes.triage.innerHTML, /7.25 m largest display step/);
+  assert.match(nodes.triage.innerHTML, /0002-friends\/capture-net-3.json/);
+  assert.match(nodes.network.innerHTML, /0002-friends\/frames-host.json/);
 });
 test("QA build is separate and leaves existing output directories intact", () => {
   const plugin = readFileSync(new URL("./build.mjs", import.meta.url), "utf8");

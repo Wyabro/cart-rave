@@ -31,7 +31,15 @@ export async function buildNight(outDir) {
       globalThis.__nightCup={getCupScreenModel,launchBoss,recordBossCheckpoint,
         recordBossResult,leaveCupMatch,finishCupLate,openNextChapter,finishCupAftermath,campaignSaveInfo};
     `,
+    "frameVisuals.js": (code) => after(code, "cart._displayReady = true;", "globalThis.__nightPose?.(cart);"),
     "simulation.js": (code) => {
+      code =
+        'import { driveBalance } from "../tools/overnight/driver.mjs";\n' +
+        after(
+          code,
+          "readBodyStateIntoScratch(localCart);",
+          "if (isHost && canDrive && !localInputOverride && globalThis.__nightDriver) axis = driveBalance(now, localCart, allCarts, globalThis.__nightDriver);",
+        );
       code = after(
         code,
         "cart.body.applyImpulse(_pendingRamStepImpulse, true);",

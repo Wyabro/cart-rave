@@ -47,9 +47,15 @@ const _reconRotationDelta = new Quaternion();
 const _reconPreviousRotation = new Quaternion();
 
 
+function resetVisualCorrection(off) {
+  off.x = 0; off.y = 0; off.z = 0; off.yaw = 0;
+  off.catchupLeft = 0;
+  off.hostX = null;
+}
+
 function clearReconcileVisOffset(cart) {
   const off = cart?._reconcileVisOffset;
-  if (off) { off.x = 0; off.y = 0; off.z = 0; off.yaw = 0; }
+  if (off) resetVisualCorrection(off);
   // * NH-SMOOTH v3: force display pose re-seed from the next body pose (respawn / death).
   if (cart) cart._displayReady = false;
 }
@@ -92,7 +98,7 @@ function rebasePhysicsPrevAfterReconcile(cart) {
 }
 
 /** Folds the post-correction pose delta into the cart's visual offset (see block comment). */
-function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError, traceContext = null) {
+function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError, traceContext = null, host = null, replaySec = 0, stride = 0) {
   const t = cart?.body?.translation?.();
   const r = cart?.body?.rotation?.();
   if (!t || !r || !pcfg) return;
@@ -120,25 +126,54 @@ function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError, traceConte
   }
   const off = cart._reconcileVisOffset || (cart._reconcileVisOffset = { x: 0, y: 0, z: 0, yaw: 0 });
   if (errM >= maxM) {
-    // * Teleport-scale correction (respawn, hard desync): snap the visual too.
-    off.x = 0; off.y = 0; off.z = 0; off.yaw = 0;
-    noteReconcileError?.(errM, true, trace);
-    return;
+    // The host may have already moved the cart before replay starts. Count
+    // only travel along the correction, so a fast sideways cart can't hide a
+    // desync. It must explain at least half the distance and leave less than
+    // one snap's worth of unexplained error.
+    const travelX = (host?.lv?.[0] ?? 0) * replaySec;
+    const travelZ = (host?.lv?.[2] ?? 0) * replaySec;
+    const along = -(dx * travelX + dz * travelZ) / errM;
+    const launch = Number.isFinite(along) && along >= errM * 0.5 && errM - along < maxM;
+    // A burst of queued snapshots can move a cart down a ramp and slow it
+    // before the guest renders again. Use the two confirmed host positions
+    // only for a bounded correction aligned with current motion. Input
+    // acknowledgements can advance during the same burst.
+    let burst = false;
+    if (!launch && stride > 1 && along > 0 && along >= Math.hypot(travelX, travelZ) * 0.5 &&
+        errM <= 2 * maxM && Number.isFinite(off.hostX)) {
+      const advance = -(dx * (host.p[0] - off.hostX) + dz * (host.p[2] - off.hostZ)) / errM;
+      burst = advance >= errM * 0.5 && Math.abs(errM - advance) < maxM;
+      if (trace) trace.hostAdvanceM = advance;
+    }
+    if (!launch && !burst) {
+      resetVisualCorrection(off);
+      noteReconcileError?.(errM, true, trace);
+      return;
+    }
+    off.catchupLeft = burst ? 0.15 : Math.min(0.15, replaySec);
+    off.catchupLimit = errM + maxM;
+    if (trace) trace[burst ? "burstCatchupMs" : "launchCatchupMs"] = Math.round(off.catchupLeft * 1000);
   }
+  // Decoded snapshots are pooled, so retain only the needed scalars.
+  off.hostX = replaySec > 0 ? host.p[0] : null;
+  off.hostZ = host?.p[2];
   // Preserve continuity across the complete correction. A per-snapshot add cap
   // exposes the rest as an immediate jump, even for an ordinary sub-metre error.
   off.x += dx;
   off.y += dy;
   off.z += dz;
   const debt = Math.hypot(off.x, off.y, off.z);
-  if (debt > maxM && debt > 1e-8) {
-    const s = maxM / debt;
+  // Further snapshots during the same catch-up must not snap back to the
+  // normal clamp. Still bound any new error they can introduce.
+  const limit = off.catchupLeft ? off.catchupLimit : maxM;
+  if (debt > limit && debt > 1e-8) {
+    const s = limit / debt;
     off.x *= s;
     off.y *= s;
     off.z *= s;
   }
   off.yaw = wrapAngleRad(off.yaw + wrapAngleRad(_reconPre.yaw - headingYawFromQuat(r)));
-  noteReconcileError?.(errM, false, trace);
+  noteReconcileError?.(errM, errM >= maxM, trace);
 }
 
 /**
@@ -470,6 +505,7 @@ export function runPhysicsStep(loopState, deps, context) {
       // 4. Reconciliation: client-side rewind and replay prediction.
       const latestSnap = deps.getLatestSnap ? deps.getLatestSnap() : null;
       if (latestSnap && latestSnap.seq > lastReconciledSnapSeq) {
+        const snapshotStride = lastReconciledSnapSeq < 0 ? 0 : latestSnap.seq - lastReconciledSnapSeq;
         lastReconciledSnapSeq = latestSnap.seq;
         const cartSnap = (latestSnap.carts && localSlotIndex >= 0) ? latestSnap.carts[localSlotIndex] : null;
         // * Null-guard: cold join / teardown can leave slot index set while getLocalCart()
@@ -573,6 +609,7 @@ export function runPhysicsStep(loopState, deps, context) {
               replayedInputs: skipReplay ? 0 : replayInputs.length,
               deferredInputs: replaySelection.deferredCount,
               snapshotGapMs: arrivalGapMs,
+              snapshotStride,
               frameDtMs: Math.round(dt * 1000),
               substeps,
               skipReplay,
@@ -666,6 +703,10 @@ export function runPhysicsStep(loopState, deps, context) {
                   predCfg,
                   deps.netcode?.noteReconcileError,
                   traceContext,
+                  cartSnap,
+                  !holdPrediction && arrivalGapMs < holdGapMs && deps.getRoundState().phase === "running"
+                    ? replayInputs.length * deps.CONFIG.fixedTimeStep : 0,
+                  snapshotStride,
                 );
               }
               if (havePrePose) rebasePhysicsPrevAfterReconcile(localCart);

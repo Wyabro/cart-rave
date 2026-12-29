@@ -80,4 +80,18 @@ describe("NET-LAG-1 frameVisuals wiring", () => {
     expect(cart._displayPos.x).toBe(10);
     expect(cart._displayQuat.angleTo(target)).toBeCloseTo(0);
   });
+
+  it.each([30, 60, 144])("settles a launch offset in real time at %i Hz", hz => {
+    const cart = cartAt(15);
+    cart._reconcileVisOffset = { x: -15, y: 0, z: 0, yaw: 0, catchupLeft: .15 };
+    let x = 0;
+    for (let frame = 0; frame <= Math.ceil(.15 * hz); frame++) {
+      prepareLocalCartDisplayPose(cart, 1, 0, 1 / hz, {});
+      expect(cart._displayPos.x).toBeGreaterThanOrEqual(x);
+      expect(cart._displayPos.x - x).toBeLessThanOrEqual(100 / hz + 1e-6);
+      x = cart._displayPos.x;
+    }
+    expect(x).toBeCloseTo(15);
+    expect(cart._reconcileVisOffset.catchupLeft).toBe(0);
+  });
 });

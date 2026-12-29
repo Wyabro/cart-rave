@@ -3,14 +3,14 @@
 ## Overnight run
 
 1. Double-click [Start.cmd](../../tools/overnight/Start.cmd) in Windows and press **2**, **4**, **6** or **8** for that many hours. From a terminal, use `npm run overnight -- --hours 2`. Plain `npm run overnight` still runs for eight hours. Keep the window open and the computer awake. Codex can be closed.
-2. Leave the checkout unchanged during the run. The browser uses one instrumented production build under `.diag-captures/overnight/<run>/build`. The local Worker and Node replay fixtures load from the checkout. No game files, desktop saves or public rooms are used for writing. This runs locally without an AI service. It uses the CPU, GPU, RAM and disk.
+2. Leave the checkout unchanged during the run. The browser uses one instrumented production build under `.diag-captures/overnight/<run>/build`. The local Worker and Node replay fixtures load from the checkout. Running QA or rebuilding `dist` can reload the Worker and interrupt Friends. No game files, desktop saves or public rooms are used for writing. This runs locally without an AI service. It uses the CPU, GPU, RAM and disk.
 3. Open `.diag-captures/overnight/Latest.html` or the printed `Review.html` path. Refresh for progress. Keep the run folder together so links to local evidence work. To end early, create an empty file called `STOP` in the printed run directory. The current case finishes first.
 
 The runner needs installed Chrome and project dependencies. All durations use the same six workloads. An eight-hour run allocates the budgets below. A two-hour run gives each workload a quarter as much time. Short runs cover fewer combinations.
 
 | Eight-hour budget | Workload |
 | --- | --- |
-| 180 min | Full rounds with three bots against the same scripted steering pattern. Cycles through 39 Solo combinations. Classic and Blue Light Special cover six arenas. Checkout Rush uses Cart Rave. Each runs at Easy, Medium and Hard. |
+| 180 min | Full rounds with three bots against an automated driver that follows live objectives and steers around hazards. Cycles through 39 Solo combinations. Classic and Blue Light Special cover six arenas. Checkout Rush uses Cart Rave. Each runs at Easy, Medium and Hard. |
 | 90 min | Full Hard Classic matches with repeated boost and hop, alternating turns or reversals across all six arenas. |
 | 60 min | Five consecutive Play Again cycles per arena with 45 seconds of driving each. Samples animation frames, audio and GPU resource counts, and JS heap after garbage collection. Uses the existing rematch growth check to distinguish sustained increases from one-time warmup. |
 | 60 min | Both chapters on all three difficulties, plus a separate early-skip case. Checks the real menu, arena, rules, forced win, save reload, places, qualification, rewards and Chapter 2 access. Synthetic boss results exercise Phase 2 loss and resume, then victory and stamp grants. This does not test fighting the bosses. |
@@ -31,6 +31,16 @@ Each workload repeats until its time budget expires. The runner finishes the cur
 ### Reading the report
 
 Start with the review queue. Red means an assertion, runtime error, replay mismatch or timeout. A changed screenshot also returns a nonzero exit code. Missing references are marked as capture-only. The runner attempts screenshots on browser failures. A killed or crashed browser may leave only logs. `jobs.jsonl` holds finished cases. Open a case's `stats.json` for all counters, `events.json` for match events or `samples.jsonl` for individual rematches and campaign stages.
+
+**Balance.** The private build uses the game's route planner to steer the local cart through normal controls. The same policy pursues a nearby rival in Classic, holds the live ring in Blue Light and collects and delivers bags in Checkout Rush. It keeps the human slot and can still fall, get hit and lose. The driver's decisions and unassisted falls help check whether a match is useful. Treat its scores as a benchmark for this driver. Human difficulty still needs a playtest. Comparisons separate these matches from older scripted rounds. Stress, performance and Friends keep their repeatable keyboard patterns.
+
+**Friends.** A large correction is a gap of at least 6 m between the guest's predicted and corrected positions after replay. The guest applies host physics immediately and can catch up visually over at most 150 ms. For a fresh launch, travel at the host's velocity during replay must explain at least half the gap in the correction direction and leave under 6 m unexplained. When the guest processes a batch of updates, confirmed host movement can also explain a forward correction up to 12 m. The raw counter still includes both cases.
+
+Inspect `corrections.json` for host velocities, replay counts, nearby host hits and KOs, and displayed movement after each correction. `snapshotStride` measures the change in host sequence number between guest simulation updates. The time gap uses consecutive host timestamps when available. The review queue flags missing traces, large corrections without smoothing and any live display step of at least 6 m. Display steps include driving and depend on frame time. Score mismatch samples count checks during play. The final score and winner must agree.
+
+**Frame timing.** The performance table links `frames-<cycle>.json` for intervals of 100 ms or longer. The review queue highlights the five worst affected samples. Compare the game's CPU counters on both sides of each gap with browser long tasks, focus state and events. The renderer counter times CPU calls. It cannot establish how long the GPU took. A nearby KO or another app using the machine can be a lead. Confirm causes in a repeat run.
+
+The Friends table links host and guest frame peaks to `frames-host.json` and `frames-guest.json` when a gap reaches 100 ms. Compare `atEpochMs` across the two clients and `corrections.json` to align events. The private browser saves automatic diagnostic uploads in the case folder. A host send gap over one second can trigger a `capture-net-*.json` bundle. The review queue links these captures. Captured assertions and game errors still fail the case.
 
 Treat physics flags as leads. The private build measures speed, reversals and horizontal travel at every physics step during balance and stress matches. A jump means a cart moved more than half a metre beyond the distance suggested by its velocity in one step. The report counts fast rams and measured ordinary ram reversals separately. Inspect `events.json` for the applied impulses. A speed above 85 m/s without a matching launch or an unexplained rapid reversal still goes to the review queue. Fan launches and wall contacts can be legitimate.
 

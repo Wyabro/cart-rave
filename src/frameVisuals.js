@@ -113,7 +113,14 @@ export function prepareLocalCartDisplayPose(cart, alpha, visualOffset, dt, predi
     _reconYawQuat.setFromAxisAngle(_yUpAxis, correction.yaw);
     _localDisplayRotation.premultiply(_reconYawQuat);
     // Decay only the correction error. Ordinary driving is never low-pass filtered.
-    const posDecay = Math.exp(-(prediction?.reconcilePosRate ?? 3.2) * dt);
+    let posDecay = Math.exp(-(prediction?.reconcilePosRate ?? 3.2) * dt);
+    // Launches and queued host updates have a short deadline. Consume only the offset
+    // over that interval, so new steering and ordinary motion remain immediate.
+    if (correction.catchupLeft > 0) {
+      const remaining = Math.max(0, correction.catchupLeft - dt);
+      posDecay = remaining / correction.catchupLeft;
+      correction.catchupLeft = remaining;
+    }
     const rotDecay = Math.exp(-(prediction?.reconcileRotRate ?? 2.5) * dt);
     correction.x *= posDecay;
     correction.y *= posDecay;

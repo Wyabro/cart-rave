@@ -461,6 +461,11 @@
           : "Check the case log and last diagnostic events.",
       );
     }
+    for (const j of jobs)
+      for (const file of j.files.filter((f) => /^capture-\w+-\d+\.json$/.test(f)))
+        flag(1, "Diagnostic capture", ref(j) + " " + link(j, file, "Bundle"),
+          file.startsWith("capture-net-") ? "Host updates paused for over a second" : file,
+          "Inspect the recorded events and frame timings around the trigger.");
     for (const j of visual.filter((j) => j.changedFrame))
       flag(
         1,
@@ -472,6 +477,20 @@
     for (const r of meta.comparison)
       for (const w of r.warnings)
         flag(1, w, "Trends", r.id, "Repeat on the same machine with other GPU workloads closed.");
+    for (const j of ok.filter(j => j.spec.kind === "friends")) {
+      const sample = j.samples[0];
+      const smoothed = sample?.launchCatchups + (sample?.burstCatchups ?? 0);
+      if (sample?.untraced || sample?.reconcileTeleports > smoothed || sample?.maxDisplayStepM >= 6)
+        flag(1, "Guest correction", ref(j) + " " + link(j, "corrections.json", "Trace"),
+          sample.reconcileTeleports + " large corrections, " + smoothed +
+            " smoothed, " + sample.untraced + " missing traces, " +
+            n(sample.maxDisplayStepM, 2) + " m largest display step",
+          "Check nearby hits, knockouts, host gaps and displayed movement.");
+    }
+    for (const row of metricRows.filter(r => r.trace).sort((a, b) => b.worst - a.worst).slice(0, 5))
+      flag(2, "Frame gap · " + arena(row.arena), ref(row.j) + " " + link(row.j, row.trace, "Trace"),
+        n(row.worst) + " ms worst · " + row.gaps100 + " gaps of at least 100 ms",
+        "Compare game timings, browser tasks, focus and nearby events. Repeat with other workloads closed.");
     const suspects = new Map();
     for (const i of issues) {
       const key = i.type + " · " + arena(i.j.spec.arena);
@@ -535,8 +554,12 @@
     $("balance").innerHTML =
       title(
         "Difficulty and aggression",
-        "Three bots share one difficulty against a scripted driver. Target share counts samples with a specific opponent. Accuracy counts targeted boosts that hit that opponent within 1.5 s.",
+        "Three bots share one difficulty. The test driver is automated. Target share counts samples with a specific opponent. Accuracy counts targeted boosts that hit that opponent within 1.5 s.",
       ) +
+      (diagnostic.some(j => j.driverDecisions)
+        ? "<p>Adaptive driver · " + sum(diagnostic, "driverDecisions") + " decisions · " +
+          sum(diagnostic.map(j => j.slots[j.local]), "falls") + " unassisted falls</p>"
+        : "") +
       table(
         "Bots|Rounds|Bot team wins|Bot score / cart|Chasing|Targeted driver|Hits on driver|Hits on bots|Boost accuracy|Paused|Slow|Reversing|Stalls",
         ["easy", "medium", "hard"].map((d) => {
@@ -767,7 +790,7 @@
       chart("heap", "Retained JS · MiB", "#ff8597") +
       "</div>" +
       table(
-        "Case|Time|Arena|Cycle|FPS|p95 ms|Worst ms|≥50 ms|Heap MiB|Textures|Geometries|Programs|Sounds",
+        "Case|Time|Arena|Cycle|FPS|p95 ms|Worst ms|≥50 ms|≥100 ms|Heap MiB|Textures|Geometries|Programs|Sounds",
         metricRows.map((s) => [
           ref(s.j),
           time(s.at),
@@ -777,6 +800,7 @@
           n(s.p95),
           n(s.worst),
           s.stutters,
+          s.trace ? link(s.j, s.trace, String(s.gaps100)) : s.gaps100 ?? "—",
           n(s.heap),
           s.textures,
           s.geometries,
@@ -841,13 +865,14 @@
           esc(r.rewards.join(", ")),
         ]),
       );
+    const framePeak = (j, perf) => perf?.trace ? link(j, perf.trace, n(perf.worst)) : n(perf?.worst);
     $("network").innerHTML =
       title(
         "Local Friends",
-        "Host and guest run on this PC. Delay is injected each way. Ack measures active guest input acknowledgement. Checks require movement, new snapshots, identical final scores and a shared winner.",
+        "Delay is added each way on this PC. Large corrections measure guest physics errors of at least 6 m. The next two columns count corrections smoothed after launches and batches of host updates. Display steps include driving. Open the trace to compare them.",
       ) +
       table(
-        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Teleports|Guest travel m|Podium sync",
+        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Large corrections|Launches smoothed|Batches smoothed|Max display step m|Worst host frame ms|Worst guest frame ms|Score mismatch samples|Guest travel m|Podium sync",
         jobs
           .filter((j) => j.spec.kind === "friends")
           .flatMap((j) =>
@@ -862,7 +887,13 @@
               n(r.snapGapMaxMs),
               r.snapGapsOver100,
               n(r.reconcileErrMaxM),
-              r.reconcileTeleports,
+              r.launchCatchups == null ? r.reconcileTeleports : link(j, "corrections.json", String(r.reconcileTeleports)),
+              r.launchCatchups ?? "—",
+              r.burstCatchups ?? "—",
+              n(r.maxDisplayStepM, 2),
+              framePeak(j, r.hostFrames),
+              framePeak(j, r.guestFrames),
+              r.scoreDisagreements,
               n(r.moved),
               j.verifiedSync ? "Verified" : "Unverified",
             ]),
