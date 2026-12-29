@@ -3505,6 +3505,10 @@ export function installCartProgramWarmup(scene, primeLens) {
           customKey,
           mat.map ? "M" : "-",
           mat.normalMap ? "N" : "-",
+          // The handle and wheel share cartWear. Only the wheel samples the
+          // hub mask, so it needs its own program through each respawn.
+          mat.metalnessMap ? "metal" : "-",
+          mat.clearcoatMap ? "coat" : "-",
           mat.emissiveMap ? "E" : "-",
           mat.envMap ? "V" : "-",
           mat.transparent ? "T" : "O",

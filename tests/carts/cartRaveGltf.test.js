@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { Texture, Vector3 } from "three";
+import { Scene, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   createRaveGltfCartInstance,
+  installCartProgramWarmup,
   isRaveGltfSourceReady,
   prefetchRaveGltf,
   prepareRaveGltfCart,
@@ -62,6 +63,21 @@ it("retries only cartrave4 after a failed load and binds the segmented cart", as
     expect(Math.abs(caster.wheelRoll)).toBeGreaterThan(0);
     expect(caster.rollPivot.rotation[caster.wheelRollAxis]).toBeCloseTo(caster.wheelRoll);
   }
+  // Handle and wheel both use cartWear. Only the wheel samples the metal mask.
+  // Keep a material for each program when all four live carts are rebuilt.
+  const scene = new Scene();
+  expect(installCartProgramWarmup(scene)).toBe(true);
+  const anchors = scene.getObjectByName("cartProgramWarmup");
+  const wheel = wheelPivots[0].children[0].material;
+  expect(wheel.metalnessMap).toBeTruthy();
+  const paints = anchors.children.map(node => node.material);
+  expect(paints.some(mat => mat !== wheel && mat.metalnessMap === wheel.metalnessMap
+    && mat.clearcoatMap === wheel.clearcoatMap)).toBe(true);
+  expect(paints.some(mat => mat.type === wheel.type && !mat.metalnessMap
+    && mat.customProgramCacheKey() === wheel.customProgramCacheKey())).toBe(true);
+  expect(installCartProgramWarmup(scene)).toBe(true);
+  expect(scene.children).toEqual([anchors]);
+
   resetRaveGltfCartVisualState(cart);
   expect(casters.every(caster => caster.wheelRoll === 0)).toBe(true);
 });

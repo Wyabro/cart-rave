@@ -780,7 +780,8 @@ export function createLevelOrchestration(deps) {
           axleHeight: CONFIG.cart.size.y / 2 + .05, visualOffset: CONFIG.cart.visualOffset,
         }) : null;
         if (isStale()) return;
-        finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
+        // The first close pass also needs a transparent face shader on WebGL.
+        finishSilhouettes = forPlay ? prepareCartSilhouettes(scene) : null;
         finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
         if (forPlay && deps.getAllCartsRef()?.length) {
           const mode = Netcode.detectGameMode();

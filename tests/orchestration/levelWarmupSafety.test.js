@@ -114,6 +114,7 @@ vi.mock("../../src/camera.js", () => ({
 import { setComposerBypassActive } from "../../src/scene.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { createLevelOrchestration } from "../../src/orchestration/levelOrchestration.js";
+import { prepareCartSilhouettes } from "../../src/effects/cameraView.js";
 import { setContactShadowHazards, wheelSurfaceY } from "../../src/contactShadows.js";
 import * as levels from "../../src/levels/index.js";
 import * as loading from "../../src/ui/loadingScreen.js";
@@ -239,6 +240,19 @@ describe("GFX-LOAD levelOrchestration warm-up safety", () => {
     } finally {
       setSessionQualityTier(null);
     }
+  });
+
+  it("warms the WebGL cart silhouettes only during play entry and removes them after the hidden draw", async () => {
+    const { api, scene, composer } = makeOrchestration();
+    composer.compilePipelines = undefined;
+    composer.isWebGpuPipeline = false;
+    const finish = vi.fn();
+    vi.mocked(prepareCartSilhouettes).mockReturnValueOnce(finish);
+    await api.warmupActiveSceneShaders({ forPlay: false });
+    expect(prepareCartSilhouettes).not.toHaveBeenCalled();
+    await api.warmupActiveSceneShaders({ forPlay: true });
+    expect(prepareCartSilhouettes).toHaveBeenCalledWith(scene);
+    expect(finish).toHaveBeenCalledTimes(1);
   });
 
   it("warms Low directly on the canvas for the first view and the flyover", async () => {
