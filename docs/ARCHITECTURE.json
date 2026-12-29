@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T07:54:35.737Z",
-    "commit": "0f2bab13"
+    "at": "2026-12-29T13:22:44.374Z",
+    "commit": "98e9cc3e"
   },
-  "source_digest": "b7fe6255",
+  "source_digest": "fd905f90",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1220,9 +1220,9 @@
         "state": "waiting"
       },
       {
-        "id": "STORE-SIGN-SIZE-PT-1",
-        "what": "Storerooms",
-        "status": "Wyatt to check signs, dust and floor reflections separately.",
+        "id": "SLICKROCK-FACES-PT-1",
+        "what": "Red Rock Rim",
+        "status": "Wyatt requested a smoother join at the four sandstone bases. The other 13 [local checks](planning/completed-work.md#december-29-local-review) passed.",
         "state": "waiting"
       },
       {
@@ -1277,75 +1277,14 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 11,
-          "High": 4,
+          "High": 2,
           "Low": 2
         },
         "rows": [
           {
-            "pri": "Medium",
-            "item": "PREMIUM-UPGRADE-1 — Boost and impact effects",
-            "notes": "**Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — Check boost streaks, ram sparks and KO bursts.** Local build.<br>1. In Solo, boost and ram bots on Classic and Red Rock Rim.<br>2. Watch the boost trail, spark arcs on impact and bursts on a KO. Check for hitches or black frames.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "PREMIUM-HUD-PT-1 — Landscape touch HUD",
-            "notes": "**Owed: Wyatt playtest — PREMIUM-HUD-PT-1 — Check phone readability during boosts.** Local build.<br>1. Enable Show FPS and play Solo on a landscape phone or an 844×390 touch preview.<br>2. Steer and boost toward a group of carts. Check that the upper-right FPS display stays clear of the controls and the name tags leave a clear view ahead.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-COAST-1 — Sunset station",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-COAST-1 — Sunset station.** Local build.<br>1. In Solo, circle Sundial Station. Check cart and rim visibility toward the sun, cargo pier and city.<br>2. Accelerate off a booth and cross the gap. Check the gap, ramp and edge markings on Low and High.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SLICKROCK-GEOLOGY-PT-1 — Full canyon",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-GEOLOGY-PT-1 — Full canyon.** Local build.<br>1. Circle Red Rock Rim in Solo. Check the cliff layers from the arch to the fins and both river openings.<br>2. Look down from the rim. Check the road, trees and river for buried vehicles or floating rocks.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SLICKROCK-WALLS-PT-1 — Canyon walls",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-WALLS-PT-1 — Canyon walls.** Local build.<br>1. In Solo, drive to each end of Red Rock Rim where the river leaves the canyon.<br>2. Turn along the rim. Check that the ledges overlap naturally and that rock stays clear of the river and road.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SLICKROCK-LIGHT-PT-1 — Desert daylight",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-LIGHT-PT-1 — Desert daylight.** Local build.<br>1. In Solo, face the snowy peaks on Red Rock Rim. Check peak contrast and look for blue glare on the sandstone.<br>2. Drive a full circle. Check cloud edges and cart visibility in sunlight.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SLICKROCK-ART-PT-1 — West canyon",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-ART-PT-1 — West canyon.** Local build.<br>1. In Solo, load Red Rock Rim. Face the highline between the two west ledges.<br>2. Drive along the rim. Check that the cart and rim stay clear against the pale ledges and trees. Check that the jeeps stay on the mesa tops.",
-            "ship1": null
-          },
-          {
             "pri": "High",
             "item": "SLICKROCK-FACES-PT-1 — Sandstone fin bases",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Sandstone fin bases.** Local build.<br>1. In Solo, load Red Rock Rim. Look southwest at the four rock fins.<br>2. Drive along the rim. Check that the fins merge into the spire without gaps or a sharp color change.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SLICKROCK-SPINDRIFT-PT-1 — Cart dust",
-            "notes": "**Owed: Wyatt playtest — SLICKROCK-SPINDRIFT-PT-1 — Cart dust.** Local build.<br>1. Drive across Red Rock Rim and slide through a turn. Check for short dust puffs behind moving carts.<br>2. Stop. Check that the dust clears quickly and no lines extend from the rim.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift banks",
-            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Drive both banks.** Local build.<br>1. Approach slowly from the front, both sides and a corner. Check that you can stop on top without snagging.<br>2. Take a side approach at speed, then boost. Check airtime, camera clearance, landing control and the exposed outer lip.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-CENTER-ROUTE-PT-1 — Night Shift center fan",
-            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-CENTER-ROUTE-PT-1 — Time a fan knockout.** Local build.<br>1. Cross on cyan. Let amber pull you in, then try escaping before red turns white.<br>2. Ram a bot across the grille just before the blast. Check warning visibility, sideways carry, KO credit and whether the open middle gives you enough attack angles.",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Check the four sandstone bases after the blend.** December 29 local review · Needs work. Keep the upper shapes.<br>1. Face southwest on Red Rock Rim. Look where each of the four fins meets the sunlit rock.<br>2. Move along the rim. Check that the stone slopes into the base without gaps or a hard dark line.",
             "ship1": null
           },
           {
@@ -1358,24 +1297,6 @@
             "pri": "Low",
             "item": "SHARD-PT-2 — fifth player joins a separate room",
             "notes": "**Launch-day check.** Wyatt deferred this on 08-05. SHARD-PT-1 passed on production at `9c333d1`. When four players fill a Quickplay room, check that the next player enters another room. Record a failure if the fifth player sees a dead-end connection error. Keep the check open if there are fewer than five players.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-SUCTION-DRIFT-PT-1 — Inward dust",
-            "notes": "**Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — Inward dust.** Local build.<br>1. In Storerooms, approach a void at normal speed.<br>2. Check that dust clearly moves toward the hole before you reach the edge.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STOREROOMS-FLOOR-PT-1 — Wet floor without the sign",
-            "notes": "**Owed: Wyatt playtest — STOREROOMS-FLOOR-PT-1 — Wet floor without the sign.** Local build.<br>1. Drive past the large wet patch in Storerooms. Check that the yellow sign is gone.<br>2. Turn the camera. Check that the reflection and floor markings remain visible.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-SIGN-SIZE-PT-1 — Department sign size",
-            "notes": "**Owed: Wyatt playtest — STORE-SIGN-SIZE-PT-1 — Department sign size.** Local build.<br>1. Drive between two Storerooms corners.<br>2. Check that the smaller signs leave the view clear and you can read both names.",
             "ship1": null
           },
           {

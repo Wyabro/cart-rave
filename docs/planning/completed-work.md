@@ -4,11 +4,35 @@
 
 **Last Updated:** December 29, 2026
 
+## December 29 local review
+
+Wyatt returned 13 passes and one request for changes from the local review at `.diag-captures/drain29/.diag-captures/report/Review.html`. The clips used staged Solo starts and scripted inputs. The touch clip used a landscape preview.
+
+| Card | Wyatt’s verdict | Scope |
+|---|---|---|
+| PREMIUM-UPGRADE-1 | Pass | Boost streaks, impact sparks and KO bursts on Classic and Red Rock Rim |
+| PREMIUM-HUD-PT-1 | Pass | FPS, controls and name tags in the 844 × 390 touch preview |
+| STORE-SIGN-SIZE-PT-1 | Pass | Size and readability of both department signs |
+| STORE-SUCTION-DRIFT-PT-1 | Pass | Inward dust at the voids |
+| STOREROOMS-FLOOR-PT-1 | Pass | Wet floor reflection and markings after sign removal |
+| NIGHT-SHIFT-POLISH-PT-1 | Pass | Bank approaches, camera clearance and landings |
+| NIGHT-SHIFT-CENTER-ROUTE-PT-1 | Pass | Center fan warnings, escape and attack routes |
+| SUNDIAL-COAST-1 | Pass | Sunset visibility and booth approach on Low and High |
+| SLICKROCK-GEOLOGY-PT-1 | Pass | Canyon layers, road and river |
+| SLICKROCK-WALLS-PT-1 | Pass | Ledges at both river openings |
+| SLICKROCK-LIGHT-PT-1 | Pass | Peak contrast, cloud edges and cart visibility |
+| SLICKROCK-ART-PT-1 | Pass | West highline, pale ledges and jeeps |
+| SLICKROCK-SPINDRIFT-PT-1 | Pass | Dust in the turn and after stopping |
+
+**Still open** · [SLICKROCK-FACES-PT-1](BACKLOG.md#playtest-owed) received **Needs work**. Wyatt asked to blend the four sandstone bases into the rock and keep the fin shapes.
+
+The Night Shift verdict covers the local review. The timed probe earned two points in fixed steps. Four recorded real-time player hits missed the blast. The review establishes no guarantee of scoring on every contact.
+
 ## Local backlog checks · December 29
 
-**STOREROOMS-WETFLOOR-1** — The yellow sign was removed after the December 11 playtest. The wet patches follow the floor and keep their roughness map. **STOREROOMS-FLOOR-PT-1** remains open for Wyatt to judge the reflection and floor markings in a turn.
+**STOREROOMS-WETFLOOR-1** — The yellow sign was removed after the December 11 playtest. The wet patches follow the floor and keep their roughness map. Wyatt passed **STOREROOMS-FLOOR-PT-1** in the local review.
 
-**STORE-LANDMARKS-1** — Department signs are 20% smaller. The faster inward dust was invisible on Ultra. Instanced quads restore its UV coordinates. In three matching views, toggling the layer changed zero pixels on the old Ultra build and 4,765 / 10,859 / 9,240 on the new one at a 12-level threshold. High retains its existing path. Wyatt still owns **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1**.
+**STORE-LANDMARKS-1** — Department signs are 20% smaller. The faster inward dust was invisible on Ultra. Instanced quads restore its UV coordinates. In three matching views, toggling the layer changed zero pixels on the old Ultra build and 4,765 / 10,859 / 9,240 on the new one at a 12-level threshold. High retains its existing path. Wyatt passed **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1** in the local review.
 
 **AQ-RING-CLEAR-1** — Automatic quality now counts each frame in one scoring window. The rolling activity check still filters sparse menus. In 6,720 single-burst simulations the number of false step-downs fell from 828 to zero. All 120 sparse menu transitions stayed stable. Sustained 5, 10 and 20 fps play still triggered a step-down after 5, 3 and 2 seconds respectively.
 
