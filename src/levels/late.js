@@ -178,11 +178,11 @@ export function createLate(canvas,context={},pass=8){
   if(pass>=5){
     const studio=new RoomEnvironment(),generator=new T.PMREMGenerator(renderer);
     env=own(generator.fromScene(studio,.05)).texture;studio.dispose();generator.dispose();
-    world.environmentIntensity=.19;
+    world.environmentIntensity=.15;
   }
-  const key=new T.PointLight(0xffdea1,0,5);
+  const key=new T.PointLight(0xffc786,0,5);
   key.position.set(-2.1,2.66,1.52);world.add(key);
-  const light=new T.PointLight(0xffd486,0,4);world.add(light);
+  const light=new T.PointLight(0xffc476,0,4);world.add(light);
   const path=s=>({kevin:[-3.54,-.94-.31*s.sink,Math.PI,0]});
   const weight=steady?null:bakeWeight(t=>path(motion.renderAt(t)),10);
   function renderAt(t){
@@ -215,14 +215,14 @@ export function createLate(canvas,context={},pass=8){
     slip.material.map.repeat.y=s.feed;slip.material.map.offset.y=1-s.feed;
     paper.scale.y=Math.max(.001,s.feed);
     // A dim pool remains around the clock when the security head turns.
-    key.intensity=pass>=3?4.3-1.43*s.sink-.42*s.turn:0;
+    key.intensity=pass>=3?4.6-1.66*s.sink-.53*s.turn:0;
     light.position.set(6.1,2.69,1.7+s.shine);light.intensity=pass>=3?2.65+.65*s.feed:0;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const [a,b,c,d,e,f,fov]=s.camera;
     camera.aspect=shotAspect(w,h,camera.aspect);camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.position.set(a,b,c);camera.lookAt(d,e,f);camera.updateProjectionMatrix();
-    if(lens)lens.draw(world,camera,s);else renderer.render(world,camera);
+    if(lens)lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false});else renderer.render(world,camera);
     let clearance=Infinity;
     if(pass===6){
       const point=new T.Vector3(),tri=new T.Triangle();

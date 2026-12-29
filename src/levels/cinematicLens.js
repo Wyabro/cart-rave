@@ -79,11 +79,11 @@ export function focusMark(scene,s){
 }
 
 // Reuse resolved depth from the color draw. No second scene traversal or depth prepass.
-export function createLens(renderer,scene,threat=false){
+export function createLens(renderer,scene,night=scene==="nightShift"||scene==="zeroTolerance"){
   // The opening meters its own sets and recorded insert in createFinish.
   if(scene!=="opening"){
     renderer.toneMapping=T.AgXToneMapping;
-    renderer.toneMappingExposure=threat ? .62 : scene==="nightShift"?.84:scene==="zeroTolerance"?.88:scene==="late"?1.16:1;
+    renderer.toneMappingExposure=night ? .62 : scene==="late" ? 1.02 : .91;
   }
   let target,quad,material;
   function draw(world,camera,s,height=renderer.domElement.height){
@@ -102,7 +102,7 @@ export function createLens(renderer,scene,threat=false){
       // before blending, as the canvas does. Keep those bytes in RGBA8.
       target.isXRRenderTarget=true;
       material=new T.ShaderMaterial({
-        defines:threat ? { NIGHT_THREAT: 1 } : {},
+        defines:night ? {} : { WARM_INTERIOR: 1 },
         toneMapped:false,
         depthWrite:false,depthTest:false,
         uniforms:{
@@ -118,7 +118,6 @@ export function createLens(renderer,scene,threat=false){
           uniform sampler2D picture,depthMap;
           uniform vec2 clip,pixel;
           uniform vec3 mark;
-          #ifdef NIGHT_THREAT
           uniform float uTime,uFlare,uGrain,uVignette;
           const vec3 LUMA_WEIGHTS=vec3(.2126,.7152,.0722);
           float filmGrainHash(vec2 fragCoord, float frameSeed) {
@@ -159,7 +158,6 @@ export function createLens(renderer,scene,threat=false){
             return accum / max(1e-4, totalWeight);
           }
 
-          #endif
           float distanceAt(vec2 p){
             float z=texture2D(depthMap,p).r;
             return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
@@ -182,7 +180,6 @@ export function createLens(renderer,scene,threat=false){
               }
               color/=weight;
             }
-            #ifdef NIGHT_THREAT
             // 2. Zero-black-lift S-curve micro-contrast + cool shadow / warm highlight split above luma 0.04.
             vec3 clamped = clamp(color, 0.0, 1.0);
             vec3 sCurve = clamped * clamped * (3.0 - 2.0 * clamped);
@@ -192,8 +189,14 @@ export function createLens(renderer,scene,threat=false){
             float splitGate = smoothstep(0.04, 0.14, luma);
             float shadowBand = (1.0 - smoothstep(0.08, 0.48, luma)) * splitGate;
             float highlightBand = smoothstep(0.45, 0.90, luma) * splitGate;
+            #ifdef WARM_INTERIOR
+            // Leave paper whites neutral. Let practical light warm the midtones.
+            color += vec3(.009, .001, -.005) * shadowBand;
+            color += vec3(.028, .009, -.019) * highlightBand * (1.0-smoothstep(.82,1.,luma));
+            #else
             color += vec3(-0.013, -0.003, 0.020) * shadowBand;
             color += vec3(0.015, 0.005, -0.011) * highlightBand;
+            #endif
             color = max(color, vec3(0.0));
 
             // 3. Restrained horizontal anamorphic specular flare & soft halation on >0.78 practical peaks.
@@ -216,35 +219,15 @@ export function createLens(renderer,scene,threat=false){
             color *= max(0.0, 1.0 - edge * uVignette);
             color = clamp(color, 0.0, 1.0);
 
-            #else
-            {
-              vec3 halo=vec3(0.);
-              vec2 axis=vec2(1.,0.);
-              for(int j=0;j<10;j++){
-                axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
-                vec3 tap=texture2D(picture,point+axis*vec2(2.6,.36)*pixel*(2.+float(j)*1.17)).rgb;
-                halo+=tap*smoothstep(.82,.99,dot(tap,vec3(.25,.65,.10)));
-              }
-              float edge=dot(point-.5,point-.5);
-              // Cool the lower midtones without adding light to black pixels.
-              float luma=dot(color,vec3(.2126,.7152,.0722));
-              color=mix(vec3(luma),color,.91);
-              color*=mix(vec3(.91,.98,1.055),vec3(1.025,1.,.974),smoothstep(.12,.8,luma));
-              color+=halo*vec3(.009,.011,.014);
-              color*=1.-edge*.46;
-            }
-            #endif
             gl_FragColor=vec4(color,1.);
           }`,
       });
       quad=new FullScreenQuad(material);
     }
     target.setSize(width,height);
-    if(threat){
-      material.uniforms.uTime.value=s.t;
-      material.uniforms.uGrain.value=s.still||s.reducedMotion ? 0 : .016;
-      material.uniforms.uFlare.value=s.calm ? 0 : .18;
-    }
+    material.uniforms.uTime.value=s.t??0;
+    material.uniforms.uGrain.value=s.still||s.reducedMotion ? 0 : .016;
+    material.uniforms.uFlare.value=s.calm ? 0 : .18;
     material.uniforms.clip.value.set(camera.near,camera.far);
     material.uniforms.pixel.value.set(height/720/width,1/720);
     material.uniforms.mark.value.fromArray(mark);

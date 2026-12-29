@@ -19,7 +19,13 @@ function limitHold() {
 // The curtain survives disposal of the scene renderer. Keep only a single
 // raster, never its GL context, controls or captions. The arena owner decides
 // when to reveal the next frame, even on a slow load.
-function carryPicture(canvas, reduced, threat) {
+function exitLight(cue, context) {
+  if (cue === "lockdown" || cue === "codeBrown" || cue === "arrest") return "195,8,22,.32";
+  if (cue === "refrigeration" || (cue === "travel" && context.levelId === "rooftop")) return "112,178,228,.18";
+  return context.chapter === 2 ? "64,102,183,.2" : "223,133,53,.16";
+}
+
+function carryPicture(canvas, reduced, color) {
   if (!curtain || !canvas.width || !canvas.height) return;
   const picture = document.createElement("canvas");
   const scale = Math.min(1, 1920 / canvas.width, 1080 / canvas.height);
@@ -31,7 +37,7 @@ function carryPicture(canvas, reduced, threat) {
   const inset = Math.max(0, (1 - canvas.clientHeight / window.innerHeight) * 50);
   picture.style.cssText = `position:absolute;inset:0;margin:auto;width:100%;height:${100-2*inset}%;pointer-events:none`;
   picture.dataset.closingShot = "";
-  if (threat) picture.dataset.lockdown = "";
+  picture.dataset.exitLight = color;
   // A long scene already elapsed behind the dialog. Restart the slow-load
   // hint here so it never stamps the closing shot on a normal reveal.
   const note = curtain.querySelector("span");
@@ -103,9 +109,9 @@ export async function lowerCurtain() {
   if (request !== revision) return;
   const picture = sheet.querySelector("[data-closing-shot]");
   if (picture) {
-    if (picture.dataset.lockdown != null) {
+    if (picture.dataset.exitLight) {
       const spill = document.createElement("div");
-      spill.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse,transparent 38%,rgba(195,8,22,.32))";
+      spill.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse,transparent 38%,rgba(${picture.dataset.exitLight}))`;
       document.body.append(spill);
       const fade = spill.animate([{opacity:1},{opacity:0}], { duration:4200, easing:"ease-out", fill:"forwards" });
       fade.onfinish = fade.oncancel = () => spill.remove();
@@ -140,7 +146,7 @@ export async function showCupScene(cue, { hold = false, gameplay = false, ...con
     clearTimeout(holdTimer);
     if (!controller.signal.aborted) await playCupScene(cue, {
       ...context, signal: controller.signal,
-      ...(hold && gameplay ? { onHandoff: (canvas, reduced) => carryPicture(canvas, reduced, cue === "lockdown" || cue === "codeBrown") } : {}),
+      ...(hold && gameplay ? { onHandoff: (canvas, reduced) => carryPicture(canvas, reduced, exitLight(cue, context)) } : {}),
     });
   } catch (error) {
     console.warn("[Shift Cups] Skipped a scene that could not play", error);

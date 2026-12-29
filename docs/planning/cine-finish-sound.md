@@ -1,6 +1,8 @@
 # Cold Chain Protocol · Campaign sound pass
 
-Keep the existing voices, music, recorded prop tracks, player controls and timing. The new [stereo details](../../src/ui/cupFoley.js) play through the scene SFX fader. All marks below use elapsed shot time. A resumed shot starts inside its effect. A long voice hold never advances into the next shot.
+Pass 11 keeps the existing voices, recorded prop tracks, player controls and timing. Stereo room and pressure beds replace the synth scores. Regenerate these with `node scripts/cine/campaign-air.mjs`. The warm room compressor gives way to refrigeration and the freight elevator transitions to rooftop wind. The music fader controls the new bed. Speech ducks the bed while the prop effects remain independent. Natural live handoffs carry five seconds of indoor air or six seconds of roof wind. Lockdown and Code Brown retain their separate speech-keyed stems and 8.5-second alarm decay from `node scripts/cine/threat-audio.mjs`.
+
+The new [stereo details](../../src/ui/cupFoley.js) play through the scene SFX fader. All marks below use elapsed shot time. A resumed shot starts inside its effect. A long voice hold never advances into the next shot.
 
 | Cut | Detail to hear |
 |---|---|
@@ -30,7 +32,7 @@ Keep the existing voices, music, recorded prop tracks, player controls and timin
 
 ## Transition and checks
 
-Only the player should request a natural gameplay exit with sound.stop(true). Four delay taps take the last 391 ms of effects from the SFX bus. The return fades by 400 ms and disconnects at 425 ms. Voice and music never feed it. Mute cuts the return. Normal stop keeps the short cleanup path for skips, replays and hidden tabs. An already quiet ending stays quiet.
+Only the player should request a natural gameplay exit with sound.stop(true). If the room recording is unavailable, four fallback delay taps take the last 391 ms of effects from the SFX bus. The fallback fades by 400 ms and disconnects at 425 ms. Voice and music never feed it. Mute cuts the return. Normal stop keeps the short cleanup path for skips, replays and hidden tabs. An already quiet ending stays quiet.
 
 The isolated branch also includes the concurrent PW-NIGHT-2 handling of an interrupted fetch body and its regression test. Preserve that fix at integration.
 

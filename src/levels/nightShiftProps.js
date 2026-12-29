@@ -7,7 +7,8 @@ import { plaque } from "./zeroToleranceProps.js";
 import { loadStockProp } from "./stockProps.js";
 import { prefetchPreviewCartGltf } from "../ui/cartPreviewGltf.js";
 import { buildCartReturn } from "./cartReturn.js";
-import { createGaryPeel } from "../modes/garyPeel.js";
+import { mountGregHandlebarBackup } from "./threatCast.js";
+import { buildCineLockdownProps } from "./threatEvidence.js";
 import { createNightRig, createSecurityCamera } from "../modes/earlRig.js";
 import { breakRoomRecording, breakRoomStill, prepareSecurityFrames, recording, securityCart } from "./securityCamera.js";
 
@@ -491,29 +492,22 @@ function hideout(kit) {
 }
 
 /** A drooping brush and a waxed handlebar. Both are two pieces of cut felt. */
-function disguise(kit, cast, id) {
+function disguise(kit, cast) {
   const { group, own } = kit;
-  function pair(curled) {
+  function straightPair() {
     const pivot = group(cast.greg.body, 0, .062, -1.09);
     const lobe = new T.Shape();
     lobe.moveTo(-.008, -.002);
-    if (curled) {
-      lobe.bezierCurveTo(.065, .132, .215, -.002, .326, .005);
-      lobe.bezierCurveTo(.49, .022, .385, .147, .355, .084);
-      lobe.bezierCurveTo(.366, .2, .525, .154, .493, .022);
-      lobe.bezierCurveTo(.442, -.158, .17, -.107, .03, -.034);
-    } else {
-      lobe.bezierCurveTo(.092, .117, .342, .069, .408, -.128);
-      lobe.lineTo(.343, -.098);
-      lobe.lineTo(.363, -.138);
-      lobe.bezierCurveTo(.218, -.077, .107, -.084, .006, -.021);
-    }
+    lobe.bezierCurveTo(.092, .117, .342, .069, .408, -.128);
+    lobe.lineTo(.343, -.098);
+    lobe.lineTo(.363, -.138);
+    lobe.bezierCurveTo(.218, -.077, .107, -.084, .006, -.021);
     lobe.closePath();
     const geo = own(new T.ExtrudeGeometry(lobe, {
       depth: .043, bevelThickness: .018, bevelSize: .009, bevelSegments: 4, curveSegments: 16,
     }));
-    const cloth = own(new T.MeshStandardMaterial({ color: curled ? 0x9f421c : 0x512916, roughness: .79 }));
-    const trim = own(new T.MeshStandardMaterial({ color: curled ? 0xe78943 : 0x99502a, roughness: .85 }));
+    const cloth = own(new T.MeshStandardMaterial({ color: 0x512916, roughness: .79 }));
+    const trim = own(new T.MeshStandardMaterial({ color: 0x99502a, roughness: .85 }));
     for (const side of [-1, 1]) {
       const tuft = new T.Mesh(geo, cloth);
       tuft.scale.x = side;
@@ -523,7 +517,7 @@ function disguise(kit, cast, id) {
         const y = .031 - .025*i;
         const thread = new T.Shape();
         thread.moveTo(.037, y);
-        const tip = curled ? -.023 - .021*i : -.064 - .025*i;
+        const tip = -.064 - .025*i;
         thread.bezierCurveTo(.135, y+.04, .23, tip+.027, .33, tip);
         thread.bezierCurveTo(.23, tip+.006, .135, y+.023, .037, y);
         const stitch = new T.Mesh(own(new T.ShapeGeometry(thread)), trim);
@@ -534,18 +528,16 @@ function disguise(kit, cast, id) {
     }
     return pivot;
   }
-  const backup = pair(true);
-  // Once he swaps, Greg wears the handlebar through the arrest and verdict.
-  const lip = s => .094 + .03*(s.gregSpeech ?? 0);
-  if (id !== "stakeout") return { pose(s) { backup.position.y = lip(s); } };
-  const original = pair(false);
+  const backup = mountGregHandlebarBackup(cast.greg, own).node;
+  const lip = s => .068 + .016*(s.gregSpeech ?? 0);
+  const original = straightPair();
   return { pose(s) {
     const { drop, swap } = s;
     original.visible = drop < 1;
     original.position.set(.065*drop, lip(s) - .55*drop*drop, -1.09 - .11*drop);
     original.rotation.z = s.still ? 0 : -.95*drop;
     backup.visible = swap > 0;
-    backup.position.set(0, lip(s) - .51*(1-swap), -1.09 - .11*(1-swap));
+    backup.position.set(0, lip(s) - .51*(1-swap), -1.085 - .11*(1-swap));
     backup.rotation.z = s.still ? 0 : .32*(1-swap);
   } };
 }
@@ -710,45 +702,14 @@ function tug(kit, cast, id) {
 }
 
 /** Exhibit B, in the largest bag the store sells. */
-import { buildCineLockdownProps } from "./threatEvidence.js";
 function evidence(kit, cast, id) {
-  if (id === "lockdown") {
-    const pouch = buildCineLockdownProps(kit);
-    const trip = buildTripPanel(kit);
-    return { pose(s) {
-      pouch.rotation.z = s.still ? 0 : .016*Math.sin(s.t*1.35);
-      pouch.rotation.x = s.still ? 0 : .005*Math.cos(s.t*.92);
-      trip(s);
-    } };
-  }
-  const { world, group, own } = kit, { pad, pipe, disc, steel, ink } = produceHardware(kit);
-  const [x, z] = id === "paperTrail" ? [-5.6, -.85] : [-.15, -1.1];
-  const stand = group(world, x, 0, z);
-  disc(stand, .03, .34, .06, ink);
-  disc(stand, .95, .03, 1.84, steel);
-  pipe(stand, [[0, 1.86, 0], [0, 2.02, .06], [0, 2.02, .2], [0, 1.89, .27]], .025, steel);
-  const bag = group(stand, 0, 1.92, .27);
-  pad(bag, 0, -.015, 0, .13, .115, .085, .012, ink);
-  const peel = createGaryPeel();
-  own(peel.geometry);
-  own(peel.material);
-  peel.scale.setScalar(.25);
-  peel.position.set(.02, -.5, -.03);
-  peel.rotation.set(1.15, .3, 0);
-  bag.add(peel);
-  const film = pad(bag, 0, -.46, 0, .82, .76, .15, .05, 0xcfeaff);
-  Object.assign(film.material, { transparent:true, opacity:.21, roughness:.18, metalness:.1, depthWrite:false });
-  film.userData.noShadow = true;
-  for (const side of [-1, 1]) {
-    pad(bag, side*.4, -.45, .055, .018, .75, .02, .006, 0x97b7cf);
-  }
-  pad(bag, 0, -.824, .055, .81, .024, .02, .005, 0x97b7cf);
-  pad(bag, 0, -.05, 0, .84, .09, .05, .015, 0xd8232f);
-  plaque(kit, bag, 0, -.77, .084, .7, .17, ["EVIDENCE  B"], "#fff7e6", "#b3202b", 0, .14);
-
+  const pouch = buildCineLockdownProps(kit);
+  const trip = id === "lockdown" ? buildTripPanel(kit) : null;
+  if (id === "paperTrail") pouch.parent.position.set(-5.6, 0, -.58);
   return { pose(s) {
-    bag.rotation.z = s.still ? 0 : .013*Math.sin(s.t*1.6);
-
+    pouch.rotation.z = s.still ? 0 : .016*Math.sin(s.t*1.35);
+    pouch.rotation.x = s.still ? 0 : .005*Math.cos(s.t*.92);
+    trip?.(s);
   } };
 }
 

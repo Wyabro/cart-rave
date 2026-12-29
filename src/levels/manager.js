@@ -34,7 +34,13 @@ function build(kit,context){
   return {
     ready:props?.ready,
     portrait:props?.portrait,
-    lighting:props?.lighting,
+    lighting(lights){
+      // The warm lectern lamp cuts out when the blue freezer comes on.
+      // Leave intensity and timing to the compressor and shutter cues.
+      lights.key.color.setHex(0xffd59f);
+      lights.lamp.color.setHex(0xffbd76);
+      props?.lighting(lights);
+    },
     poses(s){
       // Lift the cart before placing its floor shadow, including phase retries.
       const rise=s.id==="refrigeration"?s.rise:s.id==="manager"&&context.phase===3?1:0;

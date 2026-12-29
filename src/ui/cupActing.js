@@ -1,18 +1,8 @@
 // Expressions and body weight for campaign scenes. Everything here is a function
 // of scene time, so forward, reverse and direct seeks give the same frame.
 
-// Mixes of the five mouth shapes in the cart model. An empty mix is the smile.
-export const FACES={
-  smile:{},smug:{charge:.7},teeth:{charge:1},grin:{boost:.6},shock:{hop:1},worry:{hit:.9},
-  frown:{fall:1},flat:{fall:.5},sulk:{fall:.76,hit:.08},glare:{charge:.3,fall:.7},
-};
-// The open mouth each attitude speaks with.
-const TALK={
-  smile:{boost:.95},smug:{boost:.85,charge:.1},teeth:{charge:.45,boost:.55},grin:{boost:1},shock:{hop:1},
-  worry:{hop:.85},frown:{hop:.8,fall:.1},flat:{hop:.72},sulk:{hop:.7,fall:.1},glare:{hop:.78,charge:.2},
-};
-import {cineFaceAt} from "./threatFace.js";
-const SHAPES=["charge","boost","hop","hit","fall"];
+import { cineFaceAt } from "./threatFace.js";
+export { CINE_MOODS as FACES } from "./threatFace.js";
 
 // [scene second, face, blend seconds, optional glasses angle in degrees]. Reactions land just after their cause.
 /** @type {Record<string,Record<string,Array<[number,string,number?,number?]>>>} */
@@ -137,13 +127,6 @@ export const moods={
   },
 };
 
-/** @returns {Record<string,number>} */
-function mix(name,talk){
-  const rest=FACES[name],open=TALK[name],out={};
-  const k=Math.min(.72,talk*.87);
-  for(const key of SHAPES)out[key]=(rest[key]??0)*(1-k)+(open[key]??0)*k;
-  return out;
-}
 const smooth=x=>x*x*(3-2*x);
 
 // Frames catch up just after the mouth changes. Use the story clock even on
@@ -161,17 +144,8 @@ export function visorAt(scene,id,t){
 /** Mouth weights at a scene time. The sum never exceeds one. A scene written in beats passes its own rows. */
 export function faceAt(scene,id,t,talk=0){
   const track=(typeof scene==="string"?moods[scene]:scene)?.[id]??[[0,"smile"]];
-  if(scene==="lockdown"||scene==="codeBrown")return cineFaceAt(track,t,talk,id==="kevin"?"nervous":id==="gary"?"deadpan":"stoic");
-  let i=track.findLastIndex(([at])=>at<=t);
-  if(i<0)i=0;
-  const [at,name,blend=0]=track[i];
-  const face=mix(name,talk);
-  const k=blend&&i?smooth(Math.min(1,(t-at)/blend)):1;
-  if(k<1){
-    const before=mix(track[i-1][1],talk);
-    for(const key of SHAPES)face[key]=before[key]+(face[key]-before[key])*k;
-  }
-  return face;
+  const style=id==="kevin"?"nervous":id==="gary"?"deadpan":"stoic";
+  return cineFaceAt(track,t,talk,style);
 }
 
 /** Loudness around a moment in a take. Pass a wide window for the body and a narrow one for the mouth. */

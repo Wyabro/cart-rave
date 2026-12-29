@@ -141,12 +141,9 @@ function createGingerFeltTexture(own) {
 }
 
 /**
- * Mount Greg's post-Stakeout waxed ginger handlebar backup mustache onto `actor.body`
- * while hiding `createCupActor`'s straight taped `FakeMustache` mesh.
+ * Stakeout and the later shots use the same waxed ginger handlebar.
  */
-function mountGregHandlebarBackup(actor, rig, own) {
-  const straight = rig.group.getObjectByName("FakeMustache");
-  if (straight) straight.visible = false;
+export function mountGregHandlebarBackup(actor, own) {
 
   const pivot = new T.Group();
   pivot.name = "GregBackupHandlebar";
@@ -503,54 +500,9 @@ export async function dressCineActor(id, actor, look = {}, context = {}, signal 
     return item;
   };
 
-  /** Track cloned materials on `mesh` so we restore originals before `disposePreviewCartGltf`. */
-  /** @type {Array<{ mesh: T.Mesh, original: T.Material }>} */
-  const replacedMaterials = [];
-  /** @type {Map<T.Material, T.Material>} */
-  const clonedMaterialMap = new Map();
-
-  /** @param {T.Mesh} targetMesh @returns {T.Material | null} */
-  function cloneMeshMaterial(targetMesh) {
-    const orig = targetMesh?.material;
-    if (!orig || Array.isArray(orig)) return null;
-    let clone = clonedMaterialMap.get(orig);
-    if (!clone) {
-      clone = orig.clone();
-      clonedMaterialMap.set(orig, clone);
-      own(clone);
-    }
-    replacedMaterials.push({ mesh: targetMesh, original: orig });
-    targetMesh.material = clone;
-    return clone;
-  }
-
   // 1. Kill the blazing cartoon mouth (`emissiveIntensity: 2.55` -> machined dark anodized trim `0.08`).
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
-  const releaseMouth = satinMouth(mesh, id);
-
-  // 2. Ground un-tonemapped wireframe neon glow on isolated preview mesh materials
-  // while keeping Gary's green and Kevin's color unmistakably readable under AgX.
-  const isTactical = id === "earl" || id === "greg";
-  const emissiveCap = isTactical ? 0.28 : id === "gary" ? 0.56 : 0.52;
-  mesh.traverse((child) => {
-    const m = /** @type {any} */ (child);
-    if (!m.isMesh || m === mouth || m.userData?.isThemeProp) return;
-    const role = m.userData?.raveGltfPartRole;
-    if (role !== "body" && role !== "trim") return;
-    const mat = /** @type {any} */ (cloneMeshMaterial(m));
-    if (!mat) return;
-    mat.toneMapped = true;
-    if (typeof mat.emissiveIntensity === "number") {
-      const scaled = isTactical
-        ? Math.min(mat.emissiveIntensity * 0.35, emissiveCap)
-        : Math.min(mat.emissiveIntensity * 0.55, emissiveCap);
-      mat.emissiveIntensity = scaled;
-    }
-    if (isTactical && typeof mat.roughness === "number") {
-      mat.roughness = Math.max(mat.roughness, 0.34);
-    }
-    mat.needsUpdate = true;
-  });
+  const releaseMouth = satinMouth(mesh, id, true);
 
   // 3. Ground PT2-CAST rig material's lavender ambient glow for 6:1 chiaroscuro,
   // and give sculpted CupEyewear aviators crisp metallic specular sheen.
@@ -578,7 +530,27 @@ export async function dressCineActor(id, actor, look = {}, context = {}, signal 
   });
 
   // 4. Character-specific Lockdown augmentations (Greg backup mustache, Earl CRT/antenna/beacon/lens).
-  const gregAug = id === "greg" ? mountGregHandlebarBackup(actor, rig, own) : null;
+  // Zero Tolerance supplies Greg's checkpoint uniform. Stakeout owns the
+  // detachable pair until the next scene, then the backup stays on the rig.
+  const disguise = context.gregDisguise ?? "backup";
+  if (id === "greg" && disguise !== "original") {
+    const hide = disguise === "external" ? ["FakeMustache", "UndercoverVest", "StakeoutKit"] : ["FakeMustache"];
+    for (const name of hide) {
+      const part = rig.group.getObjectByName(name);
+      if (part) part.visible = false;
+    }
+  }
+  const gregAug = id === "greg" && disguise === "backup" ? mountGregHandlebarBackup(actor, own) : null;
+  // The radio is baked into StakeoutKit in cupCast. Put its transmit light
+  // on the existing red switch, just above the binoculars.
+  const radio = id === "greg" && disguise === "swap" ? rig.group.getObjectByName("StakeoutKit") : null;
+  const transmit = radio && new T.Mesh(own(new T.SphereGeometry(.029, 10, 8)),
+    own(new T.MeshStandardMaterial({ color: 0x8a170f, emissive: 0xff2710 })));
+  if (transmit) {
+    transmit.position.set(-.263, .475, .282);
+    transmit.userData.noShadow = true;
+    radio.add(transmit);
+  }
   const earlAug = id === "earl" ? mountEarlAugmentations(rig, context, signal, own) : null;
 
   // 5. Restrained visor basis vectors (prevent cartoon eye-sliding).
@@ -672,6 +644,7 @@ export async function dressCineActor(id, actor, look = {}, context = {}, signal 
       }
     }
 
+    if (transmit) transmit.material.emissiveIntensity = .12 + 3.1*(s.radio ?? 0);
     gregAug?.pose(s);
     earlAug?.pose(s, t);
   };
@@ -679,17 +652,12 @@ export async function dressCineActor(id, actor, look = {}, context = {}, signal 
   actor.dispose = () => {
     releaseMouth();
     contact.dispose();
+    transmit?.removeFromParent();
     gregAug?.dispose();
     earlAug?.dispose();
     for (const { c } of wheels) mesh.attach(c.swivelPivot);
     delete mesh.userData._themedBasketMountSeq;
     removeThemedBasketFromCart(mesh);
-    // Restore original preview materials so `disposePreviewCartGltf` cleans them cleanly.
-    for (const { mesh: targetMesh, original } of replacedMaterials) {
-      targetMesh.material = original;
-    }
-    replacedMaterials.length = 0;
-    clonedMaterialMap.clear();
     rig.dispose();
     for (const item of owned) item.dispose?.();
     owned.clear();

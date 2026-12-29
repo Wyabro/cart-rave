@@ -8,11 +8,10 @@ import { voiceCenter, shotAspect } from "./shotTiming.js";
 import { bakeWeight, faceAt, loudness } from "../ui/cupActing.js";
 import { looks } from "../ui/cupLooks.js";
 import { dressCineActor } from "./threatCast.js";
-import { dress } from "./expressionCast.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
-import { buildNightRoof, dressChapter2Actor, lightNightRoof } from "./nightRoof.js";
+import { buildNightRoof } from "./nightRoof.js";
 import { directNight, nightSceneProps, nightScenes } from "../ui/nightShiftShots.js";
-import { buildTrafficCone, buildGregRig, buildEarlRig, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
+import { buildTrafficCone, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
 import { nightProps } from "./nightShiftProps.js";
 import { createEarlKit } from "../modes/earlRig.js";
 
@@ -66,8 +65,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const cube = own(new T.BoxGeometry());
   const steady = !!(context.steady || context.reducedMotion);
   const flashes = !steady && context.flashes !== false;
-  const threat = id === "lockdown" || id === "codeBrown";
-  const lens = own(createLens(renderer, "nightShift", threat));
+  const lens = own(createLens(renderer, "nightShift", true));
   const motion = directNight(id, steady, flashes, !!context.reducedMotion);
   const scene = nightScenes[id];
 
@@ -87,7 +85,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
 
   const tools = own(createEarlKit());
   const kit = { world, own, group, box, pass: 8, tools, signal: abort.signal, pending: [] };
-  const { floor, doors, fluorescents, disposeRoof } = buildNightRoof(kit, threat);
+  const { floor, doors, fluorescents, disposeRoof } = buildNightRoof(kit, true);
   const checkpoint = buildCheckpointProps(kit, 8, id === "stakeout");
   buildTrafficCone(kit, world).position.set(-6.6, 0, 3.4);
 
@@ -99,35 +97,14 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     cast[name] = { base, body: group(base, 0, 1, 0) };
   }
   const propNames = nightSceneProps(id, context);
-  const greg = threat ? null : cast.greg && buildGregRig(kit, cast.greg, 8, propNames.includes("disguise"));
-  const earl = threat ? null : cast.earl && buildEarlRig(kit, cast.earl, 8);
+  const gregDisguise = id === "stakeout" ? "swap" : propNames.includes("disguise") ? "backup" : "original";
   if (cast.player) {
     box(cast.player.body, 0, .23, .96, 1.21, .27, .058, 0x162945);
     plaque(kit, cast.player.body, 0, .23, .994, 1.16, .23, [cupPlayerName()], "#162945", "#ffedb7", 0, .15);
   }
-  const updateLighting = threat
-    ? createNightThreatLighting(kit, renderer, fluorescents, steady, cast.earl.base)
-    : setupWorkLights();
-
-  function setupWorkLights() {
-    world.background = new T.Color(0x0b1630);
-    const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
-    spotlight.target.position.set(.45, 1.1, -.85);
-    spotlight.angle = .46;
-    spotlight.castShadow = true;
-    spotlight.shadow.mapSize.set(1024, 1024);
-    spotlight.shadow.normalBias = .018;
-    spotlight.shadow.bias = -.00035;
-    own(spotlight.shadow);
-    spotlight.intensity = 61;
-    return s => {
-      skyAt(steady ? 0 : s.t);
-      strobeLight.intensity = 24*s.alarm;
-    };
-  }
-
+  const updateLighting = createNightThreatLighting(kit, renderer, fluorescents, steady, cast.earl?.base);
   const length = motion.length;
-  const props = propNames.filter(name => name !== "barrier" && !(threat && name === "disguise")).map(name => {
+  const props = propNames.filter(name => name !== "barrier" && (name !== "disguise" || id === "stakeout")).map(name => {
     const prop = nightProps[name](kit, cast, id);
     if (prop.prepare) {
       const keys = new Set();
@@ -137,10 +114,9 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     return prop;
   });
 
-  const actors = scene.cast.map(name => threat ? dressCineActor(name, cast[name], {}, {...context}, abort.signal) : name === "greg"
-    ? dressChapter2Actor(cast.greg, 0x20242e, "classic", "goldMirror", abort.signal)
-    : name === "earl" ? dressChapter2Actor(cast.earl, 0x162b54, "stripes", "silverMirror", abort.signal)
-      : dress(name, cast[name], outfits[name], context, abort.signal));
+  const actors = scene.cast.map(name => dressCineActor(name, cast[name],
+    name === "player" || name === "karen" ? outfits[name] : {},
+    { ...context, gregDisguise }, abort.signal));
   const ready = Promise.all([...kit.pending, ...actors]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
@@ -166,7 +142,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
       const nod = heard && weight ? Math.min(.034, .17*loudness(samples, center, 7200, 24)) : 0;
       // Only the tube crash and closing gate impart enough force to lift
       // wheels. Ordinary startles load the suspension instead of scaling steel.
-      const impact = (id === "enhance" && s.id === "warranty") || id === "earlLoss";
+      const impact = name !== "earl" && ((id === "enhance" && s.id === "warranty") || id === "earlLoss");
       actor.base.position.set(x, (impact ? .38*lift : 0)+.62*Math.sin(rear), z);
       actor.base.rotation.set(rear, yaw, 0, "YXZ");
       actor.body.rotation.set(-pitch-tip-.6*nod+.14*lift, 0, roll+.45*lean);
@@ -186,7 +162,8 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
       if (name === "greg") s.gregSpeech = steady ? 0 : talk;
       // A small cant reads through mirrored lenses before the basket turns.
       const cant = s.still ? 0 : -.14*glance;
-      actor.apply?.(threat ? {...s, travel, steer, glance, turn, blackout:s.powerLoss ?? s.red, antenna:s.open ?? s.red} : { travel, steer, glance, turn }, faceAt(scene.faces ?? id, name, s.t, talk), cant);
+      actor.apply?.({ ...s, travel, steer, glance, turn, blackout: s.powerLoss ?? s.red, antenna: s.open ?? s.red },
+        faceAt(scene.faces ?? id, name, s.t, talk), cant);
     });
 
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });
@@ -194,8 +171,6 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const lampTime = steady ? 0 : s.t;
     updateLighting(s);
     const beacon = Boolean(s.alarm);
-    greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0, still: steady, steady });
-    earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm, beacon, sweep: !beacon, still: steady, steady });
     checkpoint.pose({ t: lampTime, barrier: Math.min(1, s.barrier ?? 0), alarm: s.alarm, beacon, still: steady, steady });
     for (const prop of props) prop.pose(s);
 

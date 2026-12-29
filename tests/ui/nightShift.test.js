@@ -98,7 +98,7 @@ describe("Chapter 2 scenes", () => {
       expect(hit.camera[2]).toBeGreaterThan(0);
       expect(recoil.camera[2]).toBeLessThan(-2);
       expect(recoil.poses.kevin[4]).toBeGreaterThan(0);
-      expect(recoil.poses.earl[4]).toBeGreaterThan(0);
+      expect(recoil.poses.earl[4]).toBe(0);
     } finally { dir.dispose(); }
   });
 
@@ -167,7 +167,11 @@ describe("Chapter 2 scenes", () => {
         return pivot;
       },
     };
-    const prop = nightProps.disguise(kit, { greg: { body } }, "stakeout");
+    const ctx = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect() {}, beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {},
+    });
+    const prop = nightProps.disguise(kit, { greg: { body } });
+    ctx.mockRestore();
     for (const still of [false, true]) {
       const dir = directNight("stakeout", still, !still, still);
       function visible(time) {
@@ -281,7 +285,7 @@ describe("Chapter 2 scenes", () => {
     try {
       const shots = cupShots("binder", {});
       await prepareCupVoices(shots, new AbortController().signal);
-      expect(asked.filter(url => url.includes("UB02-night"))).toHaveLength(1);
+      expect(asked.filter(url => url.includes("UB02-roof.opus"))).toHaveLength(1);
       expect(shots.every(s => s.score)).toBe(true);
       expect(shots[0].duration).toBeCloseTo(1.1 + 5 + .27, 5);
       expect(shots[0].pictureDuration).toBeCloseTo(2.7, 5);
@@ -401,6 +405,9 @@ describe("Chapter 2 scenes", () => {
       }
       return { ...actual, WebGLRenderer: MockWebGLRenderer, PMREMGenerator: MockPMREMGenerator };
     });
+    vi.doMock("../../src/levels/threatCast.js", () => ({
+      dressCineActor: vi.fn(async () => {}),
+    }));
     vi.doMock("../../src/levels/expressionCast.js", () => ({
       dress: vi.fn(async () => {}),
     }));
@@ -501,6 +508,7 @@ describe("Chapter 2 scenes", () => {
     } finally {
       vi.doUnmock("three");
       vi.doUnmock("../../src/levels/expressionCast.js");
+      vi.doUnmock("../../src/levels/threatCast.js");
       vi.doUnmock("../../src/ui/cartPreviewGltf.js");
       vi.doUnmock("../../src/levels/stockProps.js");
       vi.doUnmock("../../src/levels/nightRoof.js");
@@ -510,17 +518,20 @@ describe("Chapter 2 scenes", () => {
   });
 });
 it("keeps the threat cuts grounded through every exported frame and speech extreme", () => {
-  for (const scene of ["lockdown", "codeBrown"]) for (const still of [false,true]) {
+  for (const scene of Object.keys(nightScenes)) for (const still of [false,true]) {
     const dir = directNight(scene, still, !still, still);
     try {
       for (let frame=0; frame<dir.length*24; frame++) {
         const t=frame/24, {poses}=dir.renderAt(t);
         for (const [id, pose] of Object.entries(poses)) {
-          if (id==="earl" || id==="greg") expect(pose[8] ?? 0).toBe(0);
+          if (id==="earl" || id==="greg") {
+            expect(pose[4] ?? 0).toBe(0);
+            expect(pose[8] ?? 0).toBe(0);
+          }
           for (const talk of [0,1]) {
             const face=faceAt(scene,id,t,talk);
             expect(face.hit).toBe(0);
-            expect(face.hop).toBeLessThanOrEqual(id==="kevin" ? .08 : 0);
+            expect(face.hop).toBeLessThanOrEqual(["earl","gary","greg"].includes(id) ? 0 : .08);
           }
         }
       }

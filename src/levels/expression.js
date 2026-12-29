@@ -106,10 +106,11 @@ export function createExpression(canvas,context={},pass=8){
   const spill=light(0x69ebff,0,0,3.35,-5.5);
   if(pass>=3){
     world.remove(world.children.find(o=>o instanceof T.HemisphereLight));
-    world.add(new T.HemisphereLight(0xcadeff,0x856d74,.44));
-    key.intensity=1.34;
-    light(0xffcf9d,26,-2.72,3.3,.95);
-    light(0x82e3ff,36,3.1,3.65,-3.56);
+    world.add(new T.HemisphereLight(0xcad9ee,0x633a29,.35));
+    key.color.setHex(0xffe3bb);
+    key.intensity=1.29;
+    light(0xffc687,31,-2.72,3.3,.95);
+    light(0x92c6ff,24,3.1,3.65,-3.56);
     for(const z of [-3,2,6]){
       box(world,0,4.52,z,5,.18,.55,0x444454);
       box(world,0,4.41,z,4.8,.07,.4,0xffffff).material.emissive.setHex(0xffe2ac);
@@ -155,7 +156,7 @@ export function createExpression(canvas,context={},pass=8){
       base.position.set(x,0,z);base.rotation.y=yaw;
       body.rotation.x=-pitch-tip-nod;
       body.rotation.z=roll+(id==="player"?s.tilt:id==="kevin"?s.copy:0);
-      body.position.y=1-(id==="wayne"&&weight ? .026*s.check : 0);
+      body.position.y=1-(weight ? (id==="wayne" ? .026*s.check : .017*Math.min(1,Math.abs(tip)*14)) : 0);
       const talk=heard?Math.min(1,9*loudness(samples,center,2976,4)):0;
       cast[id].apply?.(s,faceAt("expression",id,s.t,talk),visorAt("expression",id,s.t));
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());
@@ -166,7 +167,7 @@ export function createExpression(canvas,context={},pass=8){
     coffee.position.y=-.176+.37*s.drain;
     coffee.visible=s.drain>0;
     straw.rotation.z=-.065*s.sip-(context.reducedMotion?0:.033*s.tug);
-    spill.intensity=pass>=3?32*s.spill:0;
+    spill.intensity=pass>=3?25*s.spill:0;
     spill.color.setRGB(.2+.12*s.spill,.7,1);
     const [x,y,z,a,b,c,fov]=s.camera;
     const w=canvas.clientWidth||320,h=canvas.clientHeight||180;
@@ -175,7 +176,7 @@ export function createExpression(canvas,context={},pass=8){
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,c);
 
-    if(lens)lens.draw(world,camera,s);else renderer.render(world,camera);
+    if(lens)lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false});else renderer.render(world,camera);
     let clearance;
     if(pass===6){
       const bounds=new T.Box3();

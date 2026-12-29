@@ -89,7 +89,11 @@ it("waits for full coverage when reversing a fade", async () => {
   expect(curtain()?.style.opacity).toBe("1");
 });
 
-it.each([false,true])("carries only the closing image into the arena (reduced=%s)", async reduced => {
+it.each([
+  ["lockdown",2,false,"195,8,22,.32"],["lockdown",2,true,"195,8,22,.32"],
+  ["award",1,false,"223,133,53,.16"],["binder",2,true,"64,102,183,.2"],
+  ["refrigeration",1,false,"112,178,228,.18"],
+])("carries the %s closing image and light into live play", async (cue,chapter,reduced,color) => {
   const drawImage = vi.fn();
   const context = vi.spyOn(HTMLCanvasElement.prototype,"getContext")
     .mockReturnValue(/** @type {any} */ ({drawImage}));
@@ -99,10 +103,11 @@ it.each([false,true])("carries only the closing image into the arena (reduced=%s
       Object.defineProperty(canvas,"clientHeight",{value:window.innerHeight*.75});
       options.onHandoff(canvas,reduced);
     });
-    const done = showCupScene("lockdown",{hold:true,gameplay:true});
+    const done = showCupScene(cue,{chapter,hold:true,gameplay:true});
     await vi.advanceTimersByTimeAsync(300);
     await done;
     expect(drawImage).toHaveBeenCalledOnce();
+    expect(curtain().querySelector("[data-closing-shot]").dataset.exitLight).toBe(color);
     expect(curtain().querySelectorAll("[data-scope]")).toHaveLength(reduced?0:2);
     const dissolve=lowerCurtain();
     await vi.advanceTimersByTimeAsync(100);

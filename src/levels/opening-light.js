@@ -12,13 +12,13 @@ const plots = {
     fill:[[4,3,4],0xffffff,23], practical:[[-3,2,-1.6],0xffffff,11],
   },
   staff: {
-    key:[[-3,7,-4],0xe2faff,1.65], rim:[[2.9,3.65,2.76],0x94dfff,43],
-    fill:[[-2.2,2.6,.91],0xffedcf,25], practical:[[-1.5,1.8,-1.64],0xffca7d,2.8],
+    key:[[-3,7,-4],0xffe6c3,1.68], rim:[[2.9,3.65,2.76],0xaacbff,35],
+    fill:[[-2.2,2.6,.91],0xffd299,26], practical:[[-1.5,1.8,-1.64],0xffca7d,2.8],
   },
 };
 
 export function createLighting(){
-  const hemi=new T.HemisphereLight(0xe9efff,0x817986,.64);
+  const hemi=new T.HemisphereLight(0xe9efff,0x584339,.46);
   const key=new T.DirectionalLight();
   key.castShadow=true;
   Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.05,far:23});

@@ -59,12 +59,80 @@ export function createCartContact(base,wheels){
   };
 }
 
+// Garage previews share paint and visor maps. Only the actor owns these copies.
+function finishChassis(mesh, mouth, id, night) {
+  /** Track cloned materials on `mesh` so we restore originals before `disposePreviewCartGltf`. */
+  /** @type {Array<{ mesh: T.Mesh, original: T.Material }>} */
+  const replacedMaterials = [];
+  /** @type {Map<T.Material, T.Material>} */
+  const clonedMaterialMap = new Map();
+
+  /** @param {T.Mesh} targetMesh @returns {T.Material | null} */
+  function cloneMeshMaterial(targetMesh) {
+    const orig = targetMesh?.material;
+    if (!orig || Array.isArray(orig)) return null;
+    let clone = clonedMaterialMap.get(orig);
+    if (!clone) {
+      clone = orig.clone();
+      clonedMaterialMap.set(orig, clone);
+
+    }
+    replacedMaterials.push({ mesh: targetMesh, original: orig });
+    targetMesh.material = clone;
+    return clone;
+  }
+
+  // Ground un-tonemapped wireframe neon glow on isolated preview mesh materials
+  // while keeping Gary's green and Kevin's color unmistakably readable under AgX.
+  const isTactical = id === "earl" || id === "greg";
+  const emissiveCap = isTactical ? 0.28 : id === "gary" ? 0.56 : 0.52;
+  mesh.traverse((child) => {
+    const m = /** @type {any} */ (child);
+    if (!m.isMesh || m === mouth || m.userData?.isThemeProp) return;
+    const role = m.userData?.raveGltfPartRole;
+    if (!night && m.name === "SunglassesVisor" && m.visible) {
+      const lens = /** @type {any} */ (cloneMeshMaterial(m));
+      if (lens) {
+        lens.toneMapped = true;
+        lens.envMapIntensity *= .48;
+        lens.emissiveIntensity *= .55;
+      }
+      return;
+    }
+    if (role !== "body" && role !== "trim") return;
+    const mat = /** @type {any} */ (cloneMeshMaterial(m));
+    if (!mat) return;
+    mat.toneMapped = true;
+    if (typeof mat.emissiveIntensity === "number") {
+      const scaled = isTactical
+        ? Math.min(mat.emissiveIntensity * 0.35, emissiveCap)
+        : Math.min(mat.emissiveIntensity * 0.55, emissiveCap);
+      mat.emissiveIntensity = scaled;
+    }
+    if (isTactical && typeof mat.roughness === "number") {
+      mat.roughness = Math.max(mat.roughness, 0.34);
+    }
+    mat.needsUpdate = true;
+  });
+
+  return () => {
+    // Restore original preview materials so `disposePreviewCartGltf` cleans them cleanly.
+    for (const { mesh: targetMesh, original } of replacedMaterials) {
+      targetMesh.material = original;
+    }
+    replacedMaterials.length = 0;
+    for (const material of clonedMaterialMap.values()) material.dispose();
+    clonedMaterialMap.clear();
+  };
+}
+
 // The preview loader also serves the garage. Keep this finish local to the
 // performance and restore the original before the loader releases its instance.
-export function satinMouth(mesh,actorId=""){
+export function satinMouth(mesh,actorId="",night=false){
   const mouth=mesh.getObjectByName("tripo_part_7");
   const original=mouth?.material;
   if(!original?.isMeshStandardMaterial)return ()=>{};
+  const releaseChassis=actorId ? finishChassis(mesh,mouth,actorId,night) : null;
   const geometry=mouth.geometry;
   const satin=original.clone();
   satin.emissiveIntensity=.1;
@@ -135,6 +203,7 @@ export function satinMouth(mesh,actorId=""){
       mouth.geometry.dispose();
       mouth.geometry=geometry;
     }
+    releaseChassis?.();
     mouth.material=original;
     satin.dispose();
   };
@@ -156,7 +225,7 @@ export async function dress(id,actor,look,context,signal){
   actor.wheels=wheels.map(({c})=>c.rollPivot).filter(Boolean);
   const contact=createCartContact(actor.base,wheels);
   const mouth=/** @type {T.Mesh|undefined} */(mesh.getObjectByName("tripo_part_7"));
-  const releaseMouth=satinMouth(mesh);
+  const releaseMouth=satinMouth(mesh,id);
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
   const rest=visor?.position.clone();
@@ -190,23 +259,17 @@ export async function dress(id,actor,look,context,signal){
     // Idle accessories sample scene time directly so seeks never accumulate motion.
     rig.update(0,context.reducedMotion?0:(s.t??0),"idle");
     const weights=mouth?.morphTargetInfluences,indices=mouth?.morphTargetDictionary;
-    // Keep a sharp visor reaction on shocks, but close the jaw into a frown.
-    // Gary holds much tighter than the crew, even when his voice peaks.
     if(weights&&indices){
-      const open=id==="gary"?.12:.24;
-      for(const key in face)if(indices[key]!=null){
-        const value=key==="hop"?face.hop*open:key==="fall"?face.fall+face.hop*(1-open):face[key];
-        weights[indices[key]]=value;
-      }
+      for(const key in face)if(indices[key]!=null)weights[indices[key]]=face[key];
     }
     if(visor){
       const glance=s.glance??(kevin?s.eyes:id==="wayne"?-s.wayne:0);
       visor.position.copy(rest).addScaledVector(up,(s.adjust??0)
         +.034*face.hop+.014*face.boost-.018*face.charge-.022*face.fall);
-      visor.position.addScaledVector(lateral,glance*.24);
+      visor.position.addScaledVector(lateral,T.MathUtils.clamp(glance,-1,1)*.025);
       if(cant!=null&&!context.reducedMotion){
         visor.quaternion.copy(restAngle);
-        if(cant)visor.rotateOnWorldAxis(forward,cant);
+        if(cant)visor.rotateOnWorldAxis(forward,T.MathUtils.clamp(cant,-.044,.044));
       }
     }
   };

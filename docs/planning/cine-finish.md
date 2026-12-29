@@ -1,6 +1,12 @@
 # Cold Chain Protocol · Campaign screening
 
-Use the [eight passes](../guides/cinematic-workflow.md) with the [Chapter 1 notes](cine-finish-day.md), [Chapter 2 notes](cine-finish-night.md) and [sound cue sheet](cine-finish-sound.md). The isolated review is in `.diag-captures/Screening.html`. It links the three video versions to each scene’s pass sheets.
+Use the [eight passes](../guides/cinematic-workflow.md) with the [Chapter 1 notes](cine-finish-day.md), [Chapter 2 notes](cine-finish-night.md) and [sound cue sheet](cine-finish-sound.md). Open `.diag-captures/Campaign-11.html` for the local pass 11 screening. The first 23 entries cover both chapters. The last four cover retries and transfers. Previous shows pass 10 for Lockdown and Code Brown and pass 08 for the other main cuts.
+
+## Pass 11 direction
+
+Chapter 1 uses warm practical lights and amber midtones. The freezer and the upper end of the freight elevator turn cool. The opening keeps its separate metering and recorded tape. Chapter 2 uses the pass 10 rooftop optics and 0.62 AgX exposure. Greg still wears the fitted vest and loose mustache at the checkpoint. Stakeout changes the disguise before the later scenes. The face finish isolates the brows from the lip profile. No campaign expression uses the zigzag shape.
+
+The live dissolve carries the closing light into the arena for 4.2 seconds. The color follows the room or the alarm. The [mix](cine-finish-sound.md) has a separate sound tail. A replay or a skip cannot request the live transition. The following timing table and camera checks describe the earlier screening.
 
 ## Cut list
 
@@ -39,10 +45,10 @@ The durations include voice holds for the selected takes. Match times measure th
 - The player tests cover 23 timelines with mocked sound and rendering. Each checks completion with hide and resume, three skip points and context loss. Natural completion only carries a final frame when the caller requests a playable destination. The break room cannot request one through replay.
 - Chrome used disposable profiles. All ten match introductions ran to completion, reached live driving and recorded results after accelerated rounds. Chapter 2 used seeded Chapter 1 completion. Gary and Earl entered live play and resumed after transformation. These runs do not constitute natural boss victories or an exhaustive replay-shelf review.
 - Each of 23 cuts has a 720p 24 fps full mix, muted version without subtitles, and steady reduced-motion version without flashes. All 69 files decoded. The 29,439 frame checks found no uniformly dark frames using a 32 × 18 luminance sample and a maximum threshold of 20. Both audio versions use 48 kHz stereo. Decoded sample peaks stayed below full scale. Full listening and real-time viewing of every version remain open.
-- The live handoff copies the last rendered frame before disposal. The existing Solo overlay keeps the round from starting during the film. The audio path carries only the effects tail for 400 ms. Skips retain the fast exit. The video files end at the cut and contain no simulated gameplay.
+- The live handoff copies the last rendered frame before disposal. The existing Solo overlay keeps the round from starting during the film. Skips retain the fast exit. The video files end at the cut and contain no simulated gameplay.
 
 ## Reproduce the review
 
 1. Run `node scripts/cine/pass-review.mjs --width=640` for the stage sheets and measurements.
-2. Run `node scripts/cine/finish-export.mjs all` for the MP4 files, or pass individual cue IDs. The captures use Wyatt as the player name and choose a first-loss take.
-3. Run `node scripts/cine/finish-verify.mjs` to decode the videos, check stream properties and write the shot samples and `.diag-captures/verified-cuts.json`.
+2. Run `node scripts/cine/finish-export.mjs all` for the MP4 files, or pass individual cue IDs. Use `node scripts/cine/finish-export.mjs garyAgain arrestAgain dock nightTravel` for the four variants. The captures use Wyatt as the player name and choose a first-loss take.
+3. Pass individual cue IDs to check a subset or run `node scripts/cine/finish-verify.mjs` to decode the videos, check stream properties and write the shot samples and `.diag-captures/verified-cuts-11.json`.

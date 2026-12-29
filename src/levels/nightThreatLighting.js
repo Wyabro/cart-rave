@@ -4,7 +4,7 @@ import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { makeRng } from "./nightShiftCityPlan.js";
 
-const EXHIBIT_B_TARGET = /** @type {const} */ ([0.0, 0.9, -1.15]);
+const EXHIBIT_B_TARGET = /** @type {[number, number, number]} */ ([0.0, 0.9, -1.15]);
 const FORENSIC_POS = /** @type {const} */ ([0.2, 6.4, -0.9]);
 const CRIMSON_SPOT_POS = /** @type {const} */ ([3.8, 3.9, -5.0]);
 const CRIMSON_PERIMETER_POS = /** @type {const} */ ([3.6, 2.8, 2.4]);
@@ -360,7 +360,7 @@ export function createNightThreatLighting(kit, renderer, fluorescents, steady, e
   // Short throw along the outside basket edge. Follow the chassis, never fill the roof.
   const basketRim = new T.PointLight(0x8abfff, 2.8, 1.75, 1.75);
   basketRim.position.set(-1.08, .87, -.96);
-  earl.add(basketRim);
+  earl?.add(basketRim);
 
   // 5. Dual crimson lockdown emergency strobes (penthouse sweeping spot + barrier perimeter point).
   const crimsonSpot = new T.SpotLight(0xff1822, 0, 22, 0.62, 0.55, 1.3);
@@ -517,7 +517,7 @@ export function createNightThreatLighting(kit, renderer, fluorescents, steady, e
     cone.scale.set(endRadius, endRadius, beamLength);
   }
 
-  function update({ t, powerLoss = 0, red = 0, calm = false }) {
+  function update({ t, powerLoss = 0, red = 0, calm = false, searchTarget = EXHIBIT_B_TARGET, searchPower = 44 }) {
     if (disposed) return;
     const blackout = clamp01(powerLoss);
     const alarm = clamp01(red);
@@ -535,8 +535,9 @@ export function createNightThreatLighting(kit, renderer, fluorescents, steady, e
     hemi.intensity = 0.20 + 0.08 * workLightLevel;
 
     // 2. Clinical overhead forensic spotlight & volumetric shaft.
-    forensicSpot.intensity = 44 * workLightLevel;
-    const forensicConeOpacity = 0.11 * workLightLevel;
+    forensicSpot.target.position.fromArray(searchTarget);
+    forensicSpot.intensity = searchPower * workLightLevel;
+    const forensicConeOpacity = 0.11 * workLightLevel * Math.min(1, searchPower / 44);
     forensicCone.visible = forensicConeOpacity > 0.002;
     if (forensicCone.visible) {
       syncVolumetricCone(forensicCone, forensicSpot, 1.35, 0.86);
@@ -607,7 +608,7 @@ export function createNightThreatLighting(kit, renderer, fluorescents, steady, e
     weather?.dispose();
     weather = null;
 
-    earl.remove(basketRim);
+    earl?.remove(basketRim);
     world.remove(root);
     world.remove(skyGroup);
 

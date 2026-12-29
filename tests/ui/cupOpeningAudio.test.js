@@ -44,7 +44,7 @@ it("plays the closing door argument on the voice bus and seeks both stems after 
     },
   });
   vi.stubGlobal("fetch",vi.fn(async url=>({
-    ok:true,arrayBuffer:async()=>url.includes("effects")?75:url.includes("score")?30:url.includes("hall")?1.35:3,
+    ok:true,arrayBuffer:async()=>url.includes("effects")?75:url.includes("PP-room")?38:url.includes("hall")?1.35:3,
   })));
   await prepareCupVoices(shots,new AbortController().signal);
   expect(shots.reduce((sum,s)=>sum+s.duration,0)).toBe(75);
@@ -54,7 +54,9 @@ it("plays the closing door argument on the voice bus and seeks both stems after 
   const [,voice,music,effects]=buses;
   expect(sources).toHaveLength(3);
   for(const [i,bus,at] of [[0,effects,74],[1,music,29],[2,voice,.35]]){
-    expect(sources[i].connect.mock.calls[0][0].connect).toHaveBeenCalledWith(bus);
+    const envelope=sources[i].connect.mock.calls[0][0];
+    const output=bus===music ? envelope.connect.mock.calls[0][0] : envelope;
+    expect(output.connect).toHaveBeenCalledWith(bus);
     expect(sources[i].start.mock.calls[0][1]).toBeCloseTo(at);
     expect(sources[i].stop).toHaveBeenCalledWith(11);
   }

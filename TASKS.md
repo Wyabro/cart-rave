@@ -271,3 +271,5 @@ CINE-09 | Lockdown and Code Brown review | night cinematic cast, lighting, sound
 CINE-10 | Restore brows in both threat cuts | expressionCast, threatCast, cinematicContact test, export and review guide | preserve mouth profile and other scenes | rendered close-ups and morph checks
 
 CINE-ZERO | Outcome: tailored undercover vest, sculpted slipping mustache, cohesive Greg reveal | Owned files: zeroTolerance, zeroToleranceProps, zeroToleranceShots, Zero Tolerance tests, check-opening-continuity fixture and night notes | Invariants: other costumes, 22.5s, lines, cues, handoff | Proof: close-ups, passes, continuity, QA
+
+CINE-11 | Apply approved direction to remaining cuts | shared lens, faces, day and night stages, timeline, mix, exports and tests | preserve pass 10, warm first chapter, checkpoint costume, replay and match rules | all cuts, QA and matched frames

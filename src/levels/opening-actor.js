@@ -40,7 +40,7 @@ export async function cast(look,player,dressed,signal=null) {
   });
   mesh.updateMatrixWorld(true);
   const pose=bindStageFace(mesh);
-  const releaseMouth=satinMouth(mesh);
+  const releaseMouth=satinMouth(mesh,"player");
   return {
     mesh,
     place(parent,p,yaw,k,s,rear) {
@@ -52,7 +52,7 @@ export async function cast(look,player,dressed,signal=null) {
       const late=!player && rear && p[0]===0;
       base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(poseTime-20.3)/.72))):0);
       base.scale.setScalar(k);
-      suspension.position.y=.62+((player?s.lift:s.photoLift)??0);
+      suspension.position.y=.62+(player?Math.min(.012,s.lift??0):s.photoLift??0);
       suspension.rotation.set(player?s.pitch:rear?-.075*s.wobble: .07*s.settle,0,
         player?s.roll:(s.photoLean||0)+(rear?s.wobble*p[0]*.049+(late ? .13*s.late:0):0));
       for(const {c,home} of wheels){

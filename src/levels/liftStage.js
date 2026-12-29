@@ -50,8 +50,8 @@ function build(kit,{replay,reducedMotion}){
     dispose(){storm.dispose();act?.dispose();set.dispose();},
     lighting({key,lamp,fill}){
       // Cool cab light keeps the red/green call switch legible against Karen.
-      key.color.setHex(0xffead5);
-      lamp.color.setHex(0xc0deff);
+      key.color.setHex(0xffdcac);
+      lamp.color.setHex(0xd2e6ff);
       lamp.position.set(-.52,3.52,-1.12);
       fill.intensity=1.04;
     },

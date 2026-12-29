@@ -8,12 +8,16 @@ import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 
 const cues="opening expression principle award road travel refreshments gary refrigeration loss victory late zeroTolerance enhance binder motionSensor stakeout lockdown arrest codeBrown earlLoss earlVictory paperTrail".split(" ");
+const variants={
+  garyAgain:{cue:"gary",retry:true},arrestAgain:{cue:"arrest",retry:true},
+  dock:{cue:"travel",levelId:"classicRecord"},nightTravel:{cue:"travel",chapter:2},
+};
 const args=process.argv.slice(2);
 const scenes=args[0]==="all"?cues:args;
-assert(scenes.length&&scenes.every(s=>cues.includes(s)),"Expected all or scene IDs: "+cues.join(" "));
+assert(scenes.length&&scenes.every(s=>cues.includes(s)||Object.hasOwn(variants,s)),"Expected all or scene IDs: "+cues.join(" "));
 const fps=24;
 const server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",watch:null,hmr:false},
-  cacheDir:".diag-captures/finish-vite",plugins:[{name:"finish-clock",enforce:"pre",transform(code,id){
+  cacheDir:".diag-captures/finish-vite-"+scenes[0],plugins:[{name:"finish-clock",enforce:"pre",transform(code,id){
     if(id.endsWith("/src/ui/cupSceneSound.js")||id.endsWith("/src/ui/cupFoley.js")){
       return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"','false')
         +(id.endsWith("cupSceneSound.js")?"\nexport { Howler };":"");
@@ -22,8 +26,9 @@ const server=await createServer({configFile:false,logLevel:"error",server:{host:
 await server.listen();
 const browser=await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist","--use-angle=d3d11"]});
 try{
-  for(const scene of scenes){
-    const dir=".diag-captures/cine-"+scene+(process.env.THREAT_REVIEW==="10"?"/pass-10/":process.env.THREAT_REVIEW?"/pass-09/":"/pass-08/");
+  for(const label of scenes){
+    const {cue:scene=label,...variant}=variants[label]??{};
+    const dir=".diag-captures/cine-"+label+(process.env.THREAT_REVIEW==="10"?"/pass-10/":process.env.THREAT_REVIEW?"/pass-09/":"/pass-11/");
     await mkdir(dir,{recursive:true});
     const p=await browser.newPage({viewport:{width:1280,height:720}});
     const errors=[];
@@ -33,14 +38,14 @@ try{
     await p.goto(server.resolvedUrls.local[0]+"finish.html");
     console.time(scene);
     try{
-      const info=await p.evaluate(async({scene,fps})=>{
+      const info=await p.evaluate(async({scene,fps,variant})=>{
         localStorage.cartRaveUsername="Wyatt";
         await import("/src/ui/styles/tokens.css");
         await import("/src/ui/styles/cupScene.css");
         const {Howler,prepareCupVoices,createCupSceneSound}=await import("/src/ui/cupSceneSound.js");
         const {cupShots,cupLines}=await import("/src/ui/cupShots.js");
         const {createCupSceneView}=await import("/src/ui/cupSceneView.js");
-        const options={levelId:"rooftop",imitation:({road:1,travel:3,refreshments:4}[scene]??5),losses:1,rank:1,phase:["refrigeration","codeBrown"].includes(scene)?3:1,flashes:true};
+        const options={levelId:"rooftop",imitation:({road:1,travel:3,refreshments:4}[scene]??5),losses:1,rank:1,phase:["refrigeration","codeBrown"].includes(scene)?3:1,flashes:true,...variant};
         const shots=cupShots(scene,options);
         Howler.ctx=new OfflineAudioContext(2,48000,48000);
         await prepareCupVoices(shots,new AbortController().signal);
@@ -88,7 +93,7 @@ try{
           }).join(""))});
         await view.ready;
         return {scene,seconds,frames,fps,peak,bytes:pcm.byteLength,shots:shots.map((s,i)=>({id:s.id,start:starts[i],line:s.line,title:s.title}))};
-      },{scene,fps});
+      },{scene,fps,variant});
       const save=async(key,file,size)=>{
         const chunks=[];
         for(let i=0;i<size;i+=524288)chunks.push(Buffer.from(await p.evaluate(([k,start])=>window.read(k,start),[key,i]),"base64"));

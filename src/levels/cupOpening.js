@@ -129,7 +129,7 @@ export function createOpeningStage(canvas,context){
     });
     lighting.apply(world,s,renderer,null,glint);
     finish.prepare(world,s,renderer);
-    lens.draw(world,camera,s,viewport);
+    lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false},viewport);
   }
   return {
     ready,pause:tape.pause,renderAt,

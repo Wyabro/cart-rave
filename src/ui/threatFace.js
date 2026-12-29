@@ -5,7 +5,7 @@ const MAX_HOP_APERTURE = 0.08;
  * Zero cartoon pink-tongue "O" mouths (`hop` capped strictly <= 0.08 even on shock).
  * @type {Record<string, { rest: Partial<Record<typeof SHAPES[number], number>>, talk: Partial<Record<typeof SHAPES[number], number>> }>}
  */
-const CINE_MOODS = {
+export const CINE_MOODS = {
   // Stoic / authoritative (Earl, Gary)
   stoic: {
     rest: { fall: 0.48, charge: 0.28 },
@@ -81,6 +81,10 @@ const CINE_MOODS = {
   teeth: {
     rest: { charge: 0.54, fall: 0.32 },
     talk: { charge: 0.58, fall: 0.24, boost: 0.14 },
+  },
+  grin: {
+    rest: { charge: .14, boost: .56 },
+    talk: { charge: .18, boost: .67 },
   },
   smile: {
     rest: { fall: 0.36, charge: 0.18 },

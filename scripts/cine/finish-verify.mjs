@@ -2,10 +2,10 @@ import {execFileSync} from "node:child_process";
 import {readFileSync,writeFileSync} from "node:fs";
 import assert from "node:assert/strict";
 
-const scenes="opening expression principle award road travel refreshments gary refrigeration loss victory late zeroTolerance enhance binder motionSensor stakeout lockdown arrest codeBrown earlLoss earlVictory paperTrail".split(" ");
+const scenes=process.argv.length>2 ? process.argv.slice(2) : "opening expression principle award road travel refreshments gary refrigeration loss victory late zeroTolerance enhance binder motionSensor stakeout lockdown arrest codeBrown earlLoss earlVictory paperTrail".split(" ");
 const results=[];
 for(const cue of scenes){
-  const dir=".diag-captures/cine-"+cue+"/pass-08/";
+  const dir=".diag-captures/cine-"+cue+"/pass-11/";
   const {frames,seconds}=JSON.parse(readFileSync(dir+"export.json"));
   for(const cut of ["full-mix","muted-gag","reduced-motion"]){
     const file=dir+cut+".mp4";
@@ -37,5 +37,5 @@ for(const cue of scenes){
       console.log(cue,frames,minimum,dark,rms.toFixed(1),peak.toFixed(2));
     }
   }
-  writeFileSync(".diag-captures/verified-cuts.json",JSON.stringify(results,null,2));
+  writeFileSync(".diag-captures/verified-cuts-11.json",JSON.stringify(results,null,2));
 }

@@ -2,8 +2,8 @@
 import * as T from "three";
 
 const grades={
-  entrance:{exposure:.528,fog:[0xffb581,7.8,29]},
-  staff:{exposure:.47,fog:[0x75a6c0,5.8,23]},
+  entrance:{exposure:.77,fog:[0xffb581,7.8,29]},
+  staff:{exposure:.73,fog:[0x76646b,5.8,23]},
   tape:{exposure:.59,fog:null},
 };
 
@@ -53,7 +53,9 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
 
   function prepare(world,s,renderer){
     const {exposure,fog}=grades[s.beat.set];
-    renderer.toneMapping=T.ACESFilmicToneMapping;
+    // Leave the archived tape grade alone. The physical entrance and
+    // printer room meter their practicals through the campaign AgX curve.
+    renderer.toneMapping=s.beat.set==="tape"?T.ACESFilmicToneMapping:T.AgXToneMapping;
     renderer.toneMappingExposure=exposure;
     world.fog=fog?new T.Fog(fog[0],fog[1],fog[2]):null;
     if(s.beat.set==="entrance"){

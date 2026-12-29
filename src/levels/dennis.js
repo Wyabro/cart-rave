@@ -32,9 +32,9 @@ function build(kit){
       // Keep the shelves in cool half-light. The pool at the lectern
       // stays warm enough to separate Gary's brass frames from the rails.
       key.intensity=1.78;
-      fill.color.setHex(0xc9dfff);fill.intensity=.87;
+      fill.color.setHex(0xd6e1f4);fill.intensity=.79;
       back.intensity=1.18;
-      lamp.position.set(-.65,3.54,1.7);lamp.intensity=13;
+      lamp.position.set(-.65,3.54,1.7);lamp.intensity=16;
     },
     poses(s){
       return {gary:[-2,s.z,Math.PI,s.pride+s.shock+s.recoil-.032*s.bend],
@@ -71,7 +71,7 @@ function build(kit){
       const gary=s.t<5.48||s.t>=9&&s.t<13||s.t>=18;
       rim.position.set(gary?-2.54:.31,2.8,1.47);
       const snack=s.t>=5.48&&s.t<9;
-      rim.color.setHex(snack?0xffebc3:0x95eeff);
+      rim.color.setHex(snack?0xffebc3:0xacd4ff);
       rim.intensity=pass>=3?(snack?7.4:gary?6.8:6):0;
     }
   };
