@@ -171,7 +171,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
   }
   const length=(scene?.beats??principleBeats).reduce((end,b)=>Math.max(end,b.startSec+(b.pictureDuration??b.duration)),0);
   const weight=context.reducedMotion||pass<2?null:bakeWeight(t=>posesAt(motion.renderAt(t)),length);
-  function renderAt(t,shot=null,elapsed=0){
+  function renderAt(t,shot=null,elapsed=0,compileOnly=false){
     const s=motion.renderAt(t);
     const poses=posesAt(s),clock=s.storyTime??s.t;
     const samples=shot?.voice?.getChannelData(0);
@@ -205,7 +205,8 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
-    if(lens)lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false});
+    if(compileOnly)renderer.compile(world,camera);
+    else if(lens)lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false});
     else renderer.render(world,camera);
     let clearance=Infinity;
     if(pass===6){
@@ -255,6 +256,12 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       const hall=shots.find(shot=>shot.id==="derg_reveal");
       if(hall)order.add(hall);
       order.add(shots.at(-1));
+      // These three sets have different lights. Queue all three shader
+      // variants before the first hidden draw waits for the cabin shaders.
+      for(const shot of order){
+        if(signal?.aborted||performance.now()>=until)return;
+        renderAt(shot.startSec,null,0,true);
+      }
     }
     for(const shot of shots)order.add(shot);
     for(const shot of order)for(const part of parts){

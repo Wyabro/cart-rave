@@ -145,9 +145,26 @@ export function createCupCargo(cart, pieces, reducedMotion) {
 // materials and textures. No prop construction or random draws on a KO.
 const supplies = new WeakMap();
 
-export function prepareCupProps(cart) {
-  if (!cart?.cupRival || supplies.has(cart)) return;
-  const name = cart.cupRival;
+// Before the countdown only the Solo slot identifies the rival. Leave the
+// simulation marker for markCupRivals to set when the round starts.
+export function prepareComplaintWarmup(scene, carts, slots) {
+  const cart = carts?.find(c => {
+    const slot = c && slots?.[c.slotIndex];
+    return slot?.kind === "npc" && slot.name === "Karen";
+  });
+  if (!cart) return null;
+  prepareCupProps(cart, "Karen");
+  // Use the same material, texture and geometry as the first knockout.
+  // Only the offscreen copy bypasses culling during the hidden draw.
+  const sheet = supplies.get(cart)[0].clone();
+  sheet.position.set(0, -500, 0);
+  sheet.frustumCulled = false;
+  scene.add(sheet);
+  return () => sheet.removeFromParent();
+}
+
+export function prepareCupProps(cart, name = cart?.cupRival) {
+  if (!cart || !name || supplies.has(cart)) return;
   let models;
   if (name === "Karen") models = [complaintForm()];
   else if (name === "Greg") models = [looseMustache()];
