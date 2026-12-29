@@ -70,6 +70,37 @@ afterEach(() => {
   document.body.className = "";
 });
 
+describe("Cart Rave menu camera clearance", () => {
+  it("keeps the low orbit on the vinyl rim during warmup and menu playback", () => {
+    const camera = makeCamera();
+    const radius = 26.4;
+    init({ camera, getArenaRadius: () => radius, getLevelId: () => "classicRecord" });
+    attract.startMenuAttract();
+    tick(100);
+    const low = attract.getMenuAttractWarmupPoses(radius, "classicRecord")[1];
+    expect(Math.hypot(low.position.x, low.position.z)).toBeCloseTo(radius);
+    // The decks start 1.5 m beyond the vinyl. The old 1.12x shot ran
+    // through the side at (3.60, 4.22, -29.35) and along each platform.
+    for (const now of [15100, 17600, 20100, 22600, 25000]) {
+      tick(now);
+      const [x, y, z] = camera.position.set.mock.lastCall;
+      expect(Math.hypot(x, z)).toBeCloseTo(radius);
+      expect(y).toBeCloseTo(4.224);
+      expect(low.position.y).toBe(y);
+      expect(camera.lookAt).toHaveBeenLastCalledWith(0, low.lookAt.y, 0);
+    }
+  });
+
+  it("preserves the other three shots and the other arena cameras", () => {
+    const poses = (id) => attract.getMenuAttractWarmupPoses(26.4, id);
+    const original = poses("rooftop");
+    for (const index of [0, 2, 3]) expect(poses("classicRecord")[index]).toEqual(original[index]);
+    for (const id of ["rooftop", "backrooms", "zanzibar", "slickrockDivide", "lastCheckout"]) {
+      expect(poses(id)[1].position.z).toBeCloseTo(29.568);
+    }
+  });
+});
+
 describe("menu attract overlay pass", () => {
   it("pauses hidden draws while carts compile and resumes on loading dismissal", () => {
     let loading = true;

@@ -125,6 +125,14 @@ const ATTRACT_SHOTS = Object.freeze([
   { durMs: 9000, radiusMul: 0.85, heightMul: 0.3, lookHeightMul: 0.14, driftDir: -1, speedMul: 1.4 },
 ]);
 
+/** @param {number} index @param {string} levelId */
+function shotRadiusMul(index, levelId) {
+  // Cart Rave's low shot is level with the spawn decks. At 1.12 radii
+  // it crosses all four booths. Follow the vinyl rim at this height.
+  if (levelId === "classicRecord" && index === 1) return 1;
+  return ATTRACT_SHOTS[index].radiusMul;
+}
+
 /**
  * Returns the camera poses used by the menu attract shots.
  *
@@ -141,7 +149,7 @@ export function getMenuAttractWarmupPoses(arenaRadius, levelId = "") {
   const azimuths = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
   return ATTRACT_SHOTS.map((shot, index) => {
     const azimuth = azimuths[index];
-    const radius = arenaRadius * shot.radiusMul;
+    const radius = arenaRadius * shotRadiusMul(index, levelId);
     return {
       position: {
         x: Math.cos(azimuth) * radius,
@@ -352,7 +360,7 @@ function step(now) {
       if (isCut) {
         recordDiagEvent("attract", "attractCut", {
           shotIndex,
-          radiusMul: ATTRACT_SHOTS[shotIndex].radiusMul,
+          radiusMul: shotRadiusMul(shotIndex, levelId),
           levelId,
         });
       }
@@ -360,7 +368,7 @@ function step(now) {
     const shot = ATTRACT_SHOTS[shotIndex];
     const drift = ((now - shotStartMs) / ORBIT_PERIOD_MS) * Math.PI * 2 * shot.speedMul;
     const azimuth = shotBaseAzimuth + shot.driftDir * drift;
-    const orbitRadius = arenaRadius * shot.radiusMul;
+    const orbitRadius = arenaRadius * shotRadiusMul(shotIndex, levelId);
     d.camera.position.set(
       Math.cos(azimuth) * orbitRadius,
       Math.min(arenaRadius * shot.heightMul, maxHeightM),
