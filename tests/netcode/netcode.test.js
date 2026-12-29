@@ -12,6 +12,7 @@ import {
   getNetFlowStats,
   noteReconcileError,
   noteReconcileReplayDeferred,
+  noteReconcileReplayTiming,
   prunePendingInputs,
   getLatestSnap,
   applyCartState,
@@ -297,6 +298,20 @@ describe("rewind and replay input buffering", () => {
       remoteCandidateType: "relay",
       relay: true,
     });
+  });
+
+  it("summarizes timed replay batches even without large corrections and resets the peak", () => {
+    hooks.resetNetFlowStatsForTest();
+    expect(getNetFlowStats().reconcileReplayTiming).toBeNull();
+    noteReconcileReplayTiming({ snapSeq: 24, replayMs: .25, replayedInputs: 12, deferredInputs: 3 });
+    noteReconcileReplayTiming({ snapSeq: 25, replayMs: 1.25, replayedInputs: 2, deferredInputs: 0 });
+    expect(getNetFlowStats().reconcileReplayTiming).toEqual({
+      samples: 2, steps: 14, maxInputs: 12, avgMs: .75, maxMs: 1.25,
+      peakSnapSeq: 25, peakInputs: 2, peakDeferredInputs: 0,
+    });
+    expect(getNetFlowStats().reconcileTrace).toHaveLength(0);
+    resetClientPredictionState();
+    expect(getNetFlowStats().reconcileReplayTiming).toBeNull();
   });
 
   it("reports replay budget pressure as deferred work rather than input loss", () => {

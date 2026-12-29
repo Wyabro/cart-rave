@@ -3,7 +3,7 @@
 // node --experimental-wasm-modules --import ./scripts/replay/node-hooks.mjs tests/rapier-live/cameraClearance.mjs
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { initCameraFollow, updateCamera } from "../../src/camera.js";
+import { initCameraFollow, updateCamera, excludeFromCameraSweep } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 import { initRapier } from "../../src/physics/rapierInstance.js";
 
@@ -73,3 +73,31 @@ for (const hz of [30, 60, 120]) {
   console.log({ hz, grazeVariation, peakStep });
 }
 world.free();
+
+// Sundial, 100 ms each way. The rendered guest at (0.08, 1.8, 0.28) put
+// the camera sphere inside the blade on both the direct and raised paths.
+const sundial = new rapier.World({ x: 0, y: -9.81, z: 0 });
+const bladeYaw = Math.PI / 2 - CONFIG.postFx.sunAzimuthByLevel.zanzibar;
+const blade = sundial.createCollider(rapier.ColliderDesc.cuboid(.0375, 3.119, .375)
+  .setTranslation(0, 3.631, 0)
+  .setRotation({ x: 0, y: Math.sin(bladeYaw / 2), z: 0, w: Math.cos(bladeYaw / 2) }));
+sundial.step();
+const point = new Vector3(.08, 1.8, .28);
+const view = (steady) => {
+  const camera = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(camera, CONFIG.camera);
+  updateCamera(camera, null, 1 / 60, point, new Quaternion(), sundial, steady, true,
+    { arena: "zanzibar", floorY: .5 });
+  return camera.position.z - point.z;
+};
+assert(view(true) < .5, "the unfiltered probe should reproduce the blade hit");
+excludeFromCameraSweep(blade);
+for (const steady of [true, false]) assert(view(steady) >= 4, "camera collapsed at the blade");
+// The same blade must remain solid for gameplay queries.
+const ray = new rapier.Ray({ x: 0, y: 2, z: 2 }, { x: 0, y: 0, z: -1 });
+assert.equal(sundial.castRay(ray, 5, true)?.collider, blade);
+// The camera must still find the wall immediately beyond that blade.
+sundial.createCollider(rapier.ColliderDesc.cuboid(6, 6, .1).setTranslation(0, 5, 3));
+sundial.step();
+for (const steady of [true, false]) assert(view(steady) > 1 && view(steady) < 2.6);
+sundial.free();

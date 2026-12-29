@@ -549,7 +549,9 @@ describe("non-host reconcile trace", () => {
     }] };
     const pending = Array.from({ length: doubleHit ? 15 : 9 }, (_, i) => ({ seq: 2 + i, tClient: i * 16, input: {} }));
     const note = vi.fn();
-    const replay = vi.fn(() => { p = corrected; });
+    let elapsed = 0;
+    const timing = vi.fn();
+    const replay = vi.fn(() => { p = corrected; elapsed += .5; });
     const deps = {
       getNetSlots: () => [{ kind: "human" }], getLocalSlotIndex: () => 0, getLocalCart: () => cart,
       isHost: () => false, shouldUseClientPrediction: () => true, getHostMigrationFreezeUntilMs: () => 0,
@@ -559,10 +561,25 @@ describe("non-host reconcile trace", () => {
       getPendingInputs: () => pending, getAllCartsRef: () => [cart], getSimulationCallbacks: () => ({}),
       runFixedPhysicsStep: replay,
       CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 2, net: { prediction: { reconcileReplayMaxSteps: 12, maxCorrectionM: 6 } } },
-      netcode: { getSnapshotSilenceMs: () => 0, getLastSnapshotArrivalGapMs: () => gap, noteReconcileError: note },
+      netcode: { getSnapshotSilenceMs: () => 0, getLastSnapshotArrivalGapMs: () => gap,
+        noteReconcileError: note, noteReconcileReplayTiming: timing },
     };
     const state = createGameLoopState();
-    runPhysicsStep(state, deps, { now: 1000, dt: .007 });
+    const timer = vi.spyOn(performance, "now").mockImplementation(() => elapsed);
+    try {
+      runPhysicsStep(state, deps, { now: 1000, dt: .007 });
+    } finally {
+      timer.mockRestore();
+    }
+    if (diag) {
+      expect(timing).toHaveBeenCalledWith(expect.objectContaining({
+        replayMs: doubleHit ? 6 : 4.5, replayedInputs: doubleHit ? 12 : 9,
+        deferredInputs: doubleHit ? 3 : 0, snapSeq: 1,
+      }));
+      expect(note.mock.calls[0][2].replayMs).toBe(elapsed);
+    } else {
+      expect(timing).not.toHaveBeenCalled();
+    }
     expect(replay).toHaveBeenCalledTimes(doubleHit ? 12 : 9);
     expect(p).toEqual(corrected);
     expect(note.mock.calls[0][0]).toBeGreaterThan(doubleHit ? 6.5 : 14);
@@ -581,9 +598,12 @@ describe("non-host reconcile trace", () => {
     runPhysicsStep(state, deps, { now: 1007, dt: .007 });
     expect(p.z + cart._reconcileVisOffset.z).toBeCloseTo(start.z);
     // A long gap still resets the visual and skips prediction.
+    timing.mockClear();
     deps.netcode.getLastSnapshotArrivalGapMs = () => 700;
     snap.seq++;
     runPhysicsStep(state, deps, { now: 1014, dt: .001 });
+    expect(timing).not.toHaveBeenCalled();
+    if (diag) expect(note.mock.calls.at(-1)[2]).toMatchObject({ skipReplay: true, replayMs: 0 });
     expect(cart._reconcileVisOffset.z).toBe(0);
     expect(cart._reconcileVisOffset.catchupLeft).toBe(0);
   });

@@ -4,6 +4,40 @@
 
 **Last Updated:** December 29, 2026
 
+## December 29 guest clock and Solo countdown
+
+**NET-LAG-1 · Closed locally.** The September release (`22608488`, Worker `02874c29`) ordered guest inputs and kept boost expiry on the host. The December build also retains a long arrival gap when another update follows in the same frame. A previous battery reported 13.69 m of movement on Red Rock Rim. That run did not record enough samples to attribute the full distance.
+
+- On `d3b9183f`, a cold join on Red Rock Rim received its first three host timestamps 2,311, 1,949 and 1,777 ms late. The guest rejected fresh clock samples as outliers. After a quiet second it still reported zero silence. The old test measured 6.92 m from before the pause. The last host updates accounted for 1.18 m of travel. The rendered cart moved another 0.87 m during the measured hold.
+- The guest now accepts a lower host clock estimate after three consistent arrival windows. A burst counts once. Party time and simulation rules stay unchanged. A repeat on the same arena reported 2,021 ms of silence. Both the rendered cart and the body held within 0.01 m for three seconds.
+- With a moving host and an extra 500 ms before the debugger paused, 16 more updates moved the host 14.51 m before the hold. Neither pose moved during the hold. The harness retains the 2 m limit and checks fresh gap events, a live guest loop, authority and resumed driving.
+- The local traces are under `.diag-captures/guest29/.diag-captures/report/` in `baseline`, `clock-check`, `queue-pre`, `queue-after` and `rim-after`.
+- The complete local battery passed twice, with 115 checks across eight scenarios each time. On the combined build with `36fb8ac2`, the last update moved 0.07 m before the hold and both poses held at 0.00 m drift. All 5,434 tests, four replay fixtures, the browser replay check and the live camera, impact and shelf tests passed.
+
+**WARM-SOLO-1 · Closed locally, no recurrence on integrated graphics.** The original Intel UHD 630 capture 206 showed a 6,414 ms frame during the Solo countdown. The current build lets the loading screen clear and runs a two-second Solo flyover before the countdown. No warmup, quality or countdown settings changed in this investigation.
+
+| Local production build on AMD Radeon 0x13C0 | Starts | Countdown | Longest animation frame interval during countdown |
+|---|---:|---:|---:|
+| Classic, Medium | 5 | 3,601–3,615 ms | 180 ms |
+| Classic, Low and automatic Low | 2 | 3,600–3,604 ms | 60 ms |
+| Storerooms, Sundial, Night Shift, Red Rock Rim and Last Checkout, Medium | 5 | 3,600–3,613 ms | 52 ms |
+
+Each run used a fresh Chrome profile at 1168 × 730 and a device pixel ratio of 1.25, matching capture 206. The game canvas confirmed hardware WebGL on AMD. Eleven starts used the Solo menu, including 4.5 s and 9 s waits. One used a direct Solo URL. All 16 shader checks reached `ready` with no programs pending. Every run showed 3, 2, 1 and GO on separate frames. The longest game-reported frame in the countdown was 112 ms. A 635 ms frame on the first Classic run ended before the countdown. The original Intel driver was unavailable.
+
+Local captures, including `warmupSettle`, long frames and HUD samples, are under the same report directory in `warm-first`, `warm-classic` and `warm-arenas`. The table excludes the NVIDIA control and a separate screenshot run on the integrated build (`warm-film`). For a repeat on Windows, select the integrated adapter for the test browser with [Chromium’s D3D11 adapter option](https://github.com/chromium/chromium/blob/main/ui/gl/gl_display.cc#L65-L83) and verify the renderer on the game canvas. Reopen on a fresh capture that shows a stall during the countdown or a missing digit.
+
+**Two-PC checks still open.** In local Friends, the Sundial blade intercepted both camera probes. The guest camera came within 0.28 m of the displayed cart in plan view. The camera now ignores only this blade. The blade stays visible and solid. The same recorded host and guest routes gave at least 8.39 m of horizontal clearance when replayed against the arena. A real Rapier test also checks a wall behind the blade. The 12-step replay cap is unchanged. See [guest replay timing](../guides/netcode-harness.md#guest-replay-timing). Wyatt still owns the separate movement and impact verdicts.
+
+Six of nine local drives after the camera change reached the center on both clients and passed all 20 checks. Three runs timed out on the approach. Two traces showed contact with a bot before the checkpoint. Both 20 s Solo reviews passed on High. In the two 15 s WebGL2 samples, the 95th percentile was 10.0 ms before and 5.4 ms after. The different routes and CPU loads prevent a speed comparison.
+
+| Added delay each way | Guest replay batches | Average | Peak | Largest batch | Batches at the limit with inputs deferred | Input history lost |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 ms | 411 | 0.340 ms | 5.6 ms | 4 | 0 | 0 |
+| 50 ms | 442 | 0.963 ms | 11.3 ms | 12 | 0 | 0 |
+| 100 ms | 407 | 1.166 ms | 12.0 ms | 12 | 386 | 0 |
+
+Separate local Friends drives on the combined build used keyboard inputs and recorded both clients. All nine guest ram feedback events started crash voices and spawned four to six debris pieces. Seven events occurred at zero added delay and two at 100 ms. These counts include predicted contacts. They do not establish how many hits the host awarded or how the sounds came across. The paired diagnostic bundles are in `report/impacts` and the local summary is `.diag-captures/guest29/.diag-captures/report/Review.html`.
+
 ## December 29 local review
 
 Wyatt passed all 14 local checks. The first review at `.diag-captures/drain29/.diag-captures/report/Review.html` had 13 passes and one request for changes. The clips used staged Solo starts and scripted inputs. The touch clip used a landscape preview.

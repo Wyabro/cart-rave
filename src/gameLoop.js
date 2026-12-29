@@ -609,6 +609,7 @@ export function runPhysicsStep(loopState, deps, context) {
               newestPendingSeq: pendingInputs.at(-1)?.seq ?? null,
               replayedInputs: skipReplay ? 0 : replayInputs.length,
               deferredInputs: replaySelection.deferredCount,
+              replayMs: 0,
               snapshotGapMs: arrivalGapMs,
               snapshotStride,
               frameDtMs: Math.round(dt * 1000),
@@ -674,6 +675,8 @@ export function runPhysicsStep(loopState, deps, context) {
                 },
               };
 
+              // F8 measures completed replay batches, including spill isolation.
+              const replayStart = traceContext && replayInputs.length ? performance.now() : null;
               try {
                 if (replayInputs.length) deps.pauseSpillsForReplay?.();
                 for (let i = 0; i < replayInputs.length; i++) {
@@ -695,6 +698,10 @@ export function runPhysicsStep(loopState, deps, context) {
                 }
               } finally {
                 if (replayInputs.length) deps.resumeSpillsAfterReplay?.();
+              }
+              if (replayStart !== null) {
+                traceContext.replayMs = Math.round((performance.now() - replayStart) * 1000) / 1000;
+                deps.netcode?.noteReconcileReplayTiming?.(traceContext);
               }
 
               // * Post-replay: fold the correction delta into the eased visual offset.

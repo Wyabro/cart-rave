@@ -49,6 +49,7 @@ import {
 } from "./lib/harness.mjs";
 import { quickplayRegion } from "../shared/roomCodes.js";
 import { classifyGpuRendererString, readRendererString } from "../src/utils/gpuCaps.js";
+import { measureHostHold } from "./lib/hostFreeze.mjs";
 
 const nlog = (...a) => console.log("[netharness]", ...a);
 
@@ -1581,7 +1582,12 @@ async function driveSundial(client, { steady, delayMs }) {
   const height = Math.min(...center.map(s => s.height));
   check(label + " ramp clearance", center.length > 2 && gap >= 4 && height > 0, JSON.stringify({ gap, height }));
   if (!start.host) {
-    const ack = await page.evaluate(() => window.__ccTest.getState().flow.inputAck.active);
+    const flow = await page.evaluate(() => window.__ccDiag.snapshot("net").flow);
+    const ack = flow.inputAck.active;
+    console.log("guest replay", JSON.stringify({
+      timing: flow.reconcileReplayTiming, budgetEvents: flow.reconcileReplayBudgetEvents,
+      deferredSteps: flow.reconcileReplayDeferredSteps, historyDrops: flow.predictionHistoryDrops,
+    }));
     check("active input acknowledgement covers simulated round trip",
       ack.samples > 0 && ack.avgMs >= 2 * delayMs, JSON.stringify(ack));
   }
@@ -1879,7 +1885,6 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
 async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
   console.log("[scenario] hostFreeze — host tab freezes (throttled, not dead); joiner holds; host thaws, snapshots resume");
   const mark = results.length;
-  const hostCartOf = (s) => s.carts.find((c) => c.connId === s.hostId) || null;
 
   // 1. Bring-up identical to spawnlock: host running, joiner seated with snapshots flowing.
   const host = await makeClient(browserHost, { username: "FreezeHost", baseUrl, label: "host", diag: true });
@@ -1913,10 +1918,10 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
 
   // 2. Baseline just before freezing.
   await sleep(500);
+  const beforeHostPause = await host.page.evaluate(() => performance.now());
   const preState = await joiner.page.evaluate(() => window.__ccTest.getState());
   const preSnapSeq = preState.latestSnapSeq ?? 0;
   const hostIdBefore = preState.hostId;
-  const hostCartBefore = hostCartOf(preState);
 
   // 3. Freeze the host tab for real — CDP Debugger.pause (HARNESS-FREEZE-1 amendment,
   //    re-acked 2026-08-14: the original Page.setWebLifecycleState lever resolved without
@@ -1945,7 +1950,7 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
   //     that seq as the freeze-window baseline so the in-flight sends can't read as a
   //     non-stall.
   let silenceSeq = preSnapSeq;
-  let silenceObserved = false;
+  let quietState;
   {
     const silenceDeadline = Date.now() + 5_000;
     let last = preSnapSeq;
@@ -1958,7 +1963,7 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
       const cur = s.latestSnapSeq ?? 0;
       if (cur === last) {
         if (Date.now() - quietSince >= 1_000) {
-          silenceObserved = true;
+          quietState = s;
           silenceSeq = cur;
           break;
         }
@@ -1968,7 +1973,7 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
       }
     }
   }
-  if (!silenceObserved) {
+  if (!quietState) {
     // * Grace exhausted without a full quiet second — the halt never landed. Same evidence
     // * discipline as the original amendment: ONE clear INCONCLUSIVE, no scored guesses.
     inconclusive(
@@ -1987,7 +1992,7 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
   //    could reap or migrate the host purely from this freeze.
   const FREEZE_MS = 3000;
   let stalled = true;
-  let maxDriftDuringFreeze = 0;
+  const holdSamples = [];
   let seqAtStallBreak = null;
   let msAtStallBreak = null;
   const seqTrace = [];
@@ -2002,11 +2007,7 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
       seqAtStallBreak = s.latestSnapSeq ?? 0;
       msAtStallBreak = Date.now() - freezeStart;
     }
-    const hc = hostCartOf(s);
-    if (hc && hostCartBefore) {
-      const d = Math.hypot(hc.x - hostCartBefore.x, hc.z - hostCartBefore.z);
-      if (d > maxDriftDuringFreeze) maxDriftDuringFreeze = d;
-    }
+    holdSamples.push(s);
     // eslint-disable-next-line no-await-in-loop
     await sleep(250);
   }
@@ -2025,16 +2026,8 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
       stalled,
       `seq stayed at ${silenceSeq} for the full ${FREEZE_MS}ms freeze window`,
     );
-    // * Bounded settle, not a literal freeze — remotes are still rendered every frame off the
-    // * snapshot buffer; when it runs dry they extrapolate from last-known velocity capped at
-    // * CONFIG.net.extrapolationCapMs (50ms, netcode.js:1575-1599), then hold flat. So the
-    // * assertion is a bounded one-time settle, not near-zero-throughout: the failure mode this
-    // * guards is UNBOUNDED growth (ghost movement), not the small settle itself.
-    check(
-      "host cart pose holds (no ghost movement) while frozen",
-      maxDriftDuringFreeze < 2,
-      `max drift observed ${maxDriftDuringFreeze.toFixed(2)}m during freeze (bounded settle expected, not growth)`,
-    );
+    const hold = measureHostHold(preState, quietState, holdSamples);
+    check("host cart pose holds (no ghost movement) while frozen", hold.pass, hold.detail);
   }
 
   // 5. Thaw.
@@ -2057,21 +2050,19 @@ async function scenarioHostFreeze(browserHost, browserJoiner, baseUrl) {
     }).catch(() => null);
     check("snapshots resume after thaw", Boolean(resumed), resumed ? `seq now ${resumed.latestSnapSeq}` : "never resumed");
 
-    const joinerSnapGap = await pollDiag(
-      joiner.page,
-      () => window.__ccDiag.events().filter((e) => e.ch === "net" && e.type === "snap_gap").length,
-      (n) => n > 0,
-      { timeout: 6_000, label: "joiner-snap-gap-event" },
-    ).catch(() => 0);
-    check("joiner recorded a snap_gap event (the real producer, post-thaw)", joinerSnapGap > 0, `count=${joinerSnapGap}`);
-
-    const hostSendGap = await pollDiag(
-      host.page,
-      () => window.__ccDiag.events().filter((e) => e.ch === "net" && e.type === "host_send_gap").length,
-      (n) => n > 0,
-      { timeout: 6_000, label: "host-send-gap-event" },
-    ).catch(() => 0);
-    check("host recorded a host_send_gap event (the real producer, post-thaw)", hostSendGap > 0, `count=${hostSendGap}`);
+    // Each peer has a separate performance clock. Ignore cold-load gaps and
+    // require a new event long enough to cover the actual freeze window.
+    for (const [peer, page, type, since] of [
+      ["joiner", joiner.page, "snap_gap", quietState.tClient],
+      ["host", host.page, "host_send_gap", beforeHostPause],
+    ]) {
+      const gap = await page.waitForFunction(({ type, since, duration }) =>
+        window.__ccDiag.events().find(e =>
+          e.ch === "net" && e.type === type && e.t > since && e.gapMs >= duration,
+        )?.gapMs, { type, since, duration: FREEZE_MS }, { timeout: 6_000, polling: 200 },
+      ).then(handle => handle.jsonValue()).catch(() => null);
+      check(`${peer} recorded a ${type} event (the real producer, post-thaw)`, gap !== null, gap ? `gap=${gap}ms` : "missing gap");
+    }
   }
 
   const postState = await joiner.page.evaluate(() => window.__ccTest.getState());

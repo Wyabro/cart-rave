@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T14:02:19.194Z",
-    "commit": "359a381c"
+    "at": "2026-12-29T14:41:27.227Z",
+    "commit": "d3b9183f"
   },
-  "source_digest": "3ac44664",
+  "source_digest": "ba1f7004",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1214,16 +1214,22 @@
         "state": "waiting"
       },
       {
-        "id": "WARM-SOLO-1",
-        "what": "Solo countdown",
-        "status": "Needs a new weak-GPU capture.",
+        "id": "NET-PERF-1",
+        "what": "Guest replay cost",
+        "status": "If the guest snaps back, compare timing and deferred inputs in both F8 captures.",
         "state": "waiting"
       },
       {
-        "id": "NET-LAG-1",
-        "what": "Red Rock Rim",
-        "status": "Reproduce the frozen host’s movement in the guest view under load. The isolated repeat showed no movement.",
+        "id": "SHARD-PT-2",
+        "what": "Quickplay overflow",
+        "status": "Wait for five people on launch day.",
         "state": "waiting"
+      },
+      {
+        "id": "DEEPSEC-2",
+        "what": "Service limits and credentials",
+        "status": "Parked for the pre-launch operations review.",
+        "state": "locked"
       },
       {
         "id": "BRAND-1",
@@ -1249,27 +1255,13 @@
       {
         "title": "Engineering",
         "counts": {
-          "High": 1,
-          "Medium": 1,
           "Partial": 1
         },
         "rows": [
           {
-            "pri": "High",
-            "item": "NET-LAG-1 — Friends/QP lag + rubber-band before playtest",
-            "notes": "**Shipped 09-28: `22608488`, Worker `02874c29-953d-49de-9989-2581dfcb4a1e`.** Ordered input, host boost-end timer ownership, and presentation-only remote hops. No smoothing or replay-budget change. Full QA 2,500/2,500; complete battery 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, same source before commit); production Friends 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. **Local December 29** — A guest now notices a 700 ms gap even if the next update arrives 25 ms later in the same frame. No budget change. The full local battery passed seven of eight scenarios. The frozen host moved 13.69 m in the guest view on Red Rock Rim under concurrent load. The isolated repeat passed all 11 checks with 0.00 m drift. Reproduce on that arena and compare the last in-flight update with the frozen interval before closing. **NET-LAG-PT-2** remains open on two physical PCs.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "WARM-SOLO-1 — solo post-`carts-ready` stall (WARM-IGPU-1 residual)",
-            "notes": "Menu warmup alone cannot verify this countdown stall. Laptop A cap-206 (**solo**) took a 6.4s longtask ~1.9s after `carts-ready`, inside the countdown. WARM-IGPU-1's Lever A does **not** cover it: arena rotation is quickplay-only, and solo's flyover warm already runs inside `ensureSessionCartsReady`. Proxy evidence says the residual is driver-side first-draw cost (a 13.1s menu-warm frame carried only 235ms of attributed span time), so raising budgets will not help. Candidate mechanism worth checking first: scene content added *after* the warm pass (CSS2D nametags, cargo bays — CARGO-RACE-1's self-heal adds 18–30 meshes per cart, announcer/VFX) introduces new materials whose programs link at the first live countdown draw. Of 404 historical captures, 21 distinct later Low Intel HD/UHD Solo countdowns lasted 3,599–3,618 ms without a recorded frame over 500 ms in the countdown. Cap 293 stalled in warm.compilePoll before countdown. A current weak-GPU trace is still missing. **Work only on real telemetry** (`warmupSettle` / longframe spans from a weak-GPU playtester), never on speculation — no iGPU hardware available to reproduce.",
-            "ship1": null
-          },
-          {
             "pri": "🟡 Partial",
             "item": "NET-PERF-1 — reconcile rewind-replay cost",
-            "notes": "Replay remains capped at 12 frames. The recorded local traces respected that limit. If two-PC play still rubber-bands, measure replay time and deferred inputs against paired F8 captures before tuning.",
+            "notes": "The guest now records elapsed time and input counts in [F8 diagnostics](../guides/netcode-harness.md#guest-replay-timing). Local Friends runs reached the 12-step cap without losing input history. If a guest snaps back during NET-LAG-PT-2, match both captures by snapshot sequence. Check deferred inputs, replay time and network gaps before tuning.",
             "ship1": null
           }
         ]

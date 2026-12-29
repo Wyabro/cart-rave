@@ -258,6 +258,8 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 | Two PCs | Human | Swap hosts and capture F8 on both PCs. Record guest motion and collision feedback separately. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
 | Launch day | Defer until five people join | Fifth player enters another room | SHARD-PT-2 |
 
+Use the same local build with diagnostics enabled on both PCs. Take the guest across the center of Sundial Station. Watch for a sudden camera jump near the blade. Press F8 on both PCs before each host swap. If the guest snaps back, note the time and keep the [replay timing](docs/guides/netcode-harness.md#guest-replay-timing) with the pair.
+
 - Geometry and unit coverage supplement the driving-camera checks; they do not replace visual judgment.
 - **SHARD-PT-2** has unit/PartyDO overflow coverage and previous 5/5 rig evidence. At launch, confirm that the fifth player enters another room when the first room fills. The game no longer tracks room names in analytics.
 

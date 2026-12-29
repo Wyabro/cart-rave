@@ -222,6 +222,9 @@ let hostEpoch = 0;
 const partyClock = { offsetMs: 0, samples: 0, bootstrap: [], resyncDueAtMs: 0, resyncSamples: [] };
 /** @type {{ offsetMs: number, samples: number, bootstrap: number[], resyncDueAtMs: number, resyncSamples: number[] }} */
 const hostClock = { offsetMs: 0, samples: 0, bootstrap: [], resyncDueAtMs: 0, resyncSamples: [] };
+const CLOCK_OUTLIER_MS = 500;
+/** @type {Array<{ atMs: number, offsetMs: number }>} */
+const hostClockRecovery = [];
 
 let lastCartsCache = null;
 /**
@@ -1146,6 +1149,7 @@ const netFlowStats = {
   // * enter a later replay window; these counters do not mean input loss.
   reconcileReplayDeferredSteps: 0,
   reconcileReplayBudgetEvents: 0,
+  reconcileReplayTiming: null,
   // * True input-history loss when acknowledgement delay exceeds the bounded history.
   predictionHistoryDrops: 0,
   // * How many reconciles skipped Rapier replay after a long snap gap (run-7 combat).
@@ -1207,6 +1211,7 @@ function resetNetFlowStats() {
   netFlowStats.reconcileTrace.length = 0;
   netFlowStats.reconcileReplayDeferredSteps = 0;
   netFlowStats.reconcileReplayBudgetEvents = 0;
+  netFlowStats.reconcileReplayTiming = null;
   netFlowStats.predictionHistoryDrops = 0;
   netFlowStats.reconcileReplaySkips = 0;
   resetLatencyAccumulator(netFlowStats.inputAckLatency);
@@ -1399,6 +1404,25 @@ export function noteReconcileReplayDeferred(deferred) {
   netFlowStats.reconcileReplayBudgetEvents += 1;
 }
 
+/** Keep the cost of small corrections too, without retaining per-snapshot traces.
+ * @param {{ snapSeq: number, replayMs: number, replayedInputs: number, deferredInputs: number }} batch
+ */
+export function noteReconcileReplayTiming({ snapSeq, replayMs, replayedInputs, deferredInputs }) {
+  const t = netFlowStats.reconcileReplayTiming ??= {
+    samples: 0, steps: 0, maxInputs: 0, totalMs: 0, maxMs: 0, peakSnapSeq: 0, peakInputs: 0, peakDeferredInputs: 0,
+  };
+  t.samples++;
+  t.steps += replayedInputs;
+  t.maxInputs = Math.max(t.maxInputs, replayedInputs);
+  t.totalMs += replayMs;
+  if (t.samples === 1 || replayMs > t.maxMs) {
+    t.maxMs = replayMs;
+    t.peakSnapSeq = snapSeq;
+    t.peakInputs = replayedInputs;
+    t.peakDeferredInputs = deferredInputs;
+  }
+}
+
 /** Count a reconcile that hard-snapped without replaying (overload / long snap gap). */
 export function noteReconcileReplaySkip() {
   netFlowStats.reconcileReplaySkips += 1;
@@ -1421,6 +1445,7 @@ export function getHostStallMs() {
 
 /** Diag "net" probe read: snapshot cadence + reconcile error since the last prediction reset. */
 export function getNetFlowStats() {
+  const timing = netFlowStats.reconcileReplayTiming;
   return {
     snapGapAvgMs: netFlowStats.gapCount > 0
       ? Math.round((netFlowStats.gapSumMs / netFlowStats.gapCount) * 10) / 10
@@ -1445,6 +1470,12 @@ export function getNetFlowStats() {
     reconcileReplayTrimEvents: 0,
     reconcileReplayDeferredSteps: netFlowStats.reconcileReplayDeferredSteps,
     reconcileReplayBudgetEvents: netFlowStats.reconcileReplayBudgetEvents,
+    reconcileReplayTiming: timing && {
+      samples: timing.samples, steps: timing.steps, maxInputs: timing.maxInputs,
+      avgMs: Math.round(timing.totalMs / timing.samples * 1000) / 1000,
+      maxMs: timing.maxMs, peakSnapSeq: timing.peakSnapSeq,
+      peakInputs: timing.peakInputs, peakDeferredInputs: timing.peakDeferredInputs,
+    },
     predictionHistoryDrops: netFlowStats.predictionHistoryDrops,
     reconcileReplaySkips: netFlowStats.reconcileReplaySkips,
     inputAck: {
@@ -4750,6 +4781,7 @@ export function sendP2PEvent(payload) {
  * @param {{ offsetMs: number, samples: number, bootstrap: number[], resyncDueAtMs: number, resyncSamples: number[] }} clock
  */
 function resetClockState(clock) {
+  if (clock === hostClock) hostClockRecovery.length = 0;
   clock.offsetMs = 0;
   clock.samples = 0;
   clock.bootstrap = [];
@@ -4792,7 +4824,7 @@ function updateClockOffset(clock, remoteNowMs, nowMs = getMonotonicNow()) {
       clock.resyncDueAtMs = nowMs + CONFIG.net.clockResyncIntervalMs;
     }
   } else {
-    const isClockOutlier = Math.abs(sample - clock.offsetMs) > 500;
+    const isClockOutlier = Math.abs(sample - clock.offsetMs) > CLOCK_OUTLIER_MS;
     if (!isClockOutlier) {
       clock.offsetMs += (sample - clock.offsetMs) * 0.1;
     }
@@ -4804,6 +4836,32 @@ function updatePartyClockOffset(serverNowMs, nowMs = getMonotonicNow()) {
 }
 
 function updateHostClockOffset(tHost, nowMs = getMonotonicNow()) {
+  // A cold join can deliver the first three host snapshots seconds late in
+  // one frame. The normal outlier filter then rejects every fresh packet.
+  // Queuing only adds delay, so only a sustained LOWER offset can repair it.
+  const offsetMs = nowMs - tHost;
+  if (hostClock.samples >= 3 && hostClock.offsetMs - offsetMs > CLOCK_OUTLIER_MS) {
+    // A burst is one observation. Keep its freshest stamp, and require
+    // three separate receive windows before replacing the initial median.
+    const last = hostClockRecovery.at(-1);
+    if (last && nowMs - last.atMs < 1000 / CONFIG.net.hostSendHz) {
+      last.offsetMs = Math.min(last.offsetMs, offsetMs);
+      return;
+    }
+    hostClockRecovery.push({ atMs: nowMs, offsetMs });
+    if (hostClockRecovery.length < 3) return;
+    const offsets = hostClockRecovery.map(s => s.offsetMs).sort((a, b) => a - b);
+    if (offsets[2] - offsets[0] > CLOCK_OUTLIER_MS) {
+      hostClockRecovery.shift();
+      return;
+    }
+    hostClock.offsetMs = offsets[1];
+    hostClock.resyncSamples.length = 0;
+    hostClock.resyncDueAtMs = nowMs + CONFIG.net.clockResyncIntervalMs;
+    hostClockRecovery.length = 0;
+    return;
+  }
+  hostClockRecovery.length = 0;
   updateClockOffset(hostClock, tHost, nowMs);
 }
 

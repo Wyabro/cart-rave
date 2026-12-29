@@ -420,6 +420,13 @@ function frameFall(s, context) {
 
 // 4. Sweep a sphere along the final chase boom. The obstruction is an
 // absolute distance limit, independent of the unconstrained tracking state.
+// Use object identity. Rapier can reuse numeric handles in the next arena.
+const cameraExclusions = new WeakSet();
+export function excludeFromCameraSweep(collider) {
+  cameraExclusions.add(collider);
+}
+const blocksCamera = collider => !cameraExclusions.has(collider);
+
 let feeler;
 function sweepBoom(world, cart, origin, direction, pos) {
   direction.subVectors(pos, origin);
@@ -431,7 +438,7 @@ function sweepBoom(world, cart, origin, direction, pos) {
   // Dynamic carts and flying debris must not bump the camera. Rapier
   // expects the excluded objects themselves, not their numeric handles.
   return world.castShape(origin, IDENTITY, direction, feeler, 0, length, true,
-    flags.ONLY_FIXED | flags.EXCLUDE_SENSORS, undefined, cart?.collider, cart?.body);
+    flags.ONLY_FIXED | flags.EXCLUDE_SENSORS, undefined, cart?.collider, cart?.body, blocksCamera);
 }
 
 function protectView(s, cfg, dt, world, cart, floorY) {

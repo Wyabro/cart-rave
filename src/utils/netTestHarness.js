@@ -13,6 +13,8 @@
  * zero otherwise — nothing runs unless installed.
  */
 
+import { CONFIG } from "../config.js";
+
 /**
  * @typedef {object} NetTestDeps
  * @property {() => boolean} isReady          Main bootstrap finished.
@@ -76,8 +78,9 @@ export function installNetTestHarness({ getNetcode, ...hooks }) {
    * @param {any} cart
    * @param {number} slot
    * @param {any} netSlot
+   * @param {any} [snap]
    */
-  function readCart(cart, slot, netSlot) {
+  function readCart(cart, slot, netSlot, snap) {
     if (!cart || !cart.body) return null;
     let t = { x: 0, y: 0, z: 0 };
     let v = { x: 0, y: 0, z: 0 };
@@ -85,7 +88,7 @@ export function installNetTestHarness({ getNetcode, ...hooks }) {
       t = cart.body.translation();
       v = cart.body.linvel();
     } catch {
-      /* body torn down mid-read — report zeros */
+      return null; // A torn-down body is not a stationary cart at the origin.
     }
     return {
       slot,
@@ -94,6 +97,11 @@ export function installNetTestHarness({ getNetcode, ...hooks }) {
       x: t.x,
       y: t.y,
       z: t.z,
+      // Remote physics, display and the last wire position use different clocks.
+      renderX: cart.mesh?.position?.x ?? null,
+      renderZ: cart.mesh?.position?.z ?? null,
+      snapX: snap?.p?.[0] ?? null,
+      snapZ: snap?.p?.[2] ?? null,
       speed: speed3(v.x, v.y, v.z),
       planarSpeed: Math.hypot(v.x, v.z),
       spectator: Boolean(cart.isSuddenDeathSpectator),
@@ -126,7 +134,7 @@ export function installNetTestHarness({ getNetcode, ...hooks }) {
 
       const out = [];
       for (let i = 0; i < carts.length; i += 1) {
-        const c = readCart(carts[i], i, netSlots[i]);
+        const c = readCart(carts[i], i, netSlots[i], snap?.carts?.[i]);
         if (c) out.push(c);
       }
 
@@ -144,6 +152,9 @@ export function installNetTestHarness({ getNetcode, ...hooks }) {
         selfSnapSpectator: selfSnap ? Boolean(selfSnap.s) : null,
         pendingMidJoinConnId: deps.getPendingMidJoinConnId ? deps.getPendingMidJoinConnId() : undefined,
         latestSnapSeq: snap ? (snap.seq ?? null) : null,
+        loopFrames: window.__ccLoopDbg?.frames ?? 0,
+        snapshotSilenceMs: getNetcode()?.getSnapshotSilenceMs() ?? null,
+        holdAfterSnapGapMs: CONFIG.net.prediction.holdAfterSnapGapMs,
         axis: deps.getAxis ? deps.getAxis() : null,
         pending: deps.getPendingInputCount ? deps.getPendingInputCount() : null,
         flow: deps.getNetFlowStats ? deps.getNetFlowStats() : null,

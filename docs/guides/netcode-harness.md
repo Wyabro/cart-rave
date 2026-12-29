@@ -30,6 +30,20 @@ input queue and snapshot cadence. Compare this interval with the zero-delay run.
 The check for at least twice the injected delay confirms that delay took effect.
 It does not enforce a maximum response time.
 
+### Guest replay timing
+
+In a diagnostic session, press F8 on both PCs before a rematch. Use the guest's
+`snapshot.net.flow.reconcileReplayTiming` or the `guest replay` line from the
+Sundial run. Each sample measures one nonempty batch of unacknowledged inputs
+from the pause of cosmetic spills through their restart. It excludes the
+snapshot write, network transit and rendering. A null result means there was
+no timed batch since the last prediction reset.
+
+- `samples` counts batches. `steps` counts replayed inputs. Check `maxInputs` against the 12-step cap.
+- `avgMs` and `maxMs` measure elapsed time per batch. `peakSnapSeq`, `peakInputs` and `peakDeferredInputs` describe the slowest batch.
+- Check `reconcileTrace` for the last 24 corrections of at least 1 m. Compare `replayMs`, `deferredInputs`, `snapshotGapMs` and `skipReplay` for the same snapshot. A long gap can skip replay entirely.
+- Deferred steps can recur across snapshots. Use `predictionHistoryDrops` to check for actual history loss. Compare the guest timestamp and sequence with the host's send gaps before changing the budget.
+
 ## Run it
 
 ```bash
@@ -70,10 +84,13 @@ human overflows a full public quickplay shard onto the next one (QUICKPLAY-SHARD
 **`friendsLobby`** — a real friends private room: CHECKOUT LINE lobby renders, manual
 ready-up (no auto-ready), countdown only arms once every live human is ready, and a
 rematch that re-readies both humans without the joiner pressing ready again
-(HARNESS-FRIENDS-1); **`hostFreeze`** — the host tab freezes for real via CDP
-(throttled/backgrounded, not dead) and thaws: snapshot silence + bounded pose hold while
-frozen, snapshots resume and `snap_gap`/`host_send_gap` fire on the first post-thaw
-send/arrival, host identity unchanged (HARNESS-FREEZE-1). See
+(HARNESS-FRIENDS-1). **`hostFreeze`** pauses the host tab with the browser debugger.
+It reports travel through the last in-flight snapshot separately. After one
+quiet second, the guest must recognize the gap and keep advancing frames.
+Over the next three seconds, both the body and rendered cart must stay within
+2 m of their respective starting positions. The host must retain authority.
+After the debugger resumes, the test requires fresh `snap_gap` and
+`host_send_gap` events, new snapshots and a responsive guest (HARNESS-FREEZE-1). See
 [diagnostics.md](./diagnostics.md) for what each asserts. Both rigs also preflight the
 dev stack over HTTP first, so a wedged `workerd` (port open, never answers) exits 2 with
 the fix in the message instead of a bogus scenario failure.

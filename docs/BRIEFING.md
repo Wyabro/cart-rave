@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-29 at commit `359a381c` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `3cbd6836`
+> Generated 2026-12-29 at commit `d3b9183f` on `codex/host-freeze-1229`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `a21f9e70`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -23,8 +23,8 @@ Retest Part-Time Chapter 1 Match 3 and Chapter 2 Matches 3 and 5 on a copy. Pres
 Browser queue history:
 - **NET-LAG-PT-2** Friends guest motion — Two PCs, swap hosts and capture F8 on both.
 - **SNAP-FINITE-PT-1** Guest impacts — During the same session, check impact sound and debris.
-- **WARM-SOLO-1** Solo countdown — Needs a new weak-GPU capture.
-- **NET-LAG-1** Red Rock Rim — Reproduce the frozen host’s movement in the guest view under load. The isolated repeat showed no movement.
+- **NET-PERF-1** Guest replay cost — If the guest snaps back, compare timing and deferred inputs in both F8 captures.
+- **SHARD-PT-2** Quickplay overflow — Wait for five people on launch day.
 
 ## Do not
 

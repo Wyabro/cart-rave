@@ -35,6 +35,7 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 // * spindle and effects.js's crowd glow, and Sundial's whole palette is a fixed amber dusk.
 // * arena.js:2753 copies accentColor onto its spindle; that is the line NOT to copy here.
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { excludeFromCameraSweep } from "../camera.js";
 import { CONFIG } from "../config.js";
 import { createContactShadowBuilder } from "../contactShadows.js";
 import { setWaterDeathEnvironment } from "../effects/waterDeathFx.js";
@@ -5919,6 +5920,9 @@ function buildDeck(scene, world, config, circumR, detailed, stock, buildShadows)
         .setRestitution(0.55),
       body,
     );
+    // The thin blade can overlap both camera probes on a center crossing.
+    // Keep its visual, gameplay contacts and clang feedback intact.
+    excludeFromCameraSweep(collider);
     clangHandles.push(collider.handle);
   }
 
