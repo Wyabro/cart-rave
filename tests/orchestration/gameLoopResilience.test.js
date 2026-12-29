@@ -2,6 +2,7 @@
 // happy-dom: gameLoop.js transitively imports nipplejs (via touchControls), which
 // touches `window` at module load; the default node environment throws on import.
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import * as Netcode from "../../src/netcode.js";
 import {
   runGameLoop,
   runPhysicsStep,
@@ -462,6 +463,60 @@ describe("non-host reconcile trace", () => {
   afterEach(() => {
     delete window.__ccDiagActive;
     resetReconciliationState();
+  });
+
+  it.each([false, true])("drops stale inputs once after a host stall and queued updates (missing pose: %s)", (missing) => {
+    const hooks = Netcode.__netcodeTestHooks;
+    hooks.resetNetState();
+    Netcode.resetClientPredictionState();
+    resetReconciliationState();
+    const p = { x: 0, y: 1, z: 0 };
+    const q = { x: 0, y: 0, z: 0, w: 1 };
+    const cart = {
+      body: { translation: () => p, rotation: () => q },
+      prevPosition: { ...p }, prevRotation: { ...q },
+    };
+    const state = createGameLoopState();
+    const replay = vi.fn();
+    const frame = () => runPhysicsStep(state, {
+      getNetSlots: () => [{ kind: "human" }], getLocalSlotIndex: () => 0, getLocalCart: () => cart,
+      isHost: () => false, shouldUseClientPrediction: () => true, getHostMigrationFreezeUntilMs: () => 0,
+      updateRemoteCartNetTargets() {}, syncRemoteCartBodiesForPrediction() {},
+      getRoundState: () => ({ phase: "running" }), getLatestSnap: Netcode.getLatestSnap,
+      prunePendingInputs: Netcode.prunePendingInputs, getPendingInputs: Netcode.getPendingInputs,
+      applySnapshotToCartBody: (_, s) => { p.x = s.p[0]; },
+      getAllCartsRef: () => [cart], getSimulationCallbacks: () => ({}), runFixedPhysicsStep: replay,
+      CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 2, net: { prediction: { skipReplayAfterSnapGapMs: 500 } } },
+      netcode: Netcode,
+    }, { now: performance.now(), dt: .007 });
+    const receive = (seq, stamp, omitLocal = false) => {
+      hooks.bufferState(stamp, seq, [omitLocal ? null : { p: [seq, 1, 0], ackSeq: 0 }]);
+      hooks.noteSnapshotArrivalForTest(stamp);
+    };
+    try {
+      receive(1, 10000);
+      frame();
+      for (let i = 1; i <= 6; i++) hooks.pushPendingInputForTest(i, i * 16, { throttle: 1 });
+      receive(2, 10700, missing);
+      if (missing) frame();
+      receive(3, 10725);
+      expect(Netcode.getLastSnapshotArrivalGapMs()).toBe(25);
+      frame();
+      expect(p.x).toBe(3);
+      expect(replay).not.toHaveBeenCalled();
+      expect(Netcode.getPendingInputs()).toHaveLength(0);
+      expect(Netcode.getNetFlowStats().reconcileReplaySkips).toBe(1);
+      hooks.pushPendingInputForTest(7, 800, { throttle: -1 });
+      receive(4, 10750);
+      frame();
+      frame();
+      expect(replay).toHaveBeenCalledTimes(1);
+      expect(replay.mock.calls[0][0].localInputOverride.throttle).toBe(-1);
+      expect(Netcode.getNetFlowStats().reconcileReplaySkips).toBe(1);
+    } finally {
+      hooks.resetNetState();
+      Netcode.resetClientPredictionState();
+    }
   });
 
   it.each([

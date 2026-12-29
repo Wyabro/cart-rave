@@ -29,6 +29,7 @@ import * as GameState from "../../src/stores/gameStore.js";
 import { encodeHostStateSnapshot } from "../../src/netcode/binary.js";
 import { CONFIG } from "../../src/config.js";
 import { getRoundClockNowMs } from "../../src/roundClock.js";
+import { prepareLocalCartDisplayPose } from "../../src/frameVisuals.js";
 
 // --- Server: promote-oldest selection --------------------------------------------------
 
@@ -328,6 +329,28 @@ describe("applyHostMigration (client authority handoff)", () => {
     expect(hooks.getBufferLength()).toBe(0);
     // * Non-hosts freeze until first post-migration snap (or freezeMaxMs) — NET-MIG-3.
     expect(getHostMigrationFreezeUntilMs()).toBeGreaterThan(0);
+  });
+
+  it("discards unfinished launch smoothing when a guest gets a new host", () => {
+    hooks.setHostStateForTest({
+      youConnId: "me",
+      netSlots: [{ kind: "human", connId: "me" }, { kind: "human", connId: "newHost" }],
+    });
+    hooks.setHostIdForTest("oldHost");
+    const local = {
+      body: {
+        translation: () => ({ x: 8, y: 0, z: 0 }),
+        rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+      },
+      _reconcileVisOffset: { x: -8, y: 0, z: 0, yaw: 0, catchupLeft: 0.15, hostX: 8, hostZ: 0 },
+    };
+    hooks.setGetAllCartsForTest(() => [local, null]);
+    prepareLocalCartDisplayPose(local, 1, 0, 1 / 60, CONFIG.net.prediction);
+    expect(local._displayPos.x).toBe(0);
+    hooks.applyHostMigration({ hostId: "newHost" });
+    hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 1, tHost: getRoundClockNowMs(), carts: snap(8, 0, 0) }), "newHost");
+    prepareLocalCartDisplayPose(local, 1, 0, 1 / 60, CONFIG.net.prediction);
+    expect(local._displayPos.x).toBe(8);
   });
 
   it("ends the non-host migration freeze when the first new-host snapshot lands (NET-MIG-3)", () => {

@@ -511,6 +511,10 @@ export function runPhysicsStep(loopState, deps, context) {
         // * Null-guard: cold join / teardown can leave slot index set while getLocalCart()
         // * is still null — bare localCart._shatterState throws (cart-access invariant).
         if (localCart && cartSnap && Array.isArray(cartSnap.p) && cartSnap.p.length === 3) {
+          // Multiple host updates can arrive before this frame. Use the largest individual
+          // gap since the last usable pose, even if the most recent pair was 25 ms apart.
+          const arrivalGapMs = deps.netcode?.consumeSnapshotArrivalGapMs?.()
+            ?? deps.netcode?.getLastSnapshotArrivalGapMs?.() ?? 0;
           // * True KO/respawn path (not tip-spill). Wire s=hasSpilled is shared with grocery
           // * spill — only treat as death when shatter/respawn timer says so (cap-84).
           const localTrulyDead = Boolean(localCart._shatterState)
@@ -591,9 +595,6 @@ export function runPhysicsStep(loopState, deps, context) {
             // * hard-snapped the body and zeroed vis offset — "hit then reverse hard".
             // * The selected oldest-N remains continuous from host truth. Skip only when
             // * the snap itself crossed a long gap (stale hold-era pending / desync).
-            const arrivalGapMs = typeof deps.netcode?.getLastSnapshotArrivalGapMs === "function"
-              ? deps.netcode.getLastSnapshotArrivalGapMs()
-              : 0;
             const skipReplayGapMs = predCfg?.skipReplayAfterSnapGapMs ?? 500;
             const skipReplay = skipReplayGapMs > 0 && arrivalGapMs >= skipReplayGapMs;
             const traceContext = diagReconcile ? {

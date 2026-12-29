@@ -1080,14 +1080,26 @@ export function clearHostRemoteInputs() {
   hostInputTimingByConnId.clear();
 }
 
+// A guest can keep its cart across a rematch, reconnect or host switch. Old
+// smoothing would otherwise move the display after the new host takes over.
+function resetReconciliationHistory() {
+  pendingInputs = [];
+  resetSnapshotTiming();
+  for (const cart of getAllCarts() ?? []) {
+    if (!cart?._reconcileVisOffset) continue;
+    cart._reconcileVisOffset = null;
+    cart._displayReady = false;
+  }
+  callbacks.resetReconciliationState();
+}
+
 /**
  * Clears client prediction / reconciliation state so a new host epoch or rematch
  * cannot leave the seq gate permanently closed or replay stale inputs.
  */
 export function resetClientPredictionState() {
-  pendingInputs = [];
   netStateBuffer = [];
-  callbacks.resetReconciliationState();
+  resetReconciliationHistory();
   resetNetFlowStats();
 }
 
@@ -1151,8 +1163,9 @@ const netFlowStats = {
   transportRelay: null,
   lastGapEventMs: 0,
   // * Most recent inter-arrival gap (ms). Prefer tHost delta; wall fallback without tHost.
-  // * gameLoop skips replay only when this exceeds prediction.skipReplayAfterSnapGapMs.
   lastArrivalGapMs: 0,
+  // * A healthy snapshot can arrive after a host stall before the guest sim runs.
+  pendingArrivalGapMs: 0,
   // * Host-only: inter-send gaps of hostSendTick (frame-driven @ hostSendHz). Independent
   // * of client receive path — use these on the host F8 for hitch forensics (2e).
   sendGapCount: 0,
@@ -1173,11 +1186,17 @@ const netFlowStats = {
   ringAliasFlushes: 0,
 };
 
+function resetSnapshotTiming() {
+  netFlowStats.lastArriveMs = 0;
+  netFlowStats.lastTHost = 0;
+  netFlowStats.lastArrivalGapMs = 0;
+  netFlowStats.pendingArrivalGapMs = 0;
+}
+
 function resetNetFlowStats() {
   netFlowStatsGeneration += 1;
   netFlowStats.startedMs = performance.now();
-  netFlowStats.lastArriveMs = 0;
-  netFlowStats.lastTHost = 0;
+  resetSnapshotTiming();
   netFlowStats.gapCount = 0;
   netFlowStats.gapSumMs = 0;
   netFlowStats.gapMaxMs = 0;
@@ -1201,7 +1220,6 @@ function resetNetFlowStats() {
   transportStatsSampleStartedMs = -Infinity;
   transportStatsSampleInFlight = false;
   hostInputTimingByConnId.clear();
-  netFlowStats.lastArrivalGapMs = 0;
   netFlowStats.sendGapCount = 0;
   netFlowStats.sendGapSumMs = 0;
   netFlowStats.sendGapMaxMs = 0;
@@ -1274,6 +1292,7 @@ function noteSnapshotArrival(tHost) {
 
   if (haveGap) {
     netFlowStats.lastArrivalGapMs = gap;
+    netFlowStats.pendingArrivalGapMs = Math.max(netFlowStats.pendingArrivalGapMs, gap);
     netFlowStats.gapCount += 1;
     netFlowStats.gapSumMs += gap;
     if (gap > netFlowStats.gapMaxMs) netFlowStats.gapMaxMs = gap;
@@ -1343,6 +1362,13 @@ export function getSnapshotSilenceMs() {
 /** Most recent inter-arrival gap at the last noteSnapshotArrival (ms; host tHost when available). */
 export function getLastSnapshotArrivalGapMs() {
   return netFlowStats.lastArrivalGapMs;
+}
+
+/** Largest individual send gap since the previous reconcile, never the sum of a guest backlog. */
+export function consumeSnapshotArrivalGapMs() {
+  const gap = netFlowStats.pendingArrivalGapMs;
+  netFlowStats.pendingArrivalGapMs = 0;
+  return gap;
 }
 
 /**
@@ -2752,8 +2778,7 @@ export function disconnectPartySession() {
   remoteNitroLatchedByConnId = new Map();
   hostLastProcessedInputSeq = new Map();
   hostInputTimingByConnId.clear();
-  pendingInputs = [];
-  callbacks.resetReconciliationState();
+  resetReconciliationHistory();
 }
 
 /**
@@ -2790,8 +2815,7 @@ function resetNetcodeReconnectState() {
   remoteNitroLatchedByConnId.clear();
   hostLastProcessedInputSeq.clear();
   hostInputTimingByConnId.clear();
-  pendingInputs = [];
-  callbacks.resetReconciliationState();
+  resetReconciliationHistory();
 }
 
 /**
@@ -3069,8 +3093,7 @@ export function setAuthorityMode(nextIsHost) {
     remoteNitroLatchedByConnId.clear();
     hostLastProcessedInputSeq.clear();
     hostInputTimingByConnId.clear();
-    pendingInputs = [];
-    callbacks.resetReconciliationState();
+    resetReconciliationHistory();
 
     if (lastCartsCache) applyCartsSnapshotToBodies(lastCartsCache);
     resetSimTimingRef?.current?.();
@@ -4407,9 +4430,8 @@ export function broadcastHostTransform(carts) {
   }
 
   // * Host also resets its own reconcile gate so a later demote→promote mid-session is clean.
-  callbacks.resetReconciliationState();
+  resetReconciliationHistory();
   hostLastProcessedInputSeq.clear();
-  pendingInputs = [];
 }
 
 /**
@@ -4441,8 +4463,7 @@ function applyHostSpawnSnapshot(msg) {
     } else if (!bufferAuthoritativeState(bufferAtMs, seq, carts, hostEpoch)) {
       return;
     }
-    pendingInputs = [];
-    callbacks.resetReconciliationState();
+    resetReconciliationHistory();
     applyCartsSnapshotToBodies(carts);
   }
   lastCartsCache = cloneCartsSnapshot(carts);
@@ -4992,6 +5013,7 @@ export const __netcodeTestHooks = {
     remoteNitroLatchedByConnId = new Map();
     hostInputTimingByConnId.clear();
     pendingInputs = [];
+    resetSnapshotTiming();
     inputSeq = 0;
     recentHostFallByVictim.clear();
     recentHostCollisionFxByPair.clear();
