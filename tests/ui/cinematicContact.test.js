@@ -38,7 +38,7 @@ it("keeps the wheel shadow level through a scaled wheelie and a reverse seek", (
   }
 });
 
-it("profiles only lips, keeping the brow vertices on their own animation track", () => {
+it("keeps authored lip travel and corrects only brow placement", () => {
   const root = new T.Group();
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute([-.1,0,0, .1,0,0, 0,.217,0],3));
@@ -52,6 +52,10 @@ it("profiles only lips, keeping the brow vertices on their own animation track",
   const face = new T.Mesh(geometry,new T.MeshStandardMaterial());
   face.name = "tripo_part_7";
   root.add(face);
+  const paint=new T.MeshStandardMaterial({color:0x2bff7a,emissiveIntensity:1.25,toneMapped:false});
+  const body=new T.Mesh(geometry,paint);
+  body.userData.raveGltfPartRole="body";
+  root.add(body);
   const release = satinMouth(root,"earl");
   const pose = face.geometry.morphAttributes.position[0];
   expect(geometry.attributes.position.getY(2)).toBeCloseTo(.217);
@@ -60,10 +64,21 @@ it("profiles only lips, keeping the brow vertices on their own animation track",
   }
   expect(pose.getY(2)).toBeCloseTo(.298,4);
   expect(pose.getX(2)).toBeCloseTo(.03);
-  expect(pose.getX(0)).toBeCloseTo(-.076);
+  expect(pose.getX(0)).toBeCloseTo(-.1);
   expect(geometry.morphAttributes.position[0].getX(0)).toBeCloseTo(-.1);
   release();
   expect(face.geometry).toBe(geometry);
+  expect(body.material).toBe(paint);
+  for(const night of [false,true]){
+    const restore=satinMouth(root,"gary",night);
+    expect(body.material.toneMapped).toBe(false);
+    expect(body.material.color.getHex()).toBe(0x2bff7a);
+    expect(body.material.emissiveIntensity).toBeCloseTo(night?.9:1.25);
+    expect(paint.emissiveIntensity).toBe(1.25);
+    restore();
+    expect(body.material).toBe(paint);
+  }
+  paint.dispose();
   face.material.dispose();
   geometry.dispose();
 });

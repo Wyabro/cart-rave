@@ -28,7 +28,7 @@ const browser=await chromium.launch({channel:"chrome",args:["--enable-gpu","--ig
 try{
   for(const label of scenes){
     const {cue:scene=label,...variant}=variants[label]??{};
-    const dir=".diag-captures/cine-"+label+(process.env.THREAT_REVIEW==="10"?"/pass-10/":process.env.THREAT_REVIEW?"/pass-09/":"/pass-11/");
+    const dir=".diag-captures/cine-"+label+(process.env.THREAT_REVIEW==="10"?"/pass-10/":process.env.THREAT_REVIEW?"/pass-09/":"/pass-12/");
     await mkdir(dir,{recursive:true});
     const p=await browser.newPage({viewport:{width:1280,height:720}});
     const errors=[];

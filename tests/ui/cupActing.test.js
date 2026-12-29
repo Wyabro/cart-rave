@@ -90,3 +90,14 @@ it("holds the reaction cameras for a steady camera",()=>{
   expect(stage.renderAt(11).camera).toEqual(stage.renderAt(11).camera);
   stage.dispose();
 });
+
+it("opens the jaw on dialogue without overriding a silent reaction",()=>{
+  for(const [scene,id,t] of [["dennis","gary",11.1],["lockdown","earl",8.5],
+    ["codeBrown","greg",6.9],["expression","kevin",17.1]]){
+    const silent=faceAt(scene,id,t);
+    const spoken=faceAt(scene,id,t,1);
+    expect(spoken.boost-silent.boost).toBeGreaterThan(.4);
+    expect(spoken.hit).toBe(0);
+    expect(faceAt(scene,id,t,0)).toEqual(silent);
+  }
+});

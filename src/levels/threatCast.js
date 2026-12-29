@@ -20,8 +20,6 @@ const MAX_HOP_APERTURE = 0.08;
 const DEFAULT_LOOKS = {
   earl: { hex: 0x162b54, pattern: "stripes", sunglassesStyle: "silverMirror", uniform: "earl" },
   greg: { hex: 0x20242e, pattern: "classic", sunglassesStyle: "goldMirror", uniform: "greg" },
-  gary: { hex: 0x18e06c, pattern: "classic", sunglassesStyle: "goldMirror", uniform: "gary" },
-  kevin: { hex: 0x298cff, pattern: "checker", sunglassesStyle: "blueMirror", uniform: "kevin" },
 };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -208,7 +206,7 @@ export function mountGregHandlebarBackup(actor, own) {
       const talk = still ? 0 : clamp(s.talk ?? s.gregSpeech ?? 0, 0, 1);
       const bump = still ? 0 : clamp(s.gregBump ?? s.bump ?? 0, 0, 1);
       // Restrained lip motion on speech + micro-settle on barrier bump (zero cartoon droop).
-      pivot.position.y = restY + 0.016 * talk - 0.006 * bump;
+      pivot.position.y = restY + 0.044 * talk - 0.006 * bump;
       pivot.rotation.z = -0.022 * bump;
     },
     dispose() {

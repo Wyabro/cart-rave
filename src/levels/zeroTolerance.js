@@ -122,7 +122,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
-    const speech = center === null ? 0 : Math.min(1, 9*loudness(samples, center, 2400, 6));
+    const speech = center === null ? 0 : Math.min(1, 6.5*loudness(samples, center, 1650, 6));
 
     Object.keys(poses).forEach(id => {
       const [x, z, yaw, pitch] = poses[id];

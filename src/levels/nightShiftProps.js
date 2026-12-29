@@ -529,7 +529,7 @@ function disguise(kit, cast) {
     return pivot;
   }
   const backup = mountGregHandlebarBackup(cast.greg, own).node;
-  const lip = s => .068 + .016*(s.gregSpeech ?? 0);
+  const lip = s => .068 + .044*(s.gregSpeech ?? 0);
   const original = straightPair();
   return { pose(s) {
     const { drop, swap } = s;

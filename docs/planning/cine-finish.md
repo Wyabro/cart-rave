@@ -2,6 +2,10 @@
 
 Use the [eight passes](../guides/cinematic-workflow.md) with the [Chapter 1 notes](cine-finish-day.md), [Chapter 2 notes](cine-finish-night.md) and [sound cue sheet](cine-finish-sound.md). Open `.diag-captures/Campaign-11.html` for the local pass 11 screening. The first 23 entries cover both chapters. The last four cover retries and transfers. Previous shows pass 10 for Lockdown and Code Brown and pass 08 for the other main cuts.
 
+## Pass 12 faces and paint
+
+Open `.diag-captures/Campaign-12.html` to switch between pass 11 and the revised cuts at the same time. The mouth uses the cart’s original lip positions and color map, with a flatter open jaw for speech and the corrected brow poses. The dark uniforms keep their own edge contrast. Daylight paint uses the game materials. Rooftop crew paint retains its hue and scales its normal glow to 72%. Kevin follows the current imitation step and Gary uses his campaign green.
+
 ## Pass 11 direction
 
 Chapter 1 uses warm practical lights and amber midtones. The freezer and the upper end of the freight elevator turn cool. The opening keeps its separate metering and recorded tape. Chapter 2 uses the pass 10 rooftop optics and 0.62 AgX exposure. Greg still wears the fitted vest and loose mustache at the checkpoint. Stakeout changes the disguise before the later scenes. The face finish isolates the brows from the lip profile. No campaign expression uses the zigzag shape.
@@ -51,4 +55,4 @@ The durations include voice holds for the selected takes. Match times measure th
 
 1. Run `node scripts/cine/pass-review.mjs --width=640` for the stage sheets and measurements.
 2. Run `node scripts/cine/finish-export.mjs all` for the MP4 files, or pass individual cue IDs. Use `node scripts/cine/finish-export.mjs garyAgain arrestAgain dock nightTravel` for the four variants. The captures use Wyatt as the player name and choose a first-loss take.
-3. Pass individual cue IDs to check a subset or run `node scripts/cine/finish-verify.mjs` to decode the videos, check stream properties and write the shot samples and `.diag-captures/verified-cuts-11.json`.
+3. Pass individual cue IDs to check a subset or run `node scripts/cine/finish-verify.mjs` to decode the videos, check stream properties and write the shot samples and `.diag-captures/verified-cuts-12.json`.

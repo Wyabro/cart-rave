@@ -115,7 +115,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   });
 
   const actors = scene.cast.map(name => dressCineActor(name, cast[name],
-    name === "player" || name === "karen" ? outfits[name] : {},
+    outfits[name] ?? {},
     { ...context, gregDisguise }, abort.signal));
   const ready = Promise.all([...kit.pending, ...actors]).then(() => {
     if (abort.signal.aborted) return;
@@ -158,7 +158,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
         actor.body.rotation.x += .072*pressure;
       }
       const [travel, steer, turn] = wheels(name, s.t);
-      const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
+      const talk = heard ? Math.min(1, 6.5*loudness(samples, center, 1650, 6)) : 0;
       if (name === "greg") s.gregSpeech = steady ? 0 : talk;
       // A small cant reads through mirrored lenses before the basket turns.
       const cant = s.still ? 0 : -.14*glance;
