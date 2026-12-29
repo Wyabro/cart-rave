@@ -1,6 +1,7 @@
 import { prepareSurfaceFx } from "../effects/surfaceFx.js";
 import { prepareBlueLightVisuals } from "../modes/blueLightVisuals.js";
 import { prepareCheckoutVisuals } from "../modes/checkoutVisuals.js";
+import { prepareComplaintWarmup } from "../effects/cupDebris.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import { clearStaffRefreshments, prepareStaffRefreshmentsRound, warmStaffRefreshmentsProps } from "../modes/staffRefreshmentsRound.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
@@ -754,6 +755,7 @@ export function createLevelOrchestration(deps) {
       let finishBlueLight = null;
       let finishRefreshments = null;
       let finishCheckout = null;
+      let finishComplaint = null;
       /** @type {(() => void) | null} */
       let finishImpacts = null;
       /** @type {(() => void) | null} */
@@ -782,6 +784,9 @@ export function createLevelOrchestration(deps) {
         finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
         if (forPlay && deps.getAllCartsRef()?.length) {
           const mode = Netcode.detectGameMode();
+          if (mode === "solo" && getCupMatch() && !composer?.isWebGpuPipeline) {
+            finishComplaint = prepareComplaintWarmup(scene, deps.getAllCartsRef(), Netcode.getNetSlots());
+          }
           const rules = mode === "friends" ? Netcode.getRoomRuleset() : getActiveRulesetId(mode, myLevelId);
           if (rules === "blueLightSpecial") {
             finishBlueLight = prepareBlueLightVisuals(scene, CONFIG.modes.blueLightSpecial.radiusM);
@@ -923,6 +928,7 @@ export function createLevelOrchestration(deps) {
         finishBlueLight?.();
         finishRefreshments?.();
         finishCheckout?.();
+        finishComplaint?.();
         finishContact?.();
         finishSparks?.();
         finishBay?.();
