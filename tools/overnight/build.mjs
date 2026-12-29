@@ -48,8 +48,9 @@ export async function buildNight(outDir) {
       code = after(
         code,
         'mark("physics.step", () => world.step(eventQueue));',
-        "if (isHost) globalThis.__nightMotion?.step(allCarts, dt);",
+        "if (isHost) globalThis.__nightMotion?.step(allCarts, dt, world, round.isSuddenDeath, RAPIER.ShapeType);",
       );
+      code = after(code, "cart._acLauncherState = cycleStartMs;", "globalThis.__nightMotion?.fan(cart);");
       return after(
         after(
           code,

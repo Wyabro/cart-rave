@@ -23,9 +23,11 @@ export function frameStats(gaps) {
 
 // Runs inside the private match page. Keep adjacent physics steps across polls,
 // passing only maxima and unusual events back to Playwright.
-export function installMotion() {
+export function installMotion(arena) {
   const last = [],
-    impulses = [];
+    impulses = [],
+    fans = new Set();
+  let inSuddenDeath = false;
   let rows = [],
     events = [];
   const planar = (v) => Math.hypot(v.x, v.z);
@@ -35,10 +37,20 @@ export function installMotion() {
       const after = cart.body.linvel();
       impulses[cart.slotIndex] = { before, after, limit };
     },
-    step(carts, dt) {
+    fan(cart) {
+      fans.add(cart.slotIndex);
+    },
+    step(carts, dt, world, suddenDeath = false, shapes) {
+      // The host repositions tied players before the first sudden death step.
+      if (suddenDeath !== inSuddenDeath) {
+        last.length = 0;
+        inSuddenDeath = suddenDeath;
+        events.push({ ch: "motion", type: "Round layout", suddenDeath, t: performance.now() });
+      }
       for (const cart of carts || []) {
         if (!cart) continue;
         const slot = cart.slotIndex,
+          fan = fans.delete(slot),
           ram = impulses[slot];
         impulses[slot] = null;
         if (!cart.body || cart.respawnAtMs || cart._shatterState || cart.isSuddenDeathSpectator) {
@@ -56,6 +68,29 @@ export function installMotion() {
           row.invalid = true;
           continue;
         }
+        // Read contact manifolds only when we need evidence, after world.step.
+        const evidence = () => {
+          const contacts = [];
+          if (cart.collider && world?.contactPairsWith) {
+            world.contactPairsWith(cart.collider, (other) => {
+              world.contactPair(cart.collider, other, (m) => {
+                for (let i = 0; i < m.numContacts(); i++) {
+                  if (m.contactDist(i) > 0.01) continue;
+                  const body = other.parent();
+                  contacts.push({
+                    slot: carts.find((c) => c?.collider?.handle === other.handle)?.slotIndex,
+                    shape: shapes?.[other.shapeType()] ?? other.shapeType(),
+                    fixed: !!body?.isFixed(), center: other.translation(),
+                    normal: m.normal(), gap: m.contactDist(i),
+                  });
+                  break;
+                }
+              });
+            });
+          }
+          return { p, before: cart._preWorldLinvel && { ...cart._preWorldLinvel }, v,
+            rotation: cart.body.rotation?.(), spin: cart.body.angvel?.(), contacts };
+        };
         row.steps++;
         row.peak = Math.max(row.peak, speed);
         if (prev) {
@@ -66,13 +101,20 @@ export function installMotion() {
           if (distance > travel + 0.5) note("Position jump", { from: prev.p, distance, travel, dt });
           if (flipped(prev.v, v)) {
             const causedByRam = ram && !flipped(prev.v, ram.before) && flipped(prev.v, ram.after);
-            note("Fast rebound", { from: prev.v, to: v, ram: causedByRam ? ram : null });
+            const step = evidence();
+            const obstacle = !ram && planar(v) < planar(prev.v) && step.contacts.find((c) =>
+              c.fixed && ((arena === "slickrockDivide" && c.shape === "Cylinder") ||
+              (arena === "backrooms" && c.shape === "ConvexPolyhedron" &&
+              Math.hypot(c.center.x, c.center.z) < 0.01)));
+            note(obstacle ? "Obstacle rebound" : "Fast rebound",
+              { from: prev.v, to: v, ram: causedByRam ? ram : null, step });
           }
         }
         // A fast ram is expected only when the measured horizontal impulse
         // accounts for it. Do not excuse a whole time window after a hit.
         let launch = prev?.launch;
-        if (speed > 85 && p.y >= -1) {
+        const fast = planar(v) > 85 && p.y >= -1;
+        if (fast) {
           if (
             ram &&
             planar(ram.after) > 85 &&
@@ -82,10 +124,35 @@ export function installMotion() {
             launch = ram;
             if (!prev?.launch) note("Fast ram", { ram });
           }
-          if (launch && (speed > planar(launch.after) + 1 || flipped(launch.after, v))) launch = null;
-          if (!launch && !prev?.spike) note("Speed spike", { v, ram });
+          if (launch && (planar(v) > planar(launch.after) + 1 || flipped(launch.after, v))) launch = null;
+          if (!launch && !prev?.spike) note("Speed spike", { v, ram, step: evidence() });
         } else launch = null;
-        last[slot] = { p, v, launch, spike: speed > 85 && p.y >= -1 && !launch };
+        const below = p.y < -1 ? (prev?.below ?? 0) + dt : 0;
+        if (below >= 5 && (prev?.below ?? 0) < 5) note("Prolonged fall", { seconds: below, step: evidence() });
+        if (Math.abs(v.y) > 85 && p.y >= -1 && !(Math.abs(prev?.v.y) > 85))
+          note("Vertical speed spike", { step: evidence() });
+
+        // Keep the takeoff even when the cart travels beyond the fan before polling.
+        let takeoff = prev?.takeoff;
+        if (fan || (v.y > 10 && v.y > (prev?.v.y ?? 0) + 3)) {
+          takeoff = { fan, step: evidence(), ram };
+        } else if (v.y <= 0) takeoff = null;
+        if (p.y > 15 && !(prev?.p.y > 15))
+          note(takeoff?.fan && takeoff.step.v.y <= 58 ? "Fan launch" : "High launch",
+            { takeoff, step: evidence() });
+
+        const overlaps = [];
+        for (let i = 0; i < slot; i++) {
+          const other = last[i];
+          if (!other || p.y < -1 || other.p.y < -1) continue;
+          const distance = Math.hypot(p.x - other.p.x, p.y - other.p.y, p.z - other.p.z);
+          if (distance >= 0.65) continue;
+          overlaps.push(i);
+          if (!prev?.overlaps.includes(i))
+            note("Possible cart overlap", { other: i, distance, otherPosition: other.p,
+              otherVelocity: other.v, step: evidence() });
+        }
+        last[slot] = { p, v, launch, spike: fast && !launch, below, takeoff, overlaps };
       }
     },
     drain() {
@@ -140,6 +207,9 @@ export function tracker(start, local) {
   const hits = [],
     scores = [];
   let lastT = start;
+  const lastAward = [];
+  let occupants = 0;
+  const scoring = (slot, t) => (occupants & (1 << slot)) && t - lastAward[slot] <= 3000;
   const plot = (layer, x, z) => {
     if (Number.isFinite(x) && Number.isFinite(z))
       counter(heat[layer], Math.floor(x / cellSize) + "," + Math.floor(z / cellSize));
@@ -154,7 +224,10 @@ export function tracker(start, local) {
     const { ch, type, t } = e;
     if (ch === "error" || type === "gpucontextlost" || type === "webgpudevicelost")
       throw Error("Runtime " + JSON.stringify(e));
-    if (ch === "score" && e.delta > 0) scores.push(t);
+    if (ch === "score" && e.delta > 0) {
+      scores.push(t);
+      lastAward[e.slot] = t;
+    }
     if (ch === "ko") {
       const victim = slots[e.victim];
       victim.deaths++;
@@ -164,8 +237,12 @@ export function tracker(start, local) {
       contacts[e.victim] = movements[e.victim] = armed[e.victim] = null;
     }
     if (ch === "ai" && type === "stall_detected") {
-      if (slots[e.slot]) slots[e.slot].stalls++;
-      flag("Stalled bot", t, e.slot, e.durationMs + " ms at " + e.x + ", " + e.z);
+      if (scoring(e.slot, t)) {
+        e = { ...e, scoringHold: true };
+      } else {
+        if (slots[e.slot]) slots[e.slot].stalls++;
+        flag("Stalled bot", t, e.slot, e);
+      }
     }
     if (ch === "night") {
       const a = slots[e.attacker ?? e.slot];
@@ -202,7 +279,11 @@ export function tracker(start, local) {
     }
     if (ch === "motion") {
       const hit = contacts[e.slot];
-      if (type === "Fast ram") slots[e.slot].fastRams++;
+      if (type === "Round layout") {
+        contacts.length = movements.length = armed.length = lastAward.length = 0;
+      } else if (type === "Fan launch" || type === "Obstacle rebound") {
+        counter(slots[e.slot], type === "Fan launch" ? "fanLaunches" : "obstacleRebounds");
+      } else if (type === "Fast ram") slots[e.slot].fastRams++;
       else if (type === "Fast rebound" && e.ram && hit?.clash === false && t - hit.t <= 250)
         slots[e.slot].ramReversals++;
       else flag(type, t, e.slot, e);
@@ -220,7 +301,8 @@ export function tracker(start, local) {
     }
     for (const e of [...changes, ...motion.events].sort((a, b) => a.t - b.t)) event(e);
   }
-  function sample({ t, carts, ai, night, changes, motion }) {
+  function sample({ t, carts, ai, night, changes, motion, zone }) {
+    occupants = zone?.occupantsMask ?? 0;
     lastT = t;
     processEvents(changes, motion);
     for (const c of carts) {
@@ -235,18 +317,11 @@ export function tracker(start, local) {
       if (!a.spawn) a.spawn = { x, z };
       const groundSpeed = ai.npcs.find((n) => n.slot === slot)?.speed;
       a.peak = Math.max(a.peak, speed);
-      if (y > 15) flag("High launch", t, slot, { x, y, z });
-      if (y < -1) continue;
+      if (y < -1) {
+        movements[slot] = null;
+        continue;
+      }
       plot("traffic", x, z);
-      for (const other of carts)
-        if (
-          other.slot > slot &&
-          !other.respawnAtMs &&
-          !other.spectator &&
-          !other.shatter &&
-          Math.hypot(x - other.x, y - other.y, z - other.z) < 0.65
-        )
-          flag("Possible cart overlap", t, slot, { other: other.slot, x, y, z });
       const bot = ai.npcs.find((n) => n.slot === slot);
       a.samples++;
       if (!bot) continue;
@@ -260,7 +335,7 @@ export function tracker(start, local) {
       if (bot.reversing) a.reversing++;
       if (groundSpeed < 1 && !bot.paused) a.slow++;
       const anchor = movements[slot];
-      if (!anchor || Math.hypot(anchor.x - x, anchor.z - z) > 1.5 || bot.paused)
+      if (!anchor || Math.hypot(anchor.x - x, anchor.z - z) > 1.5 || bot.paused || scoring(slot, t))
         movements[slot] = { x, z, t };
       else if (t - anchor.t > 6000)
         flag("Low displacement", t, slot, { x, z, seconds: (t - anchor.t) / 1000 });

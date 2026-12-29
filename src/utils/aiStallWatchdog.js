@@ -63,7 +63,7 @@ function readMotion(cart) {
   try {
     const t = body.translation();
     const v = body.linvel();
-    return { x: t.x, z: t.z, speed: Math.hypot(v.x || 0, v.z || 0) };
+    return { x: t.x, y: t.y, z: t.z, speed: Math.hypot(v.x || 0, v.z || 0) };
   } catch {
     return null; // body torn down mid-read
   }
@@ -85,6 +85,10 @@ export function tickAiStallWatchdog(npcs, now) {
   if (!Array.isArray(npcs) || npcs.length === 0) return;
   for (const cart of npcs) {
     if (!cart || cart.isNpc === false) continue;
+    if (cart.isSuddenDeathSpectator || cart.respawnAtMs != null || cart._shatterState) {
+      tracks.delete(cart);
+      continue;
+    }
     const m = readMotion(cart);
     if (!m) continue;
 
@@ -117,6 +121,7 @@ export function tickAiStallWatchdog(npcs, now) {
         state: describeState(cart, now),
         durationMs: Math.round(durationMs),
         x: round2(m.x),
+        y: round2(m.y),
         z: round2(m.z),
         speed: round2(m.speed),
         target: cart.aiTarget ? { x: round2(cart.aiTarget.x), z: round2(cart.aiTarget.z) } : null,

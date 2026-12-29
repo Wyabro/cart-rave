@@ -14,7 +14,7 @@ setLevelHazards(null, "classicRecord");
 
 // BOT-03. Coast with a 4 cm gap, no AI and no throttle. Include the next
 // second so a rejected first touch cannot turn into a delayed launch.
-function coast(frontSpeed, boosted, gap = 0.04) {
+function coast(frontSpeed, boosted, gap = 0.04, rearSpeed = 22.6) {
   const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
   const eventQueue = new RAPIER.EventQueue(true);
   const c = CONFIG.cart;
@@ -39,11 +39,11 @@ function coast(frontSpeed, boosted, gap = 0.04) {
   try {
     const dt = world.timestep = CONFIG.fixedTimeStep;
     world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 50).setTranslation(0, -1, 0));
-    const rear = addCart(0, 2 * (hz + 0.08) + gap, 22.6);
+    const rear = addCart(0, 2 * (hz + 0.08) + gap, rearSpeed);
     const front = addCart(1, 0, frontSpeed);
     rear.ramBoostActiveUntilMs = boosted ? 3000 : 0;
     rear.boostChargeMultiplier = boosted ? 0.3 : 0;
-    let peak = 0, taps = 0, hits = 0, speedAtTick10;
+    let closest = Infinity, peak = 0, taps = 0, hits = 0, speedAtTick10;
     const callbacks = {
       getAxis: () => ({ forward: 0, turn: 0 }), resolveCartForConn: () => front,
       onSoftContact: () => taps++, onCreditedRam: () => hits++, onSpill() {},
@@ -52,12 +52,14 @@ function coast(frontSpeed, boosted, gap = 0.04) {
     for (let i = 1; i <= 60; i++) {
       runFixedPhysicsStep({ world, eventQueue, allCarts: carts, localCart: rear, remoteInputs,
         dt, now: 2000 + i * dt * 1000, isHost: true, callbacks });
+      const p = rear.body.translation(), q = front.body.translation();
+      closest = Math.min(closest, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z));
       const v = front.body.linvel();
       const speed = Math.hypot(v.x, v.z);
       peak = Math.max(peak, speed);
       if (i === 10) speedAtTick10 = speed;
     }
-    return { peak, taps, hits, speedAtTick10 };
+    return { closest, prediction: rear.body.softCcdPrediction(), peak, taps, hits, speedAtTick10 };
   } finally {
     for (const cart of carts) clearActiveCartContactsForCart(cart);
     eventQueue.free();
@@ -87,5 +89,17 @@ for (const [delta, normal, nitro] of [
     assert.equal(hit.hits, 1);
     assert.ok(Math.abs(hit.peak - expected) < 0.1,
       `delta=${delta}, boosted=${boosted}: expected ${expected} m/s, got ${hit.peak}`);
+  }
+}
+
+// A second collision after a fast launch used to put both centres in
+// the same place. Vary the starting gap to cover different impact steps.
+for (const speed of [75, 85, 89, 95, 100]) {
+  for (let i = 0; i < 40; i++) {
+    const gap = 5 + i * 0.05;
+    const result = coast(0, false, gap, speed);
+    assert.ok(result.closest > 1.5, `overlap at ${speed} m/s from ${gap} m`);
+    assert.equal(result.hits, 1, "one credited hit per direct collision");
+    assert.equal(result.prediction, 0, "clear predictive contacts after impact");
   }
 }

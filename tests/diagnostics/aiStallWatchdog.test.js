@@ -49,6 +49,18 @@ describe("aiStallWatchdog", () => {
     expect(evts[0].target).toEqual({ x: 5, z: 5 });
   });
 
+  it("ignores parked spectators and starts a new timer when they return", () => {
+    const npc = makeNpc();
+    tickAiStallWatchdog([npc], 0);
+    npc.isSuddenDeathSpectator = true;
+    tickAiStallWatchdog([npc], 3000);
+    npc.isSuddenDeathSpectator = false;
+    tickAiStallWatchdog([npc], 3010);
+    expect(stallEvents()).toHaveLength(0);
+    tickAiStallWatchdog([npc], 5600);
+    expect(stallEvents()[0]).toMatchObject({ y: 0, durationMs: 2590 });
+  });
+
   it("debounces — one event per stall episode even across many ticks", () => {
     const npc = makeNpc();
     tickAiStallWatchdog([npc], 0);

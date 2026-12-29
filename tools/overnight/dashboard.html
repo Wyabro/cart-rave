@@ -411,7 +411,11 @@
           sum(measured, "fastRams") +
           " ram launches above 85 m/s · " +
           sum(measured, "ramReversals") +
-          " reversals explained by ordinary rams</p>"
+          " reversals explained by ordinary rams · " +
+          sum(measured, "fanLaunches") +
+          " high fan launches · " +
+          sum(measured, "obstacleRebounds") +
+          " obstacle rebounds</p>"
         : "") +
       (smoke
         ? '<p class="warn">Short verification. Scripted endings are excluded from win rates, spawn outcomes and night-to-night comparisons.</p>'
@@ -436,11 +440,13 @@
       "Stalled bot": "Inspect the target and obstacle at the first stall.",
       "Position jump":
         "Compare step distance with expected travel in events.json. Check respawns and launch pads.",
-      "High launch": "Check whether a fan, bank or ramp explains the height.",
+      "High launch": "Inspect takeoff velocity, spin and contacts in events.json.",
+      "Prolonged fall": "Cart spent at least 5 s below the track. Check cliff contact and knockout credit.",
+      "Vertical speed spike": "Inspect the vertical impulse and contacts.",
       "Speed spike": "Check the velocity and ram impulse in events.json for unexplained acceleration.",
       "Fast rebound": "Review opposing velocities and nearby credited hits.",
-      "Possible cart overlap": "Recreate this contact to inspect collider penetration.",
-      "Low displacement": "Check for wedging or bots intentionally guarding the ring.",
+      "Possible cart overlap": "Check both cart poses, their distance and contact gaps in events.json.",
+      "Low displacement": "Check whether the bot can reach its objective.",
     };
     const findings = [];
     function flag(rank, label, where, note, action) {

@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { Matrix4, Scene } from "three";
 
 import { initRapier } from "../../src/physics/rapierInstance.js";
-import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickrockDivide.js";
 
 {
   registerHooks({ resolve(id, context, next) {
+    // The headless physics test has no renderer or Vite lighting assets.
+    if (id === "../scene.js" && context.parentURL.endsWith("/slickrockArt.js")) {
+      return { shortCircuit: true, url: "data:text/javascript,export const getWebGpuTsl=()=>null" };
+    }
     return next(id === "@dimforge/rapier3d" ? "@dimforge/rapier3d/rapier.js" : id, context);
   } });
+  const { buildSlickrockCap, initSlickrockDivide } = await import("../../src/levels/slickrockDivide.js");
   const R = await initRapier();
   const world = new R.World({ x: 0, y: -24, z: 0 });
   const scene = new Scene();
@@ -46,6 +50,19 @@ import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickro
       .setRestitutionCombineRule(R.CoefficientCombineRule.Min), cart);
     return { body: cart, collider };
   }
+  // Two overnight carts stopped near (31.23, -19.44, 5.14). A passive
+  // bounce can pass the shelf sweep even if the escape impulse never runs.
+  const wedged = dropCart({ x: 31.23, y: -18, z: 5.14 }, { x: 0, y: -5, z: 0 }, 0);
+  world.step();
+  const before = wedged.body.linvel();
+  arena.aiHazards.resolveCliffContact(wedged);
+  const after = wedged.body.linvel();
+  const p = wedged.body.translation();
+  const outward = (v) => (p.x * v.x + p.z * v.z) / Math.hypot(p.x, p.z);
+  assert.ok(outward(before) < 1, "fixture must start without an outward bounce");
+  assert.ok(outward(after) >= 9.99 && after.y <= -5, "push a trapped cart clear of the upper ledge");
+  world.removeRigidBody(wedged.body);
+
   const falling = dropCart({ x: 39, y: -10, z: 2 }, { x: -17, y: -19, z: 0 }, 0.25);
   let peakOutwardSpeed = 0;
   let peakSpin = 0;
@@ -95,6 +112,7 @@ import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickro
     assert.ok(peakRebound > (offset ? 0 : 1.3), `cactus should rebound at ${speed} m/s, got ${peakRebound}`);
     assert.ok(peakRise < 3.8, `cactus should not launch a grounded cart, got ${peakRise}`);
     const movedPose = new Matrix4();
+    arena.update(contactMs); // The first render consumes the pending impact.
     arena.update(contactMs + 52);
     cactusMesh.getMatrixAt(0, movedPose);
     assert.ok(!movedPose.equals(staticPose), "plant jiggles on impact");

@@ -131,7 +131,7 @@ function drive(page, pattern) {
 export async function match({ page, spec, log, file, check }) {
   await running(page);
   const local = await checkRound(page, spec);
-  await page.evaluate(installMotion);
+  await page.evaluate(installMotion, spec.arena);
   const adaptive = spec.kind === "balance" && spec.pattern === "adaptive";
   if (adaptive)
     await page.evaluate(() => {
@@ -146,7 +146,7 @@ export async function match({ page, spec, log, file, check }) {
     lastBeat = 0;
   for (;;) {
     check();
-    const sample = await page.evaluate((cursor) => {
+    const sample = await page.evaluate(({ cursor, specHasZone }) => {
       const d = window.__ccDiag;
       return {
         t: performance.now(),
@@ -155,11 +155,12 @@ export async function match({ page, spec, log, file, check }) {
         motion: window.__nightMotion.drain(),
         carts: window.__ccTest.getState().carts,
         ai: d.snapshot("ai"),
+        zone: specHasZone ? d.snapshot("zone") : null,
         night: d.snapshot("night"),
         round: d.snapshot("round"),
         score: d.snapshot("score").scores,
       };
-    }, seq);
+    }, { cursor: seq, specHasZone: spec.rules === "blueLightSpecial" });
     seq = sample.seq;
     const seconds = (sample.t - initial.t) / 1000;
     if (sample.round.phase === "podium") {

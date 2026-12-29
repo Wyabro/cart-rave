@@ -123,6 +123,113 @@ test("unexplained speeds, over-limit rams, real jumps and head-on reversals stil
   assert.throws(() => flush(), /Invalid physics/);
 });
 
+function matchProbe(arena = "rooftop") {
+  const context = { performance: { now: () => 100 } };
+  runInNewContext(`(${installMotion.toString()})("${arena}")`, context);
+  const probe = context.__nightMotion;
+  const cart = (slotIndex, x, y = 0, vx = 0, vy = 0) => ({
+    slotIndex,
+    collider: { handle: slotIndex },
+    body: {
+      translation: () => ({ x, y, z: 0 }),
+      linvel: () => ({ x: vx, y: vy, z: 0 }),
+    },
+  });
+  const data = tracker(0, 0);
+  const finish = () => {
+    data.processEvents([], probe.drain());
+    return data.finish();
+  };
+  return { probe, cart, finish };
+}
+
+test("layout changes reset motion once, then the next real jump still counts", () => {
+  const { probe, cart, finish } = matchProbe();
+  probe.step([cart(0, 0)], 1 / 60);
+  probe.step([cart(0, 30)], 1 / 60, null, true);
+  probe.step([cart(0, 2)], 1 / 60, null, true);
+  const result = finish();
+  assert.equal(result.issues.length, 1);
+  assert.equal(result.issues[0].detail.from.x, 30);
+});
+
+test("horizontal speed excludes height but keeps unaccounted acceleration", () => {
+  const { probe, cart, finish } = matchProbe();
+  probe.step([cart(0, 0, 2, 83, 22)], 1 / 60);
+  const c = cart(0, 1, 2, 89, 23);
+  probe.ram(c, { x: 15, y: 0, z: 0 }, 110);
+  probe.step([cart(0, 1, 2, 94, 23)], 1 / 60);
+  const result = finish();
+  assert.equal(result.issues.length, 1);
+  assert.equal(result.issues[0].detail.step.v.x, 94);
+});
+
+test("only an observed fan impulse explains a high launch", () => {
+  const { probe, cart, finish } = matchProbe();
+  const fan = cart(0, 0, 1, 0, 56);
+  probe.fan(fan);
+  probe.step([fan, cart(1, 3, 1, 0, 32)], 1 / 60);
+  probe.step([cart(0, 0, 16, 0, 38), cart(1, 3, 16, 0, 14)], 1 / 60);
+  const result = finish();
+  assert.equal(result.slots[0].fanLaunches, 1);
+  assert.equal(result.issues.length, 1);
+  assert.equal(result.issues[0].detail.takeoff.step.v.y, 32);
+});
+
+test("extended falls include moving carts, but a respawn clears the timer", () => {
+  const { probe, cart, finish } = matchProbe();
+  for (let k = 0; k < 330; k++)
+    probe.step([cart(0, k / 10, -19, 6), { ...cart(1, 40, -10), respawnAtMs: k === 180 ? 1 : null }], 1 / 60);
+  const { issues } = finish();
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].type, "Prolonged fall");
+  assert.equal(issues[0].detail.y, -19);
+});
+
+test("one-step overlap records both poses before the next browser sample", () => {
+  const { probe, cart, finish } = matchProbe();
+  probe.step([cart(0, 0), cart(1, .4, 0, 62)], 1 / 60);
+  probe.step([cart(0, 0), cart(1, 1.3, 0, 62)], 1 / 60);
+  const { issues } = finish();
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].detail.distance, .4);
+  assert.equal(issues[0].detail.otherPosition.x, 0);
+});
+
+test("a scoring zone hold stays in the event log and cannot mask a later stall", () => {
+  const data = tracker(0, 0);
+  const sample = (t) => data.sample({
+    t, zone: { occupantsMask: 2 }, changes: [{ ch: "ai", type: "stall_detected", t, slot: 1 }],
+    carts: [{ slot: 1, x: 0, y: 0, z: 0, speed: 0 }], ai: { npcs: [{ slot: 1, speed: 0 }] },
+    motion: { rows: [], events: [] }, night: { decisions: [] },
+  });
+  for (const t of [3000, 5500, 8000, 10500]) {
+    data.event({ ch: "score", slot: 1, t: t - 1, delta: 1 });
+    sample(t);
+  }
+  assert.equal(data.finish().issues.length, 0);
+  sample(18000);
+  const result = data.finish();
+  assert.deepEqual(result.issues.map(i => i.type), ["Stalled bot", "Low displacement"]);
+  assert.equal(result.events.filter(e => e.scoringHold).length, 4);
+});
+
+test("only a measured fixed obstacle contact explains a slower reversal", () => {
+  for (const gap of [0.2, -0.01]) {
+    const { probe, cart, finish } = matchProbe("slickrockDivide");
+    const world = {
+      contactPairsWith: (_, cb) => cb({ shapeType: () => 2, parent: () => ({ isFixed: () => true }),
+        translation: () => ({ x: 11, z: 8 }) }),
+      contactPair: (_, other, cb) => cb({ numContacts: () => 1, contactDist: () => gap, normal: () => ({ x: 1 }) }),
+    };
+    probe.step([cart(0, 10, 0, 80)], 1 / 60);
+    probe.step([cart(0, 10, 0, -50)], 1 / 60, world, false, { 2: "Cylinder" });
+    const result = finish();
+    assert.equal(result.issues.length, gap > 0 ? 1 : 0);
+    assert.equal(result.slots[0].obstacleRebounds ?? 0, gap > 0 ? 0 : 1);
+  }
+});
+
 test("events preserve slot zero, targeted boost accuracy and scoring gaps", () => {
   const t = tracker(1000, 0);
   const add = (time, type, fields, ch = "night") => t.event({ type, t: time, ch, ...fields });

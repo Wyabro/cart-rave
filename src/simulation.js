@@ -2744,6 +2744,28 @@ function sampleCartPopProbe(world, allCarts, nowMs) {
   }
 }
 
+// A launched cart can travel over a metre per step. Give Rapier time
+// to prepare a predictive contact only on a direct collision course.
+// A glancing pass must not earn an early hit.
+function needsCartPrediction(cart, carts, velocity, dt) {
+  if ((velocity.x ** 2 + velocity.z ** 2) * dt * dt <= 1) return false;
+  const p = cart.body.translation();
+  for (const other of carts) {
+    if (!other?.body || other === cart || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
+    const q = other.body.translation();
+    const v = other.body.linvel();
+    const dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z;
+    const vx = velocity.x - v.x, vy = velocity.y - v.y, vz = velocity.z - v.z;
+    const closing = -(dx * vx + dy * vy + dz * vz);
+    if (closing <= 0) continue;
+    // Closest approach in the next three steps. Only guard against
+    // deep overlap (centres less than 0.65 m apart).
+    const t = Math.min(3 * dt, closing / (vx * vx + vy * vy + vz * vz));
+    if ((dx + vx * t) ** 2 + (dy + vy * t) ** 2 + (dz + vz * t) ** 2 < 0.65 ** 2) return true;
+  }
+  return false;
+}
+
 /**
  * Runs one fixed-timestep physics update: controls, pending rams, world step, and collisions.
  *
@@ -2984,8 +3006,19 @@ export function runFixedPhysicsStep({
     // Snapshot after controls and pending impulses, before contact friction.
     const diagnose = typeof window !== "undefined" && window.__ccDiagActive;
     for (const cart of allCarts || []) {
-      if (!cart?.body || (!diagnose && !(cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne))) continue;
-      const lv = cart.body.linvel();
+      if (!cart?.body) continue;
+      const needsSnapshot = diagnose || (cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne);
+      const lv = needsSnapshot || (isHost && cart.body.setSoftCcdPrediction) ? cart.body.linvel() : null;
+      if (cart.body.setSoftCcdPrediction) {
+        const predict = isHost && cart.respawnAtMs == null && !cart.isSuddenDeathSpectator
+          && needsCartPrediction(cart, allCarts, lv, dt);
+        // Keep hard CCD on. Clear the predictive margin as soon as the pair separates.
+        if (predict !== !!cart._predictCartContact) {
+          cart.body.setSoftCcdPrediction(predict ? 1.6 : 0);
+          cart._predictCartContact = predict;
+        }
+      }
+      if (!needsSnapshot) continue;
       const preWorld = cart._preWorldLinvel || (cart._preWorldLinvel = { x: 0, y: 0, z: 0 });
       preWorld.x = lv.x;
       preWorld.y = lv.y;

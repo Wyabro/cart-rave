@@ -649,7 +649,11 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
 
     let touching = false;
     world.contactPair(cart.collider, cliffCollider, (manifold) => {
-      if (manifold.numSolverContacts() > 0) touching = true;
+      // Rapier can clear solver contacts after the step while the cart is
+      // still touching a triangle. Ignore cached points across a positive gap.
+      for (let i = 0; !touching && i < manifold.numContacts(); i++) {
+        if (manifold.contactDist(i) <= 0) touching = true;
+      }
     });
     if (!touching) return;
 
