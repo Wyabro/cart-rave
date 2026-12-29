@@ -255,7 +255,7 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 
 | Setup | Disposition | What to judge | Existing checks |
 |---|---|---|---|
-| Red Rock Rim | Needs work | From the southwest rim, check that all four fins blend into the rock without a hard line or gap. | SLICKROCK-FACES-PT-1 |
+| Red Rock Rim | Recheck | From the southwest rim, check that all four fins blend into the rock without a hard line or gap. Use the local comparison at `.diag-captures/fins29/.diag-captures/Review.html`. | SLICKROCK-FACES-PT-1 |
 | Two PCs | Human | Check the guest view for jumps. Capture F8 on both PCs. Batch the session; record separate verdicts. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
 | Launch day | Defer until five people join | Fifth player enters another room | SHARD-PT-2 |
 

@@ -24,7 +24,7 @@ Wyatt returned 13 passes and one request for changes from the local review at `.
 | SLICKROCK-ART-PT-1 | Pass | West highline, pale ledges and jeeps |
 | SLICKROCK-SPINDRIFT-PT-1 | Pass | Dust in the turn and after stopping |
 
-**Still open** · [SLICKROCK-FACES-PT-1](BACKLOG.md#playtest-owed) received **Needs work**. Wyatt asked to blend the four sandstone bases into the rock and keep the fin shapes.
+**Still open** · [SLICKROCK-FACES-PT-1](BACKLOG.md#playtest-owed) received **Needs work**. Wyatt asked to “Blend the bases into the rock”. The revised fins share the rock surface and retain their upper shapes. Wyatt’s recheck is pending.
 
 The Night Shift verdict covers the local review. The timed probe earned two points in fixed steps. Four recorded real-time player hits missed the blast. The review establishes no guarantee of scoring on every contact.
 

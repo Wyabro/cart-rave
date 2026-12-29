@@ -1210,40 +1210,8 @@ export function dressCanyon(root, ctx) {
     return m;
   }
 
-  /**
-   * Queues a static rock formation for merging while keeping a
-   * zero-draw Object3D anchor in the scene graph for spatial landmark lookups.
-   * @param {THREE.BufferGeometry} geo
-   * @param {THREE.Color} tint
-   * @param {number} x
-   * @param {number} y
-   * @param {number} z
-   * @param {number} [footBlendHeight]
-   */
-  function placeBatchedFormation(geo, tint, x = 0, y = 0, z = 0, footBlendHeight = 0) {
-    ensureWorldUvs(geo);
-    geo.computeBoundingBox();
-    const bounds = geo.boundingBox.clone();
-    if (x !== 0 || y !== 0 || z !== 0) geo.translate(x, y, z);
-    const clean = new THREE.BufferGeometry();
-    clean.setAttribute("position", geo.getAttribute("position"));
-    clean.setAttribute("normal", geo.getAttribute("normal"));
-    clean.setAttribute("uv", geo.getAttribute("uv"));
-    let colors = geo.getAttribute("color");
-    if (!colors) {
-      const positions = clean.getAttribute("position");
-      const pigment = new THREE.Color();
-      colors = new THREE.Float32BufferAttribute(new Float32Array(positions.count * 3), 3);
-      for (let i = 0; i < colors.count; i++) {
-        const amount = footBlendHeight ? THREE.MathUtils.smoothstep(positions.getY(i) - y, 0, footBlendHeight) : 1;
-        pigment.copy(wingateRed).lerp(tint, amount);
-        colors.setXYZ(i, pigment.r, pigment.g, pigment.b);
-      }
-    }
-    clean.setAttribute("color", colors);
-    clean.setIndex(geo.getIndex());
-    geo.dispose();
-    staticFormations.push(clean);
+  // Keep landmark lookups independent of how the sandstone is batched.
+  function formationAnchor(x, y, z, bounds) {
     const anchor = new THREE.Object3D();
     anchor.position.set(x, y, z);
     anchor.userData.bounds = bounds;
@@ -1368,7 +1336,11 @@ export function dressCanyon(root, ctx) {
     geo.rotateY(rotY);
     geo.computeVertexNormals();
     ensureWorldUvs(geo, 0.04);
-    return placeBatchedFormation(geo, tint, x, y, z);
+    geo.computeBoundingBox();
+    const anchor = formationAnchor(x, y, z, geo.boundingBox.clone());
+    geo.translate(x, y, z);
+    staticFormations.push(geo);
+    return anchor;
   }
 
   // The arch grows out of the mesa's cap. Its first and last rings are
@@ -1453,6 +1425,12 @@ export function dressCanyon(root, ctx) {
     }
 
     const lastPier = firstPier + spanSteps * ringSize;
+    joinCap(positions, indices, rimStart, rimCount, [[firstPier, ringSize], [lastPier, ringSize]]);
+  }
+
+  // A shared outline gives the deck and each root the same normals, erosion
+  // midpoints and baked sun values on both sides of every edge.
+  function joinCap(positions, indices, rimStart, rimCount, roots, shortenEdges = false) {
     const deckVertices = [];
     function outline(start, count) {
       return Array.from({ length: count }, (_, i) => {
@@ -1462,15 +1440,46 @@ export function dressCanyon(root, ctx) {
       });
     }
     const rim = outline(rimStart, rimCount);
-    const heel = outline(firstPier, ringSize);
-    const toe = outline(lastPier, ringSize);
-    const points = [...rim, ...heel, ...toe];
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(rim, [heel, toe])) {
-      const cross = (points[b].x - points[a].x) * (points[c].y - points[a].y)
-        - (points[b].y - points[a].y) * (points[c].x - points[a].x);
-      if (cross < 0) indices.push(deckVertices[a], deckVertices[b], deckVertices[c]);
+    const holes = roots.map(([start, count]) => outline(start, count));
+    const points = [...rim, ...holes.flat()];
+    const cross = (a, b, c) => (points[b].x - points[a].x) * (points[c].y - points[a].y)
+      - (points[b].y - points[a].y) * (points[c].x - points[a].x);
+    const faces = THREE.ShapeUtils.triangulateShape(rim, holes);
+    if (shortenEdges) shortenCapDiagonals(points, faces, cross);
+    for (const [a, b, c] of faces) {
+      if (cross(a, b, c) < 0) indices.push(deckVertices[a], deckVertices[b], deckVertices[c]);
       else indices.push(deckVertices[a], deckVertices[c], deckVertices[b]);
     }
+  }
+
+  // Long, thin triangles between parallel roots form dark creases after
+  // displacement. Flip only interior diagonals of convex pairs. Each flip
+  // reduces total edge length and leaves every boundary edge intact.
+  function shortenCapDiagonals(points, faces, cross) {
+    const edges = new Map();
+    let flipped;
+    do {
+      flipped = false;
+      edges.clear();
+      for (const face of faces) {
+        for (let i = 0; i < 3; i++) {
+          const a = face[i], b = face[(i + 1) % 3], c = face[(i + 2) % 3];
+          const neighbor = edges.get(b * points.length + a);
+          if (!neighbor) {
+            edges.set(a * points.length + b, face);
+            continue;
+          }
+          const d = neighbor[(neighbor.indexOf(a) + 1) % 3];
+          if (points[c].distanceToSquared(points[d]) >= points[a].distanceToSquared(points[b])) continue;
+          if (cross(c, a, d) <= 0 || cross(d, b, c) <= 0) continue;
+          face.splice(0, 3, c, a, d);
+          neighbor.splice(0, 3, d, b, c);
+          flipped = true;
+          break;
+        }
+        if (flipped) break;
+      }
+    } while (flipped);
   }
 
   // NW Landmark: a continuous eroded neck carries the wider slab.
@@ -1496,27 +1505,46 @@ export function dressCanyon(root, ctx) {
   rand();
   rand();
 
-  // SW Landmark: Cathedral Row of 4 Slab Sandstone Fins (angular flat-crested blades, not bullet cones).
-  const finBench = buildFormation(-128, BASIN_Y, 76, [
-    [0, 66], [26, 54], [54, 44], [58, 46], [92, 34], [98, 36], [128, 28], [132, 30],
-  ], { stretchX: 1.32, stretchZ: 0.84, rotY: 0.46, tint: wingateRed, sides: 18 });
+  // SW landmark. The four fins rise from the same indexed surface as the bench.
+  const finAngle = 0.46;
+  const finDeck = 132;
+  const finInset = 1.5;
+  const finOrigin = finDeck - finInset;
+  const finX = -128, finZ = 76;
+  const finSpecs = [
+    { along: -10, across: -15, length: 24, thick: 3.4, height: 21, rear: 5, front: 9 },
+    { along: -2, across: -4.5, length: 32, thick: 4.1, height: 30, rear: 9, front: 10 },
+    { along: 6, across: 6.0, length: 28, thick: 3.8, height: 26, rear: 8, front: 9 },
+    { along: 13, across: 15.5, length: 20, thick: 3.0, height: 18, rear: 9, front: 5 },
+  ];
+  const finBench = buildFormation(finX, BASIN_Y, finZ, [
+    [0, 66], [26, 54], [54, 44], [58, 46], [92, 34], [98, 36], [128, 28], [finDeck, 30],
+  ], { stretchX: 1.32, stretchZ: 0.84, rotY: finAngle, tint: wingateRed, sides: 18, buildTop: buildFinTop });
   finBench.name = "slickrock-fins-bench";
 
-  /**
-   * Builds a genuine weathered Navajo sandstone fin blade: thin, tall, jagged notched
-   * crest along the blade length with horizontal strata steps (not a tapered cylinder).
-   */
-  function buildSandstoneFin(fx, fy, fz, length, thick, height, yaw, tint, seedOffset) {
+  function buildFinTop(positions, colors, indices, rimStart, rimCount) {
+    const roots = finSpecs.map((spec, fi) => buildSandstoneFin(positions, colors, indices, spec, fi));
+    joinCap(positions, indices, rimStart, rimCount, roots, true);
+  }
+
+  function buildSandstoneFin(xyz, colors, idx, spec, fi) {
+    const { along, across, length, thick, height, rear, front } = spec;
+    const centerZ = across * 0.78;
+    const seedOffset = fi * 1.9 + 0.7;
+    const tint = wingateRed.clone().lerp(navajoBuff, fi % 2 ? 0.22 : 0.08);
+    const pigment = new THREE.Color();
+    const bounds = new THREE.Box3();
+    const point = new THREE.Vector3();
+    const rotation = new THREE.Matrix4().makeRotationY(finAngle);
+    const first = xyz.length / 3;
     const segL = 12;
     const rows = [0, 0.08, 0.18, 0.30, 0.34, 0.50, 0.64, 0.68, 0.83, 0.92, 1];
-    const xyz = [];
-    const idx = [];
     const ring = segL * 2;
+    const rise = 0.29 * (rows[2] * height - finInset);
     for (let r = 0; r < rows.length; r++) {
       const vt = rows[r];
-      // Sink the foot below the eroded bench, then taper the sandstone apron.
-      const foot = 1 - THREE.MathUtils.smoothstep(vt, 0, 0.34);
-      const yBase = vt * height - (r === 0 ? 4 : 0);
+      const foot = 1 - smoothstep(vt, 0, 0.34);
+      pigment.copy(wingateRed).lerp(tint, 1 - foot);
       const ledge = vt === 0.34 || vt === 0.68 ? 0.11 : 0;
       const halfThick = thick * (0.55 + 1.22 * foot * foot - 0.18 * vt + ledge + 0.06 * Math.sin(vt * 7 + seedOffset));
       // Per-row lateral step plus a wobble along the blade: a blade milled from two flat sheets
@@ -1526,29 +1554,55 @@ export function dressCanyon(root, ctx) {
         const sSign = side === 0 ? -1 : 1;
         for (let i = 0; i < segL; i++) {
           const u = (i / (segL - 1)) * 2 - 1;
-          const xLoc = (side === 0 ? u : -u) * halfLen;
-          // Angular crest notches at the top row, straight horizontal ledges below.
-          const crestNotch = vt > 0.78
-            ? (1.8 * Math.sin(u * 4.5 + seedOffset) + 1.2 * Math.cos(u * 8.2 - seedOffset)) * (vt - 0.78) * 4.5
-            : 0;
-          const endDrop = vt > 0.7 ? -Math.pow(Math.abs(u), 2.4) * height * 0.22 : 0;
-          const lean = thick * vt * vt * (0.28 * Math.sin(u * 3.7 + seedOffset));
-          const split = THREE.MathUtils.smoothstep(Math.cos(xLoc * 1.1 + seedOffset + vt), 0.4, 0.96);
-          const zLoc = lean + sSign * halfThick * (0.96 + 0.16 * Math.sin(u * 5 + vt + seedOffset)
-            - 0.31 * split * (1 - foot));
-          xyz.push(xLoc, yBase + crestNotch + endDrop, zLoc);
+          const alongBlade = side === 0 ? u : -u;
+          let xLoc, yLoc, zLoc;
+          if (r < 2) {
+            // Spread the feet along the bedding. The two outer flanks have
+            // room to fan out. Keep a shallow channel between adjacent fins.
+            const outer = side === 0 ? fi === 0 : fi === finSpecs.length - 1;
+            const width = outer ? thick * (r === 0 ? 1.8 : 1.21) : (r === 0 ? 3.6 : Math.min(3.46, thick));
+            const run = alongBlade < 0 ? rear : front;
+            const ripple = Math.sin(5 * u + seedOffset);
+            const reach = r === 0 ? 1 : 0.42;
+            const skew = (r === 0 ? 1.12 : 0.9) * u ** 4;
+            xLoc = alongBlade * (length * 0.52 + run * reach) + sSign * (skew + 0.4 * ripple);
+            const rounding = 1 - (r === 0 ? 0.32 : 0.04) * u ** 10;
+            zLoc = sSign * (width * rounding + (outer ? 0.18 : 0.04) * ripple);
+            // Ease up to the first unchanged layer of the blade.
+            yLoc = finInset + (r === 0 ? 0.11 * ripple : rise + 0.24 * ripple);
+          } else {
+            xLoc = alongBlade * halfLen;
+            // Angular crest notches at the top row, straight horizontal ledges below.
+            const crestNotch = vt > 0.78
+              ? (1.8 * Math.sin(u * 4.5 + seedOffset) + 1.2 * Math.cos(u * 8.2 - seedOffset)) * (vt - 0.78) * 4.5
+              : 0;
+            const endDrop = vt > 0.7 ? -Math.pow(Math.abs(u), 2.4) * height * 0.22 : 0;
+            const lean = thick * vt * vt * (0.28 * Math.sin(u * 3.7 + seedOffset));
+            const split = smoothstep(Math.cos(xLoc * 1.1 + seedOffset + vt), 0.4, 0.96);
+            zLoc = lean + sSign * halfThick * (0.96 + 0.16 * Math.sin(u * 5 + vt + seedOffset)
+              - 0.31 * split * (1 - foot));
+            yLoc = vt * height + crestNotch + endDrop;
+          }
+          xyz.push(along + xLoc, finOrigin + yLoc, centerZ + zLoc);
+          colors.push(pigment.r, pigment.g, pigment.b);
+          bounds.expandByPoint(point.set(xLoc, yLoc, zLoc).applyMatrix4(rotation));
         }
       }
-      if (r > 0) {
+      if (r === 1 || r === 2) {
+        // The widening toes can extend past several vertices along a blade.
+        // Triangulate the intervening slope in plan so it never folds back.
+        const start = first + r * ring;
+        joinCap(xyz, idx, start - ring, ring, [[start, ring]], true);
+      } else if (r > 2) {
         for (let k = 0; k < ring; k++) {
-          const cur = r * ring + k;
-          const nxt = r * ring + ((k + 1) % ring);
+          const cur = first + r * ring + k;
+          const nxt = first + r * ring + ((k + 1) % ring);
           idx.push(cur - ring, cur, nxt, cur - ring, nxt, nxt - ring);
         }
       }
     }
     // Cap narrow jagged fin crest.
-    const topStart = (rows.length - 1) * ring;
+    const topStart = first + (rows.length - 1) * ring;
     for (let i = 0; i < segL - 1; i++) {
       const f0 = topStart + i;
       const f1 = topStart + i + 1;
@@ -1556,37 +1610,10 @@ export function dressCanyon(root, ctx) {
       const b1 = topStart + (ring - 2 - i);
       idx.push(f0, b0, f1, f1, b0, b1);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
-    geo.setIndex(idx);
-    geo.rotateY(yaw);
-    geo.computeVertexNormals();
-    ensureWorldUvs(geo, 0.04);
-    return placeBatchedFormation(geo, tint, fx, fy, fz, height * 0.34);
-  }
-
-  const finSpecs = [
-    { offsetAlong: -10, offsetAcross: -15, len: 24, thick: 3.4, topH: 21 },
-    { offsetAlong: -2, offsetAcross: -4.5, len: 32, thick: 4.1, topH: 30 },
-    { offsetAlong: 6, offsetAcross: 6.0, len: 28, thick: 3.8, topH: 26 },
-    { offsetAlong: 13, offsetAcross: 15.5, len: 20, thick: 3.0, topH: 18 },
-  ];
-  const finAngle = 0.46;
-  for (const [fi, f] of finSpecs.entries()) {
-    const fx = -128 + Math.cos(finAngle) * f.offsetAlong + Math.sin(finAngle) * f.offsetAcross * 0.78;
-    const fz = 76 - Math.sin(finAngle) * f.offsetAlong + Math.cos(finAngle) * f.offsetAcross * 0.78;
-    const finMesh = buildSandstoneFin(
-      fx,
-      -9.5,
-      fz,
-      f.len,
-      f.thick,
-      f.topH,
-      finAngle,
-      wingateRed.clone().lerp(navajoBuff, fi % 2 ? 0.22 : 0.08),
-      fi * 1.9 + 0.7,
-    );
-    finMesh.name = `slickrock-fin-${fi}`;
+    point.set(along, finOrigin, centerZ).applyMatrix4(rotation);
+    const anchor = formationAnchor(finX + point.x, BASIN_Y + point.y, finZ + point.z, bounds);
+    anchor.name = `slickrock-fin-${fi}`;
+    return [first, ring];
   }
 
   // SE Landmark: the spire rises from the same surface as the BASE jump ledge.
@@ -2544,7 +2571,7 @@ export function dressCanyon(root, ctx) {
   const benchClusters = [
     [archX + 9, 5, archZ + 13, 5, 9],
     [-122, 1.5, -106, 11, 12],
-    [-128, -9.5, 76, 19, 14],
+    [finX, BASIN_Y + finOrigin, finZ, 19, 14],
     [176, -10.5, 68, 11, 12],
     [-90, -7, -44, 8, 5],
     [-96, -7, 44, 8, 5],
@@ -2562,8 +2589,11 @@ export function dressCanyon(root, ctx) {
       const perch = deckProbe.intersectObject(formations)[0]?.point.y;
       const unit = scatterUnit(px, pz, 3);
       if (perch === undefined) {
-        // Preserve the shared sequence for the river, floor marks and jeeps.
-        const samples = unit < 0.42 ? 2 + 6 * 3 : 3;
+        // The old solid cap always placed a tree even under a fin. Reserve
+        // all 25 juniper samples there, including five branch heights. Other
+        // ledges have always reserved 20 for a miss. Keep their seed intact.
+        const treeSamples = bx === finX && bz === finZ ? 25 : 20;
+        const samples = unit < 0.42 ? treeSamples : 3;
         for (let k = 0; k < samples; k++) rand();
         continue;
       }

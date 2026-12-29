@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-29 at commit `98e9cc3e` on `codex/red-rock-bases`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `d14669b8`
+> Generated 2026-12-29 at commit `c193965a` on `codex/red-rock-bases`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `0e674b0f`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -24,7 +24,7 @@ Browser queue history:
 - **NET-LAG-PT-2** Friends guest motion — Two PCs, swap hosts and capture F8 on both.
 - **SNAP-FINITE-PT-1** Guest impacts — During the same session, check impact sound and debris.
 - **WARM-SOLO-1** Solo countdown — Needs a new weak-GPU capture.
-- **SLICKROCK-FACES-PT-1** Red Rock Rim — Wyatt requested a smoother join at the four sandstone bases. The other 13 local checks passed.
+- **SLICKROCK-FACES-PT-1** Red Rock Rim — Wyatt to recheck the four revised fin bases. The other 13 local checks passed.
 
 ## Do not
 

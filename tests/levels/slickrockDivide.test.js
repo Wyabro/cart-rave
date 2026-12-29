@@ -111,6 +111,48 @@ function makeRapierWorldStub(rapier) {
   };
 }
 
+function inspectFinJoins(scene, formations) {
+  const { position } = formations.geometry.attributes;
+  const indices = formations.geometry.index.array;
+  const bench = scene.getObjectByName("slickrock-fins-bench").position;
+  const links = new Map();
+  // Keep the directed triangle edges around the bench, down past the fin roots.
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    if (Math.abs(position.getX(a) - bench.x) > 50 || Math.abs(position.getZ(a) - bench.z) > 50
+      || Math.max(position.getY(a), position.getY(b), position.getY(c)) < -25) continue;
+    for (const [from, to] of [[a, b], [b, c], [c, a]]) {
+      if (!links.has(from)) links.set(from, []);
+      links.get(from).push(to);
+    }
+  }
+  // Seed each blade from above. A buried, disconnected foot can look solid on a raycast.
+  const crowns = Array.from({ length: 4 }, (_, i) => {
+    const { x, z } = scene.getObjectByName(`slickrock-fin-${i}`).position;
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(formations)[0];
+    expect(hit?.point.y, `fin ${i} crown`).toBeGreaterThan(0);
+    return hit.face.a;
+  });
+  const connected = new Set([crowns[0]]);
+  let unpaired = 0;
+  for (const from of connected) {
+    const adjacent = links.get(from);
+    for (const [index, to] of adjacent.entries()) {
+      connected.add(to);
+      // Ignore the cut through the pedestal. Every higher edge needs
+      // exactly one forward face and one reverse face.
+      if (Math.min(position.getY(from), position.getY(to)) <= -15) continue;
+      if (adjacent.indexOf(to) !== index || !links.get(to).includes(from)) unpaired++;
+    }
+  }
+  return {
+    connectedCrowns: new Set(crowns.filter(i => connected.has(i))).size,
+    reachesPedestal: [...connected].some(i => position.getY(i) < -18),
+    unpairedEdges: unpaired,
+  };
+}
+
 function expectWeldedArchCrest(geometry, bounds) {
   const positions = geometry.getAttribute("position");
   const normals = geometry.getAttribute("normal");
@@ -894,8 +936,11 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(renderer.shadowMap.enabled).toBe(false);
       const baseRock = formations.geometry;
       const baseWall = scarp.geometry;
+      const baseJoins = inspectFinJoins(scene, formations);
       level.applyQualityTier(QUALITY_KNOBS.high);
       const enhanced = formations.geometry;
+      const welded = { connectedCrowns: 4, reachesPedestal: true, unpairedEdges: 0 };
+      expect({ base: baseJoins, relief: inspectFinJoins(scene, formations) }).toEqual({ base: welded, relief: welded });
       expect(enhanced).not.toBe(baseRock);
       expect(scarp.geometry).not.toBe(baseWall);
       expect((enhanced.index.count + scarp.geometry.index.count) / 3).toBeLessThan(210000);
