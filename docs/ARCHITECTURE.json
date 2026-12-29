@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T07:53:35.098Z",
-    "commit": "17455cdb"
+    "at": "2026-12-29T07:54:35.737Z",
+    "commit": "0f2bab13"
   },
-  "source_digest": "b8d060ee",
+  "source_digest": "b7fe6255",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1270,20 +1270,6 @@
             "pri": "🟡 Partial",
             "item": "NET-PERF-1 — reconcile rewind-replay cost",
             "notes": "Replay remains capped at 12 frames. The recorded local traces respected that limit. If two-PC play still rubber-bands, measure replay time and deferred inputs against paired F8 captures before tuning.",
-            "ship1": null
-          }
-        ]
-      },
-      {
-        "title": "Art",
-        "counts": {
-          "Medium": 1
-        },
-        "rows": [
-          {
-            "pri": "Medium",
-            "item": "STOREROOMS-WETFLOOR-1 — Wet patches",
-            "notes": "The sign was removed after the 12-11 playtest. The stains still follow the carpet surface and use a roughness map for reflections. Retest **STOREROOMS-FLOOR-PT-1**.",
             "ship1": null
           }
         ]
