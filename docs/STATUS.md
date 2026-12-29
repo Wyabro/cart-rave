@@ -33,7 +33,7 @@ Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Fina
 **NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`).
 **NIGHT-SHIFT-PICKER-1** and **NIGHT-SHIFT-DETAIL-1** are implemented locally.
 **NIGHT-SHIFT-QP-1** follows the Night Shift playtests.
-SNAP-FINITE-PT-1 and NET-LAG-1 wait.
+SNAP-FINITE-PT-1 and NET-LAG-PT-2 need two PCs.
 **CG-COVERS-1** closed 09-14 (Wyatt). **CAM-COMFORT-1** closed 09-14 (Wyatt, no lever).
 **SITE-TRUST-1** closed 09-14 — prod `c58c96ff` Worker
 `aed9d44e-7139-4af7-92ee-1625307d7147`. **SITE-TRUST-PT-1** Wyatt PASS
@@ -99,33 +99,14 @@ Standing prohibitions — fed into [BRIEFING.md](./BRIEFING.md) and the Command 
 
 ### Active queue (browser history)
 
-Live rows only. Shipped and closed cards live in
-[completed-work.md](./planning/completed-work.md); the tier list is
-[SHIP-1.md](./planning/SHIP-1.md).
+Live checks are in [BACKLOG.md](planning/BACKLOG.md). See [completed work](planning/completed-work.md) for earlier browser results.
 
 | # | What | Status |
 |---|------|--------|
-| MENU-SHORTWIN-1 | menu readable at CrazyGames 1077×606 | ✅ CLOSED 09-02 — **MENU-SHORTWIN-PT-1** PASS (local 1077×606) |
-| CG-ZIP-1 | CrazyGames Basic Launch zip of `dist/` | ✅ CLOSED 09-02 — 23.96 MB / 182 files; **CG-ZIP-PT-1** PASS |
-| SITE-TRUST-1 | public information and analytics choice | ✅ CLOSED 09-14 — **SITE-TRUST-PT-1** PASS (prod `c58c96ff`) |
-| ONBOARD-COPY-1 | HOW TO PLAY AISLE 1+2 copy matches live input | ✅ CLOSED 09-14 — Wyatt PASS **ONBOARD-COPY-PT-1** on prod `39010c93` |
-| NET-LAG-1 | Friends/QP lag + rubber-band (F8 both machines) | Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2 owed. |
-| RAM-ARREST-1 | silent ram on solver-arrested contact (SNAP-FINITE-PT-1 FAIL) | ✅ shipped `6c5c139b` Worker `8476ccfb`; **SNAP-FINITE-PT-1** retest owed |
-| AUDIO-RAM-IMPACT-1 | ram crash SFX inaudible + soft taps silent (external playtest) | ✅ CLOSED 08-21 — Wyatt PT PASS on prod `67778a9f` (both rounds: `c4e7f082` + `0644094f`) |
-| ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
-| CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
-| CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ CLOSED 12-08 — Wyatt PASS **CLUTCH-SLOMO-PT-1** on prod `c214c758` |
-| SUNDIAL-GFX-READABILITY-1 | Deck and cart separation | Wyatt PASS 12-11 |
-| SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
-| STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
-| STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
-| STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ **STORE-GFX-FOG-1-PT-1** Wyatt PASS 12-09 on local export HEAD `c4abef83` |
-| STORE-LANDMARKS-1 | Storerooms | Retest sign size and suction drift. |
-| RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
-| SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
-| DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
-| NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
-| NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1 | Night Shift 5-card pass (grid, rim, stages, metro, neon) | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
+| NET-LAG-PT-2 | Friends guest motion | Two PCs, swap hosts and capture F8 on both. |
+| SNAP-FINITE-PT-1 | Guest impacts | During the same session, check impact sound and debris. |
+| WARM-SOLO-1 | Solo countdown | Needs a new weak-GPU capture. |
+| STORE-SIGN-SIZE-PT-1 | Storerooms | Wyatt to check signs, dust and floor reflections separately. |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions

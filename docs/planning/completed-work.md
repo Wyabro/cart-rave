@@ -2,7 +2,12 @@
 
 > Historical log. Past entries may still say "Cart Rave" / `next-level` — that is intentional. Living naming rules: [brand.md](../brand.md).
 
-**Last Updated:** December 28, 2026
+**Last Updated:** December 29, 2026
+
+## Local backlog checks · December 29
+
+**AQ-RING-CLEAR-1** — Automatic quality now counts each frame in one scoring window. The rolling activity check still filters sparse menus. In 6,720 single-burst simulations the number of false step-downs fell from 828 to zero. All 120 sparse menu transitions stayed stable. Sustained 5, 10 and 20 fps play still triggered a step-down after 5, 3 and 2 seconds respectively.
+
 
 ## Night Shift · December 28
 

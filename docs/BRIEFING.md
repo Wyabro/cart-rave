@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-29 at commit `80ac167c` on `integration/cine12`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `562398df`
+> Generated 2026-12-29 at commit `703edaba` on `codex/backlog-1229`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `d188b926`
 
 Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.
 
@@ -21,10 +21,10 @@ PT3 Stabilize Part-Time balance and match transitions after Cold Chain pass 12
 Retest Part-Time Chapter 1 Match 3 and Chapter 2 Matches 3 and 5 on a copy. Preserve the original Earl checkpoint
 
 Browser queue history:
-- **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…
-- **CLIENT-ID-AUTH-1** clientId claim hijack guard (session-token proof of ownership) — shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22
-- **SUNDIAL-GFX-READABILITY-1** Deck and cart separation — Wyatt PASS 12-11
-- **STORE-LANDMARKS-1** Storerooms — Retest sign size and suction drift.
+- **NET-LAG-PT-2** Friends guest motion — Two PCs, swap hosts and capture F8 on both.
+- **SNAP-FINITE-PT-1** Guest impacts — During the same session, check impact sound and debris.
+- **WARM-SOLO-1** Solo countdown — Needs a new weak-GPU capture.
+- **STORE-SIGN-SIZE-PT-1** Storerooms — Wyatt to check signs, dust and floor reflections separately.
 
 ## Do not
 

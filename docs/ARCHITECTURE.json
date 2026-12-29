@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T01:12:10.615Z",
-    "commit": "80ac167c"
+    "at": "2026-12-29T07:44:14.864Z",
+    "commit": "703edaba"
   },
-  "source_digest": "24dea2ef",
+  "source_digest": "8ed23ab2",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1202,130 +1202,28 @@
   "workstreams": {
     "queue": [
       {
-        "id": "MENU-SHORTWIN-1",
-        "what": "menu readable at CrazyGames 1077×606",
-        "status": "✅ CLOSED 09-02 — MENU-SHORTWIN-PT-1 PASS (local 1077×606)",
-        "state": "done"
-      },
-      {
-        "id": "CG-ZIP-1",
-        "what": "CrazyGames Basic Launch zip of `dist/`",
-        "status": "✅ CLOSED 09-02 — 23.96 MB / 182 files; CG-ZIP-PT-1 PASS",
-        "state": "done"
-      },
-      {
-        "id": "SITE-TRUST-1",
-        "what": "public information and analytics choice",
-        "status": "✅ CLOSED 09-14 — SITE-TRUST-PT-1 PASS (prod `c58c96ff`)",
-        "state": "done"
-      },
-      {
-        "id": "ONBOARD-COPY-1",
-        "what": "HOW TO PLAY AISLE 1+2 copy matches live input",
-        "status": "✅ CLOSED 09-14 — Wyatt PASS ONBOARD-COPY-PT-1 on prod `39010c93`",
-        "state": "done"
-      },
-      {
-        "id": "NET-LAG-1",
-        "what": "Friends/QP lag + rubber-band (F8 both machines)",
-        "status": "Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2 owed.",
+        "id": "NET-LAG-PT-2",
+        "what": "Friends guest motion",
+        "status": "Two PCs, swap hosts and capture F8 on both.",
         "state": "waiting"
       },
       {
-        "id": "RAM-ARREST-1",
-        "what": "silent ram on solver-arrested contact (SNAP-FINITE-PT-1 FAIL)",
-        "status": "✅ shipped `6c5c139b` Worker `8476ccfb`; SNAP-FINITE-PT-1 retest owed",
-        "state": "done"
-      },
-      {
-        "id": "AUDIO-RAM-IMPACT-1",
-        "what": "ram crash SFX inaudible + soft taps silent (external playtest)",
-        "status": "✅ CLOSED 08-21 — Wyatt PT PASS on prod `67778a9f` (both rounds: `c4e7f082` + `0644094f`)",
-        "state": "done"
-      },
-      {
-        "id": "ONBOARD-WEBP-1",
-        "what": "HOW TO PLAY WebP playback + fallback",
-        "status": "✅ CLOSED 08-23 — Wyatt PASS ONBOARD-WEBP-PT-1 on prod `14658bf8` (Worker `e14acbd4`)",
-        "state": "done"
-      },
-      {
-        "id": "CLIENT-ID-AUTH-1",
-        "what": "clientId claim hijack guard (session-token proof of ownership)",
-        "status": "shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22",
+        "id": "SNAP-FINITE-PT-1",
+        "what": "Guest impacts",
+        "status": "During the same session, check impact sound and debris.",
         "state": "waiting"
       },
       {
-        "id": "CLUTCH-SLOMO-1",
-        "what": "SD-deciding KO slow-mo before podium",
-        "status": "✅ CLOSED 12-08 — Wyatt PASS CLUTCH-SLOMO-PT-1 on prod `c214c758`",
-        "state": "done"
-      },
-      {
-        "id": "SUNDIAL-GFX-READABILITY-1",
-        "what": "Deck and cart separation",
-        "status": "Wyatt PASS 12-11",
+        "id": "WARM-SOLO-1",
+        "what": "Solo countdown",
+        "status": "Needs a new weak-GPU capture.",
         "state": "waiting"
       },
       {
-        "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
-        "what": "Sundial 4-card pass (ocean/sky, booths, gnomon, horizon)",
-        "status": "✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1",
-        "what": "Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet)",
-        "status": "✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "STORE-GFX-LIGHT-1",
-        "what": "Storerooms dark fog/exposure/spotlight fix",
-        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "STORE-GFX-FOG-1",
-        "what": "Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`)",
-        "status": "✅ STORE-GFX-FOG-1-PT-1 Wyatt PASS 12-09 on local export HEAD `c4abef83`",
-        "state": "done"
-      },
-      {
-        "id": "STORE-LANDMARKS-1",
+        "id": "STORE-SIGN-SIZE-PT-1",
         "what": "Storerooms",
-        "status": "Retest sign size and suction drift.",
+        "status": "Wyatt to check signs, dust and floor reflections separately.",
         "state": "waiting"
-      },
-      {
-        "id": "RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1",
-        "what": "Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd)",
-        "status": "✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "SHATTER-GFX-1",
-        "what": "Cart death explosion overhaul",
-        "status": "✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "DEATH-ARENA-GFX-1",
-        "what": "Sundial water-death + arena finishes",
-        "status": "✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "NIGHT-SHIFT-GFX-COHESION-1",
-        "what": "Night Shift seamless city, aligned streets & club detail",
-        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
-        "state": "done"
-      },
-      {
-        "id": "NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1",
-        "what": "Night Shift 5-card pass (grid, rim, stages, metro, neon)",
-        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
-        "state": "done"
       },
       {
         "id": "BRAND-1",
@@ -1353,8 +1251,7 @@
         "counts": {
           "High": 1,
           "Medium": 1,
-          "Partial": 1,
-          "Low": 1
+          "Partial": 1
         },
         "rows": [
           {
@@ -1373,12 +1270,6 @@
             "pri": "🟡 Partial",
             "item": "NET-PERF-1 — reconcile rewind-replay cost",
             "notes": "Caps shipped; residual if retest still rubber-bands.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "AQ-RING-CLEAR-1 — autoQuality clear sample ring on every window eval",
-            "notes": "**Reserve only** if Wave 2 entry grace still demotes on retest. Comment in autoQuality.js already notes the ring can poison up to 3 windows. Own commit if needed; not in main batch path. Moved out of Playtest owed 08-14 (not a human check).",
             "ship1": null
           }
         ]

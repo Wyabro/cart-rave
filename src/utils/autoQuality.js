@@ -55,6 +55,7 @@ const SAMPLE_CAP = 90;
  * rejects the 1.25fps menu case by four-fold.
  */
 const SAMPLE_MAX_AGE_MS = 4000;
+const MIN_SAMPLES = 20;
 /**
  * ms — ~48 fps threshold (was 22ms/~45fps; potato machines need earlier step-down).
  * Exported so ATTRACT-JANK-1's menu instrument counts over-bar frames against the
@@ -71,6 +72,7 @@ const BAD_WINDOWS_NEEDED = 2;
 /** consecutive good 1s game windows before a scale step-up */
 export const GOOD_WINDOWS_NEEDED = 8;
 const WINDOW_MS = 1000;
+const MIN_FRESH_SAMPLES = Math.ceil(MIN_SAMPLES * WINDOW_MS / SAMPLE_MAX_AGE_MS);
 /** max automatic tier steps per session (high→high-lite→medium→low) */
 const MAX_STEPS = 3;
 /** ms of settle time after a step before sampling resumes */
@@ -89,6 +91,8 @@ const samples = [];
 /** Arrival time of each entry in `samples`, same index — drives SAMPLE_MAX_AGE_MS. */
 /** @type {number[]} */
 const sampleTimes = [];
+/** Number of frames received since the last p95 evaluation. */
+let freshSamples = 0;
 let badWindows = 0;
 let goodWindows = 0;
 let windowStartMs = 0;
@@ -186,6 +190,7 @@ export function isAutoQualityEntrySuppressed(nowMs = performance.now()) {
 function clearSampleRing() {
   samples.length = 0;
   sampleTimes.length = 0;
+  freshSamples = 0;
   badWindows = 0;
   goodWindows = 0;
   windowStartMs = 0;
@@ -364,6 +369,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
 
   samples.push(dtMs);
   sampleTimes.push(nowMs);
+  freshSamples += 1;
   if (samples.length > SAMPLE_CAP) {
     samples.shift();
     sampleTimes.shift();
@@ -382,12 +388,20 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
     samples.shift();
   }
 
-  // * 20 samples ≈ 2s of frames on a 10fps machine — enough for a stable p95;
-  // * requiring more just prolongs the suffering on exactly the devices that
-  // * need the step-down most.
-  if (samples.length < 20) return false;
+  // Keep the rolling 20-frame activity check and require the same minimum
+  // pace in this window. That admits 5 fps play but rejects a 1.25 fps menu
+  // immediately, even with a full buffer left over from gameplay.
+  if (samples.length < MIN_SAMPLES || freshSamples < MIN_FRESH_SAMPLES) {
+    freshSamples = 0;
+    badWindows = 0;
+    goodWindows = 0;
+    return false;
+  }
 
-  const sorted = samples.slice().sort((a, b) => a - b);
+  // AQ-RING-CLEAR-1: only score new frames. Otherwise one short burst can
+  // supply the slowest frames in two consecutive windows at 60 Hz.
+  const sorted = samples.slice(-freshSamples).sort((a, b) => a - b);
+  freshSamples = 0;
   const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
   // * A frame limit makes frames long on purpose. Allow one uneven monitor refresh on top.
   const limitMs = frameLimit ? 1000 / frameLimit : 0;
@@ -466,11 +480,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
 
 /** Test/reset helper. */
 export function resetAutoQualityForTests() {
-  samples.length = 0;
-  sampleTimes.length = 0;
-  badWindows = 0;
-  goodWindows = 0;
-  windowStartMs = 0;
+  clearSampleRing();
   stepsApplied = 0;
   cooldownUntilMs = 0;
   stepLog.length = 0;

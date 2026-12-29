@@ -222,6 +222,62 @@ describe("tickAutoQuality", () => {
     expect(stepped).toBe(true);
     expect(getSessionQualityTierOverride()).toBe("high-lite");
   });
+
+  it.each([
+    ["high", 0, 34, 16.6667, 33.4],
+    ["high", 60, 34, 16.6667, 33.4],
+    ["low", 30, 15, 33.4, 50],
+  ])("counts a single burst after entry only once at %s with limit %i", (tier, limit, lead, normal, slow) => {
+    setSessionQualityTier(tier);
+    noteModeEntryShown();
+    noteModeEntryHidden(1000);
+    let now = 1000 + ENTRY_QUALITY_GRACE_MS + 1;
+    // The five slow frames fit in the first second and still fit in the
+    // 90-frame buffer when the entirely healthy second window closes.
+    for (const [count, ms] of [[lead, normal], [5, slow], [140, normal]]) {
+      for (let i = 0; i < count; i += 1) {
+        now += ms;
+        tickAutoQuality(ms / 1000, now, "game", limit);
+      }
+    }
+    expect(getAutoQualityStepLog()).toHaveLength(0);
+    expect(getQualityTier()).toBe(tier);
+    expect(getSessionRenderScaleMul()).toBe(1);
+  });
+
+  it.each([[5, 5000], [10, 3000], [20, 2000]])(
+    "retains the first step at %i fps after collecting enough recent frames",
+    (fps, elapsedMs) => {
+      const start = 1000;
+      // The game loop caps the visual delta at 50 ms even on a slower feed.
+      for (let now = start; now <= start + elapsedMs; now += 1000 / fps) {
+        tickAutoQuality(0.05, now);
+      }
+      expect(getAutoQualityStepLog()).toHaveLength(1);
+      expect(getAutoQualityStepLog()[0]).toMatchObject({ tMs: start + elapsedMs, dir: "down" });
+    },
+  );
+
+  it("requires consecutive bad windows after the previous feed has aged out", () => {
+    const first = drive(0.04, 1000, 1200);
+    expect(first.hits).toBe(0);
+    const resumed = drive(0.04, first.now + 5000, 1200);
+    expect(resumed.hits).toBe(0);
+    expect(drive(0.04, resumed.now, 1000).hits).toBe(1);
+  });
+
+  it("does not borrow gameplay samples to qualify a sparse reduced-motion menu", () => {
+    let now = 1000;
+    for (let i = 0; i < 121; i += 1) {
+      now += 16.6667;
+      tickAutoQuality(0.0166667, now);
+    }
+    for (let i = 0; i < 10; i += 1) {
+      now += 800;
+      tickAutoQuality(i % 2 ? 0.005 : 0.04, now, "attract");
+    }
+    expect(getAutoQualityStepLog()).toHaveLength(0);
+  });
 });
 
 describe("stepDownQualityTier", () => {
