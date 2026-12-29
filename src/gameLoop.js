@@ -145,14 +145,24 @@ function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError, traceConte
       burst = advance >= errM * 0.5 && Math.abs(errM - advance) < maxM;
       if (trace) trace.hostAdvanceM = advance;
     }
-    if (!launch && !burst) {
+    // A single fresh snapshot can correct two individually small errors
+    // in opposite directions. Replay may turn the cart, so host velocity
+    // alone cannot explain the combined displacement. Keep both legs
+    // below the ordinary reset limit and never bridge a gap or a new epoch.
+    const replay = !launch && !burst && stride === 1 && replaySec > 0 && host?.p &&
+      Math.hypot(_reconPre.x - host.p[0], _reconPre.y - host.p[1], _reconPre.z - host.p[2]) < maxM &&
+      Math.hypot(t.x - host.p[0], t.y - host.p[1], t.z - host.p[2]) < maxM;
+    if (!launch && !burst && !replay) {
       resetVisualCorrection(off);
       noteReconcileError?.(errM, true, trace);
       return;
     }
-    off.catchupLeft = burst ? 0.15 : Math.min(0.15, replaySec);
+    off.catchupLeft = launch ? Math.min(0.15, replaySec) : 0.15;
     off.catchupLimit = errM + maxM;
-    if (trace) trace[burst ? "burstCatchupMs" : "launchCatchupMs"] = Math.round(off.catchupLeft * 1000);
+    if (trace) {
+      const key = launch ? "launchCatchupMs" : burst ? "burstCatchupMs" : "replayCatchupMs";
+      trace[key] = Math.round(off.catchupLeft * 1000);
+    }
   }
   // Decoded snapshots are pooled, so retain only the needed scalars.
   off.hostX = replaySec > 0 ? host.p[0] : null;

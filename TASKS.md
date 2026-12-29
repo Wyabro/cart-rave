@@ -4,6 +4,8 @@
 
 ## Next
 
+**PW-NIGHT-5 · Local checks · December 29.** Outcome | Smooth three guest jumps and cover six Friends arenas at four delay settings. Owned files | src/gameLoop.js, src/config.js (comment), tests/netcode/overnightCorrections.test.js, tools/overnight, docs/guides/playtest.md, TASKS.md. Invariants | Host authority, 12 replay steps, stale and respawn resets, scoring, original visual references and test durations. Proof | 47 recorded corrections, 10 loopback drives, build, 5,443 QA tests, 8 battery groups, 20 runner tests and 18 smoke cases passed. A 9.3 s live score difference and separate frame stalls need review. Two-PC feel remains open.
+
 **WARM-SOLO-1 · Closed locally · December 29.** Outcome | No repeat of the countdown stall in [12 integrated-GPU starts](docs/planning/completed-work.md#december-29-guest-clock-and-solo-countdown). Owned files | Local diagnostic reports and boards. Invariants | Unchanged Solo timing, quality and warmup budgets. Proof | Chrome used AMD Radeon 0x13C0 across all six arenas. All digits and GO appeared in 3,600–3,615 ms. The original Intel driver remains untested.
 
 **NET-LAG-PT-2 · Two PCs pending · December 29.** Outcome | The camera can pass the Sundial blade while carts still collide with it. Owned files | Camera, Sundial, network harness and Rapier tests. Invariants | Keep the art, physics, 4 m camera check and both human verdicts. Proof | The recorded guest and host paths now keep at least 8.39 m of horizontal camera clearance in replay. Local drives passed with 0, 50 and 100 ms delay each way. Some drives missed the center after bot contact. Check [guest motion and impacts](PLAYTEST.md) on two PCs.

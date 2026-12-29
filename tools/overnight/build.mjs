@@ -31,6 +31,17 @@ export async function buildNight(outDir) {
       globalThis.__nightCup={getCupScreenModel,launchBoss,recordBossCheckpoint,
         recordBossResult,leaveCupMatch,finishCupLate,openNextChapter,finishCupAftermath,campaignSaveInfo};
     `,
+    // Preserve each replay input and its result on the existing diagnostic
+    // trace. No changes to host physics or the public bundle.
+    "gameLoop.js": (code) => after(
+      code,
+      /localInputOverride: input\.input,\s*\}\);/,
+      `if (traceContext) {
+        const p = localCart.body.translation(), v = localCart.body.linvel();
+        (traceContext.steps ??= []).push({ seq: input.seq, input: { ...input.input },
+          pos: [p.x, p.y, p.z], velocity: [v.x, v.y, v.z] });
+      }`,
+    ),
     "frameVisuals.js": (code) => after(code, "cart._displayReady = true;", "globalThis.__nightPose?.(cart);"),
     "simulation.js": (code) => {
       code =
@@ -88,7 +99,7 @@ export async function buildNight(outDir) {
   };
   function after(code, marker, addition) {
     if (code.split(marker).length !== 2) throw Error("Review overnight instrumentation at " + marker);
-    return code.replace(marker, marker + "\n" + addition);
+    return code.replace(marker, (match) => match + "\n" + addition);
   }
   await build({
     logLevel: "error",

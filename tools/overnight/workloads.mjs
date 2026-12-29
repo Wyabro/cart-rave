@@ -5,7 +5,7 @@ import { running, finish, compareFrame, openMatch } from "./shared.mjs";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { startFriends } from "../../scripts/frame-gap-friends.mjs";
 import { evaluateSoakGrowth } from "../lib/soakGrowth.mjs";
-import { tracker, frameStats, installMotion } from "./metrics.mjs";
+import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches } from "./metrics.mjs";
 
 const info = () => {
   const d = window.__ccDiag;
@@ -366,23 +366,28 @@ export async function campaign({ page, spec, emit, check }) {
 export async function friends({ page, open, url, spec, check, emit, file }) {
   const guest = await open("Guest");
   for (const p of [page, guest])
-    await p.addInitScript((ms) => {
+    await p.addInitScript(({ delay: ms, variation = 0 }) => {
       const send = RTCDataChannel.prototype.send;
-      const delay = (window.nightDelay = { n: 0, total: 0 });
+      const delay = (window.nightDelay = { n: 0, total: 0, min: null, max: null });
       if (!ms) return;
       RTCDataChannel.prototype.send = function (payload) {
         if (this.readyState !== "open") return send.call(this, payload);
         const at = performance.now(),
           copy = structuredClone(payload);
+        // A four-second wave changes latency without reversing send order.
+        const wait = ms + variation * Math.sin(at * Math.PI / 2000);
         setTimeout(() => {
           if (this.readyState === "open") {
-            delay.total += performance.now() - at;
+            const elapsed = performance.now() - at;
+            delay.total += elapsed;
+            delay.min = Math.min(delay.min ?? elapsed, elapsed);
+            delay.max = Math.max(delay.max ?? elapsed, elapsed);
             delay.n++;
             send.call(this, copy);
           }
-        }, ms);
+        }, wait);
       };
-    }, spec.delay);
+    }, spec);
   const session = await startFriends({ host: page, guest, url });
   try {
     await session.beginRound();
@@ -395,11 +400,14 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
         const { x, y, z } = cart._displayPos;
         const at = Date.now();
         const dead = !!(cart._shatterState || cart.respawnAtMs || cart.isSuddenDeathSpectator);
+        const v = cart.body.linvel();
+        const speed = Math.hypot(v.x, v.y, v.z);
         if (previous && !dead && !previous.dead) {
           const meters = Math.hypot(x - previous.x, y - previous.y, z - previous.z);
-          window.nightDisplay.push({ at, ms: at - previous.at, meters });
+          const ms = at - previous.at;
+          window.nightDisplay.push({ at, ms, meters, speed, prevSpeed: previous.speed });
         }
-        previous = { at, x, y, z, dead };
+        previous = { at, x, y, z, dead, speed };
       };
     });
     const traces = new Map(),
@@ -435,11 +443,11 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
     const firstSnap = start.flow.reconcileTrace.at(-1)?.snapSeq ?? -1;
     const origin = host.carts.find((c) => c.slot === slot);
     assert.equal(host.level, start.level);
+    if (spec.arena) assert.equal(host.level, spec.arena, "Unexpected Friends arena");
     const driveHost = drive(page, "standard"),
-      driveGuest = drive(guest, "hop");
-    let moved = 0,
-      latest,
-      scoreDisagreements = 0;
+      driveGuest = drive(guest, spec.pattern ?? "hop");
+    const scores = [];
+    let moved = 0, latest;
     for (let j = 0; j < (spec.quick ? 12 : 120); j++) {
       await Promise.all([driveHost(j * 0.5), driveGuest(j * 0.5)]);
       await guest.waitForTimeout(500);
@@ -451,7 +459,7 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
       display.push(...b.display);
       const remote = a.carts.find((c) => c.slot === slot);
       if (remote) moved = Math.max(moved, Math.hypot(remote.x - origin.x, remote.z - origin.z));
-      if (Object.keys(a.score).some((k) => a.score[k] !== b.score[k])) scoreDisagreements++;
+      scores.push({ at: Date.now(), host: a.score, guest: b.score });
       latest = b;
     }
     await Promise.all([driveHost(-1), driveGuest(-1)]);
@@ -477,10 +485,11 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
         const nearby = [...hostEvents.values()].filter((e) => Math.abs(e.at - t.atEpochMs) <= 500);
         return { ...t, frames, nearby };
       });
-    const largeDisplaySteps = display.filter((f) => f.meters >= 6);
+    const largeDisplaySteps = display.filter(isGuestJump);
+    const { differences, longestMs } = scoreMismatches(scores);
     await writeFile(
       file("corrections.json"),
-      JSON.stringify({ slot, corrections, largeDisplaySteps, traces: [...traces.values()] }, null, 2),
+      JSON.stringify({ slot, corrections, largeDisplaySteps, scoreDifferences: differences, traces: [...traces.values()] }, null, 2),
     );
     const metrics = {
       arena: host.level,
@@ -488,6 +497,8 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
       guestFrames,
       delay: spec.delay,
       actualDelay: latest.delay.n ? latest.delay.total / latest.delay.n : 0,
+      minDelay: latest.delay.min,
+      maxDelay: latest.delay.max,
       snapshots: seats.lastSnap - seats.firstSnap,
       moved,
       ack: inputAck.active?.avgMs ?? inputAck.avgMs,
@@ -499,16 +510,21 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
       reconcileTeleports,
       launchCatchups: corrections.filter((t) => t.launchCatchupMs).length,
       burstCatchups: corrections.filter((t) => t.burstCatchupMs).length,
+      replayCatchups: corrections.filter((t) => t.replayCatchupMs).length,
+      displayJumps: largeDisplaySteps.length,
       maxDisplayStepM: display.reduce((max, f) => Math.max(max, f.meters), 0),
       untraced: Math.max(0, reconcileTeleports - corrections.length),
-      scoreDisagreements,
+      scoreDisagreements: differences.length,
+      longestScoreMismatchMs: longestMs,
     };
     emit(metrics);
     assert(
       moved > 0.5 && latest.ack > (start.ack ?? 0) && inputAck.samples > 0,
       "No acknowledged guest movement",
     );
+    assert(corrections.every(t => (t.steps?.length ?? 0) === t.replayedInputs), "Incomplete input replay trace");
     assert(!spec.delay || latest.delay.n > 0, "No delayed traffic");
+    if (spec.variation) assert(latest.delay.max - latest.delay.min >= spec.variation, "Missing delay variation");
     await finish(page);
     await Promise.all(
       clients.map((p) => p.waitForFunction(() => window.__ccDiag.snapshot("round").phase === "podium")),

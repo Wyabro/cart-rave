@@ -347,7 +347,7 @@
         j.spec.pattern,
         j.spec.earlySkip ? "early skip" : "",
         j.spec.fixture,
-        j.spec.delay == null ? "" : j.spec.delay + " ms",
+        j.spec.variation ? "25–125 ms" : j.spec.delay == null ? "" : j.spec.delay + " ms",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -485,11 +485,16 @@
         flag(1, w, "Trends", r.id, "Repeat on the same machine with other GPU workloads closed.");
     for (const j of ok.filter(j => j.spec.kind === "friends")) {
       const sample = j.samples[0];
-      const smoothed = sample?.launchCatchups + (sample?.burstCatchups ?? 0);
-      if (sample?.untraced || sample?.reconcileTeleports > smoothed || sample?.maxDisplayStepM >= 6)
+      if (sample?.longestScoreMismatchMs >= 2000)
+        flag(1, "Score disagreement", ref(j) + " " + link(j, "corrections.json", "Trace"),
+          n(sample.longestScoreMismatchMs / 1000, 1) + " s of consecutive score differences",
+          "Compare host and guest scores during play and at the podium.");
+      const smoothed = (sample?.launchCatchups ?? 0) + (sample?.burstCatchups ?? 0) + (sample?.replayCatchups ?? 0);
+      if (sample?.untraced || sample?.reconcileTeleports > smoothed || sample?.displayJumps || sample?.maxDisplayStepM >= 6)
         flag(1, "Guest correction", ref(j) + " " + link(j, "corrections.json", "Trace"),
           sample.reconcileTeleports + " large corrections, " + smoothed +
             " smoothed, " + sample.untraced + " missing traces, " +
+            (sample.displayJumps == null ? "" : sample.displayJumps + " flagged display steps, ") +
             n(sample.maxDisplayStepM, 2) + " m largest display step",
           "Check nearby hits, knockouts, host gaps and displayed movement.");
     }
@@ -875,17 +880,17 @@
     $("network").innerHTML =
       title(
         "Local Friends",
-        "Delay is added each way on this PC. Large corrections measure guest physics errors of at least 6 m. The next two columns count corrections smoothed after launches and batches of host updates. Display steps include driving. Open the trace to compare them.",
+        "Delay is added each way on this PC. Large corrections measure guest physics errors of at least 6 m. Smoothing counts separate launches, queued updates and input replay. A flagged step covers at least 6 m or exceeds expected travel by more than 2 m. Open the trace to compare inputs with movement.",
       ) +
       table(
-        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Large corrections|Launches smoothed|Batches smoothed|Max display step m|Worst host frame ms|Worst guest frame ms|Score mismatch samples|Guest travel m|Podium sync",
+        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Large corrections|Launches smoothed|Batches smoothed|Replays smoothed|Flagged display steps|Max display step m|Worst host frame ms|Worst guest frame ms|Score mismatch samples|Longest mismatch ms|Guest travel m|Podium sync",
         jobs
           .filter((j) => j.spec.kind === "friends")
           .flatMap((j) =>
             j.samples.map((r) => [
               ref(j),
               arena(r.arena),
-              r.delay,
+              j.spec.variation ? "25–125" : r.delay,
               n(r.actualDelay),
               n(r.ack),
               r.snapshots,
@@ -896,10 +901,13 @@
               r.launchCatchups == null ? r.reconcileTeleports : link(j, "corrections.json", String(r.reconcileTeleports)),
               r.launchCatchups ?? "—",
               r.burstCatchups ?? "—",
+              r.replayCatchups ?? "—",
+              r.displayJumps ?? "—",
               n(r.maxDisplayStepM, 2),
               framePeak(j, r.hostFrames),
               framePeak(j, r.guestFrames),
               r.scoreDisagreements,
+              r.longestScoreMismatchMs ?? "—",
               n(r.moved),
               j.verifiedSync ? "Verified" : "Unverified",
             ]),

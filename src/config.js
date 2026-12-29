@@ -516,8 +516,8 @@ export const CONFIG = {
       // * v3 lerp without a new key. Do not read these in frameVisuals.
       displayPosRate: 14,
       displayRotRate: 12,
-      // * Large correction threshold (m). Fresh launches or queued host updates can cover it
-      // * during replay. Other corrections this large reset the display immediately.
+      // * Large correction threshold (m). Fresh launches, queued host updates and
+      // * bounded replay across a fresh host position can ease the displayed correction.
       maxCorrectionM: 6.0,
       // * NET-PERF-1 (run-7): max Rapier fixed-steps per host snapshot on the non-host.
       // * After the body hard-snaps to host truth, only the oldest N unacked inputs are

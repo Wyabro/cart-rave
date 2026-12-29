@@ -1,5 +1,26 @@
 // Sparse world-space cells preserve coordinates across matches without keeping every frame.
 export const cellSize = 4;
+
+// Include sub-6 m snaps while allowing travel at the faster of the two
+// measured speeds. Keep the absolute threshold even on a slow frame.
+export function isGuestJump({ meters, speed, prevSpeed, ms }) {
+  return meters >= 6 || meters > 2 + Math.max(speed, prevSpeed) * (ms / 1000);
+}
+// Count only consecutive samples. A single mismatched poll can straddle a KO.
+export function scoreMismatches(samples) {
+  let first = null, longestMs = 0;
+  const differences = [];
+  for (const s of samples) {
+    const slots = new Set([...Object.keys(s.host), ...Object.keys(s.guest)]);
+    if ([...slots].some(k => s.host[k] !== s.guest[k])) {
+      first ??= s.at;
+      longestMs = Math.max(longestMs, s.at - first);
+      differences.push(s);
+    } else first = null;
+  }
+  return { differences, longestMs };
+}
+
 export function percentile(data, fraction) {
   if (!data.length) return null;
   const a = data.slice().sort((a, b) => a - b);

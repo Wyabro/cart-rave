@@ -20,6 +20,19 @@ const replay = [
   ["bots-cart-rave-zone", "--bots"],
 ].map(([fixture, option]) => ({ kind: "replay", fixture, option }));
 const visuals = arenas.map((arena) => ({ kind: "visual", ...hard(arena) }));
+// Rotate both arena and latency on short runs. Keep the original Sundial
+// hop cases as controls and vary the drive on the changing-delay pass.
+const delays = [0, 50, 100, 75];
+const friends = delays.flatMap((_, lap) =>
+  arenas.map((arena, k) => {
+    const delay = delays[(lap + k) % delays.length];
+    return {
+      kind: "friends", arena, difficulty: "medium", delay,
+      pattern: delay === 75 ? (k % 2 ? "reverse" : "slalom") : "hop",
+      ...(delay === 75 ? { variation: 50 } : {}),
+    };
+  }),
+);
 export const phases = [
   {
     name: "Gameplay and balance",
@@ -52,7 +65,7 @@ export const phases = [
       ...difficulties.slice(1).map((difficulty) => ({ kind: "campaign", difficulty })),
     ],
   },
-  { name: "Local Friends", minutes: 60, jobs: [0, 50, 100].map((delay) => ({ kind: "friends", delay })) },
+  { name: "Local Friends", minutes: 60, jobs: friends },
   { name: "Visual and replay checks", minutes: 30, jobs: [...visuals, ...replay] },
 ];
 export const smoke = [
@@ -65,7 +78,7 @@ export const smoke = [
   { kind: "stress", ...hard("rooftop"), pattern: "hop", quick: 9 },
   { kind: "performance", ...hard("classicRecord"), cycles: 3, quick: 1 },
   { kind: "campaign", difficulty: "easy", quick: 1 },
-  ...[0, 50].map((delay) => ({ kind: "friends", delay, quick: 1 })),
+  ...[friends[0], friends[3]].map((job) => ({ ...job, quick: 1 })),
   ...visuals,
   ...replay,
 ];
@@ -81,6 +94,7 @@ export const idOf = (spec) =>
     spec.difficulty,
     spec.pattern,
     spec.delay,
+    spec.variation ? "variable" : null,
     spec.fixture,
     spec.earlySkip ? "early skip" : null,
   ]

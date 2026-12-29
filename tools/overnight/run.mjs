@@ -67,7 +67,7 @@ function loadJobs(root) {
     .map((line) => JSON.parse(line));
 }
 function save(path, content) {
-  writeFileSync(path + ".tmp", content);
+  writeFileSync(path + ".tmp", content, { flush: true });
   renameSync(path + ".tmp", path);
 }
 function publish(root, meta, jobs) {
@@ -95,11 +95,17 @@ if (mode === "full") {
     .reverse()) {
     const path = resolve(base, name, "run.json");
     if (!existsSync(path)) continue;
-    const prior = read(path);
-    if (prior.schema === meta.schema && prior.finished && prior.minutes === minutes) {
-      previous = loadJobs(resolve(base, name));
-      meta.previous = { name, head: prior.head };
-      break;
+    // An interrupted write from an older run must not block a new night.
+    try {
+      const prior = read(path);
+      if (prior?.schema === meta.schema && prior.finished && prior.minutes === minutes) {
+        previous = loadJobs(resolve(base, name));
+        meta.previous = { name, head: prior.head };
+        break;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      console.warn("Skipping damaged comparison data:", name);
     }
   }
 }
@@ -160,7 +166,7 @@ async function runCase(spec, n) {
     if (message.row) {
       const row = { ...message.row, at: Date.now() };
       item.samples.push(row);
-      appendFileSync(resolve(dir, "samples.jsonl"), JSON.stringify(row) + "\n");
+      appendFileSync(resolve(dir, "samples.jsonl"), JSON.stringify(row) + "\n", { flush: true });
     }
     if (message.result) result = message.result;
   });
@@ -192,7 +198,7 @@ async function runCase(spec, n) {
   if (code !== 0 || !result)
     result = { ...result, failure: result?.failure || output.trim().slice(-900) || "Worker exit " + code };
   if (result.failure) result.failure = result.failure.replace(/\x1b\[[0-9;]*m/g, "").slice(0, 1000);
-  writeFileSync(resolve(dir, "stats.json"), JSON.stringify({ ...item, ...result }, null, 2));
+  writeFileSync(resolve(dir, "stats.json"), JSON.stringify({ ...item, ...result }, null, 2), { flush: true });
   const files = readdirSync(dir).filter((s) => /\.(jpg|png|json|jsonl|log)$/.test(s));
   return { ...item, ...result, files, end: Date.now() };
 }
@@ -223,7 +229,7 @@ try {
       update();
       const item = await runCase(spec, jobs.length + 1);
       jobs.push(item);
-      appendFileSync(resolve(root, "jobs.jsonl"), JSON.stringify(item) + "\n");
+      appendFileSync(resolve(root, "jobs.jsonl"), JSON.stringify(item) + "\n", { flush: true });
       console.log(
         item.failure ? "FAIL " + item.failure.split("\n")[0] : item.changedFrame ? "VISUAL CHANGE" : "OK",
         item.folder,

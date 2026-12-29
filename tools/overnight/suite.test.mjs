@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { localCapture } from "./shared.mjs";
 import { arenas, difficulties, idOf, matrix, schedule, smoke } from "./plan.mjs";
 import { compare, dashboard } from "./report.mjs";
-import { tracker, frameStats, installMotion } from "./metrics.mjs";
+import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches } from "./metrics.mjs";
 
 test("preserve compressed and plain local diagnostic captures without accepting paths from the label", () => {
   const json = JSON.stringify({ events: [{ type: "host_send_gap", gapMs: 1341 }] });
@@ -57,6 +57,37 @@ test("launcher durations keep all six workloads and rotate stress inputs early",
     assert.ok(plan[0].jobs.every((j) => j.pattern === "adaptive"));
     assert.ok(plan[1].jobs.every((j) => j.pattern !== "adaptive"));
   }
+});
+
+test("Friends rotates arenas, delay and driving within the original budget", () => {
+  const jobs = schedule("full", 480)[4].jobs;
+  assert.equal(new Set(jobs.map(idOf)).size, 24);
+  assert.deepEqual(new Set(jobs.slice(0, 6).map(j => j.arena)), new Set(arenas));
+  assert.deepEqual(new Set(jobs.slice(0, 4).map(j => j.delay)), new Set([0, 50, 100, 75]));
+  for (const arena of arenas) {
+    const runs = jobs.filter(j => j.arena === arena);
+    assert.deepEqual(runs.filter(j => !j.variation).map(j => j.delay).sort((a,b) => a-b), [0, 50, 100]);
+    assert.ok(runs.some(j => j.delay === 75 && j.variation === 50));
+  }
+  assert.deepEqual(new Set(jobs.map(j => j.pattern)), new Set(["hop", "reverse", "slalom"]));
+});
+
+test("flag all three Sundial snaps even below six metres and allow ordinary travel", () => {
+  for (const [meters, ms, prevSpeed, speed] of [[5.27, 5, 23, 28], [5.88, 5, 22, 81], [5.70, 6, 27, 27]]) {
+    assert.ok(isGuestJump({ meters, ms, prevSpeed, speed }));
+  }
+  assert.ok(!isGuestJump({ meters: 3, ms: 40, speed: 1, prevSpeed: 80 }));
+  assert.ok(!isGuestJump({ meters: 3, ms: 40, speed: 80, prevSpeed: 1 }));
+  assert.ok(isGuestJump({ meters: 6, ms: 100, speed: 80, prevSpeed: 1 }));
+});
+
+test("score differences include guest-only slots and end at a matching sample", () => {
+  const scores = [1, 2, 0, 1, 1, 1].map((value, i) => ({
+    at: 1000 * i, host: { a: 0 }, guest: value ? { a: 0, b: value } : { a: 0 },
+  }));
+  const result = scoreMismatches(scores);
+  assert.equal(result.longestMs, 2000);
+  assert.equal(result.differences.length, 5);
 });
 
 function scenario() {
@@ -334,6 +365,15 @@ test("report is standalone, escapes text and renders empty, failed and successfu
   room.samples[0].burstCatchups = 1;
   draw([room]);
   assert.doesNotMatch(nodes.triage.innerHTML, /Guest correction/);
+  Object.assign(room.samples[0], { burstCatchups: 0, replayCatchups: 1, maxDisplayStepM: 5.27 });
+  draw([room]);
+  assert.doesNotMatch(nodes.triage.innerHTML, /Guest correction/);
+  room.samples[0].longestScoreMismatchMs = 2000;
+  draw([room]);
+  assert.match(nodes.triage.innerHTML, /Score disagreement/);
+  room.samples[0].displayJumps = 1;
+  draw([room]);
+  assert.match(nodes.triage.innerHTML, /1 flagged display steps/);
   room.samples[0].maxDisplayStepM = 7.25;
   room.samples[0].hostFrames = { trace: "frames-host.json", worst: 1341 };
   room.files.push("capture-net-3.json");
