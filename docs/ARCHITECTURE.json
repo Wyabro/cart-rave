@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-29T07:44:14.864Z",
-    "commit": "703edaba"
+    "at": "2026-12-29T07:53:11.173Z",
+    "commit": "5e925180"
   },
-  "source_digest": "8ed23ab2",
+  "source_digest": "616e4a2d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1277,15 +1277,9 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 2
+          "Medium": 1
         },
         "rows": [
-          {
-            "pri": "Medium",
-            "item": "STORE-LANDMARKS-1 — Storerooms navigation",
-            "notes": "Signs are 20% smaller. Dust moves faster toward each void. Retest **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1**.",
-            "ship1": null
-          },
           {
             "pri": "Medium",
             "item": "STOREROOMS-WETFLOOR-1 — Wet patches",
@@ -1317,7 +1311,7 @@
           {
             "pri": "Medium",
             "item": "SUNDIAL-COAST-1 — Sunset station",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-COAST-1 — Sunset station.** Local build.<br>1. In Solo, circle Sundial Station. Check cart and rim visibility toward the sun, cargo pier and city.<br>2. Jump from a booth. Check the gap, ramp and edge markings on Low and High.",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-COAST-1 — Sunset station.** Local build.<br>1. In Solo, circle Sundial Station. Check cart and rim visibility toward the sun, cargo pier and city.<br>2. Accelerate off a booth and cross the gap. Check the gap, ramp and edge markings on Low and High.",
             "ship1": null
           },
           {

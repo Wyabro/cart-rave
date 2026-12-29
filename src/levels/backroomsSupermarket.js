@@ -6191,15 +6191,21 @@ export function buildStoreroomsDepartmentFrameGeometry() {
  * at every hole on every quality tier; the vertex shader moves them inward along the same
  * Chebyshev footprint as the suction force. No floor geometry or physics is touched.
  */
-export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_HOLE) {
+export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_HOLE, quads = false) {
   const count = Math.max(1, Math.floor(perHole)) * HOLE_CENTERS.length;
-  const positions = new Float32Array(count * 3);
-  const normals = new Float32Array(count * 2);
-  const lanes = new Float32Array(count);
-  const phases = new Float32Array(count);
-  const speeds = new Float32Array(count);
-  const lifts = new Float32Array(count);
-  const sizes = new Float32Array(count);
+  // WebGPU guarantees eight vertex buffers. Share one for the seven per-mote
+  // attributes so the quad's positions and UVs fit alongside them.
+  const data = quads ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 10), 10) : null;
+  const attribute = (size, offset) => data
+    ? new THREE.InterleavedBufferAttribute(data, size, offset)
+    : new THREE.BufferAttribute(new Float32Array(count * size), size);
+  const positions = attribute(3, 0);
+  const normals = attribute(2, 3);
+  const lanes = attribute(1, 5);
+  const phases = attribute(1, 6);
+  const speeds = attribute(1, 7);
+  const lifts = attribute(1, 8);
+  const sizes = attribute(1, 9);
   const rng = makeRng(0x5dc71001);
   let ptr = 0;
 
@@ -6210,34 +6216,36 @@ export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_
       const side = (i + h) % 4;
       const nx = side === 0 ? -1 : side === 2 ? 1 : 0;
       const nz = side === 1 ? -1 : side === 3 ? 1 : 0;
-      positions[ptr * 3] = hole.x;
-      positions[ptr * 3 + 1] = 0;
-      positions[ptr * 3 + 2] = hole.z;
-      normals[ptr * 2] = nx;
-      normals[ptr * 2 + 1] = nz;
-      lanes[ptr] = (rng() * 2 - 1) * 0.92;
-      phases[ptr] = rng();
-      speeds[ptr] = 0.24 + rng() * 0.16;
-      lifts[ptr] = 0.30 + rng() * 0.70;
-      sizes[ptr] = 0.19 + rng() * 0.12;
+      positions.setXYZ(ptr, hole.x, 0, hole.z);
+      normals.setXY(ptr, nx, nz);
+      lanes.setX(ptr, (rng() * 2 - 1) * 0.92);
+      phases.setX(ptr, rng());
+      speeds.setX(ptr, 0.24 + rng() * 0.16);
+      lifts.setX(ptr, 0.30 + rng() * 0.70);
+      sizes.setX(ptr, 0.19 + rng() * 0.12);
       ptr += 1;
     }
   }
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("aFlowNormal", new THREE.BufferAttribute(normals, 2));
-  geo.setAttribute("aLane", new THREE.BufferAttribute(lanes, 1));
-  geo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
-  geo.setAttribute("aSpeed", new THREE.BufferAttribute(speeds, 1));
-  geo.setAttribute("aLift", new THREE.BufferAttribute(lifts, 1));
-  geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-  geo.computeBoundingSphere();
-  // The position attribute stores hole centres; animation expands each mote into the band.
-  if (geo.boundingSphere) {
-    geo.boundingSphere.center.set(0, 0, 0);
-    geo.boundingSphere.radius = Math.SQRT2 * (HOLE_CENTER + HOLE_HALF + HOLE_SUCTION_BAND + 2);
+  const geo = quads ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry();
+  if (geo instanceof THREE.InstancedBufferGeometry) {
+    // WebGPU point primitives are fixed at 1 px and have no per-fragment UVs.
+    // PointsNodeMaterial sizes each quad around its moving centre.
+    const quad = new THREE.PlaneGeometry();
+    geo.setIndex(quad.index);
+    geo.setAttribute("position", quad.attributes.position);
+    geo.setAttribute("uv", quad.attributes.uv);
+    geo.instanceCount = count;
   }
+  geo.setAttribute(quads ? "aHoleCenter" : "position", positions);
+  geo.setAttribute("aFlowNormal", normals);
+  geo.setAttribute("aLane", lanes);
+  geo.setAttribute("aPhase", phases);
+  geo.setAttribute("aSpeed", speeds);
+  geo.setAttribute("aLift", lifts);
+  geo.setAttribute("aSize", sizes);
+  // Bound every animated position across the four suction bands.
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.SQRT2 * (HOLE_CENTER + HOLE_HALF + HOLE_SUCTION_BAND + 2));
   return geo;
 }
 
@@ -6293,11 +6301,26 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
     ownedGeometries.push(faces);
   }
 
-  const driftGeo = buildStoreroomsSuctionDriftGeometry();
-  const driftTsl = getWebGpuTsl();
-  const driftMat = driftTsl?.createStoreroomsSuctionDriftTsl
-    ? driftTsl.createStoreroomsSuctionDriftTsl(HOLE_HALF + 0.12, HOLE_HALF + HOLE_SUCTION_BAND)
-    : new THREE.ShaderMaterial({
+  const { drift, applyQualityTier } = createStoreroomsSuctionDrift();
+  group.add(drift);
+  ownedGeometries.push(drift.geometry);
+  scene.add(group);
+  return {
+    group,
+    ownedGeometries,
+    ownedMaterials: [frameMat, ...signMaterials, drift.material],
+    ownedTextures,
+    update: (timeMs) => {
+      drift.material.uniforms.uTime.value = timeMs * 0.001;
+    },
+    applyQualityTier,
+  };
+}
+
+export function createStoreroomsSuctionDrift(tsl = getWebGpuTsl()) {
+  const sprite = tsl?.createStoreroomsSuctionDriftTsl?.(HOLE_HALF + 0.12, HOLE_HALF + HOLE_SUCTION_BAND);
+  const driftGeo = buildStoreroomsSuctionDriftGeometry(SUCTION_DRIFT_PER_HOLE, !!sprite);
+  const driftMat = sprite ?? new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
@@ -6354,24 +6377,16 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
       }
     `,
   });
-  const drift = new THREE.Points(driftGeo, driftMat);
+  const drift = sprite ? new THREE.Mesh(driftGeo, driftMat) : new THREE.Points(driftGeo, driftMat);
   drift.renderOrder = 1;
-  group.add(drift);
-  ownedGeometries.push(driftGeo);
-
-  scene.add(group);
   return {
-    group,
-    ownedGeometries,
-    ownedMaterials: [frameMat, ...signMaterials, driftMat],
-    ownedTextures,
-    update: (timeMs) => {
-      driftMat.uniforms.uTime.value = timeMs * 0.001;
-    },
+    drift,
     applyQualityTier: (knobs) => {
       // Signs are gameplay landmarks and never drop out. Only the supplementary motes scale.
-      const moteCount = Math.floor(driftGeo.attributes.position.count * knobs.dustMul);
-      driftGeo.setDrawRange(0, Math.max(HOLE_CENTERS.length * 24, moteCount));
+      const moteCount = Math.floor(driftGeo.attributes.aPhase.count * knobs.dustMul);
+      const count = Math.max(HOLE_CENTERS.length * 24, moteCount);
+      if (driftGeo instanceof THREE.InstancedBufferGeometry) driftGeo.instanceCount = count;
+      else driftGeo.setDrawRange(0, count);
     },
   };
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildStoreroomsDepartmentFrameGeometry,
   buildStoreroomsSuctionDriftGeometry,
+  createStoreroomsSuctionDrift,
   getStoreroomsDepartmentLayout,
 } from "../../src/levels/backroomsSupermarket.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
@@ -110,24 +111,46 @@ describe("Storerooms department landmarks and suction drift (STORE-LANDMARKS-1)"
     expect(card).toContain("SRGBColorSpace");
   });
 
-  it("scales only the drift on dustMul and never drops a department sign", () => {
-    // The four signs are tier-independent: the layout is fixed and every sign's faces are
-    // built unconditionally. Only the suction motes respond to dustMul, and their draw range
-    // is floored at 24 motes per void — so lowering the tier can thin the drift but can never
-    // hide a gameplay landmark.
-    const layout = getStoreroomsDepartmentLayout();
-    expect(layout.length).toBe(4);
-
-    const drift = buildStoreroomsSuctionDriftGeometry();
-    const moteCount = drift.getAttribute("position").count;
-    // Interleaved by void, so any prefix of the buffer still covers every void evenly.
-    expect(moteCount).toBeGreaterThan(4 * layout.length);
-    expect(moteCount % layout.length).toBe(0);
-
-    const lowDrawn = Math.max(24 * layout.length, Math.floor(moteCount * QUALITY_KNOBS.low.dustMul));
-    const highDrawn = Math.max(24 * layout.length, Math.floor(moteCount * QUALITY_KNOBS.high.dustMul));
-    expect(lowDrawn).toBeLessThan(highDrawn);
-    expect(lowDrawn).toBeGreaterThanOrEqual(24 * layout.length);
-    drift.dispose();
+  it("draws the same inward paths as sized WebGPU quads, including after a live tier change", async () => {
+    const tsl = await import("../../src/webgpu/storeroomsNightShiftTsl.js");
+    const high = createStoreroomsSuctionDrift(null);
+    const ultra = createStoreroomsSuctionDrift(tsl);
+    const points = high.drift.geometry;
+    const quads = ultra.drift.geometry;
+    try {
+      expect(high.drift.isPoints).toBe(true);
+      expect(ultra.drift.isMesh).toBe(true);
+      expect(ultra.drift.material.sizeNode.isNode).toBe(true);
+      expect(quads.isInstancedBufferGeometry).toBe(true);
+      expect(quads.attributes.position.count).toBe(4);
+      expect(quads.index.count).toBe(6);
+      expect(new Set(quads.attributes.uv.array)).toEqual(new Set([0, 1]));
+      expect(quads.boundingSphere.radius).toBe(points.boundingSphere.radius);
+      const stream = quads.attributes.aHoleCenter.data;
+      expect(stream.isInstancedInterleavedBuffer).toBe(true);
+      for (const [key, base] of Object.entries(points.attributes)) {
+        const attr = quads.attributes[key === "position" ? "aHoleCenter" : key];
+        expect(attr.data).toBe(stream);
+        expect(attr.count).toBe(160);
+        expect(attr.itemSize).toBe(base.itemSize);
+        for (let i = 0; i < attr.count; i++) {
+          for (let k = 0; k < attr.itemSize; k++) {
+            expect(attr.getComponent(i, k)).toBe(base.getComponent(i, k));
+          }
+        }
+      }
+      // At least 24 motes per hole. Restore all 40 when returning to full quality.
+      for (const [tier, count] of [["low", 96], ["medium", 96], ["high", 160]]) {
+        high.applyQualityTier(QUALITY_KNOBS[tier]);
+        ultra.applyQualityTier(QUALITY_KNOBS[tier]);
+        expect(points.drawRange.count).toBe(count);
+        expect(quads.instanceCount).toBe(count);
+      }
+    } finally {
+      for (const { drift } of [high, ultra]) {
+        drift.geometry.dispose();
+        drift.material.dispose();
+      }
+    }
   });
 });

@@ -40,6 +40,7 @@ import {
   normalView,
   positionViewDirection,
   cameraPosition,
+  modelViewMatrix,
   cameraViewMatrix,
   cameraProjectionMatrix,
   abs,
@@ -206,6 +207,7 @@ export function createStoreroomsSuctionDriftTsl(inner, outer) {
     sizeAttenuation: false,
   });
 
+  const center = attribute("aHoleCenter", "vec3");
   const aFlowNormal = attribute("aFlowNormal", "vec2");
   const aLane = attribute("aLane", "float");
   const aPhase = attribute("aPhase", "float");
@@ -214,13 +216,12 @@ export function createStoreroomsSuctionDriftTsl(inner, outer) {
   const aSize = attribute("aSize", "float");
 
   const travelNode = fract(aPhase.add(u.uTime.mul(aSpeed)));
+  const tangent = vec2(aFlowNormal.y.negate(), aFlowNormal.x);
+  const radial = aFlowNormal.add(tangent.mul(aLane));
 
   mat.positionNode = Fn(() => {
     const cheb = mix(u.uOuter, u.uInner, travelNode);
-    const tangent = vec2(aFlowNormal.y.negate(), aFlowNormal.x);
-    const baseXZ = positionLocal.xz
-      .add(aFlowNormal.mul(cheb))
-      .add(tangent.mul(aLane).mul(cheb))
+    const baseXZ = center.xz.add(radial.mul(cheb))
       .add(tangent.mul(sin(u.uTime.mul(0.7).add(aPhase.mul(6.28318))).mul(0.08)));
     const y = aLift.add(sin(u.uTime.mul(0.9).add(aPhase.mul(12.56636))).mul(0.07));
     return vec3(baseXZ.x, y, baseXZ.y);
@@ -231,12 +232,22 @@ export function createStoreroomsSuctionDriftTsl(inner, outer) {
   const vAlpha = varying(
     smoothstep(0.0, 0.18, travelNode).mul(float(1.0).sub(smoothstep(0.72, 1.0, travelNode))),
   );
+  // Project the path into the billboard plane. Quad UVs point up, like clip-space Y.
+  const outward = varying(Fn(() => {
+    const clip = cameraProjectionMatrix.mul(vec4(positionView, 1));
+    const delta = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(radial.x, 0, radial.y, 0)));
+    const axis = delta.xy.mul(clip.w).sub(clip.xy.mul(delta.w));
+    return select(length(axis).greaterThan(0.0001), normalize(axis), vec2(1, 0));
+  })());
 
   mat.colorNode = vec3(1.5, 1.12, 0.48);
   mat.opacityNode = Fn(() => {
     const pt = uv().mul(2.0).sub(1.0);
-    const soft = float(1.0).sub(smoothstep(0.22, 1.0, length(pt)));
-    return clamp(soft.mul(vAlpha), 0.0, 1.0);
+    const along = dot(pt, outward);
+    const across = dot(pt, vec2(outward.y.negate(), outward.x));
+    const d = length(vec2(along, across.mul(2.5)));
+    const soft = float(1).sub(smoothstep(0.22, 1, d)).mul(float(1).sub(smoothstep(-0.28, 0.95, along)));
+    return select(soft.greaterThan(0.01), soft.mul(vAlpha), float(0));
   })();
   /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
   return mat;

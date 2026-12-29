@@ -6,6 +6,8 @@
 
 ## Local backlog checks · December 29
 
+**STORE-LANDMARKS-1** — Department signs are 20% smaller. The faster inward dust was invisible on Ultra. Instanced quads restore its UV coordinates. In three matching views, toggling the layer changed zero pixels on the old Ultra build and 4,765 / 10,859 / 9,240 on the new one at a 12-level threshold. High retains its existing path. Wyatt still owns **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1**.
+
 **AQ-RING-CLEAR-1** — Automatic quality now counts each frame in one scoring window. The rolling activity check still filters sparse menus. In 6,720 single-burst simulations the number of false step-downs fell from 828 to zero. All 120 sparse menu transitions stayed stable. Sustained 5, 10 and 20 fps play still triggered a step-down after 5, 3 and 2 seconds respectively.
 
 
