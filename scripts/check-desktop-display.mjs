@@ -1,13 +1,13 @@
 // Run after npm run desktop:pack. Checks display mode, resolution and that both survive a restart.
 // Pass --source to run the unpacked electron/ and dist/ folders instead.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const source = process.argv.includes("--source");
-const manifest = source ? null : JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild({ options: { source: { type: "boolean" } } });
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-display-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -16,7 +16,8 @@ const shots = ".diag-captures/display";
 async function open(run) {
   const app = await _electron.launch({
     ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
-    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low"],
+    args: [...(manifest ? [] : [".", "--no-sandbox"]), "--user-data-dir=" + profile, "--mute-audio",
+      "--preset=low", "--party=127.0.0.1:8899"],
     env,
   });
   try {
@@ -25,6 +26,7 @@ async function open(run) {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout: 90000 });
+    if (manifest) await checkDesktopPage(page, manifest);
     // The software graphics notice covers the menu on test machines without a GPU.
     await page.evaluate(() => document.getElementById("cr-softgl-notice")?.querySelector("button")?.click());
     const win = await app.browserWindow(page);
@@ -99,7 +101,7 @@ try {
     await openGraphics();
     await page.click('[data-fullscreen="false"]');
     await page.waitForFunction(() => window.__cartClashDesktop.isFullscreen().then(f => !f));
-    console.log("Restart kept fullscreen, its resolution and the window size");
+    console.log("Restart kept fullscreen, its resolution and the window size", manifest?.bundle ?? "source");
   });
 } finally {
   await rm(profile, { recursive: true, force: true });

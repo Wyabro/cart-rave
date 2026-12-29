@@ -1,12 +1,13 @@
 // Run after npm run desktop:pack. No live Worker or Steam connection required.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
 import { MSG, PROTOCOL_VERSION } from "../shared/protocol.js";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const manifest = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild();
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-update-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -19,8 +20,7 @@ try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
   await page.waitForFunction(() => window.__cartRaveBootstrapped);
-  assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
-  assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+  await checkDesktopPage(page, manifest);
   await page.evaluate(() => {
     localStorage.setItem("cartRaveUsername", "PromptQA");
     localStorage.setItem("cartRaveHowToSeen", "1");

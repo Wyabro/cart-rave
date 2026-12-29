@@ -2,13 +2,13 @@
 // Reports go to a server in this script. Pass --source to run the unpacked electron/ and dist/ folders.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const source = process.argv.includes("--source");
-const manifest = source ? null : JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild({ options: { source: { type: "boolean" } } });
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-reports-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -37,7 +37,7 @@ try {
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   app = await _electron.launch({
     ...(manifest ? { executablePath: resolve(manifest.artifacts.executable) } : {}),
-    args: [...(source ? [".", "--no-sandbox"] : []), "--user-data-dir=" + profile, "--mute-audio", "--preset=low",
+    args: [...(manifest ? [] : [".", "--no-sandbox"]), "--user-data-dir=" + profile, "--mute-audio", "--preset=low",
       "--party=127.0.0.1:" + server.address().port],
     env,
   });
@@ -45,6 +45,7 @@ try {
   const outside = [];
   page.on("request", request => { if (/glitch\.fun|cloudflareinsights/.test(request.url())) outside.push(request.url()); });
   await page.waitForFunction(() => window.__cartRaveBootstrapped, null, { timeout: 90000 });
+  if (manifest) await checkDesktopPage(page, manifest);
   assert.equal(await page.locator('script[src*="glitch.fun"], script[src*="cloudflareinsights"]').count(), 0);
   assert.equal(await app.evaluate(({ app: a }) => a.commandLine.hasSwitch("force_high_performance_gpu")), true);
 
@@ -74,7 +75,7 @@ try {
   const win = await app.browserWindow(page);
   await win.evaluate(w => { w.webContents.forcefullyCrashRenderer(); });
   const crash = await arrives("The crash report", r => r.body.includes("Desktop page crash"));
-  console.log("Desktop reports passed.", JSON.parse(crash.body).message);
+  console.log("Desktop reports passed.", manifest?.bundle ?? "source", JSON.parse(crash.body).message);
 } finally {
   if (app) await app.close();
   server.close();

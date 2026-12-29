@@ -1,12 +1,13 @@
 // Run after npm run desktop:pack. Exercise native window focus changes during Solo.
 import { ARENA_BY_ID } from "../src/levels/arenaCatalog.js";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright";
+import { checkDesktopPage, desktopBuild } from "./desktop-build.mjs";
 
-const manifest = JSON.parse(await readFile(process.argv[2] ?? "release/FROZEN_COMPARISON.json", "utf8"));
+const manifest = desktopBuild();
 const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-focus-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -20,8 +21,7 @@ try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
   await page.waitForFunction(() => window.__cartRaveBootstrapped);
-  assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
-  assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+  await checkDesktopPage(page, manifest);
   await page.waitForFunction(() => window.__ccTest?.ready);
   await page.waitForFunction(() => window.__ccTest.getState().phase === "running", null, { timeout: 60000 });
   const win = await app.browserWindow(page);
