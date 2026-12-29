@@ -883,7 +883,7 @@
         "Delay is added each way on this PC. Large corrections measure guest physics errors of at least 6 m. Smoothing counts separate launches, queued updates and input replay. A flagged step covers at least 6 m or exceeds expected travel by more than 2 m. Open the trace to compare inputs with movement.",
       ) +
       table(
-        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Large corrections|Launches smoothed|Batches smoothed|Replays smoothed|Flagged display steps|Max display step m|Worst host frame ms|Worst guest frame ms|Score mismatch samples|Longest mismatch ms|Guest travel m|Podium sync",
+        "Case|Arena|Added ms|Observed ms|Ack ms|Snapshots|Mean gap ms|Max gap ms|Gaps >100 ms|Max correction m|Large corrections|Launches smoothed|Batches smoothed|Replays smoothed|Flagged display steps|Max display step m|Worst host frame ms|Worst guest frame ms|Host gaps overlapping guest|Score mismatch samples|Longest mismatch ms|Guest travel m|Podium sync",
         jobs
           .filter((j) => j.spec.kind === "friends")
           .flatMap((j) =>
@@ -906,6 +906,7 @@
               n(r.maxDisplayStepM, 2),
               framePeak(j, r.hostFrames),
               framePeak(j, r.guestFrames),
+              r.sharedHostGaps == null ? "—" : link(j, "corrections.json", String(r.sharedHostGaps)),
               r.scoreDisagreements,
               r.longestScoreMismatchMs ?? "—",
               n(r.moved),

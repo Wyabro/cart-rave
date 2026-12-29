@@ -31,6 +31,10 @@ export async function buildNight(outDir) {
       globalThis.__nightCup={getCupScreenModel,launchBoss,recordBossCheckpoint,
         recordBossResult,leaveCupMatch,finishCupLate,openNextChapter,finishCupAftermath,campaignSaveInfo};
     `,
+    "directives/directiveEngine.js": (code) =>
+      'import { recordDiagEvent as traceBonus } from "../utils/diagnostics.js";\n' +
+      after(code, "deps.addScore(attackerSlotIndex, points);",
+        'traceBonus("night", "spill-bonus", { attackerSlotIndex, victimSlotIndex, points });'),
     // Preserve each replay input and its result on the existing diagnostic
     // trace. No changes to host physics or the public bundle.
     "gameLoop.js": (code) => after(

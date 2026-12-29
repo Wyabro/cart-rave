@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { localCapture } from "./shared.mjs";
 import { arenas, difficulties, idOf, matrix, schedule, smoke } from "./plan.mjs";
 import { compare, dashboard } from "./report.mjs";
-import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches } from "./metrics.mjs";
+import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches, compareFrameGaps } from "./metrics.mjs";
 
 test("preserve compressed and plain local diagnostic captures without accepting paths from the label", () => {
   const json = JSON.stringify({ events: [{ type: "host_send_gap", gapMs: 1341 }] });
@@ -88,6 +88,16 @@ test("score differences include guest-only slots and end at a matching sample", 
   const result = scoreMismatches(scores);
   assert.equal(result.longestMs, 2000);
   assert.equal(result.differences.length, 5);
+});
+
+test("compare frame intervals across tabs without counting adjacent gaps twice", () => {
+  const gaps = compareFrameGaps(
+    [{ atEpochMs: 1000, gapMs: 186 }, { atEpochMs: 1197, gapMs: 100 }],
+    [{ atEpochMs: 1043, gapMs: 154 }], [{ atEpochMs: 980, gapMs: 65 }]);
+  assert.deepEqual(gaps.host.map(g => g.peerOverlapMs), [143, 0]);
+  assert.equal(gaps.guest[0].peerOverlapMs, 143);
+  assert.equal(gaps.host[0].runnerOverlapMs, 45);
+  assert.equal(gaps.guest[0].runnerOverlapMs, 2);
 });
 
 function scenario() {
@@ -375,12 +385,14 @@ test("report is standalone, escapes text and renders empty, failed and successfu
   draw([room]);
   assert.match(nodes.triage.innerHTML, /1 flagged display steps/);
   room.samples[0].maxDisplayStepM = 7.25;
+  room.samples[0].sharedHostGaps = 1;
   room.samples[0].hostFrames = { trace: "frames-host.json", worst: 1341 };
   room.files.push("capture-net-3.json");
   draw([room]);
   assert.match(nodes.triage.innerHTML, /7.25 m largest display step/);
   assert.match(nodes.triage.innerHTML, /0002-friends\/capture-net-3.json/);
   assert.match(nodes.network.innerHTML, /0002-friends\/frames-host.json/);
+  assert.match(nodes.network.innerHTML, /0002-friends\/corrections.json">1<\/a>/);
 });
 test("QA build is separate and leaves existing output directories intact", () => {
   const plugin = readFileSync(new URL("./build.mjs", import.meta.url), "utf8");

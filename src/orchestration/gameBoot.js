@@ -501,6 +501,7 @@ export function bootGameSystems(ctx) {
     sendP2PEvent: (payload) => Netcode.sendP2PEvent(payload),
     announce,
     addScore: GameState.addScore,
+    sendHostRound: () => Netcode.sendHostRound(),
     getAllCarts: () => refs.allCartsRef,
     getLastHitBy: () => GameState.getLastHitBy(),
     // * Host-local presentation; non-hosts get the same path via MSG.spillBonus.

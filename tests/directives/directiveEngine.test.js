@@ -38,6 +38,7 @@ function makeDeps() {
     isHost: true,
     getIsHost: () => deps.isHost,
     sendP2PEvent: (payload) => calls.sent.push(payload),
+    sendHostRound: vi.fn(() => calls.scores.slice()),
     announce: (id, data) => calls.announce.push([id, data]),
     addScore: (slot, pts) => calls.scores.push([slot, pts]),
     getLastHitBy: () => lastHitBy,
@@ -489,12 +490,30 @@ describe("remote apply + scoring hooks", () => {
     expect(calls.spillAwards).toEqual([]);
     expect(calls.sent).toEqual([]);
     expect(deps.getAllCarts).not.toHaveBeenCalled();
+    expect(deps.sendHostRound).not.toHaveBeenCalled();
 
     zone = false;
     onHostSpill(2);
     expect(calls.scores).toEqual([[0, 1]]);
     expect(calls.spillAwards).toHaveLength(1);
     expect(calls.sent).toContainEqual(expect.objectContaining({ type: "spill_bonus" }));
+  });
+
+  it("publishes each host Spill Bonus immediately, before the presentation packet", () => {
+    setRound(30000);
+    forceDirectiveForTest("spill_bonus");
+    lastHitBy.set(2, { attackerSlotIndex: 0, timestamp: getRoundClockNowMs() });
+    deps.sendP2PEvent = vi.fn();
+    deps.isHost = false;
+    onHostSpill(2);
+    deps.isHost = true;
+    onHostSpill(1); // No credited rammer.
+    expect(deps.sendHostRound).not.toHaveBeenCalled();
+    onHostSpill(2);
+    expect(deps.sendHostRound).toHaveBeenCalledTimes(1);
+    expect(deps.sendHostRound).toHaveReturnedWith([[0, 1]]);
+    expect(deps.sendHostRound).toHaveBeenCalledBefore(deps.sendP2PEvent);
+    expect(deps.sendP2PEvent).toHaveBeenCalledTimes(1);
   });
 
   it("Spill Bonus pays the recent rammer, never a self-spill", () => {

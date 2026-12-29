@@ -21,6 +21,19 @@ export function scoreMismatches(samples) {
   return { differences, longestMs };
 }
 
+// Compare epoch times only. Each tab has its own performance time origin.
+// A matching interval shows concurrency, not which process caused the stall.
+export function compareFrameGaps(host, guest, runner) {
+  const overlaps = (a, b) => Math.max(0,
+    Math.min(a.atEpochMs + a.gapMs, b.atEpochMs + b.gapMs) - Math.max(a.atEpochMs, b.atEpochMs));
+  const summarize = (rows, other) => rows.map(({ atEpochMs, gapMs }) => {
+    const gap = { atEpochMs, gapMs };
+    const peak = (list) => list.reduce((n, b) => Math.max(n, overlaps(gap, b)), 0);
+    return { ...gap, peerOverlapMs: peak(other), runnerOverlapMs: peak(runner) };
+  });
+  return { host: summarize(host, guest), guest: summarize(guest, host), runner };
+}
+
 export function percentile(data, fraction) {
   if (!data.length) return null;
   const a = data.slice().sort((a, b) => a - b);

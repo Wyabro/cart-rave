@@ -5,7 +5,7 @@ import { running, finish, compareFrame, openMatch } from "./shared.mjs";
 import { CHAPTERS } from "../../src/progression/cupChapters.js";
 import { startFriends } from "../../scripts/frame-gap-friends.mjs";
 import { evaluateSoakGrowth } from "../lib/soakGrowth.mjs";
-import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches } from "./metrics.mjs";
+import { tracker, frameStats, installMotion, isGuestJump, scoreMismatches, compareFrameGaps } from "./metrics.mjs";
 
 const info = () => {
   const d = window.__ccDiag;
@@ -40,7 +40,12 @@ async function frames(page) {
           type: e.entryType,
           start: e.startTime,
           duration: e.duration,
+          blockingMs: e.blockingDuration,
+          renderStart: e.renderStart,
+          styleAndLayoutStart: e.styleAndLayoutStart,
           scripts: e.scripts?.map((s) => ({
+            start: s.startTime,
+            invoker: s.invoker,
             duration: s.duration,
             location: s.sourceURL?.split("/").pop(),
             fn: s.sourceFunctionName,
@@ -59,9 +64,10 @@ async function frames(page) {
     const keys = ["simMs", "visMs", "visRenderMs", "visHudMs", "visFxMs", "visSyncMs"];
     const totals = {},
       prev = {};
-    let last;
+    let last, lastCallback;
     function tick(t) {
       if (window.nightFrames !== state) return;
+      const callback = performance.now();
       const dt = t - last;
       if (dt > 0) state.gaps.push(dt);
       const hit = dt >= 100;
@@ -76,6 +82,9 @@ async function frames(page) {
         state.hitches.push({
           start: last,
           atEpochMs: performance.timeOrigin + last,
+          callbackGapMs: callback - lastCallback,
+          previousCallbackDelayMs: lastCallback - last,
+          callbackDelayMs: callback - t,
           end,
           gapMs: dt,
           second: (last - start) / 1000,
@@ -92,12 +101,13 @@ async function frames(page) {
         });
       }
       last = t;
+      lastCallback = callback;
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
   });
 }
-async function collect(page, file, cycle) {
+async function collect(page, file, cycle, timelines) {
   const { gaps, resources, hitches } = await page.evaluate(() => {
     const { gaps, hitches, tasks, stop } = window.nightFrames;
     stop();
@@ -106,6 +116,7 @@ async function collect(page, file, cycle) {
       h.tasks = tasks.filter((e) => e.start + e.duration >= h.start && e.start <= h.end);
     return { gaps, hitches, resources: window.__ccDiag.snapshot("resources") };
   });
+  if (timelines) timelines[cycle] = hitches;
   const trace = hitches.length ? "frames-" + cycle + ".json" : null;
   if (trace) await writeFile(file(trace), JSON.stringify(hitches, null, 2));
   return { ...frameStats(gaps), ...resources, trace, gaps100: hitches.length };
@@ -389,10 +400,19 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
       };
     }, spec);
   const session = await startFriends({ host: page, guest, url });
+  let heartbeat;
   try {
     await session.beginRound();
     const clients = [page, guest];
     await Promise.all(clients.map(frames));
+    const timelines = { runner: [] };
+    // Independent of both tabs. Record late ticks only during live driving.
+    let lastBeat = Date.now();
+    heartbeat = setInterval(() => {
+      const now = Date.now();
+      if (now - lastBeat >= 60) timelines.runner.push({ atEpochMs: lastBeat, gapMs: now - lastBeat });
+      lastBeat = now;
+    }, 20);
     await guest.evaluate(() => {
       let previous;
       window.nightDisplay = [];
@@ -419,7 +439,7 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
           p.evaluate(() => {
             const s = window.__ccTest.getState(),
               d = window.__ccDiag;
-            const events = s.isHost ? d.events(window.nightCursor ?? d.tail) : [];
+            const events = d.events(window.nightCursor ?? d.tail);
             window.nightCursor = d.tail;
             return {
               ack: s.ackForSelf,
@@ -431,7 +451,8 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
               score: d.snapshot("score").scores,
               flow: s.flow,
               events: events
-                .filter((e) => e.ch === "ko" || (e.ch === "night" && e.type === "hit"))
+                .filter((e) => e.ch === "score" || (s.isHost &&
+                  (e.ch === "ko" || (e.ch === "night" && ["hit", "spill-bonus"].includes(e.type)))))
                 .map((e) => ({ ...e, at: performance.timeOrigin + e.t })),
               display: window.nightDisplay?.splice(0) ?? [],
             };
@@ -446,14 +467,19 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
     if (spec.arena) assert.equal(host.level, spec.arena, "Unexpected Friends arena");
     const driveHost = drive(page, "standard"),
       driveGuest = drive(guest, spec.pattern ?? "hop");
-    const scores = [];
+    const scores = [], scoreEvents = [];
     let moved = 0, latest;
     for (let j = 0; j < (spec.quick ? 12 : 120); j++) {
       await Promise.all([driveHost(j * 0.5), driveGuest(j * 0.5)]);
       await guest.waitForTimeout(500);
       check();
       const [a, b] = await read();
-      for (const hit of a.events) if (hit.victim === slot) hostEvents.set(hit.seq, hit);
+      for (const e of a.events) {
+        if (e.victim === slot) hostEvents.set(e.seq, e);
+        if (e.ch === "score" || e.ch === "ko" || e.type === "spill-bonus")
+          scoreEvents.push({ side: "host", ...e });
+      }
+      for (const e of b.events) scoreEvents.push({ side: "guest", ...e });
       for (const trace of b.flow.reconcileTrace)
         if (trace.snapSeq > firstSnap) traces.set(trace.snapSeq, trace);
       display.push(...b.display);
@@ -464,9 +490,11 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
     }
     await Promise.all([driveHost(-1), driveGuest(-1)]);
     const [hostFrames, guestFrames] = await Promise.all([
-      collect(page, file, "host"),
-      collect(guest, file, "guest"),
+      collect(page, file, "host", timelines),
+      collect(guest, file, "guest", timelines),
     ]);
+    clearInterval(heartbeat);
+    const frameGaps = compareFrameGaps(timelines.host, timelines.guest, timelines.runner);
     const { guest: seats } = await session.endRound();
     const {
       inputAck,
@@ -489,7 +517,10 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
     const { differences, longestMs } = scoreMismatches(scores);
     await writeFile(
       file("corrections.json"),
-      JSON.stringify({ slot, corrections, largeDisplaySteps, scoreDifferences: differences, traces: [...traces.values()] }, null, 2),
+      JSON.stringify({
+        slot, corrections, largeDisplaySteps, frameGaps, scoreDifferences: differences,
+        scoreEvents: scoreEvents.sort((a, b) => a.at - b.at), traces: [...traces.values()],
+      }, null, 2),
     );
     const metrics = {
       arena: host.level,
@@ -497,6 +528,7 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
       guestFrames,
       delay: spec.delay,
       actualDelay: latest.delay.n ? latest.delay.total / latest.delay.n : 0,
+      sharedHostGaps: frameGaps.host.filter(g => g.peerOverlapMs > 0).length,
       minDelay: latest.delay.min,
       maxDelay: latest.delay.max,
       snapshots: seats.lastSnap - seats.firstSnap,
@@ -535,6 +567,7 @@ export async function friends({ page, open, url, spec, check, emit, file }) {
     assert.equal(a.round.winnerSlotIndex, host.slot);
     return { winner: a.round.winnerSlotIndex, score: a.score, verifiedSync: true };
   } finally {
+    clearInterval(heartbeat);
     await session.close();
   }
 }
