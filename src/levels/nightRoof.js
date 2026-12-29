@@ -5,7 +5,8 @@ import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } f
 import { buildCupFreightElevator } from "./cupFreightElevator.js";
 import { createNightShiftRoofMaterial } from "./nightShiftMaterials.js";
 import { concreteWallMap, plaque } from "./zeroToleranceProps.js";
-import { createCartContact } from "./expressionCast.js";
+import { createCupActor } from "../carts/cupCast.js";
+import { createCartContact, satinMouth } from "./expressionCast.js";
 import { produceHardware } from "./dennisProps.js";
 import { makeRng } from "./nightShiftCityPlan.js";
 
@@ -23,7 +24,12 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
   });
   const contact = createCartContact(actor.base, wheels);
   const mouth = /** @type {T.Mesh | undefined} */ (mesh.getObjectByName("tripo_part_7"));
-  const visor = mesh.getObjectByName("SunglassesVisor");
+  const restoreMouth = satinMouth(mesh);
+  // The stage supplies the officers' antenna, lamp and detachable disguise.
+  // Fit just the campaign aviators to avoid duplicating those mechanisms.
+  const frames = createCupActor("player", { isRave: true, uniform: "aviators", tag: false });
+  mesh.add(frames.group);
+  const visor = frames.group.getObjectByName("CupEyewear");
   const rest = visor?.position.clone();
   const restAngle = visor?.quaternion.clone();
   const forward = new T.Vector3();
@@ -51,7 +57,11 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
     const weights = mouth?.morphTargetInfluences;
     const indices = mouth?.morphTargetDictionary;
     if (weights && indices) {
-      for (const key in face) if (indices[key] != null) weights[indices[key]] = face[key];
+      const tension = .82 * (face.hop ?? 0);
+      for (const key in face) if (indices[key] != null) {
+        weights[indices[key]] = key === "hop" ? .18 * face.hop
+          : key === "fall" ? Math.min(1, face.fall + tension) : face[key];
+      }
     }
     if (visor && rest) {
       const glance = s.glance ?? 0;
@@ -59,12 +69,14 @@ export async function dressChapter2Actor(actor, hex, pattern, sunglassesStyle, s
         up,
         (s.adjust ?? 0) + 0.034 * (face.hop ?? 0) + 0.014 * (face.boost ?? 0) - 0.018 * (face.charge ?? 0) - 0.022 * (face.fall ?? 0),
       );
-      visor.position.addScaledVector(lateral, glance * 0.24);
+      visor.position.addScaledVector(lateral, glance * 0.055);
       visor.quaternion.copy(restAngle);
-      if (cant) visor.rotateOnWorldAxis(forward, cant);
+      if (cant) visor.rotateOnWorldAxis(forward, T.MathUtils.clamp(cant, -.044, .044));
     }
   };
   actor.dispose = () => {
+    frames.dispose();
+    restoreMouth();
     contact.dispose();
     for (const { c } of wheels) mesh.attach(c.swivelPivot);
     disposePreviewCartGltf(mesh);
@@ -112,7 +124,7 @@ function lanePaint({ own, world }) {
 }
 
 /** Roof deck, elevator penthouse and its doors. */
-export function buildNightRoof(kit) {
+export function buildNightRoof(kit, threat = false) {
   const { world, own, group, box, pass } = kit;
   // Rooftop floor deck (reuses authored Night Shift weathered roof material in Pass 4+).
   const roofSurface = pass >= 4 ? createNightShiftRoofMaterial(false) : null;
@@ -135,14 +147,17 @@ export function buildNightRoof(kit) {
     if (wallTex) { m.material.map = wallTex; m.material.roughness = 0.84; }
     return m;
   };
+  const concrete = threat ? 0x6e7e94 : 0xbacde7;
   for (const side of [-1, 1]) {
-    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, 0xbacde7);
+    wallBox(side * 5.8, 2.35, 0, 8.2, 4.7, 0.28, concrete);
   }
-  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, 0xbacde7);
+  wallBox(0, 4.02, 0, 3.6, 1.36, 0.28, concrete);
   // Lit interior cab behind the doors so Karen, Player, and Kevin stand completely behind closed doors.
   wallBox(0, -.022, -2.8, 4.6, .04, 5.6, 0x8998ac);
   box(shaft, 0, 3.65, -2.8, 4.6, 0.12, 5.6, 0x202b3d);
-  box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material.emissive.setHex(0xffdfa6);
+  const cabTube = box(shaft, 0, 3.55, -2.8, 2.2, 0.06, 0.65, 0xfff5db).material;
+  cabTube.emissive.setHex(0xffdfa6);
+  const fluorescents = [cabTube];
 
   // Recess the cage rails behind the concrete face as the doors slide apart.
   const doors = [-1, 1].map(() => group(shaft, 0, 0, -.01));
@@ -153,6 +168,7 @@ export function buildNightRoof(kit) {
     // Greg's reverse in Code Brown looks into the open cab. Keep the steel
     // skin and controls from Freight Elevator, sized to the checkpoint shaft.
     const steelWall = own(lift.backWall.material.clone());
+    fluorescents.push(steelWall);
     steelWall.emissiveMap = steelWall.map;
     steelWall.emissive.setHex(0xffda9a).multiplyScalar(.58);
     for (const side of [-1, 1]) {
@@ -161,6 +177,7 @@ export function buildNightRoof(kit) {
       shaft.add(wall);
       pad(shaft, side*2.13, .76, -2.84, .12, .15, 5.12, .024, steel);
       const tube = pad(shaft, side*1.9, 1.76, -5.42, .084, 2.77, .08, .02, 0xf1e7c8);
+      fluorescents.push(tube.material);
       tube.material.emissive.setHex(0xffd7a5).multiplyScalar(.81);
     }
     const rear = new T.Mesh(own(new T.BoxGeometry(4.6, 3.7, .12)), steelWall);
@@ -192,8 +209,9 @@ export function buildNightRoof(kit) {
   const spill = own(new T.CanvasTexture(glow));
   spill.colorSpace = T.SRGBColorSpace;
   const wash = own(new T.MeshBasicMaterial({
-    map: spill, blending: T.AdditiveBlending, opacity: .35, transparent: true, depthWrite: false,
+    map: spill, blending: T.AdditiveBlending, opacity: threat ? .24 : .35, transparent: true, depthWrite: false,
   }));
+  fluorescents.push(wash);
   const wallPlane = own(new T.PlaneGeometry(2.84, 2.22));
   for (const side of [-1, 1]) {
     const x = side * 1.79;
@@ -205,6 +223,7 @@ export function buildNightRoof(kit) {
       const at = side * i;
       pad(shaft, at, 3.56, .23, 1.79, .2, .33, .045, ink);
       const tube = pad(shaft, at, 3.51, .37, 1.54, .092, .12, .032, 0xd1f4ff);
+      fluorescents.push(tube.material);
       tube.material.emissive.setHex(0x84d8ff).multiplyScalar(1.9);
       if (pass >= 4) {
         const pool = new T.Mesh(wallPlane, wash);
@@ -226,20 +245,20 @@ export function buildNightRoof(kit) {
     }
     roofSurface?.dispose();
   }
-  return { floor, doors, disposeRoof };
+  return { floor, doors, fluorescents, disposeRoof };
 }
 
 /** Moonlight, neon and the two lights that react to security. */
 export function lightNightRoof(kit, renderer) {
   const { world, own, pass } = kit;
-  const hemi = new T.HemisphereLight(pass === 2 ? 0xffffff : 0x9ec4ff, pass === 2 ? 0x333333 : 0x1e1d34, pass === 2 ? 4.4 : 1.15);
+  const hemi = new T.HemisphereLight(pass === 2 ? 0xffffff : 0x9ec4ff, pass === 2 ? 0x333333 : 0x1e1d34, pass === 2 ? 4.4 : .3);
   world.add(hemi);
 
-  const key = new T.DirectionalLight(0xfff1d9, pass >= 3 ? 1.86 : 0);
+  const key = new T.DirectionalLight(0xffecd7, pass >= 3 ? 2.1 : 0);
   key.position.set(-5.5, 9.5, 6.5);
   world.add(key);
 
-  const backNeon = new T.DirectionalLight(0x4fd6ff, pass >= 3 ? 1.5 : 0);
+  const backNeon = new T.DirectionalLight(0x90ceff, pass >= 3 ? 1.7 : 0);
   backNeon.position.set(5, 4.5, -7);
   world.add(backNeon);
 
@@ -247,11 +266,11 @@ export function lightNightRoof(kit, renderer) {
   cabLight.position.set(0, 3.28, -4.3);
   world.add(cabLight);
 
-  const neonFill = new T.PointLight(0xc75cff, pass >= 3 ? 28 : 0, 12);
+  const neonFill = new T.PointLight(0xa9bdff, pass >= 3 ? 16 : 0, 12);
   neonFill.position.set(-5.5, 3.4, 2.5);
   world.add(neonFill);
 
-  const strobeLight = new T.PointLight(0xff8e1c, 0, 13);
+  const strobeLight = new T.PointLight(0xff2314, 0, 13);
   strobeLight.position.set(4.5, 3.2, -1.5);
   world.add(strobeLight);
 
@@ -299,5 +318,5 @@ export function lightNightRoof(kit, renderer) {
       if (!kit.signal.aborted) console.warn("Night Shift sky unavailable", error);
     }));
   }
-  return { spotlight, strobeLight, skyAt: t => weather?.update(t * 1000) };
+  return { spotlight, strobeLight, key, cabLight, skyAt: t => weather?.update(t * 1000) };
 }

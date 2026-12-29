@@ -42,7 +42,8 @@ it("keeps the award smile for the compliment, then lets it fade before the cut",
   expect(player(3.91).boost).toBeGreaterThan(.5);
   expect(player(5.45).fall).toBeGreaterThan(0);
   expect(player(5.45).fall).toBeLessThan(.5);
-  expect(player(5.94).hit).toBeGreaterThan(.8);
+  expect(player(5.94).boost).toBe(0);
+  expect(player(5.94).hit).toBe(0);
 });
 
 it("never overdrives the mouth and repeats after a reverse seek",()=>{
@@ -50,13 +51,15 @@ it("never overdrives the mouth and repeats after a reverse seek",()=>{
     const times=Array.from({length:380},(_,i)=>i/10);
     const forward=times.map(t=>faceAt(scene,id,t,(t*3)%1));
     for(const face of forward){
+      expect(face.hit).toBe(0);
+      expect(face.hop).toBeLessThanOrEqual(id==="kevin"?.08:0);
       const sum=Object.values(face).reduce((a,b)=>a+b,0);
       expect(sum).toBeLessThanOrEqual(1.000001);
       expect(Math.min(...Object.values(face))).toBeGreaterThanOrEqual(0);
     }
     expect(times.reverse().map(t=>faceAt(scene,id,t,(t*3)%1)).reverse()).toEqual(forward);
   }
-  expect(faceAt("dennis","gary",11).hop).toBe(1);
+  expect(faceAt("dennis","gary",11).hop).toBe(0);
 });
 
 it("tips forward under braking, settles, and starts a cut from rest",()=>{
@@ -86,4 +89,15 @@ it("holds the reaction cameras for a steady camera",()=>{
   const stage=directRefreshments();
   expect(stage.renderAt(11).camera).toEqual(stage.renderAt(11).camera);
   stage.dispose();
+});
+
+it("opens the jaw on dialogue without overriding a silent reaction",()=>{
+  for(const [scene,id,t] of [["dennis","gary",11.1],["lockdown","earl",8.5],
+    ["codeBrown","greg",6.9],["expression","kevin",17.1]]){
+    const silent=faceAt(scene,id,t);
+    const spoken=faceAt(scene,id,t,1);
+    expect(spoken.boost-silent.boost).toBeGreaterThan(.4);
+    expect(spoken.hit).toBe(0);
+    expect(faceAt(scene,id,t,0)).toEqual(silent);
+  }
 });

@@ -106,3 +106,21 @@ it("draws Low straight to the screen and picks the film up on High",()=>{
     expect(targets.length).toBe(before+1);
   }finally{film.dispose();setQualityTier("high");vi.unstubAllGlobals();}
 });
+
+it.each(["nightShift","zeroTolerance","expression","manager","travel"])("meters %s and switches off grain on a still frame",scene=>{
+  vi.stubGlobal("devicePixelRatio",1);
+  setQualityTier("high");
+  const night=scene==="nightShift"||scene==="zeroTolerance";
+  const draws=[];
+  const renderer={domElement:{width:1280,height:720},setRenderTarget(){},render(object){
+    if(!object.isMesh)return;
+    const {defines,uniforms}=object.material;
+    draws.push([defines.WARM_INTERIOR,uniforms.uGrain.value,uniforms.uFlare.value]);
+  }};
+  const lens=createLens(renderer,scene);
+  try{
+    expect(renderer.toneMappingExposure).toBe(night?.62:.91);
+    for(const still of [false,true])lens.draw({},{near:.04,far:100},{t:1,still,calm:still});
+    expect(draws).toEqual([[night?undefined:1,.016,.18],[night?undefined:1,0,0]]);
+  }finally{lens.dispose();vi.unstubAllGlobals();}
+});

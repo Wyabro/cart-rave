@@ -44,7 +44,7 @@ export function directLift(sequence){
     if(!steady&&t>=2.8&&t<5)camera=creep(camera,local/1.6,.083);
     if(t>=5)camera=[3.92,1.24,-1.23,2.43,1.027,-.77,42];
     if(t>=5.68)camera=[.6,1.49,.73,1.89,1.25,-1.1,41];
-    if(!steady&&t>=5.68&&t<8.4)camera=creep(camera,(t-5.68)/2.72,.07);
+    if(!steady&&t>=5.68&&t<8.4)camera=creep(camera,(t-5.88)/1.45,.06);
     if(t>=8.4)camera=[.19,1.72,7.77-.28*drift,0,1.28,2.82,38];
     // Cut from the wide two-shot to matching eyelines for the imitation.
     if(t>=11.5)camera=[0,1.35,7.86,0,1.26,3.26,32];
@@ -58,7 +58,8 @@ export function directLift(sequence){
     if(t>=21.55)camera=[0,1.36,-2.45,0,1.29,-6.53,51];
     if(t>=22.6)camera=[-1.46,1.42,.68,-1.54,1.29,-1.2,38];
     if(!steady&&t>=14.1&&t<16.2)camera=creep(camera,(t-14.1)/2.1,.07);
-    if(!steady&&t>=22.6)camera=creep(camera,(t-22.6)/2.3);
+    // The lift has closed. Hold Wayne’s glance before the roof reveal.
+    if(!steady&&t>=22.6)camera=creep(camera,(t-22.6)/1.44,.073);
     if(roof)camera=[-8.35+drift*1.35,2.57,11.7,-7,2.7,0,44];
     return {...pose,t,storyTime:sequence.replay?24.9+t:t,id:state.beatId,elapsed:local,roof,camera,elevator,light:0,sip:0};
   }

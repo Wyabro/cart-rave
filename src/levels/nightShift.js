@@ -2,15 +2,16 @@
 // nightShiftShots.js supplies every position, so this file only dresses the
 // roof, moves the cast and draws.
 import * as T from "three";
+import { createNightThreatLighting } from "./nightThreatLighting.js";
 import { createLens } from "./cinematicLens.js";
 import { voiceCenter, shotAspect } from "./shotTiming.js";
 import { bakeWeight, faceAt, loudness } from "../ui/cupActing.js";
 import { looks } from "../ui/cupLooks.js";
-import { dress } from "./expressionCast.js";
+import { dressCineActor } from "./threatCast.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
-import { buildNightRoof, dressChapter2Actor, lightNightRoof } from "./nightRoof.js";
+import { buildNightRoof } from "./nightRoof.js";
 import { directNight, nightSceneProps, nightScenes } from "../ui/nightShiftShots.js";
-import { buildTrafficCone, buildGregRig, buildEarlRig, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
+import { buildTrafficCone, buildCheckpointProps, plaque } from "./zeroToleranceProps.js";
 import { nightProps } from "./nightShiftProps.js";
 import { createEarlKit } from "../modes/earlRig.js";
 
@@ -64,7 +65,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
   const cube = own(new T.BoxGeometry());
   const steady = !!(context.steady || context.reducedMotion);
   const flashes = !steady && context.flashes !== false;
-  const lens = own(createLens(renderer, "nightShift"));
+  const lens = own(createLens(renderer, "nightShift", true));
   const motion = directNight(id, steady, flashes, !!context.reducedMotion);
   const scene = nightScenes[id];
 
@@ -84,7 +85,7 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
 
   const tools = own(createEarlKit());
   const kit = { world, own, group, box, pass: 8, tools, signal: abort.signal, pending: [] };
-  const { floor, doors, disposeRoof } = buildNightRoof(kit);
+  const { floor, doors, fluorescents, disposeRoof } = buildNightRoof(kit, true);
   const checkpoint = buildCheckpointProps(kit, 8, id === "stakeout");
   buildTrafficCone(kit, world).position.set(-6.6, 0, 3.4);
 
@@ -96,17 +97,14 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     cast[name] = { base, body: group(base, 0, 1, 0) };
   }
   const propNames = nightSceneProps(id, context);
-  const greg = cast.greg && buildGregRig(kit, cast.greg, 8, propNames.includes("disguise"));
-  const earl = cast.earl && buildEarlRig(kit, cast.earl, 8);
+  const gregDisguise = id === "stakeout" ? "swap" : propNames.includes("disguise") ? "backup" : "original";
   if (cast.player) {
     box(cast.player.body, 0, .23, .96, 1.21, .27, .058, 0x162945);
     plaque(kit, cast.player.body, 0, .23, .994, 1.16, .23, [cupPlayerName()], "#162945", "#ffedb7", 0, .15);
   }
-  world.background = new T.Color(0x0b1630);
-  const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
-
+  const updateLighting = createNightThreatLighting(kit, renderer, fluorescents, steady, cast.earl?.base);
   const length = motion.length;
-  const props = propNames.filter(name => name !== "barrier").map(name => {
+  const props = propNames.filter(name => name !== "barrier" && (name !== "disguise" || id === "stakeout")).map(name => {
     const prop = nightProps[name](kit, cast, id);
     if (prop.prepare) {
       const keys = new Set();
@@ -116,10 +114,9 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     return prop;
   });
 
-  const actors = scene.cast.map(name => name === "greg"
-    ? dressChapter2Actor(cast.greg, 0x20242e, "classic", "goldMirror", abort.signal)
-    : name === "earl" ? dressChapter2Actor(cast.earl, 0x162b54, "stripes", "silverMirror", abort.signal)
-      : dress(name, cast[name], outfits[name], context, abort.signal));
+  const actors = scene.cast.map(name => dressCineActor(name, cast[name],
+    outfits[name] ?? {},
+    { ...context, gregDisguise }, abort.signal));
   const ready = Promise.all([...kit.pending, ...actors]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
@@ -139,42 +136,45 @@ export function createNightShift(canvas, id, context = {}, { preserveDrawingBuff
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
-    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch, lift = 0, lean = 0, squash = 0, glance = 0, rear = 0]], i) => {
+    Object.entries(s.poses).forEach(([name, [x, z, yaw, pitch, lift = 0, lean = 0, squash = 0, glance = 0, rear = 0]]) => {
       const actor = cast[name], heard = center !== null && speaker === name;
       const [tip, roll] = weight ? weight(name, s.t) : [0, 0];
-      const breath = weight ? Math.sin(s.t*1.9+i*1.6) : 0;
       const nod = heard && weight ? Math.min(.034, .17*loudness(samples, center, 7200, 24)) : 0;
-      // The whole cart leaves the floor, wheels included. A wheelie turns on the back axle.
-      actor.base.position.set(x, lift+.62*Math.sin(rear), z);
+      // Only the tube crash and closing gate impart enough force to lift
+      // wheels. Ordinary startles load the suspension instead of scaling steel.
+      const impact = name !== "earl" && ((id === "enhance" && s.id === "warranty") || id === "earlLoss");
+      actor.base.position.set(x, (impact ? .38*lift : 0)+.62*Math.sin(rear), z);
       actor.base.rotation.set(rear, yaw, 0, "YXZ");
-      actor.base.scale.setScalar(name === "earl" ? 1+.2*(s.swell ?? 0) : 1);
-      actor.body.rotation.set(-pitch-tip-nod-.0035*breath, 0, roll+lean);
-      actor.body.scale.set(1-.45*squash, 1+squash, 1-.25*squash);
-      // Squash down onto the wheels.
-      actor.body.position.y = 1+squash+.005*breath;
+      actor.body.rotation.set(-pitch-tip-.6*nod+.14*lift, 0, roll+.45*lean);
+      actor.body.position.y = 1+T.MathUtils.clamp(.16*squash, -.035, .012);
+      if (id === "codeBrown" && name === "earl" && !steady) {
+        // Each latch loads the springs sharply, then bleeds pressure slowly.
+        const load = at => {
+          const u = Math.max(0, s.t-at);
+          return (1-Math.exp(-36*u))*Math.exp(-5*u);
+        };
+        const pressure = .55*load(2.43)+.62*load(4.26)+load(5.12);
+        actor.body.position.y -= .085*pressure;
+        actor.body.rotation.x += .072*pressure;
+      }
       const [travel, steer, turn] = wheels(name, s.t);
-      const talk = heard ? Math.min(1, 9*loudness(samples, center, 2400, 6)) : 0;
+      const talk = heard ? Math.min(1, 6.5*loudness(samples, center, 1650, 6)) : 0;
       if (name === "greg") s.gregSpeech = steady ? 0 : talk;
       // A small cant reads through mirrored lenses before the basket turns.
       const cant = s.still ? 0 : -.14*glance;
-      actor.apply?.({ travel, steer, glance, turn }, faceAt(scene.faces ?? id, name, s.t, talk), cant);
+      actor.apply?.({ ...s, travel, steer, glance, turn, blackout: s.powerLoss ?? s.red, antenna: s.open ?? s.red },
+        faceAt(scene.faces ?? id, name, s.t, talk), cant);
     });
 
     doors.forEach((door, i) => { door.position.x = (i ? 1 : -1)*(.86+1.68*(s.door ?? 0)); });
     // Pass continuous scene time with explicit alarm/sweep flags so lamps never snap at t = 13 s.
     const lampTime = steady ? 0 : s.t;
-    skyAt(lampTime);
+    updateLighting(s);
     const beacon = Boolean(s.alarm);
-    greg?.pose({ t: lampTime, stache: s.stache ?? 0, radio: s.radio ?? 0, still: steady, steady });
-    earl?.pose({ t: lampTime, antenna: s.antenna ?? .3, alarm: s.alarm, beacon, sweep: !beacon, still: steady, steady });
-    checkpoint.pose({ t: lampTime, barrier: s.barrier ?? 0, alarm: s.alarm, beacon, still: steady, steady });
+    checkpoint.pose({ t: lampTime, barrier: Math.min(1, s.barrier ?? 0), alarm: s.alarm, beacon, still: steady, steady });
     for (const prop of props) prop.pose(s);
 
     const [x, y, z, a, b, d, fov] = s.camera;
-    // The searchlight follows whatever the camera cares about.
-    spotlight.target.position.set(a, .8, d);
-    spotlight.intensity = 58;
-    strobeLight.intensity = 26*s.alarm;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
     camera.aspect = shotAspect(w, h, camera.aspect);

@@ -24,7 +24,7 @@ export function directRefreshments(steady=false,flashes=true){
     }
   }
   track("door",[0,.86,1]);
-  track("push",[.48,3.52,1]);
+  track("push",[1.05,2.32,1]);
   track("pride",[.76,.48,.085],[1.48,.34,0],[2.52,.42,.095],[3.4,.52,0]);
   track("leave",[4,2.31,5.08]);
   track("serve",[5,2.91,8.15]);
@@ -33,7 +33,7 @@ export function directRefreshments(steady=false,flashes=true){
   track("doubleTake",[4,.24,.07],[4.24,.34,0],[7.62,.38,-.093],[8,.21,.036],[8.21,.27,0]);
   track("check",[4.09,.36,-.47],[5.04,1.31,.58],[6.97,.27,0]);
   track("look",[7.95,.3,-.55],[8.36,.34,.57]);
-  track("focus",[8.99,.78,1]);
+  track("focus",[8.84,1.11,1]);
   track("turn",[10.12,.74,1]);
   track("drift",[10.64,1.36,1.37]);
   track("sweep",[11.04,.96,1]);
@@ -42,15 +42,17 @@ export function directRefreshments(steady=false,flashes=true){
     timeline.totalTime(t,true);
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const p=steady?0:c.push;
-    let camera=[-5.75,1.7,1.62,-.17,1.42,1.16,38];
-    if(t>=1.05)camera=[-4.98+p*.35,1.61,1.72,-.21,1.38,1.28,43];
-    if(t>=4)camera=[-.55,1.51,-.59,-3.48,1.21,-.65,32];
-    if(t>=4.43)camera=[-3.97,1.95,-2.38,-.68,1.25,-1.3,43];
+    // Stay over Kevin's shoulder until Gary finishes. Let Wayne cross the frame.
+    let camera=[-5.36+p*.73,1.7-.09*p,1.62+.1*p,-.21,1.38,1.28,41+2*p];
+    if(t>=4)camera=[-3.97,2.13,-2.58,-.68,1.19,-1.3,43];
     if(t>=6.8)camera=[-.82,1.34,-1.04,.48,1.19,-1.06,27];
-    if(!steady&&t>=6.8&&t<8)camera=creep(camera,(t-6.8)/.84,.086);
+    if(!steady&&t>=6.8&&t<8)camera=creep(camera,(t-6.8)/.67,.072);
     if(t>=8)camera=[-.45,1.52,-.24,-3.38,1.25,-.65,29];
-    if(t>=8.78)camera=[-.68,1.43,-.97,2.17,1.32,-.34,31];
-    if(t>=9.69)camera=[.43,1.58,.34,2.1,1.41,.44,33];
+    // Rack past the inverted cup and land on the blue sticker in one move.
+    if(t>=8.78){
+      const f=steady ? 1 : c.focus;
+      camera=[-.68+1.11*f,1.43+.15*f,-.97+1.31*f,2.17-.07*f,1.32+.09*f,-.34+.78*f,31+2*f];
+    }
     if(t>=10.55)camera=[1.02,1.15,.84,-2.97+(steady?0:c.drift*.88),1.03,-.47,37];
     return {...pose,t,id:beat.id,elapsed:t-beat.startSec,camera,light:0,sip:0,steady,
       blue:flashes?Math.sin(c.sweep*Math.PI):0};

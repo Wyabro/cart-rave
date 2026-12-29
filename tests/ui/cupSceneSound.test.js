@@ -22,7 +22,7 @@ beforeEach(() => {
   Howler.ctx = {
     currentTime: 10, state: "running", sampleRate: 48000,
     decodeAudioData: async url => ({
-      url, duration: url.includes("BR_KEVIN_01") ? 3 : url.includes("effects") || url.includes("ascent") ? 40 : .5,
+      url, duration: url.includes("BR_KEVIN_01") ? 3 : url.includes("effects") || /PP-|UB02-|UB-release/.test(url) ? 40 : .5,
     }),
     createGain: vi.fn(() => ({ ...node(), gain: param() })),
     createBufferSource: vi.fn(node),
@@ -61,7 +61,8 @@ it("skips during a voice read without aborting the body or decoding late audio",
   const done = vi.fn();
   const loading = prepareCupVoices(shots, scene.signal).then(done);
   try {
-    await vi.waitFor(() => expect(reading).toHaveLength(2));
+    // Room tone, release tail and speech are reading while effects still await headers.
+    await vi.waitFor(() => expect(reading).toHaveLength(3));
     scene.abort();
     expect(pending[0].aborted).toBe(true);
     expect(reading.every(signal => !signal.aborted)).toBe(true);
@@ -73,6 +74,33 @@ it("skips during a voice read without aborting the body or decoding late audio",
   expect(decode).not.toHaveBeenCalled();
   expect(shots[0].voice).toBeUndefined();
   expect(shots[0].score).toBeUndefined();
+  expect(shots[0].roomTail).toBeUndefined();
+});
+
+it("releases a skip during decoding and ignores late buffers and errors", async () => {
+  const scene = new AbortController();
+  const shot = { night: "lockdown", line: "test", at: 0, duration: 1 };
+  const warn = vi.spyOn(console, "warn");
+  const pending = [];
+  vi.spyOn(Howler.ctx, "decodeAudioData").mockImplementation(url =>
+    new Promise((resolve, reject) => pending.push({ url, resolve, reject })));
+  const done = vi.fn();
+  const loading = prepareCupVoices([shot], scene.signal).then(done);
+  try {
+    await vi.waitFor(() => expect(pending).toHaveLength(4));
+    scene.abort();
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+  } finally {
+    for (const { url, resolve, reject } of pending) {
+      if (url.endsWith("-steel.opus")) reject(new DOMException("Skipped", "AbortError"));
+      else resolve({ url, duration: 10 });
+    }
+    await loading;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  expect(warn).not.toHaveBeenCalled();
+  expect(shot).toEqual({ night: "lockdown", line: "test", at: 0, duration: 1 });
+  expect(Howler.ctx.createBufferSource).not.toHaveBeenCalled();
 });
 
 // Ogg Opus stores the final sample position and decoder pre-skip at 48 kHz.
@@ -154,7 +182,12 @@ it("resumes the matching night effects and keeps electronic cues without doublin
     const shots = nightRoute(id);
     await prepareCupVoices(shots, new AbortController().signal);
     expect(shots.every(s => s.foley === shots[0].foley)).toBe(true);
-    expect(shots[0].foley.url).toContain("/sounds/cup/UB-" + id + "-effects.opus");
+    if (id === "lockdown" || id === "codeBrown") {
+      expect(shots[0].foley.url).toContain("/sounds/cup/" + id + "-steel.opus");
+      expect(shots[0].score.url).toContain("/sounds/cup/" + id + "-tension.opus");
+      const end = shots.at(-1).startSec + shots.at(-1).duration;
+      for (const suffix of ["-steel","-tension"]) expect(duration(id + suffix)).toBeCloseTo(end, 4);
+    } else expect(shots[0].foley.url).toContain("/sounds/cup/UB-" + id + "-effects.opus");
   }
   const [first, second] = await load("enhance");
   const ctx = Howler.ctx;
@@ -177,7 +210,7 @@ it("keeps the recording out of a long speech hold and the following shot", async
   mix.cue(defense.id, 2.5, defense);
   mix.cue(welcome.id, 0, welcome);
   const ctx = Howler.ctx;
-  const sources = outputs(ctx.createBufferSource);
+  const sources = outputs(ctx.createBufferSource).filter(source=>source.buffer===defense.foley);
   expect(sources).toHaveLength(2);
   expect(sources[0].start).toHaveBeenCalledWith(10, 3.5);
   expect(sources[0].stop).toHaveBeenCalledWith(11.5);
@@ -194,7 +227,8 @@ it("seeks to the rooftop drop in both tracks on a short retry, preserving the se
   const [, , music, sfx] = outputs(ctx.createGain);
   expect(fx.buffer).toBe(retry.foley);
   expect(fx.connect.mock.calls[0][0].connect).toHaveBeenCalledWith(sfx);
-  expect(score.connect).toHaveBeenCalledWith(music);
+  const fade = score.connect.mock.calls[0][0];
+  expect(fade.connect.mock.calls[0][0].connect).toHaveBeenCalledWith(music);
   for (const source of [fx, score]) {
     expect(source.start).toHaveBeenCalledWith(10, 25.4);
     expect(source.stop).toHaveBeenCalledWith(11.1);
@@ -211,7 +245,7 @@ it("keeps Gary's original source marks across all partial cuts", async () => {
   ]) {
     const [shot] = await load(scene, context);
     mix.cue(shot.id, .2, shot);
-    const source = outputs(Howler.ctx.createBufferSource).at(-1);
+    const source = outputs(Howler.ctx.createBufferSource).findLast(source=>source.buffer===shot.foley);
     expect(source.buffer.url).toContain("manager-effects.opus");
     expect(source.start.mock.calls[0][1]).toBeCloseTo(start + .2);
     expect(source.stop.mock.calls[0][0]).toBeCloseTo(10 + shot.pictureDuration - .2);
@@ -222,7 +256,7 @@ it("retains the scanner and only synthesizes tire impacts if the recorded track 
   const ctx = Howler.ctx;
   const [, , scan] = await load("road");
   mix.cue(scan.id, 0, scan);
-  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  expect(outputs(ctx.createBufferSource).map(source=>source.buffer)).toEqual([scan.foley,scan.score]);
   expect(ctx.createBuffer).not.toHaveBeenCalled();
   expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -253,18 +287,115 @@ it("discards recordings still loading at skip and fades playing effects on stop"
   expect(source.stop).toHaveBeenLastCalledWith(10.07);
 });
 
-it("guards invalid segment bounds and trims or skips dennis tuesday chord on resume (N10)", () => {
+it("guards invalid segment bounds and keeps the Dennis punchline clear on resume", () => {
   const ctx = Howler.ctx;
   mix.cue("bad", 0, { foley: { duration: 10 }, duration: 2, startSec: undefined });
   mix.cue("neg", 0, { foley: { duration: 10 }, duration: 2, startSec: -5 });
   expect(ctx.createBufferSource).not.toHaveBeenCalled();
 
   mix.cue("tuesday", 0.44, { dennis: true, foley: { duration: 30 }, startSec: 10, duration: 3 });
-  const oscs = outputs(ctx.createOscillator);
-  expect(oscs).toHaveLength(5);
-  expect(oscs[0].stop).toHaveBeenCalledWith(expect.closeTo(10 + 1 + 0.01, 5));
-
-  ctx.createOscillator.mockClear();
+  expect(ctx.createOscillator).not.toHaveBeenCalled();
+  expect(outputs(ctx.createBufferSource)[0].start).toHaveBeenCalledWith(10,10.44);
   mix.cue("tuesday", 1.5, { dennis: true, foley: { duration: 30 }, startSec: 10, duration: 3 });
   expect(ctx.createOscillator).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("reserves acoustic decay for a gameplay handoff (%s)", handoff => {
+  vi.useFakeTimers();
+  try {
+    const ctx = Howler.ctx;
+    ctx.createDelay = vi.fn(() => ({ ...node(), delayTime: {} }));
+    audioStore.setState({ isMuted: false, sfxVolume: .8 });
+    const scene = createCupSceneSound();
+    const [, speech, score, effects, wet] = outputs(ctx.createGain).slice(-5);
+    const taps = outputs(ctx.createDelay);
+    expect(taps).toHaveLength(4);
+    for (const tap of taps) {
+      expect(speech.connect).not.toHaveBeenCalledWith(tap);
+      expect(score.connect).not.toHaveBeenCalledWith(tap);
+      expect(effects.connect).toHaveBeenCalledWith(tap);
+      expect(tap.connect).toHaveBeenCalledWith(wet);
+    }
+    scene.stop(handoff);
+    if (handoff) {
+      expect(wet.gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(.0001, 10.4);
+      audioStore.setState({ isMuted: true });
+      expect(wet.disconnect).toHaveBeenCalled();
+    } else expect(wet.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(430);
+    for (const tap of taps) expect(tap.disconnect).toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
+it.each([true, false])("routes a receding stereo tail only on live handoff (%s)", async handoff => {
+  const shot = (await load("lockdown"))[0];
+  expect(fetch.mock.calls.some(([path]) => path.includes("UB02-"))).toBe(false);
+  mix.cue(shot.id, .1, shot);
+  expect(Howler.ctx.createOscillator).not.toHaveBeenCalled();
+  mix.stop(handoff);
+  const sources = outputs(Howler.ctx.createBufferSource);
+  expect(sources).toHaveLength(handoff ? 3 : 2);
+  if (handoff) {
+    const tail = sources.at(-1);
+    expect(tail.buffer.url).toContain("/sounds/cup/roof-tail.opus");
+    expect(duration("roof-tail")).toBeCloseTo(8.5, 4);
+    expect(tail.start).toHaveBeenCalledWith(10);
+    const bridge = tail.connect.mock.calls[0][0];
+    audioStore.setState({isMuted:true});
+    expect(bridge.gain.setTargetAtTime).toHaveBeenCalledWith(0, 10, .008);
+    tail.onended();
+    expect(bridge.disconnect).toHaveBeenCalledOnce();
+  }
+});
+
+it.each([{ isMuted: true, sfxVolume: 1 }, { isMuted: false, sfxVolume: 0 }])(
+  "keeps a live exit silent with %o", async settings => {
+    audioStore.setState(settings);
+    const [shot] = await load("lockdown");
+    mix.cue(shot.id, 0, shot);
+    mix.stop(true);
+    expect(outputs(Howler.ctx.createBufferSource).map(source => source.buffer))
+      .toEqual([shot.foley, shot.score]);
+  },
+);
+
+it("uses stereo room and pressure tracks and ducks the bed under a decoded take", async () => {
+  for(const [cue,stem] of [["expression","PP-room"],["refrigeration","PP-cooling"],["travel","PP-lift"],
+    ["zeroTolerance","UB02-roof"],["enhance","UB02-roof"],["arrest","UB02-pressure"]]){
+    const shots=await load(cue,{levelId:"rooftop"});
+    expect(shots[0].score.url).toContain(stem+".opus");
+    for(const shot of shots){
+      const mark=shot.startSec+(shot.music?.[1]??0);
+      expect(duration(stem)).toBeGreaterThanOrEqual(mark+(shot.pictureDuration??shot.duration)-.001);
+    }
+    const bytes=readFileSync("public/sounds/cup/"+stem+".opus");
+    expect(bytes[bytes.indexOf("OpusHead")+9]).toBe(2);
+  }
+  const [,defense]=await load("expression");
+  mix.cue(defense.id,0,defense);
+  const source=outputs(Howler.ctx.createBufferSource).find(node=>node.buffer===defense.score);
+  const fade=source.connect.mock.calls[0][0];
+  const bed=fade.connect.mock.calls[0][0].gain;
+  expect(bed.linearRampToValueAtTime).toHaveBeenCalledWith(.26,10+defense.at);
+  expect(fetch.mock.calls.some(([path])=>/UB02-(night|brown|code)|patrol|ascent|fanfare/.test(path))).toBe(false);
+});
+
+it.each([true,false])("reserves warm room decay for live gameplay (%s)", async live => {
+  const shot=(await load("principle"))[0];
+  mix.cue(shot.id,0,shot);
+  mix.stop(live);
+  const played=outputs(Howler.ctx.createBufferSource).some(source=>source.buffer===shot.roomTail);
+  expect(played).toBe(live);
+  expect(shot.roomTail.url).toContain("PP-release.opus");
+});
+
+it("carries dock room tone across boarding, dispatch and arrival without restarting it", async () => {
+  const shots=await load("travel",{levelId:"classicRecord",rank:1});
+  expect(shots.map(s=>s.id)).toEqual(["boarding","dispatch","arrival"]);
+  expect(shots[0].roomMark).toBe(0);
+  expect(shots[2].roomMark).toBeCloseTo(4.95);
+  for(const shot of shots){
+    expect(shot.score.url).toContain("PP-room.opus");
+    expect(shot.roomTail.url).toContain("PP-release.opus");
+  }
 });

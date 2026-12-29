@@ -50,7 +50,8 @@ export function directPrinciple(steady=false){
   track("tilt",[9.42,2.18,1]);
   if(!steady){
     track("retire",[4.55,1.53,1]);
-    track("address",[11.6,2.58,1]);
+    // Stop on the boast. Only Gary’s eyes break the hold.
+    track("address",[11.6,1.92,1]);
     track("find",[15.24,1.36,1]);
   }
   track("pride",[9,.86,-.068],[12.36,.58,0],[13,.38,-.044],[13.41,.56,0]);
@@ -88,7 +89,7 @@ export function directPrinciple(steady=false){
     if(s.t>=17)camera=[3.87,2.96,4.98,1.16,1.16,0,30];
     if(s.t>=17.55)camera=[.43,1.58,.34,2.1,1.41,.41,36];
     if(s.t>=18.32)camera=[2.56,1.47,.42,1.06,1.1,0,54];
-    if(!steady&&s.t>=18.32)camera=creep(camera,(s.t-18.32)/1.68);
+    if(!steady&&s.t>=18.32)camera=creep(camera,(s.t-18.42)/1.01);
     return {...s,...pose,compression:Math.max(0,c.x-.27),camera};
   }
   return {renderAt,dispose:()=>timeline.kill()};

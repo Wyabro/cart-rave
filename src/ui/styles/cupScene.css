@@ -1,14 +1,22 @@
 #cr-cup-scene {
   margin: 0; padding: 0; border: 0; overflow: hidden;
   width: 100vw; height: 100dvh; max-width: none; max-height: none;
-  background: var(--paper); color: var(--ink); font: 400 15px/1.25 var(--head);
+  background: #08090c; color: var(--ink); font: 400 15px/1.25 var(--head);
 }
-#cr-cup-scene::backdrop { background: var(--paper); }
+#cr-cup-scene::backdrop { background: #08090c; }
 #cr-cup-scene .cs-slate[hidden] { display: none; }
 /* Match the opening and the camera review frame. The cinematic lens
    already shades the edges before the captions are composited. */
 #cr-cup-scene canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+/* Give scope shots more horizontal space through the real camera aspect.
+   Preserve the approved opening, portrait composition and recorded inserts. */
+@media (min-aspect-ratio: 16/10) {
+  #cr-cup-scene:not([data-scene="opening"]) canvas {
+    height: min(100%, 41.841vw);
+    margin-block: auto;
+  }
 }
 #cr-cup-scene button, #cr-cup-scene .cs-title, #cr-cup-scene p { position: absolute; z-index: 1; }
 #cr-cup-scene button {
@@ -52,7 +60,7 @@
   position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
 }
 #cr-cup-scene:has(.cs-tape) { background:#0c0b18; }
-#cr-cup-scene:has(.cs-tape:not([hidden])) p {
+#cr-cup-scene[data-scene="opening"] p, #cr-cup-scene:has(.cs-tape:not([hidden])) p {
   bottom:1.5%; font-size:clamp(14px,min(2vw,3vh),26px);
 }
 

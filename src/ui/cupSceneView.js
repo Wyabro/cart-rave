@@ -17,7 +17,9 @@ import {createLift} from "../levels/liftStage.js";
 import { createOpeningStage } from "../levels/cupOpening.js";
 import { createCupDock } from "../levels/cupDock.js";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
-import { updateCartFace } from "../carts/cartFace.js";
+import { bindStageFace } from "../carts/cartFace.js";
+import { satinMouth } from "../levels/expressionCast.js";
+import { faceAt } from "./cupActing.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { createExpression } from "../levels/expression.js";
 import { looks } from "./cupLooks.js";
@@ -56,7 +58,9 @@ function makeActor(scene, id, cart, look, context, spot) {
   cart.position.y = 1.26;
   scene.add(hub);
   const velocity = new T.Vector3();
-  const actor = { mesh: cart, isChargingBoost: false, fallEntryTimeMs: null, ramBoostActiveUntilMs: 0, lastHopAtMs: 0 };
+  const releaseFace = satinMouth(cart, id);
+  const applyFace = bindStageFace(cart);
+  const actor = { face:null };
   let mood;
   return {
     hub, cart, actor,
@@ -73,8 +77,7 @@ function makeActor(scene, id, cart, look, context, spot) {
       if (!hub.visible) return;
       rig.update(dt,time,mood);
       updateCartVisuals(cart,velocity,dt,time*1000);
-      // Drive the same mouth and visor shapes as a real match. Keep the
-      // reaction readable on silent play and use each take's own amplitude.
+      // The dock uses the same restrained speech shapes as the lift.
       const offset = elapsed - shot.at;
       const speaking = shot.line.startsWith(id.toUpperCase() + "_") && offset >= 0;
       let desired = speaking && Math.sin(offset * 15) > 0;
@@ -85,14 +88,12 @@ function makeActor(scene, id, cart, look, context, spot) {
         for (let j=begin;j<Math.min(begin+1250, speech.length);j+=8) peak = Math.max(peak,Math.abs(speech[j]));
         desired = peak > .04;
       }
-      actor.fallEntryTimeMs = mood === "loss" && desired ? 1 : null;
-      actor.isChargingBoost = mood === "rematch" || mood === "hit";
-      actor.ramBoostActiveUntilMs = desired && mood !== "loss" ? time*1000+65 : 0;
-      actor.lastRamTimeMs = mood === "loss" ? time*1000 : 0;
-      actor.lastHopAtMs = mood === "win" && !speaking ? time*1000 : 0;
-      updateCartFace(actor,time*1000,true,model ?? actor);
+      const expression = mood === "win" ? "grin" : mood === "rematch" ? "stern" : "flat";
+      actor.face = model?.face ?? faceAt({[id]:[[0,expression]]},id,time,desired ? 1 : 0);
+      applyFace?.(actor.face);
     },
     dispose() {
+      releaseFace();
       rig.dispose();
       delete cart.userData._themedBasketMountSeq;
       removeThemedBasketFromCart(cart);
@@ -131,17 +132,17 @@ export function createCupSceneView(canvas, scene, context) {
   studio.dispose();
   generator.dispose();
   world.environment = env.texture;
-  world.environmentIntensity = .31;
+  world.environmentIntensity = .19;
   world.background = new T.Color(0x372042);
   const fog = new T.Fog(0x3a2345,8,20);
   world.fog = fog;
-  const key = new T.DirectionalLight(0xffedce,1.72);
+  const key = new T.DirectionalLight(0xffdeb0,1.72);
   key.position.set(-4,7,6);
   const rim = new T.PointLight(levelId === "classicRecord" ? 0xff39eb : 0x45dfff,36,14);
   rim.position.set(-1,3.9,-1.41);
   const fill = new T.PointLight(0xff8c3b,28,12);
   fill.position.set(4,2,1);
-  world.add(key,rim,fill,new T.HemisphereLight(0xbfdcff,0x704b61,.91));
+  world.add(key,rim,fill,new T.HemisphereLight(0xffdfba,0x493338,.48));
   const spot = softSpot();
   let fruitShadow;
   if (stage) {
@@ -261,7 +262,7 @@ export function createCupSceneView(canvas, scene, context) {
       const model = id === "kevin" && context.imitation >= 5 && !shot.line.startsWith("KEVIN") ? player.actor : null;
       cast[id].update(dt, time, shot,t,model);
     }
-    lens.draw(world,camera,{t});
+    lens.draw(world,camera,{t:time,still:reducedMotion,calm:context.flashes===false});
   }
 
   return {

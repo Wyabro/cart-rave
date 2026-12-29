@@ -65,7 +65,7 @@ export function directZeroTolerance(steady = false, flashes = true) {
     karenRight: 0, karenTurn: 0, playerOut: 0, playerLeft: 0, playerAim: 0,
     kevinOut: 0, faceEarl: 0, gulp: 0, stache: 0, panic: 0, retreat: 0,
     earlRoll: 0, earlTurn: 0, earlClose: 0, warn: 0, antenna: 0, spotLock: 0,
-    barrier: 0, kevinHide: 0, playerTurn: 0, bgPeek: 0, strobe: 0, reveal: 0, entrance: 0,
+    barrier: 0, kevinHide: 0, playerTurn: 0, bgPeek: 0, strobe: 0, reveal: 0, entrance: 0, clear: 0,
   };
   function track(key, ...steps) {
     let value = c[key];
@@ -85,6 +85,7 @@ export function directZeroTolerance(steady = false, flashes = true) {
   track("scold", [5.85, .19, 1], [6.04, .45, 0]);
   track("stache", [7.78, .22, 1.15, "power2.out"], [8, .18, 1]);
   track("panic", [7.75, .25, .62], [8, .28, -.62], [8.28, .26, .35], [8.54, .35, 0]);
+  track("clear", [8.68, .95, 1]);
   track("retreat", [9.29, 1.82, 1, "power1.inOut"]);
   // Release the queue in order while the camera cuts to Earl.
   track("crewOut", [10.3, 1.1, 1]);
@@ -116,27 +117,29 @@ export function directZeroTolerance(steady = false, flashes = true) {
     timeline.totalTime(s.t, true);
     const { _gsap, ...pose } = /** @type {typeof c & {_gsap?: unknown}} */ (c);
     const t = s.t;
-    const reveal = steady ? 0 : c.reveal;
-    let camera = [3.15 - 1.52*reveal, 2.42 - .72*reveal, 5.45 - 1.08*reveal, -.25 - .38*reveal, 1.32 - .09*reveal, -3.15, 39];
+    // Keep Greg and the elevator on the same axis through his first line.
+    const reveal = steady ? .77 : c.reveal;
+    let camera = [3.15-1.64*reveal,2.42-.86*reveal,5.45-3.39*reveal,
+      -.25+.12*reveal,1.32-.19*reveal,-3.15+1.02*reveal,39-reveal];
     let focus = null;
 
-    if (s.id === "undercover") {
-      camera = [1.63, 1.54, 2.6, -.13, 1.14, -2.13, 38];
-      focus = [4.3 + (steady ? 0 : c.door*1.84), 1.37, 5];
+    if (s.id === "checkpoint" || s.id === "undercover") {
+      focus = [3.72 + 3.74*(1-reveal) + (steady ? 0 : c.door*1.84), 1.37, 5];
     } else if (s.id === "blocked") {
-      camera = [2.89, 1.64, -1.72, .24, 1.22, -4.48, 40];
+      camera = [3.15, 1.65, -1.27, .04, 1.17, -4.24, 43];
       focus = [3.7, .92, 5];
-    } else if (s.id === "compromised" && t < 9.19) {
-      camera = [-.66, 1.24, 1.26, -.09, 1.16, -2.22, 30];
-      focus = [2.8, .78, 5];
     } else if (s.id === "compromised") {
-      camera = [2.95, 2.4, 4.43, -1.37 - (steady ? .72 : 1.25*c.retreat), 1.04, -1.96, 41];
+      // Hold through the slip, then widen along Greg's eyeline before he bolts.
+      const k = steady ? Number(t>=9.19) : c.clear;
+      camera = [1.16+1.79*k,1.49+.91*k,1.33+3.1*k,.09-1.46*k-(steady?.72*k:1.25*c.retreat),
+        1.13-.09*k,-2.22+.26*k,31+10*k];
+      focus = [2.8+3.7*k,.78+1.5*k,5-4*k];
     } else if (s.id === "searchlight") {
       const rise = steady ? 0 : c.entrance;
-      camera = [-.65 + .48*rise, 1.54 - .63*rise, .75 - .31*rise, 3.05, 1.41 + .07*rise, .25, 47];
+      camera = [-.65 + .48*rise, 1.42 - .58*rise, .75 - .31*rise, 3.05, 1.41 + .07*rise, .25, 49];
       focus = [6.88 - 3.7*c.earlRoll, 1.46, 5];
     } else if (s.id === "sixteen" && t < 15.92) {
-      camera = [1.52, 1.97, -.94, 2.8, 1.93, -.2, 27];
+      camera = [1.52, 1.97, -.94, 2.8, 1.93, -.2, 26];
       focus = [1.48, .35, 5];
     } else if (s.id === "sixteen" && t < 17.3) {
       // He hears the count and checks to see if anyone else noticed.
@@ -151,7 +154,7 @@ export function directZeroTolerance(steady = false, flashes = true) {
       focus = [5.1, 1.35, 4];
     } else if (s.id === "lockdown") {
       camera = [-2.7, 1.63, 5.3, -2.8, 1.1, -.55, 40];
-      if (!steady) camera = creep(camera, (t-20.62)/1.88, .055);
+      // Hold the final frame so the player’s look and Greg’s peek land together.
       focus = [5.8, 1.55, 5];
     }
 

@@ -12,13 +12,13 @@ const plots = {
     fill:[[4,3,4],0xffffff,23], practical:[[-3,2,-1.6],0xffffff,11],
   },
   staff: {
-    key:[[-3,7,-4],0xe2faff,1.65], rim:[[2.9,3.65,2.76],0x94dfff,43],
-    fill:[[-2.2,2.6,.91],0xffedcf,25], practical:[[-1.5,1.8,-1.64],0xffca7d,2.8],
+    key:[[-3,7,-4],0xffe6c3,1.68], rim:[[2.9,3.65,2.76],0xaacbff,35],
+    fill:[[-2.2,2.6,.91],0xffd299,26], practical:[[-1.5,1.8,-1.64],0xffca7d,2.8],
   },
 };
 
 export function createLighting(){
-  const hemi=new T.HemisphereLight(0xe9efff,0x817986,.64);
+  const hemi=new T.HemisphereLight(0xe9efff,0x584339,.46);
   const key=new T.DirectionalLight();
   key.castShadow=true;
   Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.05,far:23});
@@ -50,7 +50,7 @@ export function createLighting(){
     parent.add(mesh);
   }
   return {
-    apply(world,s,renderer,box,glint=0){
+    apply(world,s,renderer,_box,glint=0){
       const set=s.beat.set;
       const plot=plots[set];
       renderer.shadowMap.enabled=true;
@@ -80,10 +80,6 @@ export function createLighting(){
         }
       });
       tube.color.set(set==="entrance"?0xfff3ce:0xe1ffff);
-      if(set==="staff"){
-        for(const x of [-3.5,.52])box(world,[x,3.45,-2.73],[.075,2.6,.07]).material=tube;
-        box(world,[-1.5,1.76,-2.43],[1.32,.023,.04]).material=tube;
-      }
       return {plot,keyPower:key.intensity,rimPower:points[0].intensity};
     },
     ground(parent,p,k,press){

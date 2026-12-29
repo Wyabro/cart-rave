@@ -3,6 +3,8 @@ import { createLens } from "./cinematicLens.js";
 import { voiceCenter, shotAspect } from "./shotTiming.js";
 import { bakeWeight, faceAt, loudness } from "../ui/cupActing.js";
 import { looks } from "../ui/cupLooks.js";
+import { dressCineActor } from "./threatCast.js";
+import { createNightThreatLighting } from "./nightThreatLighting.js";
 import { dress } from "./expressionCast.js";
 import { footprint } from "../ui/cupOpeningShots.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
@@ -23,7 +25,8 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   const cube = own(new T.BoxGeometry());
   const steady = !!(context.steady || context.reducedMotion);
   const flashes = !steady && context.flashes !== false;
-  const lens = pass >= 5 ? own(createLens(renderer, "zeroTolerance")) : null;
+  const finished = pass >= 5;
+  const lens = finished ? own(createLens(renderer, "zeroTolerance")) : null;
   const motion = directZeroTolerance(steady, flashes);
 
   function group(parent, x = 0, y = 0, z = 0) {
@@ -41,7 +44,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   }
 
   const kit = { world, own, group, box, pass, signal: abort.signal, pending: [] };
-  const { floor, doors, disposeRoof } = buildNightRoof(kit);
+  const { floor, doors, disposeRoof, fluorescents } = buildNightRoof(kit, finished);
 
   // Checkpoint props, booth, barrier arm, and distant Night Shift skyline.
   const checkpoint = buildCheckpointProps(kit, pass);
@@ -74,8 +77,8 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   }
 
   // Attach Greg & Earl's custom Chapter 2 hero rigs + Player's rear menu-name tag.
-  const gregRig = buildGregRig(kit, cast.greg, pass);
-  const earlRig = buildEarlRig(kit, cast.earl, pass);
+  const gregRig = buildGregRig(kit, cast.greg, pass, false, "checkpoint");
+  const earlRig = finished ? null : buildEarlRig(kit, cast.earl, pass);
   if (pass > 1) {
     box(cast.player.body, 0, 0.23, 0.96, 1.21, 0.27, 0.058, 0x162945);
     plaque(kit, cast.player.body, 0, 0.23, 0.994, 1.16, 0.23, [cupPlayerName()], "#162945", "#ffedb7", 0, 0.15);
@@ -84,15 +87,21 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
   // Lighting & atmosphere per pass.
   world.background = new T.Color(pass <= 2 ? 0x202634 : 0x0b1630);
   if (pass === 2 || pass === 3) world.overrideMaterial = own(new T.MeshStandardMaterial({ color: 0x8a8a8a }));
-  const { spotlight, strobeLight, skyAt } = lightNightRoof(kit, renderer);
+  const previewLights = finished ? null : lightNightRoof(kit, renderer);
+  const updateLighting = finished
+    ? createNightThreatLighting(kit, renderer, fluorescents, steady, cast.earl.base)
+    : null;
 
   const ready = pass === 1 ? Promise.resolve() : Promise.all([
     ...kit.pending,
+    ...(finished ? Object.keys(cast).map(id => dressCineActor(id,cast[id],outfits[id] ?? {},
+      {...context,gregDisguise:"external"},abort.signal)) : [
     dress("karen", cast.karen, outfits.karen, context, abort.signal),
     dress("kevin", cast.kevin, outfits.kevin, context, abort.signal),
     dress("player", cast.player, outfits.player, context, abort.signal),
     dressChapter2Actor(cast.greg, 0x20242e, "classic", "goldMirror", abort.signal),
     dressChapter2Actor(cast.earl, 0x162b54, "stripes", "silverMirror", abort.signal),
+    ]),
   ]).then(() => {
     if (abort.signal.aborted) return;
     world.traverse(o => {
@@ -107,28 +116,29 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
 
   function renderAt(t, shot = null, elapsed = 0) {
     const s = motion.renderAt(t);
+    const lock = s.id === "lockdown";
+    const poseState = { t:s.t, still:steady, calm:!flashes, antenna:s.antenna, alarm:lock ? s.alarm : 0 };
     const poses = checkpointPoses(s);
     const samples = shot?.voice?.getChannelData(0);
     const center = samples ? voiceCenter(shot, elapsed) : null;
     const speaker = shot?.line?.split("_")[1]?.toLowerCase();
-    const speech = center === null ? 0 : Math.min(1, 9*loudness(samples, center, 2400, 6));
+    const speech = center === null ? 0 : Math.min(1, 6.5*loudness(samples, center, 1650, 6));
 
-    Object.keys(poses).forEach((id, i) => {
+    Object.keys(poses).forEach(id => {
       const [x, z, yaw, pitch] = poses[id];
       const actor = cast[id];
       const heard = center !== null && speaker === id;
       const [tip, roll] = weight ? weight(id, s.t) : [0, 0];
-      const breath = weight ? Math.sin(s.t * 1.9 + i * 1.6) : 0;
-      const nod = heard && weight ? Math.min(0.034, 0.17 * loudness(samples, center, 7200, 24)) : 0;
+      const nod = heard && weight ? Math.min(0.014, 0.08 * loudness(samples, center, 7200, 24)) : 0;
       actor.base.position.set(x, 0, z);
       actor.base.rotation.y = yaw;
-      actor.body.rotation.x = -pitch - tip - nod - 0.0035 * breath;
+      actor.body.rotation.x = -pitch - tip - nod;
       // Peek round the cone on the suspension. The wheels stay planted.
       const peek = id === "greg" && weight ? s.peek + .28*s.bgPeek : 0;
-      actor.body.rotation.z = roll + .38*peek;
-      actor.body.position.x = -.65*peek;
+      actor.body.rotation.z = roll + .29*peek;
+      actor.body.position.x = -.49*peek;
       const duck = id === "greg" && weight ? .06*(1 - s.stache) - .14*s.peek : 0;
-      actor.body.position.y = 1 + .005*breath - duck;
+      actor.body.position.y = 1 - duck;
 
       // Follow the aisle, including the reverse when Kevin ducks behind the player.
       const travel = id === "greg" ? s.travel
@@ -143,7 +153,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
           : id === "player" ? -.32*(s.earlRoll - s.playerTurn)
             : id === "earl" ? .24*s.warn : 0;
       const adjust = id === "karen" ? -.052*(s.karenIn-s.crewOut) : id === "kevin" ? .058*s.gulp : 0;
-      actor.apply?.({ travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, heard ? speech : 0));
+      actor.apply?.({ ...poseState, travel, steer, glance, adjust }, faceAt("zeroTolerance", id, s.t, heard ? speech : 0));
       if (actor.gaze) {
         actor.gaze.setDirection(new T.Vector3(Math.sin(glance), 0, -1).normalize());
       }
@@ -156,7 +166,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
 
     // The cone follows the bumper while Greg turns, then stays put for his last peek.
     cone.position.set(s.cone[0], 0, s.cone[1]);
-    cone.rotation.z = steady ? 0 : 0.055 * Math.sin(s.retreat * Math.PI * 3) * (s.retreat > 0 && s.retreat < 1 ? 1 : 0);
+    cone.rotation.z = steady ? 0 : 0.046 * Math.sin(s.retreat * Math.PI * 3) * (1-s.retreat) * (s.retreat > 0 && s.retreat < 1 ? 1 : 0);
 
     // Searchlight sweeps the deck in Beat 1, then locks dead onto Kevin from Beat 5 onward.
     if (pass >= 3) {
@@ -165,17 +175,22 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
       const sweepZ = -3.4 + 2.1 * Math.cos(s.sweep * Math.PI);
       const tx = s.spotLock > 0 ? sweepX + (kx - sweepX) * s.spotLock : sweepX;
       const tz = s.spotLock > 0 ? sweepZ + (kz - sweepZ) * s.spotLock : sweepZ;
-      spotlight.target.position.set(tx, 0.9, tz);
-      spotlight.intensity = s.id === "checkpoint" ? 52 : 18 + 66 * s.spotLock;
-      strobeLight.intensity = s.id === "lockdown" ? 28 * s.alarm : 0;
+      const power = s.id === "checkpoint" ? 52 : 18 + 66 * s.spotLock;
+      if (updateLighting) {
+        updateLighting({...poseState, searchTarget:[tx,.9,tz], searchPower:power, red:lock ? 1 : 0});
+      } else {
+        previewLights.spotlight.target.position.set(tx, .9, tz);
+        previewLights.spotlight.intensity = power;
+        previewLights.strobeLight.intensity = lock ? 28*s.alarm : 0;
+      }
     }
 
     const rigState = { ...s, still: steady, steady, beacon: s.id === "lockdown", sweep: s.earlRoll < 1 };
-    skyAt(steady ? 0 : s.t);
+    previewLights?.skyAt(steady ? 0 : s.t);
     gregRig.pose(rigState);
     // Let the lip lift the loose felt without covering up the syllable.
     gregRig.mustache.position.y += .052 + (speaker === "greg" && !steady ? .03*speech : 0);
-    earlRig.pose(rigState);
+    earlRig?.pose(rigState);
     checkpoint.pose(rigState);
 
     const [x, y, z, a, b, d, fov] = s.camera;
@@ -188,7 +203,7 @@ export function createZeroTolerance(canvas, context = {}, pass = 8) {
     camera.lookAt(a, b, d);
     camera.updateProjectionMatrix();
 
-    if (lens) lens.draw(world, camera, s);
+    if (lens) lens.draw(world, camera, {...s,still:steady,calm:!flashes});
     else renderer.render(world, camera);
 
     let clearance = Infinity;

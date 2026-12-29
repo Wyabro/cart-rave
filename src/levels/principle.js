@@ -89,12 +89,12 @@ export function createBayScene(canvas,context,pass=8,scene=null){
   if(sticker)sticker.rotation.y=.49;
   world.background=new T.Color(0x182137);
   if(pass===2||pass===3)world.overrideMaterial=own(new T.MeshStandardMaterial({color:0x8a8a8a}));
-  const fill=new T.HemisphereLight(0xffffff,0x363149,pass<3?4.4:lift?1.5:1.18);
+  const fill=new T.HemisphereLight(0xffffff,0x3e2a30,pass<3?4.4:lift?1.5:1.18);
   world.add(fill);
   const rim=new T.PointLight(0x95eeff,0,9);
   rim.position.set(-6.4,2.3,1.34);world.add(rim);
   if(pass>=3){
-    const key=new T.DirectionalLight(0xffe6b7,2.75);
+    const key=new T.DirectionalLight(0xffdfa5,2.75);
     key.position.set(4,8,5);world.add(key);
     renderer.shadowMap.enabled=key.castShadow=true;
     renderer.shadowMap.type=T.PCFShadowMap;
@@ -102,7 +102,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     Object.assign(key.shadow.camera,{left:-9,right:9,bottom:-9,top:9,far:30});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias=.009;own(key.shadow);
-    const lamp=new T.PointLight(0xffcc85,17,8);
+    const lamp=new T.PointLight(0xffbf78,17,8);
     lamp.position.set(.8,3.6,-2);world.add(lamp);
     // A cool edge from behind lifts paint off the shelves.
     const back=new T.DirectionalLight(0x9cc4ff,road||lift?1.1:.85);
@@ -120,11 +120,18 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       rim.distance=5.8;
     }
     staging?.lighting?.({fill,lamp,key,back});
+    // Keep daylight on the road and the manager's animated freezer lighting.
+    // Let the practicals carry faces in the enclosed loading bays.
+    if(!road&&!manager){
+      fill.intensity*=lift?.68:.61;
+      key.color.lerp(new T.Color(0xffcf98),.28);
+      back.intensity*=1.1;
+    }
   }
   if(pass>=5){
     const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
     world.environment=own(gen.fromScene(room,.05)).texture;
-    room.dispose();gen.dispose();world.environmentIntensity=.23;
+    room.dispose();gen.dispose();world.environmentIntensity=road?.23:.17;
     world.fog=new T.Fog(0x423448,7,25);
   }
   const ready=pass===1?Promise.resolve():Promise.all([bay.ready,staging?.ready,...Object.entries(cast).filter(([id])=>!manager||id==="gary").map(([id,a])=>
@@ -154,6 +161,14 @@ export function createBayScene(canvas,context,pass=8,scene=null){
       karen:[-4.71,3.05,.18,0],player:[-2.23,3.2,-.51-s.player,0],
     };
   }
+  function poseCompression(s){
+    if(title==="dennis")return .031*s.windup;
+    if(manager&&s.id==="refrigeration"){
+      const load=Math.max(0,s.elapsed-1.23),lock=Math.max(0,s.elapsed-2.99);
+      return .034*load*8*Math.exp(1-load*8)+.047*lock*13*Math.exp(1-lock*13);
+    }
+    return 0;
+  }
   const length=(scene?.beats??principleBeats).reduce((end,b)=>Math.max(end,b.startSec+(b.pictureDuration??b.duration)),0);
   const weight=context.reducedMotion||pass<2?null:bakeWeight(t=>posesAt(motion.renderAt(t)),length);
   function renderAt(t,shot=null,elapsed=0){
@@ -162,20 +177,22 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     const samples=shot?.voice?.getChannelData(0);
     const center=samples?voiceCenter(shot,elapsed):null;
     const speaker=shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]?.toLowerCase();
-    Object.keys(poses).forEach((id,i)=>{
+    Object.keys(poses).forEach(id=>{
       const [x,z,yaw,pitch,height=0]=poses[id];
       const actor=cast[id],heard=center!==null&&speaker===id;
       const [tip,roll]=weight?weight(id,s.t):[0,0];
-      const breath=weight?Math.sin(clock*1.9+i*1.7):0;
-      const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
+      const nod=heard&&weight?Math.min(.014,.08*loudness(samples,center,7200,24)):0;
       actor.base.position.set(x,height,z);actor.base.rotation.y=yaw;
-      actor.body.rotation.x=-pitch-tip-nod-.0035*breath;
+      actor.body.rotation.x=-pitch-tip-nod;
       actor.body.rotation.z=roll;
-      actor.body.position.y=1+.005*breath;
+      // The hauler alone moves the wheels vertically. Weight transfer at
+      // the clamp and transport stops loads the springs under the basket.
+      const compression=id==="gary"&&weight ? poseCompression(s) : 0;
+      actor.body.position.y=1-compression;
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
       const pose=staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0};
       const talk=heard?Math.min(1,9*loudness(samples,center,2400,6)):0;
-      actor.apply?.(pose,faceAt(title,id,clock,Math.max(talk,pose.chew??0)),visorAt(title,id,clock));
+      actor.apply?.({...pose,t:clock},faceAt(title,id,clock,Math.max(talk,pose.chew??0)),visorAt(title,id,clock));
     });
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
@@ -188,7 +205,7 @@ export function createBayScene(canvas,context,pass=8,scene=null){
     camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
-    if(lens)lens.draw(world,camera,s);
+    if(lens)lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false});
     else renderer.render(world,camera);
     let clearance=Infinity;
     if(pass===6){

@@ -2,8 +2,8 @@
 import * as T from "three";
 
 const grades={
-  entrance:{exposure:.528,fog:[0xffb581,7.8,29]},
-  staff:{exposure:.47,fog:[0x75a6c0,5.8,23]},
+  entrance:{exposure:.77,fog:[0xffb581,7.8,29]},
+  staff:{exposure:.73,fog:[0x76646b,5.8,23]},
   tape:{exposure:.59,fog:null},
 };
 
@@ -53,7 +53,9 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
 
   function prepare(world,s,renderer){
     const {exposure,fog}=grades[s.beat.set];
-    renderer.toneMapping=T.ACESFilmicToneMapping;
+    // Leave the archived tape grade alone. The physical entrance and
+    // printer room meter their practicals through the campaign AgX curve.
+    renderer.toneMapping=s.beat.set==="tape"?T.ACESFilmicToneMapping:T.AgXToneMapping;
     renderer.toneMappingExposure=exposure;
     world.fog=fog?new T.Fog(fog[0],fog[1],fog[2]):null;
     if(s.beat.set==="entrance"){
@@ -77,10 +79,9 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
         dust.material.opacity=.44*a;
         world.add(dust);
       }
-    }else if(s.beat.set==="staff"){
-      sheet(world,glass,-1.5,3.65,-2.427,3.02,2.265);
-      sheet(world,gleam,-2.33,3.75,-2.42,.6,1.91).rotation.z=-.41;
-      sheet(world,slot,-1.5,1.48,-2.32,1.55,.56).rotation.x=-.27;
+    }else if(s.beat.set==="staff" && s.feed>0){
+      // Narrow pool of light at the print head. The CRT has its own curved glass.
+      sheet(world,slot,-1.5,.647,-2.165,1.28,.15).rotation.x=-.13;
     }
     return {exposure,fog,reducedMotion,impactFlashesEnabled,tracking:!stable&&s.beat.set==="tape"};
   }

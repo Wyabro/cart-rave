@@ -38,7 +38,8 @@ export function choreography({steady=false,reducedMotion=false}) {
   }
   const calm=steady||reducedMotion;
   track("door",0,[4.21,.83,2.94]);
-  track("spill",0,[4.21,.83,1]);
+  // The door has to crack before the aisle lights the floor.
+  track("spill",0,[4.29,.67,1]);
   track("entry",-6.1,[4.49,1.01,-4.55],[7.53,.45,-4.71],[9,.65,-4.32],[10.79,1.21,-2.85]);
   track("lean",0,[1.4,.66,-.067],[2.06,.75,0],[3,.62,-.12],[4.49,.63,0],[9.38,.45,.055],[9.83,.38,0],[15,.65,-.065],[16.81,.86,0]);
   track("eyes",0,[4.54,.22,.27],[4.93,.55,0],[9.48,.48,-.13],[10.34,.54,0],[12,.48,-.21],[13.05,.55,0],[14.62,.48,-.21]);
@@ -53,7 +54,8 @@ export function choreography({steady=false,reducedMotion=false}) {
   track("down",0,[5.1,.22,.047],[5.32,.2,0],[11.78,.45,.13],[12.36,.54,0]);
   track("tilt",0,[12.59,.52,.125],[13.76,.43,0]);
   track("copy",0,[13.02,.52,.125],[14.19,.43,0]);
-  track("dolly",0,[10,3.95,calm?0:1]);
+  // Kevin copies the player after the camera reaches the pair.
+  track("dolly",0,[10,2.89,calm?0:1]);
   track("form",0,[1.06,1.45,calm?0:1]);
   track("line",0,[8.15,1.39,calm?0:1]);
   track("mug",0,[18.79,.66,calm?0:1]);
@@ -63,46 +65,25 @@ export function choreography({steady=false,reducedMotion=false}) {
   track("tug",0,[18.18,.11,1],[18.37,.18,-.46],[18.55,.16,.18],[18.71,.12,0],
     [19.45,.23,1.25],[19.68,.15,.72],[19.83,.14,1]);
   track("drain",1,[6.6,.52,0]);
-  track("push",0,[3,1.68,calm?0:1],[18,2,0]);
-  const wide=[-.55,2.22,7.67,-.91,1.29,-.42,36];
-  /** @type {Array<[number,number[]]>} */
-  const cameras=[
-    [0,wide],[1.06,[-.52,2.62,1.82,-2.07,2.24,-.53,28]],
-    [3,[-.47,2.52,4.18,.73,1.32,-1,35]],
-    [5.52,[.75,3.82,-10.2,-.65,1,-.45,36]],
-    [8,[5.38,3.41,-5.28,-.66,1.27,-2.36,39]],
-    [10,[1.08,2.24,3.2,1.08,1.13,-2.96,35]],
-    [14,[1.06,1.59,1.87,1.06,1.14,-2.9,32]],
-    [18,wide],
-    [18.78,[-1.72,2.41,-1.36,-3.62,1.02,-1.45,37]],
-  ];
+  track("reveal",0,[4.24,1.26,calm?0:1]);
+  // Stay inside the room. Kevin keeps screen right across both door setups.
   function renderAt(time){
     const s=sampleState(beats,time);
     timeline.totalTime(s.t,true);
     const {_gsap,...c}=controls;
-    let camera=[...cameras.findLast(([at])=>at<=s.t)[1]];
-    // Find the third paint job on Karen's form, then cut to Kevin's defense.
-    if(s.t>=1.06&&s.t<3){
-      camera[0]-=.41*c.form;camera[2]-=.26*c.form;
-      camera[3]-=.15*c.form;camera[4]+=.09*c.form;
-    }
-    if(s.id==="defense"||s.id==="welcome"&&s.t<5.52){
-      camera[2]-=.39*c.push; camera[3]+=.1*c.push; camera[6]-=2*c.push;
-    }
-    if(s.t>=8&&s.t<10){
-      camera[0]+=.45*c.line;camera[3]+=.68*c.line;camera[4]-=.54*c.line;
-    }
-    if(s.t>=10&&s.t<14){
-      camera[2]-=.83*c.dolly;
-      camera[1]-=.31*c.dolly;
-      camera[4]+=.06*c.dolly;
-      camera[6]-=1.4*c.dolly;
-    }
-    if(!calm&&s.t>=15&&s.t<18)camera=creep(camera,(s.t-15)/3,.08);
-    // Let Wayne's look move the audience down into the empty cup.
-    if(s.t>=18.78){
-      camera[1]+=.36*c.mug;camera[2]+=.21*c.mug;
-      camera[4]-=.12*c.mug;camera[5]+=.24*c.mug;
+    let camera;
+    if(s.t<3){
+      camera=[-.52-.41*c.form,2.95,1.82-.26*c.form,-2.07-.15*c.form,2.29+.05*c.form,-.53,28];
+    }else if(s.t<18){
+      // One move through the reveal, the pause and the matching tilt.
+      const r=c.reveal,l=c.line,d=c.dolly;
+      camera=calm?[.65,2.45,4.22,.68,1.23,-1.8,35]:[
+        -.47+.7*r+.85*l,2.52-.28*l-.46*d,4.18+.58*r-1.56*l-1.12*d,
+        .73-.61*r+.96*l,1.32-.19*l+.06*d,-1-1.96*l,35-2*d];
+      if(!calm&&s.t>=15)camera=creep(camera,(s.t-15.2)/1.94,.065);
+    }else{
+      const m=calm?1:c.mug;
+      camera=[-1.72,2.41+.36*m,-1.36+.21*m,-3.88+.26*m,1.25-.35*m,-1.45+.24*m,44-7*m];
     }
     return {...s,...c,camera};
   }

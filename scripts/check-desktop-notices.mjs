@@ -21,9 +21,11 @@ if (process.argv.includes("--record")) {
   process.exit(0);
 }
 assert.equal(readFileSync(ledger, "utf8").replaceAll("\r\n", "\n"), expected, "Review changed media sources");
-// Retired tutorial references remain hashed. New files must still ship by default.
+// Retired references remain hashed. New files must still ship by default.
 const references = new Set(["boost", "cargo", "drive", "ram", "boost.still", "cargo.still",
   "drive.still", "ram.still", "hud.still"].map(name => "src/assets/howto/" + name + ".webp"));
+// FEEL-02 removed the drift loop. Wheel feedback still ships drift-ready.wav.
+references.add("src/effects/drift-caster.wav");
 const shipped = files.filter(path => !references.has(path));
 function verifyMedia(paths, digest, target) {
   const remaining = new Map();

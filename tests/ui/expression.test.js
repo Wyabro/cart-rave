@@ -28,7 +28,7 @@ it("uses the five recording cues and the exact screenplay",()=>{
   }
   expect(cupShots("expression",{}).map(s=>s.line).filter(Boolean)).toEqual(Object.keys(lines));
 });
-it("keeps all ten cuts and the last frame seekable",()=>{
+it("keeps all ten beats and the last frame seekable",()=>{
   let end=0;
   for(const b of beats){
     expect(b.startSec).toBe(end);
@@ -87,5 +87,17 @@ it("turns a fresh sheet twice and gives the straw time to spring back",()=>{
     expect(renderAt(18.55).tug).toBeLessThan(0);
     expect(renderAt(19.68).tug).toBeGreaterThan(renderAt(18.3).tug);
     expect(renderAt(18.9).tug).toBe(0);
+  }finally{dispose();}
+});
+
+it.each([{}, {steady:true}, {reducedMotion:true}])("keeps the doorway axis through the former jump cuts %o",options=>{
+  const {renderAt,dispose}=choreography(options);
+  try{
+    for(const t of [1.06,5.52,8,10,14,18.78]){
+      const a=renderAt(t-.001).camera,b=renderAt(t+.001).camera;
+      a.forEach((value,i)=>expect(Math.abs(value-b[i])).toBeLessThan(.01));
+    }
+    for(let t=3;t<18;t+=.1)expect(renderAt(t).camera[2]).toBeGreaterThan(0);
+    expect(renderAt(12.9).camera).toEqual(renderAt(14.7).camera);
   }finally{dispose();}
 });

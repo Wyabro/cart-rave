@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-28T18:51:13.811Z",
-    "commit": "9a2610b6"
+    "at": "2026-12-29T01:12:10.615Z",
+    "commit": "80ac167c"
   },
-  "source_digest": "69f7ffb5",
+  "source_digest": "24dea2ef",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "PT2-FIX Stabilize the combined Windows build after the campaign menu, fridge and cargo changes",
+    "mission": "PT3 Stabilize Part-Time balance and match transitions after Cold Chain pass 12",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -454,10 +454,12 @@
         "src/levels/nightShiftProps.js",
         "src/levels/nightShiftTransit.js",
         "src/levels/nightShiftVisuals.js",
+        "src/levels/nightThreatLighting.js",
         "src/levels/opening-actor.js",
         "src/levels/opening-camera.js",
         "src/levels/opening-continuity.js",
         "src/levels/opening-decision.js",
+        "src/levels/opening-equipment.js",
         "src/levels/opening-finish.js",
         "src/levels/opening-light.js",
         "src/levels/opening-prints.js",
@@ -496,13 +498,15 @@
         "src/levels/sundialFinish.js",
         "src/levels/sundialSkyline.js",
         "src/levels/testArena.js",
+        "src/levels/threatCast.js",
+        "src/levels/threatEvidence.js",
         "src/levels/zanzibarPlatform.js",
         "src/levels/zeroTolerance.js",
         "src/levels/zeroToleranceProps.js",
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 104,
+      "file_count": 108,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -715,6 +719,7 @@
         "src/ui/cupActing.js",
         "src/ui/cupCinematics.js",
         "src/ui/cupElevatorShots.js",
+        "src/ui/cupFoley.js",
         "src/ui/cupLooks.js",
         "src/ui/cupOpeningShots.js",
         "src/ui/cupScene.js",
@@ -790,6 +795,7 @@
         "src/ui/styles/stickers.css",
         "src/ui/styles/tokens.css",
         "src/ui/styles/versusHud.css",
+        "src/ui/threatFace.js",
         "src/ui/training/coach.js",
         "src/ui/training/course.js",
         "src/ui/training/guide.js",
@@ -801,7 +807,7 @@
         "src/ui/zeroToleranceShots.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 108,
+      "file_count": 110,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -1329,7 +1335,8 @@
       }
     ],
     "next_actions": [
-      "Run the [short Part-Time check](../PLAYTEST.md). Keep Earl parked at Phase 2."
+      "Retest Part-Time Chapter 1 Match 3 and Chapter 2 Matches 3 and 5 on a copy. Preserve the original Earl checkpoint.",
+      "Check moving checkout and fan pressure separately. See [follow-ups](planning/playtest-03.md#part-time-balance-follow-up) and [owners](../TASKS.md#next)."
     ],
     "open_issues": [
       {

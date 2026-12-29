@@ -2,9 +2,9 @@
 
 [Story and sound](shift-cups-production.md) · [Shots and exact subtitles](../../src/ui/cupShots.js) · [Scene sound](../../src/ui/cupSceneSound.js) · [Work order](shift-cups-work.md#camp-05)
 
-**Another Day at Work · CH1-FILM.** The [three narrator lines](produce-problems-opening.md#recording-and-playback) now use OpenAI Sound performances. The processed takes run 5.50, 4.53 and 6.38 seconds from 18, 25 and 55 seconds. The score and effects also use original Sound recordings. Keep the score, effects and speech independently adjustable. The brochure motif, reversing beeps and confirmation tones remain in the game mixer.
+**Another Day at Work · Pass 12.** The [three narrator lines](produce-problems-opening.md#recording-and-playback) now use OpenAI Sound performances. The processed takes run 5.50, 4.53 and 6.38 seconds from 18, 25 and 55 seconds. The approved [sound pass](cine-finish-sound.md) uses `PP-room.opus` under the tape and confirmation shot. The effects, hallway voices, reversing beeps and confirmation tones remain. The earlier orientation score and brochure melody no longer play.
 
-The game and review export read the committed Opus files. To recut the three background tracks, run `node scripts/render-orientation-score.mjs <master-directory>` with FFmpeg and the local WAVs listed in that script. The session masters are under `.diag-captures/ch1film-main/.diag-captures/source/`. The original narrator take and processing notes are under `.diag-captures/ch1film-vo/.diag-captures/narrator/`. Keep them outside the build. The music edit uses clean instrumental sections. The hallway mix uses filtered excerpts of the updated Scene 2 lines `BR_KAREN_02` and `BR_KEVIN_01`.
+The game and review export read the committed Opus files. To recut the opening effects, hallway mix and legacy score, run `node scripts/render-orientation-score.mjs <master-directory>` with FFmpeg and the local WAVs listed in that script. The session masters are under `.diag-captures/ch1film-main/.diag-captures/source/`. The original narrator take and processing notes are under `.diag-captures/ch1film-vo/.diag-captures/narrator/`. Keep them outside the build. The music edit uses clean instrumental sections. The hallway mix uses filtered excerpts of the updated Scene 2 lines `BR_KAREN_02` and `BR_KEVIN_01`.
 
 ## Chapter 1 voice and effects pass
 
@@ -13,16 +13,16 @@ All 34 active lines now use prerecorded OpenAI Sound voices. The original three 
 | Scene | Effects and timing |
 |---|---|
 | [Personal Expression](produce-problems-break-room.md#recording-cues) | Refrigerator, straw, pages and matching suspension movements. The opening door cue leads into the argument. |
-| The Third Principle | Wheels and paper give way to Gary’s address. The existing fanfare cuts off for Dennis. The squeak returns under the apology. |
+| The Third Principle | Wheels and paper give way to Gary’s address. The squeak returns under the apology. |
 | Employee of the Month | The roller drops under “Thursday” and comes up for the last squeak. |
 | On the Road | A loose can rolls past the scanner, hits a tire and stops before Wayne signs. |
 | Freight Elevator | Brake, doors, switch and a quiet pause before closing. The short retry starts at 24.9 seconds in the sound tracks. |
 | Staff Refreshments | Elevator mechanism, wheels, cup and temptation cue. Keep the reveal clear of speech. |
-| Where’s Dennis? | Page, bite, clipboard snap at 20.45 seconds and the existing title chord. Both ranks use the same effects. |
+| Where’s Dennis? | Page, bite and clipboard snap at 20.45 seconds. Keep the pause clear. Both ranks use the same effects. |
 | Manager scenes | Refrigeration, four dismissal inserts, retry, banana and classified file use their original positions in the 37.35-second review timeline. |
 | One Minute Late | Trophy, printer, clock and security camera. |
 
-The game loads one effects track per scene. The SFX slider controls the physical sounds and electronic signals. Music and voices stay separate. If an effects track fails to load in Scenes 2–10, the original synthesized cues remain available. The chapter uses the existing fanfare and ascent music.
+The game loads one effects track per scene. The SFX slider controls the physical sounds and electronic signals. Music and voices stay separate. If an effects track fails to load in Scenes 2–10, the original synthesized cues remain available. The Music slider controls room tone, freezer air and the elevator transition. Generate these tracks with [campaign-air.mjs](../../scripts/cine/campaign-air.mjs).
 
 ### Recut from private WAV masters
 

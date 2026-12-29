@@ -54,7 +54,7 @@ function preloadExpression(intro, context, remaining) {
 
 /**
  * @param {"opening"|"refreshments"|"road"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"late"|"refrigeration"|"zeroTolerance"|"enhance"|"binder"|"motionSensor"|"stakeout"|"lockdown"|"arrest"|"codeBrown"|"earlLoss"|"earlVictory"|"paperTrail"} scene
- * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal,intro?:AbortSignal,isArenaReady?:()=>boolean}} [options]
+ * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,chapter?:number,rank?:number,signal?:AbortSignal,intro?:AbortSignal,isArenaReady?:()=>boolean,onHandoff?:(canvas:HTMLCanvasElement,reduced:boolean)=>void}} [options]
  * @returns {Promise<void>}
  */
 export function playCupScene(scene, options = {}) {
@@ -113,13 +113,14 @@ export function playCupScene(scene, options = {}) {
     const warmDeadline = performance.now() + loadBudget - 1000;
     const loadingTimeout = setTimeout(finish, loadBudget);
 
+    let handedOff = false;
     function finish() {
       if (signal.aborted) return;
       controller.abort();
       clearTimeout(loadingTimeout);
       cancelAnimationFrame(raf);
       try {
-        sound?.stop();
+        sound?.stop(handedOff);
         view?.dispose();
       } finally {
         dialog.close();
@@ -152,7 +153,17 @@ export function playCupScene(scene, options = {}) {
             // time after a stall so the new shot still gets its first frame.
             const carry = scene === "opening" && dt <= .25;
             elapsed = carry ? elapsed - shots[index].duration : 0;
-            if (++index === shots.length) return finish();
+            if (++index === shots.length) {
+              // WebGL discards the back buffer after presentation. Redraw the
+              // closing pose and copy it in the same task, before teardown.
+              if (options.onHandoff) {
+                const last = shots.at(-1);
+                view.render(last, Math.max(0, last.duration - .001), 0);
+                options.onHandoff(canvas, reducedMotion);
+                handedOff = true;
+              }
+              return finish();
+            }
             entered = spoken = false;
           }
           const shot = shots[index];
@@ -170,7 +181,7 @@ export function playCupScene(scene, options = {}) {
             catch (error) { console.warn("[Shift Cups] Break room preload unavailable", error); }
           }
           if (index === shots.length - 1 && shot.duration - elapsed < .24 &&
-              !introductions.get(intro)?.primed) dialog.dataset.leaving = "";
+              !options.onHandoff && !introductions.get(intro)?.primed) dialog.dataset.leaving = "";
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;

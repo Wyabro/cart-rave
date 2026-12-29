@@ -42,8 +42,9 @@ export function directAward(steady=false){
   }
   track("react",[7.75,.25,1.13],[8.16,.18,1]);
   track("back",[8.44,1.09,1.93]);
-  track("shine",[10.18,1.36,1]);
-  track("finish",[9.55,2.45,1]);
+  // The glass clears before the audience reads Dennis’s portrait.
+  track("shine",[9.91,1.14,1]);
+  track("finish",[9.55,1.63,1]);
   function renderAt(time){
     const t=Math.max(0,Math.min(12,time)),beat=awardBeats.findLast(b=>t>=b.startSec);
     timeline.totalTime(t,true);

@@ -110,6 +110,17 @@ export function furnish({own,box,group,world,wall,board,form,door,cast}){
     pad(tag,side*.54,0,-.112,.083,.226,.208,.015,ink);
     screw(tag,side*.59,0,.054,.025);
   }
+  // Phenolic back, rolled edge and a spring jaw over the paper stack.
+  pad(board,0,0,0,.72,.94,.074,.033,0x632638);
+  pad(board,0,0,-.034,.692,.91,.018,.008,0xba5732);
+  for(const side of [-1,1]){
+    pad(board,.126*side,.416,-.113,.042,.081,.022,.01,ink);
+    pin(board,.126*side,.416,-.128,.012,.013,chrome,"z");
+    pad(wall,side*1.47,1.91,-4.487,.078,3.78,.034,.014,chrome);
+    for(const y of [.36,.58,.8])pad(wall,side*1.47,y,-4.462,.115,.094,.024,.01,0xffae36);
+  }
+  pad(wall,0,.012,-4.47,2.84,.026,.36,.01,chrome);
+  for(const z of [-4.59,-4.48,-4.37])box(wall,0,.028,z,2.78,.008,.024,ink);
   box(board,0,-.55,.02,.09,.46,.08,steel);
   pad(board,0,.421,-.088,.34,.116,.046,.02,chrome);
   pin(board,0,.467,-.096,.033,.284,ink,"x");
@@ -127,7 +138,7 @@ export function furnish({own,box,group,world,wall,board,form,door,cast}){
     sheets.forEach((sheet,i)=>{
       const u=Math.max(0,Math.min(1,page-i));
       sheet.rotation.x=2*Math.PI*u;
-      sheet.position.z=-.081+.018*i+.126*(1-Math.cos(Math.PI*u))*.5;
+      sheet.position.z=-.088+.017*i+.14*(1-Math.cos(Math.PI*u))*.5;
     });
   };
 }

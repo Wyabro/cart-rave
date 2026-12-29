@@ -66,7 +66,9 @@ try{
           document.querySelector(".cs-words span").textContent=cupLines[shot.line];
           view.render(shot,0);
         },id);
-        await p.screenshot({path:dir+id+".png",clip:{x:0,y:626,width:1280,height:94}});
+        await p.evaluate(()=>document.querySelector("canvas").style.visibility="hidden");
+        await p.screenshot({path:dir+id+".png",omitBackground:true,clip:{x:0,y:626,width:1280,height:94}});
+        await p.evaluate(()=>document.querySelector("canvas").style.visibility="");
       }
     }
     await p.evaluate(()=>view.render(shots[0],0));
@@ -75,10 +77,18 @@ try{
     try{
       for(let i=0;i<1800;i++){
         const t=i/24;
-        if(t>=15&&t<35||t>=55&&t<62)continue;
+
         if(i%120===0)console.log(label,t);
-        const data=await p.evaluate(t=>{
-          view.renderAt(t);
+        const data=await p.evaluate(async t=>{
+          const shot=shots.findLast(s=>s.startSec<=t);
+          const video=document.querySelector("video");
+          if(shot.tape!=null&&video.hasAttribute("src")){
+            await new Promise((resolve,reject)=>{
+              video.onseeked=resolve;video.onerror=reject;
+              video.currentTime=shot.tape+t-shot.startSec+.001;
+            });
+          }
+          view.render(shot,t-shot.startSec,0,true);
           return document.querySelector("canvas").toDataURL("image/jpeg",.98);
         },t);
         if(!proc.stdin.write(Buffer.from(data.split(",")[1],"base64")))await once(proc.stdin,"drain");
@@ -97,31 +107,19 @@ try{
 function encode(args){
   execFileSync("ffmpeg",["-y","-v","error",...args],{stdio:"inherit"});
 }
-const cards=["orientation","family","transfer","portrait","team","offer"];
-encode([...cards.flatMap((name,i)=>["-loop","1","-framerate","24","-t",String([3,7,6,4,77/24,91/24][i]),"-i","public/cinematics/"+name+".webp"]),
-  "-filter_complex","[0:v][1:v][2:v][3:v][4:v][5:v]concat=n=6:v=1:a=0[out]","-map","[out]","-pix_fmt","yuv420p","-crf","14",dir+"cards.mp4"]);
 for(const name of ["full-mix","muted-gag","reduced-motion"]){
   const reduced=name==="reduced-motion",mute=name==="muted-gag";
-  const filter=[
-    "[0:v]setsar=1,split=3[p][r][z]",
-    "[p]trim=end_frame=360,setpts=PTS-STARTPTS[a]",
-    "[r]trim=start_frame=360:end_frame=840,setpts=PTS-STARTPTS[b]",
-    "[z]trim=start_frame=840,setpts=PTS-STARTPTS[c]",
-    "[1:v]scale=834:624,setsar=1,pad=1280:720:222:0:color=0x090914,split=2[o][q]",
-    "[o]trim=end_frame=480,setpts=PTS-STARTPTS[d]",
-    "[q]trim=start_frame=480,setpts=PTS-STARTPTS[e]",
-    "[a][d][b][e][c]concat=n=5:v=1:a=0[cut]"
-  ];
+  const filter=["[0:v]setsar=1[cut]"];
   if(!mute){
-    filter.push("[cut][2:v]overlay=0:626:enable='gte(t,18)*lt(t,25)'[l1]",
-      "[l1][3:v]overlay=0:626:enable='gte(t,25)*lt(t,31)'[l2]",
-      "[l2][4:v]overlay=0:626:enable='gte(t,55)*lt(t,62)'[sub]");
+    filter.push("[cut][1:v]overlay=0:626:enable='gte(t,18)*lt(t,25)'[l1]",
+      "[l1][2:v]overlay=0:626:enable='gte(t,25)*lt(t,31)'[l2]",
+      "[l2][3:v]overlay=0:626:enable='gte(t,55)*lt(t,62)'[sub]");
   }
-  encode(["-i",dir+(reduced?"reduced":"standard")+"-room.mp4","-i",reduced?dir+"cards.mp4":"public/cinematics/orientation.mp4",
+  encode(["-i",dir+(reduced?"reduced":"standard")+"-room.mp4",
     ...(mute?[]:[...["family","transfer","offer"].flatMap(n=>["-i",dir+n+".png"]),
       "-f","f32le","-ar","48000","-ac","1","-i",dir+"mix.f32"]),
     "-filter_complex",filter.join(";"),"-map",mute?"[cut]":"[sub]",
-    ...(mute?["-an"]:["-map","5:a","-af","volume=4dB,alimiter=limit=0.90:level=disabled:latency=1","-c:a","aac","-b:a","160k"]),
+    ...(mute?["-an"]:["-map","4:a","-af","volume=4dB,alimiter=limit=0.90:level=disabled:latency=1","-c:a","aac","-b:a","160k"]),
     "-r","24","-c:v","libx264","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"]);
   console.log(name);
 }

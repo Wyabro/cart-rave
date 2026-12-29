@@ -59,12 +59,11 @@ async function run(mode){
         if(mode==="second")for(const result of profile.run.results)result.order=["wayne","player","karen","kevin"];
         if(!first||mode==="retry")profile.gary={starts:1,phase:1,losses:1,wins:0,active:false,cleanWin:false,bananaKO:false};
       }
-      if(zeroTolerance&&mode!=="return")profile.lateSeen=true;
       // A Gary win now starts two consecutive scenes. For a shelf replay
-      // use a returning employee who has already seen both, still on Ch. 1.
-      if(manager&&(cue==="victory"||late&&mode!=="return")){
+      // use a returning employee on the chapter that owns the replay.
+      if(manager&&(cue==="victory"||(late||zeroTolerance)&&mode!=="return")){
         profile.lateSeen=true;
-        profile.chapter=1;
+        profile.chapter=zeroTolerance?2:1;
         profile.second={openingSeen:true,run:createCupRun("roof","medium","greg"),memories:createCupMemories("greg")};
       }
       const raw=JSON.stringify({version:2,revision:3,data:profile});
@@ -212,7 +211,7 @@ async function run(mode){
       const hide=value=>p.evaluate(value=>{
         Object.defineProperty(document,"hidden",{configurable:true,value});
         document.dispatchEvent(new Event("visibilitychange"));
-        return document.querySelector(".cs-tape video")?.currentTime??document.querySelector("#cr-cup-scene").dataset.shot;
+        return document.querySelector("#cr-cup-scene video")?.currentTime??document.querySelector("#cr-cup-scene").dataset.shot;
       },value);
       const t=await hide(true);
       await p.waitForTimeout(900);
@@ -221,7 +220,7 @@ async function run(mode){
         await wait("welcome",50);
       }else{
       assert.ok(Math.abs(await hide(false)-t)<.05);
-      await p.waitForFunction(t=>document.querySelector(".cs-tape video").currentTime>t+.1,t,{timeout:4000});
+      await p.waitForFunction(t=>document.querySelector("#cr-cup-scene video").currentTime>t+.1,t,{timeout:4000});
       }
     }
     if(mode==="last"){

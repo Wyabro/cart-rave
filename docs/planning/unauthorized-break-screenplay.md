@@ -1,5 +1,7 @@
 # Chapter 2 — *Unauthorized Break* Screenplay & Production Log
 
+Wyatt approved Chapter 2 through [Cold Chain pass 12](cine-finish.md). Use the [current staging](cine-finish-night.md) and [sound cue sheet](cine-finish-sound.md) alongside the earlier production notes below.
+
 Picking up immediately after [Chapter 1 Scene 10 (*One Minute Late*)](produce-problems-screenplay.md#scene-10--one-minute-late) (`8:15 → 8:16` on the break-room clock, security camera swinging toward Kevin), Chapter 2 shifts the crew onto the **Night Shift** rooftop checkpoint under **Officer Earl** (Director of Overnight Loss Prevention) and **Greg** (Undercover Loss Prevention).
 
 ---
@@ -16,7 +18,7 @@ Picking up immediately after [Chapter 1 Scene 10 (*One Minute Late*)](produce-pr
   - Stage & live cast: [`src/levels/zeroTolerance.js`](../../src/levels/zeroTolerance.js)
   - Hero rigs & checkpoint set: [`src/levels/zeroToleranceProps.js`](../../src/levels/zeroToleranceProps.js)
   - Acting tracks: [`src/ui/cupActing.js`](../../src/ui/cupActing.js) (`moods.zeroTolerance`)
-  - Underscore generator: [`scripts/cine/zero-tolerance-score.mjs`](../../scripts/cine/zero-tolerance-score.mjs) → `public/sounds/cup/UB01-patrol.opus`
+  - [Rooftop wind](../../scripts/cine/campaign-air.mjs) → `public/sounds/cup/UB02-roof.opus`
   - Unit tests: [`tests/ui/zeroTolerance.test.js`](../../tests/ui/zeroTolerance.test.js)
 
 ### Shot & Beat Table
@@ -33,7 +35,7 @@ Picking up immediately after [Chapter 1 Scene 10 (*One Minute Late*)](produce-pr
 
 ### Audio & Temporary Voice Status
 
-- The [original patrol score](../../scripts/cine/zero-tolerance-score.mjs) now follows the 22.5 s cut. The elevator, cone, antenna and barrier have a separate effects track. The game adds the alarm signals.
+- Rooftop wind replaces the [original patrol score](../../scripts/cine/zero-tolerance-score.mjs) in the 22.5 s cut. The elevator, cone, antenna and barrier have a separate effects track. The game adds the alarm signals.
 - Greg and Earl use four prerecorded OpenAI Sound lines. Karen retains her Microsoft Zira timing take. See [audio status](#audio-status) for the whole chapter.
 
 ### Eight-Pass Verification Summary (original 24 s cut)
@@ -221,9 +223,9 @@ All of these play on the Scene 1 rooftop. Direction, lines and sound cues live i
 
 ### Audio status
 
-- **Scores:** `UB02-night.opus` (patrol), `UB02-brown.opus` (pressure) and `UB02-code.opus` (Code Brown) are original procedural music from [`scripts/cine/night-shift-score.mjs`](../../scripts/cine/night-shift-score.mjs).
+- The [pass 12 mix](cine-finish-sound.md) uses `UB02-roof.opus` and `UB02-pressure.opus` in place of the [earlier scores](../../scripts/cine/night-shift-score.mjs). Lockdown and Code Brown use their own tension and steel tracks with a shared 8.5-second tail for live handoffs.
 - OpenAI Sound provided 29 prerecorded lines. Earl has 19, Greg seven and Kevin three. Gary and Karen each retain four temporary synthetic lines. Record the final human voices before release. Check the voice change in Exhibit B and Earl's rematch during review.
-- All 13 cuts have separate `UB-*-effects.opus` tracks made from the original Chapter 1 Sound recordings. The effects slider controls them. Web Audio supplies electronic signals and fallback cues when a track cannot load.
+- The original 13 `UB-*-effects.opus` files use Chapter 1 Sound recordings. The mixer still loads these for the other eleven cuts. The effects slider controls recorded props, steel and live transition tails.
 
 To recut from the local WAV masters, run these commands at the repository root with FFmpeg on the path. Keep the source recordings out of the build. Recheck dialogue and effects timing after changing the shots.
 
@@ -231,6 +233,7 @@ To recut from the local WAV masters, run these commands at the repository root w
 node scripts/cine/night-officer-voices.mjs .diag-captures/c13-cast/.diag-captures/officers
 node scripts/cine/night-returning-voices.mjs .diag-captures/c13-actors/.diag-captures/returning
 node scripts/cine/night-foley.mjs
-node scripts/cine/zero-tolerance-score.mjs
-npx vitest run tests/ui/cupSceneSound.test.js
+node scripts/cine/campaign-air.mjs
+node scripts/cine/threat-audio.mjs
+npx vitest run tests/ui/cupSceneSound.test.js tests/ui/cupFoley.test.js
 ```

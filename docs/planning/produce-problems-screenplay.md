@@ -1,6 +1,8 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first eight scenes have playable cuts.
+Wyatt approved Chapter 1 through [Cold Chain pass 12](cine-finish.md). All ten scenes are playable. Acting Manager includes separate transformation, loss and victory cuts. Use the [current staging](cine-finish-day.md) and [sound cue sheet](cine-finish-sound.md) alongside this screenplay. Earlier production notes include draft lines and camera directions.
+
+Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems).
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
@@ -64,7 +66,7 @@ Codex self-review used `node scripts/expression.mjs 8 --principle` at 1280×720 
 | 05 | Environment reflections, fog from 7 to 25 and steady alternatives. |
 | 06 | Minimum camera clearance 0.137 across 601 times. Six subtitles at three viewport sizes. |
 | 07 | Run `node scripts/check-opening-continuity.mjs --principle`. Match 1 reached the arena reveal. Full replay, three skips, simulated visibility change and graphics context loss restored the selection and preserved the save. |
-| 08 | Six temporary voices and a synthesized fanfare. Three 600-frame cuts. Review independent of the author and Wyatt’s approval remain open. |
+| 08 | Six temporary voices and a synthesized fanfare. Three 600-frame cuts. See the [recording sheet](produce-problems-audio.md) for the later voices and mix. |
 
 For Scene 8 use the fifth place from negative Z. The tray origin is (2.24, 0, 0). Dennis sits at local (0, 1.04, 0.47) with an initial lean of −0.16 radians. The spring starts to compress when Gary reaches x 0.27. The tray moves 0.04 before the check.
 
@@ -352,7 +354,7 @@ Run `node scripts/expression.mjs 8 --manager` and `node scripts/check-opening-co
 | 8 | Moved the first camera so the microphone no longer covers Gary. His extra eyebrow appears only for the twitch. |
 | 9 | Gary’s mood follows each loss cut and the demotion. |
 
-Claude self-review on a software renderer. Frame time on a real GPU, sound and Wyatt’s approval remain open.
+This earlier software rendering review did not measure GPU frame time or check sound. See [pass 12](cine-finish.md#integration-checks) for the approved version.
 
 ## Scene 10 · One Minute Late
 

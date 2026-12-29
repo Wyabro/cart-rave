@@ -11,7 +11,7 @@ All eight chunks completed December 28 on the copied profile. Checkmarks record 
 ### Recommended priorities
 
 1. Reproduce the podium-to-menu freeze (13) and wired DualSense rumble failure (01). Capture transition timing and recovery. Confirm vibration on hardware.
-2. Rework the tone shared by Gary, Earl and the cinematics (18, 23–25). Review one encounter and its lead-in together before extending changes. Preserve scene clarity and character improvements.
+2. Revisit Gary and Earl’s combat, danger and impact (18). Preserve the approved [pass 12 cinematics](cine-finish.md) as the reference for their lead-ins.
 3. Tune contested rings and chapter-specific balance (08–09, 12, 14–16). Test the fan zone and continuously moving checkout (17) separately to distinguish their effects.
 4. Prototype guided story training and review menu placement (02–03). Revisit fridge proportions, podium beams, crowd and splash (05, 11a, 20–21).
 
@@ -131,4 +131,4 @@ The candidate reduced targeting and credited knockouts against the driver, but t
 
 **24 · Cast.** Greg and Earl look better.
 
-**25 · Cinematic tone · Open.** Wyatt said the cinematics also have “paw patrol energy”. Review them alongside both boss fights (18). No individual sound or dialogue verdict.
+**25 · Cinematic tone · Approved after Playtest 3.** Wyatt said the cinematics also had “paw patrol energy” during this session. He later approved both chapters through [Cold Chain pass 12](cine-finish.md). The boss fight feedback in 18 remains open.

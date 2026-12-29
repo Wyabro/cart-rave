@@ -431,7 +431,7 @@ export function createMenuPlayEntry(deps) {
       const firstVisit = !match.retry && match.matchIndex != null
         ? chapterOf(match.chapter).scenes[match.matchIndex] : null;
       scene = showCupScene(match.boss ? chapterOf(match.chapter).intro : firstVisit ?? "travel", {
-        ...match, rank, hold: true, isArenaReady: () => arenaReady,
+        ...match, rank, hold: true, gameplay: true, isArenaReady: () => arenaReady,
       });
     }
     const url = new URL(window.location.href);
@@ -441,10 +441,16 @@ export function createMenuPlayEntry(deps) {
       gameMode: "solo",
       ...(match ? { levelId: match.levelId, commitMenuHidden: false } : {}),
       onArenaReady: !match ? ready : async report => {
+        // Prepare the solo carts under the film. The mode-entry overlay stays
+        // mounted until both finish, so whenModeEntryHidden still owns countdown.
+        if (getMenuVisible()) commitMenuHiddenForGame(true);
+        await ready(report);
         arenaReady = true;
         await scene;
-        if (getMenuVisible()) commitMenuHiddenForGame();
-        await ready(report);
+        if (!getMenuVisible()) {
+          startLevelMusic(getCurrentLevelId());
+          gameTeardownHooks.startArenaAmbience(getCurrentLevelId());
+        }
       },
     }).then(() => { if (match) void lowerCurtain(); }).catch((err) => {
       if (match) {
@@ -926,7 +932,7 @@ export function createMenuPlayEntry(deps) {
     }
   }
 
-  function commitMenuHiddenForGame() {
+  function commitMenuHiddenForGame(deferAudio = false) {
     window.CartRave?.stopAnimations?.();
     window.CartRave?.hide?.();
     setMenuVisible(false);
@@ -944,12 +950,12 @@ export function createMenuPlayEntry(deps) {
     }
     updateTouchControlsVisibility();
     AudioManager.stopMenuMusic();
-    if (!isTestDrive) {
+    if (!deferAudio && !isTestDrive) {
       startLevelMusic(getCurrentLevelId());
     }
     // * Arena atmosphere rides along in every mode (test drive included — it is the
     // * world's sound, not the match's). Unknown arenas (testArena) stay silent.
-    gameTeardownHooks.startArenaAmbience(getCurrentLevelId());
+    if (!deferAudio) gameTeardownHooks.startArenaAmbience(getCurrentLevelId());
     // * Mark solo/testdrive rooms as "engaged" so a mid-round refresh recovers to
     // * the menu instead of auto-restarting the room from the stale ?room= URL.
     // * (Quickplay refresh deliberately auto-rejoins — see initMenu.)

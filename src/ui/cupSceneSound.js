@@ -1,11 +1,15 @@
 // Reuse the running game context. Each cue starts on a shot boundary or its
 // dialogue mark. Closing the scene fades this mix without stopping the game.
+import { renderCupFoley } from "./cupFoley.js";
 import { Howler } from "howler";
 import { audioStore } from "../stores/audioStore.js";
 import { publicUrl } from "../utils/publicUrl.js";
 
-// Two reusable cues for Chapter 2. A scene names one and where it starts.
-const NIGHT_SCORES={night:"sounds/cup/UB02-night.opus",brown:"sounds/cup/UB02-brown.opus",code:"sounds/cup/UB02-code.opus"};
+// Threat stems have speech-keyed ducking printed against the production shot clock.
+const threatCut = id => id === "lockdown" || id === "codeBrown";
+
+// A lift ride crosses from warm compressor resonance to exposed roof wind.
+const NIGHT_SCORES={night:"sounds/cup/UB02-roof.opus",brown:"sounds/cup/UB02-pressure.opus"};
 
 // Chapter 1 shot flags name scene-length effects beds. Travel and the opening
 // use different flags, and an individual manager cut keeps its source marks.
@@ -38,15 +42,17 @@ export async function prepareCupVoices(shots, signal) {
     const bytes = await response.arrayBuffer();
     if (!signal.aborted) return ctx.decodeAudioData(bytes);
   }
-  const fanfare=shots[0]?.principle||shots[0]?.dennis;
+
   const patrol=shots[0]?.zeroTolerance;
-  const night=NIGHT_SCORES[shots[0]?.music?.[0]];
+  const threat = threatCut(shots[0]?.night) && shots[0].night;
+  const night = threat ? "sounds/cup/" + threat + "-tension.opus" : NIGHT_SCORES[shots[0]?.music?.[0]];
   const lift=shots[0]?.timeline?.destination==="rooftop";
   const opening=shots[0]?.opening;
+  const dock=!patrol && !shots[0]?.night && !lift && ["boarding","arrival"].includes(shots[0]?.id);
   const roof = patrol ? "zeroTolerance" : shots[0]?.night;
   const effects = roof ? "UB-" + roof : opening ? "orientation" : lift ? "lift" : EFFECT_SCENES.find(scene => shots[0]?.[scene]);
-  const score = night || (lift ? "sounds/cup/PP06-ascent.opus" : patrol ? "sounds/cup/UB01-patrol.opus"
-    : fanfare ? "sounds/cup/PP03-fanfare.opus" : opening ? "sounds/cup/orientation-score.opus" : null);
+  const score = night || (lift ? "sounds/cup/PP-lift.opus" : patrol ? NIGHT_SCORES.night
+    : shots[0]?.manager ? "sounds/cup/PP-cooling.opus" : effects || dock ? "sounds/cup/PP-room.opus" : null);
   async function stem(path, field, applies) {
     if (!path) return;
     try {
@@ -56,10 +62,25 @@ export async function prepareCupVoices(shots, signal) {
       if (!signal.aborted) console.warn("[Shift Cups] Missing " + path, error);
     }
   }
-  const stems = [stem(score, "score", shot => lift || night || shot.zeroTolerance || shot.principle
-    || (shot.dennis && shot.startSec<9) || shot.tape != null || (opening && shot.id === "confirmed"))];
-  if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
+  // Keep the silence at the bite and the room change at the tape splice.
+  const stems = [stem(score, "score", shot => opening ? shot.tape != null || shot.id==="confirmed"
+    : shot.dennis ? shot.startSec<9 : true)];
+  if (threat) {
+    stems.push(stem("sounds/cup/" + threat + "-steel.opus", "foley", () => true));
+    stems.push(stem("sounds/cup/roof-tail.opus", "roofTail", () => true));
+  } else if (effects) stems.push(stem("sounds/cup/" + effects + "-effects.opus", "foley", () => true));
   if (opening) stems.push(stem("sounds/cup/orientation-hall.opus", "hall", shot => shot.id === "confirmed"));
+  if (!threat && (effects || dock) && !opening) {
+    const tail = lift || roof ? "UB-release" : "PP-release";
+    stems.push(stem("sounds/cup/" + tail + ".opus", "roomTail", () => true));
+  }
+  if(dock){
+    let mark=0;
+    for(const shot of shots){
+      shot.roomMark=mark;
+      mark+=shot.duration;
+    }
+  }
   const voices = shots.map(async shot => {
     if (!shot.line) return;
     try {
@@ -87,7 +108,26 @@ export function createCupSceneSound() {
   mix.connect(Howler.masterGain ?? ctx.destination);
   const groups = { voice: ctx.createGain(), music: ctx.createGain(), sfx: ctx.createGain() };
   for (const group of Object.values(groups)) group.connect(mix);
+  // A short scattering tail from the SFX bus only. Keep it inaudible during
+  // the film and open it only on a natural exit into a ready playable arena.
+  const tail = ctx.createDelay ? ctx.createGain() : null;
+  const taps = [];
+  if (tail) {
+    tail.gain.value = 0;
+    tail.connect(Howler.masterGain ?? ctx.destination);
+    for (const seconds of [.091, .173, .291, .391]) {
+      const tap = ctx.createDelay(.4);
+      tap.delayTime.value = seconds;
+      groups.sfx.connect(tap);
+      tap.connect(tail);
+      taps.push(tap);
+    }
+  }
+  let exitTail, bridge;
+  let stopped = false;
   function volumes({ isMuted, voiceVolume, musicVolume, sfxVolume }) {
+    if (bridge) bridge.gain.setTargetAtTime(isMuted ? 0 : sfxVolume, ctx.currentTime, .008);
+    if (stopped && tail && (isMuted || !sfxVolume)) tail.disconnect();
     for (const [bus, level] of [[groups.voice, voiceVolume], [groups.sfx, sfxVolume], [groups.music, musicVolume]]) {
       bus.gain.setTargetAtTime(isMuted ? 0 : level, ctx.currentTime, .008);
     }
@@ -103,16 +143,16 @@ export function createCupSceneSound() {
     active.add(source);
     source.start(at, offset);
   }
-  function note(hz, duration, level, delay = 0, endHz = hz, music = false) {
+  function note(hz, duration, level, delay = 0, endHz = hz) {
     const start = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
-    osc.type = music ? "triangle" : "sine";
+    osc.type = "sine";
     osc.frequency.setValueAtTime(hz, start);
     osc.frequency.exponentialRampToValueAtTime(endHz, start + duration);
     const envelope = ctx.createGain();
-    envelope.connect(music ? groups.music : groups.sfx);
+    envelope.connect(groups.sfx);
     envelope.gain.setValueAtTime(.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(level, start + Math.min(duration * .12, music ? .12 : .006));
+    envelope.gain.exponentialRampToValueAtTime(level, start + Math.min(duration * .12, .006));
     envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
     play(osc, envelope, start);
     osc.stop(start + duration + .01);
@@ -124,7 +164,7 @@ export function createCupSceneSound() {
       const picture = shot?.pictureDuration ?? shot?.duration;
       // The previous picture can hold for a longer take. Seek each cut from
       // its own mark, including a resume in the middle of a recorded effect.
-      const mark = shot?.timeline?.replay ? 24.9 : shot?.startSec;
+      const mark = shot?.timeline?.replay ? 24.9 : shot?.startSec ?? shot?.roomMark;
       const segment = (buffer, bus, origin, delay = 0) => {
         const start = Math.max(offset, delay);
         const from = origin + start - delay;
@@ -143,14 +183,43 @@ export function createCupSceneSound() {
         play(source, gain, at, from);
         source.stop(at + length);
       };
+      if (threatCut(shot?.night)) {
+        exitTail = shot.roofTail;
+        segment(shot.foley, groups.sfx, mark);
+        segment(shot.score, groups.music, mark);
+        return;
+      }
+      exitTail = shot?.roomTail;
+      const layers = renderCupFoley(shot, ctx.sampleRate);
+      if (layers && offset < layers[0].length / ctx.sampleRate) {
+        const detail = ctx.createBuffer(2, layers[0].length, ctx.sampleRate);
+        for (let i = 0; i < 2; i++) detail.getChannelData(i).set(layers[i]);
+        segment(detail, groups.sfx, 0);
+      }
       if (shot?.foley) segment(shot.foley, groups.sfx, mark);
+      if (shot?.score) {
+        // Duck against the decoded take, including a mid-word resume. Leave
+        // the prop track clear of this automation and let quiet cuts breathe.
+        const origin = shot.opening ? shot.tape ?? 27 : (shot.music?.[1] ?? 0) + mark;
+        const bus=ctx.createGain();
+        bus.connect(groups.music);
+        const level = shot.quiet ? .18 : shot.dennis && id==="manager" ? .45 : 1;
+        const now=ctx.currentTime;
+        bus.gain.setValueAtTime(level,now);
+        if(shot.voice){
+          const start=now+shot.at-offset;
+          const end=start+shot.voice.duration;
+          if(end>now){
+            bus.gain.setValueAtTime(level,Math.max(now,start-.12));
+            bus.gain.linearRampToValueAtTime(.26*level,Math.max(now,start));
+            bus.gain.setValueAtTime(.26*level,end);
+            bus.gain.linearRampToValueAtTime(level,end+.24);
+          }
+        }
+        segment(shot.score,bus,origin);
+      }
       if (shot?.opening) {
-        if (shot.score) segment(shot.score, groups.music, shot.tape ?? 27);
         if (shot.hall) segment(shot.hall, groups.voice, 0, 1.65);
-        // Retain the brochure motif and the store's electronic signals.
-        if (id === "brochure") [440,523,494,330].forEach((hz,i) => {
-          if (i*.68 + .1 > offset) note(hz,2.5,.032,Math.max(0,i*.68-offset),hz,true);
-        });
         if (id === "transfer") for (let i=0;i<6;i++) {
           if (.22+i >= offset) note(935,.25,.04,.22+i-offset);
         }
@@ -160,24 +229,10 @@ export function createCupSceneSound() {
         }
         return;
       }
-      const musicAt = shot?.night && shot.music ? shot.music[1] + mark : mark;
-      if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
-        const source = ctx.createBufferSource();
-        source.buffer = shot.score;
-        let bus=groups.music;
-        const duck=shot.dennis&&id==="manager"?.36:shot.quiet?.14:1;
-        if(duck<1){
-          bus=ctx.createGain();
-          bus.gain.value=duck;
-          bus.connect(groups.music);
-        }
-        play(source, bus, ctx.currentTime, musicAt + offset);
-        source.stop(ctx.currentTime + picture - offset);
-      }
       const tone = (at, hz, duration, level, end = hz) => {
-        if (at >= offset) note(hz, duration, level, at - offset, end);
+        if (at >= offset) note(hz, duration, level*.52, at - offset, end);
       };
-      // Electronic signals and music still play alongside the recordings.
+      // Preserve the store signals, but soften the electronic edge.
       // Use the old synthesized physical effects only when the track is unavailable.
       const fx = shot?.foley ? () => {} : tone;
       // Seed each transient separately for repeatable seeks and offline mixes.
@@ -285,21 +340,6 @@ export function createCupSceneSound() {
           fx(1.45,181,.31,.138,46);scrape(1.45,.17,.113,.72);
         }
         if(id==="classified"){
-          // Open vowel chord swells under the printer. Cut it at the badge release.
-          const stop=3.76;
-          if(offset<stop-.025)for(const hz of [146.83,220,293.66,349.23,440,587.33]){
-            const source=ctx.createOscillator(),gain=ctx.createGain();
-            const start=ctx.currentTime,end=start+stop-offset;
-            source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(8),
-              new Float32Array([0,1,.49,.68,.23,.081,.124,.044])));
-            source.frequency.value=hz;
-            source.detune.setValueAtTime(-7+hz%9,start);
-            source.detune.linearRampToValueAtTime(5-hz%7,end);
-            gain.gain.setValueAtTime(.006+.046*offset/stop,start);
-            gain.gain.linearRampToValueAtTime(.052,end-.022);
-            gain.gain.linearRampToValueAtTime(0,end);
-            gain.connect(groups.music);play(source,gain,start);source.stop(end);
-          }
           scrape(.13,1.47,.137,.74);
           for(let i=0;i<19;i++)fx(.16+i*.076,298,.052,.027,206);
           tone(1.61,671,.16,.064,507);
@@ -336,7 +376,6 @@ export function createCupSceneSound() {
           scrape(3.5,.91,.19,.88);fx(3.58,196,.55,.069,437);
         }
         if(id==="tuesday"){
-          if(offset<1.44)for(const hz of [65,98,131,196,261])note(hz,1.44-offset,.078,0,hz,true);
           fx(0,95,.67,.175,33);
         }
         return;
@@ -405,7 +444,6 @@ export function createCupSceneSound() {
         }
         if(id==="recognition"){fx(.02,195,.13,.072,305);scrape(.44,1.08,.16,.89);}
         if(id==="portrait"){
-          for(const [i,hz] of [392,494,587,784].entries())if(.22+i*.18>=offset)note(hz,1.24,.042,.22+i*.18-offset,hz,true);
           scrape(.64,1.13,.105,.96);
         }
         return;
@@ -422,7 +460,6 @@ export function createCupSceneSound() {
         return;
       }
       if (shot?.expression) {
-        if (id === "argument" && !offset) note(330,1.2,.034,0,327,true);
         if (shot.foley) return;
         // The refrigerator runs through the silent welcome. Resume at the same phase.
         const hum=ctx.createBufferSource();
@@ -488,11 +525,40 @@ export function createCupSceneSound() {
       source.buffer = buffer;
       play(source, groups.voice, ctx.currentTime, offset);
     },
-    stop() {
-      unsubscribe();
-      mix.gain.setTargetAtTime(0, ctx.currentTime, .014);
-      for (const source of active) source.stop(ctx.currentTime + .07);
-      setTimeout(() => mix.disconnect(), 100);
+    stop(handoff = false) {
+      if (stopped) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      const { isMuted, sfxVolume } = audioStore.getState();
+      // Only a natural live transition carries the room tone into the arena.
+      const carry = handoff && !isMuted && sfxVolume > 0 && ctx.state === "running";
+      const decay = carry && !exitTail && tail;
+      if (carry && exitTail) {
+        const source = ctx.createBufferSource();
+        source.buffer = exitTail;
+        bridge = ctx.createGain();
+        bridge.gain.value = sfxVolume;
+        source.connect(bridge);
+        bridge.connect(Howler.masterGain ?? ctx.destination);
+        source.onended = () => {
+          bridge.disconnect();
+          unsubscribe();
+        };
+        source.start(now);
+      }
+      if (decay) {
+        tail.gain.setValueAtTime(0, now);
+        tail.gain.linearRampToValueAtTime(.115, now + .008);
+        tail.gain.exponentialRampToValueAtTime(.0001, now + .4);
+      } else if (!bridge) unsubscribe();
+      mix.gain.setTargetAtTime(0, now, .014);
+      for (const source of active) source.stop(now + .07);
+      setTimeout(() => {
+        if (decay) unsubscribe();
+        mix.disconnect();
+        tail?.disconnect();
+        for (const tap of taps) tap.disconnect();
+      }, decay ? 425 : 100);
     },
   };
 }

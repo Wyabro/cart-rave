@@ -91,8 +91,8 @@ export function directDennis(steady=false){
     if(t>=18.78)camera=[-2.13,1.63,1.89,-2,1.49,.37,27];
     if(t>=19.51)camera=[-2,1.08,2.48-.15*c.windup,-2,.657,.93,39];
     if(t>=21.36)camera=[-2.72,1.61,2.18,-1.24,1.18,3.63,41];
-    if(!steady&&t>=10.35&&t<13)camera=creep(camera,(t-10.35)/2.4,.1);
-    if(!steady&&t>=15.62&&t<18)camera=creep(camera,(t-15.62)/2.38);
+    if(!steady&&t>=10.35&&t<13)camera=creep(camera,(t-10.35)/1.62,.087);
+    if(!steady&&t>=15.62&&t<18)camera=creep(camera,(t-15.62)/1.57);
     if(t>=22.45)camera=[-2.15,1.22,2.53-(steady?0:c.hero*.24),-2,1.16,.1,43];
     return {...pose,t,id:beat.id,elapsed:t-beat.startSec,camera,z,light:0,sip:0};
   }

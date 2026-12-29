@@ -14,79 +14,65 @@ import { createFinish } from "./opening-finish.js";
 import { cast } from "./opening-actor.js";
 import { createOpeningDecision } from "./opening-decision.js";
 
-function tapePlayer(canvas,{reducedMotion,flashes,lines}){
-  const panel=document.createElement("div");
-  panel.className="cs-tape";
-  panel.hidden=true;
-  panel.setAttribute("aria-hidden","true");
-  const video=document.createElement("video"), card=document.createElement("img");
+// The decoder is never composited over the room. Both playback and the
+// frame exporter feed the same curved screen and use the scene audio bus.
+function tapePlayer(canvas,{reducedMotion,flashes}){
+  const video=document.createElement("video");
+  video.hidden=true;
   video.muted=true;
   video.playsInline=true;
   video.preload="auto";
   if(!reducedMotion)video.src=publicUrl(flashes?"cinematics/orientation.mp4":"cinematics/orientation-stable.mp4");
-  card.alt="";
-  panel.append(card,video);
-  canvas.after(panel);
-  let current="",requested=false,width=0,height=0;
-  function fit(){
-    const dialog=panel.parentElement;
-    if(width===dialog.clientWidth&&height===dialog.clientHeight)return;
-    width=dialog.clientWidth;height=dialog.clientHeight;
-    const skip=dialog.querySelector("button").getBoundingClientRect();
-    // Measure a hidden copy. Never announce a future line through the live region.
-    const measure=/** @type {HTMLElement} */(dialog.querySelector(".cs-words").cloneNode(true));
-    measure.removeAttribute("role");
-    measure.setAttribute("aria-hidden","true");
-    measure.style.visibility="hidden";
-    dialog.append(measure);
-    measure.querySelector("b").textContent="NARRATOR";
-    const bottom=Math.min(...lines.map(line=>{
-      measure.querySelector("span").textContent=line;
-      return measure.getBoundingClientRect().top;
-    }));
-    measure.remove();
-    const h=Math.min(bottom-8,width*.75);
-    const top=skip.left<(width+h*4/3)/2?skip.bottom+4:0;
-    const size=Math.min(h,bottom-top-8);
-    for(const element of [card,video])Object.assign(element.style,{
-      width:size*4/3+"px",height:size+"px",top:(top+bottom-8-size)/2+"px",left:(width-size*4/3)/2+"px"
-    });
+  canvas.after(video);
+  function material(map){
+    map.colorSpace=T.SRGBColorSpace;
+    return new T.MeshBasicMaterial({map,toneMapped:false,fog:false});
   }
+  const live=reducedMotion?null:material(new T.VideoTexture(video));
+  const stills=new Map(),loader=new T.TextureLoader();
+  let closed=false,requested=false;
+  const ready=Promise.all(["orientation","family","transfer","portrait","team","offer"].map(async id=>{
+    const map=await loader.loadAsync(publicUrl("cinematics/"+id+".webp")).catch(()=>null);
+    if(!map)return;
+    if(closed)map.dispose();
+    else stills.set(id,material(map));
+  }));
   function pause(hidden){
     if(hidden){video.pause();requested=false;}
   }
+  function picture(shot,t,recorded=false){
+    if(shot.tape==null){
+      if(requested)pause(true);
+      return null;
+    }
+    const still=stills.get(shot.id==="offer"&&t<77/24?"team":shot.id);
+    if(!live||video.error||video.readyState<1)return still;
+    if(recorded){
+      live.map.needsUpdate=true;
+      return live;
+    }
+    const hold=t>=shot.pictureDuration;
+    const position=shot.tape+Math.min(t,shot.pictureDuration-1/24);
+    if(hold)pause(true);
+    if(!video.seeking&&Math.abs(video.currentTime-position)>(hold?.02:.15))video.currentTime=position;
+    if(!requested&&!hold){
+      requested=true;
+      video.play().catch(()=>{requested=false});
+    }
+    return (!hold&&video.paused)||video.seeking||video.readyState<2?still:live;
+  }
   return {
-    pause,
-    render(shot,t){
-      if(shot.tape==null){
-        if(!panel.hidden){pause(true);panel.hidden=true;}
-        return false;
-      }
-      const still=shot.id==="offer"&&t<77/24?"team":shot.id;
-      if(current!==still){
-        current=still;
-        card.src=publicUrl("cinematics/"+current+".webp");
-        panel.hidden=false;
-      }
-      fit();
-      const hold=t>=shot.pictureDuration;
-      const position=shot.tape+Math.min(t,shot.pictureDuration-1/24);
-      if(!reducedMotion&&!video.error&&video.readyState>=1){
-        if(hold)pause(true);
-        if(!video.seeking&&Math.abs(video.currentTime-position)>(hold ? .02 : .15))video.currentTime=position;
-        if(!requested&&!hold){
-          requested=true;
-          video.play().catch(()=>{requested=false});
-        }
-      }
-      video.hidden=(!hold&&video.paused)||video.seeking||video.readyState<2||!!video.error;
-      return true;
-    },
+    ready,pause,picture,
     dispose(){
+      closed=true;
       pause(true);
+      for(const m of [...stills.values(),live]){
+        m?.map.dispose();
+        m?.dispose();
+      }
       video.removeAttribute("src");
       if(!reducedMotion)video.load();
-      panel.remove();
+      video.remove();
     }
   };
 }
@@ -95,14 +81,15 @@ export function createOpeningStage(canvas,context){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const world=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.04,60);
   const lens=createLens(renderer,"opening");
-  const lighting=createLighting(),geometry=new T.BoxGeometry();
+  const lighting=createLighting();
   const finish=createFinish(720,{reducedMotion:context.reducedMotion,impactFlashesEnabled:context.flashes});
   const tape=tapePlayer(canvas,context);
   const controller=new AbortController();
   let actor,surfaces,decision,closed=false;
   const ready=Promise.all([
+    tape.ready,
     cast(loadPlayerCustomization(),true,true,controller.signal).then(a=>{if(closed)a.dispose();else actor=a;}),
-    createSurfaces(cupPlayerName(),true).then(m=>{if(closed)m.dispose();else surfaces=m;})
+    createSurfaces(cupPlayerName(),true,null,context.equipmentPass).then(m=>{if(closed)m.dispose();else surfaces=m;})
   ]).then(()=>{
     if(!closed)decision=createOpeningDecision(actor.mesh,surfaces.screen,context.reducedMotion);
   });
@@ -111,14 +98,18 @@ export function createOpeningStage(canvas,context){
     node.position.fromArray(at);node.rotation.y=yaw;parent.add(node);
     return node;
   }
-  function tube(parent,at,size){
-    const mesh=new T.Mesh(geometry,null);
-    mesh.position.fromArray(at);mesh.scale.fromArray(size);parent.add(mesh);
-    return mesh;
-  }
-  function renderAt(t){
-    const s=sampleMotion(t);
-    frameOpening(s,context.steady||context.reducedMotion);
+  function renderAt(t,image=null){
+    const playing=(t>=15&&t<35)||(t>=55&&t<62);
+    // Use the physical staff set on both sides of the interruption. The
+    // printed performance review remains in the printer when the tape resumes.
+    const s={...sampleMotion(playing?(t<35?14.99:54.99):t),screenImage:image};
+    const steady=context.steady||context.reducedMotion;
+    if(playing){
+      const settle=steady?1:T.MathUtils.smoothstep(t,t<35?15:55,t<35?16.7:56);
+      s.eye=[-1.16-.39*settle,3.45+.18*settle,2.53-.47*settle];
+      s.target=[-1.59,3.52,-2.35];
+      s.fov=37;
+    }else frameOpening(s,steady);
     const scale=Math.min(window.devicePixelRatio,1920/Math.max(1,canvas.clientWidth),1080/Math.max(1,canvas.clientHeight));
     const w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
@@ -136,9 +127,9 @@ export function createOpeningStage(canvas,context){
       lighting.ground(parent,p,k,"press" in s?s.press:0);
       actor.place(parent,p,yaw,k,s,false);
     });
-    lighting.apply(world,s,renderer,tube,glint);
+    lighting.apply(world,s,renderer,null,glint);
     finish.prepare(world,s,renderer);
-    lens.draw(world,camera,s,viewport);
+    lens.draw(world,camera,{...s,still:!!context.reducedMotion,calm:context.reducedMotion||context.flashes===false},viewport);
   }
   return {
     ready,pause:tape.pause,renderAt,
@@ -150,10 +141,9 @@ export function createOpeningStage(canvas,context){
         await new Promise(done=>setTimeout(done));
       }
     },
-    render(shot,elapsed){
-      if(tape.render(shot,elapsed))return;
+    render(shot,elapsed,dt=0,recorded=false){
       const frame=openingFrame(shot.id,elapsed,context);
-      if(frame)renderAt(frame.t);
+      if(frame)renderAt(frame.t,tape.picture(shot,elapsed,recorded));
     },
     dispose(){
       if(closed)return;
@@ -161,7 +151,7 @@ export function createOpeningStage(canvas,context){
       controller.abort();
       decision?.dispose();
       lens.dispose();tape.dispose();world.clear();actor?.dispose();surfaces?.dispose();
-      finish.dispose();lighting.dispose();geometry.dispose();
+      finish.dispose();lighting.dispose();
       renderer.dispose();renderer.forceContextLoss();
     }
   };

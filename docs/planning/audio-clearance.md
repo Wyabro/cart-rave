@@ -2,6 +2,10 @@
 
 **Before sharing a build**, match the three original samples below to purchase or download records. Check their use inside mixed effects too. Resolve the remaining source gaps and the temporary voices with Wyatt. Keep receipts and account details private.
 
+## Current local build
+
+[Cold Chain pass 12](cine-finish-sound.md) adds seven generated room, pressure and release files from [campaign-air.mjs](../../scripts/cine/campaign-air.mjs) and five tension, steel and alarm files from [threat-audio.mjs](../../scripts/cine/threat-audio.mjs). The [media inventory](store-media.md#current-media-inventory) covers the new sources. The earlier package below predates these files and the retirement of `drift-caster.wav`. Eight [temporary Chapter 2 lines](unauthorized-break-screenplay.md#audio-status) remain.
+
 ## Windows package
 
 Codex checked local build `f69c3eb6 / Cq7G6VAP` on December 27. The archive contains **262 standalone audio files**. All 260 Opus files under `public/sounds/` and both drift WAVs shipped. Both orientation MP4s have video only. The [notice check](../../scripts/check-desktop-notices.mjs) matched the ZIP and 393 media files against the [source hashes](store-media.sha256). This establishes file identity. It cannot verify permissions or identify every sample inside a mix.

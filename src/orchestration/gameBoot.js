@@ -1703,7 +1703,7 @@ export function bootGameSystems(ctx) {
     Input.setTouchControlsVisible(false);
     stopAllChargeSfx();
     try {
-      await showCupScene(chapterOf(match.chapter).transform, { ...match, phase: 3, hold: true });
+      await showCupScene(chapterOf(match.chapter).transform, { ...match, phase: 3, hold: true, gameplay: true });
       // Show the arena again before the carts move.
       await lowerCurtain();
     } finally {

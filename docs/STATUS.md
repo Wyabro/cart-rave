@@ -23,7 +23,9 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**PT2-FIX** Stabilize the combined Windows build after the campaign menu, fridge and cargo changes.
+**PT3** Stabilize Part-Time balance and match transitions after Cold Chain pass 12.
+
+Wyatt approved the [campaign cinematics](planning/cine-finish.md) for both chapters. [Playtest 3](planning/playtest-03.md#closeout) closed on a copied save. Boss combat remains open.
 
 ### Browser stabilization history
 
@@ -128,7 +130,8 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Run the [short Part-Time check](../PLAYTEST.md). Keep Earl parked at Phase 2.
+1. Retest Part-Time Chapter 1 Match 3 and Chapter 2 Matches 3 and 5 on a copy. Preserve the original Earl checkpoint.
+2. Check moving checkout and fan pressure separately. See [follow-ups](planning/playtest-03.md#part-time-balance-follow-up) and [owners](../TASKS.md#next).
 
 ## Open issues (top)
 
@@ -184,6 +187,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-28 (**CINE-INTEGRATE**) — Wyatt approved both chapters through pass 12 at `50b4fc35`. [Local integration checks](planning/cine-finish.md#integration-checks) include PW-NIGHT-2 cancellation and live Solo entry.
 
 2026-12-27 (**PLAYTEST-02**) — [Guided pass closed](planning/playtest-02.md#closeout) on `bc860199 / CjGxyrJN`. Private testing still needs hardware checks and Wyatt’s approval.
 

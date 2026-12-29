@@ -1,5 +1,7 @@
 # Cart Clash · Eight passes with one final review
 
+Wyatt approved both chapters through [Cold Chain pass 12](../planning/cine-finish.md). Use that cut and its [sound cue sheet](../planning/cine-finish-sound.md) as the reference for revisions. The eight production steps below apply to each revision.
+
 **Start a new chat with this request.**
 
 > Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Reuse finished game assets and source missing props from NVIDIA SimReady when they fit. Check every sign and close-up prop at full size. Complete all eight passes and show me the final cut.
@@ -23,6 +25,23 @@ Use [createLens](../../src/levels/cinematicLens.js) for every in-engine cinemati
 Use One Minute Late as the reference. Stage reflections with the existing room lighting. Time subtle camera moves and changes in light to story beats. Keep the steady and reduced-motion framing stable. Check wide shots, printed text, faces and reflective props after grading. Keep recorded inserts, captions and UI separate from the lens.
 
 Keep one current cut per scene and retain required story outcomes and accessibility exports. Remove superseded runtime paths and obsolete review renders after checking callers. Do not add a standard variant or comparison unless requested.
+
+## Cold Chain Protocol across the eight passes
+
+Play the threat straight. Let the audience discover that the officer enforcing the lockdown is trapped on the wrong side. Preserve the approved script, performance timing, accessibility options and game transitions. The [Lockdown review](lockdown-review.md) covers the study at 628a65a6. This guide governs production, including when using the individual pass checklist.
+
+| Pass | Direction and acceptance check |
+|---|---|
+| 01 | Identify what changes hands or blocks escape. Draw the line of action and the final playable direction. Stage evidence, witness and authority at different depths. |
+| 02 | Read the consequence with sound off. Lead with a caster turn, brake, then let the basket settle. Keep wheels planted unless the script supplies force. Replace elastic emphasis with stillness. |
+| 03 | Identify the fixture casting each pool of light. Start night tests at 6–8 times as much key as fill. Check dark paint, glasses and paper against the background before reducing fill. Keep daylight distinct. |
+| 04 | Use the current campaign rigs, satin mouth hardware and restrained speech. Keep identifying props, customization and Dennis’s sticker. Read the prop in its closest shot. |
+| 05 | Use the shared lens below. Preserve shadow detail and isolate bright reflections. The prototype’s night exposure and flare threshold are local references. Avoid a second renderer or clock. |
+| 06 | Test low 48–58 degree wides against 22–26 degree singles. Hold reactions 2.5–3.5 seconds where timing allows. Use 0.4–0.9 second inserts for mechanisms. Carry dialogue across a cut when it helps. Compose for 2.39:1 only where faces, evidence and captions survive. Preserve the full image on narrow screens. |
+| 07 | Seek across each cut and check the same physical state. Test steady, reduced and flashes-off separately. A breaker must read by position or sustained light even with flashes disabled. |
+| 08 | Prefer 48 kHz stereo. Let machinery fall quiet before the reveal. Give steel impacts a midrange contact sound audible on small speakers. Check the first controllable frame and audio cleanup on skip. Retract scope only over a ready playable view. Never start gameplay from the replay shelf. |
+
+Use the existing pass evidence and final deliveries below. Record exceptions by shot. Keep the original printer insert, recorded voices and progression intact.
 
 ## Direction
 
@@ -85,9 +104,9 @@ Scenes 2–10 share [one acting layer](../../src/ui/cupActing.js).
 
 1. **Set the face per beat.** Add `[second, face, blend]` rows to `moods`. Start a reaction just after its cause. Finish each blend before the next row. Speech opens the mouth from the current face.
 2. **Leave the suspension to `bakeWeight`.** It reads the cart path once and adds the braking dip, the lean and the settle. Do not key those by hand. Reduced motion turns it off.
-3. **Use `creep` on one reaction per scene.** It moves the camera up to 10% closer. Steady camera holds the first frame.
+3. **Reserve `creep` for a motivated reaction.** It moves the camera up to 10% closer. Steady camera holds the first frame.
 4. **Keep focus shallow and quiet.** Set the blur radius between 4 and 6 in [`focusMark`](../../src/levels/cinematicLens.js). Faces and signs stay sharp.
-5. **Use the shared moves for physical gags.** Chapter 2 lists hops, flinches, glances and bumps per actor in `moves`. They live in [`cartMoves.js`](../../src/ui/cartMoves.js), and reduced motion keeps only the turns.
+5. **Use the shared moves for physical gags.** Use planted reactions for emphasis. Reserve actual lift for scripted contact. Chapter 2 lists physical cues per actor in `moves`. They live in [`cartMoves.js`](../../src/ui/cartMoves.js), and reduced motion keeps only the turns.
 6. **Write new scenes in beats.** [`layoutBeats`](../../src/ui/sceneBeats.js) takes each beat's line, take length, hold and reactions, all timed from the start of that beat or from the end of its line. A longer take or pause pushes the rest of the scene along. The Chapter 2 binder scene is the first one written this way.
 
 ## Eight passes

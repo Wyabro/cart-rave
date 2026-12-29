@@ -239,7 +239,8 @@ export function managerProps(kit,objects,context){
           world.fog.color.setHex(0x132343);
           world.fog.near=3;world.fog.far=12.5;
         }
-        amber.intensity=cold.visible?.48:0;
+        // Bring the work beacon up with the compressor and keep it lit on retry.
+        amber.intensity=cold.visible?(s.id==="refrigeration"?chiller:1)*.68:0;
       }
       const first=Math.min(1,s.mark/.4),secondStroke=Math.max(0,(s.mark-.4)/.6);
       const retract=T.MathUtils.smoothstep(s.elapsed,1.15,1.35);
