@@ -139,6 +139,41 @@ describe("Chapter 1 WebGL context loss on dispose (M7)", () => {
   });
 });
 
+describe("One Minute Late loading", () => {
+  it.each(["skip", "deadline"])("stops before the first hidden draw on %s during shader compilation", async reason => {
+    const view = createLate(document.createElement("canvas"));
+    const renderer = renderers.at(-1);
+    const controller = new AbortController();
+    const sample = vi.fn(() => 0);
+    const shot = { get startSec() { return sample(); }, duration: 1 };
+    await view.ready;
+    let complete;
+    renderer.compileAsync.mockReturnValue(new Promise(resolve => { complete = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const warm = view.warm([shot], controller.signal, performance.now() + 30);
+      expect(renderer.compileAsync).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ environment: expect.any(T.Texture) }), expect.any(T.PerspectiveCamera)
+      );
+      expect(sample).not.toHaveBeenCalled();
+      if (reason === "skip") {
+        controller.abort();
+        complete();
+      } else {
+        await vi.advanceTimersByTimeAsync(30);
+      }
+      await warm;
+      complete();
+      await Promise.resolve();
+      expect(sample).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+});
+
 describe("Opening asset cleanup on failure/abort (S20 & N11)", () => {
   it("disposes already-allocated surfaces and textures when a .webp load fails", async () => {
     const loadedTex = new T.Texture();

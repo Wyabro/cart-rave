@@ -174,10 +174,9 @@ export function createLate(canvas,context={},pass=8){
     color:0x75dfff,roughness:.12,metalness:.37,transparent:true,opacity:.16,depthWrite:false
   })));
   poster.parent.add(glass);glass.position.set(0,1.53,.627);
-  let env;
   if(pass>=5){
     const studio=new RoomEnvironment(),generator=new T.PMREMGenerator(renderer);
-    env=own(generator.fromScene(studio,.05)).texture;studio.dispose();generator.dispose();
+    world.environment=own(generator.fromScene(studio,.05)).texture;studio.dispose();generator.dispose();
     world.environmentIntensity=.15;
   }
   const key=new T.PointLight(0xffc786,0,5);
@@ -188,7 +187,6 @@ export function createLate(canvas,context={},pass=8){
   function renderAt(t){
     const s=motion.renderAt(t);
     glass.visible=pass>=5;
-    world.environment=env??null;
     const [x,z,yaw]=path(s).kevin;
     base.position.set(x,0,z);base.rotation.y=yaw;
     body.rotation.x=-(weight?.("kevin",s.t)[0]??0)-.043*s.settle;
@@ -247,6 +245,17 @@ export function createLate(canvas,context={},pass=8){
   // spending the rest of the shared loading budget on animated details.
   async function warm(shots,signal,deadline=Infinity){
     const until=Math.min(deadline,performance.now()+6000);
+    if(!shots.length||signal?.aborted||performance.now()>=until)return;
+    // The first three cameras reveal different parts of the room. Submit
+    // their shaders together so the main thread can still receive Skip.
+    let timer;
+    try{
+      const compiled=await Promise.race([
+        renderer.compileAsync(world,camera).then(()=>true),
+        new Promise(done=>{timer=setTimeout(()=>done(false),Math.max(0,until-performance.now()));})
+      ]);
+      if(!compiled)return;
+    }finally{clearTimeout(timer);}
     for(const part of [0,.5,.98])for(const shot of shots){
       if(signal?.aborted||performance.now()>=until)return;
       renderAt(shot.startSec+shot.duration*part);
