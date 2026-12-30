@@ -242,6 +242,7 @@ async function start() {
     if (isMuted) sounds.forEach(sound => sound.pause());
   });
   const touch = isTouchDevice();
+  document.documentElement.classList.toggle("is-touch", touch);
   if (touch) {
     setInputMode("touch");
     setupTouchControls({ onHop: requestHop });

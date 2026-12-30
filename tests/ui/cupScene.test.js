@@ -440,6 +440,34 @@ it("stops an existing sound mix before creating a replacement on visible visibil
   }
 });
 
+it("re-cues dock travel room tone after tab hide and restore (U3)", async () => {
+  const first = { voice: vi.fn(), cue: vi.fn(), stop: vi.fn() };
+  const second = { voice: vi.fn(), cue: vi.fn(), stop: vi.fn() };
+  createCupSceneSound.mockReset().mockReturnValueOnce(first).mockReturnValueOnce(second);
+  const done = playCupScene("travel", { levelId: "classicRecord", rank: 1 });
+  await advance(0);
+  await advance(200);
+  await advance(200);
+  await advance(100);
+  expect(dialog().dataset.shot).toBe("boarding");
+  const hidden = vi.spyOn(document, "hidden", "get");
+  try {
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(first.stop).toHaveBeenCalledOnce();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(second.cue).toHaveBeenCalledOnce();
+    expect(second.cue.mock.calls[0][0]).toBe("boarding");
+    expect(second.cue.mock.calls[0][1]).toBeCloseTo(0.5, 1);
+    expect(second.cue.mock.calls[0][2]).toMatchObject({ id: "boarding" });
+    key("Escape");
+    await done;
+  } finally {
+    hidden.mockRestore();
+  }
+});
+
 // Real beat tables and player lifecycle, with rendering and the audio device
 // mocked so the same interruptions can be checked on every cut in CI.
 const campaignCuts = [

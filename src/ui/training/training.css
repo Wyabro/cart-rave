@@ -53,17 +53,15 @@ button:is(:hover,:focus-visible) { outline:2px solid var(--accent); outline-offs
   h1 { font-size:1.45em }
   aside { font-size:.82em }
 }
-@media(pointer:coarse) {
-  #prompt { bottom:22%; max-width:68vw }
-  nav { bottom:auto; top:4.5em }
-  #keys { display:none }
-}
-@media(pointer:coarse) and (max-height:500px) {
-  #prompt { bottom:auto; top:1px; max-width:32vw; font-size: .95em }
-  #card { max-width:30vw }
-  aside { width:26vw }
-  #prompt.success { font-size:1.1em }
-  #finish { top:32% }
+:root.is-touch #prompt { bottom:22%; max-width:68vw }
+:root.is-touch nav { bottom:auto; top:4.5em }
+:root.is-touch #keys { display:none }
+@media(max-height:500px) {
+  :root.is-touch #prompt { bottom:auto; top:1px; max-width:32vw; font-size: .95em }
+  :root.is-touch #card { max-width:30vw }
+  :root.is-touch aside { width:26vw }
+  :root.is-touch #prompt.success { font-size:1.1em }
+  :root.is-touch #finish { top:32% }
 }
 @media(max-width:540px) {
   aside { max-width:32vw }

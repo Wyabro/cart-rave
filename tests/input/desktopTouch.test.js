@@ -25,4 +25,15 @@ describe("desktop touchscreen and virtual controls", () => {
     vi.stubGlobal("location", { protocol: "app:" });
     expect(isTouchDevice()).toBe(false);
   });
+
+  it("gates training and break room touch CSS on JS touch flags instead of bare @media (pointer: coarse) (U4)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const trainingCss = readFileSync(resolve("src/ui/training/training.css"), "utf8");
+    const breakRoomCss = readFileSync(resolve("src/ui/styles/breakRoom.css"), "utf8");
+    expect(trainingCss).not.toMatch(/@media\s*\(\s*pointer\s*:\s*coarse\s*\)/);
+    expect(trainingCss).toMatch(/:root\.is-touch\s+#keys/);
+    expect(breakRoomCss).not.toMatch(/@media\s*\(\s*pointer\s*:\s*coarse\s*\)/);
+    expect(breakRoomCss).toMatch(/#cr-break-room\[data-touch\]/);
+  });
 });

@@ -4,6 +4,7 @@ import { setupCampaignSave } from "./campaignSave.js";
 import { raiseSaveNotice } from "./saveNotice.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
+import { isTouchDevice } from "../utils.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
 import { playArcadeSound, playMenuSound, stopArcadeSound } from "./menuSounds.js";
 import "./styles/breakRoom.css";
@@ -38,6 +39,7 @@ function getRoomProgress(model) {
 export function showBreakRoom(model, focus, actions, replayId = "") {
   const room = /** @type {HTMLDialogElement} */ (document.getElementById("cr-break-room"));
   if (!room || room.open) return;
+  room.toggleAttribute("data-touch", isTouchDevice());
   const progress = getRoomProgress(model);
   const { completed, next, qualified } = progress;
   const boss = model.boss ?? { name: "Gary", ...model.gary };
@@ -126,6 +128,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
     room.removeAttribute("data-driving");
     room.removeAttribute("data-library");
     room.removeAttribute("data-saving-menu");
+    room.removeAttribute("data-touch");
     room.close();
     room.replaceChildren();
     window.CartRave?.setRoomVisible?.(false);

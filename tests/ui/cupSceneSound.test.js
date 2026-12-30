@@ -398,4 +398,36 @@ it("carries dock room tone across boarding, dispatch and arrival without restart
     expect(shot.score.url).toContain("PP-room.opus");
     expect(shot.roomTail.url).toContain("PP-release.opus");
   }
+  // Mid-shot resume on arrival skips already-passed synth notes while keeping later hits (U3).
+  mix.cue("arrival", 0.3, shots[2]);
+  const freqs = outputs(Howler.ctx.createOscillator).map(o => o.frequency.setValueAtTime.mock.calls[0]);
+  expect(freqs).toEqual([[908, 10.4]]);
+});
+
+it("recovers deferred cue and voice when a suspended AudioContext resumes on statechange (U2)", async () => {
+  const listeners = new Set();
+  Howler.ctx.state = "suspended";
+  Howler.ctx.resume = vi.fn(async () => {});
+  Howler.ctx.addEventListener = vi.fn((ev, fn) => { if (ev === "statechange") listeners.add(fn); });
+  Howler.ctx.removeEventListener = vi.fn((ev, fn) => { if (ev === "statechange") listeners.delete(fn); });
+  const shot = (await load("principle"))[0];
+  const deferred = createCupSceneSound();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  try {
+    deferred.cue(shot.id, 0.2, shot);
+    deferred.voice({ url: "voice", duration: 2 }, 0.1);
+    expect(Howler.ctx.createBufferSource).not.toHaveBeenCalled();
+
+    // Context resumes 250 ms later -> cue & voice start at offset + 0.25 s.
+    clock.mockReturnValue(1250);
+    Howler.ctx.state = "running";
+    for (const fn of [...listeners]) fn();
+    const starts = outputs(Howler.ctx.createBufferSource).map(s => [s.buffer?.url, s.start.mock.calls[0]]);
+    expect(starts.some(([u, args]) => u === "voice" && Math.abs(args[1] - 0.35) < 1e-6)).toBe(true);
+    expect(starts.some(([u]) => u?.includes("PP-room.opus"))).toBe(true);
+  } finally {
+    deferred.stop();
+    clock.mockRestore();
+  }
+  expect(listeners.size).toBe(0);
 });

@@ -117,6 +117,92 @@ describe("desktop launch arguments", () => {
     expect(launch(["--cc-invite=BEET3", "--url=https://example.invalid", "--room=solo", "--party=x"]))
       .toBe("app://cart-clash/index.html");
   });
+
+  it("still boots the main window when Steam provider is active but BUILD_INFO.json is missing (U1)", async () => {
+    const file = resolve("electron/main.cjs");
+    const load = createRequire(file);
+    const ready = Promise.withResolvers();
+    const createdWindows = [];
+    const registeredProtocols = [];
+    const registeredIpc = [];
+    class FakeBrowserWindow {
+      constructor() {
+        createdWindows.push(this);
+        this.webContents = {
+          on() {},
+          setWindowOpenHandler() {},
+          session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {} },
+        };
+      }
+      on() {}
+      once() {}
+      setMenuBarVisibility() {}
+      loadURL() {}
+      isDestroyed() { return false; }
+    }
+    const electron = {
+      app: {
+        isPackaged: true,
+        commandLine: { appendSwitch() {} },
+        requestSingleInstanceLock: () => true,
+        getPath: () => resolve(".diag-captures"),
+        whenReady: () => ready.promise,
+        on() {},
+        quit() {},
+      },
+      BrowserWindow: FakeBrowserWindow,
+      ipcMain: { handle: (ch) => registeredIpc.push(ch), on: (ch) => registeredIpc.push(ch) },
+      net: { fetch: async () => new Response() },
+      powerMonitor: new EventEmitter(),
+      powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false },
+      protocol: {
+        registerSchemesAsPrivileged() {},
+        handle: (scheme) => registeredProtocols.push(scheme),
+      },
+      screen: {
+        getPrimaryDisplay: () => ({
+          workAreaSize: { width: 1280, height: 720 },
+          workArea: { x: 0, y: 0, width: 1280, height: 720 },
+          size: { width: 1280, height: 720 },
+          scaleFactor: 1,
+        }),
+      },
+      shell: { openExternal: async () => {} },
+    };
+    const fakeSteamProvider = {
+      init: () => ({ available: true, initialized: true, steamId: "76561198000000001", overlayEnabled: false }),
+      shutdown() {},
+      network: { localId: "76561198000000001", create: async () => null, find: async () => [], join: async () => null },
+    };
+    const fakeProcess = {
+      ...process,
+      argv: ["CartClash.exe"],
+      execPath: resolve("nonexistent-dir-for-u1-test/CartClash.exe"),
+      env: {},
+    };
+    const warnings = [];
+    runInNewContext(readFileSync(file, "utf8"), {
+      URL,
+      __dirname: resolve("electron"),
+      process: fakeProcess,
+      console: { ...console, warn: (...args) => warnings.push(args) },
+      setTimeout,
+      clearTimeout,
+      require: (name) => {
+        if (name === "electron") return electron;
+        if (name === "./steamAdapter.cjs") {
+          const mod = load(name);
+          return { createSteamAdapter: (opts) => mod.createSteamAdapter({ ...opts, provider: fakeSteamProvider }) };
+        }
+        return load(name);
+      },
+    });
+    ready.resolve();
+    await vi.waitFor(() => expect(createdWindows).toHaveLength(1));
+    expect(registeredProtocols).toContain("app");
+    expect(registeredIpc.length).toBeGreaterThan(0);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
 });
 
 describe("sandbox preload", () => {

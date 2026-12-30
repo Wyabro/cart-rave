@@ -37,6 +37,7 @@ afterEach(() => {
 
 it("resumes at the first unplayed match and disposes the room when play starts", async () => {
   showBreakRoom(model, "clock", actions);
+  expect(room.hasAttribute("data-touch")).toBe(false);
   await vi.waitFor(() => expect(createBreakRoomView).toHaveBeenCalledOnce());
   expect(createBreakRoomView.mock.calls[0][1]).toMatchObject({
     places: [1, 4], completed: 2, rank: "2ND", complaints: 3, champion: false, secretWin: false,

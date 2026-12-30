@@ -491,14 +491,19 @@ if (!gotSingleInstanceLock) {
     steamAdapter.init();
     const provider = steamAdapter.networkProvider();
     if (provider) {
-      const info = JSON.parse(require("node:fs").readFileSync(path.join(path.dirname(process.execPath), "BUILD_INFO.json"), "utf8"));
-      steamNetwork = createSteamNetwork({
-        provider, build: info.bundle, protocol: info.protocol,
-        emit: event => {
-          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("steam:network-event", event);
-        },
-      });
-      stopSteamPower = bindSteamPower(powerMonitor, steamNetwork, { provider });
+      try {
+        const info = JSON.parse(require("node:fs").readFileSync(path.join(path.dirname(process.execPath), "BUILD_INFO.json"), "utf8"));
+        steamNetwork = createSteamNetwork({
+          provider, build: info?.bundle, protocol: info?.protocol,
+          emit: event => {
+            if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("steam:network-event", event);
+          },
+        });
+        stopSteamPower = bindSteamPower(powerMonitor, steamNetwork, { provider });
+      } catch (err) {
+        console.warn("[CartClash] Steam networking disabled:", err);
+        steamNetwork = null;
+      }
     }
     steamAdapter.receiveArgs(process.argv.slice(1));
     reports = createReports({

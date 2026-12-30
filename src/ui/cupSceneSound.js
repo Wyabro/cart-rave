@@ -125,6 +125,11 @@ export function createCupSceneSound() {
   }
   let exitTail, bridge;
   let stopped = false;
+  let pendingCue = null;
+  let pendingVoice = null;
+  if (ctx.state === "suspended" && typeof document !== "undefined" && !document.hidden && typeof ctx.resume === "function") {
+    try { void Promise.resolve(ctx.resume()).catch(() => {}); } catch { /* ignore */ }
+  }
   function volumes({ isMuted, voiceVolume, musicVolume, sfxVolume }) {
     if (bridge) bridge.gain.setTargetAtTime(isMuted ? 0 : sfxVolume, ctx.currentTime, .008);
     if (stopped && tail && (isMuted || !sfxVolume)) tail.disconnect();
@@ -158,9 +163,15 @@ export function createCupSceneSound() {
     osc.stop(start + duration + .01);
   }
 
-  return {
+  const api = {
     cue(id, offset = 0, shot = null) {
-      if (ctx.state !== "running") return;
+      pendingCue = null;
+      pendingVoice = null;
+      if (ctx.state !== "running") {
+        exitTail = threatCut(shot?.night) ? shot.roofTail : shot?.roomTail;
+        pendingCue = { id, offset, shot, atMs: performance.now() };
+        return;
+      }
       const picture = shot?.pictureDuration ?? shot?.duration;
       // The previous picture can hold for a longer take. Seek each cut from
       // its own mark, including a resume in the middle of a recorded effect.
@@ -512,15 +523,20 @@ export function createCupSceneSound() {
         if(id==="rooftop_title"){fx(.23,102,1.45,.25,32);scrape(.257,1.5,.36,.97);}
         return;
       }
-      if (id === "dispatch") note(56, 1.85, .24, 0, 103);
+      if (id === "dispatch" && offset < .05) note(56, 1.85, .24, 0, 103);
       if (id === "arrival") {
-        note(90, 1.2, .25, 0, 33);
-        note(908, .14, .05, .1);
-        note(908, .14, .05, .7);
+        if (offset < .05) note(90, 1.2, .25, 0, 33);
+        if (offset <= .1) note(908, .14, .05, .1 - offset);
+        if (offset <= .7) note(908, .14, .05, .7 - offset);
       }
     },
     voice(buffer, offset = 0) {
-      if (!buffer || offset >= buffer.duration || ctx.state !== "running") return;
+      pendingVoice = null;
+      if (!buffer || offset >= buffer.duration) return;
+      if (ctx.state !== "running") {
+        pendingVoice = { buffer, offset, atMs: performance.now() };
+        return;
+      }
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       play(source, groups.voice, ctx.currentTime, offset);
@@ -528,6 +544,9 @@ export function createCupSceneSound() {
     stop(handoff = false) {
       if (stopped) return;
       stopped = true;
+      pendingCue = null;
+      pendingVoice = null;
+      ctx.removeEventListener?.("statechange", onStateChange);
       const now = ctx.currentTime;
       const { isMuted, sfxVolume } = audioStore.getState();
       // Only a natural live transition carries the room tone into the arena.
@@ -561,4 +580,16 @@ export function createCupSceneSound() {
       }, decay ? 425 : 100);
     },
   };
+  function onStateChange() {
+    if (stopped || ctx.state !== "running") return;
+    const nowMs = performance.now();
+    const cue = pendingCue;
+    const voice = pendingVoice;
+    pendingCue = null;
+    pendingVoice = null;
+    if (cue) api.cue(cue.id, cue.offset + Math.max(0, (nowMs - cue.atMs) / 1000), cue.shot);
+    if (voice) api.voice(voice.buffer, voice.offset + Math.max(0, (nowMs - voice.atMs) / 1000));
+  }
+  ctx.addEventListener?.("statechange", onStateChange);
+  return api;
 }
