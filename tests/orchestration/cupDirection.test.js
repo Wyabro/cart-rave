@@ -109,13 +109,40 @@ it.each([
     expect(drawImage).toHaveBeenCalledOnce();
     expect(curtain().querySelector("[data-closing-shot]").dataset.exitLight).toBe(color);
     expect(curtain().querySelectorAll("[data-scope]")).toHaveLength(reduced?0:2);
+    const animate = vi.spyOn(HTMLElement.prototype, "animate");
     const dissolve=lowerCurtain();
     await vi.advanceTimersByTimeAsync(100);
+    expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    animate.mockRestore();
     expect(curtain().querySelector("[data-closing-shot]").style.opacity).toBe("0");
     await vi.advanceTimersByTimeAsync(400);
     await dissolve;
     expect(curtain()).toBeNull();
   } finally { context.mockRestore(); }
+});
+
+it("releases a zero-height handoff without Web Animations or a leftover vignette", async () => {
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} });
+  const height = vi.spyOn(window, "innerHeight", "get").mockReturnValue(0);
+  const animate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+  Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: undefined });
+  const initial = document.body.childElementCount;
+  try {
+    vi.mocked(playCupScene).mockImplementation(async (_, options) => options.onHandoff(document.createElement("canvas"), false));
+    const scene = showCupScene("award", { hold: true, gameplay: true });
+    await vi.advanceTimersByTimeAsync(300);
+    await scene;
+    expect(curtain().querySelector("canvas").style.height).toBe("100%");
+    const done = lowerCurtain();
+    await vi.advanceTimersByTimeAsync(500);
+    await done;
+    expect(document.body.childElementCount).toBe(initial);
+  } finally {
+    if (animate) Object.defineProperty(HTMLElement.prototype, "animate", animate);
+    else delete HTMLElement.prototype.animate;
+    context.mockRestore();
+    height.mockRestore();
+  }
 });
 
 it("keeps the cinema shelf and between-scene holds free of arena callbacks", async () => {

@@ -34,10 +34,11 @@ function carryPicture(canvas, reduced, color) {
   const brush = picture.getContext("2d", { alpha: false });
   if (!brush) return;
   brush.drawImage(canvas, 0, 0, picture.width, picture.height);
-  const inset = Math.max(0, (1 - canvas.clientHeight / window.innerHeight) * 50);
+  const inset = window.innerHeight > 0 ? Math.max(0, (1 - canvas.clientHeight / window.innerHeight) * 50) : 0;
   picture.style.cssText = `position:absolute;inset:0;margin:auto;width:100%;height:${100-2*inset}%;pointer-events:none`;
   picture.dataset.closingShot = "";
   picture.dataset.exitLight = color;
+  if (reduced) picture.dataset.reducedMotion = "";
   // A long scene already elapsed behind the dialog. Restart the slow-load
   // hint here so it never stamps the closing shot on a normal reveal.
   const note = curtain.querySelector("span");
@@ -109,12 +110,13 @@ export async function lowerCurtain() {
   if (request !== revision) return;
   const picture = sheet.querySelector("[data-closing-shot]");
   if (picture) {
-    if (picture.dataset.exitLight) {
+    if (picture.dataset.exitLight && !picture.hasAttribute("data-reduced-motion")) {
       const spill = document.createElement("div");
       spill.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse,transparent 38%,rgba(${picture.dataset.exitLight}))`;
       document.body.append(spill);
-      const fade = spill.animate([{opacity:1},{opacity:0}], { duration:4200, easing:"ease-out", fill:"forwards" });
-      fade.onfinish = fade.oncancel = () => spill.remove();
+      const fade = spill.animate?.([{opacity:1},{opacity:0}], { duration:4200, easing:"ease-out", fill:"forwards" });
+      if (fade) fade.onfinish = fade.oncancel = () => spill.remove();
+      else spill.remove();
     }
     sheet.style.background = "transparent";
     const note = sheet.querySelector("span");

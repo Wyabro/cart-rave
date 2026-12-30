@@ -4,7 +4,7 @@ import { getCupScreenModel, launchCupMatch, launchBoss, changeCupDifficulty, lea
 import { chapterOf } from "../progression/cupChapters.js";
 import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
-import { showSaveNotice } from "../ui/saveNotice.js";
+import { raiseSaveNotice, showSaveNotice } from "../ui/saveNotice.js";
 import { setSavePresenter } from "../progression/progressSave.js";
 import { PART_NAMES, STAFF, STAMPS } from "../progression/staff.js";
 import { queueReward } from "../ui/rewardNotices.js";
@@ -484,7 +484,6 @@ export function createMenuPlayEntry(deps) {
         }
       }
       startMenuBed();
-      if (outcome) resumeMenuAfterScene();
     }
     if (!outcome) return openEmployeeRoom();
     await openShiftCup(outcome.rewards, outcome.outcome === "victory", outcome.stamps);
@@ -524,6 +523,8 @@ export function createMenuPlayEntry(deps) {
     // The room and save ticket are only needed when the player enters Campaign.
     const room = await import("../ui/breakRoomScreen.js").catch(error => {
       console.error("[Campaign] Break Room unavailable", error);
+      if (getMenuVisible() && !playEntryInFlight && !cupSceneActive() &&
+        !document.querySelector("#cr-break-room[open], #cr-cup-screen[open]")) resumeMenuAfterScene();
       window.CartRave?.showToast?.("Couldn’t open the Break Room. Try again.", 6000);
       return null;
     });
@@ -595,6 +596,8 @@ export function createMenuPlayEntry(deps) {
     };
     const draw = (stamps = []) => renderCupScreen(dialog, getCupScreenModel(), {
       back() {
+        // The room loads asynchronously. A close event can beat its first frame.
+        dialog.removeEventListener("close", resumeIfUncovered);
         dialog.close();
         openEmployeeRoom("schedule");
       },
@@ -611,6 +614,7 @@ export function createMenuPlayEntry(deps) {
     }, stamps);
     draw(freshStamps);
     dialog.showModal();
+    raiseSaveNotice();
     dialog.addEventListener("close", resumeIfUncovered, { once: true });
     if (chapterComplete) {
       const goal = dialog.querySelector(".cup-goal");
