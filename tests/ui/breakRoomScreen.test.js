@@ -35,6 +35,21 @@ afterEach(() => {
   room.remove();
 });
 
+it("blocks chapter changes while Save / Load is open", () => {
+  actions.chapter = vi.fn();
+  model.chapters = [{ number: 2, unlocked: true }];
+  showBreakRoom(model, "clock", actions);
+  const chapter = room.querySelector("[data-chapter]");
+  room.querySelector("[data-save-open]").click();
+  expect(room.querySelector("[data-save-panel]").hidden).toBe(false);
+  chapter.click();
+  expect(actions.chapter).not.toHaveBeenCalled();
+  expect(room.open).toBe(true);
+  back();
+  chapter.click();
+  expect(actions.chapter).toHaveBeenCalledExactlyOnceWith(2);
+});
+
 it("resumes at the first unplayed match and disposes the room when play starts", async () => {
   showBreakRoom(model, "clock", actions);
   expect(room.hasAttribute("data-touch")).toBe(false);

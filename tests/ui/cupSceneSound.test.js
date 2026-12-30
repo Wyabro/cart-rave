@@ -22,12 +22,12 @@ beforeEach(() => {
   Howler.ctx = {
     currentTime: 10, state: "running", sampleRate: 48000,
     decodeAudioData: async url => ({
-      url, duration: url.includes("BR_KEVIN_01") ? 3 : url.includes("effects") || /PP-|UB02-|UB-release/.test(url) ? 40 : .5,
+      url, duration: url.includes("BR_KEVIN_01") ? 3 : /effects|PP-|UB02-|UB-release|-steel|-tension/.test(url) ? 40 : .5,
     }),
     createGain: vi.fn(() => ({ ...node(), gain: param() })),
     createBufferSource: vi.fn(node),
     createOscillator: vi.fn(() => ({ ...node(), frequency: param() })),
-    createBuffer: vi.fn((_, length) => ({ getChannelData: () => new Float32Array(length) })),
+    createBuffer: vi.fn((_, length, rate) => ({ duration: length / rate, getChannelData: () => new Float32Array(length) })),
   };
   mix = createCupSceneSound();
 });
@@ -43,6 +43,32 @@ async function load(scene, context = {}) {
   await prepareCupVoices(shots, new AbortController().signal);
   return shots;
 }
+
+it("stops remaining voices even when one source rejects stop", () => {
+  mix.voice({ duration: 1 });
+  mix.voice({ duration: 2 });
+  const [first, second] = outputs(Howler.ctx.createBufferSource);
+  first.stop.mockImplementationOnce(() => { throw new DOMException("Inactive", "InvalidStateError"); });
+  expect(() => mix.stop()).not.toThrow();
+  expect(second.stop).toHaveBeenCalledWith(10.07);
+});
+
+it.each([["lockdown", "seal"], ["codeBrown", "armor"], ["codeBrown", "gate"]])(
+  "layers %s %s detail in shot time alongside both continuous tracks", async (scene, id) => {
+    const shot = (await load(scene)).find(s => s.id === id);
+    mix.cue(id, .1, shot);
+    const ctx = Howler.ctx;
+    expect(ctx.createBuffer).toHaveBeenCalledExactlyOnceWith(2, expect.any(Number), ctx.sampleRate);
+    const [detail] = outputs(ctx.createBuffer);
+    const sources = outputs(ctx.createBufferSource);
+    expect(sources).toHaveLength(3);
+    for (const buffer of [detail, shot.foley, shot.score]) {
+      const source = sources.find(s => s.buffer === buffer);
+      expect(source.start).toHaveBeenCalledWith(10, buffer === detail ? .1 : shot.startSec + .1);
+    }
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+  },
+);
 
 it("skips during a voice read without aborting the body or decoding late audio", async () => {
   const scene = new AbortController();

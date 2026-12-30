@@ -131,7 +131,7 @@ describe("desktop launch arguments", () => {
         this.webContents = {
           on() {},
           setWindowOpenHandler() {},
-          session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {} },
+          session: { setDevicePermissionHandler() {}, setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {} },
         };
       }
       on() {}
@@ -206,6 +206,31 @@ describe("desktop launch arguments", () => {
 });
 
 describe("sandbox preload", () => {
+  it("ignores invalid Steam network listeners and isolates callback errors", () => {
+    const ipcRenderer = new EventEmitter();
+    ipcRenderer.sendSync = () => null;
+    const contextBridge = { exposeInMainWorld: vi.fn() };
+    runInNewContext(readFileSync("electron/preload.cjs", "utf8"), {
+      require: () => ({ contextBridge, ipcRenderer }),
+      location: { protocol: "app:", host: "cart-clash" },
+      localStorage: { length: 0, getItem: () => null },
+      process: { isMainFrame: true, argv: ["--cc-steam-network"] },
+    });
+    const { onEvent } = contextBridge.exposeInMainWorld.mock.calls[0][1].steam.network;
+    const removeInvalid = onEvent(null);
+    expect(ipcRenderer.listenerCount("steam:network-event")).toBe(0);
+    removeInvalid();
+    const removeBad = onEvent(() => { throw new Error("stale"); });
+    const listener = vi.fn();
+    const removeGood = onEvent(listener);
+    const data = { type: "members" };
+    ipcRenderer.emit("steam:network-event", { sender: "private" }, data);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(data);
+    removeGood();
+    removeBad();
+    expect(ipcRenderer.listenerCount("steam:network-event")).toBe(0);
+  });
+
   it("drains pre-existing and running invites without passing IPC events into the page", async () => {
     const ipcRenderer = new EventEmitter();
     const steam = createSteamAdapter({ notifyInvite: () => ipcRenderer.emit("steam:invite-ready", { sender: "private" }) });

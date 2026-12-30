@@ -34,6 +34,16 @@ describe("scoreboard cargo", () => {
     carts = [0, 3, 5, 8].map(lifeCargoPoints => ({ lifeCargoPoints }));
   });
 
+  it.each(["menu", "podium", "lobby"])("clears cargo on %s and repaints the same load", phase => {
+    tick(carts);
+    const previous = levels();
+    if (phase === "menu") HUD.hideGameplayElements();
+    else tick(carts, undefined, phase);
+    expect(levels()).toEqual([null, null, null, null]);
+    tick(carts);
+    expect(levels()).toEqual(previous);
+  });
+
   it("follows seats through local-first ordering and changes of rank", () => {
     tick(carts);
     expect(levels()).toEqual([["Wyatt", 1], ["CouponCrusher", 2], ["RampRat", 0], ["WipeOut", 3]]);

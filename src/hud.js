@@ -224,6 +224,7 @@ const elements = {
   lobbyCode: null,
   lobbyCopy: null,
   lobbySteamInvite: null,
+  lobbyGeneration: 0,
   lobbyStatus: null,
   lobbyLink: null,
   lobbyPauseKey: null,
@@ -1423,6 +1424,13 @@ function scoreSlotMeta(slot, i) {
   return `${slot?.name || `P${i + 1}`}:${slot?.color || ""}:${slot?.kind ?? ""}:${slot?.connId || ""}:${slot?.isReady ? 1 : 0}:${slot?.lookHex ?? ""}`;
 }
 
+function clearCargoMeter(entry) {
+  if (entry.cargoLevel === null) return;
+  entry.cargoLevel = null;
+  entry.cargo.hidden = true;
+  entry.cargo.removeAttribute("aria-valuenow");
+}
+
 function updateScores(roundState, netSlots, youConnId, allCarts) {
   const roundPhase = roundState?.phase;
   const roundScores = roundState?.scores;
@@ -1766,6 +1774,13 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
   }
   if (screen.hidden) {
     screen.hidden = false;
+    elements.lobbyGeneration++;
+    const invite = elements.lobbySteamInvite;
+    if (invite) {
+      invite.textContent = "INVITE VIA STEAM";
+      invite.classList.remove("is-failed");
+      invite.disabled = false;
+    }
     elements.lobbyReadyBtn?.focus({ preventScroll: true });
   }
   const pauseKey = getInputMode() === "gamepad" ? "START" : "ESC";
@@ -2481,11 +2496,13 @@ export function init(options) {
       invite.addEventListener("click", async () => {
         const code = normalizeRoomCode(resolvedPartyRoomFromUrl());
         if (!code || invite.hidden || invite.disabled) return;
+        const generation = elements.lobbyGeneration;
         invite.disabled = true;
         let opened = false;
         try {
           opened = (await steam.openInviteOverlay(code))?.ok === true;
         } catch { /* COPY remains available. */ }
+        if (generation !== elements.lobbyGeneration) return;
         invite.textContent = opened ? "INVITE VIA STEAM" : "RETRY STEAM INVITE";
         invite.classList.toggle("is-failed", !opened);
         invite.disabled = false;
@@ -2944,7 +2961,10 @@ export function update({
   const roundPhase = roundState?.phase;
   const escOpen = isEscOverlayVisible();
   const suppressHud = escOpen || roundPhase === "podium";
-  if (menuVisible || roundPhase !== "running") clearIncomingRam();
+  if (menuVisible || roundPhase !== "running") {
+    clearIncomingRam();
+    for (const entry of elements.scoreBoxes) clearCargoMeter(entry);
+  }
   const showWorld = !menuVisible && isWorldBootstrapped();
   setVentWarning(showWorld && !suppressHud && roundPhase === "running" && nearActiveVent(roundState.startedAtMs));
   const attack = elements.attack;
@@ -3995,6 +4015,7 @@ export function hideGameplayElements() {
   // * Score-chip KO doodads (hidden with scores, but stop dangling timers).
   if (elements.scoreBoxes) {
     for (const entry of elements.scoreBoxes) {
+      clearCargoMeter(entry);
       if (entry.dizzyTimeoutId) {
         clearTimeout(entry.dizzyTimeoutId);
         entry.dizzyTimeoutId = null;

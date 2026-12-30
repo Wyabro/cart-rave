@@ -148,6 +148,9 @@ export function createCupSceneSound() {
     active.add(source);
     source.start(at, offset);
   }
+  function stopSource(source, at) {
+    try { source.stop(at); } catch { /* A lost context can leave a source inactive. */ }
+  }
   function note(hz, duration, level, delay = 0, endHz = hz) {
     const start = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -160,7 +163,7 @@ export function createCupSceneSound() {
     envelope.gain.exponentialRampToValueAtTime(level, start + Math.min(duration * .12, .006));
     envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
     play(osc, envelope, start);
-    osc.stop(start + duration + .01);
+    stopSource(osc, start + duration + .01);
   }
 
   const api = {
@@ -192,15 +195,8 @@ export function createCupSceneSound() {
         gain.gain.setValueAtTime(1, at + length - edge);
         gain.gain.linearRampToValueAtTime(0, at + length);
         play(source, gain, at, from);
-        source.stop(at + length);
+        stopSource(source, at + length);
       };
-      if (threatCut(shot?.night)) {
-        exitTail = shot.roofTail;
-        segment(shot.foley, groups.sfx, mark);
-        segment(shot.score, groups.music, mark);
-        return;
-      }
-      exitTail = shot?.roomTail;
       const layers = renderCupFoley(shot, ctx.sampleRate);
       if (layers && offset < layers[0].length / ctx.sampleRate) {
         const detail = ctx.createBuffer(2, layers[0].length, ctx.sampleRate);
@@ -208,6 +204,12 @@ export function createCupSceneSound() {
         segment(detail, groups.sfx, 0);
       }
       if (shot?.foley) segment(shot.foley, groups.sfx, mark);
+      if (threatCut(shot?.night)) {
+        exitTail = shot.roofTail;
+        segment(shot.score, groups.music, mark);
+        return;
+      }
+      exitTail = shot?.roomTail;
       if (shot?.score) {
         // Duck against the decoded take, including a mid-word resume. Leave
         // the prop track clear of this automation and let quiet cuts breathe.
@@ -482,7 +484,7 @@ export function createCupSceneSound() {
         }
         hum.loop=true;
         play(hum,groups.sfx,ctx.currentTime,offset%1);
-        hum.stop(ctx.currentTime+Math.max(0,shot.duration-offset));
+        stopSource(hum, ctx.currentTime + Math.max(0, shot.duration - offset));
         const straw=at=>{
           scrape(at,.37,.052,.87);
           [212,458,286,383,155,518].forEach((hz,i)=>{
@@ -571,7 +573,7 @@ export function createCupSceneSound() {
         tail.gain.exponentialRampToValueAtTime(.0001, now + .4);
       } else if (!bridge) unsubscribe();
       mix.gain.setTargetAtTime(0, now, .014);
-      for (const source of active) source.stop(now + .07);
+      for (const source of active) stopSource(source, now + .07);
       setTimeout(() => {
         if (decay) unsubscribe();
         mix.disconnect();

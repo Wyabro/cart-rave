@@ -43,6 +43,17 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("releases the scene and closes the dialog even if audio teardown fails", async () => {
+  const done = playCupScene("award");
+  await advance(16);
+  sound.stop.mockImplementationOnce(() => { throw new Error("Audio context closed"); });
+  key("Escape");
+  await done;
+  expect(sound.stop).toHaveBeenCalledOnce();
+  expect(view.dispose).toHaveBeenCalledOnce();
+  expect(dialog()).toBeNull();
+});
+
 it("selects shorter repeats and respects rank, memories and the loss count", () => {
   const cut = (scene, args) => cupShots(scene, args);
   expect(cut("gary", { rank: 2 })[1].line).toBe("GARY_007");

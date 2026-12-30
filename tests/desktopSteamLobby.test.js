@@ -65,6 +65,30 @@ describe("desktop room invites", () => {
     expect(document.querySelector(".hud-lobby-copy")?.textContent).toBe("COPY");
   });
 
+  it.each([false, true])("drops old invite failure state on a new lobby (late response %s)", async late => {
+    const failure = Promise.withResolvers();
+    injectSteam({ openInviteOverlay: () => failure.promise });
+    history.replaceState({}, "", "/?room=kale7392");
+    HUD.init({ detectGameMode: () => "friends" });
+    await Promise.resolve();
+    paint(1);
+    const invite = document.querySelector(".hud-lobby-steam-invite");
+    invite.click();
+    if (!late) {
+      failure.resolve({ ok: false });
+      await Promise.resolve();
+      expect(invite.classList.contains("is-failed")).toBe(true);
+    }
+    HUD.hideGameplayElements();
+    history.replaceState({}, "", "/?room=milk1234");
+    paint(1);
+    failure.resolve({ ok: false });
+    await Promise.resolve();
+    expect(invite.textContent).toBe("INVITE VIA STEAM");
+    expect(invite.classList.contains("is-failed")).toBe(false);
+    expect(invite.disabled).toBe(false);
+  });
+
   it("offers invites only with a seat and capacity, and leaves COPY available on failure", async () => {
     const steam = injectSteam();
     history.replaceState({}, "", "/?room=kale7392");

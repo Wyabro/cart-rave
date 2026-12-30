@@ -128,7 +128,10 @@ if (TRUSTED_ORIGIN) {
           send: (to, lane, bytes, epoch, lobbyId) =>
             ipcRenderer.invoke("steam:network-send", to, lane, bytes, epoch, lobbyId),
           onEvent(listener) {
-            const receive = (_event, data) => listener(data);
+            if (typeof listener !== "function") return () => {};
+            const receive = (_event, data) => {
+              try { listener(data); } catch { /* isolate renderer callback errors */ }
+            };
             ipcRenderer.on("steam:network-event", receive);
             return () => ipcRenderer.removeListener("steam:network-event", receive);
           },

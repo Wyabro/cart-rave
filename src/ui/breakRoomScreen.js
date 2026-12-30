@@ -211,7 +211,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
   cinema.onclick = () => showLibrary("");
   room.querySelectorAll("[data-chapter]").forEach((/** @type {HTMLButtonElement} */ button) => {
     button.onclick = () => {
-      if (driving || !library.hidden) return;
+      if (driving || !library.hidden || file.visible) return;
       close();
       actions.chapter?.(Number(button.dataset.chapter));
     };

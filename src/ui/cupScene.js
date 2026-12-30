@@ -119,14 +119,12 @@ export function playCupScene(scene, options = {}) {
       controller.abort();
       clearTimeout(loadingTimeout);
       cancelAnimationFrame(raf);
-      try {
-        sound?.stop(handedOff);
-        view?.dispose();
-      } finally {
-        dialog.close();
-        dialog.remove();
-        resolve(undefined);
-      }
+      // Either context can already be lost when the other still needs cleanup.
+      try { sound?.stop(handedOff); } catch (error) { console.warn("[Shift Cups] Sound cleanup failed", error); }
+      try { view?.dispose(); } catch (error) { console.warn("[Shift Cups] Scene cleanup failed", error); }
+      dialog.close();
+      dialog.remove();
+      resolve(undefined);
     }
     function failed(error) {
       if (!signal.aborted) console.warn("[Shift Cups] Scene unavailable", error);

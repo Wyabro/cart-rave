@@ -10,6 +10,7 @@ const wired = {
 function setup() {
   const mainFrame = { url: "app://cart-clash/index.html?diag=1" };
   const session = new EventEmitter();
+  session.setDevicePermissionHandler = vi.fn();
   const win = Object.assign(new EventEmitter(), { webContents: { mainFrame, session } });
   bindDualSense(win, "app://cart-clash/");
   function request(frame, deviceList) {
@@ -24,6 +25,25 @@ function setup() {
 }
 
 describe("Desktop DualSense WebHID selection", () => {
+  it("restricts session grants to the app origin and wired DualSense HID reports", () => {
+    const { session, win, mainFrame, request: select } = setup();
+    const check = session.setDevicePermissionHandler.mock.calls[0]?.[0];
+    expect(check).toBeTypeOf("function");
+    const request = { deviceType: "hid", origin: "app://cart-clash", device: wired };
+    expect(check(request)).toBe(false);
+    select(mainFrame, [wired]);
+    expect(check(request)).toBe(true);
+    expect(check({ ...request, device: { ...wired, deviceId: "another" } })).toBe(false);
+    expect(check({ ...request, origin: "app://cart-clash/" })).toBe(true);
+    for (const override of [
+      { deviceType: "usb" }, { deviceType: "serial" }, { origin: "https://cart-clash" },
+      { origin: "app://cart-clash.invalid" }, { device: null }, { device: { ...wired, productId: 0 } },
+      { device: { ...wired, collections: [{ ...wired.collections[0], outputReports: [{ reportId: 0x31 }] }] } },
+    ]) expect(check({ ...request, ...override })).toBe(false);
+    win.emit("closed");
+    expect(session.setDevicePermissionHandler).toHaveBeenLastCalledWith(null);
+  });
+
   it("selects only the wired gamepad and removes the listener on close", () => {
     const { request, mainFrame, win, session } = setup();
     expect(request(mainFrame, [{ ...wired, vendorId: 0, deviceId: "other" }, wired])).toEqual(["wired"]);
