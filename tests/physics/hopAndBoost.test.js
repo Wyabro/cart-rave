@@ -99,6 +99,24 @@ it("does not regain lost launch speed after a hit above nitro cruise", () => {
   expect(tick(91, 0).some(v => v.z < 0)).toBe(false);
 });
 
+it("does not keep launchAccelMul active past launchWindowSec when host snapshot latches a tap boost", () => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 3 / 8;
+  // Tap release at frame 30 (500 ms hold -> 850 ms duration), starting slow so accelRate is visible.
+  let speed = 5;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  tick(30, 0, false);
+  expect(cart.ramBoostDurationMs).toBeCloseTo(850);
+  // Host snapshot latches ramBoostActiveUntilMs out to the full 2550 ms window.
+  cart._localHostBoostLatched = true;
+  cart.ramBoostActiveUntilMs = cart.lastRamBoostTimeMs + 2550;
+  // 300 ms later (past 200 ms launchWindowSec), forward accel must use boostedAccel (205), not 1.38x (282.9).
+  speed = 5;
+  const impulses = tick(48, 0, false, false, { throttle: 1, steer: 0, nitro: false });
+  const forwardDv = -impulses.reduce((sum, v) => sum + v.z, 0);
+  expect(forwardDv).toBeCloseTo(CONFIG.cart.ramBoost.boostedAccel / 60, 2);
+});
+
 it("auto-fires at full charge on a straight hop", () => {
   const { cart, tick, release } = driver();
   for (let i = 0; i < 90; i++) tick(i, 0);

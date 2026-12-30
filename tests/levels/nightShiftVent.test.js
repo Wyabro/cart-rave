@@ -135,7 +135,7 @@ describe("Night Shift center fan", () => {
       clock.mockReturnValue(now + 3500);
       if (outcome === "new hit") GameState.recordHit(0, 3, false, 9);
       cart.position.x = outcome === "land" ? 30 : 40;
-      cart.position.y = 4;
+      cart.position.y = outcome === "land" ? 1.1 : 4;
       cart.velocity.y = -30;
       step(cart, 17000);
       expect(cart.fanLaunchHit).toBeNull();
@@ -143,6 +143,81 @@ describe("Night Shift center fan", () => {
       if (outcome === "fall") expect(credit).toEqual({ ...original, timestamp: start + 17000 });
       if (outcome === "land") expect(credit).toBe(original);
       if (outcome === "new hit") expect(credit.attackerSlotIndex).toBe(3);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps fan launch credit while descending near a flat roof edge until clearing the edge", () => {
+    const cart = makeCart(0, 0);
+    const clock = vi.spyOn(performance, "now");
+    try {
+      const now = start + 13500 - performance.timeOrigin;
+      clock.mockReturnValue(now - 50);
+      GameState.recordHit(0, 2, true, 24, false);
+      const original = GameState.getLastHitBy().get(0);
+      step(cart, 13500);
+      expect(cart.fanLaunchHit).toBe(original);
+
+      // Still 4 m above the y=0 south edge while sailing horizontally off the roof.
+      clock.mockReturnValue(now + 3400);
+      cart.position.x = 0;
+      cart.position.z = -34;
+      cart.position.y = 4;
+      cart.velocity.z = -22;
+      cart.velocity.y = -30;
+      step(cart, 16900);
+      expect(cart.fanLaunchHit).toBe(original);
+
+      // Two ticks later, past |z| > 36 and below y = 4.5, credit refreshes for the fall.
+      clock.mockReturnValue(now + 3500);
+      cart.position.z = -37;
+      cart.position.y = 3;
+      step(cart, 17000);
+      expect(cart.fanLaunchHit).toBeNull();
+      expect(GameState.getLastHitBy().get(0)).toEqual({ ...original, timestamp: start + 17000 });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps fan launch credit across substep clock skew and refreshes on mid-flight rams", () => {
+    const victim = makeCart(0, 0);
+    victim.collider = { handle: 10 };
+    const attacker = makeCart(-1.2, 0, { x: 24, y: 0, z: 0 });
+    attacker.slotIndex = 1;
+    attacker.collider = { handle: 11 };
+    const clock = vi.spyOn(performance, "now");
+    try {
+      const now = start + 13500 - performance.timeOrigin;
+      // Substep skew: recordHit stamps 8 ms ahead of the stepped roundNowMs.
+      clock.mockReturnValue(now + 8);
+      GameState.recordHit(0, 2, false, 15, false);
+      const initial = GameState.getLastHitBy().get(0);
+      step(victim, 13500);
+      expect(victim.fanLaunchHit).toBe(initial);
+
+      // Mid-air ram by slot 1 replaces lastHitBy; fanLaunchHit must track the new attacker.
+      victim.position.y = 8;
+      victim.velocity.y = 25;
+      attacker.position.x = -0.8;
+      attacker.position.y = 8;
+      clock.mockReturnValue(now + 200);
+      runFixedPhysicsStep({
+        world: { step: vi.fn() },
+        eventQueue: { drainCollisionEvents: (cb) => cb(11, 10, true) },
+        allCarts: [victim, attacker],
+        localCart: null,
+        remoteInputs: null,
+        dt: 1 / 60,
+        now: 700,
+        roundNowMs: start + 13700,
+        isHost: true,
+        callbacks: { getAxis: () => ({ forward: 0, turn: 0 }) },
+      });
+      const updated = GameState.getLastHitBy().get(0);
+      expect(updated.attackerSlotIndex).toBe(1);
+      expect(victim.fanLaunchHit).toBe(updated);
     } finally {
       clock.mockRestore();
     }

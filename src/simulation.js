@@ -842,15 +842,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
     let accelRate = nitroForward
       ? (rb.boostedAccel ?? baseAccel * (CONFIG.ramming.nitroAccelMultiplier ?? 1.6))
       : axis.forward > 0 ? cruiseAccel : baseAccel;
-    if (nitroForward && rb.launchAccelMul != null && rb.launchWindowSec > 0) {
-      const boostDurationMs =
-        cart.ramBoostDurationMs > 0 && cart.boostChargeMultiplier !== 0
-          ? cart.ramBoostDurationMs
-          : rb.durationSec * 1000;
-      const nitroElapsedSec = Math.max(
-        0,
-        (boostDurationMs - (cart.ramBoostActiveUntilMs - nowMs)) / 1000,
-      );
+    if (nitroForward && rb.launchAccelMul != null && rb.launchWindowSec > 0 && Number.isFinite(cart.lastRamBoostTimeMs)) {
+      const nitroElapsedSec = Math.max(0, (nowMs - cart.lastRamBoostTimeMs) / 1000);
       if (nitroElapsedSec < rb.launchWindowSec) {
         accelRate *= rb.launchAccelMul;
       }
@@ -1670,6 +1663,13 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
+    const activeFan = _levelAcLaunchers?.[0];
+    if (activeFan?.kind === "fan" && (
+      victim.fanLaunchHit != null
+      || (victim._acLauncherState != null && (victim.body?.linvel?.().y > 18 || victim.body?.translation?.().y > 4.5))
+    )) {
+      victim.fanLaunchHit = GameState.getLastHitBy().get(victimSlotIndex) ?? null;
+    }
     if (cartRaveCombat && initial) applyCartRaveHit(rammer, victim, nowMs, clash);
     callbacks?.onCreditedRam?.(victimSlotIndex, vp);
     if (import.meta.env?.DEV && typeof window !== "undefined" && /[?&]quarksKo=[23](&|$)/.test(window.location?.search)) {
@@ -2969,10 +2969,12 @@ export function runFixedPhysicsStep({
         const hit = cart?.fanLaunchHit;
         if (!hit || !cart.body) continue;
         const p = cart.body.translation();
-        if (p.y > 4.5 || cart.body.linvel().y > 0) continue;
+        if (cart.body.linvel().y > 0) continue;
+        const overRoof = Math.max(Math.abs(p.x), Math.abs(p.z)) <= (_squareArenaHazards?.arenaHalf ?? Infinity);
+        const clearY = overRoof ? (_sampleDriveSurface?.(p.x, p.z).y ?? 0) + 1.35 : 4.5;
+        if (p.y > clearY) continue;
         cart.fanLaunchHit = null;
-        if (cart.respawnAtMs == null && Math.max(Math.abs(p.x), Math.abs(p.z)) > (_squareArenaHazards?.arenaHalf ?? Infinity)
-          && GameState.getLastHitBy().get(cart.slotIndex) === hit) {
+        if (!overRoof && cart.respawnAtMs == null && GameState.getLastHitBy().get(cart.slotIndex) === hit) {
           GameState.recordHit(cart.slotIndex, hit.attackerSlotIndex, hit.wasCritical, hit.impactSpeed, hit.fromPodium);
         }
       }
@@ -2981,7 +2983,7 @@ export function runFixedPhysicsStep({
         for (const cart of allCarts || []) {
           if (applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) && !callbacks?.isReconcileReplay) {
             const hit = GameState.getLastHitBy().get(cart.slotIndex);
-            cart.fanLaunchHit = hit && roundNowMs >= hit.timestamp && roundNowMs - hit.timestamp <= CONFIG.scoring.hitWindowMs
+            cart.fanLaunchHit = hit && roundNowMs - hit.timestamp <= CONFIG.scoring.hitWindowMs
               ? hit : null;
             callbacks?.onAcLauncherFired?.(fan.id, cart);
           }
