@@ -77,6 +77,8 @@ describe("hop landing edge state machine (pure)", () => {
       hopAwaitingLand: true,
       hopAirborne: true,
       takeoffPy: 1.25,
+      _acLauncherState: 100,
+      _lastFanBlastMs: 100,
       lastHopAtMs: 1000,
       isChargingBoost: true,
       boostChargeStartedAtMs: 50,
@@ -106,6 +108,8 @@ describe("hop landing edge state machine (pure)", () => {
     expect(cart.hopAwaitingLand).toBe(false);
     expect(cart.hopAirborne).toBe(false);
     expect(cart.takeoffPy).toBeUndefined();
+    expect(cart._acLauncherState).toBeNull();
+    expect(cart._lastFanBlastMs).toBeNull();
   });
 });
 

@@ -688,6 +688,7 @@ export function resetCartTransientState(cart) {
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;
   cart._acLauncherState = null;
+  cart._lastFanBlastMs = null;
   cart.fanLaunchHit = null;
   cart.lastRammedAtMs = null;
   cart.suctionCreditStampMs = 0;

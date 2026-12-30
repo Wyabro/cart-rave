@@ -223,6 +223,23 @@ describe("Night Shift center fan", () => {
     }
   });
 
+  it.each([0, 32])("ends an uncredited flight on the local roof at z=%i before another jump", z => {
+    const cart = makeCart(0, 0);
+    step(cart, 13500);
+    cart.position.z = z;
+    cart.position.y = (z ? 3 : 0) + 2;
+    cart.velocity.y = -10;
+    step(cart, 16900);
+    expect(cart._acLauncherState).toBe(start);
+    cart.position.y -= 1;
+    step(cart, 17000);
+    expect(cart._acLauncherState).toBeNull();
+    cart.position.y += 2;
+    cart.velocity.y = 8;
+    step(cart, 17100);
+    expect(cart._acLauncherState).toBeNull();
+  });
+
   it("fires once per blast, even on re-entry, and rearms with no exit next cycle", () => {
     const cart = makeCart(0, 0);
     const callbacks = { onAcLauncherFired: vi.fn() };

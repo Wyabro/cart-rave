@@ -64,11 +64,11 @@ export function copyMotion(to, from) {
 }
 
 /** Seconds until a cart in the air lands. 0 on the floor. */
-export function timeToLand(m) {
-  const height = m.y - REST_Y;
+export function timeToLand(y, vy) {
+  const height = y - REST_Y;
   if (height <= 0) return 0;
   const g = -CONFIG.gravity;
-  return (m.vy + Math.sqrt(m.vy * m.vy + 2 * g * height)) / g;
+  return (vy + Math.sqrt(vy * vy + 2 * g * height)) / g;
 }
 
 /** Follows a floor that is not flat. A cart leaves it over a ledge or at the top of a bank. */

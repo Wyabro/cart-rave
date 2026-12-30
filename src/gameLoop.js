@@ -378,6 +378,8 @@ export function runPhysicsStep(loopState, deps, context) {
   let alpha = null;
 
   if (deps.isHost()) {
+    // A promoted host no longer follows guest snapshots, even during hit stop.
+    if (localCart?._reconcileVisOffset) resetVisualCorrection(localCart._reconcileVisOffset);
     // * Step physics during lobby/countdown so carts settle under gravity at spawn
     // * (prevents host cart appearing visually frozen after color pick). Driving
     // * input and NPC AI are gated on phase==="running" inside runFixedPhysicsStep.

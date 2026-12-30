@@ -53,8 +53,16 @@ function correct({ before, host, after, lv, pending }, { gap = 29, stride = 1, d
   expect(replay).toHaveBeenCalledTimes(Math.min(pending, 12));
   expect(p).toEqual(pos(after));
   expect(note.mock.calls.at(-1)[1]).toBe(true);
-  return { cart, trace: note.mock.calls.at(-1)[2] };
+  return { cart, trace: note.mock.calls.at(-1)[2], state, deps };
 }
+
+it("discards the guest catch-up timer and pose on host promotion", () => {
+  const { cart, state, deps } = correct(cases[0]);
+  expect(cart._reconcileVisOffset.catchupLeft).toBeGreaterThan(0);
+  deps.isHost = () => true;
+  runPhysicsStep(state, deps, { now: 1040, dt: .005 });
+  expect(cart._reconcileVisOffset).toMatchObject({ x: 0, y: 0, z: 0, yaw: 0, catchupLeft: 0, hostX: null });
+});
 
 const displayCases = [...cases.map(row => ({ ...row, diag: true })), { ...cases[1], diag: false }];
 it.each(displayCases)("keeps guest motion continuous in case $id (diag $diag)", (row) => {

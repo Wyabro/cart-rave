@@ -50,7 +50,7 @@ import { resolveRecentRammer } from "../scoring/spillCredit.js";
  * @property {(payload: object) => void} sendP2PEvent
  * @property {(eventId: string, data?: object) => void} announce
  * @property {(slotIndex: number, points: number) => void} addScore Host-authoritative score path.
- * @property {() => void} sendHostRound Publish host scores after a credited spill.
+ * @property {() => void} [sendHostRound] Publish host scores after a credited spill.
  * @property {() => Array<object | null | undefined> | null | undefined} [getAllCarts] For life-cargo grants.
  * @property {() => Map<number, { attackerSlotIndex: number, timestamp: number }>} getLastHitBy
  * @property {(info: {
@@ -316,7 +316,7 @@ export function onHostSpill(victimSlotIndex) {
   if (attackerSlotIndex == null) return;
   deps.addScore(attackerSlotIndex, points);
   // Spill Bonus bypasses the KO publisher. The peer event only shows the award.
-  deps.sendHostRound();
+  deps.sendHostRound?.();
   grantLifeCargoForSlot(deps.getAllCarts?.() ?? null, attackerSlotIndex, points);
   // * Score path is host-authoritative; fan presentation after the award so a failed
   // * addScore (none today) would still not show a false float. Callback is optional

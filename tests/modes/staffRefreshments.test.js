@@ -291,8 +291,11 @@ describe("CH1-W4B Staff Refreshments — crates, peels, 4-slot spin-out & pit sa
     expect(Math.abs(sample().turn)).toBeLessThan(0.1);
 
     // With a peel 8 m ahead, steers noticeably away from it.
-    setAiPeelHazards(() => [{ x: 0.3, z: -18 }]);
+    const peels = [{ x: 0.3, z: -18 }];
+    const filter = vi.spyOn(peels, "filter");
+    setAiPeelHazards(() => peels);
     expect(Math.abs(sample().turn)).toBeGreaterThan(0.15);
+    expect(filter).not.toHaveBeenCalled();
 
     // While boosting, commits straight through without peel sidestep.
     npc.ramBoostActiveUntilMs = 5000;

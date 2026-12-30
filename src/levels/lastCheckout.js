@@ -274,7 +274,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   counter.position.y = -COUNTER_DEPTH;
   counter.receiveShadow = true;
   root.add(counter);
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const body = world?.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   // Use the same rim as the visible counter, with a welded, coplanar top.
   // The convex hull yielded unstable contact normals under parked round cuboids.
   const triangles = [];
@@ -286,10 +286,10 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
     triangles.push(a, b, b + 1, a, b + 1, a + 1);
   }
   footprint.push(0, 0, 0, 0, -COUNTER_DEPTH, 0);
-  const floorFlags = RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED;
-  const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(
-    new Float32Array(footprint), new Uint32Array(triangles), floorFlags,
-  ).setFriction(config.cart.friction), body);
+  const collider = world?.createCollider(RAPIER.ColliderDesc.trimesh(
+    new Float32Array(footprint), new Uint32Array(triangles),
+    RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED,
+  ).setFriction(config.cart.friction), body) ?? null;
   const art = buildCheckoutArt(root, shape, EDGE, LANE, options.detailedDeck, stock?.berry);
   const scanner = art.buildScanner(LANE * 2);
   // * The direction arrows live on hinged plates in the cream edge trim, never painted on the
@@ -390,7 +390,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
   const registerZ = -EDGE - 13;
   art.buildRegister(registerZ);
-  addCheckoutBumpers(world, body, lanes, registerZ);
+  if (world) addCheckoutBumpers(world, body, lanes, registerZ);
   const signCanvas = document.createElement("canvas");
   signCanvas.width = 1024;
   signCanvas.height = 288;
@@ -497,6 +497,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   const day = sun.color.clone(), closing = new T.Color(0xff9044);
   const sky = light.color.clone(), dusk = new T.Color(0x949cff);
   const previousHole = config.record.centerHole;
+  const { spawnAngleOffset, spawnRingRadius } = config.cart;
   config.record.centerHole = {enabled: false};
   config.cart.spawnAngleOffset = Math.PI / 4;
   config.cart.spawnRingRadius = SPAWN_RING_RADIUS;
@@ -710,7 +711,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
   }
 
   function isGroundedOnDeck(cart) {
-    if (!cart?.collider) return false;
+    if (!collider || !cart?.collider) return false;
     let grounded = false;
     world.contactPair(cart.collider, collider, manifold => {
       if (grounded || manifold.numContacts() === 0 || Math.abs(manifold.normal(contactNormal).y) <= 0.7) return;
@@ -782,7 +783,7 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
     impulseVector.z = axis === "z" ? impulse : 0;
     cart.body.applyImpulse(impulseVector, true);
   }
-  return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: [collider.handle],
+  return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: collider ? [collider.handle] : [],
     applyQualityTier(knobs) {
       finish.applyQualityTier(knobs);
       shadows.applyQualityTier(knobs);
@@ -793,6 +794,8 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
     dispose() {
       stopSfx("beltReverse", motorId);
       config.record.centerHole = previousHole;
+      config.cart.spawnAngleOffset = spawnAngleOffset;
+      config.cart.spawnRingRadius = spawnRingRadius;
       scene.background = previousBackground;
       scene.remove(root);
       scene.removeEventListener("checkout-ko", onCheckoutKo);
@@ -822,6 +825,6 @@ export function initLastCheckout(scene, world, config, options = {}, stock = nul
       plateTexture.dispose();
       warningMap.dispose();
       art.disposeTextures();
-      world.removeRigidBody(body);
+      world?.removeRigidBody(body);
     }};
 }

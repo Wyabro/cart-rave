@@ -63,6 +63,22 @@ it("replays a held guest charge once with the live launch and cooldown", () => {
   expect(guest.release).toHaveBeenCalledTimes(1);
 });
 
+it("uses the tuned full-charge multiplier for both live and replayed player windows", () => {
+  const { boostCharge, durationSec } = CONFIG.cart.ramBoost;
+  const previous = boostCharge.boostMaxMultiplier;
+  try {
+    boostCharge.boostMaxMultiplier = .8;
+    const guest = driver(), live = driver();
+    guest.tick(90, 0, true, true);
+    live.tick(90, 0);
+    expect(live.cart.ramBoostDurationMs).toBeCloseTo(durationSec * 1500 * .8);
+    expect(guest.cart.ramBoostDurationMs).toBe(live.cart.ramBoostDurationMs);
+    expect(guest.cart.boostCooldownUntilMs).toBe(live.cart.boostCooldownUntilMs);
+  } finally {
+    boostCharge.boostMaxMultiplier = previous;
+  }
+});
+
 it.each([false, true])("replays a guest launch once per rewind without moving its timer (full %s)", full => {
   const { cart, tick, release } = driver();
   const frame = full ? 90 : 18;

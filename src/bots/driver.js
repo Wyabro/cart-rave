@@ -87,7 +87,9 @@ const _aim = new THREE.Vector3();
 /** @type {(() => ReadonlyArray<{ x: number, z: number }> | null) | null} */
 let _aiPeelHazards = null;
 /** The peels to steer around in this plan. */
-let _peels = [];
+const _peels = [];
+// Plans run synchronously. Reuse rival records across bots and ignore inactive slots.
+const _rivals = [];
 
 /**
  * CH1-W4B Staff Refreshments: active banana peels rivals steer around unless boosting.
@@ -159,7 +161,7 @@ function carriedOver(map, x, z, seconds) {
  * Tries one heading and pedal and returns its cost in seconds. Stops early once the cost
  * passes `limit`.
  */
-function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
+function tryPlan(map, y, way, heading, pedal, gain, rivalCount, limit) {
   const m = copyMotion(_motion, _start);
   let along = -Math.sin(m.yaw) * m.vx - Math.cos(m.yaw) * m.vz;
   _fallsAt = Infinity;
@@ -215,7 +217,8 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
       cost += PEEL_COST;
     }
     // A ram ends the move. Look for one before the goal, which is usually where the prey is.
-    for (const rival of rivals) {
+    for (let i = 0; i < rivalCount; i++) {
+      const rival = _rivals[i];
       const gapX = rival.x + rival.vx * t - m.x;
       const gapZ = rival.z + rival.vz * t - m.z;
       if (gapX * gapX + gapZ * gapZ < rival.reachSq) {
@@ -226,7 +229,7 @@ function tryPlan(map, y, way, heading, pedal, gain, rivals, limit) {
     }
     if (toWay < ARRIVE_M && !_start.arrived) {
       // Nothing slows a cart that is still in the air.
-      const flight = timeToLand(m);
+      const flight = timeToLand(m.y, m.vy);
       return cost + t + (overruns(map, m, BRAKE_S + flight) ? (flight > 0.1 ? FALL_COST / 2 : OVERRUN_COST) : 0);
     }
   }
@@ -268,13 +271,17 @@ function makePlan(map, now, cart, allCarts, isPrey) {
 
   // A cart that is boosting, or on a peel already, goes straight through.
   const peels = _start.boost > 0 ? null : _aiPeelHazards?.();
-  _peels = peels?.filter((peel) => Math.hypot(peel.x - p.x, peel.z - p.z) >= PEEL_M) ?? [];
+  _peels.length = 0;
+  if (peels) for (const peel of peels) {
+    if (Math.hypot(peel.x - p.x, peel.z - p.z) >= PEEL_M) _peels.push(peel);
+  }
 
   const treadmill = carriedOver(map, p.x, p.z, 0);
   const cornered = inPull || treadmill || room < EDGE_M || _start.depth > 0 || _start.wall < WALL_M;
 
-  const rivals = [];
-  for (const other of allCarts ?? []) {
+  let rivalCount = 0;
+  for (let i = 0; i < (allCarts?.length ?? 0); i++) {
+    const other = allCarts[i];
     if (other === cart) continue;
     const op = botTargetPosition(other);
     if (!op) continue;
@@ -286,7 +293,14 @@ function makePlan(map, now, cart, allCarts, isPrey) {
     // Never follow a cart that is already on its way down.
     if (map.floorLeft(op.x, op.z) < 0) continue;
     const ov = other.body.linvel();
-    rivals.push({ x: op.x, z: op.z, vx: ov.x, vz: ov.z, prey, reachSq: Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2 });
+    const rival = _rivals[rivalCount] ??= {};
+    rivalCount++;
+    rival.x = op.x;
+    rival.z = op.z;
+    rival.vx = ov.x;
+    rival.vz = ov.z;
+    rival.prey = prey;
+    rival.reachSq = Math.max(0, Math.min(HIT_M, gap - 0.1)) ** 2;
   }
 
   // A deliberate shove may cross the intake, but still pays the cost
@@ -306,7 +320,7 @@ function makePlan(map, now, cart, allCarts, isPrey) {
   let fallsAt = Infinity;
   const consider = (heading, pedal) => {
     const swerve = Math.abs(wrapAngleRad(heading - lastYaw)) * swerveCost;
-    const cost = swerve + tryPlan(map, p.y, _way, heading, pedal, cart.aiSteerGain, rivals, best - swerve);
+    const cost = swerve + tryPlan(map, p.y, _way, heading, pedal, cart.aiSteerGain, rivalCount, best - swerve);
     if (!(cost < best)) return;
     best = cost;
     fallsAt = _fallsAt;
@@ -426,7 +440,7 @@ export function drive(map, now, cart, allCarts, isPrey, waiting, replan = false)
   // and braking, then push inward with whichever end is already aligned.
   // Use only normal controls: a fast enough shove can still send a bot off.
   if (map.banked && cart._acLauncherState != null && p.y > map.floorY(p.x, p.z, p.y) + 1.25) {
-    const flight = timeToLand({ y: p.y, vy: lv.y });
+    const flight = timeToLand(p.y, lv.y);
     const x = p.x + lv.x * (flight + BRAKE_S);
     const z = p.z + lv.z * (flight + BRAKE_S);
     if (map.outerFloorLeft(x, z) < EXPOSED_M) {

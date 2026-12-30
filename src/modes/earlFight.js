@@ -251,6 +251,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
   }
 
   function advance() {
+    noise = 0;
     state.phase++;
     state.phaseStart = state.time;
     state.strikes = strikesIn(state.phase, level);
@@ -608,7 +609,8 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
     }
     // He has ears. Keep racing around him and he comes for the noise.
     // A straight run-up from the dark is over before he can place it.
-    noise = d < 17 && p.y < HIGH && pathClear(g,p,0) ? noise + dt*Math.min(1.5, Math.hypot(v.x,v.z)/16) : Math.max(0, noise-dt*.6);
+    noise = state.time > graceUntil && d < 17 && p.y < HIGH && pathClear(g,p,0)
+      ? noise + dt*Math.min(1.5, Math.hypot(v.x,v.z)/16) : Math.max(0, noise-dt*.6);
     if (noise > level.hear && state.time > graceUntil) {
       noise = 0;
       quietSince = state.time;
@@ -652,6 +654,7 @@ export function createEarlFight(phase = 1, difficulty = "medium") {
 
   function reset(recover, p) {
     recover(carts[1], p);
+    noise = 0;
     grudge = false;
     knock.until = 0;
     state.openUntil = 0;

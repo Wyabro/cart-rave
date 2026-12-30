@@ -749,7 +749,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput =
         cart.boostChargeMultiplier = proportionalMultiplier;
         // Short player bursts spend less time in nitro. The cooldown
         // starts after propulsion ends so rapid taps cannot overlap windows.
-        const boostDurationMs = rb.durationSec * 1.5 * 1000 * (playerCharge ? proportionalMultiplier : 1);
+        const boostDurationMs = rb.durationSec * 1.5 * 1000 * (cart.humanDriver ? proportionalMultiplier : 1);
         cart.boostCooldownUntilMs = nowMs + getEffectiveBoostCooldownMs() + (cart.humanDriver ? boostDurationMs : 0);
         cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
         cart.ramBoostDurationMs = boostDurationMs;
@@ -1761,7 +1761,7 @@ let _handleEnvironmentContact = null;
  */
 function applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) {
   if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator
-    || cart._acLauncherState === cycleStartMs) return false;
+    || cart._lastFanBlastMs === cycleStartMs) return false;
   const position = cart.body.translation();
   const height = position.y - fan.surfaceY;
   if (height < 0 || height > 1.55) return false;
@@ -1777,6 +1777,7 @@ function applyNightShiftFan(cart, fan, phase, cycleStartMs, dt) {
     _impulse.x = _impulse.z = 0;
     _impulse.y = (fan.verticalSpeed - vy) * mass;
     cart.body.applyImpulse(_impulse, true);
+    cart._lastFanBlastMs = cycleStartMs;
     cart._acLauncherState = cycleStartMs;
     cart.centerRecovery = null;
     return true;
@@ -2744,18 +2745,19 @@ function sampleCartPopProbe(world, allCarts, nowMs) {
   }
 }
 
-// A launched cart can travel over a metre per step. Give Rapier time
+// Two carts can close by over a metre per step. Give Rapier time
 // to prepare a predictive contact only on a direct collision course.
 // A glancing pass must not earn an early hit.
-function needsCartPrediction(cart, carts, velocity, dt) {
-  if ((velocity.x ** 2 + velocity.z ** 2) * dt * dt <= 1) return false;
-  const p = cart.body.translation();
+function needsCartPrediction(cart, carts, dt) {
+  const velocity = cart._preWorldLinvel;
   for (const other of carts) {
     if (!other?.body || other === cart || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
-    const q = other.body.translation();
-    const v = other.body.linvel();
-    const dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z;
+    const v = other._preWorldLinvel;
     const vx = velocity.x - v.x, vy = velocity.y - v.y, vz = velocity.z - v.z;
+    if ((vx * vx + vz * vz) * dt * dt <= 1) continue;
+    const p = cart.body.translation();
+    const q = other.body.translation();
+    const dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z;
     const closing = -(dx * vx + dy * vy + dz * vz);
     if (closing <= 0) continue;
     // Closest approach in the next three steps. Only guard against
@@ -2967,14 +2969,17 @@ export function runFixedPhysicsStep({
       // only the launch hit across that flight and drop it on a safe return.
       for (const cart of allCarts || []) {
         const hit = cart?.fanLaunchHit;
-        if (!hit || !cart.body) continue;
+        if (!cart?.body || (!hit && cart._acLauncherState == null)) continue;
         const p = cart.body.translation();
         if (cart.body.linvel().y > 0) continue;
         const overRoof = Math.max(Math.abs(p.x), Math.abs(p.z)) <= (_squareArenaHazards?.arenaHalf ?? Infinity);
         const clearY = overRoof ? (_sampleDriveSurface?.(p.x, p.z).y ?? 0) + 1.35 : 4.5;
         if (p.y > clearY) continue;
+        // Flight control ends on landing, even when there was no attacker.
+        // Keep the blast stamp so re-entering the same vent cannot fire twice.
+        cart._acLauncherState = null;
         cart.fanLaunchHit = null;
-        if (!overRoof && cart.respawnAtMs == null && GameState.getLastHitBy().get(cart.slotIndex) === hit) {
+        if (hit && !overRoof && cart.respawnAtMs == null && GameState.getLastHitBy().get(cart.slotIndex) === hit) {
           GameState.recordHit(cart.slotIndex, hit.attackerSlotIndex, hit.wasCritical, hit.impactSpeed, hit.fromPodium);
         }
       }
@@ -3009,18 +3014,9 @@ export function runFixedPhysicsStep({
     const diagnose = typeof window !== "undefined" && window.__ccDiagActive;
     for (const cart of allCarts || []) {
       if (!cart?.body) continue;
-      const needsSnapshot = diagnose || (cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne);
-      const lv = needsSnapshot || (isHost && cart.body.setSoftCcdPrediction) ? cart.body.linvel() : null;
-      if (cart.body.setSoftCcdPrediction) {
-        const predict = isHost && cart.respawnAtMs == null && !cart.isSuddenDeathSpectator
-          && needsCartPrediction(cart, allCarts, lv, dt);
-        // Keep hard CCD on. Clear the predictive margin as soon as the pair separates.
-        if (predict !== !!cart._predictCartContact) {
-          cart.body.setSoftCcdPrediction(predict ? 1.6 : 0);
-          cart._predictCartContact = predict;
-        }
-      }
-      if (!needsSnapshot) continue;
+      // Read each host velocity once for all pair checks below.
+      if (!isHost && !diagnose && !(cart.humanDriver && cart.hopAwaitingLand && cart.hopAirborne)) continue;
+      const lv = cart.body.linvel();
       const preWorld = cart._preWorldLinvel || (cart._preWorldLinvel = { x: 0, y: 0, z: 0 });
       preWorld.x = lv.x;
       preWorld.y = lv.y;
@@ -3034,6 +3030,16 @@ export function runFixedPhysicsStep({
         });
         preWorldOrientation.upDot = upDotFromRotation(rotation);
         preWorldOrientation.pitchRollSpeed = pitchRollSpeed(angvel);
+      }
+    }
+    for (const cart of allCarts || []) {
+      if (!cart?.body?.setSoftCcdPrediction) continue;
+      const predict = isHost && cart.respawnAtMs == null && !cart.isSuddenDeathSpectator
+        && needsCartPrediction(cart, allCarts, dt);
+      // Keep hard CCD on. Clear the predictive margin as soon as the pair separates.
+      if (predict !== !!cart._predictCartContact) {
+        cart.body.setSoftCcdPrediction(predict ? 1.6 : 0);
+        cart._predictCartContact = predict;
       }
     }
     if (diagnose) sampleCartPopSupportTimeline(world, allCarts, now, callbacks);

@@ -499,6 +499,16 @@ describe("remote apply + scoring hooks", () => {
     expect(calls.sent).toContainEqual(expect.objectContaining({ type: "spill_bonus" }));
   });
 
+  it("awards Spill Bonus even without a round publisher", () => {
+    delete deps.sendHostRound;
+    setRound(30000);
+    forceDirectiveForTest("spill_bonus");
+    lastHitBy.set(2, { attackerSlotIndex: 0, timestamp: getRoundClockNowMs() });
+    onHostSpill(2);
+    expect(calls.scores).toEqual([[0, 1]]);
+    expect(calls.sent).toContainEqual(expect.objectContaining({ type: "spill_bonus" }));
+  });
+
   it("publishes each host Spill Bonus immediately, before the presentation packet", () => {
     setRound(30000);
     forceDirectiveForTest("spill_bonus");

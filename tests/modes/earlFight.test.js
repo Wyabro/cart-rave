@@ -116,6 +116,39 @@ describe("Officer Earl · live host rules", () => {
     expect(fight.alarms).toBe(0); // he never needed to spot him
   });
 
+  it("ignores engine noise during the opening grace period", () => {
+    const { hero, earl, tick, fight } = roof();
+    earl.vel.x = 3; // keep the stationary test body out of reverse recovery
+    hero.vel.x = 24;
+    tick(89);
+    hero.vel.x = 0;
+    tick(20);
+    expect(fight.move).toBe("patrol");
+  });
+
+  it.each(["fall", "phase"])("forgets earlier engine noise after a %s", transition => {
+    const { hero, earl, tick, fight, hit } = roof();
+    earl.vel.x = 3;
+    tick(91);
+    hero.vel.x = 24;
+    tick(55); // just below the hearing threshold
+    hero.vel.x = 0;
+    if (transition === "fall") {
+      earl.pos.y = -3;
+      tick();
+      earl.pos.y = .4;
+      tick(96);
+    } else {
+      fight.strikes = 1;
+      hit();
+      expect(fight.phase).toBe(2);
+      tick(168);
+    }
+    hero.vel.x = 24;
+    tick(50); // insufficient noise on its own
+    expect(fight.move).toBe("patrol");
+  });
+
   it("hears a cart racing around him, and never one that waits", () => {
     const loud = roof(1, "easy");
     loud.hero.vel.x = 20; // the test body stays put, the engine does not

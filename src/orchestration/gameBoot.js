@@ -1994,11 +1994,6 @@ export function bootGameSystems(ctx) {
     const running = round.phase === "running";
     const inHitStop = running && now < hitStop.until;
     if (localCart?.body && !inHitStop) {
-      // Host promotion must discard any remaining guest correction.
-      const correction = localCart._reconcileVisOffset;
-      if (Netcode.getIsHost() && correction) {
-        correction.x = correction.y = correction.z = correction.yaw = 0;
-      }
       prepareLocalCartDisplayPose(
         localCart, physicsStep.alpha, CONFIG.cart.visualOffset, dt,
         CONFIG.net.prediction, running && now < hitStop.blendUntil,

@@ -25,6 +25,7 @@ import {
   checkoutLaneVelocity,
   checkoutPhase,
   initLastCheckout,
+  loadLastCheckout,
   isOnCheckoutDeck,
   resolveCheckoutRoundSeconds,
 } from "../../src/levels/lastCheckout.js";
@@ -331,6 +332,23 @@ describe("multiplayer belt sync & surface gating", () => {
     expect(applySurfaceMotion).toHaveBeenNthCalledWith(2, localCart, 1 / 60, roundNowMs + 17);
   });
 
+  it("loads and disposes a preview without a physics world", async () => {
+    vi.stubGlobal("document", { createElement: () => ({ getContext: makeStubCanvasContext }) });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    const scene = new THREE.Scene();
+    const cfg = { record: { centerHole: { enabled: true } }, cart: { spawnAngleOffset: .33, spawnRingRadius: 11 } };
+    const original = structuredClone(cfg);
+    try {
+      const level = await loadLastCheckout(scene, null, cfg);
+      try {
+        expect(level.recordColliderHandles).toEqual([]);
+        expect(level.aiHazards.getSurfaceVelocity({ collider: {} }, { x: 16, y: .6, z: 0 }, 0, 0)).toBeNull();
+      } finally { level.dispose(); }
+      expect(cfg).toEqual(original);
+      expect(scene.children).toHaveLength(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("evaluates historical timestamps, refreshes support, and leaves stationary tiles neutral", () => {
     const prevDocument = globalThis.document;
     const prevWindow = globalThis.window;
@@ -567,5 +585,6 @@ describe("multiplayer belt sync & surface gating", () => {
       globalThis.document = prevDocument;
       globalThis.window = prevWindow;
     }
+    expect(cfg.cart).toMatchObject({ spawnAngleOffset: 0, spawnRingRadius: 20 });
   });
 });

@@ -30,6 +30,13 @@ function cart({ x, z, y = 0.6 }, slotIndex = 0) {
 }
 
 describe("moving checkout", () => {
+  it.each([["easy", 2], ["medium", 3], ["hard", 3]])("prices a stolen bag before the first %s step", (difficulty, value) => {
+    const rush = createCheckoutRush(layout, null, { difficulty });
+    Object.assign(rush.bags[0], { owner: 0, stolen: true });
+    rush.slots[0].load = 1;
+    expect(rush.bankValue(0)).toBe(value);
+  });
+
   it("notices restocked bags 300 ms earlier in Part-Time Produce Problems only", () => {
     for (const cup of [null, {chapter:1, matchIndex:2, difficulty:"easy"},
       {chapter:2, matchIndex:3, difficulty:"easy"}, {chapter:1, matchIndex:2, difficulty:"medium"}]) {

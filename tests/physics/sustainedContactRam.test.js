@@ -74,6 +74,23 @@ describe("sustained-contact ram re-qualification", () => {
     GameState.replaceLastHitBy(new Map());
   });
 
+  it("predicts direct 35 m/s head-on pairs only on the host and clears the margin when they separate", () => {
+    const a = makeCart(0, 1.5, -35);
+    const b = makeCart(1, -1.5, 35);
+    const eq = makeEventQueue();
+    const margins = [0, 0];
+    a.body.setSoftCcdPrediction = value => { margins[0] = value; };
+    b.body.setSoftCcdPrediction = value => { margins[1] = value; };
+    step([a, b], eq, 1000, {}, false);
+    expect(margins).toEqual([0, 0]);
+    step([a, b], eq, 1016);
+    expect(margins).toEqual([1.6, 1.6]);
+    a.vel.z = 35;
+    b.vel.z = -35;
+    step([a, b], eq, 1032);
+    expect(margins).toEqual([0, 0]);
+  });
+
   it("keeps replay and live client contacts non-authoritative, but lets the host qualify", () => {
     const rammer = makeCart(0, 1, -FAST);
     const victim = makeCart(1, 0, 0);

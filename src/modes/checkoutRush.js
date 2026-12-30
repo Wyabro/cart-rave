@@ -73,7 +73,7 @@ export function createCheckoutRush({ checkout: start, homes, drop }, trial = nul
   const state = {
     gates: trial === "gates" ? [{ x: 16, z: -5 }, { x: 5, z: -16 }] : null,
     blackout: trial === "blackout",
-    stealPoints: STEAL_POINTS,
+    stealPoints: cup?.difficulty === "easy" ? EASY_STEAL_POINTS : STEAL_POINTS,
     special, practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
     step, spill, target, nearestBag, bankValue, canRamBoost,
   };
