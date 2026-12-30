@@ -8,6 +8,8 @@
   margin:0; padding:0; border:0; background:transparent;
   &[data-motion="join"], &[data-motion="ready"] { width:107%; height:123% }
   &[data-motion="score"], &[data-motion="spill"] { width:103%; height:157%; left:-1.5%; top:-49%; transform:none }
+  /* Keep the short score animation on its own layer while the score boxes reorder. */
+  &[data-motion="score"] { will-change:transform }
   &[data-motion="focus"], &[data-motion="press"] { width:calc(120% + 1em); height:1.95em; left:-.3em; transform:translateY(-50%) }
   &[data-motion="tile"] { width:111%; height:118% }
   &.rive-badge {

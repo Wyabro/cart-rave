@@ -56,15 +56,15 @@ it("keeps the badge independent of the selection and stops drawing when settled"
   expect(tile.querySelector("[data-motion=equipped]")).toBeTruthy();
 });
 
-it("moves the spill to the new rank and removes it at the end", async () => {
+it.each(["spill", "score"])("moves the %s cue with its player and removes it at the end", async cue => {
   const first = host(), second = host();
   let seat = first;
-  playCue(first, "spill", () => seat);
+  const canvas = playCue(first, cue, () => seat);
   await vi.waitFor(() => expect(draw).toHaveBeenCalledOnce());
   seat = second;
   advance(150);
   expect(first.children).toHaveLength(0);
-  expect(second.querySelector("[data-motion=spill]")).toBeTruthy();
+  expect(second.querySelector(`[data-motion=${cue}]`)).toBe(canvas);
   advance(1500);
   expect(second.children).toHaveLength(0);
   expect(frames).toHaveLength(0);
