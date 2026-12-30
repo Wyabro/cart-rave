@@ -30,6 +30,13 @@ describe("three r185 instance buffer API", () => {
 });
 
 describe("crowd.js GPU-driven audience animation", () => {
+  it("keeps WebGL spotlight and Night Shift cone power bases positive at grazing angles", () => {
+    const night = readFileSync(new URL("../../src/levels/nightThreatLighting.js", import.meta.url), "utf8");
+    const cone = night.match(/float fresnel = (.*);/)[1];
+    expect(cone).toMatch(/^pow\(max\(1e-5, abs\(dot\(/);
+    expect(effectsSrc).not.toMatch(/\bpow\((?!max\(1e-5,)/);
+  });
+
   it("uploads static instanceMatrix once at init and performs zero per-frame instanceMatrix rewrites", () => {
     expect(initCrowdBody).toMatch(/cartMesh\.instanceMatrix\.needsUpdate\s*=\s*true/);
     expect(updateCrowdBody).not.toMatch(/instanceMatrix\.needsUpdate/);

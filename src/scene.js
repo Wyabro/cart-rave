@@ -25,6 +25,15 @@ import { mark } from "./utils/perfSpans.js";
 import { getDebugParams } from "./utils/debugParams.js";
 import { setRendererRef } from "./utils/rendererInfo.js";
 
+// Post passes can change their swap flags while rendering. Remember which
+// buffer actually received scene depth before the composer swaps anything.
+class SceneRenderPass extends RenderPass {
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    this.sceneDepthTarget = this.renderToScreen ? null : readBuffer;
+  }
+}
+
 /**
  * Rebuilds UnrealBloomPass mip render targets to a given texture type and
  * re-points the composite material's blurTexture uniforms (bound once in the
@@ -1602,7 +1611,7 @@ export function createComposer(renderer, scene, camera) {
   }
 
   const composer = new EffectComposer(renderer);
-  const renderPass = new RenderPass(scene, camera);
+  const renderPass = new SceneRenderPass(scene, camera);
   renderPass.clearColor = new THREE.Color(getFogColor());
   composer.addPass(renderPass);
   syncHighAO(composer, getQualityTier());

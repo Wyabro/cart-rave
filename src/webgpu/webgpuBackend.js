@@ -173,7 +173,7 @@ function tslHash(n) {
  * @param {Record<string, any>} u Uniform nodes map.
  * @param {any} uEnabled Uniform float (0 or 1) gating the arcade pass live.
  */
-function buildArcadeFxNode(inputTexNode, u, uEnabled, depthTexNode = null, uTilt = null) {
+function buildArcadeFxNode(inputTexNode, u, uEnabled) {
   return Fn(() => {
     const baseUv = uv();
     const baseColor = inputTexNode.sample(baseUv);
@@ -253,13 +253,6 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled, depthTexNode = null, uTilt
     const g = inputTexNode.sample(sampleUv).g;
     const b = inputTexNode.sample(sampleUv.sub(offset)).b;
     const rgb = vec3(r, g, b).toVar();
-
-    // * PT3-PODIUM: subtle optical depth-based tilt-shift (podium shot only; early-outs in play).
-    if (depthTexNode && uTilt) {
-      If(uTilt.active.greaterThan(0.5), () => {
-        rgb.assign(applyPodiumTiltShiftTsl(inputTexNode, depthTexNode, uTilt, sampleUv, rgb));
-      });
-    }
 
     // * Scanlines
     const scanline = sin(screenCoordinate.y.mul(u.uScanlineDensity)).mul(0.018);
@@ -565,26 +558,30 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     return upscaler;
   }
 
-  // Built on first use. Off adds no pass, texture or shader.
-  let blurEnabled = false, blur = null, blurInput = null;
+  // Both optical effects sample the same linear scene. Reuse resolved buffers
+  // where possible. Only non-temporal lighting needs its own texture.
+  let litInput = null;
+  function sceneSampler() {
+    if (upscaling) {
+      const shown = upscaledScene().getTextureNode();
+      return at => texel(shown, at);
+    }
+    if (lightingNode && !temporal) {
+      litInput ??= convertToTexture(litSceneColor);
+      return at => texel(litInput, at);
+    }
+    const shown = temporal ? /** @type {any} */ (temporal).getTextureNode() : beauty;
+    const occlusion = aoPass?.getTextureNode();
+    return at => shade(texel(shown, at), occlusion && texel(occlusion, at));
+  }
+
+  let blurEnabled = false, blur = null;
   const blurs = { full: null, upscaled: null };
   function sceneBlur() {
     const kind = upscaling ? "upscaled" : "full";
     blur = blurs[kind];
     if (blur) return blur;
-    let sample;
-    if (upscaling) {
-      const shown = upscaledScene().getTextureNode();
-      sample = at => texel(shown, at);
-    } else if (lightingNode && !temporal) {
-      blurInput = convertToTexture(litSceneColor);
-      sample = at => texel(blurInput, at);
-    } else {
-      const shown = temporal ? /** @type {any} */ (temporal).getTextureNode() : beauty;
-      const occlusion = aoPass?.getTextureNode();
-      sample = at => shade(texel(shown, at), occlusion && texel(occlusion, at));
-    }
-    blur = motionBlur({ camera, sample, depth: scenePass.getTextureNode("depth"),
+    blur = motionBlur({ camera, sample: sceneSampler(), depth: scenePass.getTextureNode("depth"),
       velocity: hasVelocity ? scenePass.getTextureNode("velocity") : null });
     blurs[kind] = blur;
     return blur;
@@ -645,10 +642,13 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     let graph = graphs.get(key);
     if (blurEnabled) sceneBlur();
     if (!graph) {
-      const finished = blurEnabled ? sceneBlur().output : upscaling ? upscaledScene() : litSceneColor;
+      const blurred = blurEnabled ? blur.output : null;
+      const sample = blurred ? at => texel(blurred, at) : sceneSampler();
+      const finished = blurred ?? (upscaling ? upscaledScene() : litInput ?? litSceneColor);
+      const focused = applyPodiumTiltShiftTsl(finished, sample, podiumDepthNode, podiumTiltUniforms);
       const input = hdr
-        ? finished
-        : renderOutput(finished, renderer.toneMapping, renderer.outputColorSpace);
+        ? focused
+        : renderOutput(focused, renderer.toneMapping, renderer.outputColorSpace);
       const glow = bloom(input, opts.bloomCfg.strength * opts.bloomStrengthMul, opts.bloomCfg.radius, opts.bloomCfg.threshold);
       if (hdr) glow.smoothWidth.value = opts.bloomCfg.smoothWidth ?? 0.01;
       const composite = input.add(glow.mul(uBloomEnabled));
@@ -671,9 +671,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     if (enabled) {
       graph.edges ??= convertToTexture(fxaa(graph.display));
-      graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled, podiumDepthNode, podiumTiltUniforms);
+      graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled);
     } else {
-      graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled, podiumDepthNode, podiumTiltUniforms);
+      graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled);
     }
     fxaaEnabled = enabled;
     blurInGraph = Boolean(blurEnabled);
@@ -970,7 +970,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       graphs.clear();
       blurs.full?.dispose();
       blurs.upscaled?.dispose();
-      blurInput?.dispose();
+      litInput?.dispose();
       upscaler?.dispose();
       if (upscalerInput !== beauty) upscalerInput?.dispose();
       temporal?.dispose();

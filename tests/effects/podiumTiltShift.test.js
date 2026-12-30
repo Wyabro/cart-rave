@@ -21,10 +21,13 @@ import {
 } from "../../src/effects/podiumTiltShift.js";
 import { createVictoryPodium } from "../../src/effects/victoryPodium.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
+import { createComposer } from "../../src/scene.js";
 
 vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn(() => 1), stopSfx: vi.fn() }));
 vi.mock("../../src/sfxSynth.js", () => ({ playPodiumCannon: vi.fn(), playPodiumNote: vi.fn() }));
 vi.mock("../../src/orchestration/cartIdentity.js", () => ({ displayCssColorForSlot: () => "#22e6ff" }));
+vi.mock("three/examples/jsm/tsl/display/BloomNode.js", { spy: true });
 
 const initialSettings = settingsStore.getState();
 
@@ -149,6 +152,7 @@ describe("podiumTiltShift optical focus band and pass lifecycle", () => {
 
   afterEach(() => {
     clearPodiumTiltShift();
+    setSessionQualityTier(null);
     setPodiumOptionsOverride(null);
     settingsStore.setState(initialSettings);
     vi.restoreAllMocks();
@@ -218,13 +222,86 @@ describe("podiumTiltShift optical focus band and pass lifecycle", () => {
     podium.dispose();
   });
 
+  it("gates the live WebGPU podium uniforms on the effective quality tier", async () => {
+    const { createPodiumTiltShiftUniforms, syncPodiumTiltShiftUniforms } = await import("../../src/effects/podiumTiltShiftTsl.js");
+    const uniforms = createPodiumTiltShiftUniforms();
+    const podium = createVictoryPodium(scene, camera, "rooftop", 1, 0);
+    try {
+      podium.update(2200, false, carts, slots, scores);
+      for (const tier of ["ultra", "high", "high-lite", "medium", "low", "ultra"]) {
+        setSessionQualityTier(tier, { automatic: true });
+        syncPodiumTiltShiftUniforms(uniforms, camera, {});
+        const active = tier === "high" || tier === "ultra";
+        expect(uniforms.active.value, tier).toBe(Number(active));
+        expect(uniforms.strength.value > 0, tier).toBe(active);
+      }
+    } finally {
+      podium.dispose();
+    }
+  });
+
+  it("feeds linear tilt-shift into both bloom modes before display effects", async () => {
+    const tilt = await import("../../src/effects/podiumTiltShiftTsl.js");
+    const focus = vi.spyOn(tilt, "applyPodiumTiltShiftTsl");
+    const { bloom } = await import("three/examples/jsm/tsl/display/BloomNode.js");
+    const { createWebGpuPipeline } = await import("../../src/webgpu/webgpuBackend.js");
+    const renderer = { toneMapping: THREE.AgXToneMapping, outputColorSpace: THREE.SRGBColorSpace };
+    const { composer, bloomPass } = createWebGpuPipeline(renderer, scene, camera, {
+      width: 320, height: 180, pixelRatio: 1, hdrBloom: true, temporalAA: true,
+      bloomCfg: { strength: .25, radius: .5, threshold: 1 }, bloomEnabled: true, bloomStrengthMul: 1,
+      arcadeCfg: { aberration: .1, scanlineDensity: 1, vignette: 0 }, arcadeEnabled: true,
+    });
+    try {
+      expect(focus).toHaveBeenCalledOnce();
+      expect(bloom.mock.lastCall[0]).toBe(focus.mock.results[0].value);
+      bloomPass.selectMode("display");
+      expect(bloom.mock.lastCall[0].isRenderOutputNode).toBe(true);
+      expect(bloom.mock.lastCall[0].colorNode).toBe(focus.mock.results[1].value);
+    } finally {
+      composer.dispose();
+    }
+  });
+
+  it("uses the actual scene render target after a conditional swap, including MSAA", () => {
+    setSessionQualityTier("high");
+    const renderer = {
+      getPixelRatio: () => 1, getSize: v => v.set(320, 180),
+      setRenderTarget: vi.fn(), clear() {}, render() {}, getClearColor() {}, setClearColor() {}, getClearAlpha() { return 1; },
+    };
+    const { composer } = createComposer(renderer, scene, camera);
+    const podium = createVictoryPodium(scene, camera, "rooftop", 1, 0);
+    try {
+      podium.update(2200, false, carts, slots, scores);
+      const pass = composer.passes.find(p => p instanceof PodiumTiltShiftPass);
+      const scenePass = composer.passes[0];
+      const drawn = composer.readBuffer;
+      const other = composer.writeBuffer;
+      drawn.samples = 4;
+      scenePass.render(renderer, other, drawn);
+      composer.swapBuffers();
+      // A pass swapped, then reset its flag. Its current state cannot identify scene depth.
+      for (const p of composer.passes.slice(1, composer.passes.indexOf(pass))) p.needsSwap = false;
+      pass.render(renderer, composer.writeBuffer, composer.readBuffer);
+      expect(pass.uniforms.tDepth.value).toBe(drawn.depthTexture);
+      expect(pass.needsSwap).toBe(true);
+      expect(pass.fallbackTarget).toBeNull();
+      scenePass.enabled = false;
+      pass.render(renderer, other, drawn);
+      expect(pass.needsSwap).toBe(false);
+    } finally {
+      podium.dispose();
+      composer.passes.forEach(p => p.dispose());
+      composer.dispose();
+    }
+  });
+
   it("runs as a zero-work no-op when inactive, avoids non-MSAA feedback loops, and disposes cleanly", () => {
     const rt1 = new THREE.WebGLRenderTarget(320, 180);
     const rt2 = new THREE.WebGLRenderTarget(320, 180);
     // Simulate scene depth retained by HighAO / ArenaLightingPass on High.
     rt1.depthTexture = new THREE.DepthTexture(320, 180);
     rt2.depthTexture = new THREE.DepthTexture(320, 180);
-    const renderPass = { enabled: true, needsSwap: false, camera };
+    const renderPass = { enabled: true, needsSwap: false, camera, sceneDepthTarget: rt2 };
     const aoPass = { enabled: true, needsSwap: true, ao: {} };
     const bloomPass = { enabled: true, needsSwap: false };
     const composer = {
@@ -271,6 +348,7 @@ describe("podiumTiltShift optical focus band and pass lifecycle", () => {
     quadRender.mockClear();
     targetsBound.length = 0;
     aoPass.enabled = false;
+    renderPass.sceneDepthTarget = rt1;
     pass.render(renderer, rt2, rt1);
     expect(quadRender).toHaveBeenCalledTimes(1);
     expect(targetsBound).toEqual([rt2]);

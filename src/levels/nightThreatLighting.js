@@ -64,7 +64,7 @@ const VOLUMETRIC_CONE_FRAGMENT = /* glsl */ `
     float along = 1.0 - vUv.y;
 
     // Fresnel edge softness eliminates all hard cone silhouette edges.
-    float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 2.2);
+    float fresnel = pow(max(1e-5, abs(dot(normalize(vNormalView), normalize(vViewDir)))), 2.2);
     float headFade = smoothstep(0.0, 0.14, along);
     float tailFade = 1.0 - smoothstep(0.32, 1.0, along);
     float floorFade = smoothstep(-0.04, 0.52, vWorldPos.y);

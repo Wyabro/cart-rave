@@ -62,23 +62,28 @@ export function createCartContact(base,wheels){
 // Garage previews share paint and visor maps. Only the actor owns these copies.
 function finishChassis(mesh, mouth, id, night) {
   /** Track cloned materials on `mesh` so we restore originals before `disposePreviewCartGltf`. */
-  /** @type {Array<{ mesh: T.Mesh, original: T.Material }>} */
+  /** @type {Array<{ mesh: T.Mesh, original: T.Material | T.Material[] }>} */
   const replacedMaterials = [];
   /** @type {Map<T.Material, T.Material>} */
   const clonedMaterialMap = new Map();
 
-  /** @param {T.Mesh} targetMesh @returns {T.Material | null} */
-  function cloneMeshMaterial(targetMesh) {
-    const orig = targetMesh?.material;
-    if (!orig || Array.isArray(orig)) return null;
+  /** @param {T.Mesh} targetMesh @param {number} [slot] @returns {T.Material | null} */
+  function cloneMeshMaterial(targetMesh, slot) {
+    const original = targetMesh.material;
+    const orig = Array.isArray(original) ? original[slot] : original;
+    if (!orig) return null;
     let clone = clonedMaterialMap.get(orig);
     if (!clone) {
       clone = orig.clone();
       clonedMaterialMap.set(orig, clone);
-
     }
-    replacedMaterials.push({ mesh: targetMesh, original: orig });
-    targetMesh.material = clone;
+    replacedMaterials.push({ mesh: targetMesh, original });
+    if (Array.isArray(original)) {
+      targetMesh.material = original.slice();
+      targetMesh.material[slot] = clone;
+    } else {
+      targetMesh.material = clone;
+    }
     return clone;
   }
 
@@ -91,7 +96,8 @@ function finishChassis(mesh, mouth, id, night) {
     if (!m.isMesh || m === mouth || m.userData?.isThemeProp) return;
     const role = m.userData?.raveGltfPartRole;
     if (!night && m.name === "SunglassesVisor" && m.visible) {
-      const lens = /** @type {any} */ (cloneMeshMaterial(m));
+      // Split visors use [frame, lens]. Keep the frame and the preview array untouched.
+      const lens = /** @type {any} */ (cloneMeshMaterial(m, 1));
       if (lens) {
         lens.toneMapped = true;
         lens.envMapIntensity *= .48;

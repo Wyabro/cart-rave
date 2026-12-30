@@ -327,14 +327,9 @@ export class PodiumTiltShiftPass extends Pass {
     const state = getPodiumTiltShiftState(this.camera);
     if (!state) return;
 
-    // Locate the buffer that holds the untouched scene depth attachment.
-    let swaps = 0;
-    for (const pass of this.composer.passes) {
-      if (pass === this) break;
-      if (pass.enabled && pass.needsSwap) swaps += 1;
-    }
-    const drawn = swaps % 2 ? writeBuffer : readBuffer;
-    if (!drawn?.depthTexture) return;
+    const scenePass = this.composer.passes[0];
+    const drawn = scenePass?.sceneDepthTarget;
+    if (!scenePass?.enabled || !drawn?.depthTexture || (drawn !== readBuffer && drawn !== writeBuffer)) return;
 
     const u = this.uniforms;
     u.tDiffuse.value = readBuffer.texture;

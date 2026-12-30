@@ -19,10 +19,13 @@ import {
   max,
   smoothstep,
   uniform,
+  uv,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { PODIUM_TILT_SHIFT_CONFIG, getPodiumTiltShiftState } from "./podiumTiltShift.js";
+import { getQualityTier } from "../utils/qualityMode.js";
 
 /** @param {any} v */
 const node = v => v;
@@ -72,7 +75,8 @@ export function createPodiumTiltShiftUniforms() {
  * @param {any} renderer
  */
 export function syncPodiumTiltShiftUniforms(uTilt, camera, renderer) {
-  const state = getPodiumTiltShiftState(camera);
+  const tier = getQualityTier();
+  const state = (tier === "ultra" || tier === "high") && getPodiumTiltShiftState(camera);
   if (!state) {
     uTilt.active.value = 0.0;
     uTilt.strength.value = 0.0;
@@ -89,17 +93,30 @@ export function syncPodiumTiltShiftUniforms(uTilt, camera, renderer) {
 }
 
 /**
- * Applies depth-based optical tilt-shift inside a TSL post-processing function.
- * Leaves `baseRgb` untouched whenever `uTilt.active <= 0.5` or pixel depth lies
- * inside the sharp podium focus band.
- *
- * @param {any} inputTexNode
+ * Apply the focus band in linear light before grading and bloom.
+ * @param {any} sceneColor
+ * @param {(at: any) => any} sample
+ * @param {any} depthTexNode
+ * @param {ReturnType<typeof createPodiumTiltShiftUniforms>} uTilt
+ */
+export function applyPodiumTiltShiftTsl(sceneColor, sample, depthTexNode, uTilt) {
+  return Fn(() => {
+    const color = vec4(sceneColor).toVar();
+    If(uTilt.active.greaterThan(0.5), () => {
+      color.rgb.assign(focusRgb(sample, depthTexNode, uTilt, uv(), color.rgb));
+    });
+    return color;
+  })();
+}
+
+/**
+ * @param {(at: any) => any} sample
  * @param {any} depthTexNode
  * @param {ReturnType<typeof createPodiumTiltShiftUniforms>} uTilt
  * @param {any} sampleUv
  * @param {any} baseRgb
  */
-export function applyPodiumTiltShiftTsl(inputTexNode, depthTexNode, uTilt, sampleUv, baseRgb) {
+function focusRgb(sample, depthTexNode, uTilt, sampleUv, baseRgb) {
   return Fn(() => {
     const out = vec3(baseRgb).toVar();
 
@@ -140,7 +157,7 @@ export function applyPodiumTiltShiftTsl(inputTexNode, depthTexNode, uTilt, sampl
         const nearW = smoothstep(0.02, 0.22, tapCoc.negate());
         const w = isFar.select(farW, nearW).toVar();
         If(w.greaterThan(0.001), () => {
-          sum.addAssign(sampleLevel0(inputTexNode, tapUv).rgb.mul(w));
+          sum.addAssign(sample(tapUv).rgb.mul(w));
           totalW.addAssign(w);
         });
       }
