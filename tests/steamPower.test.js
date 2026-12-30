@@ -78,4 +78,14 @@ describe("Steam session power events", () => {
     tick(90);
     expect(events).toEqual([]);
   });
+
+  it("does not trigger false wakeups when Modern Standby keeps ticking during suspend (N5)", () => {
+    const { monitor, events, tick, stop } = setup();
+    monitor.emit("suspend");
+    for (let i = 0; i < 20; i++) tick(2);
+    expect(events).toEqual(["sleep"]);
+    monitor.emit("resume");
+    expect(events).toEqual(["sleep", "wake"]);
+    stop();
+  });
 });

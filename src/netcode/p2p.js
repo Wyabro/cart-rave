@@ -233,7 +233,8 @@ function renewRelay(connId, pc) {
       }
       // A failed send leaves a pending local offer. Retry that exact offer.
       if (!current() || pc.signalingState !== "have-local-offer") return;
-      await signalingSend?.({ type: MSG.sdpOffer, targetConnId: connId, iceRestart: true, sdp: pc.localDescription });
+      const sent = await signalingSend?.({ type: MSG.sdpOffer, targetConnId: connId, iceRestart: true, sdp: pc.localDescription });
+      if (sent === false) retry();
     } catch {
       retry();
     }

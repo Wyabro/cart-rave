@@ -272,4 +272,62 @@ describe("Steam room through the main-process network service", () => {
     expect(guest.socket.readyState).toBe(3);
     expect(guest.network.send).not.toHaveBeenCalled();
   });
+
+  it("runs rematch when host sends hostRound(lobby) immediately before playAgain (N1)", async () => {
+    hub = createSteamHub();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const a = await join(0);
+    const b = await join(1, a.room);
+    a.send(MSG.readyToggle, { ready: true });
+    b.send(MSG.readyToggle, { ready: true });
+    await flush();
+    expect(b.messages.filter(m => m.type === MSG.gameStart)).toHaveLength(1);
+    a.send(MSG.hostRound, { round: { phase: "countdown" } });
+    await vi.advanceTimersByTimeAsync(5600);
+    a.send(MSG.hostRound, { round: { phase: "running" } });
+    await vi.advanceTimersByTimeAsync(ROUND_DURATION_MS);
+    a.send(MSG.hostRound, { round: { phase: "podium", winnerSlotIndex: 0, endReason: "timer", scores: { 0: 3 } } });
+    await flush();
+    // Matches roundLifecycle.js:1408-1409 (sendHostRound(lobby) then sendPlayAgain).
+    a.send(MSG.hostRound, { round: { phase: "lobby" } });
+    a.send(MSG.playAgain);
+    await flush();
+    expect(b.last(MSG.slots).slots.every(s => s.kind !== "human" || (s.isReady && !s.isPlayReady))).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000 + PLAY_READY_TIMEOUT_MS);
+    expect(b.messages.filter(m => m.type === MSG.gameStart)).toHaveLength(2);
+  });
+
+  it("keeps the host room alive when a reliable send to one dropped guest fails (N2)", async () => {
+    hub = createSteamHub();
+    const a = await join(0);
+    const b = await join(1, a.room);
+    const c = await join(2, a.room);
+    const realSend = a.network.send.getMockImplementation();
+    a.network.send.mockImplementation((to, ...rest) => (to === ids[1] ? false : realSend(to, ...rest)));
+    a.send(MSG.hostRound, { levelId: "zanzibar", round: { phase: "lobby" } });
+    await flush();
+    expect(a.socket.readyState).toBe(1);
+    expect(a.last(MSG.joinRejected)).toBeUndefined();
+    expect(c.last(MSG.round)?.levelId).toBe("zanzibar");
+  });
+
+  it("delivers gameStart to surviving peers when a newly promoted host arms countdown before their sync join (N3)", async () => {
+    hub = createSteamHub();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const a = await join(0, null, "quickplay");
+    const b = await join(1, a.room);
+    const c = await join(2, a.room);
+    // b and c finished warmup while a had not, so countdown had not started yet.
+    b.send(MSG.clientPlayReady);
+    c.send(MSG.clientPlayReady);
+    await flush();
+    expect(b.last(MSG.gameStart)).toBeUndefined();
+    expect(c.last(MSG.gameStart)).toBeUndefined();
+    // a leaves -> b is promoted to host, all remaining seats are play-ready so b starts immediately.
+    a.socket.close();
+    await flush();
+    expect(b.last(MSG.gameStart)).toBeDefined();
+    expect(c.last(MSG.gameStart)).toBeDefined();
+    expect(c.last(MSG.gameStart).startsAtMs).toBe(b.last(MSG.gameStart).startsAtMs);
+  });
 });

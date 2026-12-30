@@ -307,7 +307,11 @@ function createSteamNetwork({ provider, emit, build, protocol } = {}) {
         if (op.session.send({ to, bytes,
           reliable: lane === "control" || lane === "event" }) === true) return true;
       } catch { /* Treat native queue failure like a rejected send. */ }
-      if (active === op && op.epoch === epoch && (lane === "control" || lane === "event")) recover(op);
+      // Only a guest losing its reliable link to the host should enter recovery.
+      // One unresponsive guest must never tear down the host's active session.
+      if (active === op && op.epoch === epoch && (lane === "control" || lane === "event") && op.members[0] !== localId) {
+        recover(op);
+      }
       return false;
     },
     leave,

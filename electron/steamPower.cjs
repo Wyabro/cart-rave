@@ -33,7 +33,7 @@ function bindSteamPower(monitor, network, { now = uptime, provider } = {}) {
   const unsubscribe = provider?.onResume?.(resume);
   const timer = setInterval(() => {
     const time = now();
-    if (time - (suspendedAt ?? lastTick) >= 30) resume();
+    if (time - lastTick >= 30) resume();
     lastTick = time;
   }, 2000);
   timer.unref?.();

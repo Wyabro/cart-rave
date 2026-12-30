@@ -503,6 +503,19 @@ describe("TURN credentials applied to live peer connections", () => {
     expect(sendSignal.mock.calls[0]).toEqual(sendSignal.mock.calls[1]);
   });
 
+  it("retries relay offer when sendSignal returns false because the signaling socket is not open (N4)", async () => {
+    vi.useFakeTimers();
+    const { pc } = await liveHost();
+    const sendSignal = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    P2P.initP2P({ host: true, sendSignal, onInput: () => {}, onState: () => {} });
+    const offers = vi.spyOn(pc, "createOffer");
+    P2P.setTurnServers(turn);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(offers).toHaveBeenCalledTimes(1);
+    expect(sendSignal).toHaveBeenCalledTimes(2);
+    expect(sendSignal.mock.calls[0]).toEqual(sendSignal.mock.calls[1]);
+  });
+
   it("retries rejected relay configuration before sending an offer", async () => {
     vi.useFakeTimers();
     const { pc, sent } = await liveHost();

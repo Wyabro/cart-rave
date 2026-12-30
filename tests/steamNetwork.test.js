@@ -322,6 +322,20 @@ describe("Steam packet routing and teardown", () => {
     expect(native.send).toHaveBeenCalledTimes(4);
     native.send.mockImplementation(() => { throw new Error("disconnected"); });
     expect(network.send(peer, "control", input, 1)).toBe(false);
+    // Host-side send failure to one unresponsive guest must not tear down the host session (N2).
+    expect(emit.mock.calls.some(([e]) => e.type === "recovering")).toBe(false);
+    network.leave();
+  });
+
+  it("recovers a guest whose reliable send to the host fails without tearing down a host on guest failure (N2)", async () => {
+    vi.useFakeTimers();
+    const { network, provider, emit } = setup();
+    const native = session({ members: [peer, me, guest] });
+    provider.join.mockResolvedValue(native);
+    await network.open(friends.room);
+    native.send.mockReturnValue(false);
+    expect(network.send(peer, "control", input, 1, lobbyId)).toBe(false);
+    expect(emit).toHaveBeenCalledWith({ type: "recovering", lobbyId, epoch: 1 });
     network.leave();
   });
 

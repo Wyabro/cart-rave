@@ -1869,6 +1869,7 @@ export function applySnapshotToCartBody(cart, snap) {
       if (!predicted || convertingCharge) {
         cart.boostChargeMultiplier = estimated;
         cart.nitroStreakCharged = estimated >= 0.85;
+        cart.lastRamBoostTimeMs = nowBoostMs;
       }
       if (convertingCharge) {
         callbacks.onRemoteBoostStart?.(cart, { charged: cart.nitroStreakCharged });
@@ -3961,7 +3962,9 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
           sendSignal: (m) => {
             if (partySocket && partySocket.readyState === WebSocket.OPEN) {
               partySocket.send(JSON.stringify(m));
+              return true;
             }
+            return false;
           },
           onInput: handleRemoteClientInput,
           onState: handleP2PMessage,

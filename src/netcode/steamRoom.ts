@@ -63,6 +63,7 @@ export class SteamRoom extends EventTarget {
   private generation = 0;
   private previousSeats = new Map<number, {id: string, score: number}>();
   private acknowledged = new Set<string>();
+  private startSent = new Set<string>();
   private continuous: boolean;
   private slots = freshSlots();
   private round = lobby();
@@ -128,6 +129,7 @@ export class SteamRoom extends EventTarget {
     this.generation++;
     this.pending = 0;
     this.acknowledged.clear();
+    this.startSent.clear();
     this.peers.closeAllConnections();
     clearTimeout(this.deadline);
     clearTimeout(this.waitTimer);
@@ -167,7 +169,7 @@ export class SteamRoom extends EventTarget {
     Promise.resolve(this.network.send(to, lane, payload, epoch, lobbyId)).catch(() => false).then(ok => {
       if (generation !== this.generation) return;
       this.pending--;
-      if (!ok && reliable && this.readyState === 1 && this.current.epoch === epoch) this.reject();
+      if (!ok && reliable && this.readyState === 1 && this.current.epoch === epoch && this.host !== this.me) this.reject();
     });
     return true;
   }
@@ -175,7 +177,7 @@ export class SteamRoom extends EventTarget {
   private wire(to: string, data: object) {
     if (to === this.me) return this.deliver(data);
     const bytes = encoder.encode(JSON.stringify({ ...data, v: version }));
-    if (!this.transmit(to, "control", bytes)) this.reject();
+    if (!this.transmit(to, "control", bytes) && this.host !== this.me) this.reject();
   }
 
   private deliver(data: object) {
@@ -365,7 +367,13 @@ export class SteamRoom extends EventTarget {
         if (!data.sync) this.wire(from, {type: MSG.hello, ...this.snapshot(), roomId: this.room,
           youConnId: from, serverNowMs: now()});
         this.syncSeats();
-        if (data.sync) this.wire(from, {type: MSG.round, ...this.snapshot(), serverNowMs: now()});
+        if (data.sync) {
+          this.wire(from, {type: MSG.round, ...this.snapshot(), serverNowMs: now()});
+          if (this.round.phase === "lobby" && this.startsAtMs > now() && !this.startSent.has(from)) {
+            this.startSent.add(from);
+            this.wire(from, { type: MSG.gameStart, startsAtMs: this.startsAtMs, rulesetId: this.rulesetId, zoneSeed: this.zoneSeed });
+          }
+        }
         this.checkStart();
         break;
       }
@@ -419,13 +427,20 @@ export class SteamRoom extends EventTarget {
       if (!this.continuous && !this.startsAtMs && this.round.phase === "lobby" && next.phase === "lobby" &&
           ["classic","blueLightSpecial"].includes(data.rulesetId)) this.rulesetId = data.rulesetId;
       this.round = next;
-      if (next.phase === "running" || next.phase === "podium") this.startsAtMs = 0;
+      if (next.phase === "running" || next.phase === "podium") {
+        this.startsAtMs = 0;
+        this.startSent.clear();
+      }
       this.broadcast({type: MSG.round, ...this.snapshot()});
-    } else if (data.type === MSG.playAgain && this.round.phase === "podium") {
+    } else if (data.type === MSG.playAgain && (this.round.phase === "podium" || this.round.phase === "lobby")) {
+      clearTimeout(this.waitTimer);
+      clearTimeout(this.graceTimer);
+      this.waitTimer = this.graceTimer = null;
       this.round = lobby();
       this.previousSeats.clear();
       this.rematch = true;
       this.startsAtMs = 0;
+      this.startSent.clear();
       for (const s of this.slots) {
         if (s.kind === "human") { s.isReady = true; s.isPlayReady = false; }
       }
@@ -443,6 +458,7 @@ export class SteamRoom extends EventTarget {
       this.waitTimer = null;
       if (this.startsAtMs) {
         this.startsAtMs = 0;
+        this.startSent.clear();
         this.broadcast({type: MSG.countdownCancel});
       }
       return;
@@ -457,6 +473,7 @@ export class SteamRoom extends EventTarget {
     this.rematch = false;
     this.startsAtMs = now() + FLYOVER_PREROLL_MS + COUNTDOWN_MS;
     this.zoneSeed = (Math.trunc(this.startsAtMs) >>> 0) || 1;
+    this.startSent = new Set(this.acknowledged);
     this.broadcast({ type: MSG.gameStart, startsAtMs: this.startsAtMs, rulesetId: this.rulesetId, zoneSeed: this.zoneSeed });
   }
 }
