@@ -525,10 +525,10 @@ function createLitCrowdCartMaterial(map, opts = {}) {
         float t = uTime * (1.0 - uReducedMotion);
         float tierFalloff = mix(1.0, 0.36, tier);
 
-        float s0 = pow(max(0.0, cos(az - t * 0.26)), 8.5);
-        float s1 = pow(max(0.0, cos(az - (-t * 0.34 + 1.57))), 9.5);
-        float s2 = pow(max(0.0, cos(az - (t * 0.42 + 3.14))), 10.5);
-        float s3 = pow(max(0.0, cos(az - (-t * 0.22 + 4.71))), 8.5);
+        float s0 = pow(max(1e-5, cos(az - t * 0.26)), 8.5);
+        float s1 = pow(max(1e-5, cos(az - (-t * 0.34 + 1.57))), 9.5);
+        float s2 = pow(max(1e-5, cos(az - (t * 0.42 + 3.14))), 10.5);
+        float s3 = pow(max(1e-5, cos(az - (-t * 0.22 + 4.71))), 8.5);
 
         vec3 spotCol = vec3(1.0, 0.17, 0.84) * s0
           + vec3(0.13, 0.90, 1.0) * s1
@@ -659,16 +659,16 @@ function createCrowdGlowstickMaterial(opts) {
 
         vec3 col;
         if (uIsStick < 0.5) {
-          float spotSweep = pow(max(0.0, cos(az - t * 0.26)), 6.0)
-            + pow(max(0.0, cos(az - (-t * 0.34 + 1.57))), 6.0);
+          float spotSweep = pow(max(1e-5, cos(az - t * 0.26)), 6.0)
+            + pow(max(1e-5, cos(az - (-t * 0.34 + 1.57))), 6.0);
           float tierFade = mix(1.0, 0.36, tier);
           float pulse = 0.32 + spotSweep * 0.68 + kick * 0.26 + koRing * 1.05;
           col = mix(vColor, uKoColor, koRing * 0.65) * pulse * tierFade * uGain;
         } else {
-          float arc1 = pow(sin(az * 2.0 - t * 0.55 + tier * 2.0) * 0.5 + 0.5, 2.8);
-          float arc2 = pow(cos(az * 3.0 + t * 0.38 - tier * 2.5) * 0.5 + 0.5, 3.4);
+          float arc1 = pow(max(1e-5, sin(az * 2.0 - t * 0.55 + tier * 2.0) * 0.5 + 0.5), 2.8);
+          float arc2 = pow(max(1e-5, cos(az * 3.0 + t * 0.38 - tier * 2.5) * 0.5 + 0.5), 3.4);
           float beatWave = exp(-6.5 * abs(tier - fract(uBeatPhase))) * uBeatAmp * 0.62;
-          float sparkle = pow(sin(t * 2.0 + lag * 62.8318) * 0.5 + 0.5, 6.0) * 0.35;
+          float sparkle = pow(max(1e-5, sin(t * 2.0 + lag * 62.8318) * 0.5 + 0.5), 6.0) * 0.35;
 
           vec3 colA = vec3(1.0, 0.17, 0.84);
           vec3 colB = vec3(0.13, 0.90, 1.0);

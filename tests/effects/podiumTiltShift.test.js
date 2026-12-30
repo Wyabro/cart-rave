@@ -294,4 +294,20 @@ describe("podiumTiltShift optical focus band and pass lifecycle", () => {
     updatePodiumTiltShift(camera, null, [], { enabled: true });
     expect(getPodiumTiltShiftState(camera)).toBeNull();
   });
+
+  it("never passes inverted edge0 > edge1 to smoothstep in GLSL or TSL tilt-shift shaders (R1)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const glslPass = new PodiumTiltShiftPass({ passes: [] }, camera);
+    try {
+      const frag = glslPass.material.fragmentShader;
+      expect(frag).not.toMatch(/smoothstep\(\s*uFocus\.x\s*,\s*uFocus\.x\s*-\s*uFocus\.z/);
+      expect(frag).toMatch(/1\.0\s*-\s*smoothstep\(\s*uFocus\.x\s*-\s*uFocus\.z\s*,\s*uFocus\.x\s*,\s*viewZ\s*\)/);
+    } finally {
+      glslPass.dispose();
+    }
+    const tslSrc = readFileSync(resolve("src/effects/podiumTiltShiftTsl.js"), "utf8");
+    expect(tslSrc).not.toMatch(/smoothstep\(\s*uTilt\.focus\.x\s*,\s*uTilt\.focus\.x\.sub\(/);
+    expect(tslSrc).toMatch(/float\(1\.0\)\.sub\(\s*smoothstep\(\s*uTilt\.focus\.x\.sub\(\s*uTilt\.focus\.z\s*\)\s*,\s*uTilt\.focus\.x\s*,\s*viewZ\s*\)\s*\)/);
+  });
 });

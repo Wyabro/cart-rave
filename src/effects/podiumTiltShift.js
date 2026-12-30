@@ -184,7 +184,7 @@ const fragmentShader = /* glsl */ `
   }
 
   float signedCoc(float viewZ) {
-    float nearRaw = smoothstep(uFocus.x, uFocus.x - uFocus.z, viewZ);
+    float nearRaw = 1.0 - smoothstep(uFocus.x - uFocus.z, uFocus.x, viewZ);
     float farRaw = smoothstep(uFocus.y, uFocus.y + uFocus.w, viewZ);
     float nearC = nearRaw * nearRaw * (1.5 - 0.5 * nearRaw) * uParams.y;
     float farC = farRaw * (0.65 + 0.35 * farRaw) * uParams.z;

@@ -109,7 +109,7 @@ export function applyPodiumTiltShiftTsl(inputTexNode, depthTexNode, uTilt, sampl
     };
 
     const signedCoc = (/** @type {any} */ viewZ) => {
-      const nearRaw = smoothstep(uTilt.focus.x, uTilt.focus.x.sub(uTilt.focus.z), viewZ);
+      const nearRaw = float(1.0).sub(smoothstep(uTilt.focus.x.sub(uTilt.focus.z), uTilt.focus.x, viewZ));
       const farRaw = smoothstep(uTilt.focus.y, uTilt.focus.y.add(uTilt.focus.w), viewZ);
       const nearC = nearRaw.mul(nearRaw).mul(float(1.5).sub(nearRaw.mul(0.5))).mul(uTilt.params.y);
       const farC = farRaw.mul(float(0.65).add(farRaw.mul(0.35))).mul(uTilt.params.z);

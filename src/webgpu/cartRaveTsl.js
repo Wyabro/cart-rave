@@ -791,7 +791,7 @@ export function createLitCrowdCartTsl(map, shared, opts = {}) {
     return positionLocal.add(vec3(sway, lift, 0.0));
   })();
 
-  mat.colorNode = Fn(() => {
+  const outNode = Fn(() => {
     const tex = texture(map, uv());
     const az = aMeta.x;
     const tier = aMeta.y;
@@ -802,10 +802,10 @@ export function createLitCrowdCartTsl(map, shared, opts = {}) {
     const tierFalloff = mix(float(1.0), float(0.36), tier);
 
     // 4 sweeping arena spotlights carving colored pools across the stands
-    const s0 = pow(max(float(0.0), cos(az.sub(t.mul(0.26)))), float(8.5));
-    const s1 = pow(max(float(0.0), cos(az.sub(t.mul(-0.34).add(1.57)))), float(9.5));
-    const s2 = pow(max(float(0.0), cos(az.sub(t.mul(0.42).add(3.14)))), float(10.5));
-    const s3 = pow(max(float(0.0), cos(az.sub(t.mul(-0.22).add(4.71)))), float(8.5));
+    const s0 = pow(max(float(1e-5), cos(az.sub(t.mul(0.26)))), float(8.5));
+    const s1 = pow(max(float(1e-5), cos(az.sub(t.mul(-0.34).add(1.57)))), float(9.5));
+    const s2 = pow(max(float(1e-5), cos(az.sub(t.mul(0.42).add(3.14)))), float(10.5));
+    const s3 = pow(max(float(1e-5), cos(az.sub(t.mul(-0.22).add(4.71)))), float(8.5));
 
     const spotCol = vec3(1.0, 0.17, 0.84).mul(s0)
       .add(vec3(0.13, 0.90, 1.0).mul(s1))
@@ -834,8 +834,11 @@ export function createLitCrowdCartTsl(map, shared, opts = {}) {
       .add(spotCol.mul(0.52).mul(edgeRim).mul(tierFalloff))
       .add(uKoColor.mul(koGlow).mul(0.95).mul(float(0.35).add(edgeRim.mul(0.65))));
 
-    return cartAlbedo.mul(ambient.add(keyLight)).add(uvPop).add(rimLight.mul(tex.a));
+    const rgb = cartAlbedo.mul(ambient.add(keyLight)).add(uvPop).add(rimLight.mul(tex.a));
+    return vec4(rgb, tex.a);
   })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
 
   /** @type {any} */ (mat)._syncCrowd = () => {
     uTime.value = shared.uTime.value;
@@ -935,8 +938,8 @@ export function createCrowdGlowstickTsl(shared, opts) {
     const koRing = exp(wd.mul(wd).mul(-14.0)).mul(uKoPulse);
 
     if (opts.mode === "visor") {
-      const spotSweep = pow(max(float(0.0), cos(az.sub(t.mul(0.26)))), float(6.0))
-        .add(pow(max(float(0.0), cos(az.sub(t.mul(-0.34).add(1.57)))), float(6.0)));
+      const spotSweep = pow(max(float(1e-5), cos(az.sub(t.mul(0.26)))), float(6.0))
+        .add(pow(max(float(1e-5), cos(az.sub(t.mul(-0.34).add(1.57)))), float(6.0)));
       const tierFade = mix(float(1.0), float(0.36), tier);
       const pulse = float(0.32).add(spotSweep.mul(0.68)).add(kick.mul(0.26)).add(koRing.mul(1.05));
       return mix(aColor, uKoColor, koRing.mul(0.65)).mul(pulse).mul(tierFade).mul(uGain);
@@ -944,10 +947,10 @@ export function createCrowdGlowstickTsl(shared, opts) {
 
     // Kinetic Light-Ocean glowstick choreography:
     // Smooth 120° arena-wide aurora waves + radial beat equalizer ripple + subtle organic shimmer
-    const arc1 = pow(sin(az.mul(2.0).sub(t.mul(0.55)).add(tier.mul(2.0))).mul(0.5).add(0.5), float(2.8));
-    const arc2 = pow(cos(az.mul(3.0).add(t.mul(0.38)).sub(tier.mul(2.5))).mul(0.5).add(0.5), float(3.4));
+    const arc1 = pow(max(float(1e-5), sin(az.mul(2.0).sub(t.mul(0.55)).add(tier.mul(2.0))).mul(0.5).add(0.5)), float(2.8));
+    const arc2 = pow(max(float(1e-5), cos(az.mul(3.0).add(t.mul(0.38)).sub(tier.mul(2.5))).mul(0.5).add(0.5)), float(3.4));
     const beatWave = exp(abs(tier.sub(fract(uBeatPhase))).mul(-6.5)).mul(uBeatAmp).mul(0.62);
-    const sparkle = pow(sin(t.mul(2.0).add(lag.mul(62.8318))).mul(0.5).add(0.5), float(6.0)).mul(0.35);
+    const sparkle = pow(max(float(1e-5), sin(t.mul(2.0).add(lag.mul(62.8318))).mul(0.5).add(0.5)), float(6.0)).mul(0.35);
 
     // Harmonious sweeping concert colors blended with each cart's neon stick hue
     const colA = vec3(1.0, 0.17, 0.84);

@@ -44,7 +44,7 @@ function splashTexture() {
     const w1 = .5 + .5 * Math.sin(4.6 * x + 2.4 * y + Math.cos(3.9 * y - 1.7 * x));
     const w2 = .5 + .5 * Math.cos(9.2 * x - 6.8 * y + 1.4 * w1);
     const w3 = .5 + .5 * Math.sin(15.5 * x + 12.1 * y - 2.1 * w2);
-    const wisp = smoothstep(.18, .88, .48 * w1 + .34 * w2 + .18 * w3);
+    const wisp = smoothstep(.48 * w1 + .34 * w2 + .18 * w3, .18, .88);
     const baseFade = smoothstep(y, -.96, -.28) * (1 - smoothstep(y, .42, .94));
     const coverage = envelope * baseFade * (.28 + .72 * wisp);
     const topLight = .76 + .24 * smoothstep(y, -.6, .65) * (.65 + .35 * w2);

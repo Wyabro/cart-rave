@@ -50,4 +50,14 @@ describe("crowd.js GPU-driven audience animation", () => {
     expect(budgetBody).toMatch(/if\s*\(safeBudget\s*<=\s*0/);
     expect(budgetBody).toMatch(/layer\.mesh\.count\s*=\s*0/);
   });
+
+  it("preserves alphaTest cutouts and guards spotlight pow() bases in WebGPU and WebGL crowd shaders (R2)", () => {
+    const tslSrc = readFileSync(new URL("../../src/webgpu/cartRaveTsl.js", import.meta.url), "utf8");
+    const tslStart = tslSrc.indexOf("export function createLitCrowdCartTsl(");
+    const tslEnd = tslSrc.indexOf("export function createCrowdGlowstickTsl(", tslStart);
+    const crowdTslBody = tslSrc.slice(tslStart, tslEnd);
+    expect(crowdTslBody).toMatch(/mat\.opacityNode\s*=/);
+    expect(crowdTslBody).not.toMatch(/pow\(\s*max\(\s*float\(0\.0\)/);
+    expect(effectsSrc).not.toMatch(/pow\(\s*max\(\s*0\.0\s*,\s*cos\(/);
+  });
 });

@@ -237,6 +237,16 @@ it("disables mipmaps on Sundial splashTexture to prevent atlas bleed across u = 
     const map = water.material.map;
     expect(map.generateMipmaps).toBe(false);
     expect(map.minFilter).toBe(THREE.LinearFilter);
+    // Right half (x = 64..127) is the wispy foam plume: wisp modulation must reach well above the 0.28 floor (R3).
+    const data = map.image.data;
+    let peakFoamAlpha = 0;
+    for (let y = 0; y < 64; y++) {
+      for (let x = 64; x < 128; x++) {
+        const a = data[(y * 128 + x) * 4 + 3];
+        if (a > peakFoamAlpha) peakFoamAlpha = a;
+      }
+    }
+    expect(peakFoamAlpha).toBeGreaterThan(140);
   } finally {
     root.traverse((obj) => {
       obj.geometry?.dispose();
