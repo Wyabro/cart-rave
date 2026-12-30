@@ -41,6 +41,18 @@ async function launch(check, earlyPanel = null) {
         return true;
       }, earlyPanel);
       await page.waitForSelector("#cr-boot-splash", { state: "detached" });
+      // A panel that opens before idle warmup starts keeps the backdrop
+      // covered. Verify the panel survived the splash and close it first.
+      const screen = page.locator("#cr-" + earlyPanel + "-screen");
+      assert.equal(await screen.getAttribute("aria-hidden"), "false", earlyPanel);
+      assert.ok(await screen.isVisible(), earlyPanel);
+      if (earlyPanel === "howto") await screen.frameLocator("iframe").locator("main").waitFor();
+      await page.keyboard.press("Escape");
+      await screen.waitFor({ state: "hidden" });
+      if (earlyPanel === "challenges") {
+        await page.keyboard.press("Escape");
+        await page.locator("#cr-customize-screen").waitFor({ state: "hidden" });
+      }
     }
     await page.waitForFunction(() => performance.getEntriesByName("cr:world-ready").length > 0, null, { timeout: 45000 });
     await check(page);
@@ -52,15 +64,6 @@ async function launch(check, earlyPanel = null) {
 if (process.argv.includes("--early-panels")) {
   for (const panel of ["customize", "settings", "howto", "challenges"]) {
     await launch(async page => {
-      const screen = page.locator("#cr-" + panel + "-screen");
-      assert.equal(await screen.getAttribute("aria-hidden"), "false", panel);
-      assert.ok(await screen.isVisible(), panel);
-      await page.keyboard.press("Escape");
-      await screen.waitFor({ state: "hidden" });
-      if (panel === "challenges") {
-        await page.keyboard.press("Escape");
-        await page.locator("#cr-customize-screen").waitFor({ state: "hidden" });
-      }
       await page.locator("[data-cmd=solo-page]").click({ trial: true });
       console.log("Early panel passed", manifest.bundle, panel);
     }, panel);

@@ -6,26 +6,25 @@
 
 ## Combined Windows build
 
-Use [PT2_MERGED](docs/planning/playtest-02.md#combined-windows-playtest) (`3188a116 / 9UYlrN9m`) on Part-Time. Keep Earl at Phase 2. Use completed matches for retries. A better placement can update your best result.
+Use [Windows `c313bee9 / Dnf-88Uz`](docs/planning/windows-playtest.md#start-here) on Part-Time with a separate copy of the Earl Phase 2 save. Keep the original profile intact. The [December 29 package checks](docs/planning/windows-playtest.md#december-29-windows-checks) cover the technical results. Give each play or comfort decision its own verdict.
 
-1. **Break Room.** Check the staff fridge while parked and in Free Drive. Bump it, park and go back in. Does the case fit the room, does the shutter move cleanly and does it reset?
-2. **Shift schedule.** Find chapter, difficulty, Standings and Stamps. Try Back and choose a retry. Can you tell what to play next? Does the save notice leave the buttons clear?
-3. **Chapter 1, Matches 2 and 3.** Watch a crowded ring, then ram a loaded rival at checkout. Does the right cargo fall out? Does the rest stay in the cart until a knockout? Check the baguette in a grocery basket and when it spills. Can you score without a pileup? Check that a normal steal pays 2 points and a sole-leader steal pays 4.
-4. **Chapter 1, Match 5.** Let the timer expire. Watch the picture and listen through replay, podium and receipt. Check the saved placement.
+For a short check, open `.diag-captures/win29/.diag-captures/Review.html` in the main checkout. The **Record your verdicts** section groups the checks in threes. It keeps your answers in the local browser and copies only the items you scored. The review does not change the game save.
 
-If a problem depends on the chapter, compare Chapter 2 Match 4 for checkout and Match 5 for the moving ring. One set of notes per stop is enough.
+The [full run on build C](docs/planning/windows-playtest.md#packaged-campaign-at-1080p) includes a complete second-place qualification. Both [Gary stamps and their Locker rewards](docs/planning/windows-playtest.md#gary-and-the-stamps) survived a restart on separate profiles. The game picked the winners. A scripted controller and keyboard handled the driving. Leave difficulty, comfort and listening to the player.
 
-**PT2-SAVE · Passed December 27.** Wyatt approved the [Save / Load menu, checkpoint restore and autosave indicator](docs/planning/playtest-02.md#pt2-save) on Windows build `6I_D-J75`.
+1. **Controller and schedule.** Try the USB rumble test after pressing a button on the controller. Check chapter, difficulty, Standings, Stamps and Back with physical input. Check that the save notice leaves the buttons clear.
+2. **Checkout and recovery.** Compare Chapter 1 Match 3 with Chapter 2 Match 4. Judge the moving scanner, repeated hits and time to recover. In Chapter 2 Match 3, check whether Sundial gives you room to steer after a hit.
+3. **Ring and return.** Compare the shared ring in Chapter 1 Matches 2 and 5 with the fan in Chapter 2 Matches 2 and 5. Check the pressure after a bot backs out. After a natural finish, judge the transition to Standings and to Main Menu separately.
 
-**PT2-FREEZE** — In Produce Problems, compare Match 5 with Match 2. On a first finish and retry, check picture and sound from the final second through replay, podium and receipt. Confirm the saved placement. Log the first frozen image and time. Leave the original profile intact.
+**PT3-FIX** — The earlier PT2-FREEZE concerned the picture during the replay and podium. [Wyatt passed that sequence](docs/planning/playtest-03.md#4-produce-problems-match-5-finish). If a pause returns, record its first visible frame and whether it happened before the receipt or after pressing a menu button.
 
-**PT2-RING · Part-Time** — Start with Chapter 1 Match 2 in The Storerooms and Chapter 2 Match 5 in Lockdown. Each had only one completed charge in ten [simulated rounds](docs/planning/playtest-02.md#pt2-ring--blue-light-special). Drive slowly with other carts in the ring. Does the group break up often enough? Can you see a bot back out and charge? Does recovery feel fair?
+**PT3-FIX · Part-Time ring pressure** — Start with Chapter 1 Match 2 in The Storerooms and Chapter 2 Match 5 in Lockdown. [Wayne and Greg both backed out and charged](docs/planning/windows-playtest.md#ring-contacts). Drive slowly with other carts in the ring. Do the rivals break up the group often enough? Can you see the charge in time to turn? Does recovery feel fair?
 
-**PT2-RUSH · Part-Time** — In Produce Problems Match 3 and Unauthorized Break Match 4, compare successful deliveries, repeated hits and stolen bags during respawns. Record one summary per match.
+**PT3-ZONES · Part-Time** — [The Checkout scoring and recovery checks passed](docs/planning/windows-playtest.md#full-windows-route). Compare the moving scanner in Produce Problems Match 3 and Unauthorized Break Match 4. Judge the time to recover after repeated hits. Record one summary per match.
 
 **BOT-01** — In Solo Classic, play Easy, Medium and Hard on any arena. Check that Hard bots boost at you and dodge more often than Easy ones, and that Easy still feels alive. In The Storerooms, check that bots drive past the pits instead of backing away. In Blue Light, check that Easy leaves the ring open at times and Hard keeps it. On The Last Checkout, roll slowly off the counter while steering back. The cart should drop into the bag. On Night Shift, slip off the roof while steering back and check that you fall straight away. Check that Hard bots reach you without feeling glued to you. Replay Shift Cup matches 2 and 5.
 
-**TRAIN-01** — Check the [revised Sundial boost lesson](docs/planning/pt2-training.md) on a physical controller and touch screen. Earn two short bursts and two full boosts in either order. Check that a fall preserves marks and Retry clears them. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
+**TRAIN-01** — Check the [revised Sundial boost lesson](docs/planning/pt2-training.md) on a physical controller and touch screen. Earn two short bursts and two full boosts in either order. Check that a fall preserves marks and Retry clears them. Hop the bar while steering. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
 
 **TRAIN-02** — Open How to Play. Follow Kevin through the gates in Drive, then watch him dash in Boost and clear three bars in Hop. Hop all three yourself at full speed, then retry, miss one and hop it on the way back. Knock him off in Ram. In Cargo, check that he is back in your color on one orange wheel. Finish in Blue Light. Check that he speaks at most once as a lesson starts, stays quiet on retries and never hides the instruction. Try a cart color other than pink.
 
@@ -33,9 +32,9 @@ If a problem depends on the chapter, compare Chapter 2 Match 4 for checkout and 
 
 **BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the original neon trails follow the path through the turn. Look for gaps or flicker behind the bumper. Check for cart color on taps and separate gold streaks at full charge. Repeat with Steady Camera and reduced motion.
 
-**BOOST-B** — In Cart Rave and The Storerooms, compare taps, automatic full boosts and powered slides. Check empty carts, tight turns and bot approaches near pits.
+**BOOST-B** — In Cart Rave and The Storerooms, compare taps, automatic full boosts and boosts after steering hops. Check empty carts, tight turns and bot approaches near pits.
 
-**BOOST-A** — Compare a 150 ms tap, a 1.5 s hold and a hop drift released at POWER. Check leader glow, active drain, sound, controller vibration and camera recovery. Repeat as a Friends guest and with steady camera and reduced motion.
+**BOOST-A** — Compare a 150 ms tap, a 1.5 s hold and a boost after a steering hop. Check leader glow, active drain, sound, controller vibration and camera recovery. Repeat as a Friends guest and with steady camera and reduced motion.
 
 Start with the [Windows playtest build](docs/planning/windows-playtest.md). Use the folder’s `BUILD_INFO.json` to record the commit and bundle. Keep the entire extracted folder together. Windows and browser saves are separate.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
@@ -93,7 +92,7 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Check that both carts bounce back a little farther at 0.85 and still recover in time to steer near the rim. Repeat with one and both boosting. Check the 20 m/s rebound cap near the rim. Neither cart should play the miss cue on a head-on clash. Drive past without contact to hear it. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
 
-**RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
+**RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check steering hops and boost exits.
 
 **HOP-03** — In Solo and Friends, hop straight and then steer both ways. Check the stronger turn, basket lean and landing rebound. Repeat with reduced motion. Only the [comparison build](docs/planning/drift.md#hop-03) has J and K switches.
 
@@ -148,7 +147,7 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 ### HUD-01 · Versus HUD
 
-1. Run Solo Classic with the [Versus HUD](docs/planning/hud-study.md). Check the center gauge during a boost, a drift and at match point.
+1. Run Solo Classic with the [Versus HUD](docs/planning/hud-study.md). Check the center gauge during a boost, a turn in the air and at match point.
 2. Check if you can read the leader, your score, cargo and boost without losing sight of the cart or the edge. Check long names and the zone arrow.
 3. Try a controller and a phone. Check Boost and Hop during a combo. Record the screen size and first issue.
 4. Check a directive during Blue Light. Read the rule and seconds while the zone objective and direction arrow stay visible.
@@ -277,7 +276,7 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 
 ## E · Arena polish
 
-See the [five-arena browser results and open checks](docs/planning/arena-review-5f03ecf3.md). Use a physical controller for feel. On [the Night Shift fix](docs/planning/night-ramp-fix.md), cross from the wall onto both ramps with and without boost. Compare the straight climb, landing and return under the high end as host and guest. Keep the current Cart Rave crowd.
+See the [five-arena browser results](docs/planning/arena-review-5f03ecf3.md). Use a physical controller. On the [current Night Shift roof](docs/planning/windows-playtest.md#night-shift-banks), drive onto each bank from the middle and both sides with and without boost. Check diagonal climbs, landings, the exposed edge and the fan as host and guest. The [old ramp test](docs/planning/night-ramp-fix.md) under the high end applies only to the frozen comparison. Keep the current Cart Rave crowd.
 
 1. Use the [six routes](docs/planning/arena-polish-review.md). Start with The Storerooms and Night Shift. Keep this session separate from the short PORT-03B network test.
 2. Use a full room and controller only. Drive each route with a full basket. Repeat falls and rematch. Capture the same approach on Low and High from the driving camera. Keep the spawn, cart color and camera direction the same.
@@ -347,7 +346,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-7.** Approved on all six arenas. On midrange hardware compare default High with `?bakedGI=0` during a full match. Check loading and a live switch from Medium to High.
 
-**GFX-BLUR.** Motion blur approved at 75% on Night Shift. It is on by default on Ultra. Scripted Solo drives passed in all six arenas. Drive the other five yourself, then compare with `?motionBlur=0`. Check that your cart, rivals about to hit you and the edge stay easy to read. Boost, drift, take a hit, fall and respawn. Look for trails, halos around carts and discomfort in fast turns.
+**GFX-BLUR.** Motion blur approved at 75% on Night Shift. It is on by default on Ultra. Scripted Solo drives passed in all six arenas. Drive the other five yourself, then compare with `?motionBlur=0`. Check that your cart, rivals about to hit you and the edge stay easy to read. Boost, steer through a hop, take a hit, fall and respawn. Look for trails, halos around carts and discomfort in fast turns.
 
 **GFX-31.** All six decks approved. Compare fresh High and Ultra starts with `?deckMaterials=0` on slower hardware.
 
@@ -377,7 +376,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the default view with `ao=0` on the same route. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
 
-**GFX-4A Night Shift reflections.** On High and Ultra, drive across the wet patches near the center and turn toward the colored stage lights. Check the cart reflections against the shadows. Cross a ramp and look back from the deck. Check for a bright edge or a second image above the roof. Select Play Again and check the same route.
+**GFX-4A Night Shift reflections.** On High and Ultra, drive across the wet patches near the center and turn toward the colored stage lights. Check the cart reflections against the shadows. Climb a bank and look back from the deck. Check for a bright edge or a second image above the roof. Select Play Again and check the same route.
 
 **GFX-3 directional shadows.** Compare Night Shift, Sundial Station, Red Rock Rim, The Last Checkout, The Storerooms and Cart Rave Solo on High and Ultra. Start with the default shadows, then add `shadows=0` to disable moving shadows. Check the shadow under each cart on the bank and raised deck. Check for dark patches, floating circles and flicker during a jump. On Sundial, cross the podium and inspect the sunset shadows near the blade and the outer edge. On Red Rock, jump on the raised sandstone and drive off the rim. Compare moving shadows on High with static scenery shadows on Medium. On The Last Checkout, cross the belts and scanner. Check for a second dark circle and make sure the arrows stay clear. In The Storerooms, check the ceiling shadows across the center aisle and at the four pit edges. In Cart Rave, circle the glowing center hole and cross the label onto the vinyl. Check that the shadow follows the cart as the record turns and ends at the rim.
 
@@ -387,7 +386,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
-5. For GFX-ROOM, record the CPU and GPU of a midrange PC. Use 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. After each fall, check for missing or duplicate groceries. Record the clock time of pauses at the start, after falls and during the last five seconds. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check).
+5. For GFX-ROOM, record the CPU and GPU of a midrange PC. Use 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. After each fall, check for missing or duplicate groceries. Record the clock time of pauses at the start, after falls and during the last five seconds. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check). On the first Ultra rematch, record the time from Play Again to GO and the clock on the first playable frame on both PCs.
 6. For CART-LUSTRE, rotate the blue cart in Customize. Check both lower edges of Classic and Circuit. Check that the pattern continues up the handle supports. Check the black grip, tire tread and silver casters. Check the saved Maze label (Circuit), both rows of Waves, the restored Orbit planets and the smaller Diamond facets. Stop rotation. Diamond should have a moving silver glint. Cubes should have moving rainbow edges. Turn off impact flashes or enable reduced motion. Both effects should stop at a fixed angle.
 7. Compare High and Ultra from the driving camera. After a fall, check the paint, glasses and face. Record the map and time of each pause during the first boost, a spill or a return to play. Include Sundial Station, Cart Rave, Night Shift, Red Rock Rim and The Storerooms. On Cart Rave, note when a Breakfast of Champions basket fills. On Red Rock Rim, note the first return of each bot.
 
@@ -433,7 +432,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Current Windows build.** Select **Solo → Campaign**. Record the match number and first missing prop, unclear cue or incorrect route. The W3 package `7a570f43 / D-j37jCD` predates the current Gary fight and cinematics. Use it only for comparison.
 
-**CH1-W3.** Check station labels, the canopy and floor lighting from the menu and Free Drive. Check for gaps around the room in portrait. Visit the Break Room before Match 1 and after each match. Check Kevin’s outfit, Karen’s papers, the shared photo, Wayne’s cans and Kevin watching the fridge. Check Dennis before and after the disappearance. After the Gary win, hit the fridge to find the carton. In Free Drive, hop with Space or A, boost with Shift or RB and cross the cleared right aisle. Hit the papers and cans separately. Check Gary’s temporary space in Chapter 2. Check all four stations. Park and return to check the reset. From standings, try Next Match, Break Room and a retry.
+**CH1-W3.** [Ten staged visits](docs/planning/windows-playtest.md#december-29-windows-checks) covered the next action, papers, cans, temporary manager, staff fridge, toy, parking and live motion switch. Check the portrait layout, lighting, aisle clearance and station labels by eye. With physical controls, try the clock, schedule, Locker and Arcade. Use Next Match, Break Room and a retry. Keep any controller issue under PT2-MENU.
 
 **Acting and picture pass.** Watch Scenes 2–9 from Cinematics. Check that each face matches its line and that the focus blur stays subtle. Check Employee of the Month before Match 2. Watch the frame rate at 1080p on High. Repeat one scene on Low and one with reduced motion.
 
@@ -453,7 +452,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Opening review.** On a fresh profile, check the [75-second opening](docs/planning/produce-problems-opening.md#revision-2--pass-08). Watch the cart turn back at the printer. Check the narrator against the music and the floor switch against the click. Confirm that the receipt has the menu name. After the cut, reopen Campaign and check that it returns directly to the punch clock.
 
-**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). Beat Gary and check that Unauthorized Break unlocks. Listen to the [34 recorded Chapter 1 lines](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) alongside music and effects.
+**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). Beat Gary and check that Unauthorized Break unlocks. Listen to the [Chapter 1 voices](docs/planning/produce-problems-audio.md#chapter-1-voice-and-effects-pass) alongside music and effects.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
 2. Check that Kevin wears your paint in Match 1 after watching or skipping the intro. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s updated paint, copied pattern and the four distinct name labels. Check glasses, basket and expressions after the next three finishes ahead of Kevin. Check accessories after a fall.
@@ -471,8 +470,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 1. On a fresh profile, watch the [opening](docs/planning/produce-problems-opening.md#first-playable-cut). Check your cart, the name on the receipt, the missing back row and the prize. Listen for the narrator over the music. Skip on another fresh profile. Both routes must open the break room once. Select **Cinematics → Another Day at Work**. Watch or skip the replay. Check that the same title has focus and **Back** returns to the room with the same progress.
    Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
-   **CH1-W4.** On a fresh Cup save, play Match 1 and Match 3 for the first time. Do it once with **HINTS** on and once with it off. Are pits, boost, hop, drift, stealing and banking clear?
-3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
+   **CH1-W4.** On a fresh Cup save, play Match 1 and Match 3 for the first time. Do it once with **HINTS** on and once with it off. Are pits, boost, hop, stealing and banking clear? Compare the [six written tips](docs/planning/windows-playtest.md#first-visit-tips) after playing.
+3. [The timed retry](docs/planning/windows-playtest.md#packaged-campaign-at-1080p) moved a staged third-place profile to second and unlocked Gary. In a player session, finish outside the top two and replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
 4. **CH1-W5.** Fight Gary on Easy, Medium and Hard. Check that he keeps chasing, charging and throwing. Note when an exchange is unclear or a hit feels unfair. Dodge a charge, then hit him while he is winded. Hit him during a wind-up. Break one crate and stop the restock. Lure him into a vent. Turn **HINTS** off in the pause menu and see if the fight still explains itself. Take a banana, then a peel, and check that the spin feels fair near a shaft. Lure Gary over a peel. Break a crate at low speed and at full boost. Check his size and contact points in each phase. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
 6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [voice and effects mix](docs/planning/produce-problems-audio.md) on speakers.
@@ -483,7 +482,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ### Locker checks · CUSTOM-01
 
-**Expansion.** Compare the 12 colors in Shades, Wheels and Grips. Check their order and names. Equip Lagoon for all three. Restart, select Stock for wheels and check that the grip stays Lagoon. Repeat for grips. Check that Parts counts only employee items. Use a controller to reach Stock and all 12 colors, shades and patterns. Turn the cart to see the foil on Hot Rod, Heart Rush and The Last Apple. Check each design from the driving camera. Try reduced motion. Check Sweet Tooth, Rocket Fuel, Got Milk? and Alien Abduction at every fill level. Look for gaps, floating items and items through the sides. Check both screens during a spill and after a rematch. Test the original eight baskets on an old profile. See the [unlock goals](docs/planning/shift-cups.md#basket-collections).
+**Expansion.** [Local checks](docs/planning/windows-playtest.md#combined-windows-checks) covered one purchase, the two Stock controls and the parts count. With physical controls, compare the 12 colors in Shades, Wheels and Grips. Check their order and names. Equip Lagoon for all three. Restart, select Stock for wheels and check that the grip stays Lagoon. Repeat for grips. Check that Parts counts only employee items. Use a controller to reach Stock and all 12 colors, shades and patterns. Turn the cart to see the foil on Hot Rod, Heart Rush and The Last Apple. Check each design from the driving camera. Try reduced motion. Check Sweet Tooth, Rocket Fuel, Got Milk? and Alien Abduction at every fill level. Look for gaps, floating items and items through the sides. Check both screens during a spill and after a rematch. Test the original eight baskets on an old profile. See the [unlock goals](docs/planning/shift-cups.md#basket-collections).
 
 **Items 24 and 25 · Live arena menus.** [Option C](docs/planning/menu-study.md) is the default. Check the arena when you enter and leave the Locker. Check Circuit and Waves in pink and blue. Check locked items, focus, text entry and Break Room stations with a physical controller. Check the lobby rules, ready state, next round and Play Again. On a phone, change quality and expand the pause controls.
 
@@ -513,6 +512,10 @@ Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize 
 5. Test the Directory and playable looks in a full lobby. Try four Garys, paired reactions, late join and rematch. Verify readable player identity, normal handling, no boss powers and no delay to Ready.
 
 ## Results
+
+2026-12-29 · CH1-BUILD · Codex · Windows x64 `c313bee9 / Dnf-88Uz` · [Package and comparison evidence](docs/planning/windows-playtest.md#december-29-windows-checks). The player checks in the [focused route](#combined-windows-build) stay open. Use the private shortcut on a separate save.
+
+2026-12-29 · GFX-6 and GFX-ROOM · [Local 1080p results](docs/planning/windows-playtest.md#full-rounds-and-rematches). All eight Solo rounds passed. Both clients paused together in Friends Ultra on Cart Rave and Red Rock Rim. All 358 local grocery returns passed. Check the first bot respawn on both PCs. Keep the first short Storerooms rematch separate from its complete repeat.
 
 2026-12-27 · PLAYTEST-02 · Wyatt and Codex · Windows Electron `bc860199 / CjGxyrJN`. Medium Solo collision comparisons and AUDIO-REPLAY passed. Both Part-Time Cups finished first. Gary passed. Earl is parked. [Findings and limits](docs/planning/playtest-02.md#closeout) · [Owners](TASKS.md#next).
 
