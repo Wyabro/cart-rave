@@ -85,6 +85,43 @@ it("bounds the slate wait and accepts a skip even if the arena is still cold", a
   await slow;
 });
 
+it("keeps Gary's retry line and its sound together when the arena takes another two seconds", async () => {
+  let loaded = false;
+  const done = playCupScene("gary", { retry: true, phase: 2, isArenaReady: () => loaded });
+  await advance(2000);
+  expect(view.render).not.toHaveBeenCalled();
+  expect(sound.cue).not.toHaveBeenCalled();
+  expect(sound.voice).not.toHaveBeenCalled();
+  loaded = true;
+  await advance(16);
+  expect(dialog().dataset.shot).toBe("manager");
+  expect(view.render.mock.calls[0][1]).toBe(0);
+  await advance(180);
+  expect(dialog().querySelector("span").textContent).toBe(cupLines.GARY_009);
+  expect(sound.voice).toHaveBeenCalledOnce();
+  key("Escape");
+  await done;
+});
+
+it("accepts Skip while the Night Shift retry waits for its arena", async () => {
+  const done = playCupScene("travel", { levelId: "rooftop", retry: true, isArenaReady: () => false });
+  await advance(1500);
+  key("Escape");
+  await done;
+  expect(view.render).not.toHaveBeenCalled();
+  expect(view.dispose).toHaveBeenCalledOnce();
+  expect(dialog()).toBeNull();
+});
+
+it("still plays the retry title if the arena stays cold", async () => {
+  const done = playCupScene("travel", { levelId: "rooftop", retry: true, isArenaReady: () => false });
+  await advance(4100);
+  expect(dialog().dataset.shot).toBe("rooftop_title");
+  expect(view.render.mock.calls[0][1]).toBe(0);
+  key("Escape");
+  await done;
+});
+
 it("starts Match 4 in the elevator and disposes it on immediate skip", async () => {
   const done = playCupScene("travel", { levelId: "rooftop", rank: 1 });
   await advance(16);

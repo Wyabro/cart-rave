@@ -251,7 +251,10 @@ export function playCupScene(scene, options = {}) {
         // Let that land on the slate instead of freezing the first line.
         // Never hold a skip or let a slow arena own the scene clock.
         if (options.isArenaReady && !options.isArenaReady()) {
-          waitForArenaUntil = Math.min(warmDeadline, performance.now() + 1200);
+          // On a one-shot retry the first arena draw can cover the entire title
+          // or Gary's only line. Keep the slate skippable until the arena is ready.
+          const maxWaitMs = options.retry && shots.length === 1 ? 4000 : 1200;
+          waitForArenaUntil = Math.min(warmDeadline, performance.now() + maxWaitMs);
         }
         if (!document.hidden) sound = createCupSceneSound();
         ready = true;
