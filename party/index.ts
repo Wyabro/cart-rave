@@ -197,6 +197,7 @@ export class CartRaveServer extends Server {
   #reportedSeats = "";
   #nextReport = 0;
   #reporting = false;
+  #deleteRetry: ReturnType<typeof setTimeout> | null = null;
   // * Per-connection last-activity timestamp. A missing entry is intentionally
   // * treated as epoch (0) so that connections already present at reaper-deploy
   // * time (no prior lastSeenAtMs ever set) are reap-eligible on the first pass.
@@ -265,11 +266,26 @@ export class CartRaveServer extends Server {
     const key = occupied + "/" + playing;
     const renewal = !force && this.#reportedSeats === key;
     if (renewal && now < this.#nextReport) return;
+    if (this.#deleteRetry !== null) {
+      clearTimeout(this.#deleteRetry);
+      this.#deleteRetry = null;
+    }
     this.#reportedSeats = key;
     this.#nextReport = now + 45_000;
     this.#reporting = true;
     this.#lifetime.waitUntil(reportSeats(this.env, region, this.name, occupied, playing, renewal)
-      .catch(() => { this.#nextReport = Date.now() + 5_000; })
+      .catch(() => {
+        this.#nextReport = Date.now() + 5_000;
+        // Empty rooms have no keepalives. Retry once, then rely on the listing
+        // expiry during a directory outage. A new report cancels this timer.
+        if (occupied === 0 && !force) {
+          this.#deleteRetry = setTimeout(() => {
+            this.#deleteRetry = null;
+            this.#reportedSeats = "";
+            this.#publishSeats(true);
+          }, 5_000);
+        }
+      })
       .finally(() => {
         this.#reporting = false;
         this.#publishSeats();
@@ -1292,6 +1308,7 @@ export class CartRaveServer extends Server {
 
   onClose(conn: Connection, code = 1000) {
     const tracked = this.#connections.get(conn.id);
+    if (!tracked && !this.#pendingPickers.has(conn.id)) return;
     // * Spoof close: a different socket still owns this id and is open.
     // * Server close() of the owner may pass a new wrapper — if the tracked
     // * socket is already closing, treat this as a real departure.

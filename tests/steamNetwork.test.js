@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSteamNetwork } from "../electron/steamNetwork.cjs";
+import { createSteamAdapter } from "../electron/steamAdapter.cjs";
 import { PROTOCOL_VERSION as protocol } from "../shared/protocol.js";
 import { quickplayRegion, normalizeRoomCode } from "../shared/roomCodes.js";
 
@@ -13,6 +14,17 @@ const friends = { kind: "friends", build, protocol, room: "KALE2345", lobbyId };
 const quick = { ...friends, kind: "quickplay", room: "quickplayNAabc12" };
 const input = new Uint8Array(32);
 const packet = { type: "packet", from: peer, lane: "input", epoch: 1, lobbyId, payload: input };
+
+it.each([[null, null], ["", ""], [me, peer], [me, me]])(
+  "requires matching nonempty Steam identities (%j, %j) for native networking", (steamId, localId) => {
+    const network = { localId };
+    const adapter = createSteamAdapter({
+      provider: { network, init: () => ({ available: true, initialized: true, steamId }) },
+    });
+    adapter.init();
+    expect(adapter.networkProvider()).toBe(steamId === me && localId === me ? network : null);
+  },
+);
 
 function incoming(event) {
   const { type, from, lane, epoch, lobbyId, payload } = event;

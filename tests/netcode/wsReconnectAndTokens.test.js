@@ -49,6 +49,9 @@ import {
   setRefs,
 } from "../../src/netcode.js";
 import * as GameState from "../../src/stores/gameStore.js";
+import {
+  clearDirectiveOnHostMigration, forceDirectiveForTest, getActiveDirective, initDirectiveEngine,
+} from "../../src/directives/directiveEngine.js";
 import { MSG } from "../../shared/protocol.js";
 
 class MockRTCDataChannel {
@@ -83,6 +86,7 @@ class MockRTCPeerConnection {
 
 function wireCallbacks(mode = "quickplay") {
   registerGameCallbacks({
+    clearDirectiveOnHostMigration,
     detectGameMode: () => mode,
     getPalette: () => ["pink", "blue", "green", "yellow"],
     getInitialNpcNames: () => ["B0", "B1", "B2", "B3"],
@@ -124,6 +128,31 @@ describe("WS reconnect cleanup, per-room tokens, and migration teardown", () => 
     P2P.closeAllConnections();
     registerGameCallbacks({});
     setRefs({ getAllCartsRef: () => null });
+  });
+
+  it("drops active modifiers on host migration and on Steam recovery without migration", async () => {
+    initDirectiveEngine({ announce: vi.fn() });
+    GameState.setRoundPhase("running");
+    initNetcode("quickplay");
+    expect(forceDirectiveForTest("flash_sale")).toBe(true);
+    socketInstances.at(-1)._emitMessage({ type: MSG.hostMigrated, hostId: "next" });
+    expect(getActiveDirective()).toBeNull();
+    disconnectPartySession();
+
+    let emit;
+    const network = {
+      onEvent(listener) { emit = listener; return () => {}; },
+      open: async () => ({ localId: "me", lobbyId: "lobby", epoch: 1, members: ["host", "me"] }),
+      send: async () => true,
+      leave: async () => {},
+    };
+    vi.stubGlobal("__cartClashDesktop", { runtime: "electron", getInfo: vi.fn(), steam: { network } });
+    initNetcode("KALE2345");
+    await Promise.resolve();
+    expect(forceDirectiveForTest("rush_hour")).toBe(true);
+    emit({ type: "recovering", lobbyId: "lobby", epoch: 1 });
+    expect(getConnectionState()).toBe("reconnecting");
+    expect(getActiveDirective()).toBeNull();
   });
 
   it("still sends MSG.join when persistent storage reads and writes are denied", () => {

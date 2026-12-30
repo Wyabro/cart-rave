@@ -92,7 +92,8 @@ function createSteamAdapter({ provider = null, notifyInvite = () => {} } = {}) {
     receiveArgs,
     getStatus: () => ({ ...status }),
     // Native networking is main-process only. Never expose provider handles via IPC.
-    networkProvider: () => status.initialized && status.steamId === provider?.network?.localId
+    networkProvider: () => status.initialized && typeof status.steamId === "string"
+      && status.steamId.length > 0 && status.steamId === provider?.network?.localId
       ? provider.network : null,
     takeInvite() {
       const code = pending;

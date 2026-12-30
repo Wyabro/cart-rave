@@ -3755,6 +3755,9 @@ export function initNetcode(roomOverride, hops = 0, ticket = "") {
     setAuthorityMode(false);
     if (wasHost) callbacks.onHostDemoted?.();
     hostId = null;
+    // Steam may rejoin the same host without a hostMigrated event. Drop the
+    // old window now and let the first live snapshot restore any time left.
+    callbacks.clearDirectiveOnHostMigration();
     resetClockState(partyClock);
     resetNetcodeReconnectState();
     pendingHostP2PEventsByConnId.clear();
